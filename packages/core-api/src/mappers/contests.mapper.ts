@@ -45,6 +45,7 @@ interface ContestRow {
   leagueId: string;
   sportEventIds: string[];
   coveredSlots: ContestCoveredSlot[];
+  championshipYear: number;
   name: string;
   status: ContestStatus;
   contestFormat: ContestFormat;
@@ -203,6 +204,7 @@ export function toContestDto(
     contestFormat: contest.contestFormat,
     selectionType: contest.selectionType,
     leagueId: contest.leagueId,
+    championshipYear: contest.championshipYear,
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
       const event = eventsById.get(sportEventId);
       return event ? [toContestSportEventDto(event, opts.tierSetSeasonSlots)] : [];

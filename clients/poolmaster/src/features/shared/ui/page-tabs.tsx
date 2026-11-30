@@ -63,7 +63,8 @@ export function PageTabs(props: PageTabsProps): ReactNode {
             aria-current={item.isActive ? "page" : undefined}
             className={cn(TAB_CLASS_NAME, item.isActive && ACTIVE_TAB_CLASS_NAME)}
             data-testid={item.testId}
-            key={item.to}
+            // Two views can share an address (Championships' tabs before the year is known), never a label.
+            key={item.label}
             to={item.to}
           >
             <TabLabel count={item.count} countHint={item.countHint} label={item.label} />

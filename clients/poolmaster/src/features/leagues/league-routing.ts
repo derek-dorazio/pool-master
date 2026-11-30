@@ -1,4 +1,4 @@
-import { ContestStatus, LeagueMembershipStatus, LeagueRole, easternCalendarYear } from '@poolmaster/shared/domain';
+import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { ContestDto, LeagueDto, LeagueMembershipDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
@@ -103,18 +103,18 @@ export function buildLeagueContestEntryLinkPath(leagueCode: string, contestId: s
 
 /**
  * A contest page's way back (#1392, #1763): League Home, where a current contest is listed, or
- * My team's Past contests at the year it went final, with the contest in focus, so its row is
+ * My team's Past contests at its championship year, with the contest in focus, so its row is
  * scrolled to and tinted.
  */
 export function buildContestBreadcrumb(
   leagueCode: string,
-  contest: Pick<ContestDto, 'endsAt' | 'id' | 'status'>,
+  contest: Pick<ContestDto, 'championshipYear' | 'id' | 'status'>,
 ): { href: string; label: string } {
   if (contest.status !== ContestStatus.COMPLETED) {
     return { href: `${buildLeaguePath(leagueCode)}?focus=${encodeURIComponent(contest.id)}`, label: 'Home' };
   }
-  const year = contest.endsAt ? easternCalendarYear(new Date(contest.endsAt)) : null;
-  return { href: buildLeagueTeamPastContestsPath(leagueCode, { focusContestId: contest.id, year }), label: 'My team' };
+  // Past contests are listed by championship year (#2021), however late the contest went final.
+  return { href: buildLeagueTeamPastContestsPath(leagueCode, { focusContestId: contest.id, year: contest.championshipYear }), label: 'My team' };
 }
 
 export function buildLeagueContestEntryPath(leagueCode: string, contestId: string, entryId: string) {

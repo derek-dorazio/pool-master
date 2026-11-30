@@ -1,4 +1,4 @@
-import { ContestStatus, CupContestCount, CupStatus, type CupWeight, easternCalendarYear, cupWeightRaisesPoints } from '@poolmaster/shared/domain';
+import { ContestStatus, CupContestCount, CupStatus, type CupWeight, cupWeightRaisesPoints } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, formatPlace } from '@/features/shared/ui';
@@ -86,13 +86,12 @@ export function isReadyToCrown(cup: CupDto): boolean {
 }
 
 /**
- * Whether a cup's season is behind it: a past year's cup with no contest still open or live. Its
- * live parts (movement, progress, the next contest to count) are gone; a cup's own season can run
- * past its year, as an NFL season into February, so the year alone does not end it.
+ * Whether a cup's season is behind it: its championship year closed (#2021, as the calendar says)
+ * and no contest of it still open or live. Its live parts (movement, progress, the next contest to
+ * count) are gone; the clock never ends it, so an NFL season into February stays live.
  */
-export function isCupSeasonOver(cup: CupDto, now: Date): boolean {
-  return cup.seasonYear < easternCalendarYear(now)
-    && !cup.contests.some((contest) => contest.count === CupContestCount.NOT_FINAL);
+export function isCupSeasonOver(cup: CupDto, isYearClosed: boolean): boolean {
+  return isYearClosed && !cup.contests.some((contest) => contest.count === CupContestCount.NOT_FINAL);
 }
 
 /** How many counted contests a cup needs before it is shown, so one side contest doesn't make a cup. */

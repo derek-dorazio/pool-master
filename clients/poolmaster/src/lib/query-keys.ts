@@ -170,6 +170,8 @@ export const QueryKeys = {
     all: ['poolmaster', 'championship'] as const,
     byYear: (leagueId: QueryKeyId, year: number) => ['poolmaster', 'championship', leagueId, year] as const,
     years: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'years'] as const,
+    /** The league's championship years open and closed, and the one it is in now (#2021). */
+    calendar: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'calendar'] as const,
     summary: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'summary'] as const,
     yearReview: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'year-review'] as const,
     records: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'records'] as const,

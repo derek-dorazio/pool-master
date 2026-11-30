@@ -8,11 +8,14 @@ import { FilterPicker } from "./filter-picker";
  */
 export function YearPicker({
   onChange,
+  openYears = [],
   testId,
   value,
   years,
 }: {
   onChange: (year: number) => void;
+  /** The years still open, from the API (#2021): each is marked Open. */
+  openYears?: readonly number[];
   testId?: string;
   /** The year being read; it must be among `years`. */
   value: number;
@@ -23,7 +26,7 @@ export function YearPicker({
     <FilterPicker
       label="Season"
       onChange={(year) => onChange(Number(year))}
-      options={years.map((year) => ({ label: String(year), value: String(year) }))}
+      options={years.map((year) => ({ label: openYears.includes(year) ? `${String(year)} · Open` : String(year), value: String(year) }))}
       testId={testId}
       value={String(value)}
     />

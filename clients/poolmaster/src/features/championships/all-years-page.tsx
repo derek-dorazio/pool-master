@@ -30,7 +30,7 @@ import {
   historyYearTitle,
   historyYearsOnShow,
 } from './championship-view';
-import { useHistorySummaryQuery } from './use-championship-query';
+import { useChampionshipCalendarQuery, useHistorySummaryQuery } from './use-championship-query';
 
 /**
  * All years (#837, mockup C), the Championships header's All years tab (#1543): tiles for the
@@ -45,6 +45,7 @@ export function AllYearsPage() {
   const { league, query: leagueQuery, viewer } = useLeagueContext(leagueCode);
   const hasSummary = hasPlanFeature(league, PlanFeature.ALL_TIME_SUMMARY);
   const summaryQuery = useHistorySummaryQuery(hasSummary ? league?.id ?? '' : '');
+  const calendarQuery = useChampionshipCalendarQuery(league?.id ?? '');
 
   useEffect(() => {
     if (leagueQuery.isError) {
@@ -66,7 +67,7 @@ export function AllYearsPage() {
 
   return (
     <section className="space-y-6" data-testid="all-years-page">
-      <ChampionshipsHeader leagueCode={leagueCode} tab="allYears" title="All years" />
+      <ChampionshipsHeader currentYear={calendarQuery.data?.currentYear ?? null} leagueCode={leagueCode} tab="allYears" title="All years" />
       {!hasSummary ? (
         <>
           <PlanLockedNotice feature={PlanFeature.ALL_TIME_SUMMARY} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />

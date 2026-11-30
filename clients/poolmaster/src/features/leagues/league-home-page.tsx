@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { easternCalendarYear, PlanFeature } from '@poolmaster/shared/domain';
+import { PlanFeature } from '@poolmaster/shared/domain';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
 import {
@@ -17,6 +17,7 @@ import { parseRouteState } from '@/routes/route-state';
 import { useLeagueContextGuard } from './league-context-guard';
 import { splitHomeContests } from './league-home';
 import { useRecentlyFinalContests } from './use-recently-final-contests';
+import { useChampionshipCalendarQuery } from '@/features/championships/use-championship-query';
 import { CupsCard, MoreContestsCard } from './league-home-cards';
 import { ContestHeroes } from './league-home-heroes';
 import { LeagueIcon } from './league-icon';
@@ -68,6 +69,8 @@ export function LeagueHomePage() {
 
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
   const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId, now);
+  // The cups card reads the league's current championship year (#2021), never the clock's.
+  const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
 
   const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: 'Loading league...' });
   if (leagueContext.state === 'blocked' || !league) {
@@ -142,12 +145,12 @@ export function LeagueHomePage() {
                 now={now}
               />
             ) : null}
-            {hasPlanFeature(league, PlanFeature.CUP_STANDINGS) ? (
+            {hasPlanFeature(league, PlanFeature.CUP_STANDINGS) && currentYear !== null ? (
               <CupsCard
                 leagueCode={leagueCode}
                 leagueId={leagueId}
                 mySquadId={viewer.mySquadId}
-                year={easternCalendarYear(now)}
+                year={currentYear}
               />
             ) : null}
           </div>

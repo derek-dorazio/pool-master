@@ -1,4 +1,4 @@
-import { PlanFeature, easternCalendarYear } from '@poolmaster/shared/domain';
+import { PlanFeature } from '@poolmaster/shared/domain';
 import { Trophy } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router';
 import type { SquadDto } from '@/lib/api';
@@ -10,19 +10,19 @@ import { ErrorState, Icon, LoadingState, MetricGrid, MetricTile, SectionBody, Se
 import { historyYearTitle } from './championship-view';
 import { SquadPerpetualPlates } from './perpetual-trophies';
 import { SquadRecords } from './record-book';
-import { championshipYearsOffered, parseChampionshipYearParam } from './championship-year';
+import { championshipYearsOffered, isChampionshipYearClosed, openChampionshipYears, parseChampionshipYearParam } from './championship-year';
 import { SquadYearSection } from './squad-year-section';
 import { describeSquadTrophy, describeSquadYearLine, isChampionshipTrophy, squadYearsPlaced } from './squad-year-view';
 import { platesWonBy } from './perpetual-trophy-view';
-import { usePerpetualTrophiesQuery, useSquadHistoryQuery, useSquadYearQuery } from './use-championship-query';
+import { useChampionshipCalendarQuery, usePerpetualTrophiesQuery, useSquadHistoryQuery, useSquadYearQuery } from './use-championship-query';
 
 /**
- * A squad's results on its squad page (#872, mockup E): the year picked (`?year=`, the current one
- * by default) with its championship, cups and contests; then its trophy case, with its contest
+ * A squad's results on its squad page (#872, mockup E): the year picked (`?year=`, by default the
+ * league's current championship year from the API, #2021) with its championship, cups and contests; then its trophy case, with its contest
  * medals all time, every trophy it has won and its perpetual trophy plates; then the records it holds; then an All years
  * strip, one line per year it placed in, each opening that year here. On the league's plan
  * (#948): without the trophy shelf its trophy case is the locked note, without past years only
- * the current year shows, and without the record book no records.
+ * the open years show, and without the record book no records.
  */
 export function SquadHistorySection({
   leagueCode,
@@ -38,12 +38,20 @@ export function SquadHistorySection({
   const { league, viewer } = useLeagueContext(leagueCode);
   const hasShelf = hasPlanFeature(league, PlanFeature.TROPHY_SHELF);
   const hasPastYears = hasPlanFeature(league, PlanFeature.PAST_YEARS);
-  const currentYear = easternCalendarYear(new Date());
-  const year = hasPastYears ? parseChampionshipYearParam(searchParams.get('year') ?? undefined) ?? currentYear : currentYear;
+  const calendarQuery = useChampionshipCalendarQuery(leagueId);
+  const calendar = calendarQuery.data;
+  const currentYear = calendar?.currentYear ?? null;
+  const asked = parseChampionshipYearParam(searchParams.get('year') ?? undefined);
+  // Without past years a closed year is not shown, so a link to one opens the current year.
+  const year = asked !== null && (hasPastYears || (calendar !== undefined && !isChampionshipYearClosed(calendar, asked))) ? asked : currentYear;
   const historyQuery = useSquadHistoryQuery(hasShelf ? leagueId : '', squad.id);
   // The year's own read (the section below shares it) says whether it is over; until it answers, the year alone.
-  const squadYear = useSquadYearQuery(leagueId, squad.id, year).data;
-  const years = championshipYearsOffered([year, ...(hasPastYears ? historyQuery.data?.years ?? [] : []).map((row) => row.year)], [], currentYear);
+  const squadYear = useSquadYearQuery(year === null ? '' : leagueId, squad.id, year ?? 0).data;
+  const years = year === null ? [] : championshipYearsOffered(
+    [year, ...(hasPastYears ? historyQuery.data?.years ?? [] : []).map((row) => row.year)],
+    [],
+    hasPastYears ? (calendar?.years ?? []).map((row) => row.championshipYear) : openChampionshipYears(calendar),
+  );
   const chooseYear = (next: number) => {
     setSearchParams(next === currentYear ? {} : { year: String(next) }, { replace: true });
   };
@@ -53,13 +61,19 @@ export function SquadHistorySection({
   const trophies = historyQuery.data?.trophies ?? [];
   return (
     <section className="space-y-6" data-testid="squad-history">
-      <SectionCard
-        bare
-        title={squadYear ? historyYearTitle(squadYear) : String(year)}
-        trailing={<YearPicker onChange={chooseYear} testId="squad-history-year" value={year} years={years} />}
-      >
-        <SquadYearSection key={year} leagueCode={leagueCode} leagueId={leagueId} mySquadId={viewer.mySquadId} squad={squad} year={year} />
-      </SectionCard>
+      {calendarQuery.isError ? (
+        <ErrorState body="We couldn't load the league's championship years." onRetry={() => void calendarQuery.refetch()} testId="squad-history-calendar-error" />
+      ) : year === null ? (
+        calendar ? null : <LoadingState body="Loading this team's year..." />
+      ) : (
+        <SectionCard
+          bare
+          title={squadYear ? historyYearTitle(squadYear) : String(year)}
+          trailing={<YearPicker onChange={chooseYear} openYears={openChampionshipYears(calendar)} testId="squad-history-year" value={year} years={years} />}
+        >
+          <SquadYearSection key={year} leagueCode={leagueCode} leagueId={leagueId} mySquadId={viewer.mySquadId} squad={squad} year={year} />
+        </SectionCard>
+      )}
 
       {!hasShelf ? (
         <PlanLockedNotice feature={PlanFeature.TROPHY_SHELF} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />
