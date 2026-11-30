@@ -122,6 +122,7 @@ export class PrismaContestConfigTemplateRepository
         { selectionType: 'asc' },
         { sortOrder: 'asc' },
         { name: 'asc' },
+        { templateKey: 'asc' },
       ],
     });
 
