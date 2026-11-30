@@ -2918,6 +2918,7 @@ model SportLeagueConference {
   providerCodes SportLeagueConferenceProviderMapping[]
   seasonTeams   SportLeagueSeasonTeamConference[]
   competitions  SportLeagueCompetition[]
+  seedGroups    SportLeagueCompetitionSeedGroup[]
 
   @@unique([sportLeagueId, code])
   /// The target of the composite keys that keep a division, a provider code, a Season team row
@@ -2946,6 +2947,7 @@ model SportLeagueConferenceDivision {
   conference    SportLeagueConference                          @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_conference_divisions_conference_fkey")
   providerCodes SportLeagueConferenceDivisionProviderMapping[]
   seasonTeams   SportLeagueSeasonTeamConference[]
+  seedGroups    SportLeagueCompetitionSeedGroup[]
 
   @@unique([conferenceId, code])
   /// The target of the composite keys that keep a provider code and a Season team row's division
@@ -3179,13 +3181,14 @@ model SportLeagueCompetition {
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  sportLeague        SportLeague                    @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  sportLeague        SportLeague                       @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
   /// The composite key keeps the competition in a phase of its own league, with the phase's value.
-  phase              SportLeaguePhase               @relation(fields: [sportLeagueId, sportLeaguePhaseId, leaguePhase], references: [sportLeagueId, id, phase], onDelete: Cascade, map: "sport_league_competitions_phase_fkey")
+  phase              SportLeaguePhase                  @relation(fields: [sportLeagueId, sportLeaguePhaseId, leaguePhase], references: [sportLeagueId, id, phase], onDelete: Cascade, map: "sport_league_competitions_phase_fkey")
   /// Through the league, so the conference is the league's own.
-  conference         SportLeagueConference?         @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_competitions_conference_fkey")
+  conference         SportLeagueConference?            @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_competitions_conference_fkey")
   slots              SportLeagueCompetitionSlot[]
   seasonCompetitions SportLeagueSeasonCompetition[]
+  seedGroups         SportLeagueCompetitionSeedGroup[]
 
   @@unique([sportLeagueId, code])
   @@unique([sportLeaguePhaseId, orderIndex])
@@ -3196,6 +3199,44 @@ model SportLeagueCompetition {
   @@index([sportLeagueId, sportLeaguePhaseId])
   @@index([sportLeagueId, conferenceId])
   @@map("sport_league_competitions")
+}
+
+/// A group a postseason competition seeds its teams by (#2182): the AFC, MLB's American League
+/// division winners, the NHL's Atlantic Division. A seed is a team's place in its group. Set by
+/// migration. The conference or division link says which teams can be in the group, so no group is
+/// ever matched by name; a group links a division only with that division's conference.
+model SportLeagueCompetitionSeedGroup {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportLeagueId            String   @map("sport_league_id") @db.Uuid
+  sportLeagueCompetitionId String   @map("sport_league_competition_id") @db.Uuid
+  /// The group's key within its competition, capital letters, digits and underscores:
+  /// AL_WILD_CARD. Typed into migrations; display strings are keyed by it, nothing parses it.
+  code                     String   @db.VarChar(40)
+  /// The group's proper name: AFC, American League Wild Card. Never translated.
+  name                     String   @db.VarChar(100)
+  /// Plain English for agents and root admins: what the group is and how it seeds.
+  description              String   @db.VarChar(500)
+  /// The group's place among its competition's groups, from 1.
+  orderIndex               Int      @map("order_index")
+  /// The conference whose teams the group seeds. Null: the whole league (WNBA, the CFP).
+  conferenceId             String?  @map("conference_id") @db.Uuid
+  /// The division whose teams the group seeds; set only with its conference.
+  divisionId               String?  @map("division_id") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  /// The composite key keeps the group in a competition of its own league.
+  competition SportLeagueCompetition         @relation(fields: [sportLeagueId, sportLeagueCompetitionId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_competition_seed_groups_competition_fkey")
+  /// Through the league, so the conference is the league's own.
+  conference  SportLeagueConference?         @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_competition_seed_groups_conference_fkey")
+  /// Through the conference, so the division is the conference's own.
+  division    SportLeagueConferenceDivision? @relation(fields: [sportLeagueId, conferenceId, divisionId], references: [sportLeagueId, conferenceId, id], onDelete: Restrict, map: "sport_league_competition_seed_groups_division_fkey")
+
+  @@unique([sportLeagueCompetitionId, code], map: "sport_league_competition_seed_groups_code_key")
+  @@unique([sportLeagueCompetitionId, orderIndex], map: "sport_league_competition_seed_groups_order_key")
+  @@index([sportLeagueId, sportLeagueCompetitionId])
+  @@index([sportLeagueId, conferenceId, divisionId])
+  @@map("sport_league_competition_seed_groups")
 }
 
 /// One slot definition in a competition, timeless (#2002, #2153): a week, a knockout round or a recurring
