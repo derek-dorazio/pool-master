@@ -239,13 +239,16 @@ describe('a root admin releasing a draft whose slot is already under way (#2049)
     // A draft does not follow its slots.
     await service().refreshEvent(event.id);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.DRAFT);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: event.id } });
 
     const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/release`, headers: admin.headers, payload: {} });
 
     expect(res.statusCode).toBe(200);
     expect(SportEventResponseSchema.parse(res.json()).event.status).toBe(SportEventStatus.SCHEDULED);
-    expect(await queuedTypes(event.id)).toContain(BackgroundJobType.REFRESH_EVENT_STATUS);
-    await expect(service().refreshEvent(event.id)).resolves.toEqual({ changedCount: 1 });
+    // The release writes the refresh with it; a worker may already have run it, so its status is not asserted.
+    const refreshes = await getPrisma().backgroundJob.count({ where: { sportEventId: event.id, type: BackgroundJobType.REFRESH_EVENT_STATUS } });
+    expect(refreshes).toBe(1);
+    await service().refreshEvent(event.id);
     expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
   });
 });
