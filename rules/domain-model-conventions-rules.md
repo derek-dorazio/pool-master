@@ -891,6 +891,27 @@ Names are for people and change; ids and codes are for code.
   *Provider keys live only in ProviderMapping tables*, never a silent default. Past the
   adapter, everything is keyed.
 
+### Real-world facts are fed or entered, never inferred
+
+A fact about what happened or was decided in the real world (a seed, a matchup, a bracket, a
+draw, a result, a schedule) comes from the provider feed, or is entered by a root admin, or
+by a skill that writes it through the admin API or a migration from a published source. Code
+never works one out from other data, however reliable the inference looks.
+
+- **Smell:** seeds ranked from standings or win percentage; a first-round matchup built from
+  seeds by a formula (1 v 8) rather than read; a bracket path guessed from the schedule; a
+  winner taken from the higher score when the feed sends no result; a tiebreak applied by our
+  code to decide a league's real standings.
+- **Instead:** read the feed where it sends the fact. Where it does not, the fact is a gap the
+  admin or a skill fills from the league's published source, and until it is filled the code
+  raises an open finding and holds whatever depends on it (a contest cannot release). It
+  never fills the gap with a guess.
+- A league's own tiebreak rules, reseeding rules and play-in formats change between seasons
+  and are applied by the league, not by us. An inference that matches this season is the bug
+  that ships next season.
+- A rule about how our model links its own rows (the next round of a fixed bracket takes
+  half the matches) is model structure, not an inferred fact, and is fine.
+
 ### Provider keys live only in ProviderMapping tables
 
 Every id or code a data provider uses (its league code, season id, event id, game id,

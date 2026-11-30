@@ -61,7 +61,9 @@ extension*).
 
 Brief each reviewer with the plan, the tickets and the reader lists, and ask them to check the
 lists against the code: a reader the list missed, a fact with no home, a hit with no owner or
-two. A review that cites no code has not done the job; send it back. Reviewers write their
+two. A review that cites no code has not done the job; send it back. A finding that the plan or a
+settled decision cannot handle a case is traced first (`rules/workflow-rules.md` §1 *Raising
+a gap in a settled plan or model*); an untraced one is sent back before anyone weighs its fix. Reviewers write their
 findings as proposed edits to the ticket bodies.
 
 ## Step 6 — fold, then re-map

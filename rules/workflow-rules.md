@@ -110,6 +110,7 @@ A plan file typically contains:
 - **Site map / structural references** (where applicable)
 - **Architecture or pattern narrative** (authority models, URL structures, etc.)
 - **Tile → destination mapping** (for reorgs; these are structural, not status)
+- **Settled decisions** — one line each, the model and design decisions the plan builds on, so an implementer or reviewer can trace a suspected gap against them (*Raising a gap in a settled plan or model*, below)
 - **Open questions** (unresolved product/contract calls)
 
 What a plan file does **not** contain:
@@ -190,6 +191,40 @@ sections, each a list of lines the PR can tick:
 The PR body repeats the list and ticks each line with the file or commit that does it, or
 links the ticket that takes it. The reviewer checks every line
 (`review-triggers.md` §10 *Reviewing against the ticket: omissions and leftovers*).
+
+### Raising a gap in a settled plan or model
+
+Plans and the agreed model have real holes, and finding them is part of the job: a gap that
+is real must still be raised, however settled the decision looks. But a gap that is only
+suspected is not raised until it has been pressure-tested. In one seeded-bracket slice an
+implementer reported two "problems" with the settled bracket model: a fourth table to link
+later rounds, which the ordered fixed and reseeded slots already did, and seeds worked out
+from standings, which the model had ruled out. Neither was real. The plan review endorsed
+both and they reached the owner as decisions; had he not caught them, the slice would have
+built wrong answers to problems that did not exist.
+
+So, before an implementer or a reviewer raises a gap in a plan or a settled model decision:
+
+- **Name the real-world case.** A particular league, season and event that breaks it (the
+  NHL's 2026 first round, say), not "some league might".
+- **Trace it through what exists.** Walk that case through the plan's settled decisions,
+  the current schema and the code that reads it, and name the table, column, enum or rule
+  that cannot express it. If no such element can be named, there is no gap yet.
+- **Try to solve it inside the settled model first.** Most suspected gaps are a rule the
+  plan already gives, a column that already exists, or a fact the model deliberately takes
+  from the feed or an admin (`domain-model-conventions-rules.md` §17 *Real-world facts are
+  fed or entered, never inferred*).
+- **Raise only what survives, with the evidence.** The case, the trace, the element that
+  fails and what was tried, then the options. A gap raised without them is sent back for the
+  trace, not decided.
+
+A reviewer checks that a claimed gap is real, by the same trace, before judging the fix it
+proposes. Endorsing a fix to a problem nobody has shown exists is the failure this rule is
+for. Nothing here applies to a question the plan leaves open: that is asked as it is.
+
+To make the trace possible, a plan lists the settled decisions it builds on, each in a line
+(*Plan file structure*), and a decision the owner settles mid-epic is added to that list in
+the same turn.
 
 ### Tracker conventions: scope of use
 
