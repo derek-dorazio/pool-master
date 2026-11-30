@@ -47,6 +47,7 @@ import { SportEventRoundService } from './sport-event-round-service';
 import { SportEventContestService } from './sport-event-contest-service';
 import { PrismaSportEventContestReader } from '../../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
+import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
 import { SportEventTierService } from './sport-event-tier-service';
 
 export function createSportEventTierService(prisma: PrismaClient, logger?: FastifyBaseLogger): SportEventTierService {
@@ -261,6 +262,7 @@ export function createSportEventServices(
       games: new PrismaSportEventRoundMatchGameRepository(prisma),
       field: new PrismaSportEventParticipantRepository(prisma),
       mappings: new PrismaParticipantProviderMappingRepository(prisma),
+      seats: new PrismaBracketSeatRepository(prisma),
       bracket,
       rounds,
       logger,

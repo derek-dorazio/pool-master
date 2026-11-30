@@ -20,6 +20,8 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 // Postgres in provider-game-slate.integration.
 
 const PROVIDER = 'balldontlie';
+/** An event none of whose slots has a bracket seat: its bracket is the provider's. */
+const NO_SEATS = { findForEvent: () => Promise.resolve(null), setTeams: () => Promise.resolve() };
 /** The provider's ids for the regular-season week and the postseason the tests sync. */
 const WEEK_EVENT = 'nfl-2026-week-11';
 const POSTSEASON_EVENT = 'nfl-2026-postseason';
@@ -66,6 +68,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     games: store.gameRepo(),
     field: store.fieldRepo(),
     mappings: store.mappingRepo(),
+    seats: NO_SEATS,
     bracket,
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     logger,
@@ -357,6 +360,7 @@ describe('ProviderGameSlateService', () => {
         games: store.gameRepo(),
         field: store.fieldRepo(),
         mappings: store.mappingRepo(),
+        seats: NO_SEATS,
         bracket,
         rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
         logger,

@@ -22,6 +22,8 @@ export interface BracketSlot {
 
 /** One seat: a seed of a group, where it starts (no match: it waits out a reseeded pairing), and the team holding it, if set. */
 export interface BracketSeat {
+  /** The seat row: a Season seat's id where the bracket is a Season's. */
+  seatId: string;
   slotId: string;
   seedGroupId: string;
   seed: number;

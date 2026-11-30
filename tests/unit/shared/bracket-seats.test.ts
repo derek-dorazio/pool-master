@@ -14,7 +14,7 @@ function slot(slotId: string, slotKind: SlotKind, pairing: SlotPairing = FIXED):
 }
 
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number | null, startingSideNumber: number | null): BracketSeat {
-  return { slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId: null };
+  return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId: null };
 }
 
 /** A first round of `group` seeded by pairs, match n holding `pairs[n - 1]` (better seed on side 1), from match `first`. */

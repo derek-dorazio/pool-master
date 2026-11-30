@@ -1063,6 +1063,8 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportEventSlotParticipantValuation.deleteMany();
   await prisma.sportEventParticipant.deleteMany();
   await prisma.participantProviderMapping.deleteMany();
+  // A bracket seat's team restricts the team's delete (#2182): the seats let go of it first.
+  await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { participantId: { not: null } }, data: { participantId: null } });
   await prisma.participant.deleteMany();
   // A slot's tiers (SportEventSlotTier) and the rounds must clear
   // before the SportEvent delete below.

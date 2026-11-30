@@ -151,12 +151,12 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
     const prisma = getPrisma();
     const competitions = await prisma.sportLeagueCompetition.findMany({
       where: { seedGroups: { some: {} } },
-      select: { code: true, sportLeagueId: true, slots: { select: { id: true, slotKind: true, pairing: true, bracketSeats: { select: { seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } } } } },
+      select: { code: true, sportLeagueId: true, slots: { select: { id: true, slotKind: true, pairing: true, bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } } } } },
     });
     expect(competitions).toHaveLength(6);
     for (const competition of competitions) {
       const slots = competition.slots.map((each) => ({ slotId: each.id, slotKind: each.slotKind, pairing: each.pairing }));
-      const seats = competition.slots.flatMap((each) => each.bracketSeats.map((seat) => ({ ...seat, slotId: each.id, participantId: null })));
+      const seats = competition.slots.flatMap((each) => each.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: each.id, participantId: null })));
       const { matches, problems } = bracketFromSeats(slots, seats);
       expect({ league: competition.sportLeagueId, problems }).toEqual({ league: competition.sportLeagueId, problems: [] });
       expect({ league: competition.sportLeagueId, finals: matches.filter((match) => match.slotId === slots.find((each) => each.slotKind === SlotKind.FINAL)?.slotId).length }).toEqual({ league: competition.sportLeagueId, finals: 1 });
