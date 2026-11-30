@@ -919,7 +919,8 @@ never works one out from other data, however reliable the inference looks.
   what the slot actually records.
 - **Known violations.** Seeds are still ranked from standings in the BALLDONTLIE
   adapters' `toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks` and `toWnbaSeedRanks`, and read
-  through `seedRanks` by `series-playoffs.ts` and `series-playoffs-reader.ts`. They are owned by #2182 (seats
+  through `seedRanks` by `series-playoff-bracket.ts` (which builds first-round slots from them), `series-playoffs.ts`
+  and `series-playoffs-reader.ts`. They are owned by #2182 (seats
   set by migration, filled from the feed or by an admin) and are not a pattern to copy.
 
 ### Provider keys live only in ProviderMapping tables
