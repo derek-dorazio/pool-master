@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { EventGrouping, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -92,6 +92,10 @@ const requestsTo = (api: FakeBalldontlie, prefix: string) => requestLine(api).fi
 const eplRequests = (api: FakeBalldontlie) => requestsTo(api, '/epl/');
 const worldCupRequests = (api: FakeBalldontlie) => requestsTo(api, '/fifa/');
 
+
+/** A matchweek event's place in the 2026 season (#2182): the code its slot's mapping names. */
+const eplWeek = (matchweek: number) => ({ providerLeagueCode: 'epl', providerSeasonId: '2026', providerSlotCodes: [`REG:${String(matchweek)}`], eventGrouping: EventGrouping.EVENT_PER_SLOT });
+
 describe('BalldontlieAdapter (soccer: the Premier League)', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
@@ -137,7 +141,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('epl-2026-matchweek-11');
+      const detail = await harness.adapter.getEventDetails('epl-2026-matchweek-11', eplWeek(11));
 
       expect(detail).toMatchObject({ externalId: 'epl-2026-matchweek-11', sport: Sport.SOCCER, rounds: 1, status: 'IN_PROGRESS' });
       expect(detail?.participants).toHaveLength(10);
@@ -156,7 +160,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('epl-2026-matchweek-30')).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('epl-2026-matchweek-30', eplWeek(30))).resolves.toBeNull();
       expect(requestLine(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100']);
     });
   });
@@ -177,7 +181,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('epl-2026-matchweek-11');
+    const result = await harness.adapter.getLiveScores('epl-2026-matchweek-11', eplWeek(11));
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'epl-2026-matchweek-11' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.state]) : []).toEqual([
@@ -195,7 +199,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
     const harness = setup({ ...defaultRoutes, '/epl/v2/matches': matchesRoute(many) });
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('epl-2026-matchweek-11');
+    const result = await harness.adapter.getLiveScores('epl-2026-matchweek-11', eplWeek(11));
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
     expect(requestLine(harness.api)).toEqual([
@@ -248,13 +252,13 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('fifa-wc-2022-knockout');
+    const detail = await harness.adapter.getEventDetails('fifa-wc-2022-knockout', null);
 
     expect(detail).toMatchObject({ externalId: 'fifa-wc-2022-knockout', name: 'FIFA World Cup', status: 'COMPLETED' });
     expect(detail?.participants).toHaveLength(7);
     expect(detail?.participants.map((team) => team.name)).not.toContain('Qatar');
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2022&per_page=100']);
-    await expect(harness.adapter.getEventDetails('fifa-wc-2018-knockout')).resolves.toBeNull();
+    await expect(harness.adapter.getEventDetails('fifa-wc-2018-knockout', null)).resolves.toBeNull();
   });
 
   it('gives an edition\'s games and whole bracket once its round of 32 is set, from one read of its matches (#1728)', async () => {
@@ -262,7 +266,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup({ ...defaultRoutes, '/fifa/worldcup/v1/matches': worldCupRoute(knockoutMatches) });
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('fifa-wc-2026-knockout');
+    const detail = await harness.adapter.getEventDetails('fifa-wc-2026-knockout', null);
 
     expect(detail).toMatchObject({ externalId: 'fifa-wc-2026-knockout', rounds: 5 });
     expect(detail?.participants).toHaveLength(32);
@@ -276,7 +280,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('fifa-wc-2026-knockout');
+    const detail = await harness.adapter.getEventDetails('fifa-wc-2026-knockout', null);
 
     expect(detail?.participants.length).toBeGreaterThan(0);
     expect(detail?.bracket).toBeUndefined();
@@ -287,7 +291,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('fifa-wc-2022-knockout');
+    const result = await harness.adapter.getLiveScores('fifa-wc-2022-knockout', null);
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'fifa-wc-2022-knockout' });
     expect(result.category === 'GAME' ? result.games.find((game) => game.providerGameId === '2264') : undefined)

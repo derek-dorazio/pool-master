@@ -378,7 +378,7 @@ export class SportEventService {
     const now = this.now();
     const listsSessions = input.providerEvents.some((providerEvent) => providerEvent.sessions !== undefined);
     const [linkedEvents, seasonSlots, namePatterns, sessionTypes] = await Promise.all([
-      this.deps.sportEvents.findByProviderRefs(input.providerId, input.providerEvents.map((providerEvent) => providerEvent.externalId)),
+      this.deps.sportEvents.findByProviderRefs(input.providerId, input.sportLeagueId, input.providerEvents.map((providerEvent) => providerEvent.externalId)),
       this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       this.deps.seasons.findSlotNamePatterns(input.sportLeagueProviderMappingId),
       // Only a slate that lists sessions reads which of them its league plays.
@@ -630,6 +630,7 @@ export class SportEventService {
   }): Promise<ProviderEventDetailsChange[]> {
     const linked = await this.deps.sportEvents.findByProviderRefs(
       input.providerId,
+      input.sportLeagueId,
       input.providerEvents.map((providerEvent) => providerEvent.externalId),
     );
     const providerEventById = new Map(input.providerEvents.map((providerEvent) => [providerEvent.externalId, providerEvent]));

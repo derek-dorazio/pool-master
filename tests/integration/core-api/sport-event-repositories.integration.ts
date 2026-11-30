@@ -139,15 +139,16 @@ async function createPopulatedEvent() {
 }
 
 describe('SportEventRepository — writes', () => {
-  it('creates an event, finds it by the provider\'s id for it, and clears nullable fields with null but leaves undefined ones alone', async () => {
+  it('creates an event, finds it by the provider\'s id for it within its sport league only, and clears nullable fields with null but leaves undefined ones alone', async () => {
     const { events } = repos();
     const event = await createEvent();
     const externalId = `repo-${randomUUID()}`;
     await mapEventToProvider(getPrisma(), event.id, { providerId: 'balldontlie', externalId });
 
-    await expect(events.findByProviderRefs('balldontlie', [externalId])).resolves.toMatchObject([{ id: event.id, providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId }] }]);
-    await expect(events.findByProviderRefs('balldontlie', ['nobody'])).resolves.toEqual([]);
-    await expect(events.findByProviderRefs('no-such-provider', [externalId])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs('balldontlie', event.sportLeagueId, [externalId])).resolves.toMatchObject([{ id: event.id, providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId }] }]);
+    await expect(events.findByProviderRefs('balldontlie', randomUUID(), [externalId])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs('balldontlie', event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs('no-such-provider', event.sportLeagueId, [externalId])).resolves.toEqual([]);
 
     const updated = await events.update(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
 

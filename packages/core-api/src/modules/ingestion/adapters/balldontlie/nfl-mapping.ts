@@ -12,27 +12,27 @@
 
 import { MatchSide, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderBracketMatch, ProviderParticipant, ProviderRosterPlayer, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
+import type { ProviderBracketMatch, ProviderParticipant, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
-import { NflSeasonType, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
+import { NFL_GAMES_ENDPOINT, NflSeasonType, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
+import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
 
 
 /**
  * Games in a full NFL postseason: six Wild Card, four Divisional, two Conference Championship
  * and the Super Bowl. A postseason with fewer is not over, however many of its games are.
  */
-export const NFL_POSTSEASON_GAMES = 13;
+const NFL_POSTSEASON_GAMES = 13;
 
 /** Rounds of an NFL postseason: Wild Card, Divisional, Conference Championship and the Super Bowl. */
-export const NFL_POSTSEASON_ROUNDS = 4;
+const NFL_POSTSEASON_ROUNDS = 4;
 
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
-export const NFL_PLAYOFF_SEEDS = 7;
+const NFL_PLAYOFF_SEEDS = 7;
 
 /** The conferences in the bracket's order: the AFC's matches come first, and its champion is the Super Bowl's home side. */
 const NFL_CONFERENCES = ['AFC', 'NFC'] as const;
@@ -91,34 +91,38 @@ export function scopeOfGame(game: NflGame): NflScope {
     : { kind: NflScopeKind.WEEK, season, week: required(game.week, game.id, 'week') };
 }
 
-function eventStatus(scope: NflScope, games: readonly NflGame[]): SportEvent['status'] {
-  const complete = scope.kind === NflScopeKind.WEEK || games.length >= NFL_POSTSEASON_GAMES;
-  return eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), complete);
-}
 
 /** One event for a scope's games, which must be at least one. */
 export function toNflSportEvent(scope: NflScope, games: readonly NflGame[]): SportEvent {
+  return scope.kind === NflScopeKind.POSTSEASON
+    // The playoffs are four rounds, and over only once all their games are.
+    ? toNflGamesEvent(nflScopeId(scope), 'NFL Playoffs', games, { rounds: NFL_POSTSEASON_ROUNDS, complete: games.length >= NFL_POSTSEASON_GAMES })
+    : toNflGamesEvent(nflScopeId(scope), `NFL Week ${String(scope.week)}`, games, { rounds: 1, complete: true });
+}
+
+/**
+ * One event of games, which must be at least one, by the id and name it is given, and its rounds and
+ * whether its games are all it will have: a scope's, or a week event's read by its slot's code
+ * (#2182), which keeps the id it was asked by and is one round.
+ */
+function toNflGamesEvent(externalId: string, name: string, games: readonly NflGame[], shape: { rounds: number; complete: boolean }): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
-  const status = eventStatus(scope, games);
+  const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), shape.complete);
   return {
-    externalId: nflScopeId(scope),
+    externalId,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.FOOTBALL,
-    name: scope.kind === NflScopeKind.POSTSEASON ? 'NFL Playoffs' : `NFL Week ${String(scope.week)}`,
+    name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     status,
-    // A week's games are one round; the playoffs are four.
-    rounds: scope.kind === NflScopeKind.WEEK ? 1 : NFL_POSTSEASON_ROUNDS,
+    rounds: shape.rounds,
     fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
-    providerSlots: slotPlaysOf(games.map((game, index) => ({ code: nflSlotCodeOf(game), start: times[index] }))),
+    providerSlots: slotPlaysOf(games.flatMap((game, index) => {
+      const code = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
+      return code === null ? [] : [{ code, start: times[index] }];
+    })),
   };
-}
-
-/** A game's code (#2005): its season type and the vendor's own week, which numbers the postseason too. */
-function nflSlotCodeOf(game: NflGame): string {
-  const seasonType = required(game.postseason, game.id, 'postseason') ? ProviderSeasonType.POSTSEASON : ProviderSeasonType.REGULAR_SEASON;
-  return providerSlotCode(seasonType, required(game.week, game.id, 'week'));
 }
 
 /** Every scope the games cover, as one event each, earliest first. */
@@ -198,6 +202,18 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
     homeTeamExternalId: participantFeedId(required(required(game.home_team, game.id, 'home_team').id, game.id, 'home_team.id')),
     awayTeamExternalId: participantFeedId(required(required(game.visitor_team, game.id, 'visitor_team').id, game.id, 'visitor_team.id')),
     scheduledAt: new Date(required(game.date, game.id, 'date')),
+  };
+}
+
+/**
+ * A week event read by its slots' codes (#2182): its games, read by `NFL_GAMES_ENDPOINT`'s row,
+ * with their teams as its field, under the id it was asked by. The row's mapper, beside its row.
+ */
+export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): SportEventDetail {
+  return {
+    ...toNflGamesEvent(eventId, eventId, games, { rounds: 1, complete: true }),
+    participants: toNflFieldParticipants(games),
+    games: toNflScheduledGames(games),
   };
 }
 

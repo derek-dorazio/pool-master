@@ -56,8 +56,8 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderCode, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
+import { EventGrouping, ProviderCode, type ProviderEventScope, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
+import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import { errorMessage } from '../../../../core/error-message';
 import {
   ProviderLeagueRefusedError,
@@ -84,11 +84,14 @@ import { WNBA_PLAYOFFS, wnbaPlayoffsSource } from './wnba-mapping';
 import { NHL_PLAYOFFS, nhlPlayoffsSource } from './nhl-mapping';
 import { parsePlayoffsScope, type PlayoffsLeague } from './series-playoffs';
 import { PlayoffsReader } from './series-playoffs-reader';
-import { parseEplScope } from './epl-mapping';
 import { EplReader } from './epl-reader';
 import { parseWorldCupScope } from './fifa-world-cup-mapping';
 import { WorldCupReader } from './fifa-world-cup-reader';
-import { parseNflScope } from './nfl-mapping';
+import { parseNflScope, toGameScoreUpdates, toNflSlotDetail } from './nfl-mapping';
+import { NFL_GAMES_ENDPOINT } from './nfl-contract';
+import { toEplGameScoreUpdates } from './epl-mapping';
+import { EPL_MATCHES_ENDPOINT } from './soccer-contract';
+import { readSlotGames, type GamesEndpoint } from './provider-slot-codes';
 import { NflReader } from './nfl-reader';
 import { parseCfpScope } from './ncaaf-mapping';
 import { NcaafReader } from './ncaaf-reader';
@@ -170,6 +173,34 @@ interface LeagueReader {
   event(eventId: string): LeagueEventReads | null;
 }
 
+/**
+ * A league whose events are read by their Season slots' codes (#2182): its row of the games
+ * endpoint table, read by the one generic games read, and its mapping of the games it keeps into an
+ * event's teams and scores. Nothing here is a branch on the league.
+ */
+interface SlotGameLeague {
+  reads(eventId: string, season: number, codes: ReadonlySet<string>): LeagueEventReads;
+}
+
+function slotGameLeague<Row>(
+  client: BalldontlieClient,
+  endpoint: GamesEndpoint<Row>,
+  mapping: {
+    details(eventId: string, season: number, games: readonly Row[]): Promise<SportEventDetail>;
+    scores(games: readonly Row[]): GameScoreUpdate[];
+  },
+): SlotGameLeague {
+  return {
+    reads: (eventId, season, codes) => ({
+      details: async () => {
+        const games = await readSlotGames(client, endpoint, season, codes);
+        return games.length === 0 ? null : mapping.details(eventId, season, games);
+      },
+      liveScores: async () => ({ category: 'GAME', externalEventId: eventId, games: mapping.scores(await readSlotGames(client, endpoint, season, codes)) }),
+    }),
+  };
+}
+
 /** A Provider league row the adapter reads (#1997): the row's code, sport and name, with its reader. */
 interface EnabledLeague extends Pick<ProviderLeagueSettings, 'code' | 'sport' | 'name'> {
   reader: LeagueReader;
@@ -235,6 +266,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   private readonly leagues: readonly EnabledLeague[];
   private readonly logger: FastifyBaseLogger | undefined;
   private readonly connection: () => BalldontlieConnection;
+  private readonly slotGameLeagues: Readonly<Record<string, SlotGameLeague>>;
 
   constructor(options: BalldontlieAdapterOptions) {
     this.client = new BalldontlieClient({ ...options, providerId: this.providerId, payloads: this.payloads });
@@ -263,12 +295,29 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       wnba: () => playoffsReader(WNBA_PLAYOFFS, new PlayoffsReader(wnbaPlayoffsSource(this.client), options.logger)),
       nhl: () => playoffsReader(NHL_PLAYOFFS, new PlayoffsReader(nhlPlayoffsSource(this.client), options.logger)),
       mlb: () => playoffsReader(MLB_POSTSEASON, new PlayoffsReader(mlbPostseasonSource(this.client), options.logger)),
-      epl: () => scopedReader(parseEplScope, new EplReader(this.client)),
+      epl: () => {
+        const reader = new EplReader(this.client);
+        // Every matchweek is read by its slot's code (#2182), never by its id.
+        return { events: (dateRange, season) => reader.upcomingEvents(dateRange, season), participants: () => reader.teams(), event: () => null };
+      },
       worldcup: () => scopedReader(parseWorldCupScope, new WorldCupReader(this.client)),
       f1: () => {
         const f1 = new F1Reader(this.client);
         return scopedReader(parseF1Scope, { upcomingEvents: (dateRange, season) => f1.upcomingEvents(dateRange, season), teams: () => f1.drivers(), eventDetails: (eventId) => f1.eventDetails(eventId), liveScores: (eventId) => f1.liveScores(eventId) });
       },
+    };
+    // The leagues whose week events are read by their slots' codes (#2182), each by its row of the
+    // games endpoint table; every other league's events by their ids.
+    const eplReader = new EplReader(this.client);
+    this.slotGameLeagues = {
+      nfl: slotGameLeague(this.client, NFL_GAMES_ENDPOINT, {
+        details: (eventId, _season, games) => Promise.resolve(toNflSlotDetail(eventId, games)),
+        scores: toGameScoreUpdates,
+      }),
+      epl: slotGameLeague(this.client, EPL_MATCHES_ENDPOINT, {
+        details: (eventId, season, matches) => eplReader.slotDetails(eventId, season, matches),
+        scores: toEplGameScoreUpdates,
+      }),
     };
     const leagues: EnabledLeague[] = [];
     for (const league of options.leagues) {
@@ -339,8 +388,8 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * enabled league does, or when the vendor has no such event. Nothing is read for an id no
    * enabled league knows (#2005).
    */
-  async getEventDetails(eventId: string): Promise<SportEventDetail | null> {
-    const event = this.eventReads(eventId);
+  async getEventDetails(eventId: string, scope: ProviderEventScope | null): Promise<SportEventDetail | null> {
+    const event = this.eventReads(eventId, scope);
     return event === null ? null : event.details();
   }
 
@@ -393,14 +442,24 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * enabled league knows, a tournament id the vendor does not know, or a tournament of another
    * format fails the sync rather than returning nothing.
    */
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
-    const event = this.eventReads(eventId);
+  async getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<LiveScoreResult> {
+    const event = this.eventReads(eventId, scope);
     if (event === null) throw new Error(`BALLDONTLIE reads no enabled league with an event ${eventId}.`);
     return event.liveScores();
   }
 
-  /** The reads of the event an id names, from the first enabled league that knows it. */
-  private eventReads(eventId: string): LeagueEventReads | null {
+  /**
+   * The reads of an event: a game league's by its Season slots' codes, from the league its scope
+   * names (#2182), where that league reads the event so; otherwise the event an id names, from the
+   * first enabled league that knows it.
+   */
+  private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
+    // Only an event per slot is read by its codes so far: a competition that is one event (a
+    // postseason, a bracket) keeps its id until its bracket moves into the model (10h-2).
+    if (scope !== null && scope.eventGrouping === EventGrouping.EVENT_PER_SLOT && scope.providerSlotCodes.length > 0 && scope.providerSeasonId !== null
+      && this.servesLeague(scope.providerLeagueCode) && Object.hasOwn(this.slotGameLeagues, scope.providerLeagueCode)) {
+      return this.slotGameLeagues[scope.providerLeagueCode].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.providerSlotCodes));
+    }
     for (const league of this.leagues) {
       const event = league.reader.event(eventId);
       if (event !== null) return event;
@@ -556,7 +615,11 @@ const SEASON_ID_PATTERN = /^\d{4}$/;
  * is not a vendor season number throws, since reading a guessed season would sync the wrong one.
  */
 function seasonOf(providerSeasonId: string | undefined): number | undefined {
-  if (providerSeasonId === undefined) return undefined;
+  return providerSeasonId === undefined ? undefined : seasonOfId(providerSeasonId);
+}
+
+/** The vendor season a Season's provider id names; an id that is not a vendor season number throws. */
+function seasonOfId(providerSeasonId: string): number {
   if (!SEASON_ID_PATTERN.test(providerSeasonId)) {
     throw new Error(`BALLDONTLIE has no season with the id "${providerSeasonId}"`);
   }

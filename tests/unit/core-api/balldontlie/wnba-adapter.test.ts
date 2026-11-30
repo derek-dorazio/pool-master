@@ -118,7 +118,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason');
+      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
 
       expect(detail).toMatchObject({ externalId: 'wnba-2025-postseason', sport: Sport.BASKETBALL, status: 'COMPLETED', fieldLocked: true });
       expect(detail?.participants).toHaveLength(8);
@@ -131,7 +131,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason');
+      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
 
       const team = (id: number) => String(id);
       // Minnesota 1 v Golden State 8, Phoenix 4 v New York 5, Atlanta 3 v Indiana 6, Las Vegas 2 v Seattle 7.
@@ -158,7 +158,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup({ ...defaultRoutes, '/wnba/v1/standings': () => ({ status: 401, body: { error: 'Unauthorized' } }) }, NOW, logger);
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason');
+      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
 
       expect(detail).toMatchObject({ rounds: 3 });
       expect(detail?.participants).toHaveLength(8);
@@ -174,14 +174,14 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup({ ...defaultRoutes, '/wnba/v1/standings': () => ({ status: 400, body: { error: 'Bad request' } }) });
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('wnba-2025-postseason')).rejects.toThrow('/wnba/v1/standings');
+      await expect(harness.adapter.getEventDetails('wnba-2025-postseason', null)).rejects.toThrow('/wnba/v1/standings');
     });
 
     it('gives nothing for a season with no playoff game yet, however many regular season games it has', async () => {
       const harness = setup({ ...defaultRoutes, '/wnba/v1/games': pagedRoute(games.filter((game) => game['postseason'] === false)) });
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('wnba-2026-postseason')).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('wnba-2026-postseason', null)).resolves.toBeNull();
     });
   });
 
@@ -201,7 +201,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('wnba-2026-postseason');
+    const result = await harness.adapter.getLiveScores('wnba-2026-postseason', null);
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'wnba-2026-postseason' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.homeTeamExternalId, game.state, game.homeScore, game.awayScore]) : []).toEqual([
@@ -216,7 +216,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
     const harness = setup({ ...defaultRoutes, '/wnba/v1/games': pagedRoute(many) });
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('wnba-2026-postseason');
+    const result = await harness.adapter.getLiveScores('wnba-2026-postseason', null);
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
     expect(harness.api.requests).toHaveLength(2);

@@ -19,32 +19,25 @@ import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
-import type { SoccerMatch, SoccerTeam } from './soccer-contract';
+import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './soccer-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
+import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
 
-export const EPL_MATCHES_PATH = '/epl/v2/matches';
+export const EPL_MATCHES_PATH = EPL_MATCHES_ENDPOINT.path;
 export const EPL_TEAMS_PATH = '/epl/v2/teams';
 
 
 /** One Premier League matchweek. */
-export interface EplScope {
+interface EplScope {
   season: number;
   matchweek: number;
 }
 
-const SCOPE_ID_PATTERN = /^epl-(\d{4})-matchweek-([1-9]\d?)$/;
-
-export function eplScopeId(scope: EplScope): string {
+function eplScopeId(scope: EplScope): string {
   return `epl-${String(scope.season)}-matchweek-${String(scope.matchweek)}`;
 }
 
-/** The scope an event id names, or null when it names no Premier League matchweek. */
-export function parseEplScope(eventId: string): EplScope | null {
-  const match = SCOPE_ID_PATTERN.exec(eventId);
-  return match ? { season: Number(match[1]), matchweek: Number(match[2]) } : null;
-}
 
 
 /** A field the document leaves optional but without which a row cannot be used. */
@@ -58,29 +51,36 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no id)' : String(match.id)}`;
 
 /** One event for a matchweek's matches, which must be at least one. */
-export function toEplMatchweekEvent(scope: EplScope, matches: readonly SoccerMatch[]): SportEvent {
+function toEplMatchweekEvent(scope: EplScope, matches: readonly SoccerMatch[]): SportEvent {
+  return toEplGamesEvent(eplScopeId(scope), `Premier League Matchweek ${String(scope.matchweek)}`, matches);
+}
+
+/**
+ * One event of matches, which must be at least one, by the id and name it is given: a matchweek's,
+ * or a slot event's read by its slot's code (#2182), which keeps the id it was asked by.
+ */
+export function toEplGamesEvent(externalId: string, name: string, matches: readonly SoccerMatch[]): SportEvent {
   const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_PATH, matchName(match), 'date')));
   const status = eventStatusOf(matches.map((match) => PROGRESS_BY_STATE[match.status_state]), true);
   return {
-    externalId: eplScopeId(scope),
+    externalId,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.SOCCER,
-    name: `Premier League Matchweek ${String(scope.matchweek)}`,
+    name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     status,
     rounds: 1,
     fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
-    // A league match's code is the vendor's round number: the regular season is all there is.
-    providerSlots: slotPlaysOf(matches.map((match, index) => ({
-      code: providerSlotCode(ProviderSeasonType.REGULAR_SEASON, required(match.round_number, EPL_MATCHES_PATH, matchName(match), 'round_number')),
-      start: times[index],
-    }))),
+    providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
+      const code = gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match);
+      return code === null ? [] : [{ code, start: times[index] }];
+    })),
   };
 }
 
 /** A season's matches by matchweek, each matchweek's in the order the vendor lists them. */
-export function matchesByMatchweek(matches: readonly SoccerMatch[]): Map<number, SoccerMatch[]> {
+function matchesByMatchweek(matches: readonly SoccerMatch[]): Map<number, SoccerMatch[]> {
   const byMatchweek = new Map<number, SoccerMatch[]>();
   for (const match of matches) {
     const matchweek = match.round_number;
