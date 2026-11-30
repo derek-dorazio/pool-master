@@ -6756,9 +6756,22 @@ export type SportLeagueDto = {
         providerId: string;
     } | null;
     /**
-     * How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.
+     * How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.
      */
     autoReleaseDaysBeforeStart: number | null;
+    /**
+     * The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves.
+     */
+    autoReleaseDaysRange: {
+        /**
+         * The shortest window, in days.
+         */
+        min: number;
+        /**
+         * The longest window, in days.
+         */
+        max: number;
+    };
     /**
      * The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.
      */
@@ -6915,9 +6928,22 @@ export type SportLeagueListResponse = {
             providerId: string;
         } | null;
         /**
-         * How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.
+         * How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.
          */
         autoReleaseDaysBeforeStart: number | null;
+        /**
+         * The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves.
+         */
+        autoReleaseDaysRange: {
+            /**
+             * The shortest window, in days.
+             */
+            min: number;
+            /**
+             * The longest window, in days.
+             */
+            max: number;
+        };
         /**
          * The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.
          */
@@ -7051,9 +7077,22 @@ export type SportLeagueResponse = {
             providerId: string;
         } | null;
         /**
-         * How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.
+         * How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.
          */
         autoReleaseDaysBeforeStart: number | null;
+        /**
+         * The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves.
+         */
+        autoReleaseDaysRange: {
+            /**
+             * The shortest window, in days.
+             */
+            min: number;
+            /**
+             * The longest window, in days.
+             */
+            max: number;
+        };
         /**
          * The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.
          */
@@ -7104,7 +7143,7 @@ export type UpdateSportLeagueRequest = {
     name?: string;
     isActive?: boolean;
     /**
-     * Days before an event's start that its automatic release begins, 1 to 30; null turns automatic release off for the sport league.
+     * Days before an event's next slot starts that its automatic release begins, within autoReleaseDaysRange; null turns automatic release off for the sport league.
      */
     autoReleaseDaysBeforeStart?: number | null;
     /**
@@ -7244,7 +7283,7 @@ export type SportLeagueOverviewDto = {
             /**
              * The ready checks that held it, in check order.
              */
-            failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+            failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
         }>;
     }>;
     /**
@@ -7397,7 +7436,7 @@ export type SportLeagueOverviewListResponse = {
                 /**
                  * The ready checks that held it, in check order.
                  */
-                failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+                failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
             }>;
         }>;
         /**
@@ -7560,7 +7599,7 @@ export type SportLeagueEventOverviewDto = {
         /**
          * The ready checks that held it, in check order; empty when released.
          */
-        failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+        failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
     } | null;
     /**
      * How many participants its field holds; null until a field loads.
@@ -7658,7 +7697,7 @@ export type SportLeagueEventOverviewDto = {
             /**
              * The ready checks that held it, in check order.
              */
-            failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+            failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
         }>;
     }>;
     /**
@@ -7714,7 +7753,7 @@ export type SportLeagueEventOverviewListResponse = {
             /**
              * The ready checks that held it, in check order; empty when released.
              */
-            failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+            failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
         } | null;
         /**
          * How many participants its field holds; null until a field loads.
@@ -7812,7 +7851,7 @@ export type SportLeagueEventOverviewListResponse = {
                 /**
                  * The ready checks that held it, in check order.
                  */
-                failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+                failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
             }>;
         }>;
         /**
@@ -7983,7 +8022,7 @@ export type SportEventOverviewDto = {
             /**
              * The ready checks that held it, in check order.
              */
-            failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+            failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
         }>;
     }>;
     /**
@@ -8180,7 +8219,7 @@ export type SportEventOverviewResponse = {
                 /**
                  * The ready checks that held it, in check order.
                  */
-                failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+                failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
             }>;
         }>;
         /**
@@ -10059,21 +10098,15 @@ export type SportEventAdminCountsDto = {
  * One ready check of a draft event's release, keyed by which check it is.
  */
 export type ReleaseCheckDto = {
-    key: 'NOT_STARTED';
-    /**
-     * Whether the check passed.
-     */
-    passed: boolean;
-    /**
-     * NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-     */
-    value: string;
-} | {
     key: 'ROUNDS_SCHEDULED';
     /**
      * Whether the check passed.
      */
     passed: boolean;
+    /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
     /**
      * ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes.
      */
@@ -10085,6 +10118,10 @@ export type ReleaseCheckDto = {
      */
     passed: boolean;
     /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+    /**
      * FIELD_LOADED: how many participants are in the field; at least one passes.
      */
     value: number;
@@ -10094,6 +10131,10 @@ export type ReleaseCheckDto = {
      * Whether the check passed.
      */
     passed: boolean;
+    /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
     /**
      * TIERS_ASSIGNED: how many active field participants have no tier; 0 passes.
      */
@@ -10105,6 +10146,10 @@ export type ReleaseCheckDto = {
      */
     passed: boolean;
     /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+    /**
      * TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier.
      */
     value: Array<number>;
@@ -10114,6 +10159,10 @@ export type ReleaseCheckDto = {
      * Whether the check passed.
      */
     passed: boolean;
+    /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
     /**
      * PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.
      */
@@ -10125,15 +10174,37 @@ export type ReleaseCheckDto = {
      */
     passed: boolean;
     /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+    /**
      * BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.
      */
     value: Array<string>;
+} | {
+    key: 'SEEDS_PRESENT';
+    /**
+     * Whether the check passed.
+     */
+    passed: boolean;
+    /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+    /**
+     * SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then.
+     */
+    value: number;
 } | {
     key: 'CONTEST_SETUPS_ON';
     /**
      * Whether the check passed.
      */
     passed: boolean;
+    /**
+     * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+     */
+    holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
     /**
      * CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes.
      */
@@ -10173,7 +10244,7 @@ export type SportEventAutoReleaseCheckDto = {
     /**
      * The ready checks that held it, in check order; empty when RELEASED.
      */
-    failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+    failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
 };
 
 /**
@@ -10702,21 +10773,15 @@ export type SportEventDto = {
      * A DRAFT event's ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin's release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin's read of the one event; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released.
      */
     releaseChecks: Array<{
-        key: 'NOT_STARTED';
-        /**
-         * Whether the check passed.
-         */
-        passed: boolean;
-        /**
-         * NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-         */
-        value: string;
-    } | {
         key: 'ROUNDS_SCHEDULED';
         /**
          * Whether the check passed.
          */
         passed: boolean;
+        /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
         /**
          * ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes.
          */
@@ -10728,6 +10793,10 @@ export type SportEventDto = {
          */
         passed: boolean;
         /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+        /**
          * FIELD_LOADED: how many participants are in the field; at least one passes.
          */
         value: number;
@@ -10737,6 +10806,10 @@ export type SportEventDto = {
          * Whether the check passed.
          */
         passed: boolean;
+        /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
         /**
          * TIERS_ASSIGNED: how many active field participants have no tier; 0 passes.
          */
@@ -10748,6 +10821,10 @@ export type SportEventDto = {
          */
         passed: boolean;
         /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+        /**
          * TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier.
          */
         value: Array<number>;
@@ -10757,6 +10834,10 @@ export type SportEventDto = {
          * Whether the check passed.
          */
         passed: boolean;
+        /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
         /**
          * PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.
          */
@@ -10768,15 +10849,37 @@ export type SportEventDto = {
          */
         passed: boolean;
         /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+        /**
          * BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.
          */
         value: Array<string>;
+    } | {
+        key: 'SEEDS_PRESENT';
+        /**
+         * Whether the check passed.
+         */
+        passed: boolean;
+        /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+        /**
+         * SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then.
+         */
+        value: number;
     } | {
         key: 'CONTEST_SETUPS_ON';
         /**
          * Whether the check passed.
          */
         passed: boolean;
+        /**
+         * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+         */
+        holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
         /**
          * CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes.
          */
@@ -10797,7 +10900,7 @@ export type SportEventDto = {
         /**
          * The ready checks that held it, in check order; empty when RELEASED.
          */
-        failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+        failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
     } | null;
     /**
      * The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them.
@@ -11272,21 +11375,15 @@ export type SportEventListResponse = {
          * A DRAFT event's ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin's release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin's read of the one event; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released.
          */
         releaseChecks: Array<{
-            key: 'NOT_STARTED';
-            /**
-             * Whether the check passed.
-             */
-            passed: boolean;
-            /**
-             * NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-             */
-            value: string;
-        } | {
             key: 'ROUNDS_SCHEDULED';
             /**
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes.
              */
@@ -11298,6 +11395,10 @@ export type SportEventListResponse = {
              */
             passed: boolean;
             /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
              * FIELD_LOADED: how many participants are in the field; at least one passes.
              */
             value: number;
@@ -11307,6 +11408,10 @@ export type SportEventListResponse = {
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * TIERS_ASSIGNED: how many active field participants have no tier; 0 passes.
              */
@@ -11318,6 +11423,10 @@ export type SportEventListResponse = {
              */
             passed: boolean;
             /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
              * TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier.
              */
             value: Array<number>;
@@ -11327,6 +11436,10 @@ export type SportEventListResponse = {
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.
              */
@@ -11338,15 +11451,37 @@ export type SportEventListResponse = {
              */
             passed: boolean;
             /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
              * BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.
              */
             value: Array<string>;
+        } | {
+            key: 'SEEDS_PRESENT';
+            /**
+             * Whether the check passed.
+             */
+            passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
+             * SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then.
+             */
+            value: number;
         } | {
             key: 'CONTEST_SETUPS_ON';
             /**
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes.
              */
@@ -11367,7 +11502,7 @@ export type SportEventListResponse = {
             /**
              * The ready checks that held it, in check order; empty when RELEASED.
              */
-            failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+            failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
         } | null;
         /**
          * The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them.
@@ -11817,21 +11952,15 @@ export type SportEventResponse = {
          * A DRAFT event's ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin's release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin's read of the one event; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released.
          */
         releaseChecks: Array<{
-            key: 'NOT_STARTED';
-            /**
-             * Whether the check passed.
-             */
-            passed: boolean;
-            /**
-             * NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-             */
-            value: string;
-        } | {
             key: 'ROUNDS_SCHEDULED';
             /**
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes.
              */
@@ -11843,6 +11972,10 @@ export type SportEventResponse = {
              */
             passed: boolean;
             /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
              * FIELD_LOADED: how many participants are in the field; at least one passes.
              */
             value: number;
@@ -11852,6 +11985,10 @@ export type SportEventResponse = {
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * TIERS_ASSIGNED: how many active field participants have no tier; 0 passes.
              */
@@ -11863,6 +12000,10 @@ export type SportEventResponse = {
              */
             passed: boolean;
             /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
              * TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier.
              */
             value: Array<number>;
@@ -11872,6 +12013,10 @@ export type SportEventResponse = {
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.
              */
@@ -11883,15 +12028,37 @@ export type SportEventResponse = {
              */
             passed: boolean;
             /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
              * BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.
              */
             value: Array<string>;
+        } | {
+            key: 'SEEDS_PRESENT';
+            /**
+             * Whether the check passed.
+             */
+            passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
+            /**
+             * SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then.
+             */
+            value: number;
         } | {
             key: 'CONTEST_SETUPS_ON';
             /**
              * Whether the check passed.
              */
             passed: boolean;
+            /**
+             * Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             */
+            holds: 'EVERY_RELEASE' | 'AUTOMATIC_RELEASE' | 'NOTHING';
             /**
              * CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes.
              */
@@ -11912,7 +12079,7 @@ export type SportEventResponse = {
             /**
              * The ready checks that held it, in check order; empty when RELEASED.
              */
-            failedChecks: Array<'NOT_STARTED' | 'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'CONTEST_SETUPS_ON'>;
+            failedChecks: Array<'ROUNDS_SCHEDULED' | 'FIELD_LOADED' | 'TIERS_ASSIGNED' | 'TIERS_FILLED' | 'PRICES_ASSIGNED' | 'BRACKET_COMPLETE' | 'SEEDS_PRESENT' | 'CONTEST_SETUPS_ON'>;
         } | null;
         /**
          * The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them.
@@ -39960,11 +40127,11 @@ export type ReleaseEventErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * SPORT_EVENT_NOT_DRAFT: the event has already been released. SPORT_EVENT_ALREADY_STARTED: its start time has passed.
+     * SPORT_EVENT_NOT_DRAFT: the event has already been released.
      */
     409: ErrorEnvelope;
     /**
-     * SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, or a bracket event's bracket is incomplete. The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823).
+     * SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event's bracket is incomplete, or, inside its sport league's automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.
      */
     422: ErrorEnvelope;
 };

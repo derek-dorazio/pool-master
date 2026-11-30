@@ -65,7 +65,7 @@ describe('extractErrorMessage', () => {
 
   it('shows the code\'s own display string when the screen\'s context has no wording for that code', () => {
     const err = new ApiError({ error: { code: 'CONTEST_FULL', message: 'Full.' } });
-    expect(extractErrorMessage(err, { context: 'createEvent' })).toBe('This contest is full.');
+    expect(extractErrorMessage(err, { context: 'gamePicks' })).toBe('This contest is full.');
   });
 
   it('tries a screen\'s contexts in order, so the first with wording for the code wins', () => {

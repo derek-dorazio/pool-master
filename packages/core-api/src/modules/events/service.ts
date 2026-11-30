@@ -29,7 +29,6 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   AutoReleaseCheckOutcome,
-  blocksManualRelease,
   eventDatesFromSlots,
   testEventSlotRefusal,
   type TestEventSlotRefusal,
@@ -37,6 +36,8 @@ import {
   eventSportDefinition,
   isProviderSyncedEvent,
   isWithinAutoReleaseWindow,
+  nextSlotToStart,
+  pairingNeedsSeeds,
   matchProviderSlots,
   placeSlotsByName,
   providerSourceIdOf,
@@ -50,7 +51,7 @@ import {
   type ReleaseAttemptResult,
   ReleaseAttemptSkipReason,
   type ReleaseCheck,
-  ReleaseCheckKey,
+  type ReleaseCheckKey,
   type Sport,
   type SportEvent,
   SportEventStatus,
@@ -65,8 +66,8 @@ import {
   type SyncSeasonSlot,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
-import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks } from './release-checks';
-import type { EventLifecycleService } from './event-lifecycle-service';
+import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
+import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, providerEventRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
@@ -739,14 +740,14 @@ export class SportEventService {
 
   /**
    * "Release for contests" (#431): DRAFT → SCHEDULED, after which commissioners can build
-   * contests on the event and its tiers and prices are locked for good. 409
-   * SPORT_EVENT_NOT_DRAFT once released; 409 SPORT_EVENT_ALREADY_STARTED once its start time
-   * has passed; 422 SPORT_EVENT_NOT_READY while its field is empty, any active participant
-   * has no tier, any tier has no active participant (no entry could pick from it), its
-   * prices are not assigned or miss an active participant (#93), or, for a sport that plays a
-   * bracket, its bracket is incomplete (#698). These are the ready checks `blocksManualRelease`
-   * names (#1823); the rounds, provider-link and contest-setup checks hold only the automatic
-   * release.
+   * contests on the event and its tiers and prices are locked for good; its status then follows
+   * its slots (`refresh-released-event-status`), so an event released late lands where its slots
+   * are (#2049). 409 SPORT_EVENT_NOT_DRAFT once released; 422 SPORT_EVENT_NOT_READY while a ready
+   * check that holds every release fails: its field is empty, any active participant has no tier,
+   * any tier has no active participant (no entry could pick from it), its prices are not assigned
+   * or miss an active participant (#93), for a sport that plays a bracket its bracket is
+   * incomplete (#698), or inside its league's automatic release window a slot that pairs by seed
+   * lacks seeds. A late release is allowed: it loses only the slots already under way.
    */
   async releaseEvent(sportEventId: string): Promise<SportEventAdminSummary> {
     const summary = await this.requireAdminSummary(sportEventId);
@@ -759,19 +760,8 @@ export class SportEventService {
         409,
       );
     }
-    // The checks only the automatic release waits for leave the root admin's judgement alone.
-    const failed = failedReleaseChecks(await this.releaseChecksFor(summary)).filter((check) => blocksManualRelease(check.key));
-    if (failed.some((check) => check.key === ReleaseCheckKey.NOT_STARTED)) {
-      this.deps.logger?.warn(
-        { sportEventId, startDate: event.startDate.toISOString() },
-        'Refused to release a sport event whose start time has passed',
-      );
-      throw new SportEventError(
-        `Sport event ${sportEventId} has already started, so it can no longer be released.`,
-        'SPORT_EVENT_ALREADY_STARTED',
-        409,
-      );
-    }
+    // The checks only the automatic release waits for, and warnings, leave the root admin's judgement alone.
+    const failed = manualReleaseBlockers(await this.releaseChecksFor(summary));
     if (failed.length > 0) {
       this.deps.logger?.warn(
         { sportEventId, failedChecks: failed.map((check) => ({ key: check.key, value: check.value })) },
@@ -783,7 +773,7 @@ export class SportEventService {
         422,
       );
     }
-    const released = await this.release(sportEventId);
+    const released = await this.release(sportEventId, { type: 'ROOT_ADMIN' });
     // The admin's judgement replaces the automatic one: no stored hold outlives the release.
     await this.deps.sportEvents.recordAutoReleaseCheck(sportEventId, null);
     // A release moves only the status (its follow-ups are jobs), so the counts and slots read for
@@ -822,7 +812,7 @@ export class SportEventService {
       );
       return { outcome: ReleaseAttemptOutcome.HELD, checks, sameHoldAsBefore };
     }
-    await this.release(sportEventId);
+    await this.release(sportEventId, { type: 'SYSTEM' });
     await this.deps.sportEvents.recordAutoReleaseCheck(sportEventId, { checkedAt, outcome: AutoReleaseCheckOutcome.RELEASED, failedChecks: [] });
     this.deps.logger?.info({ action: 'events.autoRelease.released', data: { sportEventId } }, 'Released a sport event automatically');
     return { outcome: ReleaseAttemptOutcome.RELEASED, checks };
@@ -832,20 +822,27 @@ export class SportEventService {
   private async autoReleaseSkipReason(event: SportEvent): Promise<ReleaseAttemptSkipReason | null> {
     if (event.status !== SportEventStatus.DRAFT) return ReleaseAttemptSkipReason.NOT_DRAFT;
     if (!isProviderSyncedEvent(event)) return ReleaseAttemptSkipReason.NOT_SYNCED;
-    const sportLeague = await this.deps.sportLeagues.findById(event.sportLeagueId);
+    const [sportLeague, slots] = await Promise.all([
+      this.deps.sportLeagues.findById(event.sportLeagueId),
+      this.deps.sportEvents.findSlots([event.id]).then((byEvent) => byEvent.get(event.id) ?? []),
+    ]);
     const days = sportLeague?.isActive ? sportLeague.autoReleaseDaysBeforeStart : null;
     if (days === null) return ReleaseAttemptSkipReason.AUTO_RELEASE_OFF;
-    if (!isWithinAutoReleaseWindow(event.startDate, days, this.now())) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
+    // The window opens before the event's next slot still to start (#2049); with none ahead it never does.
+    const now = this.now();
+    if (!isWithinAutoReleaseWindow(nextSlotToStart(slots, event, now), days, now)) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
     return null;
   }
 
-  /** DRAFT → SCHEDULED through the one status path, whether a root admin or the sweep released it. */
-  /** Releases the draft; answers the event as the release left it. */
-  private async release(sportEventId: string): Promise<SportEvent> {
+  /**
+   * DRAFT → SCHEDULED through the one status path, whether a root admin (ROOT_ADMIN) or the sweep
+   * (SYSTEM) released it; answers the event as the release left it.
+   */
+  private async release(sportEventId: string, actor: SportEventStatusTransitionActor): Promise<SportEvent> {
     const { sportEvent } = await this.deps.lifecycle.applySportEventStatusTransition({
       sportEventId,
       toStatus: SportEventStatus.SCHEDULED,
-      actor: { type: 'ROOT_ADMIN' },
+      actor,
       release: true,
     });
     this.deps.logger?.info({ sportEventId }, 'Released sport event for contests');
@@ -877,25 +874,29 @@ export class SportEventService {
    */
   async releaseBlockersOf(sportEventId: string): Promise<string[]> {
     const summary = await this.requireAdminSummary(sportEventId);
-    const checks = await this.releaseChecksFor(summary);
-    // The email is about what to do before the start, so the start itself is not one of them.
-    const failed = failedReleaseChecks(checks).filter((check) => check.key !== ReleaseCheckKey.NOT_STARTED);
-    return this.describeFailed(summary.event, failed);
+    return this.describeFailed(summary.event, failedReleaseChecks(await this.releaseChecksFor(summary)));
   }
 
   /** The event's ready checks as it stands now (#1823): its admin counts, its release facts and its bracket. */
   private async releaseChecksFor(summary: SportEventAdminSummary): Promise<ReleaseCheck[]> {
-    const { event } = summary;
-    const [facts, bracketBlockers] = await Promise.all([
+    const { event, slots } = summary;
+    const pairsBySeed = slots.some((slot) => pairingNeedsSeeds(slot.pairing));
+    const [facts, bracketBlockers, sportLeague] = await Promise.all([
       this.deps.sportEvents.findReleaseFacts({
         id: event.id,
         sportLeagueId: event.sportLeagueId,
+        pairsBySeed,
       }),
       eventPlaysMatches(event) ? this.deps.bracket.releaseBlockers(event) : Promise.resolve(null),
+      pairsBySeed ? this.deps.sportLeagues.findById(event.sportLeagueId) : Promise.resolve(null),
     ]);
+    const now = this.now();
     return evaluateReleaseChecks({
-      startDate: event.startDate,
-      now: this.now(),
+      now,
+      nextSlotStart: nextSlotToStart(slots, event, now),
+      autoReleaseDays: sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
+      pairsBySeed,
+      unseededParticipantCount: facts.unseededParticipantCount,
       scheduledRoundCount: facts.scheduledRoundCount,
       participantCount: summary.participantCount,
       untieredParticipantCount: summary.adminCounts.untieredParticipantCount,

@@ -2094,7 +2094,7 @@ export interface paths {
         put?: never;
         /**
          * Release a draft sport event for contests
-         * @description DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier, every tier has an active participant, and the start time has not passed. An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only.
+         * @description DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only.
          */
         post: operations["releaseEvent"];
         delete?: never;
@@ -2783,7 +2783,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport league
-         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. autoReleaseDaysBeforeStart sets how many days before its start a synced draft event is released on its own once its ready checks pass, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). Root admin only.
+         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). Root admin only.
          */
         patch: operations["updateSportLeague"];
         trace?: never;
@@ -9042,8 +9042,15 @@ export interface components {
                 /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
                 providerId: string;
             } | null;
-            /** @description How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
+            /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
             autoReleaseDaysBeforeStart: number | null;
+            /** @description The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves. */
+            autoReleaseDaysRange: {
+                /** @description The shortest window, in days. */
+                min: number;
+                /** @description The longest window, in days. */
+                max: number;
+            };
             /**
              * Format: uuid
              * @description The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.
@@ -9167,8 +9174,15 @@ export interface components {
                     /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
                     providerId: string;
                 } | null;
-                /** @description How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
+                /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
                 autoReleaseDaysBeforeStart: number | null;
+                /** @description The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves. */
+                autoReleaseDaysRange: {
+                    /** @description The shortest window, in days. */
+                    min: number;
+                    /** @description The longest window, in days. */
+                    max: number;
+                };
                 /**
                  * Format: uuid
                  * @description The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.
@@ -9278,8 +9292,15 @@ export interface components {
                     /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
                     providerId: string;
                 } | null;
-                /** @description How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
+                /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
                 autoReleaseDaysBeforeStart: number | null;
+                /** @description The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves. */
+                autoReleaseDaysRange: {
+                    /** @description The shortest window, in days. */
+                    min: number;
+                    /** @description The longest window, in days. */
+                    max: number;
+                };
                 /**
                  * Format: uuid
                  * @description The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.
@@ -9327,7 +9348,7 @@ export interface components {
         UpdateSportLeagueRequest: {
             name?: string;
             isActive?: boolean;
-            /** @description Days before an event's start that its automatic release begins, 1 to 30; null turns automatic release off for the sport league. */
+            /** @description Days before an event's next slot starts that its automatic release begins, within autoReleaseDaysRange; null turns automatic release off for the sport league. */
             autoReleaseDaysBeforeStart?: number | null;
             /**
              * Format: uuid
@@ -9444,7 +9465,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                 }[];
             })[];
             /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
@@ -9569,7 +9590,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                     }[];
                 })[];
                 /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
@@ -9728,7 +9749,7 @@ export interface components {
                 /** @enum {string} */
                 outcome: "RELEASED" | "HELD";
                 /** @description The ready checks that held it, in check order; empty when released. */
-                failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
             } | null;
             /** @description How many participants its field holds; null until a field loads. */
             fieldSize: number | null;
@@ -9809,7 +9830,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                 }[];
             })[];
             /**
@@ -9867,7 +9888,7 @@ export interface components {
                     /** @enum {string} */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when released. */
-                    failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                 } | null;
                 /** @description How many participants its field holds; null until a field loads. */
                 fieldSize: number | null;
@@ -9948,7 +9969,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                     }[];
                 })[];
                 /**
@@ -10099,7 +10120,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                 }[];
             })[];
             /**
@@ -10272,7 +10293,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                     }[];
                 })[];
                 /**
@@ -11782,19 +11803,14 @@ export interface components {
         /** @description One ready check of a draft event's release, keyed by which check it is. */
         ReleaseCheckDto: {
             /** @enum {string} */
-            key: "NOT_STARTED";
-            /** @description Whether the check passed. */
-            passed: boolean;
-            /**
-             * Format: date-time
-             * @description NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-             */
-            value: string;
-        } | {
-            /** @enum {string} */
             key: "ROUNDS_SCHEDULED";
             /** @description Whether the check passed. */
             passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes. */
             value: number;
         } | {
@@ -11802,6 +11818,11 @@ export interface components {
             key: "FIELD_LOADED";
             /** @description Whether the check passed. */
             passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description FIELD_LOADED: how many participants are in the field; at least one passes. */
             value: number;
         } | {
@@ -11809,6 +11830,11 @@ export interface components {
             key: "TIERS_ASSIGNED";
             /** @description Whether the check passed. */
             passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description TIERS_ASSIGNED: how many active field participants have no tier; 0 passes. */
             value: number;
         } | {
@@ -11816,6 +11842,11 @@ export interface components {
             key: "TIERS_FILLED";
             /** @description Whether the check passed. */
             passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier. */
             value: number[];
         } | {
@@ -11823,6 +11854,11 @@ export interface components {
             key: "PRICES_ASSIGNED";
             /** @description Whether the check passed. */
             passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes. */
             value: number | null;
         } | {
@@ -11830,13 +11866,35 @@ export interface components {
             key: "BRACKET_COMPLETE";
             /** @description Whether the check passed. */
             passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes. */
             value: string[];
+        } | {
+            /** @enum {string} */
+            key: "SEEDS_PRESENT";
+            /** @description Whether the check passed. */
+            passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+            /** @description SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+            value: number;
         } | {
             /** @enum {string} */
             key: "CONTEST_SETUPS_ON";
             /** @description Whether the check passed. */
             passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
             /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
             value: number;
         };
@@ -11871,7 +11929,7 @@ export interface components {
              */
             outcome: "RELEASED" | "HELD";
             /** @description The ready checks that held it, in check order; empty when RELEASED. */
-            failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+            failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
         };
         /** @description The provider's id for an event, written by the events sync when it created the event from the provider's schedule. (Admin-only: operational detail no member surface reads.) */
         SportEventProviderMappingDto: {
@@ -12273,19 +12331,14 @@ export interface components {
             /** @description A DRAFT event's ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin's release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin's read of the one event; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released. */
             releaseChecks: ({
                 /** @enum {string} */
-                key: "NOT_STARTED";
-                /** @description Whether the check passed. */
-                passed: boolean;
-                /**
-                 * Format: date-time
-                 * @description NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-                 */
-                value: string;
-            } | {
-                /** @enum {string} */
                 key: "ROUNDS_SCHEDULED";
                 /** @description Whether the check passed. */
                 passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes. */
                 value: number;
             } | {
@@ -12293,6 +12346,11 @@ export interface components {
                 key: "FIELD_LOADED";
                 /** @description Whether the check passed. */
                 passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description FIELD_LOADED: how many participants are in the field; at least one passes. */
                 value: number;
             } | {
@@ -12300,6 +12358,11 @@ export interface components {
                 key: "TIERS_ASSIGNED";
                 /** @description Whether the check passed. */
                 passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description TIERS_ASSIGNED: how many active field participants have no tier; 0 passes. */
                 value: number;
             } | {
@@ -12307,6 +12370,11 @@ export interface components {
                 key: "TIERS_FILLED";
                 /** @description Whether the check passed. */
                 passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier. */
                 value: number[];
             } | {
@@ -12314,6 +12382,11 @@ export interface components {
                 key: "PRICES_ASSIGNED";
                 /** @description Whether the check passed. */
                 passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes. */
                 value: number | null;
             } | {
@@ -12321,13 +12394,35 @@ export interface components {
                 key: "BRACKET_COMPLETE";
                 /** @description Whether the check passed. */
                 passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes. */
                 value: string[];
+            } | {
+                /** @enum {string} */
+                key: "SEEDS_PRESENT";
+                /** @description Whether the check passed. */
+                passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                /** @description SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                value: number;
             } | {
                 /** @enum {string} */
                 key: "CONTEST_SETUPS_ON";
                 /** @description Whether the check passed. */
                 passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                 /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
                 value: number;
             })[] | null;
@@ -12344,7 +12439,7 @@ export interface components {
                  */
                 outcome: "RELEASED" | "HELD";
                 /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
             } | null;
             /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
             adminCounts: {
@@ -12712,19 +12807,14 @@ export interface components {
                 /** @description A DRAFT event's ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin's release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin's read of the one event; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released. */
                 releaseChecks: ({
                     /** @enum {string} */
-                    key: "NOT_STARTED";
-                    /** @description Whether the check passed. */
-                    passed: boolean;
-                    /**
-                     * Format: date-time
-                     * @description NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-                     */
-                    value: string;
-                } | {
-                    /** @enum {string} */
                     key: "ROUNDS_SCHEDULED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes. */
                     value: number;
                 } | {
@@ -12732,6 +12822,11 @@ export interface components {
                     key: "FIELD_LOADED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description FIELD_LOADED: how many participants are in the field; at least one passes. */
                     value: number;
                 } | {
@@ -12739,6 +12834,11 @@ export interface components {
                     key: "TIERS_ASSIGNED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description TIERS_ASSIGNED: how many active field participants have no tier; 0 passes. */
                     value: number;
                 } | {
@@ -12746,6 +12846,11 @@ export interface components {
                     key: "TIERS_FILLED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier. */
                     value: number[];
                 } | {
@@ -12753,6 +12858,11 @@ export interface components {
                     key: "PRICES_ASSIGNED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes. */
                     value: number | null;
                 } | {
@@ -12760,13 +12870,35 @@ export interface components {
                     key: "BRACKET_COMPLETE";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes. */
                     value: string[];
+                } | {
+                    /** @enum {string} */
+                    key: "SEEDS_PRESENT";
+                    /** @description Whether the check passed. */
+                    passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                    /** @description SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                    value: number;
                 } | {
                     /** @enum {string} */
                     key: "CONTEST_SETUPS_ON";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
                     value: number;
                 })[] | null;
@@ -12783,7 +12915,7 @@ export interface components {
                      */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                    failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                 } | null;
                 /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
                 adminCounts: {
@@ -13130,19 +13262,14 @@ export interface components {
                 /** @description A DRAFT event's ready checks, every one judged now, in a fixed order; a check that does not apply to the event is left out. The automatic release passes only when every check passes; a root admin's release is refused only by the checks other than ROUNDS_SCHEDULED and CONTEST_SETUPS_ON. Filled on a root admin's read of the one event; null on lists, on an admin action's answer, for anyone but a root admin, and once the event is released. */
                 releaseChecks: ({
                     /** @enum {string} */
-                    key: "NOT_STARTED";
-                    /** @description Whether the check passed. */
-                    passed: boolean;
-                    /**
-                     * Format: date-time
-                     * @description NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.
-                     */
-                    value: string;
-                } | {
-                    /** @enum {string} */
                     key: "ROUNDS_SCHEDULED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes. */
                     value: number;
                 } | {
@@ -13150,6 +13277,11 @@ export interface components {
                     key: "FIELD_LOADED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description FIELD_LOADED: how many participants are in the field; at least one passes. */
                     value: number;
                 } | {
@@ -13157,6 +13289,11 @@ export interface components {
                     key: "TIERS_ASSIGNED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description TIERS_ASSIGNED: how many active field participants have no tier; 0 passes. */
                     value: number;
                 } | {
@@ -13164,6 +13301,11 @@ export interface components {
                     key: "TIERS_FILLED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier. */
                     value: number[];
                 } | {
@@ -13171,6 +13313,11 @@ export interface components {
                     key: "PRICES_ASSIGNED";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes. */
                     value: number | null;
                 } | {
@@ -13178,13 +13325,35 @@ export interface components {
                     key: "BRACKET_COMPLETE";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes. */
                     value: string[];
+                } | {
+                    /** @enum {string} */
+                    key: "SEEDS_PRESENT";
+                    /** @description Whether the check passed. */
+                    passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                    /** @description SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                    value: number;
                 } | {
                     /** @enum {string} */
                     key: "CONTEST_SETUPS_ON";
                     /** @description Whether the check passed. */
                     passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
                     /** @description CONTEST_SETUPS_ON: how many active contest setups the event's sport league offers; at least one passes. */
                     value: number;
                 })[] | null;
@@ -13201,7 +13370,7 @@ export interface components {
                      */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                    failedChecks: ("NOT_STARTED" | "ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
                 } | null;
                 /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
                 adminCounts: {
@@ -36538,7 +36707,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description SPORT_EVENT_NOT_DRAFT: the event has already been released. SPORT_EVENT_ALREADY_STARTED: its start time has passed. */
+            /** @description SPORT_EVENT_NOT_DRAFT: the event has already been released. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -36547,7 +36716,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, or a bracket event's bracket is incomplete. The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). */
+            /** @description SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event's bracket is incomplete, or, inside its sport league's automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start. */
             422: {
                 headers: {
                     [name: string]: unknown;

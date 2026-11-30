@@ -633,13 +633,13 @@ enum PrismaAutoReleaseCheckOutcome {
 /// A ready check a DRAFT sport event must pass before release (#1823): ReleaseCheckKey, in its
 /// declared order. Stored as the checks that held an automatic release (#1847).
 enum PrismaReleaseCheckKey {
-  NOT_STARTED
   ROUNDS_SCHEDULED
   FIELD_LOADED
   TIERS_ASSIGNED
   TIERS_FILLED
   PRICES_ASSIGNED
   BRACKET_COMPLETE
+  SEEDS_PRESENT
   CONTEST_SETUPS_ON
 }
 

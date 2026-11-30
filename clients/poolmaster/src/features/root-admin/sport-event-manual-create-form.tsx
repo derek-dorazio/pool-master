@@ -177,7 +177,6 @@ export function SportEventManualCreateForm({
           {createMutation.isError ? (
             <InlineError>
               {extractErrorMessage(createMutation.error, {
-                context: 'createEvent',
                 values: { sportLeague: sportLeagueNoun.one, event: event.one },
                 fallback: `We could not create this ${event.one}.`,
               })}

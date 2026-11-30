@@ -12,6 +12,7 @@ import {
   ParticipantType,
   ParticipantStandingStatus,
   GameSideStatus,
+  ReleaseCheckHold,
   ReleaseCheckKey,
   RoundStatus,
   ScoringFamily,
@@ -60,21 +61,22 @@ export const SportEventAdminCountsDtoSchema = z.object({
 }).describe('What only a root admin reads of an event: what still stops its release, and how many contests run on it.');
 export type SportEventAdminCountsDto = z.infer<typeof SportEventAdminCountsDtoSchema>;
 
-/** One ready check of a DRAFT event's release (#1823): whether it passed, and the value it was judged on. */
+/** One ready check of a DRAFT event's release (#1823): whether it passed, which releases it holds when it fails (#2049), and the value it was judged on. */
 const releaseCheck = <K extends ReleaseCheckKey, V extends z.ZodType>(key: K, value: V, meaning: string) => z.object({
   key: z.literal(key),
   passed: z.boolean().describe('Whether the check passed.'),
+  holds: z.enum(ReleaseCheckHold).describe('Which releases the check holds when it fails. EVERY_RELEASE: a root admin\'s release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.'),
   value: value.describe(meaning),
 });
 
 export const ReleaseCheckDtoSchema = z.discriminatedUnion('key', [
-  releaseCheck(ReleaseCheckKey.NOT_STARTED, DateTimeSchema, 'NOT_STARTED: the event\'s start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not.'),
   releaseCheck(ReleaseCheckKey.ROUNDS_SCHEDULED, z.number().int(), 'ROUNDS_SCHEDULED: how many rounds the event has scheduled; at least one passes.'),
   releaseCheck(ReleaseCheckKey.FIELD_LOADED, z.number().int(), 'FIELD_LOADED: how many participants are in the field; at least one passes.'),
   releaseCheck(ReleaseCheckKey.TIERS_ASSIGNED, z.number().int(), 'TIERS_ASSIGNED: how many active field participants have no tier; 0 passes.'),
   releaseCheck(ReleaseCheckKey.TIERS_FILLED, z.array(z.number().int().min(1)), 'TIERS_FILLED: the numbers of the tiers no active participant is in, in tier order; none passes, since no entry could pick from an empty tier.'),
   releaseCheck(ReleaseCheckKey.PRICES_ASSIGNED, z.number().int().nullable(), 'PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.'),
   releaseCheck(ReleaseCheckKey.BRACKET_COMPLETE, z.array(z.string()), 'BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.'),
+  releaseCheck(ReleaseCheckKey.SEEDS_PRESENT, z.number().int(), 'SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league\'s automatic release window before the next slot to start, and is a warning before then.'),
   releaseCheck(ReleaseCheckKey.CONTEST_SETUPS_ON, z.number().int(), 'CONTEST_SETUPS_ON: how many active contest setups the event\'s sport league offers; at least one passes.'),
 ]).describe('One ready check of a draft event\'s release, keyed by which check it is.');
 export type ReleaseCheckDto = z.infer<typeof ReleaseCheckDtoSchema>;

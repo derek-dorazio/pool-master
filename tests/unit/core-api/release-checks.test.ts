@@ -1,12 +1,28 @@
 import { expect } from '@jest/globals';
-import { autoReleaseHorizon, isWithinAutoReleaseWindow, ReleaseCheckKey, type ReleaseCheck } from '@poolmaster/shared/domain';
-import { describeFailedReleaseCheck, evaluateReleaseChecks } from '../../../packages/core-api/src/modules/events/release-checks';
+import {
+  autoReleaseHorizon,
+  autoReleaseWindowOpensAt,
+  AUTO_RELEASE_DAYS_RANGE,
+  hasSeasonSlotStarted,
+  isWithinAutoReleaseWindow,
+  nextSlotToStart,
+  pairingNeedsSeeds,
+  ReleaseCheckHold,
+  ReleaseCheckKey,
+  SeasonSlotStatus,
+  SlotPairing,
+  SportEventStatus,
+  type ReleaseCheck,
+} from '@poolmaster/shared/domain';
+import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from '../../../packages/core-api/src/modules/events/release-checks';
 
 const GOLFER = { one: 'golfer', many: 'golfers' };
+const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const READY = {
-  startDate: new Date('2026-01-18T12:00:00.000Z'),
   now: NOW,
+  nextSlotStart: new Date(NOW.getTime() + 3 * DAY),
+  autoReleaseDays: 7,
   scheduledRoundCount: 4,
   participantCount: 120,
   untieredParticipantCount: 0,
@@ -16,56 +32,170 @@ const READY = {
   bracketBlockers: null,
   contestSetupCount: 2,
   rosterSetupCount: 1,
+  pairsBySeed: false,
+  unseededParticipantCount: 0,
 };
 
-describe('evaluateReleaseChecks (#1823)', () => {
-  it('passes every check of a ready event, leaving out the bracket check it has none of', () => {
+describe('evaluateReleaseChecks (#1823, #2049)', () => {
+  it('passes every check of a ready event, leaving out the bracket and seeds checks it has none of, and has no start check', () => {
     const checks = evaluateReleaseChecks(READY);
 
     expect(checks.every((check) => check.passed)).toBe(true);
-    expect(checks.map((check) => check.key)).toEqual(['NOT_STARTED', 'ROUNDS_SCHEDULED', 'FIELD_LOADED', 'TIERS_ASSIGNED', 'TIERS_FILLED', 'PRICES_ASSIGNED', 'CONTEST_SETUPS_ON']);
+    expect(checks.map((check) => check.key)).toEqual(['ROUNDS_SCHEDULED', 'FIELD_LOADED', 'TIERS_ASSIGNED', 'TIERS_FILLED', 'PRICES_ASSIGNED', 'CONTEST_SETUPS_ON']);
+  });
+
+  it('passes an event whose next slot is days away even though an earlier slot already started: a late release is allowed', () => {
+    const checks = evaluateReleaseChecks({ ...READY, nextSlotStart: new Date(NOW.getTime() + DAY) });
+
+    expect(failedReleaseChecks(checks)).toEqual([]);
   });
 
   it('leaves out the tier and price checks of an event no tiered or budget setup covers, such as a bowl slate, so its unseeded, unpriced field does not hold its release', () => {
     const checks = evaluateReleaseChecks({ ...READY, rosterSetupCount: 0, untieredParticipantCount: 80, emptyTierNumbers: [2, 3], isPriced: false });
 
     expect(checks.every((check) => check.passed)).toBe(true);
-    expect(checks.map((check) => check.key)).toEqual(['NOT_STARTED', 'ROUNDS_SCHEDULED', 'FIELD_LOADED', 'CONTEST_SETUPS_ON']);
+    expect(checks.map((check) => check.key)).toEqual(['ROUNDS_SCHEDULED', 'FIELD_LOADED', 'CONTEST_SETUPS_ON']);
   });
 
-  it('fails each check on its own value: a passed start, an unpriced field and an incomplete bracket', () => {
-    const checks = evaluateReleaseChecks({ ...READY, startDate: NOW, isPriced: false, bracketBlockers: ['its bracket is not loaded'] });
+  it('fails each check on its own value with the releases it holds: an unpriced field and an incomplete bracket hold every release', () => {
+    const checks = evaluateReleaseChecks({ ...READY, isPriced: false, bracketBlockers: ['its bracket is not loaded'] });
 
     expect(checks.filter((check) => !check.passed)).toEqual([
-      { key: 'NOT_STARTED', passed: false, value: NOW },
-      { key: 'PRICES_ASSIGNED', passed: false, value: null },
-      { key: 'BRACKET_COMPLETE', passed: false, value: ['its bracket is not loaded'] },
+      { key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: null },
+      { key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: ['its bracket is not loaded'] },
     ]);
+  });
+
+  it('marks the rounds and contest-setup checks as holding only the automatic release, so a root admin may release past them', () => {
+    const checks = evaluateReleaseChecks({ ...READY, scheduledRoundCount: 0, contestSetupCount: 0 });
+
+    expect(failedReleaseChecks(checks).map((check) => [check.key, check.holds])).toEqual([
+      ['ROUNDS_SCHEDULED', 'AUTOMATIC_RELEASE'],
+      ['CONTEST_SETUPS_ON', 'AUTOMATIC_RELEASE'],
+    ]);
+    expect(manualReleaseBlockers(checks)).toEqual([]);
+  });
+});
+
+describe('the seeds check (#2049)', () => {
+  const seeded = { ...READY, pairsBySeed: true };
+
+  it('passes an event that pairs by seed when every active participant has a seed', () => {
+    expect(evaluateReleaseChecks(seeded).find((check) => check.key === ReleaseCheckKey.SEEDS_PRESENT))
+      .toEqual({ key: 'SEEDS_PRESENT', passed: true, holds: 'EVERY_RELEASE', value: 0 });
+  });
+
+  it('holds every release when seeds are missing inside the league\'s automatic release window', () => {
+    const checks = evaluateReleaseChecks({ ...seeded, unseededParticipantCount: 2 });
+
+    expect(manualReleaseBlockers(checks)).toEqual([{ key: 'SEEDS_PRESENT', passed: false, holds: 'EVERY_RELEASE', value: 2 }]);
+  });
+
+  it('only warns about missing seeds before the window opens, holding no release', () => {
+    const checks = evaluateReleaseChecks({ ...seeded, unseededParticipantCount: 2, nextSlotStart: new Date(NOW.getTime() + 10 * DAY) });
+
+    expect(checks.find((check) => check.key === ReleaseCheckKey.SEEDS_PRESENT)).toEqual({ key: 'SEEDS_PRESENT', passed: false, holds: 'NOTHING', value: 2 });
+    expect(failedReleaseChecks(checks)).toEqual([]);
+  });
+
+  it('only warns about missing seeds in a league with automatic release off, which has no window', () => {
+    const checks = evaluateReleaseChecks({ ...seeded, unseededParticipantCount: 2, autoReleaseDays: null });
+
+    expect(checks.find((check) => check.key === ReleaseCheckKey.SEEDS_PRESENT)?.holds).toBe(ReleaseCheckHold.NOTHING);
+  });
+
+  it('leaves the seeds check out of an event with no field yet, whose empty field is the field check\'s to report', () => {
+    const checks = evaluateReleaseChecks({ ...seeded, participantCount: 0 });
+
+    expect(checks.map((check) => check.key)).not.toContain(ReleaseCheckKey.SEEDS_PRESENT);
+  });
+
+  it('needs seeds only for a slot that reseeds its winners, never a fixed bracket', () => {
+    expect(pairingNeedsSeeds(SlotPairing.RESEEDED)).toBe(true);
+    expect(pairingNeedsSeeds(SlotPairing.FIXED)).toBe(false);
   });
 });
 
 describe('describeFailedReleaseCheck (#1823)', () => {
   const words = (check: ReleaseCheck) => describeFailedReleaseCheck(check, GOLFER);
+  const held = ReleaseCheckHold.EVERY_RELEASE;
 
   it('words every failed check the way a release refusal and the draft email say it', () => {
-    expect(words({ key: ReleaseCheckKey.NOT_STARTED, passed: false, value: NOW })).toEqual(['its start time has passed']);
-    expect(words({ key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: false, value: 0 })).toEqual(['its rounds are not scheduled']);
-    expect(words({ key: ReleaseCheckKey.FIELD_LOADED, passed: false, value: 0 })).toEqual(['its field is not loaded']);
-    expect(words({ key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, value: 3 })).toEqual(['3 active participant(s) have no tier']);
-    expect(words({ key: ReleaseCheckKey.TIERS_FILLED, passed: false, value: [5, 6] })).toEqual(['Tier 5 has no golfers', 'Tier 6 has no golfers']);
-    expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, value: null })).toEqual(['its prices have not been assigned']);
-    expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, value: 4 })).toEqual(['4 active participant(s) have no price']);
-    expect(words({ key: ReleaseCheckKey.BRACKET_COMPLETE, passed: false, value: ['its bracket is not loaded'] })).toEqual(['its bracket is not loaded']);
-    expect(words({ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, value: 0 })).toEqual(['its sport league has no active contest setup']);
+    expect(words({ key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: false, holds: held, value: 0 })).toEqual(['its rounds are not scheduled']);
+    expect(words({ key: ReleaseCheckKey.FIELD_LOADED, passed: false, holds: held, value: 0 })).toEqual(['its field is not loaded']);
+    expect(words({ key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, holds: held, value: 3 })).toEqual(['3 active participant(s) have no tier']);
+    expect(words({ key: ReleaseCheckKey.TIERS_FILLED, passed: false, holds: held, value: [5, 6] })).toEqual(['Tier 5 has no golfers', 'Tier 6 has no golfers']);
+    expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: held, value: null })).toEqual(['its prices have not been assigned']);
+    expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: held, value: 4 })).toEqual(['4 active participant(s) have no price']);
+    expect(words({ key: ReleaseCheckKey.BRACKET_COMPLETE, passed: false, holds: held, value: ['its bracket is not loaded'] })).toEqual(['its bracket is not loaded']);
+    expect(words({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: held, value: 2 })).toEqual(['2 active participant(s) have no seed']);
+    expect(words({ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, holds: held, value: 0 })).toEqual(['its sport league has no active contest setup']);
   });
 });
 
-describe('the automatic release window (#1823)', () => {
-  it('holds an event still ahead and no more days away than the window, and not one started or further off', () => {
-    const day = 24 * 60 * 60 * 1000;
-    expect(isWithinAutoReleaseWindow(new Date(NOW.getTime() + 7 * day), 7, NOW)).toBe(true);
-    expect(isWithinAutoReleaseWindow(new Date(NOW.getTime() + 7 * day + 1), 7, NOW)).toBe(false);
+describe('the automatic release window (#1823, #2049)', () => {
+  it('holds a next slot still ahead and no more days away than the window, and not one started, further off or missing', () => {
+    expect(isWithinAutoReleaseWindow(new Date(NOW.getTime() + 7 * DAY), 7, NOW)).toBe(true);
+    expect(isWithinAutoReleaseWindow(new Date(NOW.getTime() + 7 * DAY + 1), 7, NOW)).toBe(false);
     expect(isWithinAutoReleaseWindow(NOW, 7, NOW)).toBe(false);
-    expect(autoReleaseHorizon(NOW)).toEqual(new Date(NOW.getTime() + 30 * day));
+    expect(isWithinAutoReleaseWindow(null, 7, NOW)).toBe(false);
+    expect(autoReleaseHorizon(NOW)).toEqual(new Date(NOW.getTime() + AUTO_RELEASE_DAYS_RANGE.max * DAY));
+  });
+
+  it('opens the window the league\'s days before the next slot starts', () => {
+    expect(autoReleaseWindowOpensAt(new Date(NOW.getTime() + 10 * DAY), 7)).toEqual(new Date(NOW.getTime() + 3 * DAY));
+  });
+});
+
+describe('when a Season slot has started, the one rule (#2013, #2049)', () => {
+  const ahead = new Date(NOW.getTime() + DAY);
+  const past = new Date(NOW.getTime() - DAY);
+  const event = { status: SportEventStatus.SCHEDULED, startDate: ahead };
+  const synced = (status: SeasonSlotStatus, startsAt: Date | null) => ({ status, startsAt, isTestData: false });
+
+  it('counts a synced slot started once its first game\'s start has passed, even while the feed has not moved its status', () => {
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.SCHEDULED, past), event, NOW)).toBe(true);
+  });
+
+  it('counts a synced slot started once its status says so, even before its scheduled start', () => {
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.IN_PROGRESS, ahead), event, NOW)).toBe(true);
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.COMPLETED, ahead), event, NOW)).toBe(true);
+  });
+
+  it('never counts a cancelled slot, or one with no start yet, as started', () => {
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.CANCELLED, past), event, NOW)).toBe(false);
+    expect(hasSeasonSlotStarted(synced(SeasonSlotStatus.SCHEDULED, null), event, NOW)).toBe(false);
+  });
+
+  it('judges a test slot by its event\'s timing, not its own', () => {
+    const testSlot = { status: SeasonSlotStatus.SCHEDULED, startsAt: past, isTestData: true };
+    expect(hasSeasonSlotStarted(testSlot, event, NOW)).toBe(false);
+    expect(hasSeasonSlotStarted(testSlot, { status: SportEventStatus.IN_PROGRESS, startDate: ahead }, NOW)).toBe(true);
+  });
+});
+
+describe('nextSlotToStart (#2049)', () => {
+  const event = { status: SportEventStatus.DRAFT, startDate: new Date(NOW.getTime() - 2 * DAY) };
+  const slot = (status: SeasonSlotStatus, startsAt: Date | null) => ({ status, startsAt, isTestData: false });
+
+  it('is the earliest start of the slots not yet started, skipping started, cancelled and unscheduled ones', () => {
+    const next = nextSlotToStart([
+      slot(SeasonSlotStatus.COMPLETED, new Date(NOW.getTime() - 2 * DAY)),
+      slot(SeasonSlotStatus.SCHEDULED, new Date(NOW.getTime() - DAY)),
+      slot(SeasonSlotStatus.CANCELLED, new Date(NOW.getTime() + DAY)),
+      slot(SeasonSlotStatus.SCHEDULED, new Date(NOW.getTime() + 5 * DAY)),
+      slot(SeasonSlotStatus.SCHEDULED, new Date(NOW.getTime() + 3 * DAY)),
+      slot(SeasonSlotStatus.SCHEDULED, null),
+    ], event, NOW);
+
+    expect(next).toEqual(new Date(NOW.getTime() + 3 * DAY));
+  });
+
+  it('skips a slot the feed already started early, though its scheduled start is still ahead', () => {
+    expect(nextSlotToStart([slot(SeasonSlotStatus.IN_PROGRESS, new Date(NOW.getTime() + DAY))], event, NOW)).toBeNull();
+  });
+
+  it('is null for an event with every slot started', () => {
+    expect(nextSlotToStart([slot(SeasonSlotStatus.COMPLETED, new Date(NOW.getTime() - DAY))], event, NOW)).toBeNull();
   });
 });

@@ -534,7 +534,7 @@ describe('Event page Release checks dialog', () => {
   it('shows the release mode, when automatic release tries, its last try, and each check with its value', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
       event: draft({
-        releaseChecks: passingReleaseChecks({ key: 'TIERS_ASSIGNED', passed: false, value: 3 }),
+        releaseChecks: passingReleaseChecks({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 3 }),
         lastAutoReleaseCheck: { checkedAt: '2026-05-01T10:00:00.000Z', outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] },
       }),
       overview: eventOverview({ releaseMode: 'AUTO', releaseAt: '2026-04-30T12:00:00.000Z', releaseAtKind: 'PLANNED' }),
@@ -556,7 +556,7 @@ describe('Event page Release checks dialog', () => {
   it('lets an admin release a draft only the automatic release still waits on, after confirming', async () => {
     releaseEventMock.mockResolvedValue({ data: { event: tournament({ status: 'SCHEDULED' }) } });
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
-      event: draft({ releaseChecks: passingReleaseChecks({ key: 'CONTEST_SETUPS_ON', passed: false, value: 0 }) }),
+      event: draft({ releaseChecks: passingReleaseChecks({ key: 'CONTEST_SETUPS_ON', passed: false, holds: 'AUTOMATIC_RELEASE', value: 0 }) }),
     });
 
     const dialog = await openReleaseChecks();
@@ -569,15 +569,39 @@ describe('Event page Release checks dialog', () => {
     await waitFor(() => expect(releaseEventMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'tour-1' } })));
   });
 
+  it('lets an admin release a draft whose only failing check is a seeds warning, and notes the warning', async () => {
+    releaseEventMock.mockResolvedValue({ data: { event: tournament({ status: 'SCHEDULED' }) } });
+    renderEventPage('/manage/sports/golf/events/tour-1/field', {
+      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'NOTHING', value: 2 }) }),
+    });
+
+    const dialog = await openReleaseChecks();
+    const seeds = within(dialog).getByTestId('root-admin-event-release-check-SEEDS_PRESENT');
+    expect(seeds).toHaveTextContent('Every participant seeded');
+    expect(seeds).toHaveTextContent('2 participants without a seed');
+    expect(seeds).toHaveTextContent('Warning only');
+    expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeEnabled();
+  });
+
+  it('keeps Release now off while the seeds check holds every release inside the window', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', {
+      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'EVERY_RELEASE', value: 1 }) }),
+    });
+
+    const dialog = await openReleaseChecks();
+    expect(within(dialog).getByTestId('root-admin-event-release-check-SEEDS_PRESENT')).not.toHaveTextContent('Warning only');
+    expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
+  });
+
   it('explains a refused release in plain domain words, naming an event rather than the sport word', async () => {
-    releaseEventMock.mockResolvedValue(refusal('SPORT_EVENT_ALREADY_STARTED', 'Sport event has already started.'));
+    releaseEventMock.mockResolvedValue(refusal('SPORT_EVENT_NOT_DRAFT', 'Sport event tour-1 has already been released.'));
     renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft() });
 
     const dialog = await openReleaseChecks();
     await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-release'));
     await userEvent.click(await screen.findByTestId('root-admin-sport-event-release-confirm'));
 
-    expect(await screen.findByText('This event has already started, so it can no longer be released.')).toBeInTheDocument();
+    expect(await screen.findByText('This event has already been released.')).toBeInTheDocument();
   });
 
   it('returns from the release confirmation\'s close button to the checks, without releasing', async () => {

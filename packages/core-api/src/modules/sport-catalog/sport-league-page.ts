@@ -14,7 +14,9 @@ import type {
 import {
   SportEventParticipantStatus,
   AutoReleaseCheckOutcome,
+  autoReleaseWindowOpensAt,
   compareByEnumOrder,
+  nextSlotToStart,
   fieldOrderDecision,
   orderSportLeagueSeasons,
   orderSportLeagueStructure,
@@ -37,7 +39,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { failedRunItemsOf, issuesOf, syncHealthOf } from './sport-league-overview';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface SportLeaguePageServiceDeps {
   reader: SportLeaguePageReader;
@@ -46,10 +47,16 @@ export interface SportLeaguePageServiceDeps {
    * play (#1499): their row switched on and their secret set, read now.
    */
   webhookProviderIds: () => readonly string[];
+  /** The clock a draft's planned release is judged by (its next slot to start, #2049). */
+  now?: () => Date;
 }
 
 export class SportLeaguePageService {
   constructor(private readonly deps: SportLeaguePageServiceDeps) {}
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
 
   /** Null when the league does not exist. */
   async listSyncs(sportLeagueId: string): Promise<SportLeagueSync[] | null> {
@@ -61,7 +68,7 @@ export class SportLeaguePageService {
   /** Null when the league does not exist. */
   async listEvents(sportLeagueId: string): Promise<SportLeagueEventOverview[] | null> {
     const facts = await this.deps.reader.readEventFacts(sportLeagueId);
-    return facts === null ? null : buildSportLeagueEvents(facts);
+    return facts === null ? null : buildSportLeagueEvents(facts, this.now());
   }
 
   /** Null when the league does not exist. */
@@ -108,7 +115,7 @@ export class SportLeaguePageService {
   /** The Event page's header and sync rows (#1889). Null when the event does not exist. */
   async getEventOverview(sportEventId: string): Promise<SportEventOverview | null> {
     const facts = await this.deps.reader.readEventPageFacts(sportEventId);
-    return facts === null ? null : buildSportEventOverview(facts, { webhookProviderIds: this.deps.webhookProviderIds() });
+    return facts === null ? null : buildSportEventOverview(facts, { webhookProviderIds: this.deps.webhookProviderIds(), now: this.now() });
   }
 }
 
@@ -152,7 +159,7 @@ export function buildSportLeagueSyncs(
 }
 
 /** Every event of the league, by start then id, with its release, field, issues and last sync. */
-export function buildSportLeagueEvents(facts: SportLeagueEventFacts): SportLeagueEventOverview[] {
+export function buildSportLeagueEvents(facts: SportLeagueEventFacts, now: Date): SportLeagueEventOverview[] {
   return facts.events.map((event): SportLeagueEventOverview => {
     const runs = facts.latestRunsByEvent.get(event.id) ?? [];
     const failedRuns = runs.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
@@ -160,7 +167,7 @@ export function buildSportLeagueEvents(facts: SportLeagueEventFacts): SportLeagu
     const held = event.status === SportEventStatus.DRAFT && check?.outcome === AutoReleaseCheckOutcome.HELD
       ? [{ id: event.id, name: event.name, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
       : [];
-    const release = sportEventReleaseOf(event, facts.league);
+    const release = sportEventReleaseOf(event, facts.league, now);
     const lastSyncedAt = runs.reduce<Date | null>((latest, run) => (latest === null || run.createdAt > latest ? run.createdAt : latest), null);
     return {
       id: event.id,
@@ -181,10 +188,11 @@ export function buildSportLeagueEvents(facts: SportLeagueEventFacts): SportLeagu
 /**
  * AUTO when the league releases its synced drafts on its own and the event is synced, else
  * MANUAL. A released event's date is when it was released; an automatic draft's is when its
- * league's window opens, its start less the window. A manual draft, or an event released before
- * release times were kept, has none.
+ * league's window opens: its next slot to start (`nextSlotToStart`, #2049) less the window. A
+ * manual draft, an automatic one with no slot ahead, or an event released before release times
+ * were kept, has none.
  */
-export function sportEventReleaseOf(event: SportLeaguePageEvent, league: SportLeaguePageLeague): Pick<SportLeagueEventOverview, 'releaseMode' | 'releaseAt' | 'releaseAtKind'> {
+export function sportEventReleaseOf(event: SportLeaguePageEvent, league: SportLeaguePageLeague, now: Date): Pick<SportLeagueEventOverview, 'releaseMode' | 'releaseAt' | 'releaseAtKind'> {
   const days = league.isActive ? league.autoReleaseDaysBeforeStart : null;
   const synced = !event.isTestData;
   const releaseMode = days !== null && synced ? SportEventReleaseMode.AUTO : SportEventReleaseMode.MANUAL;
@@ -193,8 +201,9 @@ export function sportEventReleaseOf(event: SportLeaguePageEvent, league: SportLe
       ? { releaseMode, releaseAt: null, releaseAtKind: null }
       : { releaseMode, releaseAt: event.releasedAt, releaseAtKind: SportEventReleaseAtKind.ACTUAL };
   }
-  if (releaseMode === SportEventReleaseMode.AUTO && days !== null) {
-    return { releaseMode, releaseAt: new Date(event.startDate.getTime() - days * DAY_MS), releaseAtKind: SportEventReleaseAtKind.PLANNED };
+  const nextStart = releaseMode === SportEventReleaseMode.AUTO ? nextSlotToStart(event.slots, event, now) : null;
+  if (nextStart !== null && days !== null) {
+    return { releaseMode, releaseAt: autoReleaseWindowOpensAt(nextStart, days), releaseAtKind: SportEventReleaseAtKind.PLANNED };
   }
   return { releaseMode, releaseAt: null, releaseAtKind: null };
 }
@@ -211,7 +220,7 @@ const EVENT_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.FIELD, P
  */
 export function buildSportEventOverview(
   facts: SportEventPageFacts,
-  context: { webhookProviderIds: readonly string[] },
+  context: { webhookProviderIds: readonly string[]; now: Date },
 ): SportEventOverview {
   const { league, event, latestRuns } = facts;
   const synced = !event.isTestData;
@@ -235,7 +244,7 @@ export function buildSportEventOverview(
     }),
     syncs,
     issues: issuesOf(failedRunItemsOf(failedRuns), held),
-    ...sportEventReleaseOf(event, league),
+    ...sportEventReleaseOf(event, league, context.now),
     tierOrderBasis: decision?.basis ?? null,
     tierOrderCoversField: decision?.coversField ?? true,
     tierOrderSources: [...league.tierSources],

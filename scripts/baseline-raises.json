@@ -996,6 +996,24 @@
       "key": "allowedTransitions",
       "now": 0,
       "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SPORT_EVENT_ALREADY_STARTED",
+      "now": 0,
+      "reason": "retired by #2049"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "blocksManualRelease",
+      "now": 0,
+      "reason": "retired by #2049"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AUTO_RELEASE_DAYS_MAX",
+      "now": 0,
+      "reason": "retired by #2049"
     }
   ]
 }

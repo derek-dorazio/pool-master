@@ -8,7 +8,6 @@ import {
   eventPlaysMatches,
   eventSyncKindsOf,
   isTestEvent,
-  ReleaseCheckKey,
   type ReleaseCheck,
   type SportEventContest,
   isTierSetEditable,
@@ -102,9 +101,9 @@ export function mapSportEventToDto({
   };
 }
 
-/** A ready check for the wire: the start as an ISO string, every other value as it is. */
+/** A ready check for the wire: every value is already plain JSON. */
 export function mapReleaseCheckToDto(check: ReleaseCheck): ReleaseCheckDto {
-  return check.key === ReleaseCheckKey.NOT_STARTED ? { ...check, value: check.value.toISOString() } : { ...check };
+  return { ...check };
 }
 
 export function mapSportEventRoundToDto(round: SportEventRoundView): SportEventRoundDto {

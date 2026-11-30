@@ -1055,14 +1055,6 @@ describe('SportEventService.releaseEvent (#431)', () => {
     await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
   });
 
-  it('refuses a draft whose start time has passed with 409 SPORT_EVENT_ALREADY_STARTED', async () => {
-    const { store, service } = setup();
-    const event = await draftWithField(store, 3, 3, { startDate: new Date('2026-01-15T12:00:00.000Z') });
-
-    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_ALREADY_STARTED', statusCode: 409 });
-    expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
-  });
-
   it('refuses an event that is already released with 409 SPORT_EVENT_NOT_DRAFT, and an unknown one with 404', async () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 3, 3, { status: SportEventStatus.SCHEDULED });

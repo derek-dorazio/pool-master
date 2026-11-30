@@ -6,6 +6,7 @@
 
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  SeasonSlotStartTiming,
   AutoReleaseCheck,
   BackgroundJobRequest,
   FieldOrderBasis,
@@ -133,6 +134,11 @@ export interface SportEventFilters {
   startsFrom?: Date;
   /** Only events starting before this moment. */
   startsBefore?: Date;
+  /**
+   * Only events with a slot still to start, by its status, whose start falls after `after` and by
+   * `by` (#2049). The caller judges the next slot to start (`nextSlotToStart`) from the slots.
+   */
+  slotStillToStartWithin?: { after: Date; by: Date };
 }
 
 /**
@@ -206,12 +212,15 @@ export interface SportEventReleaseFacts {
   contestSetupCount: number;
   /** The active tiered and budget setups covering one of the event's slots: those the field's tiers and prices serve. */
   rosterSetupCount: number;
+  /** Active field participants with no seed; 0 unless asked for an event that pairs by seed (#2049). */
+  unseededParticipantCount: number;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */
 export interface SportEventAutoReleaseCandidate {
   id: string;
-  startDate: Date;
+  /** When its next slot still to start starts (`nextSlotToStart`, #2049). */
+  nextSlotStart: Date;
   syncProviderId: string;
   autoReleaseDaysBeforeStart: number;
 }
@@ -302,10 +311,10 @@ export interface SportEventRepository {
    * What only a release's ready checks read of one event (#1823), each a count: its scheduled
    * rounds, and the active contest setups its sport league offers.
    */
-  findReleaseFacts(event: { id: string; sportLeagueId: string }): Promise<SportEventReleaseFacts>;
+  findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean }): Promise<SportEventReleaseFacts>;
   /**
-   * The automatic release sweep's candidates (#1823): DRAFT events starting after `now` and by
-   * `horizon`, of an active sport league whose event sync names a provider and whose automatic
+   * The automatic release sweep's candidates (#1823): DRAFT events with a slot starting after
+   * `now` and by `horizon` (#2049), each with its next slot's start, of an active sport league whose event sync names a provider and whose automatic
    * release is on, each with what the sweep needs to judge its own window.
    */
   findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]>;
@@ -672,6 +681,8 @@ export interface SportLeaguePageEvent {
   status: SportEventStatus;
   /** A test event, on a test slot (#2004); every other event is one the league's sync keeps. */
   isTestData: boolean;
+  /** Its Season slots' timing, which its next slot to start is judged from (#2049). */
+  slots: SeasonSlotStartTiming[];
   releasedAt: Date | null;
   lastReleaseCheck: AutoReleaseCheck | null;
 }

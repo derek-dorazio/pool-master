@@ -3,7 +3,7 @@
  * and users are in memory; the email service is the real one over an in-memory outbox, so the
  * tests assert on the emails recorded.
  */
-import { Sport, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, Sport, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { DraftEventNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
@@ -104,6 +104,18 @@ describe('DraftEventNotices', () => {
     await notices().queueDue(NOW);
 
     expect(outbox.rows).toEqual([]);
+  });
+
+  it('tells about a draft whose first slot already started while a later slot starts within 7 days, counting the days to that slot (#2049)', async () => {
+    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+    const playoffs = draft({ name: 'Playoffs', startDate: new Date(NOW.getTime() - DAY) });
+    world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
+    const over = draft({ name: 'Over', startDate: new Date(NOW.getTime() - DAY) });
+    world.addSeasonSlot(over.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.IN_PROGRESS });
+
+    await notices().queueDue(NOW);
+
+    expect(outbox.rows.map((row) => row.textBody ?? '')).toEqual([expect.stringContaining('Playoffs starts in 3 days')]);
   });
 
   it('greets a root admin with no first name by username, and logs a draft whose readiness cannot be read while still telling the others', async () => {
