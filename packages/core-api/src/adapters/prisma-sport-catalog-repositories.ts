@@ -37,6 +37,7 @@ import type {
   SportEventRoundSchedule,
   SportEventSlotTierCreate,
   SportEventSlotTierDefinition,
+  TierPlacementCount,
   SportEventSlotTierRepository,
   SportEventStatusTransition,
   SportEventUpdate,
@@ -1235,23 +1236,28 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
 
   async findBySlots(sportEventSlotIds: readonly string[]): Promise<SportEventSlotTier[]> {
     if (sportEventSlotIds.length === 0) return [];
-    const rows = await this.prisma.sportEventSlotTier.findMany({
-      where: { sportEventSlotId: { in: [...sportEventSlotIds] } },
-      orderBy: [{ sportEventSlotId: 'asc' }, { tierNumber: 'asc' }],
+    // Read once per request: a contest's rules check and its reply both ask for the same slots'
+    // tiers. A write to a slot's tiers forgets them.
+    const slots = await memoizedReadMany(this.prisma, ReadMemoKey.sportEventSlotTiers, sportEventSlotIds, async (missing) => {
+      const rows = await this.prisma.sportEventSlotTier.findMany({
+        where: { sportEventSlotId: { in: [...missing] } },
+        orderBy: [{ sportEventSlotId: 'asc' }, { tierNumber: 'asc' }],
+      });
+      return missing.map((id) => ({ id, tiers: rows.filter((row) => row.sportEventSlotId === id).map(toTier) }));
     });
-    return rows.map(toTier);
+    return slots.flatMap((slot) => slot.tiers);
   }
 
   async createMany(tiers: readonly SportEventSlotTierCreate[]): Promise<void> {
     if (tiers.length === 0) return;
-    await this.prisma.sportEventSlotTier.createMany({
+    await forgettingReads(ReadMemoKey.sportEventSlotTiers, () => this.prisma.sportEventSlotTier.createMany({
       data: tiers.map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, ...tierColumns(tier) })),
-    });
+    }));
   }
 
   async replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void> {
     const keep = new Set(tiers.map((tier) => tier.tierKey));
-    await this.prisma.$transaction(async (tx) => {
+    await forgettingReads(ReadMemoKey.sportEventSlotTiers, () => this.prisma.$transaction(async (tx) => {
       const existing = await tx.sportEventSlotTier.findMany({ where: { sportEventSlotId } });
       const existingByKey = new Map(existing.map((tier) => [tier.tierKey, tier]));
       const removed = existing.filter((tier) => !keep.has(tier.tierKey));
@@ -1291,17 +1297,21 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
         data: target ? { sportEventSlotTierId: target.id, tierOrderIndex: null } : { sportEventSlotTierId: null, tierOrderIndex: null, tierAssignedSource: null },
       });
       await tx.sportEventSlotTier.deleteMany({ where: { id: { in: removedIds } } });
-    });
+    }));
   }
 
-  async countValuations(sportEventSlotId: string): Promise<Map<string, number>> {
+  async countValuations(sportEventSlotIds: readonly string[]): Promise<TierPlacementCount[]> {
+    if (sportEventSlotIds.length === 0) return [];
     const groups = await this.prisma.sportEventSlotParticipantValuation.groupBy({
-      by: ['sportEventSlotTierId'],
-      where: { sportEventSlotId, sportEventSlotTierId: { not: null } },
+      by: ['sportEventSlotId', 'sportEventSlotTierId'],
+      where: { sportEventSlotId: { in: [...sportEventSlotIds] }, sportEventSlotTierId: { not: null } },
       _count: { _all: true },
     });
-    return new Map(groups.flatMap((group) => (group.sportEventSlotTierId === null ? [] : [[group.sportEventSlotTierId, group._count._all]])));
+    return groups.flatMap((group) => (group.sportEventSlotTierId === null
+      ? []
+      : [{ sportEventSlotId: group.sportEventSlotId, sportEventSlotTierId: group.sportEventSlotTierId, count: group._count._all }]));
   }
+
 }
 
 export class PrismaSportEventSlotParticipantValuationRepository implements SportEventSlotParticipantValuationRepository {
