@@ -2280,6 +2280,8 @@ export const BackgroundJobType = {
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
   /** Closes the championship year of each league with a contest in a Season, after one of its slots moved (#2021). */
   CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS',
+  /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
+  REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

@@ -79623,7 +79623,8 @@
               "REFRESH_SLOT_STATUS",
               "REFRESH_EVENT_STATUS",
               "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
-              "CLOSE_SEASON_CHAMPIONSHIP_YEARS"
+              "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
+              "REOPEN_EVENT_CONTESTS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -79936,7 +79937,8 @@
                     "REFRESH_SLOT_STATUS",
                     "REFRESH_EVENT_STATUS",
                     "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
-                    "CLOSE_SEASON_CHAMPIONSHIP_YEARS"
+                    "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
+                    "REOPEN_EVENT_CONTESTS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -80208,7 +80210,8 @@
                   "REFRESH_SLOT_STATUS",
                   "REFRESH_EVENT_STATUS",
                   "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
-                  "CLOSE_SEASON_CHAMPIONSHIP_YEARS"
+                  "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
+                  "REOPEN_EVENT_CONTESTS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

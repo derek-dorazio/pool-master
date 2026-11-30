@@ -105,6 +105,20 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect([slot.startsAt, slot.endsAt]).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-12T00:15:00Z')]);
   });
 
+  it('queues one reopen of the week\'s live contests with the write when a second sync moves its played slot later, and none when it moves earlier (#2015)', async () => {
+    const { league, slotIds } = await footballLeague([{ code: 'REG:5' }]);
+    const week = (start: string) => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play('REG:5', start, '2027-10-12T00:15:00Z')]);
+    await runSync(buildSync({ events: [week('2027-10-07T00:15:00Z')] }), league.id);
+    const reopens = () => getPrisma().backgroundJob.findMany({ where: { type: 'REOPEN_EVENT_CONTESTS', sportEventId: { in: eventIds } }, select: { payload: true } });
+    const eventIds = (await getPrisma().sportEventSlot.findMany({ where: { sportLeagueSeasonCompetitionSlotId: slotIds.get('REG:5') }, select: { sportEventId: true } })).map((row) => row.sportEventId);
+
+    await runSync(buildSync({ events: [week('2027-10-06T00:15:00Z')] }), league.id);
+    expect(await reopens()).toEqual([]);
+
+    await runSync(buildSync({ events: [week('2027-10-09T00:15:00Z')] }), league.id);
+    expect(await reopens()).toEqual([{ payload: { sportEventId: eventIds[0] } }]);
+  });
+
   it('creates no event for a slot no contest template lists, though the slot takes its games\' dates (ADR 0011)', async () => {
     const { league, slotIds } = await footballLeague([{ code: 'REG:6', covered: false }]);
     const week = slateEvent('nfl-2027-week-6', 'NFL Week 6', [play('REG:6', '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')]);

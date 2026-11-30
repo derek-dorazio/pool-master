@@ -22,7 +22,7 @@ export type EventContestsJobPayload = z.infer<typeof EventContestsJobPayloadSche
  */
 function eventContestsJob(
   jobs: Pick<BackgroundJobQueue, 'request'>,
-  type: typeof BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
+  type: typeof BackgroundJobType.ACTIVATE_EVENT_CONTESTS | typeof BackgroundJobType.REOPEN_EVENT_CONTESTS,
   sportEventId: string,
 ): BackgroundJobRequest {
   return jobs.request(type, { sportEventId }, { dedupeKey: `${type}:${sportEventId}` });
@@ -46,4 +46,26 @@ export const activateSlotContestsHandler: DomainEventHandler<typeof DomainEventT
   queues: [BackgroundJobType.ACTIVATE_EVENT_CONTESTS],
   when: (event) => event.from === SeasonSlotStatus.SCHEDULED,
   jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, event.sportEventId)],
+};
+
+/**
+ * Slots moved to a later start reopen the live contests whose cutoff moved back past now (#2015):
+ * one job per event playing them, which reads the event and its contests as they then stand.
+ */
+export const reopenRescheduledSlotContestsHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOTS_RESCHEDULED> = {
+  key: 'reopen-rescheduled-slot-contests',
+  queues: [BackgroundJobType.REOPEN_EVENT_CONTESTS],
+  jobs: (event, { queue }) => event.sportEventIds.map((sportEventId) => eventContestsJob(queue, BackgroundJobType.REOPEN_EVENT_CONTESTS, sportEventId)),
+};
+
+/**
+ * An event an admin moved to a later start reopens the same way (#2015): a contest on its own
+ * timing (no covered slot, or a test slot) closes at the event's start. Its leagues' "Event moved"
+ * email leaves out the contests the reopen tells instead (`reopeningContestIds`).
+ */
+export const reopenRescheduledEventContestsHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESCHEDULED> = {
+  key: 'reopen-rescheduled-event-contests',
+  queues: [BackgroundJobType.REOPEN_EVENT_CONTESTS],
+  when: (event) => event.reopeningContestIds.size > 0,
+  jobs: (event, { queue }) => [eventContestsJob(queue, BackgroundJobType.REOPEN_EVENT_CONTESTS, event.sportEvent.id)],
 };

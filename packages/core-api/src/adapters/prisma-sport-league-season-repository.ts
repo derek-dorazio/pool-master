@@ -18,6 +18,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { SlotNamePattern, SportLeagueSeason, SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
+import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 /** The match types that place a game by its Season slot's window (#2012, #2154). */
 const WINDOW_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE];
@@ -294,7 +295,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
     const placed = input.placedGames ?? null;
-    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && placed === null) return;
+    const jobs = input.jobs ?? [];
+    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && placed === null && jobs.length === 0) return;
     const placedRows = placed === null ? [] : placed.bySlot.flatMap(({ seasonSlotId, externalIds }) => externalIds.map((externalId) => ({
       sportLeagueId: placed.sportLeagueId,
       sportLeagueSeasonCompetitionSlotId: seasonSlotId,
@@ -334,6 +336,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         where: { id: { in: [...input.confirmedWindows] }, windowStatus: PrismaSlotWindowStatus.TENTATIVE },
         data: { windowStatus: PrismaSlotWindowStatus.CONFIRMED },
       })]),
+      ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
     ]);
   }
 }
