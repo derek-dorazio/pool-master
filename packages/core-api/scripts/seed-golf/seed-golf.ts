@@ -85,7 +85,7 @@ import {
   releaseEvent,
   removeEventParticipant,
   setEventRoundMatchups,
-  transitionEvent,
+  setEventSlotStatus,
   updateEvent,
   updateEventBracketMatch,
   updateEventParticipants,
@@ -100,6 +100,8 @@ import {
   shiftedMatchTimes,
   type StoredTestEvent,
   testEventTransitions,
+  reusableTestSlot,
+  testSlotsToSet,
   testSeedEventNameOf,
   type TestSeedSelection,
 } from './seed-golf-data';
@@ -363,8 +365,8 @@ class Loader {
   }
 
   /**
-   * The free test slot a file event is made on (#2004): the current Season's free test slot of the
-   * named slot definition labelled with the event's key, made with the event's shifted dates when
+   * The free test slot a file event is made on (#2004): the current Season's free, not yet started
+   * test slot of the named slot definition labelled with the event's key, made with the event's shifted dates when
    * the Season has none (so a load that stopped part way picks its slot up again). Null when the
    * league has no definition of that key.
    */
@@ -379,7 +381,7 @@ class Loader {
       .flatMap((phase) => phase.competitions)
       .flatMap((competition) => competition.slots)
       .filter((slot) => slot.isTestData && slot.slotDefinitionId === definition.id && (slot.label === event.key || slot.label?.startsWith(`${event.key} `) === true));
-    const free = labelled.find((slot) => slot.sportEventId === null);
+    const free = reusableTestSlot(labelled);
     if (free) return free.id;
     const label = labelled.length === 0 ? event.key : `${event.key} ${String(labelled.length + 1)}`;
     const dates = shiftedEventDates(event, this.offsetDays);
@@ -578,7 +580,8 @@ class Loader {
       body.endDate = dates.endDate;
       changes.push(`end ${day(stored.endDate) ?? 'none'} → ${day(dates.endDate)}`);
     }
-    // The run enters a test event's results and moves it on itself (catchUpTestEvents).
+    // The run enters a test event's results and moves its slots on itself (catchUpTestEvents), so
+    // its results never move it first (#2013).
     if (stored.autoLifecycleEnabled) {
       body.autoLifecycleEnabled = false;
       changes.push('automatic lifecycle → off');
@@ -1049,8 +1052,8 @@ export async function catchUpTestEvents(
       for (const toStatus of testEventTransitions(stored, { now: options.now, playsMatches, everyResultIn })) {
         const label = toStatus === SportEventStatus.COMPLETED ? 'Completed' : 'In Progress';
         if (apply) {
-          // A refused move (a result the server still waits on) is reported, not fatal: the rest of the run goes on.
-          const { error } = await transitionEvent({ client, path: { eventId: stored.id }, body: { toStatus } });
+          // A refused move (a slot that moved on meanwhile) is reported, not fatal: the rest of the run goes on.
+          const error = await setTestSlots(client, stored, toStatus);
           if (error !== undefined) {
             action = LoadAction.CONFLICT;
             details.push(`not moved to ${label}: ${refusalMessage(error)}`);
@@ -1100,6 +1103,16 @@ export async function selectTestSeedEventsOnSite(
  * they are created in, and read from, the Season under way; a league with no Season is refused,
  * since Seasons are added by migration.
  */
+/** Sets the slots `testSlotsToSet` names, as a root admin, read afresh; answers the first refusal, if any. */
+async function setTestSlots(client: Client, stored: Pick<SportEventDto, 'id' | 'name'>, toStatus: typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED) {
+  const { event } = await must(getEvent({ client, path: { eventId: stored.id } }), `Read ${stored.name}`);
+  for (const slot of testSlotsToSet(event.slots, toStatus)) {
+    const { error } = await setEventSlotStatus({ client, path: { eventId: event.id, seasonSlotId: slot.id }, body: { toStatus } });
+    if (error !== undefined) return error;
+  }
+  return undefined;
+}
+
 async function currentSeasonEvents(client: Client, league: Pick<SportLeagueDto, 'id' | 'name' | 'currentSeasonId'>): Promise<SportEventDto[]> {
   if (league.currentSeasonId === null) {
     throw new Error(`${league.name} has no current Season: a sport league's Seasons are added by migration, not by test data.`);

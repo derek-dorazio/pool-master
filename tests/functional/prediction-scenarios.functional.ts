@@ -15,7 +15,6 @@ import {
   openContest,
   saveGamePicks,
   submitGamePicks,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestEntryStatus, ContestStatus, MatchSide, PickEmMode, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
 import {
@@ -29,7 +28,7 @@ import {
 } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, contestTemplateFor } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, contestTemplateFor, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { HOME_SIDE, pickSideOf } from '../support/match-sides';
@@ -309,7 +308,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       for (const entrant of [perfect, rival]) {
         expect((await submitGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
       }
-      expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+      expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
       for (let roundNumber = 1; roundNumber <= played.rounds; roundNumber += 1) {
         if (roundNumber > 1) {
           await placeSeedRound(a, eventId, seed, roundNumber);
@@ -317,7 +316,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
         }
         await enterSeedRound(a, eventId, seed, roundNumber);
       }
-      expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+      expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
 
       const board = expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: other.client, path: { contestId } })).data);
       expect(board.weeks.map((week) => week.roundNumber)).toEqual(roundValues.map((_, index) => index + 1));
@@ -529,12 +528,12 @@ describe('SDK Functional: soccer week pools with draw picks, on the Premier Leag
 /** Starts the event, enters each round's real results (placing a reseeded round first), and completes it. */
 async function playOut(eventId: string, seed: ReturnType<typeof playedSeedEvent>, rounds: number): Promise<void> {
   const a = admin.client;
-  expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+  expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
   for (let roundNumber = 1; roundNumber <= rounds; roundNumber += 1) {
     await placeSeedRound(a, eventId, seed, roundNumber);
     await enterSeedRound(a, eventId, seed, roundNumber);
   }
-  expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+  expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
 }
 
 /** The contest is COMPLETED with each entry's settled total, best first. */

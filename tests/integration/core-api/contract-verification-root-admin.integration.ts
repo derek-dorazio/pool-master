@@ -101,7 +101,7 @@ import {
   integrationEventSyncJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders, integrationSportEventServices, integrationEventLifecycle, integrationProviderSettings, integrationSyncFindings,
+  withoutJsonBodyHeaders, integrationSportEventServices, integrationEventLifecycle, integrationProviderSettings, integrationSyncFindings, integrationSlotStatuses,
 } from '../helpers';
 import type {
   ProviderParticipant,
@@ -381,6 +381,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     leaderboards: new RecordingLeaderboardRebuilds(),
     webhookProviderIds: providerRows.webhookProviderIds,
     slotTiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
+    slotStatuses: integrationSlotStatuses(prisma),
   });
   await app.ready();
 

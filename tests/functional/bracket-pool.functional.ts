@@ -23,7 +23,6 @@ import {
   saveGamePicks,
   setEventRoundMatchups,
   submitGamePicks,
-  transitionEvent,
   updateContestEntry,
 } from '@poolmaster/shared/generated/hey-api';
 import {
@@ -47,7 +46,7 @@ import {
   SportEventBracketResponseSchema,
   SportEventRoundMatchupsResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -346,7 +345,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expectFunctionalError(await getContestLeaderboard({ client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
 
     // --- Tip-off: every pick and the tiebreaker lock, and the brackets are revealed ------------
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.ACTIVE);
     expectFunctionalError(
       await saveGamePicks({ client: alice.client, path: path(entries.alice), body: { picks: [pick(at(4, 1), 2)] } }),
@@ -434,7 +433,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     ]);
 
     // --- Settled ---------------------------------------------------------------------------------
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const frozen = await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
     expect(frozen.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])).toEqual([
@@ -520,7 +519,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect((await submitGamePicks({ client: bob.client, path: path(bobEntry) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // --- The playoff: Wild Card weekend, the admin's reseed, then the rest -----------------------
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     await recordEventMatchResult({ client: a, path: { eventId, ...at(1, 1) }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 17, awayScore: 24 }) });
     await recordEventMatchResult({ client: a, path: { eventId, ...at(1, 2) }, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 10 }) });
     await recordEventMatchResult({ client: a, path: { eventId, ...at(1, 3) }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 20, awayScore: 23 }) });
@@ -540,7 +539,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       [bobEntry, '2', 3, 3],
     ]);
 
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const frozen = await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
     expect(frozen.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])).toEqual([[aliceEntry, 11, '1'], [bobEntry, 3, '2']]);
@@ -620,7 +619,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(saved).toMatchObject({ pickedCount: 3, gameCount: 3, canSubmit: true });
     expect((await submitGamePicks({ client: commissioner.client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
 
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     await win(at(2, 1), MatchSide.HOME);
     await win(at(2, 2), MatchSide.HOME);
     await win(at(3, 1), MatchSide.HOME);

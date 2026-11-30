@@ -17,13 +17,12 @@ import {
   runContestDraw,
   saveGamePicks,
   submitGamePicks,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestStatus, MatchSide, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { sportRowKeys } from '../support/sport-rows';
@@ -232,12 +231,12 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const kickedOff = new Date(Date.now() - 60 * 60 * 1000);
     await getFunctionalPrisma().sportEvent.update({ where: { id: event.id }, data: { startDate: kickedOff } });
     await getFunctionalPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id }, data: { scheduledDate: kickedOff } });
-    expect((await transitionEvent({ client: a, path: { eventId: event.id }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     for (const [index, bowl] of BOWLS.entries()) {
       const recorded = await recordEventMatchResult({ client: a, path: { eventId: event.id, roundNumber: 1, matchNumber: index + 1 }, body: resultBody({ winnerSide: MatchSide.AWAY, homeScore: bowl.homeScore, awayScore: bowl.awayScore }) });
       expect([recorded.error, recorded.response?.status]).toEqual([undefined, 200]);
     }
-    expect((await transitionEvent({ client: a, path: { eventId: event.id }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId: pickEmId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = await getFunctionalPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: pickEmEntryId } });
     expect(settled.totalScore).toBe(1);

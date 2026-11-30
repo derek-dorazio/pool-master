@@ -2103,26 +2103,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/events/{eventId}/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move a sport event to its next status
-         * @description Only to one of the event's allowedTransitions. Starting it activates its contests in the request; finishing or cancelling it queues a background job that settles them, so they reach COMPLETED shortly after this answers. A DRAFT event is refused SCHEDULED with 409 SPORT_EVENT_RELEASE_REQUIRED: releasing it is its own action (releaseEvent). 409 SPORT_EVENT_INVALID_TRANSITION when the event's status changed elsewhere while this request ran (the lifecycle scheduler, another admin) and it did not end in the status asked for. Root admin only.
-         */
-        post: operations["transitionEvent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/events/{eventId}/rounds": {
         parameters: {
             query?: never;
@@ -2577,6 +2557,26 @@ export interface paths {
          */
         put: operations["chooseEventSlotTiebreakerGame"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/slots/{seasonSlotId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a slot's status
+         * @description A root admin starts, completes or cancels one of the event's slots by hand (#2013), on a synced or a test event alike: to one of the slot's allowedStatusMoves. The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event's status refresh and its contests going live. The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft), and the answer is the event. A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only.
+         */
+        post: operations["setEventSlotStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11000,6 +11000,13 @@ export interface components {
             /** @enum {string} */
             status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
             /**
+             * Format: date-time
+             * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+            allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+            /**
              * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              * @enum {string}
              */
@@ -11058,6 +11065,13 @@ export interface components {
             endsAt: string | null;
             /** @enum {string} */
             status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+            /**
+             * Format: date-time
+             * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+            allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
             /**
              * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              * @enum {string}
@@ -11151,6 +11165,13 @@ export interface components {
                 /** @enum {string} */
                 status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
                 /**
+                 * Format: date-time
+                 * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                 */
+                statusSetAt: string | null;
+                /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                /**
                  * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  * @enum {string}
                  */
@@ -11181,6 +11202,14 @@ export interface components {
                     status: "TENTATIVE" | "CONFIRMED";
                 } | null;
             };
+        };
+        /** @description A root admin sets a slot's status by hand (#2013). */
+        SetSeasonSlotStatusRequest: {
+            /**
+             * @description One of the slot's allowedStatusMoves: IN_PROGRESS to start it, COMPLETED to complete it, CANCELLED to cancel it.
+             * @enum {string}
+             */
+            toStatus: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
         };
         /** @description One competition of one Season (#2153). */
         SportLeagueSeasonCompetitionDto: {
@@ -11233,6 +11262,13 @@ export interface components {
                 endsAt: string | null;
                 /** @enum {string} */
                 status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                /**
+                 * Format: date-time
+                 * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                 */
+                statusSetAt: string | null;
+                /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                 /**
                  * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  * @enum {string}
@@ -11342,6 +11378,13 @@ export interface components {
                     endsAt: string | null;
                     /** @enum {string} */
                     status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                    /**
+                     * Format: date-time
+                     * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                     */
+                    statusSetAt: string | null;
+                    /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                    allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                     /**
                      * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      * @enum {string}
@@ -11484,6 +11527,13 @@ export interface components {
                         endsAt: string | null;
                         /** @enum {string} */
                         status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                        /**
+                         * Format: date-time
+                         * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                         */
+                        statusSetAt: string | null;
+                        /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                        allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                         /**
                          * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                          * @enum {string}
@@ -11631,6 +11681,13 @@ export interface components {
                             endsAt: string | null;
                             /** @enum {string} */
                             status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                            /**
+                             * Format: date-time
+                             * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                             */
+                            statusSetAt: string | null;
+                            /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                            allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                             /**
                              * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                              * @enum {string}
@@ -12163,6 +12220,13 @@ export interface components {
                 /** @enum {string} */
                 status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
                 /**
+                 * Format: date-time
+                 * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                 */
+                statusSetAt: string | null;
+                /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                /**
                  * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  * @enum {string}
                  */
@@ -12293,8 +12357,6 @@ export interface components {
                 /** @description Contests run on the event, across every league; an event with any cannot be deleted. */
                 contestCount: number;
             } | null;
-            /** @description Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.) */
-            allowedTransitions: ("DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
             /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
             syncKinds: ("FIELD" | "SCORES")[];
             /**
@@ -12597,6 +12659,13 @@ export interface components {
                     /** @enum {string} */
                     status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
                     /**
+                     * Format: date-time
+                     * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                     */
+                    statusSetAt: string | null;
+                    /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                    allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                    /**
                      * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      * @enum {string}
                      */
@@ -12727,8 +12796,6 @@ export interface components {
                     /** @description Contests run on the event, across every league; an event with any cannot be deleted. */
                     contestCount: number;
                 } | null;
-                /** @description Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.) */
-                allowedTransitions: ("DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                 /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
                 syncKinds: ("FIELD" | "SCORES")[];
                 /**
@@ -13010,6 +13077,13 @@ export interface components {
                     /** @enum {string} */
                     status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
                     /**
+                     * Format: date-time
+                     * @description When a root admin last set the status by hand (#2013); null while its Matches set it.
+                     */
+                    statusSetAt: string | null;
+                    /** @description The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only. */
+                    allowedStatusMoves: ("SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
+                    /**
                      * @description Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      * @enum {string}
                      */
@@ -13140,8 +13214,6 @@ export interface components {
                     /** @description Contests run on the event, across every league; an event with any cannot be deleted. */
                     contestCount: number;
                 } | null;
-                /** @description Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.) */
-                allowedTransitions: ("DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED")[];
                 /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
                 syncKinds: ("FIELD" | "SCORES")[];
                 /**
@@ -13187,14 +13259,6 @@ export interface components {
             autoLifecycleEnabled?: boolean;
             /** @description false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true. */
             tellMembers?: boolean;
-        };
-        /** @description Moves an event to its next lifecycle status, activating or settling its contests as that status requires. */
-        TransitionSportEventRequest: {
-            /**
-             * @description One of the event's allowedTransitions. SCHEDULED from DRAFT is the release, which has its own action (releaseEvent).
-             * @enum {string}
-             */
-            toStatus: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
         };
         /** @description A scheduled round of an event: its own date, and where its results stand. */
         SportEventRoundDto: {
@@ -29311,6 +29375,8 @@ export interface components {
                 name: string;
                 /** @enum {string} */
                 sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                sportUrlSegment: string;
             };
             /** @description The event it is about; null when its kind names none. */
             sportEvent: {
@@ -29359,8 +29425,8 @@ export interface components {
                 /** @description Their name, for display. */
                 displayName: string;
             } | null;
-            /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+            /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RESOLVE" | "WAIVE" | "REOPEN")[];
         };
         /** @description A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to. */
         ProviderSyncFindingSlotChoiceDto: {
@@ -29436,6 +29502,8 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                    /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                    sportUrlSegment: string;
                 };
                 /** @description The event it is about; null when its kind names none. */
                 sportEvent: {
@@ -29484,8 +29552,8 @@ export interface components {
                     /** @description Their name, for display. */
                     displayName: string;
                 } | null;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             }[];
         };
         /** @description One sync finding. */
@@ -29516,6 +29584,8 @@ export interface components {
                     name: string;
                     /** @enum {string} */
                     sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                    /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                    sportUrlSegment: string;
                 };
                 /** @description The event it is about; null when its kind names none. */
                 sportEvent: {
@@ -29564,8 +29634,8 @@ export interface components {
                     /** @description Their name, for display. */
                     displayName: string;
                 } | null;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "COMPLETE_SLOT" | "RESOLVE" | "WAIVE" | "REOPEN")[];
             };
         };
         /** @description A root admin resolving, waiving or reopening a finding. */
@@ -36474,68 +36544,6 @@ export interface operations {
             };
         };
     };
-    transitionEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eventId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransitionSportEventRequest"];
-            };
-        };
-        responses: {
-            /** @description One sport event. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SportEventResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     listEventRounds: {
         parameters: {
             query?: never;
@@ -38223,6 +38231,78 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setEventSlotStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSeasonSlotStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description One sport event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SportEventResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

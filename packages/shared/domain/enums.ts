@@ -1256,6 +1256,8 @@ export const ProviderSyncFindingAction = {
   MAP_PARTICIPANT: 'MAP_PARTICIPANT',
   /** Add the tournament's name as a pattern of one of the league's slot definitions (SLOT_NAME_UNMATCHED). */
   LINK_SLOT: 'LINK_SLOT',
+  /** Complete the slot of a game the feed postponed with no new date, in its event's Slots tab (GAME_POSTPONED_NO_DATE). */
+  COMPLETE_SLOT: 'COMPLETE_SLOT',
   /** Mark it fixed. */
   RESOLVE: 'RESOLVE',
   /** Accept it as it is, with a note. */
@@ -1268,9 +1270,10 @@ export type ProviderSyncFindingAction = (typeof ProviderSyncFindingAction)[keyof
 export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingAction>({
   [ProviderSyncFindingAction.MAP_PARTICIPANT]: 0,
   [ProviderSyncFindingAction.LINK_SLOT]: 1,
-  [ProviderSyncFindingAction.RESOLVE]: 2,
-  [ProviderSyncFindingAction.WAIVE]: 3,
-  [ProviderSyncFindingAction.REOPEN]: 4,
+  [ProviderSyncFindingAction.COMPLETE_SLOT]: 2,
+  [ProviderSyncFindingAction.RESOLVE]: 3,
+  [ProviderSyncFindingAction.WAIVE]: 4,
+  [ProviderSyncFindingAction.REOPEN]: 5,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */

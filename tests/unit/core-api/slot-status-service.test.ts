@@ -1,4 +1,4 @@
-import type { SlotStatusRepository, SlotStatusState } from '@poolmaster/shared/db';
+import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   MatchStatus,
@@ -18,15 +18,15 @@ const EVENT_ID = 'event-1';
 
 /** Slots in memory, with a guarded write that can be told another writer moved a slot first. */
 function slotStore(slots: SlotStatusState[]) {
-  const written: Array<{ seasonSlotId: string; from: SeasonSlotStatus; to: SeasonSlotStatus; jobs: BackgroundJobRequest[] }> = [];
+  const written: Array<{ seasonSlotId: string; from: SeasonSlotStatus; to: SeasonSlotStatus; jobs: BackgroundJobRequest[]; setBy?: SlotStatusSetBy }> = [];
   const movedElsewhere = new Set<string>();
   const repo: SlotStatusRepository = {
     findBySportEvent: async () => slots.map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
-    transitionStatus: async (seasonSlotId, { from, to }, jobs) => {
+    transitionStatus: async (seasonSlotId, { from, to, setBy }, jobs) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
       if (!slot || slot.status !== from || movedElsewhere.has(seasonSlotId)) return false;
       slot.status = to;
-      written.push({ seasonSlotId, from, to, jobs: [...jobs] });
+      written.push({ seasonSlotId, from, to, jobs: [...jobs], ...(setBy && { setBy }) });
       return true;
     },
   };
@@ -131,6 +131,13 @@ describe('SlotStatusService.refreshSlots', () => {
     expect(findings.raise).toHaveBeenCalledTimes(1);
   });
 
+  it('holds every slot of an event whose automatic lifecycle is off, however its Matches moved: a root admin moves them by hand', async () => {
+    const { slotStatuses, store } = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.COMPLETED])], eventOf({ autoLifecycleEnabled: false }));
+
+    await expect(slotStatuses.refreshSlots(EVENT_ID)).resolves.toEqual({ changedCount: 0 });
+    expect(store.written).toEqual([]);
+  });
+
   it('counts no move a concurrent refresh already made, and refreshes nothing for an event that is gone', async () => {
     const raced = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS])]);
     raced.store.movedElsewhere.add('slot-1');
@@ -182,6 +189,70 @@ describe('SlotStatusService.refreshEvent', () => {
     const { slotStatuses, eventLifecycle } = service([]);
 
     await expect(slotStatuses.refreshEvent(EVENT_ID)).resolves.toEqual({ changedCount: 0 });
+    expect(eventLifecycle.applySportEventStatusTransition).not.toHaveBeenCalled();
+  });
+});
+
+describe('SlotStatusService.setSlotStatus', () => {
+  const SET_AT = new Date('2026-11-28T06:00:00.000Z');
+  const set = (slotStatuses: SlotStatusService, seasonSlotId: string, toStatus: SeasonSlotStatus) =>
+    slotStatuses.setSlotStatus({ sportEventId: EVENT_ID, seasonSlotId, toStatus, actorUserId: 'admin-1', now: SET_AT });
+
+  it('completes a slot by hand, keeping who set it, with its follow-ups in the same write, then completes the event its slots now finish', async () => {
+    const { slotStatuses, store, transitions } = service([slot('slot-1', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.POSTPONED])], eventOf({ status: SportEventStatus.IN_PROGRESS }));
+
+    await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.COMPLETED)).resolves.toEqual({ changedCount: 1 });
+
+    expect(store.written.map(({ jobs: _jobs, ...write }) => write)).toEqual([{
+      seasonSlotId: 'slot-1', from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED,
+      setBy: { userId: 'admin-1', at: SET_AT },
+    }]);
+    expect(store.written[0].jobs.map((job) => job.type)).toContain(BackgroundJobType.REFRESH_EVENT_STATUS);
+    expect(transitions).toEqual([{ fromStatus: SportEventStatus.IN_PROGRESS, toStatus: SportEventStatus.COMPLETED }]);
+  });
+
+  it('cancels one slot of two and leaves the event scheduled with the other still to play, and cancels the event once both are', async () => {
+    const { slotStatuses, transitions } = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, []), slot('slot-2', SeasonSlotStatus.SCHEDULED, [])]);
+
+    await set(slotStatuses, 'slot-1', SeasonSlotStatus.CANCELLED);
+    expect(transitions).toEqual([]);
+    await set(slotStatuses, 'slot-2', SeasonSlotStatus.CANCELLED);
+    expect(transitions).toEqual([{ fromStatus: SportEventStatus.SCHEDULED, toStatus: SportEventStatus.CANCELLED }]);
+  });
+
+  it('starts an event whose automatic lifecycle is off when a root admin starts its slot, as the root admin, but never moves a draft', async () => {
+    const off = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], eventOf({ autoLifecycleEnabled: false }));
+    await set(off.slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
+    expect(off.eventLifecycle.applySportEventStatusTransition).toHaveBeenCalledWith(expect.objectContaining({ toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } }));
+
+    const draft = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], eventOf({ status: SportEventStatus.DRAFT }));
+    await set(draft.slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
+    expect(draft.transitions).toEqual([]);
+  });
+
+  it('changes nothing when the slot already has the status', async () => {
+    const { slotStatuses, store, eventLifecycle } = service([slot('slot-1', SeasonSlotStatus.IN_PROGRESS, [])]);
+
+    await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).resolves.toEqual({ changedCount: 0 });
+    expect(store.written).toEqual([]);
+    expect(eventLifecycle.applySportEventStatusTransition).not.toHaveBeenCalled();
+  });
+
+  it('refuses a slot the event does not cover with 404, and a status the slot cannot be set to now with 409', async () => {
+    const { slotStatuses, store } = service([slot('slot-done', SeasonSlotStatus.COMPLETED, []), slot('slot-live', SeasonSlotStatus.IN_PROGRESS, [])]);
+
+    await expect(set(slotStatuses, 'slot-elsewhere', SeasonSlotStatus.COMPLETED)).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(set(slotStatuses, 'slot-done', SeasonSlotStatus.CANCELLED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    await expect(set(slotStatuses, 'slot-live', SeasonSlotStatus.SCHEDULED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    expect(store.written).toEqual([]);
+  });
+
+  it('refuses with 409, writing no follow-up, when the slot moved on elsewhere while it was set', async () => {
+    const { slotStatuses, store, eventLifecycle } = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])]);
+    store.movedElsewhere.add('slot-1');
+
+    await expect(set(slotStatuses, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    expect(store.written).toEqual([]);
     expect(eventLifecycle.applySportEventStatusTransition).not.toHaveBeenCalled();
   });
 });

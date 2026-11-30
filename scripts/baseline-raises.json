@@ -981,6 +981,21 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "transitionEvent",
+      "now": 0,
+      "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TransitionSportEventRequest",
+      "now": 0,
+      "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "allowedTransitions",
+      "now": 0,
+      "reason": "retired by #2013",
       "key": "templateVersion",
       "now": 0,
       "reason": "retired by #2051"

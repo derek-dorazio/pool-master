@@ -436,6 +436,8 @@ export const SportLeagueSeasonSlotDtoSchema = z.object({
   startsAt: DateTimeSchema.nullable().describe('The earliest start of its Games; null until the sync has matched one.'),
   endsAt: DateTimeSchema.nullable().describe('The latest end of its Games; null until the sync has matched one.'),
   status: z.enum(SeasonSlotStatus),
+  statusSetAt: DateTimeSchema.nullable().describe('When a root admin last set the status by hand (#2013); null while its Matches set it.'),
+  allowedStatusMoves: z.array(z.enum(SeasonSlotStatus)).describe('The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.'),
   seriesFormat: z.enum(SeriesFormat).describe('Copied from the definition when the Season was added, so a later format change never rewrites a past Season.'),
   seriesGames: z.number().int().min(1),
   pairing: z.enum(SlotPairing),
@@ -452,6 +454,11 @@ const CreateTestSlotRequestSchema = z.object({
   endsAt: DateTimeSchema.optional().describe('When its test event ends: 422 TEST_SLOT_ENDS_BEFORE_START when not after startsAt. Omitted, the end is not known.'),
 }).describe('A labelled test slot for the league\'s current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season.');
 export type CreateTestSlotRequest = z.infer<typeof CreateTestSlotRequestSchema>;
+
+const SetSeasonSlotStatusRequestSchema = z.object({
+  toStatus: z.enum(SeasonSlotStatus).describe('One of the slot\'s allowedStatusMoves: IN_PROGRESS to start it, COMPLETED to complete it, CANCELLED to cancel it.'),
+}).describe('A root admin sets a slot\'s status by hand (#2013).');
+export type SetSeasonSlotStatusRequest = z.infer<typeof SetSeasonSlotStatusRequestSchema>;
 
 const SportLeagueSeasonSlotResponseSchema = z.object({
   slot: SportLeagueSeasonSlotDtoSchema,
@@ -572,6 +579,7 @@ registerSchema('SportLeagueSeasonSlotDto', SportLeagueSeasonSlotDtoSchema);
 registerSchema('SportLeagueSeasonCompetitionSlotDto', SportLeagueSeasonCompetitionSlotDtoSchema);
 registerSchema('CreateTestSlotRequest', CreateTestSlotRequestSchema);
 registerSchema('SportLeagueSeasonSlotResponse', SportLeagueSeasonSlotResponseSchema);
+registerSchema('SetSeasonSlotStatusRequest', SetSeasonSlotStatusRequestSchema);
 registerSchema('SportLeagueSeasonCompetitionDto', SportLeagueSeasonCompetitionDtoSchema);
 registerSchema('SportLeagueSeasonPhaseDto', SportLeagueSeasonPhaseDtoSchema);
 registerSchema('SportLeagueSeasonDto', SportLeagueSeasonDtoSchema);

@@ -6,6 +6,7 @@ import {
   type AdminCredentials,
 } from './helpers/admin-session';
 import { closeFieldParticipant, correctFieldParticipant, openFieldParticipant } from './helpers/event-field';
+import { setEventSlotsInSlotsTab } from './helpers/event-slots';
 import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
 import { addTestParticipants } from './helpers/test-participants';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
@@ -221,7 +222,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
         name: run.tournamentName,
         // A tournament of four rounds, all in its one slot (#2008).
         rounds: 4,
-        // The journey moves the event's status by hand, so its results do not move it first (#2013).
+        // The journey moves the event's slots by hand, so its results do not move them first (#2013).
         autoLifecycleEnabled: false,
       });
       return { eventId: created.id, championshipYear: created.championshipYear };
@@ -755,17 +756,8 @@ test('act 4: the root admin scores round 1, starts the event, and reads every ro
     return tab;
   });
 
-  await test.step('move the tournament to in progress', async () => {
-    await page.goto(`/manage/sports/golf/events/${state.eventId}`);
-    await page.getByTestId('root-admin-event-settings').click();
-    await page.getByTestId('root-admin-sport-event-transition-IN_PROGRESS').click();
-    const moved = await submitAndRead<{ event: { status: string } }>(
-      page,
-      'root-admin-sport-event-transition-confirm',
-      'POST',
-      `/api/v1/events/${state.eventId}/transition`,
-    );
-    expect(moved.event.status).toBe('IN_PROGRESS');
+  await test.step('start the tournament\'s slot, which takes the tournament in progress', async () => {
+    await setEventSlotsInSlotsTab(page, 'golf', state.eventId, 'IN_PROGRESS');
   });
 
   await test.step('the contest page opened before the start turns into the leaderboard without a reload', async () => {
@@ -1049,19 +1041,11 @@ test('act 6: completing the event settles the contest and freezes its standing a
     return read;
   });
 
-  await test.step('move the tournament to completed, which is what settles its contests', async () => {
+  await test.step('complete the tournament\'s slot, which completes the tournament and settles its contests', async () => {
     // There is no settle operation to call: settlement is a consequence of the event reaching
-    // COMPLETED (EventLifecycleService), so the admin's transition is the whole trigger.
-    await page.goto(`/manage/sports/golf/events/${state.eventId}`);
-    await page.getByTestId('root-admin-event-settings').click();
-    await page.getByTestId('root-admin-sport-event-transition-COMPLETED').click();
-    const moved = await submitAndRead<{ event: { status: string } }>(
-      page,
-      'root-admin-sport-event-transition-confirm',
-      'POST',
-      `/api/v1/events/${state.eventId}/transition`,
-    );
-    expect(moved.event.status).toBe('COMPLETED');
+    // COMPLETED (EventLifecycleService), and a test golf slot has no feed to call it final, so the
+    // admin's completing it is the whole trigger (#2013).
+    await setEventSlotsInSlotsTab(page, 'golf', state.eventId, 'COMPLETED');
   });
 
   await test.step('the leaderboard page left open shows the final result without a reload', async () => {
@@ -1079,7 +1063,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
     const read = await readContestLeaderboard(page, state.contestId, state.entryId);
     // Settlement ranks with the same calculator over the same scores, so the standing it froze
     // has to be the live one it replaced — every field of it, not the total alone. None of these
-    // is a number this file chose: each is the reading taken before the transition.
+    // is a number this file chose: each is the reading taken before the tournament completed.
     //
     // On their own these would also pass if settlement had silently written nothing, because the
     // leaderboard falls back to computing live for an entry with no frozen standing. Two things
@@ -1107,9 +1091,10 @@ test('act 6: completing the event settles the contest and freezes its standing a
     await expect(page.getByTestId('cup-race-chart')).toBeVisible();
   });
 
-  await test.step('the settled contest counts in this year\'s league championship, which Championships opens on', async () => {
-    // The championship counts a contest in the year it went final, which is now.
-    await page.goto(`/league/${run.leagueCode}/championships`);
+  await test.step('the settled contest counts in its championship year\'s league championship', async () => {
+    // Completing the tournament's slot finished its Season and its contest is final, so that year
+    // may already be closed and Championships open on the next: read the contest's year itself.
+    await page.goto(`/league/${run.leagueCode}/championships/${state.championshipYear}`);
     await expect(page.getByTestId('championship')).toBeVisible();
     await expect(page.getByTestId('championship-progress')).toHaveText(/^[1-9]\d* contests? final$/);
     await expect(page.getByTestId('championship-standings')).toBeVisible();

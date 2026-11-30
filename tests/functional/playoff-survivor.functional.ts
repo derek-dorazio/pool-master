@@ -12,13 +12,12 @@ import {
   openContest,
   saveGamePicks,
   submitGamePicks,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestEntryStatus, ContestStatus, PredictedResult, SelectionType, Sport, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema, SurvivorLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -152,7 +151,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
       expect((await save(name, 1, key)).error).toBeUndefined();
       expect((await submitGamePicks({ client: players[name].client, path: path(name) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
     }
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     await playRound(1);
 
     const afterWildCard = await board();
@@ -181,7 +180,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     expectFunctionalError(await save('dan', 4, 'nfl-seattle-seahawks'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     expectFunctionalError(await save('dan', 4, 'nfl-new-england-patriots'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     await playRound(4);
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: players.bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
     const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;

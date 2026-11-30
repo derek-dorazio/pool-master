@@ -695,7 +695,7 @@ export class SportEventService {
     updates: SportEventUpdate,
     options: { tellMembers: boolean },
   ): Promise<SportEventAdminSummary> {
-    const { startDate: startedAt, status } = await this.requireEvent(sportEventId);
+    const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
     const movesStart = updates.startDate !== undefined && updates.startDate.getTime() !== startedAt.getTime();
     if (movesStart && !options.tellMembers && !isDateOnlyPlaceholder(startedAt)) {
       this.deps.logger?.warn(
@@ -716,7 +716,14 @@ export class SportEventService {
       ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, startedAt)
       : NO_JOBS_FOR_WRITE;
     // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
-    const written = combineJobsForWrite(told, await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }));
+    const written = combineJobsForWrite(
+      told,
+      await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
+      // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013).
+      updates.autoLifecycleEnabled === true && !autoLifecycleEnabled
+        ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId })
+        : NO_JOBS_FOR_WRITE,
+    );
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
     // writes only reject a round the event lacks, and they read the event's rounds first, so in

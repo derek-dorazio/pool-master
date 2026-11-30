@@ -7,6 +7,7 @@ import {
   type AdminCredentials,
 } from './helpers/admin-session';
 import { correctFieldParticipant } from './helpers/event-field';
+import { setEventSlotsInSlotsTab } from './helpers/event-slots';
 import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
 import { addTestParticipants } from './helpers/test-participants';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
@@ -218,7 +219,7 @@ test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight team
       slotLabel: run.tournamentName,
       startsAt: start.toISOString(),
       name: run.tournamentName,
-      // The journey moves the event's status by hand, so its results do not move it first (#2013).
+      // The journey moves the event's slots by hand, so its results do not move them first (#2013).
       autoLifecycleEnabled: false,
     });
     await page.goto(`/manage/sports/basketball/events/${created.id}/field`);
@@ -472,7 +473,7 @@ test('act 4: the root admin starts the playoffs and names each series\' winner t
 
   await test.step('root admin signs in and starts the tournament', async () => {
     await adminSignIn(page, readAdminCredentials());
-    await moveTournamentTo(page, state.eventId, 'IN_PROGRESS');
+    await setEventSlotsInSlotsTab(page, 'basketball', state.eventId, 'IN_PROGRESS');
   });
 
   await test.step('name the four first-round winners; each moves on to its semifinal', async () => {
@@ -513,8 +514,8 @@ test('act 4: the root admin starts the playoffs and names each series\' winner t
     expect(await pairingOf(page, state.eventId, { roundNumber: 3, matchNumber: 1 })).toEqual({ home: state.fieldEntryIds[1], away: state.fieldEntryIds[3] });
   });
 
-  await test.step('complete the tournament, which settles the contest', async () => {
-    await moveTournamentTo(page, state.eventId, 'COMPLETED');
+  await test.step('complete the tournament\'s slots, which completes it and settles the contest', async () => {
+    await setEventSlotsInSlotsTab(page, 'basketball', state.eventId, 'COMPLETED');
   });
 
   await test.step(`the settled entry scores ${EXPECTED_TOTAL} with the upset bonus, the Aces are champions, and the leaderboard says it is final`, async () => {
@@ -615,19 +616,6 @@ async function pairingOf(page: Page, eventId: string, place: MatchPlace): Promis
   const { matches } = (await response.json()) as { matches: BracketReadMatch[] };
   const match = matches.find((candidate) => candidate.roundNumber === place.roundNumber && candidate.matchNumber === place.matchNumber);
   return { home: teamOn(match, HOME_SIDE), away: teamOn(match, AWAY_SIDE) };
-}
-
-async function moveTournamentTo(page: Page, eventId: string, status: 'IN_PROGRESS' | 'COMPLETED') {
-  await page.goto(`/manage/sports/basketball/events/${eventId}`);
-  await page.getByTestId('root-admin-event-settings').click();
-  await page.getByTestId(`root-admin-sport-event-transition-${status}`).click();
-  const moved = await submitAndRead<{ event: { status: string } }>(
-    page,
-    'root-admin-sport-event-transition-confirm',
-    'POST',
-    `/api/v1/events/${eventId}/transition`,
-  );
-  expect(moved.event.status).toBe(status);
 }
 
 function addDays(date: Date, days: number): Date {

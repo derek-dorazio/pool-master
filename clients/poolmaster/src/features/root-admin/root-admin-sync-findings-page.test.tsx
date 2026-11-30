@@ -34,7 +34,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     kind: 'UNMAPPED_PARTICIPANT',
     severity: 'WARNING',
     status: 'OPEN',
-    sportLeague: { id: 'pga', name: 'PGA TOUR', sport: 'GOLF' },
+    sportLeague: { id: 'pga', name: 'PGA TOUR', sport: 'GOLF', sportUrlSegment: 'golf' },
     sportEvent: null,
     provider: { id: 'provider-1', name: 'BALLDONTLIE' },
     providerValue: 'golfer-77',
@@ -52,11 +52,11 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
 }
 
 const WEBHOOK = finding({
-  id: 'finding-2', kind: 'WEBHOOK_SECRET_MISSING', severity: 'ERROR', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL' },
+  id: 'finding-2', kind: 'WEBHOOK_SECRET_MISSING', severity: 'ERROR', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
   providerValue: null, providerValueName: null, actions: ['RESOLVE', 'WAIVE'],
 });
 const NAMESAKE = finding({
-  id: 'finding-4', kind: 'WEBHOOK_SECRET_MISSING', severity: 'ERROR', sportLeague: { id: 'nfl-2', name: 'NFL', sport: 'FOOTBALL' },
+  id: 'finding-4', kind: 'WEBHOOK_SECRET_MISSING', severity: 'ERROR', sportLeague: { id: 'nfl-2', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
   providerValue: null, providerValueName: null, actions: ['RESOLVE', 'WAIVE'],
 });
 const UNMATCHED_NAME = finding({
@@ -144,6 +144,18 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(dialog.getByTestId(`${DIALOG}-RESOLVE`)).toBeEnabled();
     expect(dialog.getByTestId(`${DIALOG}-WAIVE`)).toBeEnabled();
     expect(dialog.queryByTestId(`${DIALOG}-REOPEN`)).not.toBeInTheDocument();
+  });
+
+  it('offers Complete slot on a postponed game with no new date, linking to its event\'s Slots tab', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding({
+      id: 'finding-6', kind: 'GAME_POSTPONED_NO_DATE', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
+      sportEvent: { id: 'event-9', name: 'Week 9' }, providerValue: null, providerValueName: null, actions: ['COMPLETE_SLOT', 'RESOLVE', 'WAIVE'],
+    })] } });
+    renderPage();
+
+    const dialog = within(await openFinding('finding-6'));
+
+    expect(dialog.getByTestId(`${DIALOG}-COMPLETE_SLOT`)).toHaveAttribute('href', '/manage/sports/football/events/event-9/slots');
   });
 
   it('names the sync a failed-sync finding is about in its Details', async () => {

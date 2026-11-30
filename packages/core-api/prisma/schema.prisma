@@ -705,12 +705,13 @@ model User {
   emailChangeUndoTokens    EmailChangeUndoToken[]
   emailMessages            EmailMessage[]
   emailOptOuts             EmailOptOut[]
-  leaguePlanChanges        LeaguePlanChange[]        @relation("LeaguePlanChangedBy")
-  leaguePlanRenewalChanges LeaguePlanRenewalChange[] @relation("LeaguePlanRenewalChangedBy")
-  leaguePayments           LeaguePayment[]           @relation("LeaguePaymentPayer")
-  startedBackgroundJobs    BackgroundJob[]           @relation("BackgroundJobStartedBy")
-  syncFindingStatusChanges ProviderSyncFinding[]     @relation("SyncFindingStatusChangedBy")
-  chosenTiebreakerGames    SportEventSlot[]          @relation("SportEventSlotTiebreakerGameChosenBy")
+  leaguePlanChanges        LeaguePlanChange[]                 @relation("LeaguePlanChangedBy")
+  leaguePlanRenewalChanges LeaguePlanRenewalChange[]          @relation("LeaguePlanRenewalChangedBy")
+  leaguePayments           LeaguePayment[]                    @relation("LeaguePaymentPayer")
+  startedBackgroundJobs    BackgroundJob[]                    @relation("BackgroundJobStartedBy")
+  syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
+  chosenTiebreakerGames    SportEventSlot[]                   @relation("SportEventSlotTiebreakerGameChosenBy")
+  seasonSlotStatusesSet    SportLeagueSeasonCompetitionSlot[] @relation("SeasonSlotStatusSetBy")
 
   @@index([isRootAdmin, isActive])
   /// Trigram indexes serve the root admin user search, a substring match on each column (#1180).
@@ -3433,6 +3434,10 @@ model SportLeagueSeasonCompetitionSlot {
   /// Whether the window is the published dates or a best guess; set exactly when the window is.
   windowStatus                   PrismaSlotWindowStatus? @map("window_status")
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
+  /// When a root admin last set the status by hand (#2013), and who; null while its Matches set it.
+  /// A refresh that moves the slot on its own clears both.
+  statusSetAt                    DateTime?               @map("status_set_at") @db.Timestamptz
+  statusSetByUserId              String?                 @map("status_set_by_user_id") @db.Uuid
   seriesFormat                   PrismaSeriesFormat      @map("series_format")
   seriesGames                    Int                     @map("series_games")
   pairing                        PrismaSlotPairing
@@ -3449,6 +3454,7 @@ model SportLeagueSeasonCompetitionSlot {
   seasonCompetition SportLeagueSeasonCompetition                          @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionId], references: [sportLeagueSeasonId, id], onDelete: Cascade, map: "sport_league_season_competition_slots_season_competition_fkey")
   /// The composite key keeps the definition one of its own league's.
   definition        SportLeagueCompetitionSlot                            @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_competition_slots_definition_fkey")
+  statusSetBy       User?                                                 @relation("SeasonSlotStatusSetBy", fields: [statusSetByUserId], references: [id], onDelete: SetNull)
   eventSlot         SportEventSlot?
   contestSlots      ContestSeasonSlot[]
   providerLinks     SportLeagueSeasonCompetitionSlotProviderMapping[]
@@ -3460,6 +3466,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@unique([sportLeagueId, id], map: "sport_league_season_competition_slots_league_id_key")
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionId], map: "sport_league_season_competition_slots_season_competition_idx")
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
+  @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
   @@map("sport_league_season_competition_slots")
 }
 

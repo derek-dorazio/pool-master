@@ -33,7 +33,6 @@ import {
   setContestCupWeight,
   submitContestEntry,
   selectContestPick,
-  transitionEvent,
   updateLeagueCupSettings,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, CupWeight, RecordType, SelectionType, Sport, TrophyKind } from '@poolmaster/shared/domain';
@@ -54,7 +53,7 @@ import {
   SquadHistoryResponseSchema,
   SquadYearResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, inCurrentSeason } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, inCurrentSeason, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { keyedSlotDefinitionId } from '../support/event-edition';
 import { uniqueTestSlotLabel } from '../support/test-slots';
@@ -215,9 +214,9 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const runContest = async (eventId: string, name: string, finish: Record<string, number>) => {
       const contestId = await openRaceContest(eventId, name);
       await enterSquads(eventId, contestId);
-      await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } });
+      await setEventSlotsStatus(a, eventId, 'IN_PROGRESS');
       await applyResults(eventId, finish);
-      expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+      expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
       return contestId;
     };
 
@@ -375,7 +374,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // ended now: 20 more for the member, 10 for the
     // commissioner, who drops from T1 to 2nd ---
     await enterSquads(coast, coastContest);
-    await transitionEvent({ client: a, path: { eventId: coast }, body: { toStatus: 'IN_PROGRESS' } });
+    await setEventSlotsStatus(a, coast, 'IN_PROGRESS');
     await applyResults(coast, { Abdi: 1, Kiplimo: 2, Kipruto: 3, Lemma: 4, Tola: 5 });
     const projection = CupProjectionResponseSchema.parse(expectDefined((await getCupProjection({
       client: member.client,

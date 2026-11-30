@@ -271,18 +271,9 @@ describe('events routes', () => {
       tiers: [{ tierKey: 'A', tierNumber: 1 }],
     };
 
-    it('releases a tiered draft for a root admin, then locks its tiers while the generic transition never releases', async () => {
+    it('releases a tiered draft for a root admin, then locks its tiers', async () => {
       const admin = await createTestUser({ displayName: 'Release Route Admin', isRootAdmin: true });
       const eventId = await seedDraftGolfEvent({ tiered: true });
-
-      const transitionRes = await getApp().inject({
-        method: 'POST',
-        url: `/api/v1/events/${eventId}/transition`,
-        headers: admin.headers,
-        payload: { toStatus: 'SCHEDULED' },
-      });
-      expect(transitionRes.statusCode).toBe(409);
-      expect(transitionRes.json()).toMatchObject({ error: { code: 'SPORT_EVENT_RELEASE_REQUIRED' } });
 
       const draftTierRes = await getApp().inject({
         method: 'PUT',

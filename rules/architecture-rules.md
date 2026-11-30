@@ -221,7 +221,7 @@ All backend services are TypeScript services with explicit module boundaries.
   behavior a first caller already has, not after it has drifted twice.
   Example: `EventLifecycleService.applySportEventStatusTransition` is the
   one place `SportEvent.status` is ever written, called identically by
-  provider-driven ingestion, admin-triggered transitions, and the automatic
+  provider-driven ingestion, a root admin's slot action, and the automatic
   lifecycle scheduler — each caller supplies a different `actor`, not a
   different implementation. `ContestLifecycle` is the same for
   `Contest.status`: the event lifecycle, settlement and contest management
@@ -278,8 +278,15 @@ domain event queues the next step's refresh job:
   `SEASON_SLOT_STATUS_CHANGED`.
 - **Season slot → event** is `REFRESH_EVENT_STATUS`, one waiting per event. Its handler moves
   the event to `sportEventStatusOfSlots` through `EventLifecycleService`, the one writer of an
-  event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft, and an event
-  with `autoLifecycleEnabled` off keeps the status its admin set.
+  event's status, which raises `SPORT_EVENT_STATUS_CHANGED`. A draft stays a draft; releasing one
+  (`SPORT_EVENT_STATUS_CHANGED` from `DRAFT`) queues the refresh once.
+- **`autoLifecycleEnabled` off holds the slots and the event.** The slot refresh and the event
+  refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
+  (`setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`, audited with
+  `statusSetAt` and `statusSetByUserId`) moves a slot then, and the event follows that slot at
+  once, through the same lifecycle writer with the `ROOT_ADMIN` actor. Switching it back on raises
+  `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON`, which queues both refreshes to catch up. There is no
+  other way to set an event's status: `/transition` is gone, and an event follows its slots.
 - **Season slot → contests**: a contest's window is its first covered Game, not its event's
   start (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest start of the slots it covers on the
   event, and started once any of them is under way). So a slot that starts also queues

@@ -16,7 +16,6 @@ import {
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
@@ -30,7 +29,7 @@ import {
   SelectionType,
   Sport,
 } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -247,7 +246,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     const kickedOff = new Date(Date.now() - 60 * 60 * 1000);
     await db.sportEvent.update({ where: { id: eventId }, data: { startDate: kickedOff } });
     await db.sportEventRoundMatch.update({ where: { id: game1.id }, data: { scheduledDate: kickedOff } });
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
 
     const own = expectDefined((await getGamePicks({ client: commissioner.client, path: week })).data);
     expect(own.games.map((game) => [game.matchNumber, game.locked])).toEqual([[1, true], [2, false]]);
