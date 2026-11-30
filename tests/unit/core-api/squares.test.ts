@@ -11,7 +11,6 @@ import { expect, jest } from '@jest/globals';
 import {
   BackgroundJobType,
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   LeagueRole,
   MatchStatus,
@@ -55,13 +54,11 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   const contest = world.addContest(league.id, {
     name: 'Office squares',
     status: options.status ?? ContestStatus.OPEN,
-    contestFormat: ContestFormat.SQUARES,
     selectionType: SelectionType.SQUARES,
     sportEventIds: [superBowl.id],
     squaresGame: squaresGameOf(game.id),
   });
   world.addConfiguration(contest.id, {
-    selectionType: SelectionType.SQUARES,
     configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: options.maxSquaresPerEntry ?? 10 },
   });
 
@@ -594,13 +591,11 @@ describe('SquaresAutoDrawScheduler', () => {
     const contest = context.world.addContest(context.contest.leagueId, {
       name: `Squares ${matchNumber}`,
       status: ContestStatus.OPEN,
-      contestFormat: ContestFormat.SQUARES,
       selectionType: SelectionType.SQUARES,
       sportEventIds: [context.superBowl.id],
       squaresGame: squaresGameOf(game.id),
     });
     context.world.addConfiguration(contest.id, {
-      selectionType: SelectionType.SQUARES,
       configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 },
     });
     return contest;
@@ -816,13 +811,11 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second squares',
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.SQUARES,
       selectionType: SelectionType.SQUARES,
       sportEventIds: [context.superBowl.id],
       squaresGame: squaresGameOf(context.game.id),
     });
     context.world.addConfiguration(second.id, {
-      selectionType: SelectionType.SQUARES,
       configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 },
     });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);

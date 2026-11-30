@@ -169,7 +169,6 @@ async function enteredContest() {
     body: {
       name: contestName,
       sportEventIds: [event.sportEventId],
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.TIERED,
       templateId: await placedTemplate([event.sportEventId], template?.id),
       configuration: { maxEntriesPerSquad: 1, selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 },

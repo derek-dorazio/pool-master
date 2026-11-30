@@ -4,7 +4,7 @@
  */
 import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { ContestFormat, LeaguePhase, MatchFormat, SelectionType, SlotKind, TemplateCoverageMode, UpsetBonusRule } from '@poolmaster/shared/domain';
+import { LeaguePhase, MatchFormat, SelectionType, SlotKind, TemplateCoverageMode, UpsetBonusRule } from '@poolmaster/shared/domain';
 import {
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateNotFoundError,
@@ -27,7 +27,6 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
     sportLeagueId: 'pga-league',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     slots: [slot({ id: 'masters' })],
-    contestFormat: ContestFormat.ROSTER,
     selectionType: SelectionType.TIERED,
     templateKey: 'golf-tiered',
     name: 'Pick 6, count 4',
@@ -36,7 +35,6 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
     isDefault: false,
     active: true,
     configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
-    schemaVersion: 1,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,

@@ -16,7 +16,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestEntryStatus, ContestFormat, ContestStatus, MatchSide, PickEmMode, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, MatchSide, PickEmMode, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
@@ -228,7 +228,6 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
           name: `Playoff Scenario ${tag}`,
           sportEventIds: [eventId],
           templateId: await contestTemplateFor([eventId], selectionType),
-          contestFormat: ContestFormat.PREDICTION,
           selectionType,
           configuration: selectionType === SelectionType.BRACKET
             ? {
@@ -360,7 +359,6 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
         name: `Pick'em Scenario ${tag}`,
         sportEventIds: [eventId],
         templateId: await contestTemplateFor([eventId], SelectionType.PICK_EM),
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.PICK_EM,
         configuration: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, maxEntriesPerSquad: 1 },
       },
@@ -441,7 +439,6 @@ describe('SDK Functional: soccer week pools with draw picks, on the Premier Leag
           name: `Soccer Week ${tag}`,
           sportEventIds: [eventId],
           templateId: await contestTemplateFor([eventId], SelectionType.PICK_EM),
-          contestFormat: ContestFormat.PREDICTION,
           selectionType: SelectionType.PICK_EM,
           configuration: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, maxEntriesPerSquad: 1 },
         },
@@ -493,7 +490,6 @@ describe('SDK Functional: soccer week pools with draw picks, on the Premier Leag
         name: `Soccer Week ${tag}`,
         sportEventIds: [eventId],
         templateId: await contestTemplateFor([eventId], SelectionType.SURVIVOR),
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.SURVIVOR,
         configuration: { selectionType: SelectionType.SURVIVOR, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 },
       },

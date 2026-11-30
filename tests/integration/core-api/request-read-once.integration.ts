@@ -356,7 +356,6 @@ describe('Opening a contest (#1355)', () => {
       payload: {
         name: 'Read Once Picks',
         sportEventIds: [first.id],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: await templateForEvent(getPrisma(), first.id, SelectionType.TIERED),
         configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
@@ -478,7 +477,6 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
         squaresGame: await squaresGameCreate(prisma, game.id),
         name: `Read Once Squares ${suffix} ${number}`,
         status: 'ACTIVE',
-        contestFormat: 'SQUARES',
         selectionType: 'SQUARES',
       },
     });
@@ -751,7 +749,6 @@ async function openContestsOnScheduledEvent(options: { contests: 1 | 3 }) {
         ...(await contestOnEvents(prisma, [event.id, nextWeek.id])),
         name: `Read Once Changed ${suffix} ${number}`,
         status: 'OPEN',
-        contestFormat: 'PREDICTION',
         selectionType: SelectionType.PICK_EM,
         openedAt: new Date(),
       },

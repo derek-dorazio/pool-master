@@ -176,7 +176,9 @@
     "CHAMPIONSHIP_TIME_ZONE": "#2021 (20): no championship year is read from a time zone",
     "transitionEvent": "#2013 (14): the event follows its slots; a root admin sets a slot (setEventSlotStatus)",
     "TransitionSportEventRequest": "#2013 (14): the slot status route's request",
-    "allowedTransitions": "#2013 (14): a slot's allowedStatusMoves"
+    "allowedTransitions": "#2013 (14): a slot's allowedStatusMoves",
+    "templateVersion": "#2051 (15c): the template a contest was made from is its templateId; no version kept",
+    "PrismaContestFormat": "#2051 (15c): the contest format follows from the selection type (contestFormatForSelectionType)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -353,5 +355,7 @@
   "CHAMPIONSHIP_TIME_ZONE": 0,
   "transitionEvent": 0,
   "TransitionSportEventRequest": 0,
-  "allowedTransitions": 0
+  "allowedTransitions": 0,
+  "templateVersion": 0,
+  "PrismaContestFormat": 0
 }

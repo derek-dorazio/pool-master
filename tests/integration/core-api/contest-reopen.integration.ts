@@ -44,7 +44,6 @@ async function liveContestOn(leagueId: string, sportEventId: string) {
       ...(await contestOnEvents(getPrisma(), [sportEventId])),
       name: `Reopen ${randomUUID().slice(0, 8)}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.PICK_EM,
       openedAt: new Date(0),
     },

@@ -113,7 +113,6 @@ describe('Event page offers', () => {
     const copy = await prisma.contestConfigTemplate.create({
       data: {
         sportLeagueId: template.sportLeagueId,
-        contestFormat: template.contestFormat,
         selectionType: template.selectionType,
         templateKey: `event-page-${randomUUID()}`,
         name: template.name,

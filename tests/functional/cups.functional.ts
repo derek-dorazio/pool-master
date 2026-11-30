@@ -35,7 +35,7 @@ import {
   selectContestPick,
   updateLeagueCupSettings,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, CupWeight, RecordType, SelectionType, Sport, TrophyKind } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, CupWeight, RecordType, SelectionType, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipResponseSchema,
   ContestManagementResponseSchema,
@@ -206,7 +206,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       const contestId = expectDefined((await createContest({
         client: commissioner.client,
         path: { id: league.id },
-        body: { name, sportEventIds: [eventId], contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED, templateId: tieredTemplate.id },
+        body: { name, sportEventIds: [eventId], selectionType: SelectionType.TIERED, templateId: tieredTemplate.id },
       })).data).contest.id;
       await openContest({ client: commissioner.client, path: { id: league.id, contestId } });
       return contestId;

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  ContestFormat,
+
   ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
@@ -72,7 +72,7 @@ async function seed() {
   });
   const contest = await createContestRow(getPrisma(), repos().contests, {
     leagueId: league.id, sportEventIds: [event.id], name: `Memo Contest ${suffix}`,
-    status: ContestStatus.DRAFT, contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED,
+    status: ContestStatus.DRAFT, selectionType: SelectionType.TIERED,
   });
   return { user, league, squad, event, contest };
 }
@@ -157,7 +157,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
         configuration: await configurations.findByContest(contest.id),
         team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
       };
-      await configurations.create({ contestId: contest.id, templateId, selectionType: SelectionType.TIERED });
+      await configurations.create({ contestId: contest.id, templateId });
       await squadMemberships.create({
         squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
       });
@@ -176,7 +176,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
   it('reads no contest and no configuration after the request deletes the contest', async () => {
     const { contest } = await seed();
     const { contests, configurations } = repos();
-    await configurations.create({ contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), selectionType: SelectionType.TIERED });
+    await configurations.create({ contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) });
 
     const after = await runWithReadMemo(async () => {
       await contests.findById(contest.id);

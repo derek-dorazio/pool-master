@@ -14185,10 +14185,6 @@ export type ContestManagementDetailDto = {
      * Seeded template chosen when the contest was created, if any.
      */
     templateId?: string | null;
-    /**
-     * Schema/template version captured when the contest was created, if any.
-     */
-    templateVersion?: number | null;
 };
 
 /**
@@ -14299,7 +14295,7 @@ export type ContestConfigTemplateDto = {
         matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
     }>;
     /**
-     * Contest type that may use the template.
+     * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
      */
     contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
     /**
@@ -14330,10 +14326,6 @@ export type ContestConfigTemplateDto = {
      * Whether the template is currently selectable.
      */
     active: boolean;
-    /**
-     * Version of the configuration schema metadata expected by the template.
-     */
-    schemaVersion: number;
     /**
      * Seeded configuration payload copied into a contest instance when the template is chosen.
      */
@@ -15098,10 +15090,6 @@ export type ContestManagementResponse = {
          * Seeded template chosen when the contest was created, if any.
          */
         templateId?: string | null;
-        /**
-         * Schema/template version captured when the contest was created, if any.
-         */
-        templateVersion?: number | null;
     };
 };
 
@@ -15186,7 +15174,7 @@ export type ContestConfigTemplateListResponse = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * Contest type that may use the template.
+         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
@@ -15217,10 +15205,6 @@ export type ContestConfigTemplateListResponse = {
          * Whether the template is currently selectable.
          */
         active: boolean;
-        /**
-         * Version of the configuration schema metadata expected by the template.
-         */
-        schemaVersion: number;
         /**
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
@@ -16271,7 +16255,7 @@ export type ContestConfigTemplateResponse = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * Contest type that may use the template.
+         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
@@ -16302,10 +16286,6 @@ export type ContestConfigTemplateResponse = {
          * Whether the template is currently selectable.
          */
         active: boolean;
-        /**
-         * Version of the configuration schema metadata expected by the template.
-         */
-        schemaVersion: number;
         /**
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
@@ -16808,11 +16788,7 @@ export type CreateContestRequest = {
      */
     sportEventIds: Array<string>;
     /**
-     * ROSTER: entries pick a lineup from the field. PREDICTION: entries pick the winners of games (#716). SQUARES: entries claim boxes of a grid on one game (#711). It must be the format the selection type plays (PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER) and one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
-     */
-    contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-    /**
-     * How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's.
+     * How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
      */
     selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
@@ -17485,6 +17461,9 @@ export type ContestDto = {
     id: string;
     name: string;
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+    /**
+     * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+     */
     contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
     selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     leagueId: string;
@@ -18439,6 +18418,9 @@ export type ContestResponse = {
         id: string;
         name: string;
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+        /**
+         * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+         */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
@@ -18604,6 +18586,9 @@ export type ContestListResponse = {
         id: string;
         name: string;
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+        /**
+         * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+         */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
@@ -28258,7 +28243,7 @@ export type EventPageOfferDto = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * Contest type that may use the template.
+         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
@@ -28289,10 +28274,6 @@ export type EventPageOfferDto = {
          * Whether the template is currently selectable.
          */
         active: boolean;
-        /**
-         * Version of the configuration schema metadata expected by the template.
-         */
-        schemaVersion: number;
         /**
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
@@ -28964,7 +28945,7 @@ export type EventPageDto = {
                 matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
             }>;
             /**
-             * Contest type that may use the template.
+             * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
              */
             contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
             /**
@@ -28995,10 +28976,6 @@ export type EventPageDto = {
              * Whether the template is currently selectable.
              */
             active: boolean;
-            /**
-             * Version of the configuration schema metadata expected by the template.
-             */
-            schemaVersion: number;
             /**
              * Seeded configuration payload copied into a contest instance when the template is chosen.
              */
@@ -29675,7 +29652,7 @@ export type EventPageResponse = {
                     matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
                 }>;
                 /**
-                 * Contest type that may use the template.
+                 * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                  */
                 contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
                 /**
@@ -29706,10 +29683,6 @@ export type EventPageResponse = {
                  * Whether the template is currently selectable.
                  */
                 active: boolean;
-                /**
-                 * Version of the configuration schema metadata expected by the template.
-                 */
-                schemaVersion: number;
                 /**
                  * Seeded configuration payload copied into a contest instance when the template is chosen.
                  */
@@ -30401,7 +30374,7 @@ export type EventPageListResponse = {
                     matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
                 }>;
                 /**
-                 * Contest type that may use the template.
+                 * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                  */
                 contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
                 /**
@@ -30432,10 +30405,6 @@ export type EventPageListResponse = {
                  * Whether the template is currently selectable.
                  */
                 active: boolean;
-                /**
-                 * Version of the configuration schema metadata expected by the template.
-                 */
-                schemaVersion: number;
                 /**
                  * Seeded configuration payload copied into a contest instance when the template is chosen.
                  */
@@ -38151,7 +38120,7 @@ export type CreateContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format: CONTEST_FORMAT_NOT_ALLOWED. The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The selection type: CONTEST_SELECTION_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_SELECTION_TYPE_MISMATCH (rules of another selection type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another format or selection type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
+     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the selection type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The selection type: CONTEST_SELECTION_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_SELECTION_TYPE_MISMATCH (rules of another selection type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another selection type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
 };

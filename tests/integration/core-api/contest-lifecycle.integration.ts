@@ -47,7 +47,6 @@ async function seedOpenContests(contests: number, { status = ContestStatus.OPEN 
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Lifecycle ${suffix}`,
         status,
-        contestFormat: 'ROSTER',
         selectionType: SelectionType.TIERED,
       },
     });

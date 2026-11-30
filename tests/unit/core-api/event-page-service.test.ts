@@ -4,7 +4,7 @@
  */
 import type { EventPageRepository } from '@poolmaster/shared/db';
 import {
-  ContestFormat,
+
   ContestOpening,
   ContestOpeningReason,
   EventPageOfferState,
@@ -28,7 +28,6 @@ function template(id: string, configJson: ContestConfigTemplate['configJson']): 
     sportLeagueId: 'nfl',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     slots: [],
-    contestFormat: ContestFormat.ROSTER,
     selectionType: configJson.selectionType,
     templateKey: id,
     name: id,
@@ -37,7 +36,6 @@ function template(id: string, configJson: ContestConfigTemplate['configJson']): 
     isDefault: true,
     active: true,
     configJson,
-    schemaVersion: 1,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

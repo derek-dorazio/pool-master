@@ -305,7 +305,6 @@ export async function seedContestFixture(leagueId: string, options: {
       championshipYear: season.championshipYear,
       name: options.name,
       status: options.status ?? 'OPEN',
-      contestFormat: 'ROSTER',
       selectionType: options.selectionType,
     },
   });
@@ -313,7 +312,6 @@ export async function seedContestFixture(leagueId: string, options: {
     data: {
       contestId: contest.id,
       templateId: await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, selectionType: options.selectionType }),
-      selectionType: options.selectionType,
       maxEntriesPerSquad: 1,
       ...options.configuration,
     },

@@ -5,7 +5,7 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestFormat, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
 import { ZodError } from 'zod';
 import { ContestManagementError, type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
@@ -310,7 +310,6 @@ describe('contest create handler', () => {
   const valid = {
     name: 'Majors',
     sportEventIds: ['3f1c4a62-9d1e-4b1a-8f7e-2c5d6e7f8a9b'],
-    contestFormat: ContestFormat.ROSTER,
     selectionType: SelectionType.TIERED,
     templateId: '7a2b3c4d-5e6f-4a1b-9c8d-0e1f2a3b4c5d',
   };

@@ -150,7 +150,6 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
       body: {
         name: `Harbour 400 Picks ${RUN}`,
         sportEventIds: [eventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: tieredTemplate.id,
       },
@@ -282,8 +281,8 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     expect(templates.map((template) => template.templateKey).sort()).toEqual([
       'formula-1-budget-points', 'formula-1-random-draw-points', 'formula-1-tiered-points',
     ]);
-    const budgetTemplate = expectDefined(templates.find((template) => template.isDefault), 'the Formula 1 default');
-    expect(budgetTemplate.templateKey).toBe('formula-1-budget-points');
+    const budgetTemplate = expectDefined(templates.find((template) => template.templateKey === 'formula-1-budget-points'), 'the Formula 1 budget template');
+    expect(budgetTemplate.isDefault).toBe(true);
 
     const contest = await createContest({
       client: commissioner.client,
@@ -291,7 +290,6 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
       body: {
         name: `Harbour Grand Prix Picks ${RUN}`,
         sportEventIds: [eventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.BUDGET_PICK,
         templateId: budgetTemplate.id,
       },

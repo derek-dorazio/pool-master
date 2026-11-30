@@ -118,7 +118,6 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
       ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
       name: `Majors ${suffix}`,
       status,
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
     },
   });
@@ -126,7 +125,6 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: 'TIERED',
       configJson: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 },
       participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
     },
@@ -206,7 +204,6 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
       ...(await contestOnEvents(prisma, events.map(({ event }) => event.id))),
       name: `Season ${suffix}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
     },
   });
@@ -214,7 +211,6 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: 'TIERED',
       configJson: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 },
       participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
     },

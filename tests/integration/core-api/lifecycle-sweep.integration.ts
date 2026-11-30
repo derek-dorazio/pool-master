@@ -116,7 +116,6 @@ async function contestOn(leagueId: string, sportEventIds: readonly string[], sta
       ...(await contestOnEvents(getPrisma(), sportEventIds)),
       name: `Sweep ${randomUUID().slice(0, 8)}`,
       status,
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.PICK_EM,
       // Opened long ago, and due a look from the entry reminder sweep, as opening it leaves it (#1170).
       ...(status === ContestStatus.DRAFT ? {} : { openedAt: new Date(0), nextReminderAt: new Date(0) }),
@@ -163,7 +162,6 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       data: await Promise.all([season, reminded].map(async (contest) => ({
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        selectionType: SelectionType.PICK_EM,
         configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
       }))),
     });

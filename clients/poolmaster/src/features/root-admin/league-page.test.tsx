@@ -199,7 +199,6 @@ function template(overrides: Partial<ContestConfigTemplateDto> = {}): ContestCon
     sortOrder: 1,
     isDefault: false,
     active: true,
-    schemaVersion: 1,
     configuration: {} as ContestConfigTemplateDto['configuration'],
     rulesLimits: RULES_LIMITS,
     ...overrides,

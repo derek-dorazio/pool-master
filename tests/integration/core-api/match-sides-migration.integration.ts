@@ -142,7 +142,7 @@ async function pickEmEntry(sportEventId: string) {
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `MSIDE${suffix.toUpperCase()}`, name: `Migrated Sides ${suffix}` } });
   const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Pickers ${suffix}` } });
   const contest = await prisma.contest.create({
-    data: { leagueId: league.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Picks ${suffix}`, status: 'OPEN', contestFormat: 'PREDICTION', selectionType: 'PICK_EM' },
+    data: { leagueId: league.id, ...(await contestOnEvents(prisma, [sportEventId])), name: `Picks ${suffix}`, status: 'OPEN', selectionType: 'PICK_EM' },
   });
   return prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers' } });
 }
