@@ -255,7 +255,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   ),
   coverageMode: z.enum(TemplateCoverageMode).describe('How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season.'),
   slots: z.array(ContestTemplateSlotDtoSchema).describe('The slot definitions the template covers, in play order. It is offered on an event that has a Season slot of one of them.'),
-  contestFormat: z.enum(contestFormatValues).describe('Contest type that may use the template.'),
+  contestFormat: z.enum(contestFormatValues).describe('The format a contest made from the template plays: follows from its selection type (#2051), never stored.'),
   selectionType: z.enum(selectionTypeValues).describe('How an entry picks in a contest created from this template.'),
   templateKey: z.string().describe('Stable machine key for the template.'),
   name: z.string().describe('Commissioner-facing template label.'),
@@ -263,7 +263,6 @@ export const ContestConfigTemplateDtoSchema = z.object({
   sortOrder: z.number().int().describe('Display order for template selection.'),
   isDefault: z.boolean().describe('Whether the template should be preselected in the create flow.'),
   active: z.boolean().describe('Whether the template is currently selectable.'),
-  schemaVersion: z.number().int().describe('Version of the configuration schema metadata expected by the template.'),
   configuration: ContestConfigurationRequestSchema.describe('Seeded configuration payload copied into a contest instance when the template is chosen.'),
 }).describe('Seeded commissioner-facing contest configuration template.');
 export type ContestConfigTemplateDto = z.infer<typeof ContestConfigTemplateDtoSchema>;
@@ -357,7 +356,6 @@ export const ContestManagementDetailDtoSchema = z.object({
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest was last updated.'),
   templateId: z.uuid().nullable().optional().describe('Seeded template chosen when the contest was created, if any.'),
-  templateVersion: z.number().int().nullable().optional().describe('Schema/template version captured when the contest was created, if any.'),
 }).describe('Golf-first contest-management detail returned to commissioner tooling.');
 export type ContestManagementDetailDto = z.infer<
   typeof ContestManagementDetailDtoSchema

@@ -117,8 +117,8 @@ export interface SelectionServiceDeps {
   picks: ContestEntryPickRepository;
   /**
    * The single enforced pick-write path (plans/117 §7.1): `changeEntryPick` locks the entry,
-   * reads its picks and writes the change in one transaction, stamping the parent contest's
-   * `contestFormat` on an insert, and `recordDraw` deals a random draw.
+   * reads its picks and writes the change in one transaction, and `recordDraw` deals a random
+   * draw.
    */
   pickWrites: ContestEntryPickService;
   tiers: SportEventTierService;

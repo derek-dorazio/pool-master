@@ -26,7 +26,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
-  ContestFormat,
+
   ContestStatus,
   isAtPlace,
   MatchSide,
@@ -239,7 +239,6 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
         name: `Season Confidence ${RUN}`,
         sportEventIds: [week1.eventId, week2.eventId],
         templateId: await contestTemplateFor([week1.eventId, week2.eventId], SelectionType.PICK_EM),
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.PICK_EM,
         configuration: {
           selectionType: SelectionType.PICK_EM,

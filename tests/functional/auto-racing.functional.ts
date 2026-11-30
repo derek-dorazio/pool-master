@@ -151,7 +151,6 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
       body: {
         name: `Harbour 400 Picks ${RUN}`,
         sportEventIds: [eventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: tieredTemplate.id,
       },
@@ -292,7 +291,6 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
       body: {
         name: `Harbour Grand Prix Picks ${RUN}`,
         sportEventIds: [eventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.BUDGET_PICK,
         templateId: budgetTemplate.id,
       },

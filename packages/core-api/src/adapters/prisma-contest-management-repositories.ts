@@ -11,7 +11,6 @@ import type {
   ContestConfigTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
-  ContestFormat,
   ContestTemplateSlot,
   MatchFormat,
   ParticipantContestScoringRule,
@@ -54,8 +53,6 @@ export class PrismaContestConfigurationRepository
       data: {
         contestId: configuration.contestId,
         templateId: configuration.templateId,
-        templateVersion: configuration.templateVersion,
-        selectionType: configuration.selectionType,
         configJson: configuration.configJson,
         minimumEntries: configuration.minimumEntries,
         maxEntriesPerSquad: configuration.maxEntriesPerSquad,
@@ -74,12 +71,6 @@ export class PrismaContestConfigurationRepository
       data: {
         ...(updates.templateId !== undefined && {
           templateId: updates.templateId,
-        }),
-        ...(updates.templateVersion !== undefined && {
-          templateVersion: updates.templateVersion,
-        }),
-        ...(updates.selectionType !== undefined && {
-          selectionType: updates.selectionType,
         }),
         ...(updates.configJson !== undefined && {
           configJson: updates.configJson,
@@ -128,7 +119,7 @@ export class PrismaContestConfigTemplateRepository
       orderBy: [
         { sportLeague: { sport: { displayOrder: 'asc' } } },
         { sportLeague: { name: 'asc' } },
-        { contestFormat: 'asc' },
+        { selectionType: 'asc' },
         { sortOrder: 'asc' },
         { name: 'asc' },
       ],
@@ -228,8 +219,6 @@ function mapContestConfiguration(row: {
   id: string;
   contestId: string;
   templateId: string;
-  templateVersion: number | null;
-  selectionType: SelectionType;
   configJson: unknown;
   minimumEntries: number | null;
   maxEntriesPerSquad: number | null;
@@ -241,8 +230,6 @@ function mapContestConfiguration(row: {
     id: row.id,
     contestId: row.contestId,
     templateId: row.templateId,
-    templateVersion: row.templateVersion ?? undefined,
-    selectionType: row.selectionType,
     // Parsed, not cast: the rules decide what an entry may pick, so a row that breaks them
     // fails loudly here rather than downstream (#93).
     configJson: row.configJson === null ? undefined : ContestRulesSchema.parse(row.configJson),
@@ -296,7 +283,6 @@ export function mapContestConfigTemplate(row: {
   sportLeagueId: string;
   coverageMode: TemplateCoverageMode;
   slots: readonly { definition: TemplateSlotDefinitionRow }[];
-  contestFormat: ContestFormat;
   selectionType: SelectionType;
   templateKey: string;
   name: string;
@@ -305,7 +291,6 @@ export function mapContestConfigTemplate(row: {
   isDefault: boolean;
   active: boolean;
   configJson: unknown;
-  schemaVersion: number;
   createdAt: Date;
   updatedAt: Date;
 }): ContestConfigTemplate {
@@ -314,7 +299,6 @@ export function mapContestConfigTemplate(row: {
     sportLeagueId: row.sportLeagueId,
     coverageMode: row.coverageMode,
     slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots),
-    contestFormat: row.contestFormat,
     selectionType: row.selectionType,
     templateKey: row.templateKey,
     name: row.name,
@@ -323,7 +307,6 @@ export function mapContestConfigTemplate(row: {
     isDefault: row.isDefault,
     active: row.active,
     configJson: ContestRulesWithEntryLimitSchema.parse(row.configJson),
-    schemaVersion: row.schemaVersion,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

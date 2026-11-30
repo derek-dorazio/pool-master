@@ -320,7 +320,6 @@ export class ContestManagementService {
     this.logger.debug({
       leagueId: context.leagueId,
       sportEventIds: input.sportEventIds,
-      contestFormat: input.contestFormat,
       selectionType: input.selectionType,
       hasTemplate: input.templateId !== undefined,
       hasConfiguration: input.configuration !== undefined,
@@ -353,19 +352,17 @@ export class ContestManagementService {
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
     }
-    if (
-      !isContestFormatValidForEvent(sportEvent.playsMatches, input.contestFormat)
-      // A selection type plays one contest format (#716): pick'em is a prediction contest.
-      || contestFormatForSelectionType(input.selectionType) !== input.contestFormat
-    ) {
+    // A selection type plays one contest format (#716, #2051): pick'em is a prediction contest.
+    const contestFormat = contestFormatForSelectionType(input.selectionType);
+    if (!isContestFormatValidForEvent(sportEvent.playsMatches, contestFormat)) {
       this.logger.warn({
         sportEventId: sportEvent.id,
         sport: sportEvent.sport,
         playsMatches: sportEvent.playsMatches,
-        contestFormat: input.contestFormat,
+        contestFormat,
       }, 'contest management create contest rejected for invalid sport contest format');
       throw new ContestManagementError(
-        `Selected sporting event does not support a ${input.contestFormat} contest picked by ${input.selectionType}.`,
+        `Selected sporting event does not support a ${contestFormat} contest picked by ${input.selectionType}.`,
         'CONTEST_FORMAT_NOT_ALLOWED',
       );
     }
@@ -407,7 +404,6 @@ export class ContestManagementService {
       // A new contest is the commissioner's draft (#117): only they see it, nobody can enter,
       // and its settings stay editable until they open it to the league.
       status: ContestStatus.DRAFT,
-      contestFormat: input.contestFormat,
       selectionType,
       squaresGameId: input.sportEventRoundMatchGameId,
     }, limits);
@@ -420,8 +416,6 @@ export class ContestManagementService {
     const configuration = await this.contestConfigurationRepo.create({
       contestId: contest.id,
       templateId: template.id,
-      templateVersion: template.schemaVersion,
-      selectionType,
       configJson,
       maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
     });
@@ -493,7 +487,7 @@ export class ContestManagementService {
 
     this.logger.info({
       contestId,
-      selectionType: configuration.selectionType,
+      selectionType: contest.selectionType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
     return buildContestManagementDetail(
@@ -545,8 +539,8 @@ export class ContestManagementService {
         409,
       );
     }
-    assertRulesMatchSelectionType(input, configuration.selectionType);
-    this.assertOneEntryPerSquadForSquares(configuration.selectionType, input.maxEntriesPerSquad);
+    assertRulesMatchSelectionType(input, contest.selectionType);
+    this.assertOneEntryPerSquadForSquares(contest.selectionType, input.maxEntriesPerSquad);
     // A rules change that does not send scoring keeps the contest's (its points table, say).
     const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, {
       requested: input.scoring,
@@ -573,7 +567,7 @@ export class ContestManagementService {
 
     this.logger.info({
       contestId,
-      selectionType: refreshedConfiguration.selectionType,
+      selectionType: contest.selectionType,
     }, 'contest management update configuration completed');
     return buildContestManagementDetail(
       contest,
@@ -1583,7 +1577,6 @@ function buildContestManagementDetail(
     id: string;
     contestId: string;
     templateId?: string | null;
-    templateVersion?: number | null;
     configJson?: ContestRules;
     maxEntriesPerSquad?: number | null;
   },
@@ -1602,7 +1595,6 @@ function buildContestManagementDetail(
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
     templateId: configuration.templateId ?? null,
-    templateVersion: configuration.templateVersion ?? null,
     configuration: {
       id: configuration.id,
       contestId: configuration.contestId,

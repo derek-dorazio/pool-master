@@ -17,7 +17,6 @@ export function offerFixture(templateKey: string, overrides: Partial<EventPageOf
       sortOrder: 1,
       isDefault: true,
       active: true,
-      schemaVersion: 1,
       configuration: { selectionType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
     },
     sortOrder: 1,

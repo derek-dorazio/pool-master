@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
 import {
-  contestFormatForSelectionType,
   eventSportDefinition,
   SelectionType,
   sportVocabulary,
@@ -86,7 +85,6 @@ export function CreateContestPage() {
         name: submitted.contestName.trim(),
         // A contest starts on one event; the commissioner adds more from its Events page (#713).
         sportEventIds: [event.id],
-        contestFormat: contestFormatForSelectionType(submitted.selectionType),
         selectionType: submitted.selectionType,
         ...(submitted.selectionType === SelectionType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
         templateId: submitted.selectedTemplateId,

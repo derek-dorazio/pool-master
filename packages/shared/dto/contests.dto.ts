@@ -35,11 +35,8 @@ export const CONTEST_CONFIGURATION_REQUIRED = 'CONTEST_CONFIGURATION_REQUIRED';
 export const CreateContestRequestSchema = z.object({
   name: z.string().min(1).max(100).describe('Contest name shown to commissioners and members.'),
   sportEventIds: z.array(z.uuid()).min(1).describe('The events the contest covers (#713): one for a golf or race contest, several for a majors pool or a season. All from one sport league, each released, with its field loaded and not yet started. The contest keeps them in start-date order, whatever order they are sent in.'),
-  contestFormat: z.enum(ContestFormat).describe(
-    'ROSTER: entries pick a lineup from the field. PREDICTION: entries pick the winners of games (#716). SQUARES: entries claim boxes of a grid on one game (#711). It must be the format the selection type plays (PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER) and one the event\'s tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.',
-  ),
   selectionType: z.enum(SelectionType).describe(
-    'How an entry picks: the selection types with typed rules. It must match the template\'s selection type when a template is named, and the configuration\'s.',
+    'How an entry picks: the selection types with typed rules. It must match the template\'s selection type when a template is named, and the configuration\'s. It decides the contest\'s format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event\'s tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.',
   ),
   templateId: z.uuid().optional().describe('Template whose configuration seeds the contest. Optional: the first step of creation, not a second way to create.'),
   configuration: ContestConfigurationRequestSchema.optional().describe('The contest configuration. With a template, replaces the template\'s configuration; without one, is the configuration.'),
@@ -123,7 +120,7 @@ export const ContestDtoSchema = z.object({
     ContestStatus.ACTIVE,
     ContestStatus.COMPLETED,
   ]),
-  contestFormat: z.enum(Object.values(ContestFormat) as [string, ...string[]]),
+  contestFormat: z.enum(Object.values(ContestFormat) as [string, ...string[]]).describe('ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.'),
   selectionType: z.enum(SelectionType),
   leagueId: z.string(),
   championshipYear: z.number().int().describe('The championship year the contest counts toward (#2021): its Season\'s year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.'),

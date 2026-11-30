@@ -23,7 +23,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
-  ContestFormat,
+
   ContestStatus,
   MatchSide,
   ParticipantStandingStatus,
@@ -205,7 +205,6 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
         name: `Against the Spread ${RUN}`,
         sportEventIds: [eventId],
         templateId: await contestTemplateFor([eventId], SelectionType.PICK_EM),
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.PICK_EM,
         configuration: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
       },

@@ -22,7 +22,7 @@ import {
   selectContestPick,
   transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, isAtPlace, MatchSide, MatchStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, isAtPlace, MatchSide, MatchStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
 import {
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
@@ -176,7 +176,6 @@ describe('SDK Functional: Basketball knockout scoring', () => {
       name: `Harbour Bracket Pool ${RUN}`,
       sportEventIds: [eventId],
       templateId,
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.TIERED,
       configuration: {
         maxEntriesPerSquad: 1,

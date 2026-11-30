@@ -7898,8 +7898,6 @@ export interface components {
              * @description Seeded template chosen when the contest was created, if any.
              */
             templateId?: string | null;
-            /** @description Schema/template version captured when the contest was created, if any. */
-            templateVersion?: number | null;
         };
         /** @description One slot definition a contest template covers (#2010), with the facts screens show. */
         ContestTemplateSlotDto: {
@@ -7995,7 +7993,7 @@ export interface components {
                 matchFormat: "HEAD_TO_HEAD" | "FIELD";
             }[];
             /**
-             * @description Contest type that may use the template.
+             * @description The format a contest made from the template plays: follows from its selection type (#2051), never stored.
              * @enum {string}
              */
             contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
@@ -8016,8 +8014,6 @@ export interface components {
             isDefault: boolean;
             /** @description Whether the template is currently selectable. */
             active: boolean;
-            /** @description Version of the configuration schema metadata expected by the template. */
-            schemaVersion: number;
             /** @description Seeded configuration payload copied into a contest instance when the template is chosen. */
             configuration: {
                 /** @enum {string} */
@@ -8494,8 +8490,6 @@ export interface components {
                  * @description Seeded template chosen when the contest was created, if any.
                  */
                 templateId?: string | null;
-                /** @description Schema/template version captured when the contest was created, if any. */
-                templateVersion?: number | null;
             };
         };
         /** @description Filters for listing contest configuration templates. Every filter is optional. */
@@ -8567,7 +8561,7 @@ export interface components {
                     matchFormat: "HEAD_TO_HEAD" | "FIELD";
                 }[];
                 /**
-                 * @description Contest type that may use the template.
+                 * @description The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                  * @enum {string}
                  */
                 contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
@@ -8588,8 +8582,6 @@ export interface components {
                 isDefault: boolean;
                 /** @description Whether the template is currently selectable. */
                 active: boolean;
-                /** @description Version of the configuration schema metadata expected by the template. */
-                schemaVersion: number;
                 /** @description Seeded configuration payload copied into a contest instance when the template is chosen. */
                 configuration: {
                     /** @enum {string} */
@@ -9326,7 +9318,7 @@ export interface components {
                     matchFormat: "HEAD_TO_HEAD" | "FIELD";
                 }[];
                 /**
-                 * @description Contest type that may use the template.
+                 * @description The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                  * @enum {string}
                  */
                 contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
@@ -9347,8 +9339,6 @@ export interface components {
                 isDefault: boolean;
                 /** @description Whether the template is currently selectable. */
                 active: boolean;
-                /** @description Version of the configuration schema metadata expected by the template. */
-                schemaVersion: number;
                 /** @description Seeded configuration payload copied into a contest instance when the template is chosen. */
                 configuration: {
                     /** @enum {string} */
@@ -16515,12 +16505,7 @@ export interface components {
             /** @description The events the contest covers (#713): one for a golf or race contest, several for a majors pool or a season. All from one sport league, each released, with its field loaded and not yet started. The contest keeps them in start-date order, whatever order they are sent in. */
             sportEventIds: string[];
             /**
-             * @description ROSTER: entries pick a lineup from the field. PREDICTION: entries pick the winners of games (#716). SQUARES: entries claim boxes of a grid on one game (#711). It must be the format the selection type plays (PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER) and one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
-             * @enum {string}
-             */
-            contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
-            /**
-             * @description How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's.
+             * @description How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
              * @enum {string}
              */
             selectionType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
@@ -17024,7 +17009,10 @@ export interface components {
             name: string;
             /** @enum {string} */
             status: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
-            /** @enum {string} */
+            /**
+             * @description ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+             * @enum {string}
+             */
             contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
             /** @enum {string} */
             selectionType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
@@ -17713,7 +17701,10 @@ export interface components {
                 name: string;
                 /** @enum {string} */
                 status: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
-                /** @enum {string} */
+                /**
+                 * @description ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+                 * @enum {string}
+                 */
                 contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
                 /** @enum {string} */
                 selectionType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
@@ -17861,7 +17852,10 @@ export interface components {
                 name: string;
                 /** @enum {string} */
                 status: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
-                /** @enum {string} */
+                /**
+                 * @description ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+                 * @enum {string}
+                 */
                 contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
                 /** @enum {string} */
                 selectionType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
@@ -24680,7 +24674,7 @@ export interface components {
                     matchFormat: "HEAD_TO_HEAD" | "FIELD";
                 }[];
                 /**
-                 * @description Contest type that may use the template.
+                 * @description The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                  * @enum {string}
                  */
                 contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
@@ -24701,8 +24695,6 @@ export interface components {
                 isDefault: boolean;
                 /** @description Whether the template is currently selectable. */
                 active: boolean;
-                /** @description Version of the configuration schema metadata expected by the template. */
-                schemaVersion: number;
                 /** @description Seeded configuration payload copied into a contest instance when the template is chosen. */
                 configuration: {
                     /** @enum {string} */
@@ -25183,7 +25175,7 @@ export interface components {
                         matchFormat: "HEAD_TO_HEAD" | "FIELD";
                     }[];
                     /**
-                     * @description Contest type that may use the template.
+                     * @description The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                      * @enum {string}
                      */
                     contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
@@ -25204,8 +25196,6 @@ export interface components {
                     isDefault: boolean;
                     /** @description Whether the template is currently selectable. */
                     active: boolean;
-                    /** @description Version of the configuration schema metadata expected by the template. */
-                    schemaVersion: number;
                     /** @description Seeded configuration payload copied into a contest instance when the template is chosen. */
                     configuration: {
                         /** @enum {string} */
@@ -25689,7 +25679,7 @@ export interface components {
                             matchFormat: "HEAD_TO_HEAD" | "FIELD";
                         }[];
                         /**
-                         * @description Contest type that may use the template.
+                         * @description The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                          * @enum {string}
                          */
                         contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
@@ -25710,8 +25700,6 @@ export interface components {
                         isDefault: boolean;
                         /** @description Whether the template is currently selectable. */
                         active: boolean;
-                        /** @description Version of the configuration schema metadata expected by the template. */
-                        schemaVersion: number;
                         /** @description Seeded configuration payload copied into a contest instance when the template is chosen. */
                         configuration: {
                             /** @enum {string} */
@@ -26206,7 +26194,7 @@ export interface components {
                             matchFormat: "HEAD_TO_HEAD" | "FIELD";
                         }[];
                         /**
-                         * @description Contest type that may use the template.
+                         * @description The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                          * @enum {string}
                          */
                         contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
@@ -26227,8 +26215,6 @@ export interface components {
                         isDefault: boolean;
                         /** @description Whether the template is currently selectable. */
                         active: boolean;
-                        /** @description Version of the configuration schema metadata expected by the template. */
-                        schemaVersion: number;
                         /** @description Seeded configuration payload copied into a contest instance when the template is chosen. */
                         configuration: {
                             /** @enum {string} */

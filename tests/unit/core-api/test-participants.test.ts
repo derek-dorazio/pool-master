@@ -100,7 +100,7 @@ describe('test participants: which template a test contest is built from', () =>
     return {
       id: `tpl-${templateKey}`, sportLeagueId: NFL, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [],
       contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED, templateKey, name: templateKey, description: templateKey,
-      sortOrder: 1, isDefault: false, active: true, schemaVersion: 1,
+      sortOrder: 1, isDefault: false, active: true,
       configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, maxEntriesPerSquad: 1 },
       ...fields,
     } as Template;

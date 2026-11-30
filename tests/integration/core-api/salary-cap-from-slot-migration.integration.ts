@@ -50,8 +50,8 @@ describe('the salary cap from slot migration', () => {
     const stored = await prisma.$transaction(async (tx) => {
       const league = await tx.league.create({ data: { cupName: 'Test Cup', leagueCode: `CAP${suffix.toUpperCase()}`, name: `Salary Cap ${suffix}`, iconKey: 'TROPHY' } });
       const coverage = await contestOnEvents(tx, []);
-      const budget = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Budget ${suffix}`, status: 'OPEN', contestFormat: 'ROSTER', selectionType: 'BUDGET_PICK' } });
-      const tiered = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Tiered ${suffix}`, status: 'OPEN', contestFormat: 'ROSTER', selectionType: 'TIERED' } });
+      const budget = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Budget ${suffix}`, status: 'OPEN', selectionType: 'BUDGET_PICK' } });
+      const tiered = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Tiered ${suffix}`, status: 'OPEN', selectionType: 'TIERED' } });
       // As the old rules held them: a budget contest's with the cap it copied on save.
       await tx.contestConfiguration.createMany({
         data: [

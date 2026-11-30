@@ -1,5 +1,4 @@
 import {
-  ContestFormat,
   ContestRulesWithEntryLimitSchema,
   LeaguePhase,
   MatchEnding,
@@ -458,7 +457,7 @@ const DOUBLING_ROUND_VALUES = [1, 2, 4, 8, 16, 32];
 describe('Seeded NCAA basketball leagues and their knockout templates', () => {
   it('seeds both NCAA Division I leagues with one pick-4 tiered and one pick-4 budget template and three random draws, Straight up, Escalating and Full, the Full one the default (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' }, contestFormat: ContestFormat.ROSTER },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' } },
       include: { sportLeague: { include: { sport: true } } },
       orderBy: [{ templateKey: 'asc' }],
     });
@@ -716,7 +715,7 @@ describe('Seeded tennis tours and their knockout templates', () => {
 describe('The seeded NFL league and its knockout templates', () => {
   it('seeds the NFL, which reseeds, with Straight up, Escalating and Full random draws, Full the default (#2164), and one pick-3 tiered and one pick-3 budget template (#2160), all on round values 1, 2, 4, 8 but Straight up\'s 1 a round', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestFormat: ContestFormat.ROSTER },
+      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' } },
       include: { sportLeague: true },
       orderBy: [{ templateKey: 'asc' }],
     });
@@ -745,7 +744,7 @@ describe('The seeded NFL league and its knockout templates', () => {
   // Squares (#711, #786, #2164): only on football and March Madness, each its league's default squares preset.
   it('seeds one squares template on the NFL and men\'s and women\'s March Madness and one on each of NCAA men\'s football\'s CFP, bowls and conference title games, the CFP\'s its default, and none on any hockey or soccer league, ten boxes per entry and one entry per squad', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { contestFormat: ContestFormat.SQUARES },
+      where: { },
       include: { sportLeague: { include: { sport: true } } },
       orderBy: { templateKey: 'asc' },
     });
@@ -970,7 +969,7 @@ describe('Every seeded contest template, whatever its sport', () => {
   // Premier League, #787) hosts no roster contest, as roster formats are played on a knockout.
   it('gives each seeded sport league a roster default and a sweepstakes preset, every league keeping its random draw (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { active: true, contestFormat: ContestFormat.ROSTER },
+      where: { active: true },
     });
     const leagues = await getPrisma().sportLeague.findMany({ include: { sport: true }, orderBy: { name: 'asc' } });
 
@@ -1026,7 +1025,7 @@ describe('The seeded NBA and WNBA leagues and their knockout templates', () => {
     { league: 'WNBA', prefix: 'wnba', roundValues: [1, 2, 4], rosterPicks: null },
   ])('gives the $league Straight up, Escalating and Full random draws, Full the default, and a pick-3 tiered and budget pair only on a playoff of more than eight teams (#2164)', async ({ league, prefix, roundValues, rosterPicks }) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league }, contestFormat: ContestFormat.ROSTER },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
@@ -1071,7 +1070,7 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
 
   it('gives the College Football Playoff one pick-3 tiered and one pick-3 budget template and Straight up, Escalating and Full random draws, Full the default, on round values 1, 2, 4, 8 but Straight up\'s 1 a round (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { urlSegment: 'ncaamf' }, contestFormat: ContestFormat.ROSTER, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
+      where: { sportLeague: { urlSegment: 'ncaamf' }, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
@@ -1268,10 +1267,30 @@ describe('Seeded template coverage (#2010)', () => {
 
     await expect(prisma.contestConfigTemplate.create({
       data: {
-        sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestFormat: seeded.contestFormat, selectionType: seeded.selectionType,
+        sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, selectionType: seeded.selectionType,
         templateKey: `second-default-${seeded.id}`, name: 'Second default', description: 'Refused', sortOrder: 99, isDefault: true, configJson: seeded.configJson ?? {},
       },
     })).rejects.toThrow();
+  });
+
+  it('refuses a second template with the same key and selection type in one sport league, and takes that key for another selection type', async () => {
+    const prisma = getPrisma();
+    const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { active: true } });
+    const copyOf = (selectionType: typeof seeded.selectionType) => prisma.contestConfigTemplate.create({
+      data: {
+        sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, selectionType, templateKey: seeded.templateKey,
+        name: 'Same key', description: 'Copy', sortOrder: 99, isDefault: false, configJson: seeded.configJson ?? {},
+      },
+    });
+
+    await expect(copyOf(seeded.selectionType)).rejects.toThrow();
+    const otherType = seeded.selectionType === SelectionType.TIERED ? SelectionType.PICK_EM : SelectionType.TIERED;
+    const other = await copyOf(otherType);
+    try {
+      expect([other.templateKey, other.selectionType]).toEqual([seeded.templateKey, otherType]);
+    } finally {
+      await prisma.contestConfigTemplate.delete({ where: { id: other.id } });
+    }
   });
 
   it('refuses deleting a slot definition a template covers or a Season slot plays, so no contest or template loses its slot', async () => {

@@ -92,7 +92,6 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
       ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
       name: `Majors ${seeded.suffix}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: 'ROSTER',
       selectionType: SelectionType.TIERED,
     },
   });
@@ -100,7 +99,6 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: SelectionType.TIERED,
       configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
       participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
     },
@@ -151,7 +149,6 @@ async function seedMyEntries({ contests, events }: { contests: number; events: n
         ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
         name: `Contest ${seeded.suffix} ${index}`,
         status: ContestStatus.OPEN,
-        contestFormat: 'ROSTER',
         selectionType: SelectionType.TIERED,
         entries: { create: { squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: majors.map(({ event }) => ({ sportEventId: event.id })) } } },
       },
@@ -187,7 +184,6 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
         ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
         name: `Live ${seeded.suffix} ${index}`,
         status: ContestStatus.ACTIVE,
-        contestFormat: 'ROSTER',
         selectionType: SelectionType.TIERED,
       },
     });
@@ -195,7 +191,6 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        selectionType: SelectionType.TIERED,
         configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
         participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
@@ -263,7 +258,7 @@ async function seedContestsInSportLeagues(
     });
     if (bracket) {
       await prisma.contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), selectionType: SelectionType.BRACKET, configJson: { selectionType: SelectionType.BRACKET } },
+        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.BRACKET } },
       });
     }
     events.push({ ...event, championshipYear: contest.championshipYear });
@@ -284,7 +279,6 @@ async function seedFinishedYears(years: number) {
         ...await anySeason(prisma, year),
         name: `Final ${seeded.suffix} ${String(year)}`,
         status: ContestStatus.COMPLETED,
-        contestFormat: 'ROSTER',
         selectionType: SelectionType.TIERED,
         endsAt: new Date(`${String(year)}-06-15T16:00:00.000Z`),
       },
@@ -349,7 +343,6 @@ async function seedPredictionContest(selectionType: PredictionType, { entries, w
       ...(await contestOnEvents(prisma, season.map(({ event }) => event.id))),
       name: `Season ${seeded.suffix}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: 'PREDICTION',
       selectionType,
     },
   });
@@ -420,7 +413,6 @@ async function seedBracketContest(entries: number) {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Bracket ${seeded.suffix}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.BRACKET,
     },
   });
@@ -428,7 +420,6 @@ async function seedBracketContest(entries: number) {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: SelectionType.BRACKET,
       configJson: { selectionType: SelectionType.BRACKET },
       participantScoringRules: {
         create: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', sortOrder: 1, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' } } },
@@ -470,12 +461,11 @@ async function seedSquaresContest(entries: number) {
       squaresGame: await squaresGameCreate(prisma, expectDefined(game).id),
       name: `Squares ${seeded.suffix}`,
       status: ContestStatus.OPEN,
-      contestFormat: 'SQUARES',
       selectionType: SelectionType.SQUARES,
     },
   });
   await prisma.contestConfiguration.create({
-    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), selectionType: SelectionType.SQUARES, configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } },
+    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } },
   });
   for (const [index, squad] of seeded.squads.entries()) {
     const entry = await prisma.contestEntry.create({

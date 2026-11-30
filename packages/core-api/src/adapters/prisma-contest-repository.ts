@@ -16,7 +16,7 @@ import type {
   PendingDrawReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { ContestStatus, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestFormat, type CupWeight, type SelectionType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type SelectionType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
@@ -168,7 +168,6 @@ export class PrismaContestRepository implements ContestRepository {
           leagueId: contest.leagueId,
           name: contest.name,
           status: contest.status,
-          contestFormat: contest.contestFormat,
           selectionType: contest.selectionType,
           sportLeagueSeasonId: contest.sportLeagueSeasonId,
           championshipYear: contest.championshipYear,
@@ -494,7 +493,6 @@ function mapToContest(row: {
   seasonSlots: { sportLeagueSeasonCompetitionSlotId: string; seasonSlot: CoveredSeasonSlotRow }[];
   name: string;
   status: ContestStatus;
-  contestFormat: ContestFormat;
   selectionType: SelectionType;
   draw?: { drawnAt: Date } | null;
   squaresGame?: { sportEventRoundMatchGameId: string; game: { sportEventRoundMatchId: string } } | null;
@@ -516,7 +514,6 @@ function mapToContest(row: {
     coveredSlots: row.seasonSlots.map(({ sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(sportLeagueSeasonCompetitionSlotId, seasonSlot)),
     name: row.name,
     status: row.status,
-    contestFormat: row.contestFormat,
     selectionType: row.selectionType,
     sport: sport.sport,
     sportUrlSegment: sport.urlSegment,

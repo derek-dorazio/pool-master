@@ -107,7 +107,6 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
       body: {
         name: `Wrong race ${RUN}`,
         sportEventIds: [wrongRace],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: template.id,
       },

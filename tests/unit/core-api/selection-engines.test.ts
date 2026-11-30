@@ -38,7 +38,6 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     id: 'config-1',
     templateId: 'template-1',
     contestId: 'contest-1',
-    selectionType: SelectionType.TIERED,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -253,7 +252,6 @@ describe('budget-pick selection engine', () => {
     request({ participant: pricedParticipant('a', 9_000), tiers: [], rosterSize: 2, ...overrides });
   // The rules carry no cap: it comes beside them, from the contest's first covered slot (#2050).
   const budgetConfiguration = configuration({
-    selectionType: SelectionType.BUDGET_PICK,
     configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
   });
 
@@ -415,7 +413,6 @@ describe('budget-pick selection engine', () => {
 
 describe('the random-draw engine (#601)', () => {
   const drawConfiguration = configuration({
-    selectionType: SelectionType.RANDOM_DRAW,
     configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
   });
 

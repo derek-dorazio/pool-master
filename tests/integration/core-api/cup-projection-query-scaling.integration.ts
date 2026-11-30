@@ -101,7 +101,6 @@ function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?:
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Live Major ${seeded.suffix} ${String(index)}`,
         status: ContestStatus.ACTIVE,
-        contestFormat: 'ROSTER',
         selectionType,
       },
     });
@@ -162,7 +161,6 @@ function livePredictionContest(selectionType: typeof SelectionType.PICK_EM | typ
         ...(await contestOnEvents(prisma, [week.event.id])),
         name: `Live Week ${seeded.suffix} ${String(index)}`,
         status: ContestStatus.ACTIVE,
-        contestFormat: 'PREDICTION',
         selectionType,
       },
     });
@@ -204,7 +202,6 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Live Bracket ${seeded.suffix} ${String(index)}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.BRACKET,
     },
   });
@@ -212,7 +209,6 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: SelectionType.BRACKET,
       configJson: { selectionType: SelectionType.BRACKET },
       participantScoringRules: {
         create: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', sortOrder: 1, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' } } },

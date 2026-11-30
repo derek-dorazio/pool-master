@@ -1,5 +1,5 @@
 import type { ContestConfigTemplateDto, EffectiveTierDto } from '@poolmaster/shared/dto';
-import type { ContestConfigTemplate } from '@poolmaster/shared/domain';
+import { contestFormatForSelectionType, type ContestConfigTemplate } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 
 export function mapContestConfigTemplateDto(
@@ -10,7 +10,7 @@ export function mapContestConfigTemplateDto(
     sportLeagueId: template.sportLeagueId,
     coverageMode: template.coverageMode,
     slots: template.slots.map((slot) => ({ ...slot })),
-    contestFormat: template.contestFormat,
+    contestFormat: contestFormatForSelectionType(template.selectionType),
     selectionType: template.selectionType,
     templateKey: template.templateKey,
     name: template.name,
@@ -18,7 +18,6 @@ export function mapContestConfigTemplateDto(
     sortOrder: template.sortOrder,
     isDefault: template.isDefault,
     active: template.active,
-    schemaVersion: template.schemaVersion,
     configuration: template.configJson,
   };
 }

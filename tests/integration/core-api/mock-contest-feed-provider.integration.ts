@@ -363,7 +363,6 @@ async function createGolfLiveVerificationContests(input: {
       ...(await contestOnEvents(prisma, [input.sportEventId])),
       name: `Direct Golf Live E2E ${suffix}`,
       status: 'ACTIVE',
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
     },
   });
@@ -385,7 +384,6 @@ async function createGolfLiveContestConfiguration(contestId: string) {
     data: {
       contestId,
       templateId: await contestTemplateId(getPrisma(), contestId),
-      selectionType: 'TIERED',
       configJson: {
         selectionType: 'TIERED',
         picksPerTier: 1,

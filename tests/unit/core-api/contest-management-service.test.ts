@@ -1,7 +1,6 @@
 import { withHomeAway, legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
-  ContestFormat,
   ContestOpening,
   ContestOpeningReason,
   type ContestCoveredSlot,
@@ -26,6 +25,7 @@ import {
   type ContestTemplateSlot,
   SeasonSlotStatus,
   squaresGameChoices,
+  contestFormatForSelectionType,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
@@ -108,7 +108,6 @@ function createContestRepo(): ContestRepository {
       coveredSlots: [buildCoveredSlot({ slotDefinitionId: EVENT_SLOT_DEFINITION_ID })],
       name: 'Contest 1',
       status: ContestStatus.DRAFT,
-      contestFormat: ContestFormat.ROSTER,
       selectionType: 'TIERED',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -121,6 +120,7 @@ function createContestRepo(): ContestRepository {
       contest: {
         id: 'contest-1',
         ...contest,
+        contestFormat: contestFormatForSelectionType(contest.selectionType),
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
         coveredSeasonSlotIds: [...seasonSlotIds],
         coveredSlotDefinitionIds: seasonSlotIds.map((seasonSlotId) => seasonSlotId.replace('season-slot-', '')),
@@ -151,8 +151,6 @@ function createContestConfigurationRepo(): ContestConfigurationRepository {
     id: 'config-1',
     contestId: 'contest-1',
     templateId: null,
-    templateVersion: null,
-    selectionType: 'TIERED',
     configJson: {
       maxEntriesPerSquad: 1,
       selectionType: SelectionType.TIERED,
@@ -232,7 +230,6 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null 
     sportLeagueId: PGA_TOUR_LEAGUE_ID,
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     slots: [EVENT_SLOT],
-    contestFormat: ContestFormat.ROSTER,
     selectionType: SelectionType.TIERED,
     templateKey: 'golf-tiered-pick-6',
     name: 'Select one from each tier, 4 count',
@@ -247,7 +244,6 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null 
       countedScores: 4,
       ...(scoring === null ? {} : { scoring }),
     },
-    schemaVersion: 1,
     createdAt: new Date('2026-04-07T12:00:00.000Z'),
     updatedAt: new Date('2026-04-07T12:00:00.000Z'),
   };
@@ -447,7 +443,6 @@ describe('ContestManagementService', () => {
         templateId: templateIdFor('TIERED'),
         name: 'Masters Pick 6',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         configuration: {
           maxEntriesPerSquad: 3,
@@ -464,7 +459,6 @@ describe('ContestManagementService', () => {
       seasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
       name: 'Masters Pick 6',
       selectionType: 'TIERED',
-      contestFormat: ContestFormat.ROSTER,
       status: ContestStatus.DRAFT,
       championshipYear: 2026,
     }, PLATINUM_SEASON_LIMIT);
@@ -474,7 +468,6 @@ describe('ContestManagementService', () => {
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         templateId: templateIdFor('TIERED'),
-        selectionType: 'TIERED',
         // configJson holds only GolfContestConfig's own fields; the entry cap has its column (#416).
         configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
         maxEntriesPerSquad: 3,
@@ -514,7 +507,6 @@ describe('ContestManagementService', () => {
           templateId: templateIdFor('TIERED'),
           name: 'Invalid counted scores',
           sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
           configuration: {
             maxEntriesPerSquad: 3,
@@ -557,7 +549,6 @@ describe('ContestManagementService', () => {
           templateId: templateIdFor('TIERED'),
           name: 'Every pick counts',
           sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
           configuration: {
             maxEntriesPerSquad: 3,
@@ -632,7 +623,6 @@ describe('ContestManagementService', () => {
       const created = service.createContest({ leagueId: 'league-1' }, {
         name: 'Major Pick 6',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: '11111111-1111-4111-8111-111111111111',
       });
@@ -665,7 +655,6 @@ describe('ContestManagementService', () => {
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
         name: 'Contest 1',
         status: options?.status ?? ContestStatus.OPEN,
-        contestFormat: ContestFormat.ROSTER,
         selectionType: 'TIERED',
         cupWeight: CupWeight.NORMAL as CupWeight,
         createdAt: new Date('2026-04-07T12:00:00.000Z'),
@@ -753,7 +742,6 @@ describe('ContestManagementService', () => {
         sportEventIds: options?.sportEventIds ?? ['11111111-1111-1111-1111-111111111111'],
         name: 'Contest 1',
         status: options?.status ?? ContestStatus.DRAFT,
-        contestFormat: ContestFormat.ROSTER,
         selectionType: options?.selectionType ?? 'TIERED',
         coveredSlots: options?.coveredSlots ?? [],
         createdAt: new Date('2026-04-07T12:00:00.000Z'),
@@ -1152,7 +1140,6 @@ describe('ContestManagementService', () => {
     const contest = await contests.findById('contest-1');
     (contests.findById as jest.Mock).mockResolvedValue({
       ...contest,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.PICK_EM,
       sportEventIds: ['week-1', 'week-2', 'week-3'],
     });
@@ -1201,7 +1188,6 @@ describe('ContestManagementService', () => {
     await expect(service.createContest({ leagueId: 'league-1' }, {
       name: 'Masters With No Scoring',
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
       templateId: '11111111-1111-4111-8111-111111111111',
     })).rejects.toMatchObject({ code: CONTEST_SCORING_SETTINGS_REQUIRED, statusCode: 422 });
@@ -1234,7 +1220,6 @@ describe('ContestManagementService', () => {
       {
         name: 'Masters Template Contest',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: '11111111-1111-4111-8111-111111111111',
       },
@@ -1246,7 +1231,6 @@ describe('ContestManagementService', () => {
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         templateId: '11111111-1111-4111-8111-111111111111',
-        templateVersion: 1,
       }),
     );
     // With no configuration supplied, the template's configuration is the contest's.
@@ -1283,7 +1267,6 @@ describe('ContestManagementService', () => {
       {
         name: 'Masters Template Override',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: '11111111-1111-4111-8111-111111111111',
         configuration: {
@@ -1295,10 +1278,9 @@ describe('ContestManagementService', () => {
     );
 
     const [createInput] = (contestConfigurationRepo.create as jest.Mock).mock.calls[0] as [
-      { templateId: string; templateVersion: number; configJson: Record<string, unknown> },
+      { templateId: string; configJson: Record<string, unknown> },
     ];
     expect(createInput.templateId).toBe('11111111-1111-4111-8111-111111111111');
-    expect(createInput.templateVersion).toBe(1);
     // Replaced whole, not merged: the template's maxEntriesPerSquad does not survive.
     expect(createInput.configJson).toEqual({ selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 8 });
   });
@@ -1327,7 +1309,6 @@ describe('ContestManagementService', () => {
         {
           name: 'Empty create',
           sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
           configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
         },
@@ -1366,7 +1347,6 @@ describe('ContestManagementService', () => {
         {
           name: 'Mismatched template',
           sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
           templateId: '11111111-1111-4111-8111-111111111111',
         },
@@ -1403,7 +1383,6 @@ describe('ContestManagementService', () => {
         {
           name: 'Missing Template Contest',
           sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
           templateId: 'missing-template-id',
         },
@@ -1469,7 +1448,6 @@ describe('ContestManagementService', () => {
         templateId: templateIdFor('TIERED'),
         name: 'Missing Field Contest',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         configuration: {
           maxEntriesPerSquad: 3,
@@ -1526,7 +1504,6 @@ describe('ContestManagementService', () => {
         templateId: templateIdFor('TIERED'),
         name: 'Unavailable Event Contest',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         configuration: {
           maxEntriesPerSquad: 3,
@@ -1586,7 +1563,6 @@ describe('ContestManagementService', () => {
         templateId: templateIdFor('TIERED'),
         name: 'One Rule Contest',
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         configuration: { maxEntriesPerSquad: 3, selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
       }).then(() => null, (error: unknown) => (error as { code?: string }).code ?? 'no code');
@@ -1601,7 +1577,6 @@ describe('ContestManagementService', () => {
       templateId: templateIdFor('TIERED'),
       name: 'Masters Pool',
       sportEventIds: [EVENT_ID],
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
       configuration: { maxEntriesPerSquad: 1, selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
     };
@@ -1828,7 +1803,6 @@ describe('ContestManagementService budget rules (#93)', () => {
     templateId: templateIdFor(SelectionType.BUDGET_PICK),
     name: 'Masters Budget',
     sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-    contestFormat: 'ROSTER',
     selectionType: SelectionType.BUDGET_PICK,
     configuration: { selectionType: SelectionType.BUDGET_PICK, maxEntriesPerSquad: 1, ...configuration },
   });
@@ -1864,7 +1838,6 @@ describe('ContestManagementService budget rules (#93)', () => {
     await service.createContest({ leagueId: 'league-1' }, budgetRequest({ rosterSize: 6, countedScores: 4 }));
 
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      selectionType: SelectionType.BUDGET_PICK,
       templateId: templateIdFor(SelectionType.BUDGET_PICK),
       configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       maxEntriesPerSquad: 1,
@@ -1882,7 +1855,6 @@ describe('ContestManagementService budget rules (#93)', () => {
       sportEventIds: [BUDGET_EVENT_ID],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
-      contestFormat: ContestFormat.ROSTER,
       selectionType,
       coveredSeasonSlotIds: ['season-slot-1'],
       coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID],
@@ -1971,7 +1943,6 @@ describe('ContestManagementService budget rules (#93)', () => {
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.BUDGET_PICK,
       coveredSlots: [],
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
@@ -2007,7 +1978,6 @@ describe('ContestManagementService random-draw rules (#601)', () => {
     templateId: templateIdFor(SelectionType.RANDOM_DRAW),
     name: 'Masters Sweepstake',
     sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-    contestFormat: 'ROSTER',
     selectionType: SelectionType.RANDOM_DRAW,
     configuration: { selectionType: SelectionType.RANDOM_DRAW, maxEntriesPerSquad: 1, ...configuration },
   });
@@ -2037,7 +2007,6 @@ describe('ContestManagementService random-draw rules (#601)', () => {
     await service.createContest({ leagueId: 'league-1' }, drawRequest({ picksPerEntry: 3, countedScores: 2 }));
 
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      selectionType: SelectionType.RANDOM_DRAW,
       templateId: templateIdFor(SelectionType.RANDOM_DRAW),
       configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
       maxEntriesPerSquad: 1,
@@ -2073,7 +2042,6 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     templateId: templateIdFor(SelectionType.RANDOM_DRAW),
     name: 'Derby Sweepstake',
     sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-    contestFormat: 'ROSTER',
     selectionType: SelectionType.RANDOM_DRAW,
     configuration: drawRules,
     ...overrides,
@@ -2087,7 +2055,6 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       sportLeagueId: PGA_TOUR_LEAGUE_ID,
       coverageMode: TemplateCoverageMode.ONE_SLOT,
       slots: [EVENT_SLOT],
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.RANDOM_DRAW,
       templateKey: 'horse-racing-random-draw-win-place-show',
       name: 'Random draw, Win/Place/Show',
@@ -2096,7 +2063,6 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       isDefault: false,
       active: true,
       configJson: { ...drawRules, scoring: WIN_PLACE_SHOW },
-      schemaVersion: 1,
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     });
@@ -2497,7 +2463,6 @@ describe('ContestManagementService — a contest of several events', () => {
         sportEventIds: [MASTERS],
         name: 'Majors Pool',
         status: ContestStatus.DRAFT,
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         sportLeagueSeasonId: 'season-2026',
         championshipYear: 2026,
@@ -2549,7 +2514,6 @@ describe('ContestManagementService — a contest of several events', () => {
     templateId: templateIdFor(SelectionType.TIERED),
     name: 'Majors Pool',
     sportEventIds,
-    contestFormat: 'ROSTER',
     selectionType: 'TIERED',
     configuration: { maxEntriesPerSquad: 1, selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
   });
@@ -2605,7 +2569,6 @@ describe('ContestManagementService — a contest of several events', () => {
       templateId: templateIdFor(SelectionType.RANDOM_DRAW),
       name: 'Draw',
       sportEventIds: [MASTERS, PGA],
-      contestFormat: 'ROSTER',
       selectionType: SelectionType.RANDOM_DRAW,
       configuration: { selectionType: SelectionType.RANDOM_DRAW, maxEntriesPerSquad: 1, picksPerEntry: 1, countedScores: 1 },
     })).rejects.toMatchObject({ code: 'CONTEST_DRAW_SINGLE_EVENT' });
@@ -2625,7 +2588,6 @@ describe('ContestManagementService — a contest of several events', () => {
       templateId: templateIdFor(SelectionType.BUDGET_PICK),
       name: 'Budget Majors',
       sportEventIds: [MASTERS, PGA],
-      contestFormat: 'ROSTER',
       selectionType: SelectionType.BUDGET_PICK,
       configuration: { selectionType: SelectionType.BUDGET_PICK, maxEntriesPerSquad: 1, rosterSize: 2, countedScores: 2 },
     })).rejects.toMatchObject({ code: 'CONTEST_BUDGET_SALARY_CAP_MISMATCH', statusCode: 409 });
@@ -2680,7 +2642,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
     it('refuses moving a squares contest, whose game was chosen with its event, with 409 CONTEST_EVENTS_LOCKED, changing nothing', async () => {
       const { service, contestRepo } = build({
-        contest: { status: ContestStatus.DRAFT, contestFormat: ContestFormat.SQUARES, selectionType: SelectionType.SQUARES, squaresGame: squaresGameOf('game-1') },
+        contest: { status: ContestStatus.DRAFT, selectionType: SelectionType.SQUARES, squaresGame: squaresGameOf('game-1') },
       });
 
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
@@ -2710,7 +2672,7 @@ describe('ContestManagementService — a contest of several events', () => {
     });
 
     it('refuses a second event on a bracket contest with 422 CONTEST_BRACKET_SINGLE_EVENT, changing nothing', async () => {
-      const { service, contestRepo } = build({ contest: { contestFormat: ContestFormat.PREDICTION, selectionType: SelectionType.BRACKET } });
+      const { service, contestRepo } = build({ contest: { selectionType: SelectionType.BRACKET } });
 
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [MASTERS, PGA] }))
         .rejects.toMatchObject({ code: CONTEST_BRACKET_SINGLE_EVENT, statusCode: 422 });
@@ -2788,7 +2750,6 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     templateId: templateIdFor(SelectionType.PICK_EM),
     name: 'Week 1 Confidence',
     sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-    contestFormat: 'PREDICTION',
     selectionType: SelectionType.PICK_EM,
     configuration: { ...pickEmRules, scoring: knockoutScoring },
     ...overrides,
@@ -2872,11 +2833,9 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.PICK_EM,
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      selectionType: SelectionType.PICK_EM,
       configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
     }));
   });
@@ -2944,25 +2903,6 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalled();
   });
 
-  it('refuses PICK_EM sent as a ROSTER contest with 422 CONTEST_FORMAT_NOT_ALLOWED, writing nothing', async () => {
-    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
-
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ contestFormat: 'ROSTER' })))
-      .rejects.toMatchObject({ code: 'CONTEST_FORMAT_NOT_ALLOWED', statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
-  });
-
-  it('refuses a roster selection type sent as a PREDICTION contest with 422 CONTEST_FORMAT_NOT_ALLOWED', async () => {
-    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
-
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({
-      selectionType: SelectionType.RANDOM_DRAW,
-      templateId: templateIdFor(SelectionType.RANDOM_DRAW),
-      configuration: { selectionType: SelectionType.RANDOM_DRAW, maxEntriesPerSquad: 1, picksPerEntry: 1, countedScores: 1, scoring: knockoutScoring },
-    }))).rejects.toMatchObject({ code: 'CONTEST_FORMAT_NOT_ALLOWED', statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
-  });
-
   it('refuses a PREDICTION contest on a golf event, whose slots are all FIELD so it plays no matches, with 422 CONTEST_FORMAT_NOT_ALLOWED', async () => {
     const { contestCoreRepo, service } = pickEmService({
       gameCount: 3, sport: Sport.GOLF, playsMatches: false,
@@ -2983,11 +2923,9 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     }));
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.SURVIVOR,
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      selectionType: SelectionType.SURVIVOR,
       configJson: { selectionType: SelectionType.SURVIVOR, reuseTeamsOnceAllUsed: true, lives: 1 },
     }));
   });
@@ -3034,7 +2972,6 @@ describe('ContestManagementService bracket rules (#721)', () => {
     templateId: templateIdFor(SelectionType.BRACKET),
     name: 'March bracket',
     sportEventIds: [EVENT_ID],
-    contestFormat: 'PREDICTION',
     selectionType: SelectionType.BRACKET,
     configuration: {
       selectionType: SelectionType.BRACKET,
@@ -3076,12 +3013,10 @@ describe('ContestManagementService bracket rules (#721)', () => {
     await service.createContest({ leagueId: 'league-1' }, bracketRequest());
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.BRACKET,
       seasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      selectionType: SelectionType.BRACKET,
       configJson: { selectionType: SelectionType.BRACKET },
       maxEntriesPerSquad: 2,
     }));
@@ -3106,13 +3041,6 @@ describe('ContestManagementService bracket rules (#721)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('refuses BRACKET sent as a ROSTER contest with 422 CONTEST_FORMAT_NOT_ALLOWED, writing nothing', async () => {
-    const { contestCoreRepo, service } = bracketService();
-
-    await expect(service.createContest({ leagueId: 'league-1' }, bracketRequest({ contestFormat: 'ROSTER' })))
-      .rejects.toMatchObject({ code: 'CONTEST_FORMAT_NOT_ALLOWED', statusCode: 422 });
-    expect(contestCoreRepo.create).not.toHaveBeenCalled();
-  });
 });
 
 describe('ContestManagementService — a bracket on a knockout already under way', () => {
@@ -3181,7 +3109,6 @@ describe('ContestManagementService — a bracket on a knockout already under way
       templateId: templateIdFor(SelectionType.BRACKET),
       name: 'Late bracket',
       sportEventIds: [event.id],
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.BRACKET,
       configuration: {
         selectionType: SelectionType.BRACKET,
@@ -3225,7 +3152,6 @@ describe('ContestManagementService squares rules (#711)', () => {
     name: 'Super Bowl Squares',
     sportEventIds: [EVENT_ID],
     sportEventRoundMatchGameId: GAME_ID,
-    contestFormat: 'SQUARES',
     selectionType: SelectionType.SQUARES,
     configuration: { selectionType: SelectionType.SQUARES, maxEntriesPerSquad: 1, maxSquaresPerEntry: 10 },
     ...overrides,
@@ -3275,7 +3201,6 @@ describe('ContestManagementService squares rules (#711)', () => {
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      contestFormat: ContestFormat.SQUARES,
       selectionType: SelectionType.SQUARES,
       squaresGameId: GAME_ID,
     }), PLATINUM_SEASON_LIMIT);
@@ -3334,7 +3259,6 @@ describe('ContestManagementService squares rules (#711)', () => {
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
       ...(await contestCoreRepo.findById('contest-1')),
-      contestFormat: ContestFormat.SQUARES,
       selectionType: SelectionType.SQUARES,
       squaresGame: squaresGameOf(GAME_ID),
     });
@@ -3351,7 +3275,6 @@ describe('ContestManagementService squares rules (#711)', () => {
       (built.contestCoreRepo.findById as jest.Mock).mockResolvedValue({
         ...(await built.contestCoreRepo.findById('contest-1')),
         status: ContestStatus.OPEN,
-        contestFormat: ContestFormat.SQUARES,
         selectionType: SelectionType.SQUARES,
         squaresGame: squaresGameOf(GAME_ID),
       });
@@ -3417,7 +3340,6 @@ describe('ContestManagementService squares rules (#711)', () => {
     const { contestCoreRepo, service } = squaresService();
 
     await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest({
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.PICK_EM,
       templateId: templateIdFor(SelectionType.PICK_EM),
       configuration: { selectionType: SelectionType.PICK_EM, maxEntriesPerSquad: 1, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
@@ -3484,7 +3406,6 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     templateId: templateIdFor(SelectionType.TIERED),
     name: 'Masters Pick 6',
     sportEventIds: ['11111111-1111-1111-1111-111111111111'],
-    contestFormat: ContestFormat.ROSTER,
     selectionType: SelectionType.TIERED,
     configuration: { maxEntriesPerSquad: 1, selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
   };

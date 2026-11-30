@@ -9,7 +9,6 @@ import type { ContestEntryMatchPredictionWrite } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   HomeAway,
   MatchStatus,
@@ -72,12 +71,11 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; sele
   const contest = world.addContest(league.id, {
     name: 'Confidence pool',
     status: options.contestStatus ?? ContestStatus.OPEN,
-    contestFormat: selectionType === SelectionType.PICK_EM ? ContestFormat.PREDICTION : ContestFormat.ROSTER,
     selectionType,
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, selectionType === SelectionType.PICK_EM
-    ? { selectionType, configJson: { selectionType: SelectionType.PICK_EM, mode, againstTheSpread: false } }
+    ? { configJson: { selectionType: SelectionType.PICK_EM, mode, againstTheSpread: false } }
     : {});
   const aliceEntry: ContestEntry = {
     id: 'entry-alice', contestId: contest.id, squadId: aliceSquad.id, entryNumber: 1, name: 'Alice FC',

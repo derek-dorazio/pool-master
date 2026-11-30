@@ -11592,15 +11592,6 @@
               "null"
             ],
             "format": "uuid"
-          },
-          "templateVersion": {
-            "description": "Schema/template version captured when the contest was created, if any.",
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -11837,7 +11828,7 @@
               "PREDICTION",
               "SQUARES"
             ],
-            "description": "Contest type that may use the template."
+            "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
           },
           "selectionType": {
             "type": "string",
@@ -11877,12 +11868,6 @@
           "active": {
             "type": "boolean",
             "description": "Whether the template is currently selectable."
-          },
-          "schemaVersion": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Version of the configuration schema metadata expected by the template."
           },
           "configuration": {
             "description": "Seeded configuration payload copied into a contest instance when the template is chosen.",
@@ -13278,7 +13263,6 @@
           "sortOrder",
           "isDefault",
           "active",
-          "schemaVersion",
           "configuration"
         ],
         "additionalProperties": false,
@@ -13757,15 +13741,6 @@
                   "null"
                 ],
                 "format": "uuid"
-              },
-              "templateVersion": {
-                "description": "Schema/template version captured when the contest was created, if any.",
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -13945,7 +13920,7 @@
                     "PREDICTION",
                     "SQUARES"
                   ],
-                  "description": "Contest type that may use the template."
+                  "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
                 },
                 "selectionType": {
                   "type": "string",
@@ -13985,12 +13960,6 @@
                 "active": {
                   "type": "boolean",
                   "description": "Whether the template is currently selectable."
-                },
-                "schemaVersion": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "Version of the configuration schema metadata expected by the template."
                 },
                 "configuration": {
                   "description": "Seeded configuration payload copied into a contest instance when the template is chosen.",
@@ -15386,7 +15355,6 @@
                 "sortOrder",
                 "isDefault",
                 "active",
-                "schemaVersion",
                 "configuration"
               ],
               "additionalProperties": false,
@@ -16960,7 +16928,7 @@
                   "PREDICTION",
                   "SQUARES"
                 ],
-                "description": "Contest type that may use the template."
+                "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
               },
               "selectionType": {
                 "type": "string",
@@ -17000,12 +16968,6 @@
               "active": {
                 "type": "boolean",
                 "description": "Whether the template is currently selectable."
-              },
-              "schemaVersion": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "Version of the configuration schema metadata expected by the template."
               },
               "configuration": {
                 "description": "Seeded configuration payload copied into a contest instance when the template is chosen.",
@@ -18401,7 +18363,6 @@
               "sortOrder",
               "isDefault",
               "active",
-              "schemaVersion",
               "configuration"
             ],
             "additionalProperties": false,
@@ -37503,15 +37464,6 @@
             },
             "description": "The events the contest covers (#713): one for a golf or race contest, several for a majors pool or a season. All from one sport league, each released, with its field loaded and not yet started. The contest keeps them in start-date order, whatever order they are sent in."
           },
-          "contestFormat": {
-            "type": "string",
-            "enum": [
-              "ROSTER",
-              "PREDICTION",
-              "SQUARES"
-            ],
-            "description": "ROSTER: entries pick a lineup from the field. PREDICTION: entries pick the winners of games (#716). SQUARES: entries claim boxes of a grid on one game (#711). It must be the format the selection type plays (PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER) and one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise."
-          },
           "selectionType": {
             "type": "string",
             "enum": [
@@ -37523,7 +37475,7 @@
               "SURVIVOR",
               "SQUARES"
             ],
-            "description": "How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's."
+            "description": "How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise."
           },
           "templateId": {
             "description": "Template whose configuration seeds the contest. Optional: the first step of creation, not a second way to create.",
@@ -38924,7 +38876,6 @@
         "required": [
           "name",
           "sportEventIds",
-          "contestFormat",
           "selectionType"
         ],
         "additionalProperties": false,
@@ -39310,7 +39261,8 @@
               "ROSTER",
               "PREDICTION",
               "SQUARES"
-            ]
+            ],
+            "description": "ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored."
           },
           "selectionType": {
             "type": "string",
@@ -41383,7 +41335,8 @@
                   "ROSTER",
                   "PREDICTION",
                   "SQUARES"
-                ]
+                ],
+                "description": "ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored."
               },
               "selectionType": {
                 "type": "string",
@@ -41786,7 +41739,8 @@
                     "ROSTER",
                     "PREDICTION",
                     "SQUARES"
-                  ]
+                  ],
+                  "description": "ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored."
                 },
                 "selectionType": {
                   "type": "string",
@@ -63313,7 +63267,7 @@
                   "PREDICTION",
                   "SQUARES"
                 ],
-                "description": "Contest type that may use the template."
+                "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
               },
               "selectionType": {
                 "type": "string",
@@ -63353,12 +63307,6 @@
               "active": {
                 "type": "boolean",
                 "description": "Whether the template is currently selectable."
-              },
-              "schemaVersion": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "Version of the configuration schema metadata expected by the template."
               },
               "configuration": {
                 "description": "Seeded configuration payload copied into a contest instance when the template is chosen.",
@@ -64754,7 +64702,6 @@
               "sortOrder",
               "isDefault",
               "active",
-              "schemaVersion",
               "configuration"
             ],
             "additionalProperties": false,
@@ -65108,7 +65055,7 @@
                         "PREDICTION",
                         "SQUARES"
                       ],
-                      "description": "Contest type that may use the template."
+                      "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
                     },
                     "selectionType": {
                       "type": "string",
@@ -65148,12 +65095,6 @@
                     "active": {
                       "type": "boolean",
                       "description": "Whether the template is currently selectable."
-                    },
-                    "schemaVersion": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Version of the configuration schema metadata expected by the template."
                     },
                     "configuration": {
                       "description": "Seeded configuration payload copied into a contest instance when the template is chosen.",
@@ -66549,7 +66490,6 @@
                     "sortOrder",
                     "isDefault",
                     "active",
-                    "schemaVersion",
                     "configuration"
                   ],
                   "additionalProperties": false,
@@ -66927,7 +66867,7 @@
                             "PREDICTION",
                             "SQUARES"
                           ],
-                          "description": "Contest type that may use the template."
+                          "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
                         },
                         "selectionType": {
                           "type": "string",
@@ -66967,12 +66907,6 @@
                         "active": {
                           "type": "boolean",
                           "description": "Whether the template is currently selectable."
-                        },
-                        "schemaVersion": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "Version of the configuration schema metadata expected by the template."
                         },
                         "configuration": {
                           "description": "Seeded configuration payload copied into a contest instance when the template is chosen.",
@@ -68368,7 +68302,6 @@
                         "sortOrder",
                         "isDefault",
                         "active",
-                        "schemaVersion",
                         "configuration"
                       ],
                       "additionalProperties": false,
@@ -68783,7 +68716,7 @@
                               "PREDICTION",
                               "SQUARES"
                             ],
-                            "description": "Contest type that may use the template."
+                            "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
                           },
                           "selectionType": {
                             "type": "string",
@@ -68823,12 +68756,6 @@
                           "active": {
                             "type": "boolean",
                             "description": "Whether the template is currently selectable."
-                          },
-                          "schemaVersion": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991,
-                            "description": "Version of the configuration schema metadata expected by the template."
                           },
                           "configuration": {
                             "description": "Seeded configuration payload copied into a contest instance when the template is chosen.",
@@ -70224,7 +70151,6 @@
                           "sortOrder",
                           "isDefault",
                           "active",
-                          "schemaVersion",
                           "configuration"
                         ],
                         "additionalProperties": false,

@@ -18,7 +18,7 @@ import {
   transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import {
-  ContestFormat,
+
   MatchSide,
   MatchStatus,
   SelectionType,
@@ -177,7 +177,6 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
         name: `Week Knockout ${RUN}`,
         sportEventIds: [eventId],
         templateId: await contestTemplateFor([eventId], SelectionType.TIERED),
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         configuration: {
           maxEntriesPerSquad: 1,

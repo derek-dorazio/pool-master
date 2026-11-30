@@ -149,7 +149,6 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
       body: {
         name: `Tour of the Harbour Picks ${RUN}`,
         sportEventIds: [eventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: tieredTemplate.id,
       },

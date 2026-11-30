@@ -1510,7 +1510,7 @@ describe('Contract verification (root admin)', () => {
       // A tiered setup over the event's slot: its tiers and prices are what such a contest picks from.
       const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
       const tieredSetup = await getPrisma().contestConfigTemplate.create({
-        data: { sportLeagueId: leagueId, templateKey: `z3l-tiered-${stamp}`, coverageMode: 'ONE_SLOT', contestFormat: 'ROSTER', selectionType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, configJson: {} },
+        data: { sportLeagueId: leagueId, templateKey: `z3l-tiered-${stamp}`, coverageMode: 'ONE_SLOT', selectionType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, configJson: {} },
       });
       await getPrisma().contestConfigTemplateSlot.create({ data: { sportLeagueId: leagueId, templateId: tieredSetup.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId } });
       const releaseRefusedRes = await getApp().inject({

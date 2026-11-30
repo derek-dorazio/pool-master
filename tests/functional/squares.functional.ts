@@ -137,7 +137,6 @@ describe('SDK Functional: Super Bowl squares', () => {
         name: `Super Bowl Squares ${RUN}`,
         sportEventIds: [event.id],
         sportEventRoundMatchGameId: superBowlGameId,
-        contestFormat: ContestFormat.SQUARES,
         selectionType: SelectionType.SQUARES,
         templateId: preset.id,
       },
@@ -153,7 +152,6 @@ describe('SDK Functional: Super Bowl squares', () => {
         name: `Configured Squares ${RUN}`,
         sportEventIds: [event.id],
         sportEventRoundMatchGameId: superBowlGameId,
-        contestFormat: ContestFormat.SQUARES,
         selectionType: SelectionType.SQUARES,
         templateId: preset.id,
         configuration: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 7, maxEntriesPerSquad: 1 },
@@ -215,14 +213,14 @@ describe('SDK Functional: Super Bowl squares', () => {
     expectFunctionalError(await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, contestFormat: ContestFormat.SQUARES, selectionType: SelectionType.SQUARES, templateId: preset.id },
+      body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, selectionType: SelectionType.SQUARES, templateId: preset.id },
     }), { status: 422, code: 'CONTEST_SQUARES_GAME_STARTED' });
     const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: nfl.id, active: true } })).data).templates
       .find((template) => template.contestFormat !== ContestFormat.SQUARES), 'an NFL preset other than squares');
     expectFunctionalError(await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Late ${otherPreset.templateKey} ${RUN}`, sportEventIds: [event.id], contestFormat: otherPreset.contestFormat, selectionType: otherPreset.selectionType, templateId: otherPreset.id },
+      body: { name: `Late ${otherPreset.templateKey} ${RUN}`, sportEventIds: [event.id], selectionType: otherPreset.selectionType, templateId: otherPreset.id },
     }), { status: 422, code: 'CONTEST_FIRST_GAME_STARTED' });
     const live = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: bob.client, path: { contestId } })).data);
     expect(live.contestStatus).toBe(ContestStatus.ACTIVE);
@@ -297,7 +295,6 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
           name: `College Squares ${tag}`,
           sportEventIds: [loaded.id],
           sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, loaded.id, final.id),
-          contestFormat: ContestFormat.SQUARES,
           selectionType: SelectionType.SQUARES,
           templateId: preset.id,
         },

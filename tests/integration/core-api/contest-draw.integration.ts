@@ -94,7 +94,6 @@ async function seedRandomDrawContest(): Promise<DrawFixture> {
       ...(await contestOnEvents(prisma, [sportEvent.id])),
       name: `Draw Contest ${suffix}`,
       status: 'OPEN',
-      contestFormat: 'ROSTER',
       selectionType: 'RANDOM_DRAW',
     },
   });
@@ -280,7 +279,6 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
       data: {
         contestId: fixture.contestId,
         templateId: await contestTemplateId(prisma, fixture.contestId),
-        selectionType: 'RANDOM_DRAW',
         configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
       },
     });

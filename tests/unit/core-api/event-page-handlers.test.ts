@@ -5,7 +5,7 @@
  */
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { EventPageRepository } from '@poolmaster/shared/db';
-import { ContestFormat, ContestOpening, SelectionType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestOpening, SelectionType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
@@ -23,7 +23,6 @@ const OFFER: EventPageOffer = {
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     slots: [],
     sportLeagueId: 'cw',
-    contestFormat: ContestFormat.ROSTER,
     selectionType: SelectionType.TIERED,
     templateKey: 'cw-tiered',
     name: 'Championship Weekend Stars',
@@ -32,7 +31,6 @@ const OFFER: EventPageOffer = {
     isDefault: true,
     active: true,
     configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
-    schemaVersion: 1,
     createdAt: STAMP,
     updatedAt: STAMP,
   },

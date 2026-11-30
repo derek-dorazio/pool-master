@@ -257,7 +257,6 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           sortOrder: 1,
           isDefault: true,
           active: true,
-          schemaVersion: 1,
           configuration: {
             maxEntriesPerSquad: 1,
             selectionType: 'TIERED',
@@ -278,7 +277,6 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           sortOrder: 2,
           isDefault: false,
           active: true,
-          schemaVersion: 1,
           configuration: {
             maxEntriesPerSquad: 1,
             selectionType: 'TIERED',
@@ -364,7 +362,6 @@ function basketballPresets(): Array<Record<string, unknown>> {
     sortOrder: 1,
     isDefault: true,
     active: true,
-    schemaVersion: 1,
     configuration: { selectionType, maxEntriesPerSquad: 1, ...configuration },
   });
   return [
@@ -477,7 +474,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'Masters Tournament Pick 6',
       sportEventIds: ['event-1'],
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
       templateId: '11111111-1111-4111-8111-111111111111',
       configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
@@ -607,7 +603,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
             sortOrder: 1,
             isDefault: true,
             active: true,
-            schemaVersion: 1,
             configuration: { maxEntriesPerSquad: 1, selectionType: 'TIERED', picksPerTier: 2, countedScores: 10 },
           },
         ],
@@ -752,7 +747,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'Week 1 Pick’em',
       sportEventIds: ['week-1'],
-      contestFormat: 'PREDICTION',
       selectionType: 'PICK_EM',
       templateId: BASKETBALL_PICK_EM_TEMPLATE_ID,
       configuration: { selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 },
@@ -786,7 +780,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'March Madness Bracket',
       sportEventIds: ['bb-1'],
-      contestFormat: 'PREDICTION',
       selectionType: 'BRACKET',
       templateId: BASKETBALL_BRACKET_TEMPLATE_ID,
       configuration: {
@@ -826,7 +819,6 @@ describe('Commissioner tools › Contests › Create contest', () => {
       sortOrder: 7,
       isDefault: false,
       active: true,
-      schemaVersion: 1,
       configuration: { selectionType: 'BRACKET', maxEntriesPerSquad: 1 },
       ...overrides,
     });
@@ -988,7 +980,6 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     sortOrder: 1,
     isDefault: true,
     active: true,
-    schemaVersion: 1,
     configuration: { maxEntriesPerSquad: 1, selectionType: 'TIERED', picksPerTier: 1, countedScores: 4 },
   };
   // The LPGA Tour's own copy of the same setup, never its default here.
@@ -1066,7 +1057,6 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     sortOrder: 3,
     isDefault: true,
     active: true,
-    schemaVersion: 1,
     configuration: { maxEntriesPerSquad: 1, selectionType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 },
   };
 
@@ -1126,7 +1116,6 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     expect(submittedBody()).toEqual({
       name: 'Masters Tournament Budget Pick 5',
       sportEventIds: ['event-1'],
-      contestFormat: 'ROSTER',
       selectionType: 'BUDGET_PICK',
       templateId: BUDGET_TEMPLATE.id,
       configuration: { selectionType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1 },
@@ -1166,7 +1155,6 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       sortOrder: 5,
       isDefault: false,
       active: true,
-      schemaVersion: 1,
       configuration: { maxEntriesPerSquad: 1, selectionType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 },
     },
     {
@@ -1182,7 +1170,6 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       sortOrder: 6,
       isDefault: false,
       active: true,
-      schemaVersion: 1,
       configuration: { maxEntriesPerSquad: 1, selectionType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2 },
     },
   ];
@@ -1229,7 +1216,6 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     expect(submittedBody()).toEqual({
       name: 'Masters Tournament Sweepstake',
       sportEventIds: ['event-1'],
-      contestFormat: 'ROSTER',
       selectionType: 'RANDOM_DRAW',
       templateId: '77777777-7777-4777-8777-777777777777',
       configuration: { selectionType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2, maxEntriesPerSquad: 1 },
@@ -1280,7 +1266,6 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
               sortOrder: 1,
               isDefault: true,
               active: true,
-              schemaVersion: 1,
               configuration: {
                 maxEntriesPerSquad: 1,
                 selectionType: 'TIERED',
@@ -1343,7 +1328,6 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     expect(submittedBody()).toEqual({
       name: 'Kentucky Derby Pick 3',
       sportEventIds: ['race-1'],
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
       templateId: RACE_PRESET_ID,
       configuration: {
@@ -1407,7 +1391,6 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     sortOrder,
     isDefault,
     active: true,
-    schemaVersion: 1,
     configuration: { maxEntriesPerSquad: 1, ...configuration, scoring: FORMULA_1_SCORING },
   });
   // The series' presets as the migration seeds them: budget is the default and sorts first.
@@ -1676,7 +1659,6 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     sortOrder: 1,
     isDefault: true,
     active: true,
-    schemaVersion: 1,
     configuration: { selectionType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
   };
 
@@ -1707,7 +1689,6 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toMatchObject({
       sportEventIds: ['nfl-playoffs'],
-      contestFormat: 'SQUARES',
       selectionType: 'SQUARES',
       sportEventRoundMatchGameId: 'game-afc-g1',
       templateId: NFL_SQUARES_TEMPLATE.id,
@@ -1755,7 +1736,6 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     coverageMode: 'ONE_SLOT',
     sportLeagueId: 'nfl',
     active: true,
-    schemaVersion: 1,
     ...overrides,
   });
   const WEEK_TEMPLATES = [

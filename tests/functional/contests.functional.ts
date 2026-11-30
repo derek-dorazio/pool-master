@@ -19,7 +19,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestStatus,
-  ContestFormat,
+
   ParticipantType,
   SelectionType,
   Sport,
@@ -253,7 +253,6 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: `${league.name} Managed Masters Functional Event`,
         sportEventIds: [importedEvent.sportEventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: await placedTemplate([importedEvent.sportEventId], defaultTemplate?.id),
       },
@@ -360,7 +359,6 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: `${league.name} Managed Selection Event`,
         sportEventIds: [importedEvent.sportEventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: await placedTemplate([importedEvent.sportEventId], defaultTemplate?.id),
         configuration: {
@@ -500,7 +498,6 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: 'Missing Template Contest',
         sportEventIds: [importedEvent.sportEventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: '00000000-0000-4000-8000-000000000000',
       },
@@ -520,7 +517,6 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: 'Empty Create Contest',
         sportEventIds: [importedEvent.sportEventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
       },
     });

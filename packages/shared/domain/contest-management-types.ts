@@ -1,5 +1,4 @@
 import type {
-  ContestFormat,
   TemplateCoverageMode,
   LeaguePhase,
   MatchFormat,
@@ -121,8 +120,6 @@ export interface ContestConfiguration extends DomainEntity {
   contestId: string;
   /** The template the contest was made from (#2014): every contest has one. */
   templateId: string;
-  templateVersion?: number | null;
-  selectionType: SelectionType;
   /** The contest's rules; its `selectionType` matches the contest's (#93). */
   configJson?: ContestRules;
   minimumEntries?: number;
@@ -144,8 +141,7 @@ export interface ContestConfigTemplate extends DomainEntity {
   coverageMode: TemplateCoverageMode;
   /** The slot definitions the template covers, in play order: where it is offered (#2010). */
   slots: ContestTemplateSlot[];
-  contestFormat: ContestFormat;
-  /** How an entry in a contest created from this template picks. */
+  /** How an entry in a contest created from this template picks; its contest format follows (#2051). */
   selectionType: SelectionType;
   templateKey: string;
   name: string;
@@ -154,7 +150,6 @@ export interface ContestConfigTemplate extends DomainEntity {
   isDefault: boolean;
   active: boolean;
   configJson: ContestRulesWithEntryLimit;
-  schemaVersion: number;
 }
 
 /** A slot definition one of an event's Season slots plays (#2010): its id and kind. */

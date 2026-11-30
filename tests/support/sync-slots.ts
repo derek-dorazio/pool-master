@@ -108,10 +108,9 @@ async function slotDefinitionFor(
   });
   if (input.covered ?? true) {
     const template = await prisma.contestConfigTemplate.upsert({
-      where: { sportLeagueId_templateKey: { sportLeagueId, templateKey: COVERING_TEMPLATE_KEY } },
+      where: { sportLeagueId_selectionType_templateKey: { sportLeagueId, selectionType: 'TIERED', templateKey: COVERING_TEMPLATE_KEY } },
       create: {
         sportLeagueId,
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateKey: COVERING_TEMPLATE_KEY,
         name: 'Synced slot pool',

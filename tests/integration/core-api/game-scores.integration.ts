@@ -194,12 +194,11 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
       squaresGame: await squaresGameCreate(prisma, sportEventRoundMatchId),
       name: `Squares ${suffix}`,
       status: ContestStatus.OPEN,
-      contestFormat: 'SQUARES',
       selectionType: SelectionType.SQUARES,
     },
   });
   await prisma.contestConfiguration.create({
-    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), selectionType: SelectionType.SQUARES, configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } },
+    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } },
   });
   return contest.id;
 }

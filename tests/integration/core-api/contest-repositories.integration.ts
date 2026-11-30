@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestFormat, ContestStatus, CupWeight, LeaguePaymentKind, SelectionType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, CupWeight, LeaguePaymentKind, SelectionType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestCreate } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -145,7 +145,6 @@ async function createContest(
     sportEventIds: typeof sportEventId === 'string' ? [sportEventId] : [...sportEventId],
     name,
     status,
-    contestFormat: 'ROSTER',
     selectionType: 'TIERED',
   });
 }
@@ -191,7 +190,6 @@ describe('ContestRepository', () => {
       sportEventIds: [event.id],
       name: 'Created Contest',
       status: ContestStatus.DRAFT,
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
       sport: Sport.GOLF,
     }));
@@ -379,16 +377,16 @@ describe('ContestRepository', () => {
     const bracket = async (name: string) => {
       const contest = await createContestRow(getPrisma(), repos().contests, {
         leagueId, sportEventIds: [eventId], name,
-        status: ContestStatus.DRAFT, contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.BRACKET,
+        status: ContestStatus.DRAFT, selectionType: SelectionType.BRACKET,
       });
       await prisma.contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), selectionType: SelectionType.BRACKET, configJson: { selectionType: SelectionType.BRACKET } },
+        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.BRACKET } },
       });
       return contest;
     };
     const squares = (name: string, squaresGameId?: string) => createContestRow(getPrisma(), repos().contests, {
       leagueId, sportEventIds: [eventId], name,
-      status: ContestStatus.DRAFT, contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.SQUARES,
+      status: ContestStatus.DRAFT, selectionType: SelectionType.SQUARES,
       ...(squaresGameId !== undefined && { squaresGameId }),
     });
     const round = await prisma.sportEventRound.create({ data: { sportEventId: eventId, sportEventSlotId: await oneEventSlotId(prisma, eventId), roundNumber: 1, scheduledDate: new Date('2026-06-04T12:00:00.000Z') } });
@@ -610,7 +608,6 @@ describe('ContestRepository', () => {
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        selectionType: 'TIERED',
         participantScoringRules: {
           create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } },
         },
@@ -759,7 +756,7 @@ async function draftOn(leagueId: string, sportEventId: string, name: string): Pr
   const coverage = await coverageOfEvents(getPrisma(), [sportEventId]);
   return {
     leagueId, ...coverage, name,
-    status: ContestStatus.DRAFT, contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED,
+    status: ContestStatus.DRAFT, selectionType: SelectionType.TIERED,
   };
 }
 
@@ -777,7 +774,7 @@ describe('ContestRepository.findSportLeagueIdsByYear (#947)', () => {
       });
       await createContestRow(getPrisma(), repos().contests, {
         leagueId: league.id, sportEventIds: [lastYear.id], name: 'Last Year',
-        status: ContestStatus.COMPLETED, contestFormat: 'ROSTER', selectionType: 'TIERED',
+        status: ContestStatus.COMPLETED, selectionType: 'TIERED',
       });
       await createContest(other.league.id, second.event.id, 'Another League');
 
@@ -845,7 +842,6 @@ describe('ContestConfigurationRepository', () => {
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        selectionType: 'BUDGET_PICK',
         configJson: {
           selectionType: SelectionType.BUDGET_PICK,
           rosterSize: 6,
@@ -878,7 +874,7 @@ describe('ContestConfigurationRepository', () => {
       [notAsked, { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 }],
     ] as const) {
       await getPrisma().contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), selectionType: configJson.selectionType, configJson },
+        data: { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), configJson },
       });
     }
     const repository = new PrismaContestConfigurationRepository(getPrisma());
@@ -895,7 +891,7 @@ describe('ParticipantContestScoringRuleRepository', () => {
   async function configurationFor(name: string) {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, name, ContestStatus.DRAFT);
-    return getPrisma().contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), selectionType: 'TIERED' } });
+    return getPrisma().contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) } });
   }
 
   it('writes a rule\'s typed settings into its config column and reads them back as the definition\'s settings', async () => {
@@ -993,7 +989,6 @@ describe('ContestConfigTemplateRepository', () => {
       data: {
         sportLeagueId: sportLeagueId ?? (await createGolfLeagues()).pga.id,
         coverageMode: TemplateCoverageMode.ONE_SLOT,
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateKey: `${prefix}${key}`,
         name: `Template ${key}`,
@@ -1833,7 +1828,6 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
       data: {
         contestId: open.id,
         templateId: await contestTemplateId(prisma, open.id),
-        selectionType: 'TIERED',
         configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
@@ -1997,7 +1991,6 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       data: {
         contestId: open.id,
         templateId: await contestTemplateId(prisma, open.id),
-        selectionType: 'TIERED',
         configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
