@@ -1,4 +1,4 @@
-import { isSlotChangedAfterCompleted, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf, sportEventStatusOfSlots } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, isSlotChangedAfterCompleted, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf, sportEventStatusOfSlots } from '@poolmaster/shared/domain';
 
 const facts = (matchStatuses: MatchStatus[], overrides: { current?: SeasonSlotStatus; feedFinal?: boolean } = {}) => ({
   current: overrides.current ?? SeasonSlotStatus.SCHEDULED,
@@ -34,6 +34,15 @@ describe('seasonSlotStatusOf', () => {
   });
 });
 
+describe('adminSlotStatusMoves', () => {
+  it('lets a root admin start, complete or cancel a scheduled slot, complete or cancel one in progress, and move a completed or cancelled one nowhere', () => {
+    expect(adminSlotStatusMoves(SeasonSlotStatus.SCHEDULED)).toEqual([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.IN_PROGRESS)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.COMPLETED)).toEqual([]);
+    expect(adminSlotStatusMoves(SeasonSlotStatus.CANCELLED)).toEqual([]);
+  });
+});
+
 describe('isSlotChangedAfterCompleted', () => {
   const completed = { current: SeasonSlotStatus.COMPLETED };
 
@@ -63,6 +72,11 @@ describe('sportEventStatusOfSlots', () => {
   it('schedules an event while every slot is scheduled, and puts it in progress once any slot has started', () => {
     expect(sportEventStatusOfSlots([SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.SCHEDULED])).toBe(SportEventStatus.SCHEDULED);
     expect(sportEventStatusOfSlots([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.SCHEDULED])).toBe(SportEventStatus.IN_PROGRESS);
+  });
+
+  it('keeps an event scheduled when a slot is cancelled before any other has started, since a cancelled slot was never played', () => {
+    expect(sportEventStatusOfSlots([SeasonSlotStatus.CANCELLED, SeasonSlotStatus.SCHEDULED])).toBe(SportEventStatus.SCHEDULED);
+    expect(sportEventStatusOfSlots([SeasonSlotStatus.CANCELLED, SeasonSlotStatus.IN_PROGRESS])).toBe(SportEventStatus.IN_PROGRESS);
   });
 
   it('completes an event once every slot is completed or cancelled, and cancels it only when every slot is cancelled', () => {

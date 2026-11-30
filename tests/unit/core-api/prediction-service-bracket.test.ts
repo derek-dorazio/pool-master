@@ -9,7 +9,6 @@ import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, withHomeAway } 
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   MatchSide,
   SportEventParticipantStatus,
@@ -70,12 +69,10 @@ function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<
   const contest = world.addContest(league.id, {
     name: 'Bracket pool',
     status: ContestStatus.OPEN,
-    contestFormat: ContestFormat.PREDICTION,
     selectionType: SelectionType.BRACKET,
     sportEventIds: [sportEvent.id],
   });
   const configuration = world.addConfiguration(contest.id, {
-    selectionType: SelectionType.BRACKET,
     configJson: { selectionType: SelectionType.BRACKET },
   });
   const rules = [knockoutScoringRule(configuration.id, {

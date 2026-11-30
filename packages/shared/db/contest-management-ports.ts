@@ -77,9 +77,8 @@ export interface ContestEntryPickWithParticipant extends ContestEntryPick {
 
 /**
  * Reads of `ContestEntryPick`. **Read-only by design (#247).** A pick has one insert path,
- * `ContestEntryPickService` (`changeEntryPick`, or `recordDraw` for a draw): it reads the parent contest's `contestFormat` inside
- * the insert's transaction and writes it onto the pick, which the per-format partial unique
- * indexes depend on (plans/117 §7.1, "no insert path bypasses this"). A `create` here would be
+ * `ContestEntryPickService` (`changeEntryPick`, or `recordDraw` for a draw), which writes in the
+ * entry's locked transaction (plans/117 §7.1, "no insert path bypasses this"). A `create` here would be
  * a second way in that every adapter and fake would have to implement; leaving it off the port
  * means none can. Every order is pick time, then id.
  */

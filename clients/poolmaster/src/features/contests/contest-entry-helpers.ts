@@ -4,11 +4,6 @@ import type { ContestDto, SelectionStateResponse } from '@/lib/api';
 import type { StatStripItem } from '@/features/shared/ui';
 import type { SelectionGroup } from './contest-entry-selection';
 
-/** How many of the lineup's picks are still to make, in the contest's own word: "3 golfers still to pick". */
-export function formatStillToPick(count: number, participant: SportNoun): string {
-  return `${count} ${count === 1 ? participant.one : participant.many} still to pick`;
-}
-
 /**
  * The entry page says what an open contest means for this entry; every other status reads as it
  * does on every contest page.

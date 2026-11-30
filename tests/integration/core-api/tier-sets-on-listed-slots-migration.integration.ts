@@ -53,7 +53,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
     const tiersBySlot = await prisma.$transaction(async (tx) => {
       await tx.contestConfigTemplate.create({
         data: {
-          sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', contestFormat: 'ROSTER', selectionType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
+          sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', selectionType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
           sortOrder: 1, configJson: {}, templateKey: `listed-${randomUUID()}`, slots: { create: listed.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
         },
       });
@@ -93,7 +93,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
     const definitions = await Promise.all(slotIds.map(async (sportEventSlotId) => (await prisma.sportEventSlot.findUniqueOrThrow({
       where: { id: sportEventSlotId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
     })).seasonSlot.sportLeagueCompetitionSlotId));
-    const template = { sportLeagueId: event.sportLeagueId, contestFormat: 'ROSTER', selectionType: 'TIERED', name: 'Pick 3', description: 'Pick 3', sortOrder: 1, configJson: {} } as const;
+    const template = { sportLeagueId: event.sportLeagueId, selectionType: 'TIERED', name: 'Pick 3', description: 'Pick 3', sortOrder: 1, configJson: {} } as const;
 
     const tiersBySlot = await prisma.$transaction(async (tx) => {
       await tx.contestConfigTemplate.create({

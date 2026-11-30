@@ -525,7 +525,7 @@ describe('SDK Functional: Root Admin', () => {
     const definition = (slotKind: 'WEEK' | 'FINAL') => prisma.sportLeagueCompetitionSlot.findFirstOrThrow({ where: { sportLeagueId: nfl.id, slotKind }, orderBy: { key: 'asc' } });
     const week = await definition('WEEK');
     const final = await definition('FINAL');
-    const templateOf = (templateKey: string) => prisma.contestConfigTemplate.findUniqueOrThrow({ where: { sportLeagueId_templateKey: { sportLeagueId: nfl.id, templateKey } } });
+    const templateOf = (templateKey: string) => prisma.contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: nfl.id, templateKey } });
 
     const onWeek = await listContestConfigTemplates({ client: user.client, query: { sportLeagueId: nfl.id, slotDefinitionIds: [week.id] } });
     const keys = onWeek.data?.templates.map((template) => template.templateKey) ?? [];

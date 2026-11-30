@@ -17,7 +17,7 @@
  * alone. A contest whose event has started is never touched.
  */
 
-import { ContestEntryStatus, ContestFormat, ContestStatus, LeagueMembershipStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import type { ContestConfigTemplateListResponse, ContestListResponse, SportEventListResponse } from '@poolmaster/shared/generated/hey-api';
 import {
@@ -259,7 +259,7 @@ class ParticipantLoader {
     const contestId = (await must(createContest({
       client,
       path: { id: leagueId },
-      body: { name: contestName, sportEventIds: [event.id], contestFormat: ContestFormat.ROSTER, selectionType: template.selectionType, templateId: template.id },
+      body: { name: contestName, sportEventIds: [event.id], selectionType: template.selectionType, templateId: template.id },
     }), `Create ${contestName}`)).contest.id;
     return this.open(client, leagueId, contestId, contestName);
   }

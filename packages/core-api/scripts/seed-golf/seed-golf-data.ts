@@ -3,7 +3,7 @@
  * move, which of a test seed's events a run loads, and what each stored round looks like. No I/O, so it is unit tested alone.
  */
 
-import { compareMatchPlaces, GameSideStatus, type MatchPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, GameSideStatus, type MatchPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { isTestEventName, TEST_EVENT_NAME_PREFIX, type SportDataEvent, type SportDataFieldEntry, type SportDataFile, type SportDataLeague } from './sport-data-file';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -256,7 +256,8 @@ export function dueResultMatches(
  * Workflow card (#1720): In Progress once it has started, then Completed, which settles its
  * contests, once every result is in. A bracket or week has every result once its last game's
  * has gone in; a tournament or race loads its results with the event, so it waits
- * for its end. Test events run with automatic lifecycle off, so nothing else moves them.
+ * for its end. Test events run with automatic lifecycle off, so their results move neither their
+ * slots nor them; each step is taken through the event's slots (`testSlotsToSet`).
  */
 export function testEventTransitions(
   event: { status: SportEventStatus; startDate: string; endDate: string | null },
@@ -267,4 +268,28 @@ export function testEventTransitions(
   const ended = playsMatches ? everyResultIn : everyResultIn && event.endDate !== null && Date.parse(event.endDate) <= now.getTime();
   const steps: Array<typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED> = event.status === SportEventStatus.SCHEDULED ? [SportEventStatus.IN_PROGRESS] : [];
   return ended ? [...steps, SportEventStatus.COMPLETED] : steps;
+}
+
+/**
+ * The labelled test slot a file event can be made on again: one no event holds and not yet
+ * started. A slot an earlier event played to the end, or cancelled, stays so (#2013), so a new
+ * event on it would never start; the loader makes it a slot of its own instead.
+ */
+export function reusableTestSlot<Slot extends { sportEventId: string | null; status: SeasonSlotStatus }>(slots: readonly Slot[]): Slot | undefined {
+  return slots.find((slot) => slot.sportEventId === null && slot.status === SeasonSlotStatus.SCHEDULED);
+}
+
+/**
+ * The slots a run or a test sets by hand to take a test event to `toStatus` (#2013), as a root
+ * admin does in the event's Slots tab: In Progress starts its first slot when none has started,
+ * Completed completes every slot that is not yet complete or cancelled. A slot its results have
+ * already moved is left to them.
+ */
+export function testSlotsToSet<Slot extends { status: SeasonSlotStatus; allowedStatusMoves: readonly SeasonSlotStatus[] }>(
+  slots: readonly Slot[],
+  toStatus: typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED,
+): Slot[] {
+  const movable = slots.filter((slot) => slot.allowedStatusMoves.includes(toStatus));
+  if (toStatus === SportEventStatus.COMPLETED) return movable;
+  return slots.some((slot) => slot.status !== SeasonSlotStatus.SCHEDULED) ? [] : movable.slice(0, 1);
 }

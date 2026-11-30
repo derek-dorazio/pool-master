@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, SeasonSlotStatus, SPORT_EVENT_STATUS_TRANSITIONS, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredSportEventTransition, SeasonSlotStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -107,6 +107,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'settle-finished-event-contests',
         'tell-leagues-event-cancelled',
         'rebuild-event-leaderboards',
+        'refresh-released-event-status',
       ],
       SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
@@ -125,6 +126,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       MATCH_STATUS_CHANGED: ['refresh-slot-status'],
       SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'close-season-championship-years'],
       SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests'],
+      SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
     });
   });
 
@@ -144,8 +146,8 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     const declared = new Set(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.flatMap((handler) => handler.queues));
     const declaredRescheduled = new Set(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED.flatMap((handler) => handler.queues));
 
-    for (const [from, targets] of Object.entries(SPORT_EVENT_STATUS_TRANSITIONS) as [SportEventStatus, readonly SportEventStatus[]][]) {
-      for (const to of targets) {
+    for (const from of Object.values(SportEventStatus)) {
+      for (const to of Object.values(SportEventStatus).filter((each) => isDeclaredSportEventTransition(from, each))) {
         // poolmaster-allow-query-in-loop: a unit test over the model's declared transitions, no database
         for (const type of typesOf((await events.collect(statusChanged(from, to))).jobs)) expect(declared).toContain(type);
       }
@@ -320,6 +322,28 @@ describe('Status bubbling handlers (#2013)', () => {
       dedupeKey: 'REFRESH_EVENT_STATUS:event-1',
       sportEventId: 'event-1',
     })]);
+  });
+
+  it('a released event queues one refresh of its status, so it takes up where its slots stand; no other status move does', async () => {
+    const released = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.find((handler) => handler.key === 'refresh-released-event-status');
+    const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', startDate: new Date('2026-11-28T00:00:00.000Z') }, from, to, settleAt: new Date('2026-11-28T00:00:00.000Z') } as const);
+
+    expect(released?.when?.(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED))).toBe(true);
+    expect(released?.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
+    expect(await released?.jobs(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
+      type: BackgroundJobType.REFRESH_EVENT_STATUS,
+      payload: { sportEventId: 'event-1' },
+    })]);
+  });
+
+  it('an event switched back to its automatic lifecycle queues one refresh of its slots and one of its status, so both catch up with its Matches', async () => {
+    const [catchUp] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON;
+    const switchedOn = { type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId: 'event-1' } as const;
+
+    expect(await catchUp.jobs(switchedOn, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
+      expect.objectContaining({ type: BackgroundJobType.REFRESH_SLOT_STATUS, payload: { sportEventId: 'event-1' }, dedupeKey: 'REFRESH_SLOT_STATUS:event-1' }),
+      expect.objectContaining({ type: BackgroundJobType.REFRESH_EVENT_STATUS, payload: { sportEventId: 'event-1' }, dedupeKey: 'REFRESH_EVENT_STATUS:event-1' }),
+    ]);
   });
 
   it('a slot that starts, or finishes before it was seen to start, queues its event\'s contest activation, held to one waiting per event; a slot moving on from in progress queues none', async () => {
@@ -676,6 +700,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_STATUS_CHANGED` | `settle-finished-event-contests` | `SETTLE_SPORT_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `tell-leagues-event-cancelled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `rebuild-event-leaderboards` | `REBUILD_LEADERBOARDS` |',
+      '| `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `reopen-rescheduled-event-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
@@ -696,12 +721,13 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_STATUS_CHANGED` | `activate-slot-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |',
+      '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_EVENT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_EVENT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

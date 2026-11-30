@@ -697,15 +697,11 @@ ruleTester.run('no-widened-enum-fields', noWidenedEnumFields, {
       code: 'interface R { role: string }',
       errors: [{ messageId: 'widenedEnum' }],
     },
-    // #186 made `status` and `contestFormat` an enum on every model that declares them,
-    // so the rule now covers both with no edit to it.
+    // #186 made `status` an enum on every model that declares it, so the rule covers it with no
+    // edit to it.
     {
       code: 'interface R { status: string }',
       errors: [{ messageId: 'widenedEnum' }],
-    },
-    {
-      code: 'interface R { contestFormat: string }',
-      errors: [{ messageId: 'widenedEnum', data: { name: 'contestFormat', enums: 'PrismaContestFormat' } }],
     },
     {
       code: 'interface R { inviteType: string }',

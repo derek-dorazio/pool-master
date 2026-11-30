@@ -124,14 +124,12 @@ function buildWorld(options: WorldOptions = {}) {
     coveredSlots: [buildCoveredSlot({ sportEventId: EVENT_ID })],
     name: 'Masters Pool',
     status: options.status ?? ContestStatus.OPEN,
-    contestFormat: 'ROSTER',
     selectionType: SelectionType.TIERED,
     ...TIMESTAMPS,
   } as Contest;
   const configuration = {
     id: 'config-1',
     contestId: CONTEST_ID,
-    selectionType: SelectionType.TIERED,
     configJson: { selectionType: SelectionType.TIERED, picksPerTier: PICKS_PER_TIER, countedScores: 3 },
     ...TIMESTAMPS,
   } as ContestConfiguration;
@@ -266,7 +264,6 @@ function buildWorld(options: WorldOptions = {}) {
             entryId,
             sportEventId: row.sportEventId,
             sportEventParticipantId: write.add.sportEventParticipantId,
-            contestFormat: 'ROSTER_SELECTION',
             lineupSlot: write.add.lineupSlot,
             pickSequence: picks.length + 1,
             isAutoPicked: false,
@@ -277,7 +274,7 @@ function buildWorld(options: WorldOptions = {}) {
               participantName: participant.name,
               status: row.status,
             },
-          } as unknown as ContestEntryPickWithParticipant);
+          });
         }
         return settleStatus(entryId, sportEventId, at, write !== null, (status) =>
           settle({ picks: lockedPicks(entryId, sportEventId), status, picksChanged: write !== null }));

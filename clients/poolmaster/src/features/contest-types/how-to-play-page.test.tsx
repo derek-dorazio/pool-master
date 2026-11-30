@@ -46,7 +46,6 @@ function template(templateKey: string, overrides: Record<string, unknown>) {
     sortOrder: 1,
     isDefault: true,
     active: true,
-    schemaVersion: 1,
     configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     ...overrides,
   };

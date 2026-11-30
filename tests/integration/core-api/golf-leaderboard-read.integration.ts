@@ -148,7 +148,6 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Golf Leaderboard Contest ${suffix}`,
         status: 'ACTIVE',
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
       },
     });
@@ -156,7 +155,6 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        selectionType: 'TIERED',
         configJson: {
           selectionType: 'TIERED',
           picksPerTier: 1,

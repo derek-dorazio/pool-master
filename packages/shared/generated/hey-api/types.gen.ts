@@ -9155,6 +9155,14 @@ export type SportLeagueSeasonSlotDto = {
     endsAt: string | null;
     status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
     /**
+     * When a root admin last set the status by hand (#2013); null while its Matches set it.
+     */
+    statusSetAt: string | null;
+    /**
+     * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+     */
+    allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+    /**
      * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
      */
     seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -9215,6 +9223,14 @@ export type SportLeagueSeasonCompetitionSlotDto = {
      */
     endsAt: string | null;
     status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    /**
+     * When a root admin last set the status by hand (#2013); null while its Matches set it.
+     */
+    statusSetAt: string | null;
+    /**
+     * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+     */
+    allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
     /**
      * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
      */
@@ -9319,6 +9335,14 @@ export type SportLeagueSeasonSlotResponse = {
         endsAt: string | null;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
         /**
+         * When a root admin last set the status by hand (#2013); null while its Matches set it.
+         */
+        statusSetAt: string | null;
+        /**
+         * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+         */
+        allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+        /**
          * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
          */
         seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -9350,6 +9374,16 @@ export type SportLeagueSeasonSlotResponse = {
             status: 'TENTATIVE' | 'CONFIRMED';
         } | null;
     };
+};
+
+/**
+ * A root admin sets a slot's status by hand (#2013).
+ */
+export type SetSeasonSlotStatusRequest = {
+    /**
+     * One of the slot's allowedStatusMoves: IN_PROGRESS to start it, COMPLETED to complete it, CANCELLED to cancel it.
+     */
+    toStatus: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 };
 
 /**
@@ -9405,6 +9439,14 @@ export type SportLeagueSeasonCompetitionDto = {
          */
         endsAt: string | null;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        /**
+         * When a root admin last set the status by hand (#2013); null while its Matches set it.
+         */
+        statusSetAt: string | null;
+        /**
+         * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+         */
+        allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
         /**
          * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
          */
@@ -9526,6 +9568,14 @@ export type SportLeagueSeasonPhaseDto = {
              */
             endsAt: string | null;
             status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+            /**
+             * When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /**
+             * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+             */
+            allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
             /**
              * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              */
@@ -9689,6 +9739,14 @@ export type SportLeagueSeasonDto = {
                  */
                 endsAt: string | null;
                 status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+                /**
+                 * When a root admin last set the status by hand (#2013); null while its Matches set it.
+                 */
+                statusSetAt: string | null;
+                /**
+                 * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+                 */
+                allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
                 /**
                  * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  */
@@ -9861,6 +9919,14 @@ export type SportLeagueSeasonListResponse = {
                      */
                     endsAt: string | null;
                     status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+                    /**
+                     * When a root admin last set the status by hand (#2013); null while its Matches set it.
+                     */
+                    statusSetAt: string | null;
+                    /**
+                     * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+                     */
+                    allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
                     /**
                      * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      */
@@ -10568,6 +10634,14 @@ export type SportEventDto = {
         endsAt: string | null;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
         /**
+         * When a root admin last set the status by hand (#2013); null while its Matches set it.
+         */
+        statusSetAt: string | null;
+        /**
+         * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+         */
+        allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+        /**
          * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
          */
         seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -10746,10 +10820,6 @@ export type SportEventDto = {
          */
         contestCount: number;
     } | null;
-    /**
-     * Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.)
-     */
-    allowedTransitions: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
     /**
      * The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)
      */
@@ -11134,6 +11204,14 @@ export type SportEventListResponse = {
             endsAt: string | null;
             status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
             /**
+             * When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /**
+             * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+             */
+            allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+            /**
              * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              */
             seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -11312,10 +11390,6 @@ export type SportEventListResponse = {
              */
             contestCount: number;
         } | null;
-        /**
-         * Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.)
-         */
-        allowedTransitions: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
         /**
          * The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)
          */
@@ -11675,6 +11749,14 @@ export type SportEventResponse = {
             endsAt: string | null;
             status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
             /**
+             * When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /**
+             * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+             */
+            allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+            /**
              * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              */
             seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -11854,10 +11936,6 @@ export type SportEventResponse = {
             contestCount: number;
         } | null;
         /**
-         * Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.)
-         */
-        allowedTransitions: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
-        /**
          * The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)
          */
         syncKinds: Array<'FIELD' | 'SCORES'>;
@@ -11916,16 +11994,6 @@ export type UpdateSportEventRequest = {
      * false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true.
      */
     tellMembers?: boolean;
-};
-
-/**
- * Moves an event to its next lifecycle status, activating or settling its contests as that status requires.
- */
-export type TransitionSportEventRequest = {
-    /**
-     * One of the event's allowedTransitions. SCHEDULED from DRAFT is the release, which has its own action (releaseEvent).
-     */
-    toStatus: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 };
 
 /**
@@ -14117,10 +14185,6 @@ export type ContestManagementDetailDto = {
      * Seeded template chosen when the contest was created, if any.
      */
     templateId?: string | null;
-    /**
-     * Schema/template version captured when the contest was created, if any.
-     */
-    templateVersion?: number | null;
 };
 
 /**
@@ -14231,7 +14295,7 @@ export type ContestConfigTemplateDto = {
         matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
     }>;
     /**
-     * Contest type that may use the template.
+     * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
      */
     contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
     /**
@@ -14262,10 +14326,6 @@ export type ContestConfigTemplateDto = {
      * Whether the template is currently selectable.
      */
     active: boolean;
-    /**
-     * Version of the configuration schema metadata expected by the template.
-     */
-    schemaVersion: number;
     /**
      * Seeded configuration payload copied into a contest instance when the template is chosen.
      */
@@ -15030,10 +15090,6 @@ export type ContestManagementResponse = {
          * Seeded template chosen when the contest was created, if any.
          */
         templateId?: string | null;
-        /**
-         * Schema/template version captured when the contest was created, if any.
-         */
-        templateVersion?: number | null;
     };
 };
 
@@ -15118,7 +15174,7 @@ export type ContestConfigTemplateListResponse = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * Contest type that may use the template.
+         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
@@ -15149,10 +15205,6 @@ export type ContestConfigTemplateListResponse = {
          * Whether the template is currently selectable.
          */
         active: boolean;
-        /**
-         * Version of the configuration schema metadata expected by the template.
-         */
-        schemaVersion: number;
         /**
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
@@ -16203,7 +16255,7 @@ export type ContestConfigTemplateResponse = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * Contest type that may use the template.
+         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
@@ -16234,10 +16286,6 @@ export type ContestConfigTemplateResponse = {
          * Whether the template is currently selectable.
          */
         active: boolean;
-        /**
-         * Version of the configuration schema metadata expected by the template.
-         */
-        schemaVersion: number;
         /**
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
@@ -16740,11 +16788,7 @@ export type CreateContestRequest = {
      */
     sportEventIds: Array<string>;
     /**
-     * ROSTER: entries pick a lineup from the field. PREDICTION: entries pick the winners of games (#716). SQUARES: entries claim boxes of a grid on one game (#711). It must be the format the selection type plays (PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER) and one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
-     */
-    contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-    /**
-     * How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's.
+     * How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
      */
     selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
@@ -17417,6 +17461,9 @@ export type ContestDto = {
     id: string;
     name: string;
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+    /**
+     * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+     */
     contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
     selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     leagueId: string;
@@ -18371,6 +18418,9 @@ export type ContestResponse = {
         id: string;
         name: string;
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+        /**
+         * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+         */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
@@ -18536,6 +18586,9 @@ export type ContestListResponse = {
         id: string;
         name: string;
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+        /**
+         * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+         */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
@@ -28190,7 +28243,7 @@ export type EventPageOfferDto = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * Contest type that may use the template.
+         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
@@ -28221,10 +28274,6 @@ export type EventPageOfferDto = {
          * Whether the template is currently selectable.
          */
         active: boolean;
-        /**
-         * Version of the configuration schema metadata expected by the template.
-         */
-        schemaVersion: number;
         /**
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
@@ -28896,7 +28945,7 @@ export type EventPageDto = {
                 matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
             }>;
             /**
-             * Contest type that may use the template.
+             * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
              */
             contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
             /**
@@ -28927,10 +28976,6 @@ export type EventPageDto = {
              * Whether the template is currently selectable.
              */
             active: boolean;
-            /**
-             * Version of the configuration schema metadata expected by the template.
-             */
-            schemaVersion: number;
             /**
              * Seeded configuration payload copied into a contest instance when the template is chosen.
              */
@@ -29607,7 +29652,7 @@ export type EventPageResponse = {
                     matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
                 }>;
                 /**
-                 * Contest type that may use the template.
+                 * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                  */
                 contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
                 /**
@@ -29638,10 +29683,6 @@ export type EventPageResponse = {
                  * Whether the template is currently selectable.
                  */
                 active: boolean;
-                /**
-                 * Version of the configuration schema metadata expected by the template.
-                 */
-                schemaVersion: number;
                 /**
                  * Seeded configuration payload copied into a contest instance when the template is chosen.
                  */
@@ -30333,7 +30374,7 @@ export type EventPageListResponse = {
                     matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
                 }>;
                 /**
-                 * Contest type that may use the template.
+                 * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
                  */
                 contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
                 /**
@@ -30364,10 +30405,6 @@ export type EventPageListResponse = {
                  * Whether the template is currently selectable.
                  */
                 active: boolean;
-                /**
-                 * Version of the configuration schema metadata expected by the template.
-                 */
-                schemaVersion: number;
                 /**
                  * Seeded configuration payload copied into a contest instance when the template is chosen.
                  */
@@ -34333,6 +34370,10 @@ export type ProviderSyncFindingDto = {
         id: string;
         name: string;
         sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The URL segment of its sport: what a link to one of its events names the sport by.
+         */
+        sportUrlSegment: string;
     };
     /**
      * The event it is about; null when its kind names none.
@@ -34391,9 +34432,9 @@ export type ProviderSyncFindingDto = {
         displayName: string;
     } | null;
     /**
-     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
 };
 
 /**
@@ -34490,6 +34531,10 @@ export type ProviderSyncFindingListResponse = {
             id: string;
             name: string;
             sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
         };
         /**
          * The event it is about; null when its kind names none.
@@ -34548,9 +34593,9 @@ export type ProviderSyncFindingListResponse = {
             displayName: string;
         } | null;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -34582,6 +34627,10 @@ export type ProviderSyncFindingResponse = {
             id: string;
             name: string;
             sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
         };
         /**
          * The event it is about; null when its kind names none.
@@ -34640,9 +34689,9 @@ export type ProviderSyncFindingResponse = {
             displayName: string;
         } | null;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     };
 };
 
@@ -38071,7 +38120,7 @@ export type CreateContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format: CONTEST_FORMAT_NOT_ALLOWED. The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The selection type: CONTEST_SELECTION_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_SELECTION_TYPE_MISMATCH (rules of another selection type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another format or selection type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
+     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the selection type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The selection type: CONTEST_SELECTION_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_SELECTION_TYPE_MISMATCH (rules of another selection type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another selection type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
 };
@@ -39900,45 +39949,6 @@ export type ReleaseEventResponses = {
 
 export type ReleaseEventResponse = ReleaseEventResponses[keyof ReleaseEventResponses];
 
-export type TransitionEventData = {
-    body: TransitionSportEventRequest;
-    path: {
-        eventId: string;
-    };
-    query?: never;
-    url: '/api/v1/events/{eventId}/transition';
-};
-
-export type TransitionEventErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-};
-
-export type TransitionEventError = TransitionEventErrors[keyof TransitionEventErrors];
-
-export type TransitionEventResponses = {
-    /**
-     * One sport event.
-     */
-    200: SportEventResponse;
-};
-
-export type TransitionEventResponse = TransitionEventResponses[keyof TransitionEventResponses];
-
 export type ListEventRoundsData = {
     body?: never;
     path: {
@@ -41049,6 +41059,50 @@ export type ChooseEventSlotTiebreakerGameResponses = {
 };
 
 export type ChooseEventSlotTiebreakerGameResponse = ChooseEventSlotTiebreakerGameResponses[keyof ChooseEventSlotTiebreakerGameResponses];
+
+export type SetEventSlotStatusData = {
+    body: SetSeasonSlotStatusRequest;
+    path: {
+        eventId: string;
+        seasonSlotId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/slots/{seasonSlotId}/status';
+};
+
+export type SetEventSlotStatusErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+};
+
+export type SetEventSlotStatusError = SetEventSlotStatusErrors[keyof SetEventSlotStatusErrors];
+
+export type SetEventSlotStatusResponses = {
+    /**
+     * One sport event.
+     */
+    200: SportEventResponse;
+};
+
+export type SetEventSlotStatusResponse = SetEventSlotStatusResponses[keyof SetEventSlotStatusResponses];
 
 export type UpdateEventBracketMatchData = {
     body: UpdateSportEventRoundMatchRequest;

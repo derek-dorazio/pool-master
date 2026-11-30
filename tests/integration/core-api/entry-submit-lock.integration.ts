@@ -45,7 +45,6 @@ async function seedFullEntry(status: ContestEntryStatus) {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Lock ${seeded.suffix}`,
       status: ContestStatus.OPEN,
-      contestFormat: 'ROSTER',
       selectionType: SelectionType.TIERED,
     },
   });
@@ -53,7 +52,6 @@ async function seedFullEntry(status: ContestEntryStatus) {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: SelectionType.TIERED,
       configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
     },
   });

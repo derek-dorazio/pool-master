@@ -1,5 +1,5 @@
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestFormat, ContestStatus, CupWeight, SelectionType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, CupWeight, SelectionType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -103,7 +103,6 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     championshipYear: 2026,
     cupWeight: CupWeight.NORMAL,
     status: ContestStatus.OPEN,
-    contestFormat: ContestFormat.ROSTER,
     selectionType: SelectionType.TIERED,
     ...TIMESTAMPS,
     ...overrides,
@@ -115,7 +114,6 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     id: 'config-1',
     templateId: 'template-1',
     contestId: CONTEST_ID,
-    selectionType: SelectionType.TIERED,
     // Every tier takes the contest's picksPerTier (#479): two tiers × 2 is a roster of 4.
     configJson: { selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 3 },
     ...TIMESTAMPS,
@@ -183,7 +181,6 @@ function pick(
     entryId: ENTRY_ID,
     sportEventId: EVENT_ID,
     sportEventParticipantId,
-    contestFormat: 'ROSTER_SELECTION',
     isAutoPicked: false,
     pickedAt: new Date('2026-02-01T00:00:00.000Z'),
     ...TIMESTAMPS,
@@ -193,7 +190,7 @@ function pick(
       participantName: `Golfer ${participantId}`,
       status: SportEventParticipantStatus.ACTIVE,
     },
-  } as ContestEntryPickWithParticipant;
+  };
 }
 
 function squadMembership(squadId: string, userId: string): SquadMembership {
@@ -502,7 +499,7 @@ describe('#324 SelectionService.getSelectionState', () => {
   it('builds a budget-pick room from the configuration\'s roster size', async () => {
     const { service } = setup({
       contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { selectionType: SelectionType.BUDGET_PICK, configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
+      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
       salaryCap: 500,
     });
 
@@ -645,7 +642,7 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
   it('unselects a golfer a budget-pick entry already holds, deleting the pick and inserting nothing', async () => {
     const { service, addPick, removePick } = setup({
       contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { selectionType: SelectionType.BUDGET_PICK, configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
+      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
       salaryCap: 500,
       picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 })],
     });
@@ -679,7 +676,7 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
   it('answers 400 ENTRY_COMPLETE when a full budget-pick entry submits again', async () => {
     const { service, addPick } = setup({
       contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { selectionType: SelectionType.BUDGET_PICK, configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
+      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
       salaryCap: 500,
       picks: [pick('pick-b', 'p-b', 'sep-b'), pick('pick-c', 'p-c', 'sep-c')],
     });
@@ -840,7 +837,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
   it('places a budget pick in the next free place when the entry still has room', async () => {
     const { service, addPick } = setup({
       contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { selectionType: SelectionType.BUDGET_PICK, configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
+      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
       salaryCap: 500,
       picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 })],
     });
@@ -929,7 +926,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
   it('numbers a budget-pick history by each entry\'s own pick order, not by tier', async () => {
     const { service } = setup({
       contest: { selectionType: SelectionType.BUDGET_PICK, status: ContestStatus.ACTIVE },
-      configuration: { selectionType: SelectionType.BUDGET_PICK, configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
+      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
       salaryCap: 500,
       picks: [pick('pick-d', 'p-d', 'sep-d'), pick('pick-a', 'p-a', 'sep-a')],
     });
@@ -1160,7 +1157,6 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
   const BUDGET = {
     contest: { selectionType: SelectionType.BUDGET_PICK },
     configuration: {
-      selectionType: SelectionType.BUDGET_PICK,
       configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
     },
     salaryCap: 150,
@@ -1288,7 +1284,7 @@ describe.each([
   const room = () =>
     setup({
       contest: { selectionType },
-      configuration: { selectionType, ...typeConfiguration },
+      configuration: typeConfiguration,
       salaryCap,
       picks: takenByOtherEntry,
     });

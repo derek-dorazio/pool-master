@@ -108,36 +108,40 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
 ];
 
 /**
- * What an event's move to COMPLETED sends (#1448): the event and its answer, the job that settles
- * its contests, and the job that rebuilds its leaderboards (#1463), both in the one insert written
- * with the status (#1466). No contest or board is read or written, so the count is the same
+ * What a root admin's completing an event's one slot sends (#1448, #2013): the slot and its
+ * follow-ups, then the event following it, its answer, the job that settles its contests, and the
+ * job that rebuilds its leaderboards (#1463), both in the one insert written with the status (#1466). No contest or board is read or written, so the count is the same
  * however many contests the event holds.
  */
 const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
-  ['INSERT background_jobs', 1],
+  // The slot's follow-ups, written with it, then the event's, written with its status.
+  ['INSERT background_jobs', 2],
   // Whether a tiered or budget template lists each tier slot, which picks the tier-set slot (#2044).
   ['SELECT contest_config_template_slots', 1],
   // Its contests, through the Season slots they cover (#2014): the event's slots, then theirs.
   ['SELECT contest_season_slots', 1],
   ['SELECT sport_event_participants', 3],
   ['SELECT sport_event_provider_mappings', 2],
-  ['SELECT sport_event_rounds', 2], // each read of the event counts its Round rows (#2008)
+  // The event's slots read once with their Matches' statuses, which the slot route checks the slot against (#2013).
+  ['SELECT sport_event_round_matches', 1],
+  ['SELECT sport_event_rounds', 3], // each read of the event counts its Round rows (#2008)
   ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
   ['SELECT sport_event_slot_tiers', 2],
   // The slot definitions the event plays, read with it (#2010), its tier slots (#2044), and the
   // slots its contests are found through (#2014).
-  ['SELECT sport_event_slots', 4],
+  ['SELECT sport_event_slots', 5],
   ['SELECT sport_events', 2],
   // The event's round is played in its slot (#2006), so its event reads take the slot's definition
   // and its place in play; so does its tier slots' read, for their play order (#2044).
   ['SELECT sport_league_competition_slots', 4],
   ['SELECT sport_league_competitions', 2],
   ['SELECT sport_league_phases', 2],
-  ['SELECT sport_league_season_competition_slots', 5], // the answer's event slots (#2004), the event reads' (#2006), and its contests' (#2014)
+  ['SELECT sport_league_season_competition_slots', 6], // the answer's event slots (#2004), the event reads' (#2006), and its contests' (#2014)
   ['SELECT sport_league_seasons', 2],
   ['SELECT sport_leagues', 2],
   ['SELECT sports', 2], // a sport is read through its event's Season and league since #2042 (#2089)
   ['UPDATE sport_events', 1],
+  ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
 ];
 
 /**
@@ -352,7 +356,6 @@ describe('Opening a contest (#1355)', () => {
       payload: {
         name: 'Read Once Picks',
         sportEventIds: [first.id],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: await templateForEvent(getPrisma(), first.id, SelectionType.TIERED),
         configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
@@ -474,7 +477,6 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
         squaresGame: await squaresGameCreate(prisma, game.id),
         name: `Read Once Squares ${suffix} ${number}`,
         status: 'ACTIVE',
-        contestFormat: 'SQUARES',
         selectionType: 'SQUARES',
       },
     });
@@ -604,25 +606,33 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
   });
 });
 
+/**
+ * A root admin setting the event's one slot to a status (#2013): the way an event is finished or
+ * cancelled by hand, its event following in the same request.
+ */
+async function slotStatusRequest(headers: Record<string, string>, eventId: string, toStatus: 'COMPLETED' | 'CANCELLED'): Promise<InjectOptions> {
+  const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+  return { method: 'POST', url: `/api/v1/events/${eventId}/slots/${sportLeagueSeasonCompetitionSlotId}/status`, headers, payload: { toStatus } };
+}
+
 describe('Finishing an event (#1355, #1448)', () => {
   it('answers an event\'s status change with a fixed set of statements that settles nothing, then settles its contest in the job, reading its final places once for its championship finishes and once for its results email, and asks once whether its championship year can close', async () => {
     const { admin, eventId, contestId, commissionerId } = await squaresContestUnderWay({ gameFinished: true });
 
-    const { response, statements } = await measureRequest({
-      method: 'POST',
-      url: `/api/v1/events/${eventId}/transition`,
-      headers: admin.headers,
-      payload: { toStatus: 'COMPLETED' },
-    });
+    const { response, statements } = await measureRequest(await slotStatusRequest(admin.headers, eventId, 'COMPLETED'));
 
     expect(response.statusCode).toBe(200);
-    // The request only moves the event and writes the job that settles it.
+    // The request only moves the slot and the event, and writes the jobs that follow them.
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.ACTIVE);
     expect(requestCounts(statements)).toEqual(PINNED_TRANSITION_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
-      // Ordered as the job types are declared.
+      // Ordered as the job types are declared: the event's, then the slot's, which finished before
+      // it was seen to start, so its contests are taken live first (#2013).
       { type: 'SETTLE_SPORT_EVENT_CONTESTS', payload: { sportEventId: eventId, completedAt: expect.any(String) } },
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
+      { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
+      { type: 'REFRESH_EVENT_STATUS', payload: { sportEventId: eventId } },
+      { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', payload: { sportEventId: eventId, seasonSlotId: expect.any(String) } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -638,7 +648,12 @@ describe('Finishing an event (#1355, #1448)', () => {
       { type: 'SETTLE_SPORT_EVENT_CONTESTS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
+      // The slot's activation finds its contests live. Its event already stands where its slots put
+      // it, and this app runs no status refresh, so that job waits.
+      { type: 'ACTIVATE_EVENT_CONTESTS', status: 'SUCCEEDED' },
+      { type: 'REFRESH_EVENT_STATUS', status: 'QUEUED' },
       { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', status: 'SUCCEEDED' },
+      { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });
@@ -648,8 +663,8 @@ describe('Finishing an event (#1355, #1448)', () => {
     const three = await squaresContestUnderWay({ gameFinished: true, contests: 3 });
 
     const [withOne, withThree] = [
-      await measureRequest({ method: 'POST', url: `/api/v1/events/${one.eventId}/transition`, headers: one.admin.headers, payload: { toStatus: 'COMPLETED' } }),
-      await measureRequest({ method: 'POST', url: `/api/v1/events/${three.eventId}/transition`, headers: three.admin.headers, payload: { toStatus: 'COMPLETED' } }),
+      await measureRequest(await slotStatusRequest(one.admin.headers, one.eventId, 'COMPLETED')),
+      await measureRequest(await slotStatusRequest(three.admin.headers, three.eventId, 'COMPLETED')),
     ];
 
     expect([withOne.response.statusCode, withThree.response.statusCode]).toEqual([200, 200]);
@@ -670,7 +685,7 @@ describe('Finishing an event (#1355, #1448)', () => {
     });
 
     try {
-      await measureRequest({ method: 'POST', url: `/api/v1/events/${eventId}/transition`, headers: admin.headers, payload: { toStatus: 'COMPLETED' } });
+      await measureRequest(await slotStatusRequest(admin.headers, eventId, 'COMPLETED'));
       await drainBackgroundJobs();
 
       const [afterFailure] = await getPrisma().backgroundJob.findMany({ where: { type: 'SETTLE_SPORT_EVENT_CONTESTS' }, select: { status: true, attempts: true, lastError: true } });
@@ -734,7 +749,6 @@ async function openContestsOnScheduledEvent(options: { contests: 1 | 3 }) {
         ...(await contestOnEvents(prisma, [event.id, nextWeek.id])),
         name: `Read Once Changed ${suffix} ${number}`,
         status: 'OPEN',
-        contestFormat: 'PREDICTION',
         selectionType: SelectionType.PICK_EM,
         openedAt: new Date(),
       },
@@ -750,13 +764,8 @@ async function openContestsOnScheduledEvent(options: { contests: 1 | 3 }) {
  * move, which tells its leagues, is pinned in the event service's unit tests. Postponement is a
  * Game's, from the feed (#2013), so the change an admin makes that tells leagues is a cancellation.
  */
-type EventChangeRequest = (seeded: Awaited<ReturnType<typeof openContestsOnScheduledEvent>>) => InjectOptions;
-const cancel: EventChangeRequest = ({ admin, eventId }) => ({
-  method: 'POST',
-  url: `/api/v1/events/${eventId}/transition`,
-  headers: admin.headers,
-  payload: { toStatus: 'CANCELLED' },
-});
+type EventChangeRequest = (seeded: Awaited<ReturnType<typeof openContestsOnScheduledEvent>>) => Promise<InjectOptions>;
+const cancel: EventChangeRequest = ({ admin, eventId }) => slotStatusRequest(admin.headers, eventId, 'CANCELLED');
 /**
  * What an admin's cancellation sends (#1458): the event and its answer, then one read of the
  * contests told and one insert of their email jobs, the settle job and the event's leaderboard
@@ -764,7 +773,8 @@ const cancel: EventChangeRequest = ({ admin, eventId }) => ({
  * the same however many contests, in however many leagues, the event holds.
  */
 const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
-  ['INSERT background_jobs', 1],
+  // The slot's follow-ups, written with it, then the event's, written with its status.
+  ['INSERT background_jobs', 2],
   // Whether a tiered or budget template lists the event's slot, which picks its tier-set slot (#2044).
   ['SELECT contest_config_template_slots', 1],
   ['SELECT contest_draws', 1],
@@ -778,30 +788,33 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // Each read of an event takes its provider ids, Round rows, slots and Season: the event twice, and
   // the contests' other events once, to tell which contests the cancellation leaves a week to play.
   ['SELECT sport_event_provider_mappings', 3],
+  // The event's slots read once with their Matches' statuses, which the slot route checks the slot against (#2013).
+  ['SELECT sport_event_round_matches', 1],
   ['SELECT sport_event_rounds', 3],
   ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
   ['SELECT sport_event_slot_tiers', 2],
   // The slot definitions the events play, read with them (#2010), the event's tier slots (#2044), and
   // the slots its contests are found through and cover (#2014).
-  ['SELECT sport_event_slots', 6],
+  ['SELECT sport_event_slots', 7],
   ['SELECT sport_events', 3],
   // Each event's slot takes its definition and its place in play, as its tier slots do (#2006, #2044),
   // and the contests' covered slots take theirs, read together for every contest (#2014 part B).
   ['SELECT sport_league_competition_slots', 6],
   ['SELECT sport_league_competitions', 4],
   ['SELECT sport_league_phases', 3],
-  ['SELECT sport_league_season_competition_slots', 7], // the answer's, the event reads' and the contests' Season slots
+  ['SELECT sport_league_season_competition_slots', 8], // the answer's, the event reads' and the contests' Season slots
   ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],
   ['UPDATE sport_events', 1],
+  ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
 ];
 
 describe('Cancelling an event whose email jobs cannot be written (#1464)', () => {
   it('leaves the event SCHEDULED, and answers with an error, when its cancellation\'s email jobs fail to write, so nobody is left untold', async () => {
     const seeded = await openContestsOnScheduledEvent({ contests: 1 });
 
-    const response = await withBackgroundJobsFailing('CONTEST_EVENT_CHANGED_EMAILS', () => getApp().inject(cancel(seeded)));
+    const response = await withBackgroundJobsFailing('CONTEST_EVENT_CHANGED_EMAILS', async () => getApp().inject(await cancel(seeded)));
 
     expect(response.statusCode).toBe(500);
     await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: seeded.eventId }, select: { status: true } }))
@@ -813,7 +826,7 @@ describe('Cancelling an event (#1458)', () => {
   it('answers an admin\'s cancellation with a fixed set of statements that builds no email, writing one email job per contest for the job runner', async () => {
     const seeded = await openContestsOnScheduledEvent({ contests: 3 });
 
-    const { response, statements } = await measureRequest(cancel(seeded));
+    const { response, statements } = await measureRequest(await cancel(seeded));
 
     expect(response.statusCode).toBe(200);
     expect(requestCounts(statements)).toEqual(PINNED_CANCEL_COUNTS);
@@ -835,8 +848,8 @@ describe('Cancelling an event (#1458)', () => {
     const one = await openContestsOnScheduledEvent({ contests: 1 });
     const three = await openContestsOnScheduledEvent({ contests: 3 });
 
-    const withOne = await measureRequest(cancel(one));
-    const withThree = await measureRequest(cancel(three));
+    const withOne = await measureRequest(await cancel(one));
+    const withThree = await measureRequest(await cancel(three));
 
     expect([withOne.response.statusCode, withThree.response.statusCode]).toEqual([200, 200]);
     expect(requestCounts(withThree.statements)).toEqual(requestCounts(withOne.statements));

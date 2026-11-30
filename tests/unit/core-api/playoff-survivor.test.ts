@@ -17,7 +17,6 @@ import { homeAwayOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   MatchSide,
   MatchStatus,
@@ -78,12 +77,10 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
   const contest = world.addContest(league.id, {
     name: 'Playoff survivor',
     status: ContestStatus.OPEN,
-    contestFormat: ContestFormat.PREDICTION,
     selectionType: SelectionType.SURVIVOR,
     sportEventIds: [playoffs.id],
   });
   world.addConfiguration(contest.id, {
-    selectionType: SelectionType.SURVIVOR,
     configJson: { selectionType: SelectionType.SURVIVOR },
   });
 

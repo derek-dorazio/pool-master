@@ -27,7 +27,7 @@ const finding: ProviderSyncFinding = {
   kind: ProviderSyncFindingKind.SEASON_MISSING,
   severity: ProviderSyncFindingSeverity.ERROR,
   status: ProviderSyncFindingStatus.RESOLVED,
-  sportLeague: { id: 'league-1', name: 'League', sport: Sport.GOLF },
+  sportLeague: { id: 'league-1', name: 'League', sport: Sport.GOLF, sportUrlSegment: 'golf' },
   sportEvent: null,
   provider: null,
   providerValue: null,

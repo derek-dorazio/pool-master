@@ -50,21 +50,21 @@ describe('the salary cap from slot migration', () => {
     const stored = await prisma.$transaction(async (tx) => {
       const league = await tx.league.create({ data: { cupName: 'Test Cup', leagueCode: `CAP${suffix.toUpperCase()}`, name: `Salary Cap ${suffix}`, iconKey: 'TROPHY' } });
       const coverage = await contestOnEvents(tx, []);
-      const budget = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Budget ${suffix}`, status: 'OPEN', contestFormat: 'ROSTER', selectionType: 'BUDGET_PICK' } });
-      const tiered = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Tiered ${suffix}`, status: 'OPEN', contestFormat: 'ROSTER', selectionType: 'TIERED' } });
+      const budget = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Budget ${suffix}`, status: 'OPEN', selectionType: 'BUDGET_PICK' } });
+      const tiered = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Tiered ${suffix}`, status: 'OPEN', selectionType: 'TIERED' } });
       // As the old rules held them: a budget contest's with the cap it copied on save.
       await tx.contestConfiguration.createMany({
         data: [
-          { contestId: budget.id, templateId: templateOf('BUDGET_PICK'), selectionType: 'BUDGET_PICK', configJson: { selectionType: 'BUDGET_PICK', rosterSize: 6, salaryCap: 50_000, countedScores: 4 }, maxEntriesPerSquad: 1 },
-          { contestId: tiered.id, templateId: templateOf('TIERED'), selectionType: 'TIERED', configJson: tieredRules, maxEntriesPerSquad: 1 },
+          { contestId: budget.id, templateId: templateOf('BUDGET_PICK'), configJson: { selectionType: 'BUDGET_PICK', rosterSize: 6, salaryCap: 50_000, countedScores: 4 }, maxEntriesPerSquad: 1 },
+          { contestId: tiered.id, templateId: templateOf('TIERED'), configJson: tieredRules, maxEntriesPerSquad: 1 },
         ],
       });
       for (const statement of migrationStatements()) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }
-      const rows = await tx.contestConfiguration.findMany({ where: { contestId: { in: [budget.id, tiered.id] } }, select: { selectionType: true, configJson: true } });
-      throw new Rollback(JSON.stringify(Object.fromEntries(rows.map((row) => [row.selectionType, row.configJson]))));
+      const rows = await tx.contestConfiguration.findMany({ where: { contestId: { in: [budget.id, tiered.id] } }, select: { contest: { select: { selectionType: true } }, configJson: true } });
+      throw new Rollback(JSON.stringify(Object.fromEntries(rows.map((row) => [row.contest.selectionType, row.configJson]))));
     }, { timeout: 30_000 }).catch((error: unknown) => {
       if (error instanceof Rollback) return JSON.parse(error.message) as Record<string, unknown>;
       throw error;

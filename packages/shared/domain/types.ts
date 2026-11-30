@@ -13,7 +13,6 @@ import type {
   AuthProvider,
   ContestEntryStatus,
   ContestStatus,
-  ContestFormat,
   CupPointsScale,
   CupStatus,
   CupTrophy,
@@ -296,7 +295,6 @@ export interface Contest extends DomainEntity {
   sportEventIds: string[];
   name: string;
   status: ContestStatus;
-  contestFormat: ContestFormat;
   selectionType: SelectionType;
   sport?: Sport;
   /** The URL segment of that sport, read with it (#2042). */

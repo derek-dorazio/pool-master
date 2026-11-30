@@ -343,7 +343,6 @@ describe('EntryReminders.queueDue', () => {
     const week = world.addSportEvent({ name: 'Week 7', startDate: CLOSES_AT });
     const contest = world.addContest(league.id, { selectionType: SelectionType.PICK_EM, sportEventIds: [week.id] });
     world.addConfiguration(contest.id, {
-      selectionType: SelectionType.PICK_EM,
       configJson: { selectionType: SelectionType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
     });
     matches = [1, 2, 3].map((matchNumber) => legacyMatch({
@@ -443,7 +442,6 @@ describe('EntryReminders.queueDue', () => {
       squaresGame: squaresGameOf('big-game'),
     });
     world.addConfiguration(contest.id, {
-      selectionType: SelectionType.SQUARES,
       configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 100 },
     });
     matches = [legacyMatch({ id: 'big-game', sportEventId: week.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: CLOSES_AT })];
@@ -474,7 +472,6 @@ describe('EntryReminders.queueDue', () => {
       squaresGame: squaresGameOf('big-game'),
     });
     world.addConfiguration(contest.id, {
-      selectionType: SelectionType.SQUARES,
       configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 },
     });
     matches = [legacyMatch({ id: 'big-game', sportEventId: week.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: CLOSES_AT })];
@@ -516,7 +513,6 @@ describe('EntryReminders.queueDue', () => {
       member(league.id, `Member${String(index)}`);
       const contest = world.addContest(league.id, { selectionType: SelectionType.BRACKET, sportEventIds: [tournament.id] });
       world.addConfiguration(contest.id, {
-        selectionType: SelectionType.BRACKET,
         configJson: { selectionType: SelectionType.BRACKET },
       });
       return contest;

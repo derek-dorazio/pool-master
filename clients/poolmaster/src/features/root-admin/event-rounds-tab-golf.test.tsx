@@ -69,7 +69,6 @@ function tournament(overrides: Parameters<typeof sportEventFixture>[0] = {}) {
     adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 1 },
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    allowedTransitions: [],
     ...overrides,
   });
 }

@@ -3,7 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import {
-  transitionEvent,
   updateEvent,
   type SportEventDto,
   type SportEventOverviewDto,
@@ -28,7 +27,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { describeBudgetPricing } from './budget-pricing-format';
 import { EventTiersDialog } from './event-tiers-dialog';
-import { formatSportEventStatus, type SportEventDtoStatus } from './sport-admin-utils';
+import { formatSportEventStatus } from './sport-admin-utils';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import { useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
 import { settingsRequestBody, settingsSchema, valuesOf, type SettingsValues } from './event-settings-form';
@@ -55,7 +54,6 @@ export function EventSettingsDialog({
   const preferences = useDisplayPreferences();
   const platformTierProfilesQuery = usePlatformTierProfilesQuery();
   const platformPricingProfilesQuery = usePlatformPricingProfilesQuery();
-  const [transitionTarget, setTransitionTarget] = useState<SportEventDtoStatus | null>(null);
   const [autoToggleOpen, setAutoToggleOpen] = useState(false);
   const [tiersOpen, setTiersOpen] = useState(false);
   // The tiers it edits are the tier-set slot's (#2044), released with the event; a later slot's are edited on the Field tab.
@@ -83,17 +81,6 @@ export function EventSettingsDialog({
       dialog.saved();
     },
     onError: (error) => logger.warn({ action: 'event.update.failed', err: error }, 'Event update was rejected'),
-  });
-
-  const transitionMutation = useInvalidatingMutation({
-    mutationFn: async (toStatus: SportEventDtoStatus) => {
-      const response = await transitionEvent({ path: { eventId: event.id }, body: { toStatus } });
-      if (!response.data?.event) throwApiError(response.error, 'The event transition response is missing data.');
-      return response.data.event;
-    },
-    invalidates: eventKeys,
-    onSuccess: () => setTransitionTarget(null),
-    onError: (error) => logger.warn({ action: 'event.transition.failed', err: error }, 'Event transition was rejected'),
   });
 
   const autoMutation = useInvalidatingMutation({
@@ -183,27 +170,12 @@ export function EventSettingsDialog({
         </Button>
       ),
     }]),
-    ...event.allowedTransitions.map((toStatus) => ({
-      id: `transition-${toStatus}`,
-      name: `Move to ${formatSportEventStatus(toStatus)}`,
-      description: 'This can activate or settle contests downstream and is hard to reverse.',
-      control: (
-        <Button
-          data-testid={`root-admin-sport-event-transition-${toStatus}`}
-          onClick={() => setTransitionTarget(toStatus)}
-          size="sm"
-          variant="secondary"
-        >
-          Move
-        </Button>
-      ),
-    })),
     {
       id: 'auto-lifecycle',
       name: event.autoLifecycleEnabled ? 'Automatic lifecycle on' : 'Automatic lifecycle off',
       description: event.autoLifecycleEnabled
-        ? 'The scheduler moves this event along its round schedule.'
-        : 'Every status move is made by hand.',
+        ? 'The event follows its slots: their games start and finish it. Set a slot by hand on the Slots tab.'
+        : 'The event stays where it is while its slots move, until a root admin sets a slot on the Slots tab. Turning it back on catches it up with its slots.',
       control: (
         <Button data-testid="root-admin-sport-event-auto-toggle" onClick={() => setAutoToggleOpen(true)} size="sm" variant="secondary">
           {event.autoLifecycleEnabled ? 'Turn off' : 'Turn on'}
@@ -212,7 +184,7 @@ export function EventSettingsDialog({
     },
   ];
 
-  const confirmOpen = transitionTarget !== null || autoToggleOpen || tiersOpen;
+  const confirmOpen = autoToggleOpen || tiersOpen;
 
   return (
     <>
@@ -247,25 +219,9 @@ export function EventSettingsDialog({
         <EventTiersDialog event={event} field={fieldQuery.data} onClose={() => setTiersOpen(false)} seasonSlotId={tierSetSlot.seasonSlotId} tiers={tiersQuery.data} />
       ) : null}
       <ConfirmDialog
-        confirmLabel={transitionTarget ? `Move to ${formatSportEventStatus(transitionTarget)}` : 'Confirm'}
-        confirmTestId="root-admin-sport-event-transition-confirm"
-        description="This can activate or settle contests downstream and is hard to reverse."
-        error={transitionMutation.isError
-          ? extractErrorMessage(transitionMutation.error, { fallback: 'The transition was rejected.' })
-          : undefined}
-        isPending={transitionMutation.isPending}
-        onCancel={() => setTransitionTarget(null)}
-        onConfirm={() => transitionTarget && transitionMutation.mutate(transitionTarget)}
-        onOpenChange={(open) => !open && setTransitionTarget(null)}
-        open={transitionTarget !== null}
-        testId="root-admin-sport-event-transition-modal"
-        title="Change event status"
-        tone="danger"
-      />
-      <ConfirmDialog
         confirmLabel={event.autoLifecycleEnabled ? 'Turn off automatic lifecycle' : 'Turn on automatic lifecycle'}
         confirmTestId="root-admin-sport-event-auto-confirm"
-        description="The scheduler only moves an event along while automatic lifecycle is on."
+        description="While it is on, the event follows its slots. While it is off, only a root admin's slot action moves it."
         error={autoMutation.isError ? extractErrorMessage(autoMutation.error, { fallback: 'The change was rejected.' }) : undefined}
         isPending={autoMutation.isPending}
         onCancel={() => setAutoToggleOpen(false)}

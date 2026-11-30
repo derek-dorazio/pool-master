@@ -430,18 +430,6 @@ enum GameSideStatus {
   DID_NOT_START
 }
 
-/// Contest format — the pool format applied to a SportEvent. Validity against the event's
-/// slots' match format is enforced in packages/shared/domain (#2008). Replaces the legacy `ContestType.SINGLE_EVENT` enum
-/// which was a duration/scope concept that turned out not to be load-bearing.
-/// Multi-event contest coverage will be re-modeled when a real multi-event
-/// contest type is built (the speculative ContestSportEvent M:N join that
-/// once anticipated it was removed as dead scaffolding — plans/124 §4.11).
-enum PrismaContestFormat {
-  ROSTER
-  PREDICTION
-  SQUARES
-}
-
 // #186: the lifecycle and discriminator columns below were free text until each
 // got a Postgres enum. Members mirror the domain const of the same name in
 // packages/shared/domain/enums.ts (without the Prisma prefix).
@@ -717,12 +705,13 @@ model User {
   emailChangeUndoTokens    EmailChangeUndoToken[]
   emailMessages            EmailMessage[]
   emailOptOuts             EmailOptOut[]
-  leaguePlanChanges        LeaguePlanChange[]        @relation("LeaguePlanChangedBy")
-  leaguePlanRenewalChanges LeaguePlanRenewalChange[] @relation("LeaguePlanRenewalChangedBy")
-  leaguePayments           LeaguePayment[]           @relation("LeaguePaymentPayer")
-  startedBackgroundJobs    BackgroundJob[]           @relation("BackgroundJobStartedBy")
-  syncFindingStatusChanges ProviderSyncFinding[]     @relation("SyncFindingStatusChangedBy")
-  chosenTiebreakerGames    SportEventSlot[]          @relation("SportEventSlotTiebreakerGameChosenBy")
+  leaguePlanChanges        LeaguePlanChange[]                 @relation("LeaguePlanChangedBy")
+  leaguePlanRenewalChanges LeaguePlanRenewalChange[]          @relation("LeaguePlanRenewalChangedBy")
+  leaguePayments           LeaguePayment[]                    @relation("LeaguePaymentPayer")
+  startedBackgroundJobs    BackgroundJob[]                    @relation("BackgroundJobStartedBy")
+  syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
+  chosenTiebreakerGames    SportEventSlot[]                   @relation("SportEventSlotTiebreakerGameChosenBy")
+  seasonSlotStatusesSet    SportLeagueSeasonCompetitionSlot[] @relation("SeasonSlotStatusSetBy")
 
   @@index([isRootAdmin, isActive])
   /// Trigram indexes serve the root admin user search, a substring match on each column (#1180).
@@ -1540,7 +1529,6 @@ model Contest {
   leagueId            String              @map("league_id") @db.Uuid
   name                String
   status              PrismaContestStatus @default(DRAFT)
-  contestFormat       PrismaContestFormat @default(ROSTER) @map("contest_format")
   selectionType       PrismaSelectionType @map("selection_type")
   /// When the commissioner opened the contest to the league (#845); null for a draft, and for contests opened before it was kept.
   openedAt            DateTime?           @map("opened_at") @db.Timestamptz
@@ -1733,17 +1721,15 @@ model ContestSeasonSlot {
 }
 
 model ContestConfiguration {
-  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  contestId            String              @unique @map("contest_id") @db.Uuid
-  templateId           String              @map("template_id") @db.Uuid
-  templateVersion      Int?                @map("template_version")
-  selectionType        PrismaSelectionType @map("selection_type")
-  configJson           Json?               @map("config_json")
-  minimumEntries       Int?                @map("minimum_entries")
-  maxEntriesPerSquad   Int?                @map("max_entries_per_squad")
-  totalPrizePoolAmount Float?              @map("total_prize_pool_amount")
-  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contestId            String   @unique @map("contest_id") @db.Uuid
+  templateId           String   @map("template_id") @db.Uuid
+  configJson           Json?    @map("config_json")
+  minimumEntries       Int?     @map("minimum_entries")
+  maxEntriesPerSquad   Int?     @map("max_entries_per_squad")
+  totalPrizePoolAmount Float?   @map("total_prize_pool_amount")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   contest                 Contest                         @relation(fields: [contestId], references: [id])
   template                ContestConfigTemplate           @relation(fields: [templateId], references: [id])
@@ -1759,7 +1745,6 @@ model ContestConfigTemplate {
   /// league (#1825): golf's PGA TOUR and LPGA Tour each have their own copy of the same setups,
   /// seeded by migration, so a league's setups can change without touching another's.
   sportLeagueId String                     @map("sport_league_id") @db.Uuid
-  contestFormat PrismaContestFormat        @map("contest_type")
   /// A `SelectionType` value: how an entry in a contest created from this template picks.
   selectionType PrismaSelectionType        @map("selection_type")
   templateKey   String                     @map("template_key") @db.VarChar(100)
@@ -1769,7 +1754,6 @@ model ContestConfigTemplate {
   isDefault     Boolean                    @default(false) @map("is_default")
   active        Boolean                    @default(true)
   configJson    Json                       @map("config_json")
-  schemaVersion Int                        @default(1) @map("schema_version")
   /// How a contest made from the template covers its slot definitions (#2010).
   coverageMode  PrismaTemplateCoverageMode @map("coverage_mode")
   createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz
@@ -1780,10 +1764,10 @@ model ContestConfigTemplate {
   eventPageOffers EventPageOffer[]
   slots           ContestConfigTemplateSlot[]
 
-  /// Two leagues' copies of one setup share its template key; a league has each key once. One
-  /// default per (sport league, selection type) is a partial unique index the migration adds,
-  /// which Prisma cannot declare.
-  @@unique([sportLeagueId, templateKey])
+  /// Two leagues' copies of one setup share its template key; a league has each key once per
+  /// selection type (#2051). One default per (sport league, selection type) is a partial unique
+  /// index the migration adds, which Prisma cannot declare.
+  @@unique([sportLeagueId, selectionType, templateKey])
   /// The target of a template slot's composite key, which keeps the slot in the template's league.
   @@unique([sportLeagueId, id])
   @@map("contest_config_templates")
@@ -3450,6 +3434,10 @@ model SportLeagueSeasonCompetitionSlot {
   /// Whether the window is the published dates or a best guess; set exactly when the window is.
   windowStatus                   PrismaSlotWindowStatus? @map("window_status")
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
+  /// When a root admin last set the status by hand (#2013), and who; null while its Matches set it.
+  /// A refresh that moves the slot on its own clears both.
+  statusSetAt                    DateTime?               @map("status_set_at") @db.Timestamptz
+  statusSetByUserId              String?                 @map("status_set_by_user_id") @db.Uuid
   seriesFormat                   PrismaSeriesFormat      @map("series_format")
   seriesGames                    Int                     @map("series_games")
   pairing                        PrismaSlotPairing
@@ -3466,6 +3454,7 @@ model SportLeagueSeasonCompetitionSlot {
   seasonCompetition SportLeagueSeasonCompetition                          @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionId], references: [sportLeagueSeasonId, id], onDelete: Cascade, map: "sport_league_season_competition_slots_season_competition_fkey")
   /// The composite key keeps the definition one of its own league's.
   definition        SportLeagueCompetitionSlot                            @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_competition_slots_definition_fkey")
+  statusSetBy       User?                                                 @relation("SeasonSlotStatusSetBy", fields: [statusSetByUserId], references: [id], onDelete: SetNull)
   eventSlot         SportEventSlot?
   contestSlots      ContestSeasonSlot[]
   providerLinks     SportLeagueSeasonCompetitionSlotProviderMapping[]
@@ -3477,6 +3466,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@unique([sportLeagueId, id], map: "sport_league_season_competition_slots_league_id_key")
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionId], map: "sport_league_season_competition_slots_season_competition_idx")
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
+  @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
   @@map("sport_league_season_competition_slots")
 }
 

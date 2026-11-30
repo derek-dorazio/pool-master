@@ -47,7 +47,6 @@ const {
   refreshEventParticipantsMock,
   releaseEventMock,
   submitEventSyncMock,
-  transitionEventMock,
   updateEventMock,
   updateEventRoundsMock,
 } = vi.hoisted(() => {
@@ -70,7 +69,6 @@ const {
     refreshEventParticipantsMock: vi.fn(),
     releaseEventMock: vi.fn(),
     submitEventSyncMock: vi.fn(),
-    transitionEventMock: vi.fn(),
     updateEventMock: vi.fn(),
     updateEventRoundsMock: vi.fn(),
   };
@@ -92,7 +90,6 @@ bindApiMocks({
   refreshEventParticipants: refreshEventParticipantsMock,
   releaseEvent: releaseEventMock,
   submitEventSync: submitEventSyncMock,
-  transitionEvent: transitionEventMock,
   updateEvent: updateEventMock,
   updateEventRounds: updateEventRoundsMock,
 });
@@ -121,7 +118,6 @@ function tournament(overrides: Parameters<typeof sportEventFixture>[0] = {}) {
     championshipYear: 2026,
     sportLeagueId: 'league-1',
     autoLifecycleEnabled: true,
-    allowedTransitions: ['IN_PROGRESS', 'CANCELLED'],
     ...overrides,
   });
 }
@@ -528,7 +524,7 @@ describe('Event page Release checks dialog', () => {
   });
 
   const draft = (overrides: Parameters<typeof tournament>[0] = {}) =>
-    tournament({ status: 'DRAFT', tiersLocked: false, allowedTransitions: ['CANCELLED'], releaseChecks: passingReleaseChecks(), ...overrides });
+    tournament({ status: 'DRAFT', tiersLocked: false, releaseChecks: passingReleaseChecks(), ...overrides });
 
   async function openReleaseChecks() {
     await userEvent.click(await screen.findByTestId('root-admin-event-release-chip', {}, { timeout: 5_000 }));
@@ -648,7 +644,7 @@ describe('Event page ⚙ dialog', () => {
     expect(within(released).queryByTestId('root-admin-event-settings-dialog-edit-tiers')).not.toBeInTheDocument();
     unmount();
 
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'DRAFT', tiersLocked: false, allowedTransitions: [] }) });
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'DRAFT', tiersLocked: false }) });
     const draft = await openSettings();
     await userEvent.click(await within(draft).findByTestId('root-admin-event-settings-dialog-edit-tiers'));
 
@@ -667,47 +663,8 @@ describe('Event page ⚙ dialog', () => {
     expect(within(dialog).getByTestId('root-admin-event-settings-dialog-feed-id')).toHaveTextContent('feed-401');
   });
 
-  it('confirms and applies an allowed status move', async () => {
-    transitionEventMock.mockResolvedValue({ data: { event: tournament({ status: 'IN_PROGRESS' }) } });
+  it('offers no status move of its own in the settings, only the automatic lifecycle switch: an event moves with its slots', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettings();
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-transition-IN_PROGRESS'));
-    const modal = await screen.findByTestId('root-admin-sport-event-transition-modal');
-    expect(within(modal).getByTestId('root-admin-sport-event-transition-confirm')).toHaveTextContent('Move to In progress');
-    await userEvent.click(within(modal).getByTestId('root-admin-sport-event-transition-confirm'));
-
-    await waitFor(() => expect(transitionEventMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { eventId: 'tour-1' },
-      body: { toStatus: 'IN_PROGRESS' },
-    })));
-  });
-
-  it('shows the server\'s reason in the confirmation when a status move is refused', async () => {
-    transitionEventMock.mockResolvedValue(refusal('SPORT_EVENT_INVALID_TRANSITION', 'Cannot move a scheduled tournament to In Progress before round 1.'));
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettings();
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-transition-IN_PROGRESS'));
-    await userEvent.click(await screen.findByTestId('root-admin-sport-event-transition-confirm'));
-
-    expect(await screen.findByText('This event changed while you were working. Reload and try again.')).toBeInTheDocument();
-  });
-
-  it('returns from the status move confirmation\'s close button to the details, without moving', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettings();
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-transition-CANCELLED'));
-    const modal = await screen.findByTestId('root-admin-sport-event-transition-modal');
-    await userEvent.click(within(modal).getByRole('button', { name: /^Close / }));
-
-    expect(await screen.findByTestId('root-admin-event-settings-dialog')).toBeInTheDocument();
-    expect(transitionEventMock).not.toHaveBeenCalled();
-  });
-
-  it('offers no status moves when the event allows none', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'COMPLETED', allowedTransitions: [] }) });
 
     const dialog = await openSettings();
     expect(within(dialog).queryByTestId(/root-admin-sport-event-transition-/)).not.toBeInTheDocument();
@@ -734,7 +691,7 @@ describe('Event page ⚙ dialog', () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ autoLifecycleEnabled: false }) });
 
     const dialog = await openSettings();
-    expect(dialog).toHaveTextContent('Every status move is made by hand.');
+    expect(dialog).toHaveTextContent('The event stays where it is while its slots move, until a root admin sets a slot on the Slots tab.');
     await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-auto-toggle'));
     const confirm = await screen.findByTestId('root-admin-sport-event-auto-confirm');
     expect(confirm).toHaveTextContent('Turn on automatic lifecycle');
