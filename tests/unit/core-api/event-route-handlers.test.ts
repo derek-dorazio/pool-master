@@ -121,15 +121,16 @@ function fakes() {
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW) };
   const ingestion = { syncSportEvent: fn({ sport: 'GOLF', eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const leaderboards = { eventsChanged: fn(undefined) };
+  const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
   const handlers = createEventHandlers({
     services: services as unknown as SportEventServices,
     ingestion: ingestion as unknown as IngestionService,
     leaderboards,
     eventOverviews,
     slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
-    slotStatuses: { setSlotStatus: fn({ changedCount: 1 }) },
+    slotStatuses,
   });
-  return { services, ingestion, leaderboards, eventOverviews, handlers };
+  return { services, ingestion, leaderboards, eventOverviews, slotStatuses, handlers };
 }
 const params = { eventId: EVENT_ID };
 
@@ -531,5 +532,17 @@ describe('admin result writes on a test event only (#2074)', () => {
     await callHandler(handlers.proposeEventRoundMatchups, stubRequest({ params: roundParams }));
 
     expect(services.sportEvents.requireTestEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('a slot\'s status set by hand', () => {
+  it('records the signed-in root admin as the one who set it, and refuses to run with no one signed in rather than record a blank actor', async () => {
+    const { handlers, slotStatuses } = fakes();
+    const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
+
+    await callHandler(handlers.setEventSlotStatus, stubRequest({ params: slotParams, body: { toStatus: 'COMPLETED' }, authUser: admin }));
+    expect(slotStatuses.setSlotStatus).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotId: 'slot-1', actorUserId: admin.userId }));
+
+    await expect(callHandler(handlers.setEventSlotStatus, stubRequest({ params: slotParams, body: { toStatus: 'COMPLETED' } }))).rejects.toThrow('without a signed-in user');
   });
 });

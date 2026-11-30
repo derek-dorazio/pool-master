@@ -51,7 +51,8 @@ export class SlotStatusService {
    * Recomputes each Season slot of the event from its Matches, and writes each one that moved. A
    * COMPLETED slot whose Matches no longer complete it stays COMPLETED and raises the event's
    * SLOT_CHANGED_AFTER_COMPLETED finding, one per event however many of its slots changed. An event
-   * whose automatic lifecycle is off holds its slots too: a root admin moves them by hand.
+   * whose automatic lifecycle is off holds its slots too: a root admin moves them by hand, and
+   * no SLOT_CHANGED_AFTER_COMPLETED is raised for it, since the admin is in charge of its slots.
    */
   async refreshSlots(sportEventId: string): Promise<StatusRefreshResult> {
     const event = await this.deps.sportEvents.findById(sportEventId);

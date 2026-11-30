@@ -77,6 +77,13 @@ function isRootAdmin(request: FastifyRequest): boolean {
   return request.authUser?.isRootAdmin === true;
 }
 
+/** The signed-in root admin's user id, on a route `requireRootAdmin` guards; throws when none is signed in. */
+function rootAdminUserId(request: FastifyRequest): string {
+  const userId = request.authUser?.userId;
+  if (userId === undefined) throw new Error('A root admin route ran without a signed-in user.');
+  return userId;
+}
+
 /**
  * The event lists a caller other than a root admin may read (#1348): events that can still take a
  * contest, or one Season's (#2003). Both stay small; a sport across every Season is the root
@@ -415,7 +422,7 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
       request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string }; Body: ChooseSlotTiebreakerGameRequest }>,
     ): Promise<SportEventSlotTiebreakerResponse> => {
       await requireEvent(request.params.eventId);
-      const slot = await slotTiebreakers.chooseTiebreakerGame(request.params.eventId, request.params.seasonSlotId, request.body.gameId, request.authUser?.userId ?? '');
+      const slot = await slotTiebreakers.chooseTiebreakerGame(request.params.eventId, request.params.seasonSlotId, request.body.gameId, rootAdminUserId(request));
       return { slot: toSportEventSlotTiebreakerDto(slot) };
     },
 
@@ -428,7 +435,7 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
         sportEventId: request.params.eventId,
         seasonSlotId: request.params.seasonSlotId,
         toStatus: request.body.toStatus,
-        actorUserId: request.authUser?.userId ?? '',
+        actorUserId: rootAdminUserId(request),
       });
       return eventResponse(request.params.eventId);
     },
