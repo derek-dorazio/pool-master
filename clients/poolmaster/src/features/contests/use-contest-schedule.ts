@@ -1,7 +1,7 @@
 import { getEvent, type ContestDto, type SportEventDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
-import { eventOfFirstSlot, eventOfLastSlot } from './contest-events';
+import { eventOfLastSlot } from './contest-events';
 
 export type ContestSchedule = {
   startsAt: string;
@@ -31,30 +31,20 @@ export function sportEventQueryOptions(eventId: string) {
 }
 
 /**
- * When a contest runs (#221): its own `startsAt`/`endsAt` once set, else its first event's
- * scheduled start and its last event's scheduled end (#713), both carried on the contest, so the
- * schedule reads no event (#1198).
- *
- * The contest's own times are lifecycle stamps: `startsAt` is written when the event goes live,
- * `endsAt` when the contest settles. Before then they are
- * empty, which is the whole time a member is deciding whether to enter, so the event's schedule
- * fills in. The first event's start is also the entry cutoff (#430, #431).
+ * When a contest runs: its `startsAt`, the cutoff the API computes from its first covered Game
+ * (#2015), and its own `endsAt` once it settles, else its last event's scheduled end (#713), both
+ * carried on the contest, so the schedule reads no event (#1198). No start yet (its first game is
+ * not scheduled) is no schedule.
  */
 export function contestSchedule(contest: ScheduledContest | undefined): ContestSchedule | null {
-  if (!contest) {
-    return null;
-  }
-  const startsAt = contest.startsAt ?? eventOfFirstSlot(contest)?.startDate;
-  if (!startsAt) {
+  const startsAt = contest?.startsAt;
+  if (!contest || !startsAt) {
     return null;
   }
   return { startsAt, endsAt: contest.endsAt ?? eventOfLastSlot(contest)?.endDate ?? null };
 }
 
-/**
- * When a listed contest starts: its own `startsAt` once set, else its first event's start, which
- * the contest list carries (#577), so a list never reads its events one by one.
- */
-export function listedContestStartsAt(contest: Pick<ContestDto, 'startsAt' | 'sportEvents' | 'coveredSlots'>): string | null {
-  return contest.startsAt ?? eventOfFirstSlot(contest)?.startDate ?? null;
+/** When a listed contest closes to entries and goes live: the API's computed `startsAt` (#2015), or null before its first game is scheduled. */
+export function listedContestStartsAt(contest: Pick<ContestDto, 'startsAt'>): string | null {
+  return contest.startsAt ?? null;
 }

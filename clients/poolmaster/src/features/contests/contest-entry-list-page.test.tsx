@@ -236,6 +236,8 @@ function primeMocks(opts?: {
           scoringFamily: 'STROKE_PLAY',
         }],
         myEntryIds: myEntries.map((entry) => entry.id),
+        // The contest's computed start (#2015): its event's, as the API answers for an event with no scheduled games.
+        startsAt: opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z',
         ...(opts?.endsAt ? { endsAt: opts.endsAt } : {}),
       }),
     },
