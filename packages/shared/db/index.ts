@@ -144,6 +144,7 @@ export type {
   SportEventRoundSchedule,
   SportEventSlotTierCreate,
   SportEventSlotTierDefinition,
+  TierPlacementCount,
   SportEventSlotTierRepository,
   SportEventStatusTransition,
   SportEventUpdate,
