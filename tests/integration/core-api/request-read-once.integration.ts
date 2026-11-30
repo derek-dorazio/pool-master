@@ -122,6 +122,7 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_participants', 3],
   ['SELECT sport_event_provider_mappings', 2],
   ['SELECT sport_event_rounds', 2], // each read of the event counts its Round rows (#2008)
+  ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
   ['SELECT sport_event_slot_tiers', 2],
   // The slot definitions the event plays, read with it (#2010), its tier slots (#2044), and the
   // slots its contests are found through (#2014).
@@ -393,8 +394,8 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT sport_event_participants', 3],
       ['SELECT sport_event_provider_mappings', 1],
       ['SELECT sport_event_rounds', 1], // the event read counts its Round rows (#2008)
-      ['SELECT sport_event_slot_participant_valuations', 2],
-      ['SELECT sport_event_slot_tiers', 3],
+      ['SELECT sport_event_slot_participant_valuations', 3], // one more: the rules check's grouped count of each tier's size (#2107)
+      ['SELECT sport_event_slot_tiers', 2], // the rules check and the reply share one read of the tiers (#2107)
       // The slot definitions the event plays, read with it (#2010), and one read of both events'
       // tier slots, each with its Season slot and definition for play order, remembered for the
       // request's later steps (#2044); a fixed number however many events the contest covers. The
@@ -778,6 +779,7 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // the contests' other events once, to tell which contests the cancellation leaves a week to play.
   ['SELECT sport_event_provider_mappings', 3],
   ['SELECT sport_event_rounds', 3],
+  ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
   ['SELECT sport_event_slot_tiers', 2],
   // The slot definitions the events play, read with them (#2010), the event's tier slots (#2044), and
   // the slots its contests are found through and cover (#2014).
