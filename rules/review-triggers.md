@@ -348,8 +348,9 @@ plan. Skip it otherwise — most slices sit inside one module and need none of t
   quietly broadened? Scope creep is easiest to see against the plan, not the diff.
 - **Claimed gaps** — does the plan, the PR or a review comment claim the settled plan or
   model cannot handle a case, and propose a change for it? Check the claim first: the named
-  real-world case, traced through the current model to the element that fails. An untraced
-  claim is sent back, and its fix is not judged. See `workflow-rules.md` §1 *Raising a gap in
+  real-world case, traced through the current model to the element that fails. Run the trace
+  yourself when a few searches will do; otherwise the claim is traced or withdrawn before
+  its fix is judged. See `workflow-rules.md` §1 *Raising a gap in
   a settled plan or model*.
 - **Contract integrity** — do DTO, SDK and OpenAPI changes preserve the contract-first chain
   (`architecture-rules.md` §2)? Is a mapper applied at every route boundary

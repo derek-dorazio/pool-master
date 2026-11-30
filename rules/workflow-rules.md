@@ -203,20 +203,35 @@ from standings, which the model had ruled out. Neither was real. The plan review
 both and they reached the owner as decisions; had he not caught them, the slice would have
 built wrong answers to problems that did not exist.
 
-So, before an implementer or a reviewer raises a gap in a plan or a settled model decision:
+This section is for claims that a settled decision cannot express a case. A missed reader,
+an unowned plan line or a fact with no home in a plan review is shown by its code reference
+and is raised as it is (*Grounding a plan in code before it is reviewed*), with no real-world
+case asked for.
 
-- **Name the real-world case.** A particular league, season and event that breaks it (the
-  NHL's 2026 first round, say), not "some league might".
+Before an implementer or a reviewer raises a gap in a plan or a settled model decision:
+
+- **Name the real-world case.** A real league's played or published case (the league, the
+  season, and the event or round), not "some league might". A format announced for next
+  season (an expanded playoff, a new play-in) is a real case before any event row exists.
 - **Trace it through what exists.** Walk that case through the plan's settled decisions,
-  the current schema and the code that reads it, and name the table, column, enum or rule
-  that cannot express it. If no such element can be named, there is no gap yet.
-- **Try to solve it inside the settled model first.** Most suspected gaps are a rule the
-  plan already gives, a column that already exists, or a fact the model deliberately takes
-  from the feed or an admin (`domain-model-conventions-rules.md` §17 *Real-world facts are
-  fed or entered, never inferred*).
-- **Raise only what survives, with the evidence.** The case, the trace, the element that
-  fails and what was tried, then the options. A gap raised without them is sent back for the
-  trace, not decided.
+  the current schema and the code that reads it. The trace ends at one of two places, and
+  either one is a gap:
+  - the table, column, enum or rule that cannot express the case; or
+  - the fact the case needs that nothing holds, with where it would have to live, the schema
+    search showing nothing holds it, and the reader that would need it. (Which slots form one
+    event, and a bracket's seats, were both gaps of this kind.)
+- **Try to solve it inside the settled model first.** Many suspected gaps are a rule the plan
+  already gives, a column that already exists, or a fact the model deliberately takes from
+  the feed or an admin (`domain-model-conventions-rules.md` §17 *Real-world facts are fed or
+  entered, never inferred*).
+- **Raise what survives, with the evidence.** The case, the trace, where it ended and what
+  was tried, then the options.
+
+A claim raised without the trace does not quietly drop. The raiser completes the trace or
+withdraws the claim, in writing, in the same thread. A reviewer who can run the trace in a
+few searches runs it rather than sending it back. A gap the raiser cannot trace for want of
+access (a provider endpoint, a published source) is raised as an open question that says
+what is untraced; it is not held back.
 
 A reviewer checks that a claimed gap is real, by the same trace, before judging the fix it
 proposes. Endorsing a fix to a problem nobody has shown exists is the failure this rule is

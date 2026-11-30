@@ -909,8 +909,18 @@ never works one out from other data, however reliable the inference looks.
 - A league's own tiebreak rules, reseeding rules and play-in formats change between seasons
   and are applied by the league, not by us. An inference that matches this season is the bug
   that ships next season.
-- A rule about how our model links its own rows (the next round of a fixed bracket takes
-  half the matches) is model structure, not an inferred fact, and is fine.
+- **Where model structure stops.** A rule about how our model links its own rows (the next
+  round of a fixed bracket takes half the matches) is model structure. So is a rule recorded
+  on the slot and applied to fed facts: the reseeded round's proposed pairing
+  (`SlotPairing.RESEEDED`, best remaining seed against worst, over fed seeds, confirmed by an
+  admin), and a series winner counted from fed game winners under the best-of-N format on
+  the slot. What is not structure is a fact the slot does not record and the feed does not
+  send, filled in by our code because it is usually right. "It is on the slot" covers only
+  what the slot actually records.
+- **Known violations.** Seeds are still ranked from standings in the BALLDONTLIE
+  adapters' `toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks` and `toWnbaSeedRanks`, and read
+  through `seedRanks` by `series-playoffs.ts` and `series-playoffs-reader.ts`. They are owned by #2182 (seats
+  set by migration, filled from the feed or by an admin) and are not a pattern to copy.
 
 ### Provider keys live only in ProviderMapping tables
 
