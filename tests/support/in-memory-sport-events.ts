@@ -662,7 +662,9 @@ export class InMemorySportEvents {
           const held = syncProviderId !== undefined && this.externalIdAt(id, syncProviderId) !== undefined;
           return { id, name, sportLeagueId, providerId: held ? syncProviderId : null };
         }),
-      findByProviderRefs: async (providerId, externalIds) => this.events.filter((row) => externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
+      findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
+      // Events here are found by their provider ids: none is read by its slots' codes.
+      findFeedScope: async () => null,
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
         const fields = new Map<string, Set<string>>();

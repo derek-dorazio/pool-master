@@ -12,6 +12,7 @@ import type {
   MatchStatus,
   PlatformPricingProfile,
   ProviderEventRef,
+  ProviderEventScope,
   SportEventParticipantStatus,
   Participant,
   ParticipantType,
@@ -229,15 +230,22 @@ export interface SportEventRepository {
   /** The events with these ids, id, name, sport league and provider only, in one read; an unknown id is left out. */
   findLinks(ids: readonly string[]): Promise<SportEventLink[]>;
   /**
-   * The events a provider knows by any of these identities, in one read (#1253). One identity can
-   * name several events, one per competition its games reach (#2154).
+   * The sport league's events a provider knows by any of these identities, in one read (#1253). One
+   * identity can name several events, one per competition its games reach (#2154); another league
+   * mapped to the same provider league never shares them (#2182).
    */
-  findByProviderRefs(providerId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
+  findByProviderRefs(providerId: string, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
   /**
    * Each event's active field as the provider's feed ids for its teams in the sport league, by
    * event id, in one read (#2012): what a date window places by. An event with no field is left out.
    */
   findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
+  /**
+   * Where the event is in its provider's schedule (#2182), through its provider id's league mapping:
+   * the provider league's code, the event's Season's id there, and the provider codes of its Season
+   * slots, in one read. Null for an event the provider has no id for.
+   */
+  findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null>;
   /** Ordered by start date, then name. */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
   /**

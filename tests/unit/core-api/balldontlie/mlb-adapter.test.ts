@@ -109,7 +109,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason');
+      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
       expect(detail).toMatchObject({ externalId: 'mlb-2025-postseason', sport: Sport.BASEBALL, status: 'COMPLETED', fieldLocked: true });
       expect(detail?.participants).toHaveLength(12);
@@ -123,7 +123,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup({ ...defaultRoutes, '/mlb/v1/games': pagedRoute(wildCard) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason');
+      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
       const team = (id: number) => String(id);
       expect(detail?.participants.map((participant) => participant.externalId)).toEqual(expect.arrayContaining([team(14), team(25), team(19), team(22)]));
@@ -150,7 +150,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup({ ...defaultRoutes, '/mlb/v1/standings': () => ({ body: { data: [] } }) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason');
+      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
       expect(detail?.bracket).toBeUndefined();
       expect(detail?.games).toHaveLength(11);
@@ -162,7 +162,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup({ ...defaultRoutes, '/mlb/v1/teams': () => ({ status: 401, body: { error: 'Unauthorized' } }) }, NOW, logger);
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason');
+      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
       expect(detail).toMatchObject({ rounds: 4 });
       expect(detail?.participants).toHaveLength(12);
@@ -179,7 +179,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup({ ...defaultRoutes, '/mlb/v1/teams': () => ({ status: 400, body: { error: 'Bad request' } }) });
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('mlb-2025-postseason')).rejects.toThrow('/mlb/v1/teams');
+      await expect(harness.adapter.getEventDetails('mlb-2025-postseason', null)).rejects.toThrow('/mlb/v1/teams');
     });
 
     it('warns that the bracket is left to an admin when the standings seed no league', async () => {
@@ -187,7 +187,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup({ ...defaultRoutes, '/mlb/v1/standings': () => ({ body: { data: [] } }) }, NOW, logger);
       restore = harness.restore;
 
-      await harness.adapter.getEventDetails('mlb-2025-postseason');
+      await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'balldontlie.playoffs.bracketUnplaced', league: 'mlb', season: 2025, rankedTeams: 0 }),
@@ -199,7 +199,7 @@ describe('BalldontlieAdapter (MLB)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('mlb-2027-postseason')).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('mlb-2027-postseason', null)).resolves.toBeNull();
     });
   });
 
@@ -219,8 +219,8 @@ describe('BalldontlieAdapter (MLB)', () => {
     const harness = setup({ ...defaultRoutes, '/mlb/v1/games': pagedRoute([...games, regularSeason]) });
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('mlb-2026-postseason');
-    const result = await harness.adapter.getLiveScores('mlb-2026-postseason');
+    const detail = await harness.adapter.getEventDetails('mlb-2026-postseason', null);
+    const result = await harness.adapter.getLiveScores('mlb-2026-postseason', null);
 
     expect(detail).toMatchObject({ externalId: 'mlb-2026-postseason', status: 'IN_PROGRESS' });
     expect(detail?.participants).toHaveLength(8);
@@ -231,7 +231,7 @@ describe('BalldontlieAdapter (MLB)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('mlb-2026-postseason');
+    const result = await harness.adapter.getLiveScores('mlb-2026-postseason', null);
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'mlb-2026-postseason' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.homeTeamExternalId, game.state, game.homeScore, game.awayScore]) : []).toEqual([
@@ -246,7 +246,7 @@ describe('BalldontlieAdapter (MLB)', () => {
     const harness = setup({ ...defaultRoutes, '/mlb/v1/games': pagedRoute(many) });
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('mlb-2025-postseason');
+    const result = await harness.adapter.getLiveScores('mlb-2025-postseason', null);
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
     expect(harness.api.requests).toHaveLength(2);

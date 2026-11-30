@@ -118,16 +118,16 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
   const tournamentId = values.tournament;
   if (tournamentId) {
     checks.push(
-      [`tournament ${tournamentId} field`, async () => `${String((await adapter.getEventDetails(tournamentId))?.participants.length ?? 'no tournament')} golfers`],
-      [`tournament ${tournamentId} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(tournamentId)))} round updates`],
+      [`tournament ${tournamentId} field`, async () => `${String((await adapter.getEventDetails(tournamentId, null))?.participants.length ?? 'no tournament')} golfers`],
+      [`tournament ${tournamentId} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(tournamentId, null)))} round updates`],
     );
   }
 
   const gameEvent = values['game-event'];
   if (gameEvent) {
     checks.push(
-      [`${gameEvent} teams`, async () => `${String((await adapter.getEventDetails(gameEvent))?.participants.length ?? 'no games')} teams`],
-      [`${gameEvent} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(gameEvent)))} games`],
+      [`${gameEvent} teams`, async () => `${String((await adapter.getEventDetails(gameEvent, null))?.participants.length ?? 'no games')} teams`],
+      [`${gameEvent} scores`, async () => `${String(countLiveScoreUpdates(await adapter.getLiveScores(gameEvent, null)))} games`],
     );
   }
 

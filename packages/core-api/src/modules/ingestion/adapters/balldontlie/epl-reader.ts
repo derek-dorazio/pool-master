@@ -11,21 +11,16 @@
  * that is never replayed by cancelling it, as with loaded data.
  */
 
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { DateRange, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
   EPL_MATCHES_PATH,
   EPL_TEAMS_PATH,
-  eplScopeId,
-  matchesByMatchweek,
   toEplFieldParticipants,
-  toEplGameScoreUpdates,
-  toEplMatchweekEvent,
+  toEplGamesEvent,
   toEplMatchweekEvents,
   toEplScheduledGames,
   toEplTeamParticipant,
-  type EplScope,
 } from './epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from './soccer-contract';
 
@@ -49,13 +44,13 @@ export class EplReader {
     return events.filter((event) => season !== undefined || !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
   }
 
-  /** The matchweek with its teams; null when the vendor has no match in it. */
-  async eventDetails(scope: EplScope): Promise<SportEventDetail | null> {
-    const matches = await this.matchweekOf(scope);
-    if (matches.length === 0) return null;
-    const teams = await this.client.get(EPL_TEAMS_PATH, { season: scope.season }, soccerTeamListSchema);
-    const participants = toEplFieldParticipants(matches, teams.data);
-    return { ...toEplMatchweekEvent(scope, matches), participants, games: toEplScheduledGames(matches) };
+  /**
+   * A matchweek event's teams from its matches (#2182): the teams playing them, named from the
+   * season's teams list. The event keeps the id it was asked by.
+   */
+  async slotDetails(eventId: string, season: number, matches: readonly SoccerMatch[]): Promise<SportEventDetail> {
+    const teams = await this.client.get(EPL_TEAMS_PATH, { season }, soccerTeamListSchema);
+    return { ...toEplGamesEvent(eventId, eventId, matches), participants: toEplFieldParticipants(matches, teams.data), games: toEplScheduledGames(matches) };
   }
 
   /**
@@ -65,15 +60,6 @@ export class EplReader {
   async teams(): Promise<ProviderParticipant[]> {
     const page = await this.client.get(EPL_TEAMS_PATH, {}, soccerTeamListSchema);
     return page.data.map(toEplTeamParticipant);
-  }
-
-  /** Every match of the matchweek, with its teams, state and score. */
-  async liveScores(scope: EplScope): Promise<LiveScoreResult> {
-    return { category: 'GAME', externalEventId: eplScopeId(scope), games: toEplGameScoreUpdates(await this.matchweekOf(scope)) };
-  }
-
-  private async matchweekOf(scope: EplScope): Promise<SoccerMatch[]> {
-    return matchesByMatchweek(await this.matchesOf(scope.season)).get(scope.matchweek) ?? [];
   }
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {

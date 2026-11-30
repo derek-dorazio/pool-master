@@ -15,6 +15,8 @@ import {
   ProviderSyncRunStatus,
   Sport,
   type SportEvent,
+  EventGrouping,
+  type ProviderEventScope,
 } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
@@ -62,11 +64,15 @@ function setup(options: {
   scoresOn?: boolean;
   running?: boolean;
   syncRuns?: InMemorySyncRuns;
+  feedScope?: ProviderEventScope | null;
 } = {}) {
   const runs = options.syncRuns ?? inMemorySyncRuns();
   const runEventSync = options.runEventSync ?? jest.fn().mockResolvedValue([COMPLETED_FEED]);
   const registry = registryWith(options.running === false ? null : fakeSportDataProvider({ providerId: 'balldontlie' }));
-  const sportEvents = fakeSportEventRepo({ findById: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event) });
+  const sportEvents = fakeSportEventRepo({
+    findById: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event),
+    findFeedScope: async () => options.feedScope ?? null,
+  });
   const ledger = new ProviderSyncRunLedger(runs);
   const defaults = INGESTION_SCHEDULE_SETTINGS.defaults({});
   const eventSyncJobs = new EventSyncJobs({
@@ -130,8 +136,8 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     await runner.drain();
 
     expect(runEventSync.mock.calls).toEqual([
-      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, kinds: [ProviderSyncKind.FIELD] }],
-      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, kinds: [ProviderSyncKind.SCORES] }],
+      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: null, kinds: [ProviderSyncKind.FIELD] }],
+      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: null, kinds: [ProviderSyncKind.SCORES] }],
     ]);
     expect(runs.jobs.rows.map((job) => job.status)).toEqual([BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.SUCCEEDED]);
     // The job that ran each run is named on it, so Activity opens a job's runs.
@@ -252,11 +258,20 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     await expect(eventSyncJobs.run(ProviderSyncKind.FIELD, { sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE }))
       .resolves.toEqual({ changedCount: 0 });
 
-    expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, kinds: [ProviderSyncKind.FIELD] });
+    expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: null, kinds: [ProviderSyncKind.FIELD] });
     expect(runs.rows).toEqual([expect.objectContaining({
       kind: ProviderSyncKind.FIELD, trigger: JobTrigger.SCHEDULE, sportEventId: EVENT_ID, sportLeagueId: 'pga-tour',
       backgroundJobId: 'job-7', status: ProviderSyncRunStatus.COMPLETED,
     })]);
+  });
+
+  it('syncs a game league\'s event by where it is in its provider\'s schedule, read when the job runs (#2182)', async () => {
+    const feedScope = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['REG:12'], eventGrouping: EventGrouping.EVENT_PER_SLOT };
+    const { runEventSync, eventSyncJobs } = setup({ feedScope });
+
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, { jobId: 'job-8', attempt: 1, trigger: JobTrigger.SCHEDULE });
+
+    expect(runEventSync).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, scope: feedScope, kinds: [ProviderSyncKind.SCORES] }));
   });
 
   it('records a webhook\'s job as the webhook\'s', async () => {

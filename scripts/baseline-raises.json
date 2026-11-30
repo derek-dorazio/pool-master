@@ -995,7 +995,10 @@
       "file": "scripts/retired-names.json",
       "key": "allowedTransitions",
       "now": 0,
-      "reason": "retired by #2013",
+      "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "templateVersion",
       "now": 0,
       "reason": "retired by #2051"
@@ -1005,6 +1008,24 @@
       "key": "PrismaContestFormat",
       "now": 0,
       "reason": "retired by #2051"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "nflScopeId",
+      "now": 6,
+      "reason": "retired by #2311"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eplScopeId",
+      "now": 2,
+      "reason": "retired by #2311"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplMatchweekEvents",
+      "now": 3,
+      "reason": "retired by #2311"
     }
   ]
 }

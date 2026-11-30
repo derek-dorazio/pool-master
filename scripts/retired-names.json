@@ -178,7 +178,10 @@
     "TransitionSportEventRequest": "#2013 (14): the slot status route's request",
     "allowedTransitions": "#2013 (14): a slot's allowedStatusMoves",
     "templateVersion": "#2051 (15c): the template a contest was made from is its templateId; no version kept",
-    "PrismaContestFormat": "#2051 (15c): the contest format follows from the selection type (contestFormatForSelectionType)"
+    "PrismaContestFormat": "#2051 (15c): the contest format follows from the selection type (contestFormatForSelectionType)",
+    "nflScopeId": "#2311 (10h-1d): the provider's own season id, events found by their slots",
+    "eplScopeId": "#2311 (10h-1d): the provider's own season id, events found by their slots",
+    "toEplMatchweekEvents": "#2311 (10h-1d): the provider's own season id, events found by their slots"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -211,7 +214,7 @@
   "parseNflScope": 3,
   "parsePlayoffsScope": 3,
   "parseCfpScope": 3,
-  "parseEplScope": 3,
+  "parseEplScope": 0,
   "parseWorldCupScope": 3,
   "parseNcaaTournamentScope": 3,
   "AMERICAN_FOOTBALL": 0,
@@ -357,5 +360,8 @@
   "TransitionSportEventRequest": 0,
   "allowedTransitions": 0,
   "templateVersion": 0,
-  "PrismaContestFormat": 0
+  "PrismaContestFormat": 0,
+  "nflScopeId": 6,
+  "eplScopeId": 2,
+  "toEplMatchweekEvents": 3
 }

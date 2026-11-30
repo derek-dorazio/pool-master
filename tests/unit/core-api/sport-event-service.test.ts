@@ -454,7 +454,7 @@ describe('SportEventService.importProviderSeason', () => {
   it('skips an event already linked to the provider event, and creates one whose name a hand-made event of the Season shares, telling events apart by feed id, never by name', async () => {
     const { store, service, sportLeague } = setup();
     slotsFor(store, sportLeague, slate);
-    store.addEvent({ providerRef: { providerId: FEED, externalId: 'pga-2026-a' } });
+    store.addEvent({ sportLeagueId: sportLeague.id, providerRef: { providerId: FEED, externalId: 'pga-2026-a' } });
     await service.createEvent({ seasonSlotIds: [store.addTestSlot(sportLeague, MANUAL_INPUT.startDate)], name: MANUAL_INPUT.name });
 
     const result = await service.importProviderSeason(importOf(sportLeague, slate));
@@ -592,7 +592,7 @@ describe('SportEventService.importProviderSeason', () => {
     const bowls = store.addWindowSlot(sportLeague, 'BOWLS', { startsAt: new Date(kickoff.getTime() - 60_000), endsAt: new Date(kickoff.getTime() + 86_400_000), status: SlotWindowStatus.CONFIRMED });
     store.restOfPhaseSlotIds.add(bowls);
     store.slotCompetitions.set(bowls, 'bowls-competition');
-    const linked = store.addEvent({ providerRef: { providerId: FEED, externalId: 'ncaaf-2026' } });
+    const linked = store.addEvent({ sportLeagueId: sportLeague.id, providerRef: { providerId: FEED, externalId: 'ncaaf-2026' } });
     const season = {
       ...providerEvent('ncaaf-2026', 'College football 2026 season', null, kickoff, later),
       providerSlots: [
@@ -660,7 +660,7 @@ describe('SportEventService.importProviderSeason', () => {
 
   it('reports a started provider event that is already linked as already linked, so the linked event keeps updating', async () => {
     const { store, service, sportLeague } = setup();
-    store.addEvent({ providerRef: { providerId: FEED, externalId: 'pga-2026-past' } });
+    store.addEvent({ sportLeagueId: sportLeague.id, providerRef: { providerId: FEED, externalId: 'pga-2026-past' } });
     const past = providerEvent('pga-2026-past', 'Winter Open', null, new Date('2026-01-08T12:00:00.000Z'), null);
 
     const result = await service.importProviderSeason(importOf(sportLeague, [past]));
