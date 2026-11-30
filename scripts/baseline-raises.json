@@ -978,6 +978,24 @@
       "key": "CHAMPIONSHIP_TIME_ZONE",
       "now": 0,
       "reason": "retired by #2021"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "nflScopeId",
+      "now": 6,
+      "reason": "retired by #2311"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eplScopeId",
+      "now": 2,
+      "reason": "retired by #2311"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplMatchweekEvents",
+      "now": 3,
+      "reason": "retired by #2311"
     }
   ]
 }

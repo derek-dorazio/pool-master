@@ -2,7 +2,6 @@ import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import {
-  eplSlotCodeOf,
   toEplFieldParticipants,
   toEplGameScoreUpdates,
   toEplMatchweekEvent,
@@ -28,13 +27,6 @@ describe('a season\'s matchweek events', () => {
     const events = toEplMatchweekEvents(2026, matches2026);
 
     expect(events.map((event) => event.providerSlots.map((play) => play.code))).toEqual([['REG:11'], ['REG:12']]);
-  });
-});
-
-describe('a Premier League match\'s code', () => {
-  it('is the regular season\'s code for its round number (#2182), the code a matchweek slot\'s mapping names', () => {
-    expect(eplSlotCodeOf(cityFulham)).toBe('REG:11');
-    expect(matchweek12.map(eplSlotCodeOf)).toEqual(matchweek12.map(() => 'REG:12'));
   });
 });
 

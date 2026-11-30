@@ -326,6 +326,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const mapping = await this.prisma.sportEventProviderMapping.findFirst({
       where: { sportEventId, provider: { code } },
       select: {
+        // An event never crosses competitions (#2154), so any of its slots names its competition.
+        sportEvent: { select: { slots: { take: 1, select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { eventGrouping: true } } } } } } } } } },
         sportLeagueProviderMapping: {
           select: {
             providerLeague: { select: { code: true } },
@@ -339,11 +341,15 @@ export class PrismaSportEventRepository implements SportEventRepository {
         },
       },
     });
-    if (mapping === null) return null;
+    // poolmaster-allow-position: an event never crosses competitions, so any slot names its competition
+    const competition = mapping?.sportEvent.slots.at(0)?.seasonSlot.seasonCompetition.competition;
+    if (mapping === null || competition === undefined) return null;
     const league = mapping.sportLeagueProviderMapping;
     return {
       providerLeagueCode: league.providerLeague.code,
+      // A Season has one provider id per league mapping (the mappings' season and provider key).
       providerSeasonId: league.seasonMappings.at(0)?.providerSeasonId ?? null,
+      eventGrouping: competition.eventGrouping,
       providerSlotCodes: league.slotMappings.flatMap((slot) => (slot.providerValue === null ? [] : [slot.providerValue])),
     };
   }

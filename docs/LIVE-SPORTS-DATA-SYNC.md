@@ -25,11 +25,16 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   `nba-2025-postseason`). Those ids are on their way out (#2182). A field or scores job for a game
   league's event now asks by where the event is in the schedule, its **feed scope**
   (`findFeedScope`): the provider league's code, the Season's provider id, and the provider codes
-  of the event's Season slots (`REG:12`). The NFL's weeks and the Premier League's matchweeks are
-  read that way: the adapter keeps the Season's games whose code is one asked for, comparing the
-  whole code and never taking it apart. The leagues not yet moved still parse their ids back. Only
-  the import builds them, and it links an id only to the league's own events (`findByProviderRefs`
-  takes the sport league).
+  of the event's Season slots (`REG:12`), with how its competition groups its slots. An event of
+  an `EVENT_PER_SLOT` competition whose league has a row in the **games endpoint table** (the NFL's
+  and the Premier League's: `NFL_GAMES_ENDPOINT`, `EPL_MATCHES_ENDPOINT`) is read by one generic
+  read (`readSlotGames`). It reads the Season's games from the row's path and keeps those whose
+  code is one asked for. `gameSlotCodeOf`, the one builder of a code from a game, builds that code
+  from the row's season-type field and spelling and its place field, and compares it whole,
+  never taking it apart. The import codes its plays with the same builder. A league adds a row,
+  not a reader. Every other event, a postseason included, is still read by its id until its
+  bracket moves into the model (10h-2). Only the import builds those ids (until #2311), and it
+  links an id only to the league's own events (`findByProviderRefs` takes the sport league).
 - **An event covers Season slots by `sport_event_slots` rows** (#2004): each slot at most one
   event's, in the event's own Season, and an event with slots takes its dates from them. Only a
   test event and the migration backfill write them until slice 8 makes the sync write them. A

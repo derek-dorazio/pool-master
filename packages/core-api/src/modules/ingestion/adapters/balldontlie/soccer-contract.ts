@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
+import type { GamesEndpoint } from './provider-slot-codes';
 
 /** `SoccerTeam`, from a season's teams list. A match names its teams by id alone. */
 export const soccerTeamSchema = z.object({
@@ -47,3 +48,16 @@ export const soccerMatchListSchema = z.object({
   data: z.array(soccerMatchSchema),
   meta: balldontliePaginationSchema.optional(),
 });
+
+/**
+ * The Premier League's row of the games endpoint table (#2182): a season's matches, each match's
+ * code its `round_number` in the regular season, which is all the league has. The endpoint takes
+ * no round filter, so a season is read whole.
+ */
+export const EPL_MATCHES_ENDPOINT: GamesEndpoint<SoccerMatch> = {
+  path: '/epl/v2/matches',
+  schema: soccerMatchListSchema,
+  season: { param: 'season', list: false },
+  query: {},
+  place: 'round_number',
+};

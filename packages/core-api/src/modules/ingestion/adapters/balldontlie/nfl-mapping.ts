@@ -15,11 +15,11 @@ import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderBracketMatch, ProviderParticipant, ProviderRosterPlayer, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
-import { NflSeasonType, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
+import { NFL_GAMES_ENDPOINT, NflSeasonType, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
+import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
 
 
 /**
@@ -91,34 +91,38 @@ export function scopeOfGame(game: NflGame): NflScope {
     : { kind: NflScopeKind.WEEK, season, week: required(game.week, game.id, 'week') };
 }
 
-function eventStatus(scope: NflScope, games: readonly NflGame[]): SportEvent['status'] {
-  const complete = scope.kind === NflScopeKind.WEEK || games.length >= NFL_POSTSEASON_GAMES;
-  return eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), complete);
-}
 
 /** One event for a scope's games, which must be at least one. */
 export function toNflSportEvent(scope: NflScope, games: readonly NflGame[]): SportEvent {
+  return scope.kind === NflScopeKind.POSTSEASON
+    // The playoffs are four rounds, and over only once all their games are.
+    ? toNflGamesEvent(nflScopeId(scope), 'NFL Playoffs', games, { rounds: NFL_POSTSEASON_ROUNDS, complete: games.length >= NFL_POSTSEASON_GAMES })
+    : toNflGamesEvent(nflScopeId(scope), `NFL Week ${String(scope.week)}`, games, { rounds: 1, complete: true });
+}
+
+/**
+ * One event of games, which must be at least one, by the id and name it is given, and its rounds and
+ * whether its games are all it will have: a scope's, or a week event's read by its slot's code
+ * (#2182), which keeps the id it was asked by and is one round.
+ */
+export function toNflGamesEvent(externalId: string, name: string, games: readonly NflGame[], shape: { rounds: number; complete: boolean }): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
-  const status = eventStatus(scope, games);
+  const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), shape.complete);
   return {
-    externalId: nflScopeId(scope),
+    externalId,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.FOOTBALL,
-    name: scope.kind === NflScopeKind.POSTSEASON ? 'NFL Playoffs' : `NFL Week ${String(scope.week)}`,
+    name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     status,
-    // A week's games are one round; the playoffs are four.
-    rounds: scope.kind === NflScopeKind.WEEK ? 1 : NFL_POSTSEASON_ROUNDS,
+    rounds: shape.rounds,
     fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
-    providerSlots: slotPlaysOf(games.map((game, index) => ({ code: nflSlotCodeOf(game), start: times[index] }))),
+    providerSlots: slotPlaysOf(games.flatMap((game, index) => {
+      const code = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
+      return code === null ? [] : [{ code, start: times[index] }];
+    })),
   };
-}
-
-/** A game's code (#2005): its season type and the vendor's own week, which numbers the postseason too. */
-export function nflSlotCodeOf(game: NflGame): string {
-  const seasonType = required(game.postseason, game.id, 'postseason') ? ProviderSeasonType.POSTSEASON : ProviderSeasonType.REGULAR_SEASON;
-  return providerSlotCode(seasonType, required(game.week, game.id, 'week'));
 }
 
 /** Every scope the games cover, as one event each, earliest first. */

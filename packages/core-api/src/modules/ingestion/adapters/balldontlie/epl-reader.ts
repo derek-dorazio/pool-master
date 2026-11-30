@@ -11,17 +11,13 @@
  * that is never replayed by cancelling it, as with loaded data.
  */
 
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { DateRange, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import {
   EPL_MATCHES_PATH,
   EPL_TEAMS_PATH,
-  eplMatchweekOf,
-  eplSlotCodeOf,
   toEplFieldParticipants,
-  toEplGameScoreUpdates,
-  toEplMatchweekEvent,
+  toEplGamesEvent,
   toEplMatchweekEvents,
   toEplScheduledGames,
   toEplTeamParticipant,
@@ -49,18 +45,12 @@ export class EplReader {
   }
 
   /**
-   * A matchweek event's teams, read by its Season slots' codes (#2182): the season's matches whose
-   * code is one asked for, the whole code compared. Null when the vendor has none of them. The event
-   * keeps the id it was asked by.
+   * A matchweek event's teams from its matches (#2182): the teams playing them, named from the
+   * season's teams list. The event keeps the id it was asked by.
    */
-  async slotDetails(eventId: string, season: number, codes: ReadonlySet<string>): Promise<SportEventDetail | null> {
-    const matches = await this.slotMatches(season, codes);
-    if (matches.length === 0) return null;
-    // poolmaster-allow-position: a slot's matches are one matchweek, so any of them names it
-    const first = matches[0];
+  async slotDetails(eventId: string, season: number, matches: readonly SoccerMatch[]): Promise<SportEventDetail> {
     const teams = await this.client.get(EPL_TEAMS_PATH, { season }, soccerTeamListSchema);
-    const participants = toEplFieldParticipants(matches, teams.data);
-    return { ...toEplMatchweekEvent({ season, matchweek: eplMatchweekOf(first) }, matches), externalId: eventId, participants, games: toEplScheduledGames(matches) };
+    return { ...toEplGamesEvent(eventId, eventId, matches), participants: toEplFieldParticipants(matches, teams.data), games: toEplScheduledGames(matches) };
   }
 
   /**
@@ -70,16 +60,6 @@ export class EplReader {
   async teams(): Promise<ProviderParticipant[]> {
     const page = await this.client.get(EPL_TEAMS_PATH, {}, soccerTeamListSchema);
     return page.data.map(toEplTeamParticipant);
-  }
-
-  /** Every match in the slots the codes name, with its teams, state and score (#2182). */
-  async slotScores(eventId: string, season: number, codes: ReadonlySet<string>): Promise<LiveScoreResult> {
-    return { category: 'GAME', externalEventId: eventId, games: toEplGameScoreUpdates(await this.slotMatches(season, codes)) };
-  }
-
-  private async slotMatches(season: number, codes: ReadonlySet<string>): Promise<SoccerMatch[]> {
-    // A match with no round number is in no matchweek, so no slot asks for it.
-    return (await this.matchesOf(season)).filter((match) => match.round_number !== undefined && match.round_number !== null && codes.has(eplSlotCodeOf(match)));
   }
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {

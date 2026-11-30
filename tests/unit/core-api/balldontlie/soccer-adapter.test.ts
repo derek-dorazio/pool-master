@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { EventGrouping, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -94,7 +94,7 @@ const worldCupRequests = (api: FakeBalldontlie) => requestsTo(api, '/fifa/');
 
 
 /** A matchweek event's place in the 2026 season (#2182): the code its slot's mapping names. */
-const eplWeek = (matchweek: number) => ({ providerLeagueCode: 'epl', providerSeasonId: '2026', providerSlotCodes: [`REG:${String(matchweek)}`] });
+const eplWeek = (matchweek: number) => ({ providerLeagueCode: 'epl', providerSeasonId: '2026', providerSlotCodes: [`REG:${String(matchweek)}`], eventGrouping: EventGrouping.EVENT_PER_SLOT });
 
 describe('BalldontlieAdapter (soccer: the Premier League)', () => {
   let restore: (() => void) | undefined;

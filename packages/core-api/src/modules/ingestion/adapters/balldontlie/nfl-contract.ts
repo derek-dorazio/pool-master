@@ -15,6 +15,7 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
+import { ProviderSeasonType, type GamesEndpoint } from './provider-slot-codes';
 
 /** The `season_types[]` values of `/nfl/v1/games`: 1 is the preseason, which no event covers. */
 export const NflSeasonType = {
@@ -76,6 +77,23 @@ export const nflGameListSchema = z.object({
   data: z.array(nflGameSchema),
   meta: balldontliePaginationSchema.optional(),
 });
+
+/**
+ * The NFL's row of the games endpoint table (#2182): a season's regular season and postseason
+ * games, each game's code its `postseason` flag spelled `REG` or `POST` and the vendor's `week`,
+ * which numbers the postseason's rounds too.
+ */
+export const NFL_GAMES_ENDPOINT: GamesEndpoint<NflGame> = {
+  path: '/nfl/v1/games',
+  schema: nflGameListSchema,
+  season: { param: 'seasons[]', list: true },
+  query: { 'season_types[]': [NflSeasonType.REGULAR_SEASON, NflSeasonType.POSTSEASON] },
+  seasonType: {
+    field: 'postseason',
+    spellings: [{ value: false, seasonType: ProviderSeasonType.REGULAR_SEASON }, { value: true, seasonType: ProviderSeasonType.POSTSEASON }],
+  },
+  place: 'week',
+};
 
 /**
  * `NFLStandings` from `/nfl/v1/standings`: a team's place in its conference. `playoff_seed` is the

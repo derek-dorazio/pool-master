@@ -1,4 +1,4 @@
-import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus } from './enums';
+import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping } from './enums';
 
 /**
  * Each provider adapter's own id, by its Provider code (#1997): the key the provider registry and
@@ -59,6 +59,8 @@ export interface ProviderEventScope {
   providerLeagueCode: string;
   providerSeasonId: string | null;
   providerSlotCodes: readonly string[];
+  /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its codes. */
+  eventGrouping: EventGrouping;
 }
 
 /** An event's id at a provider, as the provider adapters key it: the adapter's id and the event's. */
