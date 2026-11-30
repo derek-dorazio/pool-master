@@ -67,7 +67,7 @@ export class EventSyncJobs {
     const feedRef = eventFeedRef(event);
     if (feedRef === undefined) throw new PermanentBackgroundJobError(`Sport event ${event.id} has no id at its league's provider any more`);
     const scope = { sport: event.sport, providerId: feedRef.providerId, eventId: feedRef.externalId };
-    const feed = () => this.deps.feeds.runEventSync({ ...scope, kinds: [kind] });
+    const feed = () => this.deps.feeds.runEventSync({ ...scope, sportEventId: event.id, kinds: [kind] });
 
     if (payload.syncRunId !== undefined) {
       return this.runSubmitted(payload.syncRunId, feed, context, { ...scope, kind, sportEventId: event.id });

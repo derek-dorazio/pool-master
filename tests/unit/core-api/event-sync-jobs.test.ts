@@ -130,8 +130,8 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     await runner.drain();
 
     expect(runEventSync.mock.calls).toEqual([
-      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', kinds: [ProviderSyncKind.FIELD] }],
-      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', kinds: [ProviderSyncKind.SCORES] }],
+      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, kinds: [ProviderSyncKind.FIELD] }],
+      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, kinds: [ProviderSyncKind.SCORES] }],
     ]);
     expect(runs.jobs.rows.map((job) => job.status)).toEqual([BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.SUCCEEDED]);
     // The job that ran each run is named on it, so Activity opens a job's runs.
@@ -252,7 +252,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     await expect(eventSyncJobs.run(ProviderSyncKind.FIELD, { sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE }))
       .resolves.toEqual({ changedCount: 0 });
 
-    expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', kinds: [ProviderSyncKind.FIELD] });
+    expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, kinds: [ProviderSyncKind.FIELD] });
     expect(runs.rows).toEqual([expect.objectContaining({
       kind: ProviderSyncKind.FIELD, trigger: JobTrigger.SCHEDULE, sportEventId: EVENT_ID, sportLeagueId: 'pga-tour',
       backgroundJobId: 'job-7', status: ProviderSyncRunStatus.COMPLETED,

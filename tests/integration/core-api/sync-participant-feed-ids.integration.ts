@@ -16,7 +16,10 @@ import { IngestionPersistence } from '../../../packages/core-api/src/modules/ing
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { linkedProviderEvent } from '../../support/event-edition';
+import { feedScopeOf, linkedProviderEvent } from '../../support/event-edition';
+
+/** Persists a detail as its feed job does, for the event the test linked it to. */
+const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>, detail: SportEventDetail) => persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(getPrisma(), detail));
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { deleteTestSportLeagues } from '../../support/test-slots';
@@ -64,7 +67,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   return { golfer, detail, event, sportLeagueId: league.id, suffix };
 }
 
-const sync = (detail: SportEventDetail) => new IngestionPersistence(getAppPrisma(), testDomainEvents()).persistEventDetailWithDiagnostics(detail);
+const sync = (detail: SportEventDetail) => persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents()), detail);
 const mappingOf = (externalId: string, sportLeagueId: string) => getPrisma().participantProviderMapping.findUnique({
   where: { providerId_externalId_sportLeagueId_participantType: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, sportLeagueId, participantType: 'INDIVIDUAL' } },
 });

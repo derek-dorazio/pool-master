@@ -58,24 +58,28 @@ function mappingOf(row: Record<string, unknown>) {
   return { externalId: row['externalId'], provider: { code: ProviderCode.BALLDONTLIE }, sportEvent: row };
 }
 
-/**
- * The event reads, which go through the provider's mappings (#2004): the feed's linked events
- * are `rows`, and the one event a field sync reads with its league is `linked`, or the row with
- * the id asked for, playing no slot placed by date window unless the row says so.
- */
-function eventReads(rows: ReadonlyArray<Record<string, unknown>>, linked?: Record<string, unknown> | null) {
+/** The batch read of a sync's linked events, through the provider's mappings (#2004): `rows`. */
+function eventReads(rows: ReadonlyArray<Record<string, unknown>>) {
   return {
-    // The batch read of a sync's events names its feed ids in an OR; a field sync's read of the
-    // events one provider event is linked to names its one feed id.
-    findMany: jest.fn(async (args: { where: { externalId?: unknown } }) => {
-      if (typeof args.where.externalId !== 'string') return rows.map(mappingOf);
-      const { externalId } = args.where;
-      const row = linked !== undefined ? linked : rows.find((candidate) => candidate['externalId'] === externalId);
-      return row === null || row === undefined ? [] : [{ sportEvent: { slots: [], ...row } }];
-    }),
+    findMany: jest.fn(async (..._args: unknown[]) => rows.map(mappingOf)),
     findFirst: jest.fn(),
   };
 }
+
+/**
+ * The field sync's read of the event its job is about (#2182): `linked` when the test names it,
+ * otherwise the row with the id asked for, playing no slot placed by date window unless the row
+ * says so.
+ */
+function jobEventRead(rows: ReadonlyArray<Record<string, unknown>>, linked?: Record<string, unknown> | null) {
+  return jest.fn(async (args: { where: { id: string } }) => {
+    const row = linked !== undefined ? linked : rows.find((candidate) => candidate['id'] === args.where.id);
+    return row === null || row === undefined ? null : { slots: [], ...row };
+  });
+}
+
+/** A field sync's job, about the event every double here stores. */
+const JOB_SCOPE = { sportEventId: 'sport-event-1' };
 
 /**
  * A Prisma double for one event's field sync: the event's two reads, one provider participant
@@ -90,8 +94,8 @@ function fieldSyncPrisma(options: {
   createField?: jest.Mock;
 }) {
   return {
-    sportEvent: { update: jest.fn().mockResolvedValue({ id: 'sport-event-1' }) },
-    sportEventProviderMapping: eventReads([options.eventRow], options.linkedEvent),
+    sportEvent: { update: jest.fn().mockResolvedValue({ id: 'sport-event-1' }), findUnique: jobEventRead([options.eventRow], options.linkedEvent) },
+    sportEventProviderMapping: eventReads([options.eventRow]),
     participantProviderMapping: {
       findMany: jest.fn().mockResolvedValue([{
         id: 'mapping-1',
@@ -259,7 +263,7 @@ describe('IngestionPersistence', () => {
     });
     const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger());
 
-    const result = await persistence.persistEventDetailWithDiagnostics(detail);
+    const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
     expect(result.writeDiagnostics.summary).toEqual({
       total: 1,
@@ -329,7 +333,7 @@ describe('IngestionPersistence', () => {
     });
     const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger());
 
-    await persistence.persistEventDetailWithDiagnostics(detail);
+    await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
     expect(prisma.sportEventParticipant.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ seedNumber: expectedSeed }),
@@ -371,7 +375,7 @@ describe('IngestionPersistence', () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail);
+      await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(await readsAfresh(fieldCache)).toBe(true);
     });
@@ -380,7 +384,7 @@ describe('IngestionPersistence', () => {
       const cdn = new RecordingCdnInvalidator();
       const prisma = syncedEvent(jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]));
 
-      await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger(), undefined, cdn).persistEventDetailWithDiagnostics(detail);
+      await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger(), undefined, cdn).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
     });
@@ -395,7 +399,7 @@ describe('IngestionPersistence', () => {
         createField,
       });
 
-      const result = await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger()).persistEventDetailWithDiagnostics(detail);
+      const result = await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger()).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
       expect(createField).not.toHaveBeenCalled();
       expect(result.value.sportEventParticipantsPersisted).toBe(0);
@@ -405,7 +409,7 @@ describe('IngestionPersistence', () => {
       const fieldCache = await cacheHoldingTheField();
       const prisma = syncedEvent(jest.fn().mockRejectedValue(new Error('connection reset')));
 
-      await expect(new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail))
+      await expect(new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger(), fieldCache).persistEventDetailWithDiagnostics(detail, JOB_SCOPE))
         .rejects.toThrow('connection reset');
 
       expect(await readsAfresh(fieldCache)).toBe(true);
@@ -462,7 +466,7 @@ describe('IngestionPersistence', () => {
     const domainEvents = new RecordingDomainEvents();
     const persistence = new IngestionPersistence(asPrismaClient(prisma), domainEvents, fakeLogger());
 
-    await persistence.persistEventDetailWithDiagnostics(detail);
+    await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledWith(expect.objectContaining({
       data: [
@@ -495,7 +499,7 @@ describe('IngestionPersistence', () => {
     const domainEvents = new RecordingDomainEvents();
     const persistence = new IngestionPersistence(asPrismaClient(prisma), domainEvents, fakeLogger());
 
-    const result = await persistence.persistEventDetailWithDiagnostics(detail);
+    const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
 
     expect(result.writeDiagnostics.rows.filter((row) => row.entityType === 'SportEventParticipant').map((row) => row.disposition)).toEqual(['UNCHANGED']);
     expect(prisma.backgroundJob.createMany).toHaveBeenCalledTimes(1);
@@ -609,7 +613,8 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
   function unmappedPrisma(siteParticipants: SiteParticipant[] = [], linked = true) {
     const double = {
       sportLeague: { findMany: jest.fn().mockResolvedValue([]) },
-      sportEventProviderMapping: eventReads([], linked ? linkedRow() : null),
+      sportEvent: { findUnique: jobEventRead([], linked ? linkedRow() : null) },
+      sportEventProviderMapping: eventReads([]),
       sportEventParticipant: {
         findMany: jest.fn().mockResolvedValue([]),
         createManyAndReturn: jest.fn(({ data }: { data: Array<{ participantId: string }> }) => Promise.resolve(
@@ -636,7 +641,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
   async function sync(prisma: ReturnType<typeof unmappedPrisma>, participants: ProviderParticipant[]) {
     const logger = fakeLogger();
-    await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants });
+    await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), logger).persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants }, JOB_SCOPE);
     const [[{ data: mappings }]] = prisma.participantProviderMapping.createMany.mock.calls as Array<[{ data: Array<{ participantId: string; externalId: string }> }]>;
     return { mappings, logger };
   }
@@ -702,7 +707,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     const prisma = unmappedPrisma([], false);
 
     const result = await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger())
-      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('bdl-1', 'Scottie Scheffler')] });
+      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('bdl-1', 'Scottie Scheffler')] }, JOB_SCOPE);
 
     expect(result.value.participantsPersisted).toBe(0);
     expect(prisma.participant.createMany).not.toHaveBeenCalled();
@@ -730,7 +735,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     const prisma = unmappedPrisma();
 
     await expect(new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger())
-      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', 'mock-contest-feed')] }))
+      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', 'mock-contest-feed')] }, JOB_SCOPE))
       .rejects.toThrow('mock-contest-feed has no Provider row');
     expect(prisma.participant.createMany).not.toHaveBeenCalled();
   });
