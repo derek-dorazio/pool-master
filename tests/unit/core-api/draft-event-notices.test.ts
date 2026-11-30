@@ -30,9 +30,13 @@ describe('DraftEventNotices', () => {
   });
 
   function notices(): DraftEventNotices {
+    return new DraftEventNotices(noticeDeps());
+  }
+
+  function noticeDeps(): ConstructorParameters<typeof DraftEventNotices>[0] {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const users = (): User[] => [...world.users.values()];
-    return new DraftEventNotices({
+    return {
       sportEvents: world.sportEventRepo(),
       releaseReadiness: {
         releaseBlockersOf: async (sportEventId) => {
@@ -56,7 +60,7 @@ describe('DraftEventNotices', () => {
       }),
       appBaseUrl: 'https://app.example.test/',
       logger,
-    });
+    };
   }
 
   function draft(overrides: Partial<SportEvent> & { startDate: Date }): SportEvent {
@@ -116,6 +120,21 @@ describe('DraftEventNotices', () => {
     await notices().queueDue(NOW);
 
     expect(outbox.rows.map((row) => row.textBody ?? '')).toEqual([expect.stringContaining('Playoffs starts in 3 days')]);
+  });
+
+  it('sends nothing for a draft whose slot ahead started or was cancelled between the sweep\'s two reads', async () => {
+    world.addUser({ firstName: 'Riley', isRootAdmin: true });
+    const playoffs = draft({ name: 'Playoffs', startDate: new Date(NOW.getTime() - DAY) });
+    world.addSeasonSlot(playoffs.id, { startsAt: inDays(2.5), status: SeasonSlotStatus.SCHEDULED });
+    const repo = world.sportEventRepo();
+    const sweep = new DraftEventNotices({
+      ...noticeDeps(),
+      sportEvents: { findAll: repo.findAll, findSlots: async () => new Map() },
+    });
+
+    await sweep.queueDue(NOW);
+
+    expect(outbox.rows).toEqual([]);
   });
 
   it('greets a root admin with no first name by username, and logs a draft whose readiness cannot be read while still telling the others', async () => {
