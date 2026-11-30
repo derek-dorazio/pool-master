@@ -929,10 +929,10 @@ export class InMemorySportEvents {
         }
         this.tierRows = this.tierRows.filter((row) => !removed.has(row.id));
       },
-      countValuations: async (sportEventSlotId) => new Map(this.tierRows
-        .filter((row) => row.sportEventSlotId === sportEventSlotId)
-        .map((tier): [string, number] => [tier.id, this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id).length])
-        .filter(([, count]) => count > 0)),
+      countValuations: async (sportEventSlotIds) => this.tierRows
+        .filter((row) => sportEventSlotIds.includes(row.sportEventSlotId))
+        .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id).length }))
+        .filter(({ count }) => count > 0),
     };
   }
 
