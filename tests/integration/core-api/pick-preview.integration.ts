@@ -3,7 +3,7 @@
  * answer their published shape, are for the league's commissioners, write nothing, and cost the
  * same SQL statements for a field (or a week) of 2 as of 20.
  */
-import { PickEmMode, PredictedResult, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { PickEmMode, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -122,7 +122,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
     const response = await preview('games', league.id, commissioner, {
       sportEventId: event.id,
       rules: CONFIDENCE,
-      picks: [{ sportEventRoundMatchId: first.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), confidence: 2 }],
+      picks: [{ sportEventRoundMatchId: first.id, sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), confidence: 2 }],
     });
     expect(response.statusCode).toBe(200);
     const parsed = GamePickPreviewResponseSchema.safeParse(response.json());
@@ -130,7 +130,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
     const body = expectDefined(parsed.data);
 
     expect(body).toMatchObject({ selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, gameCount: 2, pickedCount: 1 });
-    expect(body.games[0]?.pick).toEqual({ predictedResult: PredictedResult.TEAM, sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), sideNumber: AWAY_SIDE, confidence: 2 });
+    expect(body.games[0]?.pick).toEqual({ sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), sideNumber: AWAY_SIDE, confidence: 2 });
     expect(body.games.every((game) => !game.locked)).toBe(true);
     expect(await storedRows()).toEqual(before);
   });
@@ -155,7 +155,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
       call: async ({ commissioner, league, event, games }) => okBody(await preview('games', league.id, commissioner, {
         sportEventId: event.id,
         rules: CONFIDENCE,
-        picks: games.map((game) => ({ sportEventRoundMatchId: game.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: rowSideTeam(game, HOME_SIDE), confidence: null })),
+        picks: games.map((game) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: rowSideTeam(game, HOME_SIDE), confidence: null })),
       }), GamePickPreviewResponseSchema),
       rowsShown: (body) => body.pickedCount,
     });

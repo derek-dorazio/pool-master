@@ -65,7 +65,7 @@ export function pickEmWeekCell(week: PickEmBoardWeek, cell: PickEmBoardEntryWeek
         ...(place ? [{ label: 'Place', value: `${place} of ${String(week.placedEntryCount)}` }] : []),
         {
           label: 'Missed',
-          value: cell.missedPicks.length > 0 ? cell.missedPicks.map((miss) => miss.teamName ?? 'Tie').join(', ') : 'None',
+          value: cell.missedPicks.length > 0 ? cell.missedPicks.map((miss) => miss.teamName).join(', ') : 'None',
         },
       ],
     },
@@ -162,7 +162,7 @@ export function reportMissingTeam(sportEventId: string) {
   };
 }
 
-/** A pick named as the board names teams: its team, or "Tie" for a tie pick. */
-export function pickLabel(sportEventParticipantId: string | null, teamName: (fieldRowId: string | null) => string): string {
-  return sportEventParticipantId === null ? 'Tie' : teamName(sportEventParticipantId);
+/** A pick named as the board names teams. */
+export function pickLabel(sportEventParticipantId: string, teamName: (fieldRowId: string | null) => string): string {
+  return teamName(sportEventParticipantId);
 }

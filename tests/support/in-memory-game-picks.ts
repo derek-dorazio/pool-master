@@ -23,7 +23,6 @@ import {
   MatchStatus,
   ParticipantStatus,
   PeriodUnit,
-  PredictedResult,
   type BackgroundJobRequest,
   type ContestEntryMatchPrediction,
   type Participant,
@@ -205,9 +204,7 @@ export class InMemoryGamePicks {
           && sportEventIds.some((sportEventId) => this.inEvent(row, sportEventId)))
         .map((row): ContestEntrySeasonPrediction => {
           const sportEventId = expectDefined(this.matches.get(row.sportEventRoundMatchId)).sportEventId;
-          return row.predictedResult === PredictedResult.TIE
-            ? { ...row, sportEventId, participantId: null }
-            : { ...row, sportEventId, participantId: expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
+          return { ...row, sportEventId, participantId: expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
         }),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
       save: async ({ contestEntryId, sportEventId, at: when, decide }) => {

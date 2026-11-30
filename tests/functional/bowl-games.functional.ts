@@ -18,7 +18,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestStatus, MatchSide, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchSide, SelectionType, Sport } from '@poolmaster/shared/domain';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -184,8 +184,8 @@ describe('SDK Functional: bowl games (#2154)', () => {
       path: week,
       body: {
         picks: [
-          { sportEventRoundMatchId: bowl1.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: expectDefined(rowSideTeam(bowl1, AWAY_SIDE)), confidence: null },
-          { sportEventRoundMatchId: bowl2.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: expectDefined(rowSideTeam(bowl2, HOME_SIDE)), confidence: null },
+          { sportEventRoundMatchId: bowl1.id, sportEventParticipantId: expectDefined(rowSideTeam(bowl1, AWAY_SIDE)), confidence: null },
+          { sportEventRoundMatchId: bowl2.id, sportEventParticipantId: expectDefined(rowSideTeam(bowl2, HOME_SIDE)), confidence: null },
         ],
         tiebreakerValue: 20,
       },

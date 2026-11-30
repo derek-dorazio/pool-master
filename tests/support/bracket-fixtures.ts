@@ -9,13 +9,11 @@
 import {
   MatchSide,
   MatchStatus,
-  PredictedResult,
   parseContestScoringSettings,
   type KnockoutRoundPointsSettings,
   type ParticipantContestScoringRule,
   type SportEventRoundMatch,
   type SportEventRoundSlot,
-  type TeamChoice,
 } from '@poolmaster/shared/domain';
 import { bracketRoundSlots, withSlotTiebreakers } from './round-slots';
 import { homeAwayOf, legacyMatch, withHomeAway } from './match-sides';
@@ -149,8 +147,8 @@ export function withResults(bracket: readonly SportEventRoundMatch[], results: R
 }
 
 /** One bracket pick: the team (field row id) an entry says wins game `m<matchNumber>`. */
-export function bracketPick(matchNumber: number, team: string): { sportEventRoundMatchId: string } & TeamChoice {
-  return { sportEventRoundMatchId: `m${matchNumber}`, predictedResult: PredictedResult.TEAM, sportEventParticipantId: team };
+export function bracketPick(matchNumber: number, team: string): { sportEventRoundMatchId: string; sportEventParticipantId: string } {
+  return { sportEventRoundMatchId: `m${matchNumber}`, sportEventParticipantId: team };
 }
 
 /** A contest configuration's knockout round-points rule, read back as the adapter reads it. */

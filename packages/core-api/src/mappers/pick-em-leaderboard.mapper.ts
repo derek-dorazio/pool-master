@@ -31,13 +31,12 @@ export interface PickEmLeaderboardEntryWeekRow {
 }
 
 export interface PickEmLeaderboardMissedPickRow {
-  /** Null for a tie pick. */
-  teamName: string | null;
+  teamName: string;
 }
 
 export interface PickEmLeaderboardEntryPickRow {
   sportEventRoundMatchId: string;
-  sportEventParticipantId: string | null;
+  sportEventParticipantId: string;
   outcome: PickOutcome;
 }
 

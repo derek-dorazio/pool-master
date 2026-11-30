@@ -32,7 +32,6 @@ import {
   MatchSideOutcome,
   MatchSide,
   PickOutcome,
-  PredictedResult,
   SelectionType,
   Sport,
   isAtPlace,
@@ -273,7 +272,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
     const path = (entryId: string) => ({ contestId, entryId, sportEventId: eventId });
-    const pick = (place: MatchPlace, seed: number) => ({ sportEventRoundMatchId: gameId(place), predictedResult: PredictedResult.TEAM, sportEventParticipantId: row(seed), confidence: null });
+    const pick = (place: MatchPlace, seed: number) => ({ sportEventRoundMatchId: gameId(place), sportEventParticipantId: row(seed), confidence: null });
     // The bracket's 15 games in bracket order: round 1's eight, round 2's four, the semi-finals and the final.
     const BRACKET_ORDER = [1, 2, 3, 4, 5, 6, 7, 8].map((matchNumber) => at(1, matchNumber))
       .concat([1, 2, 3, 4].map((matchNumber) => at(2, matchNumber)), [at(3, 1), at(3, 2), at(4, 1)]);
@@ -493,7 +492,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const aliceEntry = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;
     const bobEntry = expectDefined((await enterContest({ client: bob.client, path: { contestId } })).data).entry.id;
     const path = (entryId: string) => ({ contestId, entryId, sportEventId: eventId });
-    const pick = (place: MatchPlace, seed: number) => ({ sportEventRoundMatchId: gameId(place), predictedResult: PredictedResult.TEAM, sportEventParticipantId: row(seed), confidence: null });
+    const pick = (place: MatchPlace, seed: number) => ({ sportEventRoundMatchId: gameId(place), sportEventParticipantId: row(seed), confidence: null });
     const divisional = (view: { games: Array<MatchPlace & PickSides> }) =>
       [at(2, 1), at(2, 2)].map((place) => {
         const game = expectDefined(view.games.find((each) => isAtPlace(each, place)));
@@ -601,7 +600,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const entryId = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;
     const path = { contestId, entryId, sportEventId: eventId };
-    const pick = (place: MatchPlace, seed: number) => ({ sportEventRoundMatchId: gameId(place), predictedResult: PredictedResult.TEAM, sportEventParticipantId: row(seed), confidence: null });
+    const pick = (place: MatchPlace, seed: number) => ({ sportEventRoundMatchId: gameId(place), sportEventParticipantId: row(seed), confidence: null });
 
     // The bracket asks the three games from the semi-finals on, and no pick of the play-in.
     const fresh = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: commissioner.client, path })).data);

@@ -12,7 +12,6 @@
 import type {
   ContestScoringSettings,
   ContestRules,
-  PredictedChoice,
   PredictionSelectionType,
   SportEventRoundMatch,
   SurvivorWeekOutcome,
@@ -72,18 +71,19 @@ export interface PredictionSeason {
   outcomeOfRound: ReadonlyMap<number, SurvivorWeekOutcome | null>;
 }
 
-/** One pick as the week's rules read it: a team, or a tie (#792). */
-export type WeekPrediction = PredictedChoice & {
+/** One pick as the week's rules read it: the team it says wins (#2016: no tie picks). */
+export interface WeekPrediction {
   sportEventRoundMatchId: string;
+  sportEventParticipantId: string;
   confidence: number | null;
-};
+}
 
 /** Each game's teams the entry may pick, by match id, and which of its picks stand. */
 export interface ResolvedPicks<Pick extends WeekPrediction> {
   sides: Map<string, PredictedSides>;
   /** The picks that stand. */
   kept: Pick[];
-  /** The picks that do not: a team its game does not offer the entry, or a tie where the engine takes none. */
+  /** The picks that do not: a team its game does not offer the entry. */
   stranded: Pick[];
 }
 
@@ -98,11 +98,6 @@ export interface PredictionEngine {
   readonly onePickPerRound: boolean;
   /** Whether the week's rules read the entry's earlier weeks of the contest (survivor's used teams and elimination). */
   readonly readsEarlierWeeks: boolean;
-  /**
-   * Whether a pick may say a game ends level (#792): pick'em, where the sport offers tie picks
-   * (`SportPickEm.tiePicks`). A bracket and a survivor pick always name a team.
-   */
-  readonly takesTiePicks: boolean;
 
   /**
    * The game whose total points the entry's tiebreaker guesses (#717): the game its slot names as

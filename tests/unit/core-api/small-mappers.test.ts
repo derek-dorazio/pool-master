@@ -15,7 +15,6 @@ import {
   PlanFeature,
   PlanFeatureGroupOrder,
   PlanFeatureOrder,
-  PredictedResult,
   ProviderCode,
   Sport,
   SurvivorWeekOutcome,
@@ -483,7 +482,6 @@ describe('toGamePicksResponse', () => {
     selectionType: 'PICK_EM',
     mode: null,
     againstTheSpread: false,
-    tiePicksOffered: false,
     survivor: null,
     status: 'DRAFT',
     submittedAt,
@@ -498,7 +496,7 @@ describe('toGamePicksResponse', () => {
     maxPossiblePoints: null,
     games,
   } as unknown as GamePicksView);
-  const pick = { predictedResult: PredictedResult.TEAM, sportEventParticipantId: 'h', confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
+  const pick = { sportEventParticipantId: 'h', confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
 
   it('sends a game with no pick as a null pick, an unsubmitted entry\'s submission time as null, and the highest tiebreaker a save takes', () => {
     const dto = toGamePicksResponse(view([game({})], null));
@@ -513,18 +511,17 @@ describe('toGamePicksResponse', () => {
 
     expect(dto.submittedAt).toBe(ISO);
     expect(dto.games[0].pick).toEqual({
-      predictedResult: PredictedResult.TEAM, sportEventParticipantId: 'h', sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
+      sportEventParticipantId: 'h', sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
     });
   });
 
-  it('sends each side with where it plays, and a pick\'s side as the side its team is predicted on, none for a tie or a team on no side', () => {
-    const tie = { predictedResult: PredictedResult.TIE, sportEventParticipantId: null, confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
-    const elsewhere = { predictedResult: PredictedResult.TEAM, sportEventParticipantId: 'x', confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
+  it('sends each side with where it plays, and a pick\'s side as the side its team is predicted on, none for a team on no side', () => {
+    const elsewhere = { sportEventParticipantId: 'x', confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
 
-    const dto = toGamePicksResponse(view([game({ pick }), game({ pick: tie }), game({ pick: elsewhere })], AT));
+    const dto = toGamePicksResponse(view([game({ pick }), game({ pick: elsewhere })], AT));
 
     expect(dto.games[0].sides.map((side) => [side.sideNumber, side.homeAway])).toEqual([[AWAY_SIDE, HomeAway.AWAY], [HOME_SIDE, HomeAway.HOME]]);
-    expect(dto.games.map((each) => each.pick?.sideNumber)).toEqual([HOME_SIDE, null, null]);
+    expect(dto.games.map((each) => each.pick?.sideNumber)).toEqual([HOME_SIDE, null]);
   });
 
   it('sends a survivor pick\'s week outcome as the season decided it', () => {
@@ -549,7 +546,6 @@ describe('toGamePickPreviewResponse', () => {
       selectionType: 'PICK_EM',
       mode: null,
       againstTheSpread: false,
-      tiePicksOffered: false,
       pickedCount: 0,
       gameCount: 0,
       tiebreakerMatchId: null,

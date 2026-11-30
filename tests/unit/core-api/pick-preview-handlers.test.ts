@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { HomeAway, MatchStatus, PickEmMode, PredictedResult, SelectionType } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, PickEmMode, SelectionType } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
 import type { GamesPreview, PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -46,7 +46,6 @@ function gamesPreview(withPick: boolean): GamesPreview {
     selectionType: SelectionType.PICK_EM,
     mode: PickEmMode.STRAIGHT_UP,
     againstTheSpread: false,
-    tiePicksOffered: false,
     pickedCount: withPick ? 1 : 0,
     gameCount: 1,
     tiebreakerMatchId: GAME,
@@ -58,7 +57,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
         { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), predictedTeam: team(HOME), spread: null },
       ],
       locked: false,
-      pick: withPick ? { sportEventRoundMatchId: GAME, predictedResult: PredictedResult.TEAM, sportEventParticipantId: AWAY, confidence: null } : null,
+      pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, confidence: null } : null,
     }],
   };
 }
@@ -90,13 +89,13 @@ describe('pick preview handlers', () => {
 
     const reply = await callHandler(handlers.previewGamePicks, stubRequest({
       params: { id: 'league-1' },
-      body: { sportEventId: EVENT, rules, picks: [{ sportEventRoundMatchId: GAME, predictedResult: PredictedResult.TEAM, sportEventParticipantId: AWAY }] },
+      body: { sportEventId: EVENT, rules, picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY }] },
     }));
 
     expect(predictions.previewGames.mock.calls).toEqual([[{
       sportEventId: EVENT,
       rules,
-      picks: [{ sportEventRoundMatchId: GAME, predictedResult: PredictedResult.TEAM, sportEventParticipantId: AWAY, confidence: null }],
+      picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, confidence: null }],
     }]]);
     const body = GamePickPreviewResponseSchema.parse(reply.body);
     expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locked: false, pick: { sportEventParticipantId: AWAY, confidence: null } });

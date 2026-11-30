@@ -436,7 +436,7 @@ scores and shoot-outs are real, and the odds are made up. Each loads as the hock
 
 ## Seeded soccer weeks
 
-Three test seeds hold soccer weeks as played (#787), for trying pick'em with draw picks and
+Three test seeds hold soccer weeks as played (#787), for trying pick'em (where a drawn game earns no pick a point) and
 Last Man Standing. Each week is its own event of one round whose games link nowhere, as an NFL
 week is, and every week's field holds all the league's teams:
 

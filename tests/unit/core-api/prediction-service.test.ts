@@ -13,14 +13,10 @@ import {
   HomeAway,
   MatchStatus,
   PickEmMode,
-  PredictedResult,
   SelectionType,
   SportEventStatus,
   contestEntryEventStatus,
-  getSportDefinition,
   type ContestEntry,
-  type Sport,
-  type SportDefinition,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -40,10 +36,7 @@ const NOW = new Date('2026-09-10T20:00:00.000Z');
 const at = (offsetHours: number) => new Date(NOW.getTime() + offsetHours * HOUR);
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 
-/** The world's sport, as a sport whose pick'em pools offer tie picks (soccer's draw, #792) reads it. */
-const offeringTiePicks = (sport: Sport): SportDefinition => ({ ...getSportDefinition(sport), pickEm: { tiePicks: true, againstTheSpread: false } });
-
-function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; selectionType?: SelectionType; tiePicks?: boolean } = {}) {
+function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; selectionType?: SelectionType } = {}) {
   const logger = fakeLogger();
   /** When set, the next write decides its change and then fails, as a write the database refuses after the check does. */
   let failNextWrite = false;
@@ -114,26 +107,18 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; sele
     logger,
     receipts: { gamePicksSubmitted: async (view, submitted) => { receipts.push(view); receiptWeeks.push(submitted); } },
     domainEvents: testDomainEvents({ queue: jobQueue }),
-    ...(options.tiePicks ? { sportDefinitionOf: offeringTiePicks } : {}),
     now: () => now,
   });
 
   const input = { contestId: contest.id, entryId: aliceEntry.id, sportEventId: sportEvent.id, actorUserId: alice.id };
   const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryMatchPredictionWrite => ({
     sportEventRoundMatchId: game.id,
-    predictedResult: PredictedResult.TEAM,
     sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
-    confidence,
-  });
-  const tiePick = (game: SportEventRoundMatch, confidence: number | null): ContestEntryMatchPredictionWrite => ({
-    sportEventRoundMatchId: game.id,
-    predictedResult: PredictedResult.TIE,
-    sportEventParticipantId: null,
     confidence,
   });
 
   return {
-    world, week, service, contest, sportEvent, otherEvent, alice, bob, input, pick, tiePick, receipts, receiptWeeks, logger, wakes,
+    world, week, service, contest, sportEvent, otherEvent, alice, bob, input, pick, receipts, receiptWeeks, logger, wakes,
     failNextWrite: () => { failNextWrite = true; },
     games: { thursday, sunday, monday, cancelled, otherWeekGame },
     weekStatus: () => contestEntryEventStatus(expectDefined(world.entries.get(aliceEntry.id)), sportEvent.id),
@@ -255,7 +240,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     await expectRefused(
       context.service.saveGamePicks({
         ...context.input,
-        picks: [{ sportEventRoundMatchId: context.games.thursday.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: 'field-not-playing', confidence: 3 }],
+        picks: [{ sportEventRoundMatchId: context.games.thursday.id, sportEventParticipantId: 'field-not-playing', confidence: 3 }],
       }),
       'PREDICTION_GAME_STARTED', 409,
     );
@@ -266,7 +251,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     await expectRefused(
       context.service.saveGamePicks({
         ...context.input,
-        picks: [{ sportEventRoundMatchId: context.games.sunday.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId ?? '', confidence: 99 }],
+        picks: [{ sportEventRoundMatchId: context.games.sunday.id, sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId ?? '', confidence: 99 }],
       }),
       'PREDICTION_TEAM_NOT_IN_GAME', 400,
     );
@@ -756,54 +741,6 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
   });
 });
 
-describe('PredictionService — tie picks (#792)', () => {
-  it('saves a tie pick, naming no team, in a pick\'em pool whose sport offers tie picks, and says the pool takes them', async () => {
-    const context = setup({ mode: PickEmMode.STRAIGHT_UP, tiePicks: true });
-
-    const view = await context.service.saveGamePicks({ ...context.input, picks: [context.tiePick(context.games.sunday, null)] });
-
-    expect(view.tiePicksOffered).toBe(true);
-    expect(context.storedPicks()).toEqual([['game-2', null, null]]);
-    expect(view.games.find((game) => game.match.id === 'game-2')?.pick).toMatchObject({ predictedResult: PredictedResult.TIE, sportEventParticipantId: null });
-  });
-
-  it('swaps a team pick for a tie pick on the same game, and back', async () => {
-    const context = setup({ mode: PickEmMode.STRAIGHT_UP, tiePicks: true });
-    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, null)] });
-
-    await context.service.saveGamePicks({ ...context.input, picks: [context.tiePick(context.games.sunday, null)] });
-    expect(context.storedPicks()).toEqual([['game-2', null, null]]);
-
-    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, null, 'away')] });
-    expect(context.storedPicks()).toEqual([['game-2', homeAwayOf(context.games.sunday).awaySportEventParticipantId, null]]);
-  });
-
-  it('submits a confidence week whose picks include a tie, each value used once', async () => {
-    const context = setup({ mode: PickEmMode.CONFIDENCE, tiePicks: true });
-    await context.service.saveGamePicks({
-      ...context.input,
-      picks: [context.pick(context.games.thursday, 3), context.tiePick(context.games.sunday, 2), context.pick(context.games.monday, 1)],
-      tiebreakerValue: 41,
-    });
-
-    const view = await context.service.submitGamePicks(context.input);
-
-    expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
-  });
-
-  it('refuses a tie pick with 422 PREDICTION_TIE_NOT_OFFERED where the sport offers none, saving nothing of the batch', async () => {
-    const context = setup({ mode: PickEmMode.STRAIGHT_UP });
-
-    await expectRefused(
-      context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, null), context.tiePick(context.games.sunday, null)] }),
-      'PREDICTION_TIE_NOT_OFFERED',
-      422,
-    );
-    expect(context.storedPicks()).toEqual([]);
-    expect((await context.service.getGamePicks(context.input)).tiePicksOffered).toBe(false);
-  });
-});
-
 describe('PredictionService.previewGames on a pick\'em setup, before it is saved', () => {
   const CONFIDENCE = { selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
 
@@ -846,20 +783,5 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     expect(preview.games.map((row) => row.locked)).toEqual([true, false, true]);
   });
 
-  it('offers tie picks where the sport does, and drops a tie pick where it does not', async () => {
-    const offered = setup({ tiePicks: true });
-    const withTies = await offered.service.previewGames({
-      sportEventId: offered.sportEvent.id, rules: CONFIDENCE, picks: [offered.tiePick(offered.games.thursday, null)],
-    });
-    const plain = setup();
-    const withoutTies = await plain.service.previewGames({
-      sportEventId: plain.sportEvent.id, rules: CONFIDENCE, picks: [plain.tiePick(plain.games.thursday, null)],
-    });
 
-    expect(withTies.tiePicksOffered).toBe(true);
-    expect(withTies.games[0].pick).toMatchObject({ predictedResult: PredictedResult.TIE });
-    expect(withoutTies.tiePicksOffered).toBe(false);
-    expect(withoutTies.games[0].pick).toBeNull();
-    expect(withoutTies.pickedCount).toBe(0);
-  });
 });

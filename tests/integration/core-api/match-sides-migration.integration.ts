@@ -41,8 +41,11 @@ function migrationStatements(): string[] {
 
 /** The schema as it was before the migration, for the tables it changes. */
 const PUT_BACK = [
-  // Game picks named their team.
-  'ALTER TABLE "contest_entry_match_predictions" DROP CONSTRAINT "contest_entry_match_predictions_side_fkey", DROP CONSTRAINT "contest_entry_match_predictions_side_with_team_result"',
+  // Game picks said TEAM or TIE and named their team, a tie none; a later migration (#2016) dropped tie picks.
+  'CREATE TYPE "PrismaPredictedResult" AS ENUM (\'TEAM\', \'TIE\')',
+  'ALTER TABLE "contest_entry_match_predictions" ADD COLUMN "predicted_result" "PrismaPredictedResult" NOT NULL DEFAULT \'TEAM\', ALTER COLUMN "sport_event_participant_id" DROP NOT NULL',
+  'ALTER TABLE "contest_entry_match_predictions" ADD CONSTRAINT "contest_entry_match_predictions_team_with_team_result" CHECK (("predicted_result" = \'TEAM\') = ("sport_event_participant_id" IS NOT NULL))',
+  'ALTER TABLE "contest_entry_match_predictions" DROP CONSTRAINT "contest_entry_match_predictions_side_fkey"',
   'DROP INDEX "contest_entry_match_predictions_sport_event_round_match_id__idx"',
   'ALTER TABLE "contest_entry_match_predictions" DROP COLUMN "sport_event_round_match_side_id"',
   'CREATE INDEX "contest_entry_match_predictions_sport_event_round_match_id_idx" ON "contest_entry_match_predictions"("sport_event_round_match_id")',
@@ -174,7 +177,10 @@ function readMigrated(tx: Prisma.TransactionClient, sportEventId: string, contes
         },
       },
     }),
-    tx.contestEntryMatchPrediction.findMany({ where: { contestEntryId }, select: { sportEventRoundMatchId: true, predictedResult: true, sportEventParticipantId: true, sportEventRoundMatchSideId: true } }),
+    // Read raw: the client no longer knows the old `predicted_result` column.
+    tx.$queryRaw<{ sportEventRoundMatchId: string; predictedResult: string; sportEventParticipantId: string | null; sportEventRoundMatchSideId: string | null }[]>`${uncachedStatement()} SELECT "sport_event_round_match_id"::text AS "sportEventRoundMatchId", "predicted_result"::text AS "predictedResult",
+      "sport_event_participant_id"::text AS "sportEventParticipantId", "sport_event_round_match_side_id"::text AS "sportEventRoundMatchSideId"
+      FROM "contest_entry_match_predictions" WHERE "contest_entry_id" = ${contestEntryId}::uuid`,
   ]);
 }
 
@@ -203,7 +209,7 @@ async function migrate(event: Awaited<ReturnType<typeof eventWithField>>, matche
     }
     for (const pick of picks) {
       // poolmaster-allow-query-in-loop: a few fixture picks
-      await tx.$executeRaw`INSERT INTO "contest_entry_match_predictions" ("contest_entry_id", "sport_event_round_match_id", "predicted_result", "sport_event_participant_id", "picked_at", "updated_at")
+      await tx.$executeRaw`${uncachedStatement()} INSERT INTO "contest_entry_match_predictions" ("contest_entry_id", "sport_event_round_match_id", "predicted_result", "sport_event_participant_id", "picked_at", "updated_at")
         VALUES (${contestEntryId}::uuid, ${pick.matchId}::uuid, ${pick.result}::"PrismaPredictedResult", ${pick.team}::uuid, now(), now())`;
     }
     for (const statement of migrationStatements()) {

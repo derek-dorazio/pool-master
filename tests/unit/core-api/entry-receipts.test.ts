@@ -33,12 +33,12 @@ function team(name: string): GamePickTeam {
   return { sportEventParticipantId: `sep-${name}`, participantId: `participant-${name}`, name, seedNumber: null };
 }
 
-/** One game of the view: `away` at `home`, the entry's pick of `picked` (null for a tie pick), unpicked when undefined. */
+/** One game of the view: `away` at `home`, the entry's pick of `picked`, unpicked when undefined. */
 function game(options: {
   id: string;
   away: string;
   home: string;
-  picked?: string | null;
+  picked?: string;
   confidence?: number;
   homeSpread?: number;
   roundNumber?: number;
@@ -84,7 +84,7 @@ function game(options: {
       ? null
       : {
         sportEventRoundMatchId: options.id,
-        sportEventParticipantId: options.picked === null ? null : `sep-${options.picked}`,
+        sportEventParticipantId: `sep-${options.picked}`,
         confidence: options.confidence ?? null,
       } as ContestEntryMatchPrediction,
     pickScore: null,
@@ -157,7 +157,6 @@ describe('EntryReceipts', () => {
       selectionType: SelectionType.PICK_EM,
       mode: null,
       againstTheSpread: false,
-      tiePicksOffered: false,
       survivor: null,
       status: ContestEntryStatus.SUBMITTED,
       submittedAt: SUBMITTED_AT,
@@ -228,15 +227,19 @@ describe('EntryReceipts', () => {
     expect(text).toContain(`Review entry: https://app.example.test/league/OFFICE24/contests/${contest.id}/entries/${entry.id}`);
   });
 
-  it('names a tie pick in the sport\'s word for it: a draw in soccer', async () => {
+  it('leaves off a pick whose team the game no longer shows, and lists the others', async () => {
     const { contest, event, entry, owners } = await entryIn(SelectionType.PICK_EM, { name: 'Matchday 1', sport: Sport.SOCCER, startDate: KICKOFF });
 
     await submitted(view({ contestId: contest.id, entryId: entry.id, sportEventId: event.id }, {
-      tiePicksOffered: true,
-      games: [game({ id: 'game-1', away: 'Arsenal', home: 'Chelsea', picked: null })],
+      games: [
+        game({ id: 'game-1', away: 'Arsenal', home: 'Chelsea', picked: 'Spurs' }),
+        game({ id: 'game-2', away: 'Fulham', home: 'Everton', picked: 'Everton', matchNumber: 2 }),
+      ],
     }));
 
-    expect(textTo(owners[0].id)).toContain('- Arsenal at Chelsea: Draw');
+    const text = textTo(owners[0].id);
+    expect(text).not.toContain('Arsenal at Chelsea');
+    expect(text).toContain('- Fulham at Everton: Everton');
   });
 
   it('reads a neutral-site game as "vs", a team not yet known as To be decided, a pick on a game with no line by the team alone, and a tiebreaker on no listed game by its total', async () => {

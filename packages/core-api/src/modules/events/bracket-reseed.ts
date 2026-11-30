@@ -8,9 +8,9 @@
  * in its own region. A side an earlier match's link fills keeps that winner.
  */
 
-import { finalRoundsOfMatches, isMatchUnplayed, matchSideOfSideNumber, MatchSide, MatchStatus, sideNumberOfMatchSide, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
+import { finalRoundsOfMatches, isMatchUnplayed, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
 
-/** Both sides of one match of a reseeded round, as the admin sets them: the host on the home side, side 2. */
+/** Both sides of one match of a reseeded round, as the admin sets them: the host on side 2. */
 export interface RoundMatchup {
   matchNumber: number;
   sides: readonly { sideNumber: number; sportEventParticipantId: string }[];
@@ -22,13 +22,20 @@ interface EnteringTeam {
   seedNumber: number | null;
   regionLabel: string | null;
   /** The match and side it already holds in the round: a bye's, or a link's winner's. */
-  fixedAt: { matchNumber: number; side: MatchSide } | null;
+  fixedAt: { matchNumber: number; sideNumber: number } | null;
 }
 
-const SIDES = [MatchSide.HOME, MatchSide.AWAY] as const;
+/**
+ * The side the host of a reseeded game takes, and its visitor's (#2016): side 2 is the home side,
+ * as the sync places a home team.
+ */
+const HOST_SIDE = 2;
+const VISITOR_SIDE = 1;
+/** A match's sides by number, the host's first. */
+const SIDES = [HOST_SIDE, VISITOR_SIDE] as const;
 
-function sideOf(match: Pick<SportEventRoundMatch, 'id' | 'sides'>, side: MatchSide): string | null {
-  return sideParticipantId(match, sideNumberOfMatchSide(side));
+function sideOf(match: Pick<SportEventRoundMatch, 'id' | 'sides'>, sideNumber: number): string | null {
+  return sideParticipantId(match, sideNumber);
 }
 
 function winnerOf(match: SportEventRoundMatch): string | null {
@@ -36,12 +43,12 @@ function winnerOf(match: SportEventRoundMatch): string | null {
 }
 
 /** Each side a link fills, as the match it fills and that side. */
-function linkedSides(matches: readonly SportEventRoundMatch[]): { matchId: string; side: MatchSide }[] {
-  return matches.flatMap((match) => (match.advancesToMatchId === null || match.advancesToSideNumber === null ? [] : [{ matchId: match.advancesToMatchId, side: matchSideOfSideNumber(match.advancesToSideNumber) }]));
+function linkedSides(matches: readonly SportEventRoundMatch[]): { matchId: string; sideNumber: number }[] {
+  return matches.flatMap((match) => (match.advancesToMatchId === null || match.advancesToSideNumber === null ? [] : [{ matchId: match.advancesToMatchId, sideNumber: match.advancesToSideNumber }]));
 }
 
-function isLinked(linked: readonly { matchId: string; side: MatchSide }[], matchId: string, side: MatchSide): boolean {
-  return linked.some((each) => each.matchId === matchId && each.side === side);
+function isLinked(linked: readonly { matchId: string; sideNumber: number }[], matchId: string, sideNumber: number): boolean {
+  return linked.some((each) => each.matchId === matchId && each.sideNumber === sideNumber);
 }
 
 /** The rounds whose teams are placed by reseeding: each after a round with a match that links nowhere, short of the final's (#2006). */
@@ -132,7 +139,7 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
       const rowId = sideOf(match, side);
       if (rowId === null) continue;
       if (isLinked(fedSides, match.id, side) || !playedBefore.has(rowId)) {
-        fixed.set(rowId, { sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, regionLabel: match.regionLabel, fixedAt: { matchNumber: match.matchNumber, side } });
+        fixed.set(rowId, { sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, regionLabel: match.regionLabel, fixedAt: { matchNumber: match.matchNumber, sideNumber: side } });
       }
     }
   }
@@ -150,7 +157,7 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
 /**
  * The reseeded pairing the server proposes for a round, or the problems that stop one. In each
  * region the teams are paired best seed with worst, then second best with second worst; the
- * better seed hosts, unless the worse one already holds the home side. A pair with a team that
+ * better seed hosts, unless the worse one already holds the host's side. A pair with a team that
  * already holds its place goes to that match; the others fill the open matches in match-number
  * order.
  */
@@ -162,7 +169,7 @@ export function proposeRoundMatchups(
   const round = bracket.filter((match) => match.roundNumber === roundNumber).sort((left, right) => left.matchNumber - right.matchNumber);
   const teams = enteringTeams(bracket, roundNumber, seedOf);
   const problems: string[] = [];
-  const placed = new Map<number, { home: string | null; away: string | null }>(round.map((match) => [match.matchNumber, { home: null, away: null }]));
+  const placed = new Map<number, { host: string | null; visitor: string | null }>(round.map((match) => [match.matchNumber, { host: null, visitor: null }]));
 
   const regions = [...new Set(round.map((match) => match.regionLabel))];
   for (const region of regions) {
@@ -189,19 +196,19 @@ export function proposeRoundMatchups(
       }
       const [better, worse] = pair;
       const other = holder === better ? worse : better;
-      const [home, away] = holder === undefined ? [better, worse]
-        : holder.fixedAt?.side === MatchSide.AWAY ? [other, holder] : [holder, other];
-      placed.set(matchNumber, { home: home.sportEventParticipantId, away: away.sportEventParticipantId });
+      const [host, visitor] = holder === undefined ? [better, worse]
+        : holder.fixedAt?.sideNumber === VISITOR_SIDE ? [other, holder] : [holder, other];
+      placed.set(matchNumber, { host: host.sportEventParticipantId, visitor: visitor.sportEventParticipantId });
     }
   }
   const matchups = round.flatMap((match) => {
     const sides = placed.get(match.matchNumber);
-    return sides?.home && sides.away
+    return sides?.host && sides.visitor
       ? [{
         matchNumber: match.matchNumber,
         sides: [
-          { sideNumber: sideNumberOfMatchSide(MatchSide.AWAY), sportEventParticipantId: sides.away },
-          { sideNumber: sideNumberOfMatchSide(MatchSide.HOME), sportEventParticipantId: sides.home },
+          { sideNumber: VISITOR_SIDE, sportEventParticipantId: sides.visitor },
+          { sideNumber: HOST_SIDE, sportEventParticipantId: sides.host },
         ].sort((left, right) => left.sideNumber - right.sideNumber),
       }]
       : [];
@@ -238,8 +245,8 @@ export function findRoundMatchupProblems(
     const match = byNumber.get(matchup.matchNumber);
     if (!match) continue;
     for (const side of SIDES) {
-      const rowId = matchup.sides.find((each) => each.sideNumber === sideNumberOfMatchSide(side))?.sportEventParticipantId;
-      const where = `match ${matchup.matchNumber} ${side.toLowerCase()}`;
+      const rowId = matchup.sides.find((each) => each.sideNumber === side)?.sportEventParticipantId;
+      const where = `match ${matchup.matchNumber} side ${side}`;
       const team = rowId === undefined ? undefined : teams.get(rowId);
       if (rowId === undefined || !team) {
         problems.push(`${where} names a team that is not left in round ${roundNumber}`);
@@ -250,8 +257,8 @@ export function findRoundMatchupProblems(
       if (team.regionLabel !== match.regionLabel) {
         problems.push(`${where} names a team from ${team.regionLabel ?? 'no region'}, but the match is in ${match.regionLabel ?? 'no region'}`);
       }
-      if (team.fixedAt && (team.fixedAt.matchNumber !== matchup.matchNumber || team.fixedAt.side !== side)) {
-        problems.push(`${where} moves a team that holds match ${team.fixedAt.matchNumber} ${team.fixedAt.side.toLowerCase()}`);
+      if (team.fixedAt && (team.fixedAt.matchNumber !== matchup.matchNumber || team.fixedAt.sideNumber !== side)) {
+        problems.push(`${where} moves a team that holds match ${team.fixedAt.matchNumber} side ${team.fixedAt.sideNumber}`);
       }
     }
   }

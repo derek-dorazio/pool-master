@@ -5,7 +5,7 @@
  * pick locks, and is revealed, when the event starts.
  */
 
-import { SelectionType, isTeamChoice } from '@poolmaster/shared/domain';
+import { SelectionType } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../contests/entry-window';
 import { bracketTiebreakerGame, resolveBracketPicks, scoreBracketPicks } from '../../scoring-families/head-to-head/bracket-picks';
 import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
@@ -15,7 +15,6 @@ export const bracketPredictionEngine: PredictionEngine = {
   pickWindow: PickWindow.UNTIL_EVENT_START,
   onePickPerRound: false,
   readsEarlierWeeks: false,
-  takesTiePicks: false,
 
   tiebreakerGame({ games }) {
     return bracketTiebreakerGame(games);
@@ -26,22 +25,21 @@ export const bracketPredictionEngine: PredictionEngine = {
   },
 
   resolvePicks({ games, predictions, seedOf, withdrawn }) {
-    // A bracket pick names a team: a tie pick never stands. Each team pick is resolved under a
-    // copy that keeps the pick it came from.
-    const teamPicks = predictions.filter(isTeamChoice)
+    // Each pick is resolved under a copy that keeps the pick it came from.
+    const teamPicks = predictions
       .map((source) => ({ sportEventRoundMatchId: source.sportEventRoundMatchId, sportEventParticipantId: source.sportEventParticipantId, source }));
     const resolved = resolveBracketPicks(games, teamPicks, seedOf, withdrawn);
     return {
       sides: resolved.sides,
       kept: resolved.kept.map((pick) => pick.source),
-      stranded: [...resolved.stranded.map((pick) => pick.source), ...predictions.filter((prediction) => !isTeamChoice(prediction))],
+      stranded: resolved.stranded.map((pick) => pick.source),
     };
   },
 
   scorePicks({ games, predictions, seedOf, withdrawn, scoring }) {
     // A bracket scores with the knockout round values; contest setup refuses any other definition.
     return scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
-      ? scoreBracketPicks(games, predictions.filter(isTeamChoice), seedOf, scoring.config, withdrawn)
+      ? scoreBracketPicks(games, predictions, seedOf, scoring.config, withdrawn)
       : null;
   },
 
