@@ -91,7 +91,7 @@ export const UpdateProviderRequestSchema = z.object({
   webhookRoundPollMinutes: PollMinutesSchema.optional(),
   hasPlayerStats: z.boolean().optional(),
   isEnabled: z.boolean().optional(),
-}).refine((value) => Object.keys(value).length > 0, { message: 'At least one provider setting must be given.' })
+}).refine((value) => Object.keys(value).length > 0, { error: 'At least one provider setting must be given.' })
   .describe('Changes to a provider\'s settings; omitted fields are left alone.');
 export type UpdateProviderRequest = z.infer<typeof UpdateProviderRequestSchema>;
 
@@ -104,7 +104,7 @@ export const UpdateProviderLeagueRequestSchema = z.object({
   quietAfterMinutes: LeagueMinutesSchema.optional(),
   typicalGameMinutes: LeagueMinutesSchema.optional(),
   isEnabled: z.boolean().optional(),
-}).refine((value) => Object.keys(value).length > 0, { message: 'At least one league setting must be given.' })
+}).refine((value) => Object.keys(value).length > 0, { error: 'At least one league setting must be given.' })
   .describe('Changes to one of a provider\'s leagues; omitted fields are left alone.');
 export type UpdateProviderLeagueRequest = z.infer<typeof UpdateProviderLeagueRequestSchema>;
 

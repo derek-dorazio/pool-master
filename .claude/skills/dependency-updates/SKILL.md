@@ -210,5 +210,9 @@ PR that cannot land, or the note from Steps 6 and 7.
   `package-lock.json`, and the matching `node_modules` directories. Run `npm install`. Check
   that each package has one hoisted copy. The fix goes on a branch of your own, so it
   replaces the Dependabot PR.
+- **Removing the root `vitest` as unused.** The root `package.json` declares `vitest` as well as
+  the web app, and no root script runs it. It is there so npm hoists one copy at the root,
+  where the root `@testing-library/jest-dom` resolves it. Take it out and the next install
+  can nest vitest under `clients/poolmaster` again. Keep its range equal to the web app's.
 - **Merging Dependabot PRs back to back.** Three merges inside one `main` run lose a verdict;
   Dependabot's rebases after each merge also re-run every other open PR's CI.

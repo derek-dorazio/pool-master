@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { fieldWindowEventIds, ProviderCode, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
 import { ContestLeaderboardResponseSchema, type ContestLeaderboardResponse } from '@poolmaster/shared/dto';
+import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { MockContestFeedAdapter } from '../../support/mock-contest-feed-provider';
@@ -31,7 +32,10 @@ import {
   integrationSyncFindings,
 } from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
-import { linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
+import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
+
+/** Persists a detail as its feed job does, for the event the test linked it to. */
+const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>, detail: SportEventDetail) => persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(getPrisma(), detail));
 import { readStoredSyncRunDetails } from '../../support/sync-run-payload';
 import {
   PrismaBackgroundJobRepository,
@@ -616,12 +620,12 @@ describe('mock contest feed provider event-first verification', () => {
       startDate: expectDefined(detail).startDate,
     });
 
-    const persistDetailResult = (await persistence.persistEventDetailWithDiagnostics(expectDefined(detail))).value;
+    const persistDetailResult = (await persistLinked(persistence, expectDefined(detail))).value;
     expect(persistDetailResult.eventsPersisted).toBe(1);
     expect(persistDetailResult.participantsPersisted).toBe(detail?.participants.length);
     expect(persistDetailResult.sportEventParticipantsPersisted).toBe(detail?.participants.length);
 
-    await expect(persistence.persistEventDetailWithDiagnostics(expectDefined(detail)).then((result) => result.value)).resolves.toEqual({
+    await expect(persistLinked(persistence, expectDefined(detail)).then((result) => result.value)).resolves.toEqual({
       eventsPersisted: 1,
       participantsPersisted: detail?.participants.length,
       sportEventParticipantsPersisted: detail?.participants.length,
@@ -681,7 +685,7 @@ describe('mock contest feed provider event-first verification', () => {
     expect(expectDefined(detail).startDate.toISOString()).not.toBe(adminStart.toISOString());
     expect(expectDefined(detail).name).not.toBe('Admin Spring Classic');
 
-    const result = (await persistence.persistEventDetailWithDiagnostics(expectDefined(detail))).value;
+    const result = (await persistLinked(persistence, expectDefined(detail))).value;
 
     expect(result.sportEventParticipantsPersisted).toBe(expectDefined(detail).participants.length);
     const after = await prisma.sportEvent.findUniqueOrThrow({ where: { id: linked.id } });
@@ -706,7 +710,7 @@ describe('mock contest feed provider event-first verification', () => {
       getConfig: async () => syncVerificationConfig,
     };
     const eventSyncJobs = integrationEventSyncJobs(registry, {
-      onEventDetail: (detail) => persistence.persistEventDetailWithDiagnostics(detail),
+      onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),
     }, { schedule: configReader });
     const dueWork = new PrismaSyncDueWorkReader(getAppPrisma());
@@ -842,9 +846,9 @@ describe('mock contest feed provider event-first verification', () => {
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()));
     const eventSyncJobs = integrationEventSyncJobs(registry, {
-      onEventDetail: (detail) => persistence.persistEventDetailWithDiagnostics(detail),
-      onLiveScores: async (result, providerIdForResult) =>
-        publishLiveScoreUpdate(result, { contestActivation: NO_CONTEST_ACTIVATION, prisma, providerId: providerIdForResult, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
+      onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
+      onLiveScores: async (result, scope) =>
+        publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { contestActivation: NO_CONTEST_ACTIVATION, prisma, providerId: scope.providerId, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings() }),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',
@@ -1044,7 +1048,7 @@ describe('mock contest feed provider event-first verification', () => {
 
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
     const feeds = new EventFeedSync(registry, {
-      onEventDetail: (detail) => persistence.persistEventDetailWithDiagnostics(detail),
+      onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),
     });
 
@@ -1065,6 +1069,7 @@ describe('mock contest feed provider event-first verification', () => {
       sport: Sport.GOLF,
       providerId: 'balldontlie',
       eventId: eventExternalId,
+      sportEventId: linkedEvent.id,
       kinds: ['FIELD'],
     });
 

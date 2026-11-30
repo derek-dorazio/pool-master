@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDto, ContestExpansionResponse, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
+import { tieredChoices } from '@/test/rules-bounds';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { CommissionerToolsLayout } from '@/features/leagues/commissioner-tools-layout';
@@ -163,7 +164,7 @@ describe('Commissioner tools › Contests › one contest', () => {
     const card = within(await screen.findByTestId('contest-status-card'));
     expect(card.getByText('Ready to open to the league')).toBeInTheDocument();
     expect(card.getByTestId('contest-readiness-field')).toHaveTextContent('89 golfers in 6 tiers');
-    expect(card.getByTestId('contest-readiness-not-started')).toHaveAttribute('data-met', 'true');
+    expect(card.getByTestId('contest-readiness-can-open')).toHaveAttribute('data-met', 'true');
     expect(card.getByTestId('contest-open-to-league')).toBeInTheDocument();
     expect(card.getByRole('button', { name: 'Preview contest entry' })).toBeEnabled();
 
@@ -232,7 +233,7 @@ describe('Commissioner tools › Contests › one contest', () => {
 
   it('lists the event\'s tiers as Tier 1, Tier 2… with Tier 1 on top, each with its golfer count', async () => {
     primeMocks({
-      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(3, 14), buildTier(1, 8), buildTier(2, 1)] }] }),
+      managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(3, 14), buildTier(1, 8), buildTier(2, 1)], tieredRosterChoices: tieredChoices([8, 1, 14]) }] }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -245,19 +246,17 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(rows[1]).toHaveTextContent('1 golfer');
   });
 
-  it('says a contest is not ready to open when its event has started', async () => {
-    primeMocks({
-      event: buildSportEvent({ readinessStatus: 'EVENT_STARTED', readinessReasons: ['EVENT_STARTED'], contestEligible: false }),
-    });
+  it('says a contest is not ready to open when the API says its cutoff has passed', async () => {
+    primeMocks({ managedContest: buildManagedContest({ openBlockedBy: 'EVENT_STARTED' }) });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     expect(await screen.findByText('Not ready to open yet')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-readiness-not-started')).toHaveAttribute('data-met', 'false');
-    expect(screen.getByTestId('contest-readiness-not-started')).toHaveTextContent('Event has started');
+    expect(screen.getByTestId('contest-readiness-can-open')).toHaveAttribute('data-met', 'false');
+    expect(screen.getByTestId('contest-readiness-can-open')).toHaveTextContent('Already started');
     // The missing check leads the list, ahead of the ones already met.
     const checks = within(screen.getByTestId('contest-readiness-checks')).getAllByRole('listitem');
-    expect(checks[0]).toHaveAttribute('data-testid', 'contest-readiness-not-started');
+    expect(checks[0]).toHaveAttribute('data-testid', 'contest-readiness-can-open');
     expect(checks.slice(1).every((check) => check.getAttribute('data-met') === 'true')).toBe(true);
   });
 
@@ -1085,7 +1084,7 @@ describe('Commissioner tools › Contests › one bracket contest', () => {
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     await waitFor(() => expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('Fill in the whole bracket before the first game'));
-    expect(screen.getByTestId('contest-readiness-not-started')).toHaveAttribute('data-met', 'true');
+    expect(screen.getByTestId('contest-readiness-can-open')).toHaveAttribute('data-met', 'true');
     fireEvent.click(screen.getByTestId('contest-status-card-help'));
     expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until the opening tip-off');
   });

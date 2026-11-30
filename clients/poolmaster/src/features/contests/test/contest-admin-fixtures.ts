@@ -1,6 +1,7 @@
 import { withCoverage } from './covered-slots';
 import { ContestOpening, ContestOpeningReason, SelectionType, eventSportDefinition } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
+import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import type {
   ContestConfigTemplateDto,
   ContestDto,
@@ -117,7 +118,9 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     isTestData: true,
     slots: [],
     autoLifecycleEnabled: true,
-    tierCount: 6,
+    tierCount: overrides.tierCount ?? 6,
+    // The event's tiers hold 8 each: picks per tier up to 8 on as many tiers as it has.
+    tieredRosterChoices: tieredChoices(Array.from({ length: overrides.tierCount ?? 6 }, () => 8)),
     // A commissioner's read: only a root admin's carries the admin counts (#1198).
     adminCounts: null,
     releaseChecks: null,
@@ -151,8 +154,14 @@ export function buildContestSportEvent(
   };
 }
 
+/**
+ * A contest as a contest read gives it. Its `startsAt` is the API's computed cutoff (#2015): unless
+ * a test names one, its first event's start, as the API answers for an event with no scheduled games.
+ */
 export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
+  const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   return withCoverage({
+    startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
     id: 'contest-1',
     name: 'Masters One-and-Done',
     status: 'DRAFT',
@@ -160,7 +169,7 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     selectionType: SelectionType.TIERED,
     leagueId: 'league-1',
     entriesPerContest: null,
-    sportEvents: [buildContestSportEvent()],
+    sportEvents,
     sport: 'GOLF',
     entryCount: 0,
     enteredSquadCount: 0,
@@ -194,6 +203,7 @@ export function buildManagedContest(
       {
         sportEventId: 'event-1',
         effectiveTiers: [buildTier(1, 8), buildTier(2, 12), buildTier(3, 14), buildTier(4, 16), buildTier(5, 18), buildTier(6, 21)],
+        tieredRosterChoices: tieredChoices([8, 12, 14, 16, 18, 21]),
       },
     ],
     name: 'Masters One-and-Done',
@@ -209,7 +219,9 @@ export function buildManagedContest(
       picksPerTier: 1,
       countedScores: 4,
     },
+    rulesLimits: RULES_LIMITS,
     salaryCap: null,
+    openBlockedBy: null,
     ...overrides,
   };
 }

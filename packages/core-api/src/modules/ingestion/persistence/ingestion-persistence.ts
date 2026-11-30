@@ -288,7 +288,7 @@ export class IngestionPersistence {
     return rows.map(({ provider, ...mapping }) => ({ ...mapping, providerId: providerSourceIdOf(provider.code) }));
   }
 
-  async persistEventDetailWithDiagnostics(detail: SportEventDetail): Promise<PersistenceDiagnosticsResult<{
+  async persistEventDetailWithDiagnostics(detail: SportEventDetail, scope: { sportEventId: string }): Promise<PersistenceDiagnosticsResult<{
     eventsPersisted: number;
     participantsPersisted: number;
     sportEventParticipantsPersisted: number;
@@ -302,47 +302,44 @@ export class IngestionPersistence {
     }, 'Persisting event detail from ingestion');
     const eventResult = await this.persistEventsWithDiagnostics([detail]);
     const eventsPersisted = eventResult.count;
-    // The events the provider has this id for (#2004), one per competition its games reach (#2154),
-    // and their league through their Season.
+    // The event the sync is about (#2182), never every event the provider's id reaches (one per
+    // competition its games reach, #2154: each has a sync of its own), with its league through its Season.
     const providerCode = providerCodeOfSourceId(detail.providerId);
-    const persistedEvents = providerCode === undefined ? [] : (await this.prisma.sportEventProviderMapping.findMany({
-      where: { provider: { code: providerCode }, externalId: detail.externalId },
-      select: {
-        sportEvent: {
-          include: {
-            sportLeagueSeason: { select: { sportLeague: { select: { id: true, participantType: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
-            // Each slot's match format (#2008), whether this provider's games reach it by date window
-            // (#1715) or as the rest of its phase (#2154), and the games the events sync placed in it.
-            slots: {
-              select: { seasonSlot: { select: {
-                definition: { select: {
-                  matchFormat: true,
-                  providerMappings: {
-                    where: {
-                      matchType: { in: [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE] },
-                      sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } },
-                    },
-                    select: { matchType: true },
-                    take: 1,
-                  },
-                } },
-                placedGames: {
-                  where: { sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } },
-                  select: { externalId: true },
+    if (providerCode === undefined) {
+      this.logger?.warn({ providerId: detail.providerId, sportEventId: scope.sportEventId }, 'Event detail is from no known provider, so its field is not written');
+    }
+    const persistedEvent = providerCode === undefined ? null : await this.prisma.sportEvent.findUnique({
+      where: { id: scope.sportEventId },
+      include: {
+        sportLeagueSeason: { select: { sportLeague: { select: { id: true, participantType: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
+        // Each slot's match format (#2008), whether this provider's games reach it by date window
+        // (#1715) or as the rest of its phase (#2154), and the games the events sync placed in it.
+        slots: {
+          select: { seasonSlot: { select: {
+            definition: { select: {
+              matchFormat: true,
+              providerMappings: {
+                where: {
+                  matchType: { in: [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE] },
+                  sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } },
                 },
-              } } },
+                select: { matchType: true },
+                take: 1,
+              },
+            } },
+            placedGames: {
+              where: { sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } },
+              select: { externalId: true },
             },
-          },
+          } } },
         },
       },
-    })).map((mapping) => mapping.sportEvent);
+    });
     const detailRows: SyncWriteDetailRow[] = [];
 
-    const [firstEvent] = persistedEvents;
-    if (persistedEvents.length === 0) {
-      // No event is linked to this provider event, so there is no field to write and no sport
-      // league for its participants to belong to (persistEventsWithDiagnostics above skipped it
-      // too).
+    if (persistedEvent === null) {
+      // The event the job is about is gone, so there is no field to write and no sport league for
+      // its participants to belong to.
       return {
         count: 0,
         value: { eventsPersisted, participantsPersisted: 0, sportEventParticipantsPersisted: 0 },
@@ -350,8 +347,7 @@ export class IngestionPersistence {
       };
     }
 
-    // A provider event's events are all of its one league.
-    const { sportLeague } = firstEvent.sportLeagueSeason;
+    const { sportLeague } = persistedEvent.sportLeagueSeason;
     const { count: participantsPersisted, participantIdByKey } = await this.persistParticipants(detail.participants, {
       id: sportLeague.id,
       participantType: sportLeague.participantType,
@@ -359,7 +355,7 @@ export class IngestionPersistence {
     // Each team's conference and division in the event's Season, from the same team payload (#2052).
     const conferences = await writeSeasonTeamConferences(this.prisma, {
       sportLeagueId: sportLeague.id,
-      sportLeagueSeasonId: firstEvent.sportLeagueSeasonId,
+      sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
       providerSourceId: detail.providerId,
       teams: detail.participants.flatMap((participant) => {
         const participantId = participantIdByKey.get(providerKey(participant));
@@ -367,51 +363,49 @@ export class IngestionPersistence {
       }),
     });
     if (conferences.findings.length > 0) await this.findings?.raiseOfSource(detail.providerId, conferences.findings);
-    let sportEventParticipantsPersisted = 0;
-    for (const persistedEvent of persistedEvents) {
-      const seedsLocked = seedsLockedOn(persistedEvent);
-      // What follows the field (#1952): the provider's games, then the tiers and prices, in a job
-      // written with the field, so a task that stops after the write still has them run.
-      const feed = feedOfEvent(detail, persistedEvent.slots);
-      const followUps = await this.domainEvents.collect({
-        type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
-        sportEvent: { id: persistedEvent.id, status: persistedEvent.status },
-        providerId: detail.providerId,
-        externalId: detail.externalId,
-        ...(feed.games !== undefined && { games: feed.games }),
-        ...(detail.bracket !== undefined && { bracket: detail.bracket }),
-      });
+    const seedsLocked = seedsLockedOn(persistedEvent);
+    // What follows the field (#1952): the provider's games, then the tiers and prices, in a job
+    // written with the field, so a task that stops after the write still has them run.
+    const feed = feedOfEvent(detail, persistedEvent.slots);
+    const followUps = await this.domainEvents.collect({
+      type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
+      sportEvent: { id: persistedEvent.id, status: persistedEvent.status },
+      providerId: detail.providerId,
+      externalId: detail.externalId,
+      ...(feed.games !== undefined && { games: feed.games }),
+      ...(detail.bracket !== undefined && { bracket: detail.bracket }),
+    });
 
-      // A draft's field is its placed games' teams alone (#2221): a team whose game left its slots
-      // is withdrawn. A released event keeps its rows, since a contest may hold them, and each
-      // such team is a finding (#2223).
-      const unlisted = !feed.fromPlacedGames ? UnlistedTeams.KEEP
-        : persistedEvent.status === SportEventStatus.DRAFT ? UnlistedTeams.WITHDRAW : UnlistedTeams.REPORT;
-      try {
-        const written = await this.persistEventField(
-          { ...detail, participants: feed.participants },
-          persistedEvent.id,
-          { seedsLocked, fieldFromFeed: feed.fieldFromFeed, unlisted },
-          participantIdByKey,
-          detailRows,
-          followUps,
-        );
-        sportEventParticipantsPersisted += written.count;
-        if (unlisted === UnlistedTeams.REPORT) {
-          await this.findings?.checkEventParticipantsOfSource({
-            kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
-            sportLeagueId: sportLeague.id,
-            sportEventId: persistedEvent.id,
-            providerSourceId: detail.providerId,
-            found: written.unlistedTeams,
-          });
-        }
-      } finally {
-        this.fieldCache?.forget(persistedEvent.id);
-        this.cdn?.invalidate([PublicReadPath.EVENT_PAGES]);
+    // A draft's field is its placed games' teams alone (#2221): a team whose game left its slots
+    // is withdrawn. A released event keeps its rows, since a contest may hold them, and each
+    // such team is a finding (#2223).
+    const unlisted = !feed.fromPlacedGames ? UnlistedTeams.KEEP
+      : persistedEvent.status === SportEventStatus.DRAFT ? UnlistedTeams.WITHDRAW : UnlistedTeams.REPORT;
+    let sportEventParticipantsPersisted: number;
+    try {
+      const written = await this.persistEventField(
+        { ...detail, participants: feed.participants },
+        persistedEvent.id,
+        { seedsLocked, fieldFromFeed: feed.fieldFromFeed, unlisted },
+        participantIdByKey,
+        detailRows,
+        followUps,
+      );
+      sportEventParticipantsPersisted = written.count;
+      if (unlisted === UnlistedTeams.REPORT) {
+        await this.findings?.checkEventParticipantsOfSource({
+          kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
+          sportLeagueId: sportLeague.id,
+          sportEventId: persistedEvent.id,
+          providerSourceId: detail.providerId,
+          found: written.unlistedTeams,
+        });
       }
-      followUps.queued();
+    } finally {
+      this.fieldCache?.forget(persistedEvent.id);
+      this.cdn?.invalidate([PublicReadPath.EVENT_PAGES]);
     }
+    followUps.queued();
 
     this.logger?.info({
       providerId: detail.providerId,

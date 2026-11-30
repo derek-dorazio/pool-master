@@ -322,8 +322,8 @@ function createSportEventTierServiceStub(
       : [],
   }));
   return {
-    listTiersOfEvents: jest.fn(async (sportEventIds: readonly string[]) => sportEventIds.flatMap((sportEventId) =>
-      tiers.map(({ participants: _participants, ...tier }) => ({ ...tier, sportEventId })))),
+    tierSizes: jest.fn(async (sportEventIds: readonly string[]) =>
+      new Map(sportEventIds.map((sportEventId) => [sportEventId, tiers.map((tier) => tier.participants.length)]))),
     getEffectiveTiersForSportEvents: jest.fn(async (sportEventIds: readonly string[]) =>
       new Map(sportEventIds.map((sportEventId) => [sportEventId, tiers]))),
     salaryCaps: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.flatMap((sportEventId) => {
@@ -527,6 +527,48 @@ describe('ContestManagementService', () => {
     ).rejects.toMatchObject({
       code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE',
       message: 'countedScores (5) cannot exceed the roster of 4 (2 tier(s) × 2 pick(s) per tier).',
+    });
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to create a tiered contest whose picksPerTier exceeds the event\'s smallest tier with 422 CONTEST_TIER_FIELD_OUT_OF_RANGE, writing nothing, since no entry could fill that tier', async () => {
+    const contestCoreRepo = createContestRepo();
+    const service = new ContestManagementService({
+      domainEvents: testDomainEvents(),
+      contests: contestCoreRepo,
+      configTemplates: createContestConfigTemplateRepo(),
+      configurations: createContestConfigurationRepo(),
+      scoringRules: createParticipantScoringRuleRepo(),
+      // Two tiers of one participant each: one pick per tier is the most an entry can make.
+      tiers: createSportEventTierServiceStub(2, true),
+      seasons: coverableSeasons(),
+      sportEventReader: createSportEventReader({ participantCount: 80 }),
+      cups: createCupKeeper(),
+      planEntitlements: platinumEntitlements(),
+      championshipYears: noClosedYears,
+    });
+
+    await expect(
+      service.createContest(
+        { leagueId: 'league-1' },
+        {
+          templateId: templateIdFor('TIERED'),
+          name: 'Too many picks per tier',
+          sportEventIds: ['11111111-1111-1111-1111-111111111111'],
+          contestFormat: 'ROSTER',
+          selectionType: 'TIERED',
+          configuration: {
+            maxEntriesPerSquad: 3,
+            selectionType: SelectionType.TIERED,
+            picksPerTier: 2,
+            countedScores: 2,
+          },
+        },
+      ),
+    ).rejects.toMatchObject({
+      code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE',
+      statusCode: 422,
+      message: 'picksPerTier (2) cannot exceed 1, the size of the event\'s smallest tier.',
     });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
@@ -861,8 +903,8 @@ describe('ContestManagementService', () => {
       expect(opened.status).toBe(ContestStatus.OPEN);
       expect(reader.findByIds).toHaveBeenCalledTimes(1);
       expect(reader.findByIds).toHaveBeenCalledWith([masters, pga]);
-      expect(tiers.listTiersOfEvents).toHaveBeenCalledTimes(1);
-      expect(jest.mocked(tiers.listTiersOfEvents).mock.calls[0]?.[0]).toEqual([masters, pga]);
+      expect(tiers.tierSizes).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(tiers.tierSizes).mock.calls[0]?.[0]).toEqual([masters, pga]);
     });
 
     it('moves a DRAFT contest to OPEN with a compare-and-set from DRAFT, records when it opened, has the reminder sweep look at it next (#1170), and returns it open', async () => {
@@ -926,6 +968,36 @@ describe('ContestManagementService', () => {
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
       expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+    });
+
+    it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
+      const { service } = buildService();
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ status: ContestStatus.DRAFT, openBlockedBy: null });
+    });
+
+    it('tells the manage page a draft past its cutoff cannot open, with openBlockedBy EVENT_STARTED, as Open refuses it (#2015)', async () => {
+      const { service } = buildService({ reader: createSportEventReader({ startDate: new Date('2026-04-23T11:59:59.000Z') }) });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'EVENT_STARTED' });
+    });
+
+    it('tells the manage page a field draft waits for the games feeding its first slot, with openBlockedBy FIELD_NOT_DECIDED, as Open refuses it (#2015)', async () => {
+      const { service } = buildService({
+        reader: createSportEventReader({ slotFieldDecided: false, playsMatches: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS }),
+        coveredSlots: [{ seasonSlotId: 'divisional-2027', slotDefinitionId: 'divisional', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-17T18:00:00.000Z'), isTestData: false }],
+      });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'FIELD_NOT_DECIDED' });
+    });
+
+    it('reads nothing for openBlockedBy once a contest is open, which has nothing left to open', async () => {
+      const reader = createSportEventReader({ startDate: new Date('2026-04-23T11:59:59.000Z') });
+      const { service, contestCoreRepo } = buildService({ reader });
+      (contestCoreRepo.findById as jest.Mock).mockResolvedValue({ ...(await contestCoreRepo.findById('contest-1')), status: ContestStatus.OPEN });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: null });
+      expect(reader.findCutoffTiming).not.toHaveBeenCalled();
     });
 
     it('refuses with 409 CONTEST_EVENT_ALREADY_STARTED once the event start time has passed, even while it is still SCHEDULED', async () => {
@@ -1175,9 +1247,9 @@ describe('ContestManagementService', () => {
 
     expect(tiers.getEffectiveTiersForSportEvents).not.toHaveBeenCalled();
     expect(result.sportEvents).toEqual([
-      { sportEventId: 'week-1', effectiveTiers: [] },
-      { sportEventId: 'week-2', effectiveTiers: [] },
-      { sportEventId: 'week-3', effectiveTiers: [] },
+      { sportEventId: 'week-1', effectiveTiers: [], tieredRosterChoices: [] },
+      { sportEventId: 'week-2', effectiveTiers: [], tieredRosterChoices: [] },
+      { sportEventId: 'week-3', effectiveTiers: [], tieredRosterChoices: [] },
     ]);
   });
 
@@ -1885,6 +1957,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       contestFormat: ContestFormat.ROSTER,
       selectionType,
       coveredSeasonSlotIds: ['season-slot-1'],
+      coveredSlots: [],
       coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID],
       cupWeight: CupWeight.NORMAL,
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
@@ -2511,6 +2584,7 @@ describe('ContestManagementService — a contest of several events', () => {
         ...contest,
         coveredSeasonSlotIds: sportEventIds.map(slotOf),
         coveredSlotDefinitionIds: sportEventIds.map(() => EVENT_SLOT_DEFINITION_ID),
+        coveredSlots: [],
       });
     }
     const configurationRepo = createContestConfigurationRepo();

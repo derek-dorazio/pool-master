@@ -75,7 +75,14 @@ export interface EventSyncRequest {
   /** The provider the event is linked to (#1495). */
   providerId: string;
   eventId: string;
+  /** The event the sync is about (#2182): what it reads is written into this event and no other. */
+  sportEventId: string;
   kinds: EventSyncKind[];
+}
+
+/** The event a feed run writes into (#2182): the one its sync is about. */
+export interface EventFeedScope {
+  sportEventId: string;
 }
 
 /**
@@ -87,8 +94,8 @@ export interface EventDetailPersisted {
 }
 
 export interface IngestionCallbacks {
-  onEventDetail(detail: SportEventDetail): Promise<EventDetailPersisted>;
-  onLiveScores(result: LiveScoreResult, providerId: string): Promise<LiveScorePersistenceResult>;
+  onEventDetail(detail: SportEventDetail, scope: EventFeedScope): Promise<EventDetailPersisted>;
+  onLiveScores(result: LiveScoreResult, scope: EventFeedScope & { providerId: string }): Promise<LiveScorePersistenceResult>;
 }
 
 export class EventFeedSync {
@@ -109,11 +116,11 @@ export class EventFeedSync {
 
     for (const kind of dedupe(request.kinds)) {
       if (kind === ProviderSyncKind.FIELD) {
-        jobs.push(await this.runEventFieldSync(request.sport, request.providerId, request.eventId));
+        jobs.push(await this.runEventFieldSync(request.sport, request.providerId, request.eventId, request.sportEventId));
         continue;
       }
 
-      jobs.push(await this.pollLiveScores(request.sport, request.providerId, request.eventId));
+      jobs.push(await this.pollLiveScores(request.sport, request.providerId, request.eventId, request.sportEventId));
     }
 
     this.logger?.info({
@@ -131,8 +138,9 @@ export class EventFeedSync {
     sport: Sport,
     providerId: string,
     eventId: string,
+    sportEventId: string,
   ): Promise<IngestionJobRecord> {
-    this.logger?.debug({ sport, providerId, eventId }, 'Polling live scores for event');
+    this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Polling live scores for event');
     const provider = this.providerServing(providerId);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for live score polling');
@@ -149,7 +157,7 @@ export class EventFeedSync {
         category: result.category,
         updatesReturned: updateCount,
       }, 'Provider returned live scores');
-      const persistenceResult = await this.callbacks.onLiveScores(result, provider.providerId);
+      const persistenceResult = await this.callbacks.onLiveScores(result, { sportEventId, providerId: provider.providerId });
       const writeDiagnostics = persistenceResult.writeDiagnostics;
       const updatesPersisted = persistenceResult.updatesPersisted;
       const updatesSkipped = persistenceResult.updatesSkipped;
@@ -185,8 +193,9 @@ export class EventFeedSync {
     sport: Sport,
     providerId: string,
     eventId: string,
+    sportEventId: string,
   ): Promise<IngestionJobRecord> {
-    this.logger?.debug({ sport, providerId, eventId }, 'Running participant sync for event');
+    this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Running participant sync for event');
     const provider = this.providerServing(providerId);
     if (!provider) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for event participant sync');
@@ -200,7 +209,7 @@ export class EventFeedSync {
         throw new Error(`Provider returned no event detail for event ${eventId}`);
       }
 
-      const { writeDiagnostics } = await this.callbacks.onEventDetail(detail);
+      const { writeDiagnostics } = await this.callbacks.onEventDetail(detail, { sportEventId });
       this.logger?.info({
         sport,
         eventId,

@@ -18,7 +18,7 @@ const resetPasswordFormSchema = PasswordResetConfirmRequestSchema.omit({ token: 
   })
   .refine((values) => values.newPassword === values.confirmNewPassword, {
     path: ["confirmNewPassword"],
-    message: "Passwords must match",
+    error: "Passwords must match",
   });
 
 type ResetPasswordFormValues = z.infer<typeof resetPasswordFormSchema>;

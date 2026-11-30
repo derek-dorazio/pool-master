@@ -268,8 +268,9 @@ window, as a date-window slot's do. One provider event's games can reach several
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its
 own competition's slots. Those events all carry the provider event's one id, so that id is not
-unique per provider; a field sync writes each of their fields and queues each one's follow-up job
-by its event id. An event made for a competition with a name (`SportLeagueCompetition.name`, such
+unique per provider. Each event has its own field and scores jobs, and a job writes only into the
+event it is about, named by our id (#2182), never into another event that shares the provider's
+id. An event made for a competition with a name (`SportLeagueCompetition.name`, such
 as "Bowl Games") takes that name, and the sync that keeps events current keeps it, rather than the
 provider's slate name.
 
@@ -332,7 +333,8 @@ in its league's next slot: the synced Season slots starting soonest after now, j
 slot's start and never by the event's status (`fieldWindowEventIds`). A test slot never is. An
 admin's **Load Participant Field** (`POST /api/v1/events/:eventId/participants/refresh`) queues
 the same job for one event, running the run it submitted: `runEventFieldSync` →
-`provider.getEventDetails(externalId)` → `IngestionPersistence.persistEventDetailWithDiagnostics`.
+`provider.getEventDetails(externalId)` → `IngestionPersistence.persistEventDetailWithDiagnostics(detail,
+{ sportEventId })`, which writes the field of the job's own event.
 The games and then the tiers and prices follow in one `SYNC_EVENT_GAMES_AND_TIERS` job per event,
 written with the field (the `sync-games-then-tier-field` handler of `SPORT_EVENT_FIELD_SYNCED`,
 #1952), so a task that stops after the field still runs them. The job carries the provider's
@@ -630,8 +632,8 @@ sequenceDiagram
   S->>A: getLiveScores(externalId)
   A->>A: route by scope id to the league reader
   A-->>S: LiveScoreResult {GOLF | GAME | RACE}
-  S->>P: onLiveScores(result, providerId)
-  P->>P: Zod-validate; find event by the provider's id for it (its mapping); skip unless SCHEDULED or IN_PROGRESS
+  S->>P: onLiveScores(result, { sportEventId, providerId })
+  P->>P: Zod-validate; read the job's event by our id; skip unless SCHEDULED or IN_PROGRESS
   P->>F: the event's scoring family's writer, if it accepts the category
   F-->>P: rows + REBUILD_LEADERBOARDS job, one transaction
 ```

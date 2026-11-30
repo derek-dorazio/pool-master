@@ -377,7 +377,7 @@ export class AuthService {
     const now = Math.floor(Date.now() / 1000);
 
     const accessToken = jwt.sign(
-      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY },
+      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies jwt.JwtPayload,
       this.jwtSecret,
     );
 

@@ -17,9 +17,10 @@ import {
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { ManageContestsPage } from './manage-contests-page';
 import type { ContestDto, SportEventDto } from '@/lib/api';
-import { buildContest, buildSportEvent } from './test/contest-admin-fixtures';
+import { buildContest, buildManagedContest, buildSportEvent } from './test/contest-admin-fixtures';
 
 const deleteContestMock = vi.fn();
+const getContestConfigurationMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getEventMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
@@ -31,6 +32,7 @@ const refreshTokenMock = vi.fn();
 
 bindApiMocks({
   deleteContest: deleteContestMock,
+  getContestConfiguration: getContestConfigurationMock,
   getEvent: getEventMock,
   getUser: getCurrentUserMock,
   getLeagueByCode: getLeagueByCodeMock,
@@ -117,7 +119,7 @@ function rowOrder() {
 
 describe('ManageContestsPage', () => {
   afterEach(() => {
-    for (const mock of [deleteContestMock, openContestMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock, listContestFinishedYearsMock, listContestsMock, listLeagueSquadsMock, refreshTokenMock]) {
+    for (const mock of [deleteContestMock, openContestMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock, listContestFinishedYearsMock, listContestsMock, listLeagueSquadsMock, refreshTokenMock]) {
       mock.mockReset();
     }
   });
@@ -344,6 +346,7 @@ describe('ManageContestsPage', () => {
   it('opens a contest in setup to the league from its "⋯" once the commissioner confirms, showing its readiness checks first, and says so', async () => {
     primeCommonMocks();
     getEventMock.mockResolvedValue(apiSuccess({ event: masters }));
+    getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
     listContestsMock.mockResolvedValue(apiSuccess({
       contests: [buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })],
     }));

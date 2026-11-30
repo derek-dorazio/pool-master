@@ -277,6 +277,8 @@ describe('SDK Functional: Contests and Entries', () => {
 
     expect(configurationResponse.data?.contest.id).toBe(contestId);
     expect(configurationResponse.data?.contest.templateId).toBe(defaultTemplate?.id);
+    // A draft on an event still to start, picking from a loaded field, has nothing holding Open back (#2015).
+    expect(configurationResponse.data?.contest.openBlockedBy).toBeNull();
     const templateRules = expectDefined(defaultTemplate).configuration;
     if (templateRules.selectionType === SelectionType.PICK_EM || templateRules.selectionType === SelectionType.BRACKET || templateRules.selectionType === SelectionType.SURVIVOR
       || templateRules.selectionType === SelectionType.SQUARES) {

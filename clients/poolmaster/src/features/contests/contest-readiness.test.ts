@@ -17,26 +17,31 @@ describe('contest readiness', () => {
     expect(formatStartsIn('2026-04-04T09:00:00.000Z', NOW)).toBe('tomorrow');
   });
 
-  it('passes every check for a released event with golfers and tiers that has not started', () => {
-    const checks = getContestReadinessChecks(buildSportEvent({ startDate: '2026-04-09T12:00:00.000Z' }), NOW);
+  const CAN_OPEN = { openBlockedBy: null, startsAt: '2026-04-09T12:00:00.000Z' } as const;
+
+  it('passes every check for a released event with golfers and tiers whose contest can open, closing entries at the contest\'s own start', () => {
+    const checks = getContestReadinessChecks(buildSportEvent({ startDate: '2026-04-01T12:00:00.000Z' }), CAN_OPEN, NOW);
     expect(checks.every((check) => check.isMet)).toBe(true);
     expect(checks.map((check) => check.label)).toEqual([
       'Event released',
       '89 golfers in 6 tiers',
-      'Event starts in 6 days',
+      'Entries close in 6 days',
     ]);
   });
 
-  it('fails the start check when the API says the event has started, and does not judge the start time itself', () => {
-    const started = getContestReadinessChecks(buildSportEvent({ readinessStatus: 'EVENT_STARTED', readinessReasons: ['EVENT_STARTED'], contestEligible: false }), NOW);
-    expect(started.find((check) => check.id === 'not-started')).toEqual({
-      id: 'not-started',
-      isMet: false,
-      label: 'Event has started',
-    });
-    // A start time already past with no EVENT_STARTED reason is the API's call, not the page's.
-    const pastStart = getContestReadinessChecks(buildSportEvent({ startDate: '2026-04-02T12:00:00.000Z' }), NOW);
-    expect(pastStart.find((check) => check.id === 'not-started')?.isMet).toBe(true);
+  it('fails the can-open check with the API\'s reason, and does not judge the start time itself', () => {
+    const event = buildSportEvent();
+    expect(getContestReadinessChecks(event, { openBlockedBy: 'EVENT_STARTED', startsAt: '2026-04-09T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open'))
+      .toEqual({ id: 'can-open', isMet: false, label: 'Already started' });
+    expect(getContestReadinessChecks(event, { openBlockedBy: 'FIELD_NOT_DECIDED', startsAt: '2026-04-09T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open'))
+      .toEqual({ id: 'can-open', isMet: false, label: 'Waiting for the games before it to decide its teams' });
+    // A start already past with nothing holding Open back is the API's call, not the page's.
+    expect(getContestReadinessChecks(event, { openBlockedBy: null, startsAt: '2026-04-02T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open')?.isMet).toBe(true);
+  });
+
+  it('says entries close at the first game when the contest has no start yet', () => {
+    expect(getContestReadinessChecks(buildSportEvent(), { openBlockedBy: null, startsAt: null }, NOW).find((check) => check.id === 'can-open'))
+      .toEqual({ id: 'can-open', isMet: true, label: 'Entries close at its first game' });
   });
 
   it('fails the release and field checks exactly when the API gives those reasons, and names no tiers on a field not yet tiered', () => {
@@ -45,15 +50,15 @@ describe('contest readiness', () => {
       readinessStatus: 'NOT_RELEASED',
       readinessReasons: ['EVENT_NOT_RELEASED', 'FIELD_NOT_LOADED'],
       contestEligible: false,
-    }), NOW);
+    }), CAN_OPEN, NOW);
     expect(notReady.find((check) => check.id === 'released')).toEqual({ id: 'released', isMet: false, label: 'Event not released yet' });
     expect(notReady.find((check) => check.id === 'field')).toMatchObject({ isMet: false, label: 'No golfers loaded yet' });
-    const ready = getContestReadinessChecks(buildSportEvent({ tierCount: 0 }), NOW);
+    const ready = getContestReadinessChecks(buildSportEvent({ tierCount: 0 }), CAN_OPEN, NOW);
     expect(ready.find((check) => check.id === 'field')).toMatchObject({ isMet: true, label: '89 golfers' });
   });
 
   it('counts the field the API counted in the sport\'s own word, one team in the singular', () => {
-    const basketball = getContestReadinessChecks(buildSportEvent({ sport: 'BASKETBALL', participantCount: 1, tierCount: 0 }), NOW);
+    const basketball = getContestReadinessChecks(buildSportEvent({ sport: 'BASKETBALL', participantCount: 1, tierCount: 0 }), CAN_OPEN, NOW);
     expect(basketball.find((check) => check.id === 'field')).toMatchObject({ isMet: true, label: '1 team' });
   });
 });

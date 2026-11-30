@@ -7,7 +7,7 @@ function startingAt(id: string, status: ContestStatus, startDate: string | null)
   return buildContest({
     id,
     status,
-    startsAt: null,
+    startsAt: startDate,
     sportEvents: startDate ? [buildContestSportEvent({ startDate })] : [],
   });
 }
