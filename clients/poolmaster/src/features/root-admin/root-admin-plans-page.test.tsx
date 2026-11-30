@@ -2,20 +2,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanConfig, SettingsGroup } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
+import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { planGroupFixture } from './sport-test-fixtures';
 import { RootAdminPlansPage } from './root-admin-plans-page';
 
-const { getSettingsGroupMock, listSettingsGroupsMock, updateSettingsGroupMock } = vi.hoisted(() => ({
+const { getSettingsGroupMock, listLeaguePlansMock, listSettingsGroupsMock, updateSettingsGroupMock } = vi.hoisted(() => ({
   getSettingsGroupMock: vi.fn(),
+  listLeaguePlansMock: vi.fn(),
   listSettingsGroupsMock: vi.fn(),
   updateSettingsGroupMock: vi.fn(),
 }));
 
 bindApiMocks({
   getSettingsGroup: getSettingsGroupMock,
+  listLeaguePlans: listLeaguePlansMock,
   listSettingsGroups: listSettingsGroupsMock,
   updateSettingsGroup: updateSettingsGroupMock,
 });
@@ -69,7 +73,10 @@ describe('RootAdminPlansPage', () => {
     getSettingsGroupMock.mockReset();
     listSettingsGroupsMock.mockReset();
     updateSettingsGroupMock.mockReset();
+    listLeaguePlansMock.mockReset();
     getSettingsGroupMock.mockResolvedValue({ data: planGroupFixture() });
+    // Which group each feature is in comes from the plan list (#2107).
+    listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([buildPlanEntitlements()]) });
   });
 
   it('reads only the plans settings group, never the list of every settings group', async () => {
@@ -145,6 +152,25 @@ describe('RootAdminPlansPage', () => {
     const recordBook = within(screen.getByTestId('root-admin-plans-feature-RECORD_BOOK'));
     expect(recordBook.getByText('History')).toBeInTheDocument();
     expect(recordBook.getByText('Premium')).toBeInTheDocument();
+  });
+
+  it('groups each feature as the API groups it, keeping no list of its own', async () => {
+    listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([buildPlanEntitlements()], {
+      featureGroups: [{ group: PlanFeatureGroup.HISTORY, features: [PlanFeature.EMAIL_CONTEST_RESULTS] }],
+    }) });
+    renderPage();
+
+    const results = within(await screen.findByTestId('root-admin-plans-feature-EMAIL_CONTEST_RESULTS'));
+    expect(results.getByText('History')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-plans-feature-RECORD_BOOK')).not.toBeInTheDocument();
+  });
+
+  it('says the features could not be loaded when the plan list cannot be read, still showing the caps', async () => {
+    listLeaguePlansMock.mockResolvedValue({ status: 500, error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    renderPage();
+
+    expect(await screen.findByTestId('root-admin-plans-features-state-error')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-plans-caps-table')).toBeInTheDocument();
   });
 
   it('shows an error, not an endless loading state, when the plans group cannot be read', async () => {
