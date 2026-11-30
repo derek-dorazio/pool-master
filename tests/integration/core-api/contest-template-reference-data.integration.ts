@@ -20,6 +20,7 @@ import {
   templateCoverageProblem,
   type ContestRoundCoverage,
   type SportEventRoundMatch,
+  isRosterSelectionType,
 } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
@@ -28,6 +29,9 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+
+/** The selection types a roster contest is picked by, read from the one rule that says so. */
+const ROSTER_SELECTION_TYPES = Object.values(SelectionType).filter(isRosterSelectionType);
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -457,7 +461,7 @@ const DOUBLING_ROUND_VALUES = [1, 2, 4, 8, 16, 32];
 describe('Seeded NCAA basketball leagues and their knockout templates', () => {
   it('seeds both NCAA Division I leagues with one pick-4 tiered and one pick-4 budget template and three random draws, Straight up, Escalating and Full, the Full one the default (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' } },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' }, selectionType: { in: ROSTER_SELECTION_TYPES } },
       include: { sportLeague: { include: { sport: true } } },
       orderBy: [{ templateKey: 'asc' }],
     });
@@ -715,7 +719,7 @@ describe('Seeded tennis tours and their knockout templates', () => {
 describe('The seeded NFL league and its knockout templates', () => {
   it('seeds the NFL, which reseeds, with Straight up, Escalating and Full random draws, Full the default (#2164), and one pick-3 tiered and one pick-3 budget template (#2160), all on round values 1, 2, 4, 8 but Straight up\'s 1 a round', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' } },
+      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, selectionType: { in: ROSTER_SELECTION_TYPES } },
       include: { sportLeague: true },
       orderBy: [{ templateKey: 'asc' }],
     });
@@ -744,7 +748,7 @@ describe('The seeded NFL league and its knockout templates', () => {
   // Squares (#711, #786, #2164): only on football and March Madness, each its league's default squares preset.
   it('seeds one squares template on the NFL and men\'s and women\'s March Madness and one on each of NCAA men\'s football\'s CFP, bowls and conference title games, the CFP\'s its default, and none on any hockey or soccer league, ten boxes per entry and one entry per squad', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { },
+      where: { selectionType: SelectionType.SQUARES },
       include: { sportLeague: { include: { sport: true } } },
       orderBy: { templateKey: 'asc' },
     });
@@ -969,7 +973,7 @@ describe('Every seeded contest template, whatever its sport', () => {
   // Premier League, #787) hosts no roster contest, as roster formats are played on a knockout.
   it('gives each seeded sport league a roster default and a sweepstakes preset, every league keeping its random draw (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { active: true },
+      where: { active: true, selectionType: { in: ROSTER_SELECTION_TYPES } },
     });
     const leagues = await getPrisma().sportLeague.findMany({ include: { sport: true }, orderBy: { name: 'asc' } });
 
@@ -1025,7 +1029,7 @@ describe('The seeded NBA and WNBA leagues and their knockout templates', () => {
     { league: 'WNBA', prefix: 'wnba', roundValues: [1, 2, 4], rosterPicks: null },
   ])('gives the $league Straight up, Escalating and Full random draws, Full the default, and a pick-3 tiered and budget pair only on a playoff of more than eight teams (#2164)', async ({ league, prefix, roundValues, rosterPicks }) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league } },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league }, selectionType: { in: ROSTER_SELECTION_TYPES } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
@@ -1070,7 +1074,7 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
 
   it('gives the College Football Playoff one pick-3 tiered and one pick-3 budget template and Straight up, Escalating and Full random draws, Full the default, on round values 1, 2, 4, 8 but Straight up\'s 1 a round (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { urlSegment: 'ncaamf' }, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
+      where: { sportLeague: { urlSegment: 'ncaamf' }, selectionType: { in: ROSTER_SELECTION_TYPES }, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
       orderBy: [{ templateKey: 'asc' }],
     });
 

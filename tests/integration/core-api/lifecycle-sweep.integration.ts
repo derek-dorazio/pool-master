@@ -162,7 +162,6 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       data: await Promise.all([season, reminded].map(async (contest) => ({
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        selectionType: SelectionType.PICK_EM,
         configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
       }))),
     });
