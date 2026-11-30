@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@fastify/swagger": "9.9.5",
-    "@fastify/swagger-ui": "^6.1.4",
+    "@fastify/swagger-ui": "^6.1.5",
     "@poolmaster/shared": "*",
     "fastify": "^5.12.8"
   },
