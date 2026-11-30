@@ -176,7 +176,7 @@ export const QueryKeys = {
     yearReview: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'year-review'] as const,
     records: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'records'] as const,
     perpetualTrophies: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'perpetual-trophies'] as const,
-    squadYear: (leagueId: QueryKeyId, squadId: QueryKeyId, year: number) =>
+    squadYear: (leagueId: QueryKeyId, squadId: QueryKeyId, year: number | null) =>
       ['poolmaster', 'championship', leagueId, year, 'squad', squadId] as const,
     squadHistory: (leagueId: QueryKeyId, squadId: QueryKeyId) =>
       ['poolmaster', 'championship', leagueId, 'squad', squadId] as const,

@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import {
   getChampionship,
   getChampionshipCalendar,
@@ -174,11 +174,11 @@ export function useRecordsQuery(leagueId: string) {
   });
 }
 
-/** One squad's year for its squad page (#872): its championship row and its cup rows. */
-export function useSquadYearQuery(leagueId: string, squadId: string, year: number) {
+/** One squad's year for its squad page (#872): its championship row and its cup rows. Waits while `year` is null. */
+export function useSquadYearQuery(leagueId: string, squadId: string, year: number | null) {
   return useQuery({
     queryKey: QueryKeys.championship.squadYear(leagueId, squadId, year),
-    queryFn: async (): Promise<SquadYearDto> => {
+    queryFn: year === null ? skipToken : async (): Promise<SquadYearDto> => {
       const response = await getSquadYear({ path: { id: leagueId, squadId }, query: { year } });
 
       if (!response.data?.squadYear) {

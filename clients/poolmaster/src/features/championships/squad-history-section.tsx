@@ -46,7 +46,7 @@ export function SquadHistorySection({
   const year = asked !== null && (hasPastYears || (calendar !== undefined && !isChampionshipYearClosed(calendar, asked))) ? asked : currentYear;
   const historyQuery = useSquadHistoryQuery(hasShelf ? leagueId : '', squad.id);
   // The year's own read (the section below shares it) says whether it is over; until it answers, the year alone.
-  const squadYear = useSquadYearQuery(year === null ? '' : leagueId, squad.id, year ?? 0).data;
+  const squadYear = useSquadYearQuery(leagueId, squad.id, year).data;
   const years = year === null ? [] : championshipYearsOffered(
     [year, ...(hasPastYears ? historyQuery.data?.years ?? [] : []).map((row) => row.year)],
     [],

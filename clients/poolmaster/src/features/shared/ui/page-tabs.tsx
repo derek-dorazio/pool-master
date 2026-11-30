@@ -9,6 +9,7 @@ type PageTabBase = {
   count?: number;
   /** What the count counts, on hover, when its name alone does not say. */
   countHint?: string;
+  /** Unique within its strip: a link strip keys its tabs by name, since two can share an address. */
   label: string;
   testId?: string;
 };
