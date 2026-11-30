@@ -1,9 +1,9 @@
-import { matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotWindowStatus, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { EventGrouping, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotWindowStatus, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
 const slot = (seasonSlotId: string, providerCode: string | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerCode, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null,
+  seasonSlotId, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerCode, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null,
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
@@ -260,5 +260,14 @@ describe('matchProviderSlots in a conference\'s competition (#2052)', () => {
     const titleGames = restOf('conference-championships', ...window);
 
     expect(matchProviderSlots([game('2027-03-12T23:00:00Z', ['duke', 'auburn'])], [titleGames]).matched).toHaveLength(1);
+  });
+});
+
+describe('eventGroupOf', () => {
+  it('keys a slot by its own Season slot when its competition makes an event per slot, and by its Season competition when the competition is one event', () => {
+    const week = { ...slot('week-1', 'REG:1'), seasonCompetitionId: 'regular-season' };
+
+    expect(eventGroupOf({ ...week, eventGrouping: EventGrouping.EVENT_PER_SLOT })).toBe('week-1');
+    expect(eventGroupOf({ ...week, eventGrouping: EventGrouping.ONE_EVENT })).toBe('regular-season');
   });
 });

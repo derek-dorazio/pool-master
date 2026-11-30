@@ -3071,6 +3071,13 @@ enum PrismaSlotPairing {
   RESEEDED
 }
 
+/// Which of a competition's Season slots share one sport event (#2182): ONE_EVENT, or an event
+/// per slot. Mirrors the domain `EventGrouping`.
+enum PrismaEventGrouping {
+  ONE_EVENT
+  EVENT_PER_SLOT
+}
+
 /// Where a Season's slot is in play (#2003, plan §2). CANCELLED is set from the feed or by a root
 /// admin (slice 14). Mirrors the domain `SeasonSlotStatus`.
 enum PrismaSeasonSlotStatus {
@@ -3146,27 +3153,30 @@ model SportLeaguePhase {
 /// competitions. Database checks: the code is a code, the order is from 1, and a conference is
 /// named only in a POSTSEASON_CONFERENCE phase (#2052).
 model SportLeagueCompetition {
-  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sportLeagueId      String            @map("sport_league_id") @db.Uuid
-  sportLeaguePhaseId String            @map("sport_league_phase_id") @db.Uuid
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportLeagueId      String              @map("sport_league_id") @db.Uuid
+  sportLeaguePhaseId String              @map("sport_league_phase_id") @db.Uuid
   /// The phase's value, carried here by the composite key to the phase so the database can check
   /// that only a POSTSEASON_CONFERENCE competition names a conference. Load-bearing: never set
   /// apart from the phase, which the key forbids anyway.
-  leaguePhase        PrismaLeaguePhase @map("league_phase")
+  leaguePhase        PrismaLeaguePhase   @map("league_phase")
   /// The conference whose tournament or title game this is (#2052): only that conference's teams
   /// are placed in it. Optional, and only in a POSTSEASON_CONFERENCE phase: NCAA football's
   /// CONFERENCE_CHAMPIONSHIPS spans every conference and names none.
-  conferenceId       String?           @map("conference_id") @db.Uuid
+  conferenceId       String?             @map("conference_id") @db.Uuid
   /// A readable key unique in the league (REGULAR, CFP), typed into migrations; nothing builds or
   /// parses it.
-  code               String            @db.VarChar(64)
+  code               String              @db.VarChar(64)
   /// Its place among its phase's competitions, from 1.
-  orderIndex         Int               @map("order_index")
+  orderIndex         Int                 @map("order_index")
   /// The league's own proper name for it (College Football Playoff, Bowl Games), which names the
   /// event the sync makes for it (#2154). Null: the event takes the provider event's name.
-  name               String?           @db.VarChar(100)
-  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  name               String?             @db.VarChar(100)
+  /// Whether its Season slots make one event or one each (#2182), set by migration and read when
+  /// the season import creates events from the feed's games.
+  eventGrouping      PrismaEventGrouping @map("event_grouping")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
   sportLeague        SportLeague                    @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
   /// The composite key keeps the competition in a phase of its own league, with the phase's value.

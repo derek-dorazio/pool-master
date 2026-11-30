@@ -71,6 +71,10 @@ export const enUS = {
       BEST_OF: 'Best of',
       AGGREGATE: 'Aggregate',
     },
+    EventGrouping: {
+      ONE_EVENT: 'One event',
+      EVENT_PER_SLOT: 'An event per slot',
+    },
     SlotPairing: {
       FIXED: 'Fixed bracket',
       RESEEDED: 'Reseeded',

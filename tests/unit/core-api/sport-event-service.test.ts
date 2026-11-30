@@ -1,7 +1,7 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, EventGrouping, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -428,6 +428,26 @@ describe('SportEventService.importProviderSeason', () => {
     expect(again.skipped.map((row) => row.reason)).toEqual(['ALREADY_LINKED']);
     expect(expectDefined((await sportEvents.findSlots([eventId])).get(eventId)).map((slot) => slot.id)).toEqual([firstRound, secondRound]);
     expect(store.seasonSlots.find((slot) => slot.id === secondRound)).toEqual(expect.objectContaining({ startsAt: slate[1].startDate, endsAt: slate[1].endDate }));
+  });
+
+  it('makes one event per slot when the competition groups an event per slot, such as a regular season\'s weeks, and one event over both slots when it groups one event (#2182)', async () => {
+    const weeks = (store: InMemorySportEvents, sportLeague: SportLeague, grouping: EventGrouping) => {
+      const ids = [store.addSyncSlot(sportLeague, 'REG:1'), store.addSyncSlot(sportLeague, 'REG:2')];
+      for (const id of ids) store.slotCompetitions.set(id, 'regular-season');
+      store.competitionGroupings.set('regular-season', grouping);
+      return ids;
+    };
+    const season = { ...providerEvent('nfl-2026-regular', 'NFL Regular Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [playOf('REG:1', slate[0].startDate, slate[0].endDate), playOf('REG:2', slate[1].startDate, slate[1].endDate)] };
+    const perSlot = setup();
+    const [weekOne, weekTwo] = weeks(perSlot.store, perSlot.sportLeague, EventGrouping.EVENT_PER_SLOT);
+    const oneEvent = setup();
+    const [firstSlot, secondSlot] = weeks(oneEvent.store, oneEvent.sportLeague, EventGrouping.ONE_EVENT);
+
+    const split = await perSlot.service.importProviderSeason(importOf(perSlot.sportLeague, [season]));
+    const whole = await oneEvent.service.importProviderSeason(importOf(oneEvent.sportLeague, [season]));
+
+    expect(split.created.map(({ slots }) => slots.map((slot) => slot.id))).toEqual([[weekOne], [weekTwo]]);
+    expect(whole.created.map(({ slots }) => slots.map((slot) => slot.id))).toEqual([[firstSlot, secondSlot]]);
   });
 
   it('skips an event already linked to the provider event, and creates one whose name a hand-made event of the Season shares, telling events apart by feed id, never by name', async () => {
