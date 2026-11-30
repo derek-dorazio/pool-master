@@ -50,7 +50,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler],
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler],
   [DomainEventType.GAME_DECIDED]: [settleDecidedGameContestsHandler, rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler],
-  [DomainEventType.CONTEST_ENTRY_EVENT_STATUS_CHANGED]: [rebuildContestLeaderboardsHandler],
+  [DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED]: [rebuildContestLeaderboardsHandler],
   // A contest opened by its commissioner (DRAFT to OPEN) has no email handler: its entry reminders
   // start from the `nextReminderAt` the move sets, and its "New contest open" email is told by
   // contest management. Every move rebuilds the contest's boards.

@@ -1,7 +1,20 @@
 import { currentCoveredSlot, ParticipantType, SlotKind } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 
-type ContestEvents = Pick<ContestDto, 'sportEvents'>;
+type ContestEvent = ContestDto['sportEvents'][number];
+/** A fixture's event: its entry slot may be left out, and is then its covered slot's (`entrySlotIdOf`). */
+type FixtureEvent = Omit<ContestEvent, 'entrySlotId'> & Partial<Pick<ContestEvent, 'entrySlotId'>>;
+type ContestEvents = { sportEvents: readonly FixtureEvent[] };
+
+/** The covered slot a fixture gives an event (#2016), which its entries pick and submit on. */
+export function entrySlotIdOf(sportEventId: string): string {
+  return `contest-slot-${sportEventId}`;
+}
+
+/** The event as the API gives it, with its entry slot. */
+export function withEntrySlot(sportEvent: FixtureEvent): ContestEvent {
+  return { ...sportEvent, entrySlotId: sportEvent.entrySlotId === undefined ? entrySlotIdOf(sportEvent.sportEventId) : sportEvent.entrySlotId };
+}
 
 /**
  * A contest's coverage as the API gives it, for a fixture that names only its events: one slot per
@@ -13,6 +26,7 @@ export function coverageOfEvents(
   now: Date = new Date(),
 ): Pick<ContestDto, 'coveredSlots' | 'currentSlotId'> {
   const coveredSlots: ContestDto['coveredSlots'] = sportEvents.map((sportEvent) => ({
+    contestSeasonSlotId: entrySlotIdOf(sportEvent.sportEventId),
     seasonSlotId: `slot-${sportEvent.sportEventId}`,
     slotDefinitionId: `def-${sportEvent.sportEventId}`,
     key: sportEvent.sportEventId.toUpperCase(),
@@ -34,10 +48,11 @@ export function coverageOfEvents(
 export function withCoverage<Contest extends ContestEvents & Partial<Pick<ContestDto, 'coveredSlots' | 'currentSlotId' | 'championshipYear'>>>(
   contest: Contest,
   now?: Date,
-): Contest & Pick<ContestDto, 'coveredSlots' | 'currentSlotId' | 'championshipYear'> {
+): Contest & Pick<ContestDto, 'sportEvents' | 'coveredSlots' | 'currentSlotId' | 'championshipYear'> {
   const derived = coverageOfEvents(contest, now);
   return {
     ...contest,
+    sportEvents: contest.sportEvents.map(withEntrySlot),
     // A fixture contest counts toward the 2026 championship unless it says otherwise (#2021).
     championshipYear: contest.championshipYear ?? 2026,
     coveredSlots: contest.coveredSlots ?? derived.coveredSlots,

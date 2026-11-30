@@ -165,9 +165,9 @@ function buildEntry(overrides: Partial<{
     squadName: overrides.squadName ?? 'Birdie Hunters',
     entryNumber: overrides.entryNumber ?? 1,
     name: overrides.name ?? 'Birdie Hunters Entry 1',
-    // A one-event contest: the entry's status in its event (#713).
-    events: [{
-      sportEventId: 'event-1',
+    // A one-event contest: the entry's status on its event's entry slot (#713, #2016).
+    slots: [{
+      contestSeasonSlotId: 'contest-slot-event-1',
       status: overrides.status ?? 'SUBMITTED',
       submittedAt: (overrides.status ?? 'SUBMITTED') === 'SUBMITTED' ? '2026-04-15T00:00:00.000Z' : null,
     }],
@@ -601,7 +601,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     const picks = await screen.findByTestId('contest-entry-picks-entry-1');
     await waitFor(() => expect(within(picks).getAllByTestId(/^contest-entry-pick-value-entry-1-/).map((cell) => cell.textContent)).toEqual(['KC', '—', 'GB']));
     expect(within(picks).getByTestId('contest-entry-pick-entry-1-week2-game-1')).toHaveTextContent('BUF at KC');
-    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'event-1' } }));
+    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } }));
     expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('contest-board-toggle-entry-1'));

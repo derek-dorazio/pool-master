@@ -17,6 +17,8 @@ bindApiMocks({ getGamePicks: getGamePicksMock, saveGamePicks: saveGamePicksMock,
 
 const ENTRY_ID = 'entry-1';
 const EVENT_ID = 'event-1';
+// The event's entry slot (#2016): what the picks are read, saved and submitted on.
+const ENTRY_SLOT_ID = 'contest-slot-event-1';
 
 function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -38,7 +40,7 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
     sportEventId: EVENT_ID,
     submitInvalidates: [QueryKeys.contests.bracketLeaderboard(contest.id)],
   }), { wrapper });
-  const picksKey = QueryKeys.gamePicks.detail(contest.id, ENTRY_ID, EVENT_ID);
+  const picksKey = QueryKeys.gamePicks.detail(contest.id, ENTRY_ID, ENTRY_SLOT_ID);
   const refetchInterval = () => (queryClient.getQueryCache().find({ queryKey: picksKey })?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
   return { ...view, contest, invalidated, picksKey, queryClient, refetchInterval };
 }
@@ -55,7 +57,7 @@ describe('useGamePicks', () => {
     const { contest, result } = renderGamePicks();
 
     await waitFor(() => expect(result.current.gamePicksQuery.data).toEqual(gamePicksFixture()));
-    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: contest.id, entryId: ENTRY_ID, sportEventId: EVENT_ID } }));
+    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID } }));
   });
 
   it('polls the picks while the contest is live, so each pick\'s mark moves with the results, and not before', () => {

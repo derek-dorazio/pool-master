@@ -240,7 +240,7 @@ describe('Pick\'em contest leaderboard', () => {
     expect(screen.queryByTestId('pick-em-leaderboard-pick-week2-game-3-entry-2')).not.toBeInTheDocument();
     // Only the viewer's own picks are read; another entry's come from the board alone.
     expect(getGamePicksMock).toHaveBeenCalledTimes(1);
-    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'week-2' } }));
+    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-2' } }));
   });
 
   it('opens every entry with Show all details, then closes them with Hide all details', async () => {

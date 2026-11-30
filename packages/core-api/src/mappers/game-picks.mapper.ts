@@ -58,6 +58,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     entryId: view.entryId,
     entryName: view.entryName,
     sportEventId: view.sportEventId,
+    contestSeasonSlotId: view.contestSeasonSlotId,
     selectionType: view.selectionType,
     mode: view.mode,
     againstTheSpread: view.againstTheSpread,

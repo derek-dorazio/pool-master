@@ -89,23 +89,27 @@ describe('eventOfFirstSlot and eventOfLastSlot', () => {
 
 describe('entryEventStatus', () => {
   const entry = {
-    events: [
-      { sportEventId: 'week-1', status: 'SUBMITTED' as const, submittedAt: '2026-09-05T00:00:00.000Z' },
-      { sportEventId: 'week-2', status: 'DRAFT' as const, submittedAt: null },
+    slots: [
+      { contestSeasonSlotId: 'slot-week-1', status: 'SUBMITTED' as const, submittedAt: '2026-09-05T00:00:00.000Z' },
+      { contestSeasonSlotId: 'slot-week-2', status: 'DRAFT' as const, submittedAt: null },
     ],
   };
+  const contest = {
+    sportEvents: ['week-1', 'week-2', 'week-3'].map((sportEventId) => ({ ...buildContestSportEvent({ sportEventId }), entrySlotId: `slot-${sportEventId}` })),
+  };
 
-  it('reads the entry\'s own status in the named event', () => {
-    expect(entryEventStatus(entry, 'week-1')).toBe('SUBMITTED');
-    expect(entryEventStatus(entry, 'week-2')).toBe('DRAFT');
+  it('reads the entry\'s status on the entry slot the API names for the event', () => {
+    expect(entryEventStatus(entry, contest, 'week-1')).toBe('SUBMITTED');
+    expect(entryEventStatus(entry, contest, 'week-2')).toBe('DRAFT');
   });
 
-  it('defaults to DRAFT for an event the entry has no status in yet', () => {
-    expect(entryEventStatus(entry, 'week-3')).toBe('DRAFT');
+  it('defaults to DRAFT for an event whose entry slot the entry has no row on yet', () => {
+    expect(entryEventStatus(entry, contest, 'week-3')).toBe('DRAFT');
   });
 
-  it('defaults to DRAFT when no event is named', () => {
-    expect(entryEventStatus(entry, null)).toBe('DRAFT');
-    expect(entryEventStatus(entry, undefined)).toBe('DRAFT');
+  it('defaults to DRAFT when no event, or one the contest does not cover, is named', () => {
+    expect(entryEventStatus(entry, contest, null)).toBe('DRAFT');
+    expect(entryEventStatus(entry, contest, undefined)).toBe('DRAFT');
+    expect(entryEventStatus(entry, contest, 'week-9')).toBe('DRAFT');
   });
 });

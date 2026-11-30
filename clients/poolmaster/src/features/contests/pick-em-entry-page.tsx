@@ -223,7 +223,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     >
 
       <ContestEventSwitcher
-        describe={(sportEvent) => (entrySummary ? enumLabel('ContestEntryStatus', entryEventStatus(entrySummary, sportEvent.sportEventId)) : null)}
+        describe={(sportEvent) => (entrySummary ? enumLabel('ContestEntryStatus', entryEventStatus(entrySummary, contest, sportEvent.sportEventId)) : null)}
         events={contest.sportEvents}
         label={displayString('word.week')}
         onChange={switchWeek}

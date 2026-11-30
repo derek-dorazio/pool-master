@@ -39693,6 +39693,14 @@
             ],
             "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
           },
+          "entrySlotId": {
+            "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "tierSetSeasonSlotId": {
             "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
             "type": [
@@ -39709,7 +39717,8 @@
           "endDate",
           "status",
           "participantType",
-          "scoringFamily"
+          "scoringFamily",
+          "entrySlotId"
         ],
         "additionalProperties": false,
         "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -39741,6 +39750,11 @@
       "ContestCoveredSlotDto": {
         "type": "object",
         "properties": {
+          "contestSeasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by."
+          },
           "seasonSlotId": {
             "type": "string",
             "format": "uuid",
@@ -39834,6 +39848,7 @@
           }
         },
         "required": [
+          "contestSeasonSlotId",
           "seasonSlotId",
           "slotDefinitionId",
           "key",
@@ -39870,12 +39885,13 @@
         "additionalProperties": false,
         "description": "Request payload for setting how much a contest counts toward its cup and the championship."
       },
-      "ContestEntryEventDto": {
+      "ContestEntrySlotDto": {
         "type": "object",
         "properties": {
-          "sportEventId": {
+          "contestSeasonSlotId": {
             "type": "string",
-            "description": "One event of the entry's contest."
+            "format": "uuid",
+            "description": "One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`)."
           },
           "status": {
             "type": "string",
@@ -39883,10 +39899,10 @@
               "DRAFT",
               "SUBMITTED"
             ],
-            "description": "DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713)."
+            "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
           },
           "submittedAt": {
-            "description": "When the event's picks were submitted; null while a draft.",
+            "description": "When the slot's picks were submitted; null while a draft.",
             "type": [
               "string",
               "null"
@@ -39895,12 +39911,12 @@
           }
         },
         "required": [
-          "sportEventId",
+          "contestSeasonSlotId",
           "status",
           "submittedAt"
         ],
         "additionalProperties": false,
-        "description": "An entry's status in one event of its contest (#713): \"submit week 6\"."
+        "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
       },
       "ContestEntryEventResultDto": {
         "type": "object",
@@ -40058,6 +40074,14 @@
                   ],
                   "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
                 },
+                "entrySlotId": {
+                  "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
                 "tierSetSeasonSlotId": {
                   "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
                   "type": [
@@ -40074,7 +40098,8 @@
                 "endDate",
                 "status",
                 "participantType",
-                "scoringFamily"
+                "scoringFamily",
+                "entrySlotId"
               ],
               "additionalProperties": false,
               "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -40086,6 +40111,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "contestSeasonSlotId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by."
+                },
                 "seasonSlotId": {
                   "type": "string",
                   "format": "uuid",
@@ -40179,6 +40209,7 @@
                 }
               },
               "required": [
+                "contestSeasonSlotId",
                 "seasonSlotId",
                 "slotDefinitionId",
                 "key",
@@ -40404,14 +40435,15 @@
           "name": {
             "type": "string"
           },
-          "events": {
+          "slots": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "sportEventId": {
+                "contestSeasonSlotId": {
                   "type": "string",
-                  "description": "One event of the entry's contest."
+                  "format": "uuid",
+                  "description": "One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`)."
                 },
                 "status": {
                   "type": "string",
@@ -40419,10 +40451,10 @@
                     "DRAFT",
                     "SUBMITTED"
                   ],
-                  "description": "DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713)."
+                  "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
                 },
                 "submittedAt": {
-                  "description": "When the event's picks were submitted; null while a draft.",
+                  "description": "When the slot's picks were submitted; null while a draft.",
                   "type": [
                     "string",
                     "null"
@@ -40431,16 +40463,17 @@
                 }
               },
               "required": [
-                "sportEventId",
+                "contestSeasonSlotId",
                 "status",
                 "submittedAt"
               ],
               "additionalProperties": false,
-              "description": "An entry's status in one event of its contest (#713): \"submit week 6\"."
+              "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
             },
-            "description": "The entry's status in each event of its contest, in the contest's event order."
+            "description": "The entry's status on each covered slot it has a row for, in the contest's slot order (#2016)."
           },
           "tiebreakerValue": {
+            "description": "A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.",
             "type": [
               "integer",
               "null"
@@ -40518,7 +40551,7 @@
           "squadName",
           "entryNumber",
           "name",
-          "events",
+          "slots",
           "picksCount",
           "createdAt",
           "updatedAt"
@@ -42132,6 +42165,14 @@
                       ],
                       "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
                     },
+                    "entrySlotId": {
+                      "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
                     "tierSetSeasonSlotId": {
                       "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
                       "type": [
@@ -42148,7 +42189,8 @@
                     "endDate",
                     "status",
                     "participantType",
-                    "scoringFamily"
+                    "scoringFamily",
+                    "entrySlotId"
                   ],
                   "additionalProperties": false,
                   "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -42160,6 +42202,11 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "contestSeasonSlotId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by."
+                    },
                     "seasonSlotId": {
                       "type": "string",
                       "format": "uuid",
@@ -42253,6 +42300,7 @@
                     }
                   },
                   "required": [
+                    "contestSeasonSlotId",
                     "seasonSlotId",
                     "slotDefinitionId",
                     "key",
@@ -42536,6 +42584,14 @@
                         ],
                         "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
                       },
+                      "entrySlotId": {
+                        "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
                       "tierSetSeasonSlotId": {
                         "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
                         "type": [
@@ -42552,7 +42608,8 @@
                       "endDate",
                       "status",
                       "participantType",
-                      "scoringFamily"
+                      "scoringFamily",
+                      "entrySlotId"
                     ],
                     "additionalProperties": false,
                     "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -42564,6 +42621,11 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "contestSeasonSlotId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by."
+                      },
                       "seasonSlotId": {
                         "type": "string",
                         "format": "uuid",
@@ -42657,6 +42719,7 @@
                       }
                     },
                     "required": [
+                      "contestSeasonSlotId",
                       "seasonSlotId",
                       "slotDefinitionId",
                       "key",
@@ -42896,14 +42959,15 @@
               "name": {
                 "type": "string"
               },
-              "events": {
+              "slots": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
-                    "sportEventId": {
+                    "contestSeasonSlotId": {
                       "type": "string",
-                      "description": "One event of the entry's contest."
+                      "format": "uuid",
+                      "description": "One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`)."
                     },
                     "status": {
                       "type": "string",
@@ -42911,10 +42975,10 @@
                         "DRAFT",
                         "SUBMITTED"
                       ],
-                      "description": "DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713)."
+                      "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
                     },
                     "submittedAt": {
-                      "description": "When the event's picks were submitted; null while a draft.",
+                      "description": "When the slot's picks were submitted; null while a draft.",
                       "type": [
                         "string",
                         "null"
@@ -42923,16 +42987,17 @@
                     }
                   },
                   "required": [
-                    "sportEventId",
+                    "contestSeasonSlotId",
                     "status",
                     "submittedAt"
                   ],
                   "additionalProperties": false,
-                  "description": "An entry's status in one event of its contest (#713): \"submit week 6\"."
+                  "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
                 },
-                "description": "The entry's status in each event of its contest, in the contest's event order."
+                "description": "The entry's status on each covered slot it has a row for, in the contest's slot order (#2016)."
               },
               "tiebreakerValue": {
+                "description": "A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.",
                 "type": [
                   "integer",
                   "null"
@@ -43010,7 +43075,7 @@
               "squadName",
               "entryNumber",
               "name",
-              "events",
+              "slots",
               "picksCount",
               "createdAt",
               "updatedAt"
@@ -43060,14 +43125,15 @@
               "name": {
                 "type": "string"
               },
-              "events": {
+              "slots": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
-                    "sportEventId": {
+                    "contestSeasonSlotId": {
                       "type": "string",
-                      "description": "One event of the entry's contest."
+                      "format": "uuid",
+                      "description": "One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`)."
                     },
                     "status": {
                       "type": "string",
@@ -43075,10 +43141,10 @@
                         "DRAFT",
                         "SUBMITTED"
                       ],
-                      "description": "DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713)."
+                      "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
                     },
                     "submittedAt": {
-                      "description": "When the event's picks were submitted; null while a draft.",
+                      "description": "When the slot's picks were submitted; null while a draft.",
                       "type": [
                         "string",
                         "null"
@@ -43087,16 +43153,17 @@
                     }
                   },
                   "required": [
-                    "sportEventId",
+                    "contestSeasonSlotId",
                     "status",
                     "submittedAt"
                   ],
                   "additionalProperties": false,
-                  "description": "An entry's status in one event of its contest (#713): \"submit week 6\"."
+                  "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
                 },
-                "description": "The entry's status in each event of its contest, in the contest's event order."
+                "description": "The entry's status on each covered slot it has a row for, in the contest's slot order (#2016)."
               },
               "tiebreakerValue": {
+                "description": "A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.",
                 "type": [
                   "integer",
                   "null"
@@ -43174,7 +43241,7 @@
               "squadName",
               "entryNumber",
               "name",
-              "events",
+              "slots",
               "picksCount",
               "createdAt",
               "updatedAt"
@@ -43245,14 +43312,15 @@
                 "name": {
                   "type": "string"
                 },
-                "events": {
+                "slots": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "sportEventId": {
+                      "contestSeasonSlotId": {
                         "type": "string",
-                        "description": "One event of the entry's contest."
+                        "format": "uuid",
+                        "description": "One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`)."
                       },
                       "status": {
                         "type": "string",
@@ -43260,10 +43328,10 @@
                           "DRAFT",
                           "SUBMITTED"
                         ],
-                        "description": "DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713)."
+                        "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
                       },
                       "submittedAt": {
-                        "description": "When the event's picks were submitted; null while a draft.",
+                        "description": "When the slot's picks were submitted; null while a draft.",
                         "type": [
                           "string",
                           "null"
@@ -43272,16 +43340,17 @@
                       }
                     },
                     "required": [
-                      "sportEventId",
+                      "contestSeasonSlotId",
                       "status",
                       "submittedAt"
                     ],
                     "additionalProperties": false,
-                    "description": "An entry's status in one event of its contest (#713): \"submit week 6\"."
+                    "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
                   },
-                  "description": "The entry's status in each event of its contest, in the contest's event order."
+                  "description": "The entry's status on each covered slot it has a row for, in the contest's slot order (#2016)."
                 },
                 "tiebreakerValue": {
+                  "description": "A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.",
                   "type": [
                     "integer",
                     "null"
@@ -43359,7 +43428,7 @@
                 "squadName",
                 "entryNumber",
                 "name",
-                "events",
+                "slots",
                 "picksCount",
                 "createdAt",
                 "updatedAt"
@@ -43447,14 +43516,15 @@
                 "name": {
                   "type": "string"
                 },
-                "events": {
+                "slots": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "sportEventId": {
+                      "contestSeasonSlotId": {
                         "type": "string",
-                        "description": "One event of the entry's contest."
+                        "format": "uuid",
+                        "description": "One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`)."
                       },
                       "status": {
                         "type": "string",
@@ -43462,10 +43532,10 @@
                           "DRAFT",
                           "SUBMITTED"
                         ],
-                        "description": "DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713)."
+                        "description": "DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016)."
                       },
                       "submittedAt": {
-                        "description": "When the event's picks were submitted; null while a draft.",
+                        "description": "When the slot's picks were submitted; null while a draft.",
                         "type": [
                           "string",
                           "null"
@@ -43474,16 +43544,17 @@
                       }
                     },
                     "required": [
-                      "sportEventId",
+                      "contestSeasonSlotId",
                       "status",
                       "submittedAt"
                     ],
                     "additionalProperties": false,
-                    "description": "An entry's status in one event of its contest (#713): \"submit week 6\"."
+                    "description": "An entry's status on one covered slot of its contest (#2016): \"submit week 6\". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot."
                   },
-                  "description": "The entry's status in each event of its contest, in the contest's event order."
+                  "description": "The entry's status on each covered slot it has a row for, in the contest's slot order (#2016)."
                 },
                 "tiebreakerValue": {
+                  "description": "A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.",
                   "type": [
                     "integer",
                     "null"
@@ -43561,7 +43632,7 @@
                 "squadName",
                 "entryNumber",
                 "name",
-                "events",
+                "slots",
                 "picksCount",
                 "createdAt",
                 "updatedAt"
@@ -45046,7 +45117,13 @@
           },
           "sportEventId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "The event whose games these are."
+          },
+          "contestSeasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The entry slot the picks are saved and submitted on (#2016): the event's `entrySlotId`."
           },
           "selectionType": {
             "type": "string",
@@ -45588,6 +45665,7 @@
           "entryId",
           "entryName",
           "sportEventId",
+          "contestSeasonSlotId",
           "selectionType",
           "mode",
           "againstTheSpread",
@@ -100847,14 +100925,14 @@
         }
       }
     },
-    "/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/submit": {
+    "/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/submit": {
       "post": {
         "operationId": "submitContestEntry",
         "summary": "Submit a contest entry's picks for one event",
         "tags": [
           "Selections"
         ],
-        "description": "Submits the caller's entry for one event of its contest (#713: \"submit week 6\", \"submit your Masters picks\") once that event's lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier's picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event's start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_EVENT_NOT_IN_CONTEST for an event the contest does not cover. Only a member of the entry's squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise.",
+        "description": "Submits the caller's entry on one entry slot of its contest, its event's lineup (#713, by slot since #2016: \"submit week 6\", \"submit your Masters picks\") once that event's lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier's picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event's start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_SLOT_NOT_IN_CONTEST for a slot that is not one of the contest's events' `entrySlotId` (#2016). Only a member of the entry's squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise.",
         "parameters": [
           {
             "schema": {
@@ -100880,7 +100958,7 @@
               "format": "uuid"
             },
             "in": "path",
-            "name": "sportEventId",
+            "name": "contestSeasonSlotId",
             "required": true
           }
         ],
@@ -100948,14 +101026,14 @@
         }
       }
     },
-    "/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks": {
+    "/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks": {
       "get": {
         "operationId": "getGamePicks",
         "summary": "Get a prediction contest entry's game picks for one event",
         "tags": [
           "Selections"
         ],
-        "description": "Returns one event's games, in game-number order and without cancelled games, with the entry's pick on each (#716). Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. The entry's own squad sees every pick; anyone else sees a pick only once its game is revealed, at that game's kickoff once the contest is live (in a bracket, every pick at the event's start). Each game carries its sides (#2016), each with where it plays, the team really playing on it and the team the entry's own picks put there (`predictedTeam`): in a bracket (#721) a later game offers the teams the entry picked to win the games before it, paired by seed in a reseeded round. A bracket's picks also carry their outcome (CORRECT, BUSTED or PENDING) and points, and the entry its points, the most it can still reach, and its tiebreaker. 404 CONTEST_NOT_FOUND, CONTEST_EVENT_NOT_IN_CONTEST or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
+        "description": "Returns one event's games, in game-number order and without cancelled games, with the entry's pick on each (#716). Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. The entry's own squad sees every pick; anyone else sees a pick only once its game is revealed, at that game's kickoff once the contest is live (in a bracket, every pick at the event's start). Each game carries its sides (#2016), each with where it plays, the team really playing on it and the team the entry's own picks put there (`predictedTeam`): in a bracket (#721) a later game offers the teams the entry picked to win the games before it, paired by seed in a reseeded round. A bracket's picks also carry their outcome (CORRECT, BUSTED or PENDING) and points, and the entry its points, the most it can still reach, and its tiebreaker. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
         "parameters": [
           {
             "schema": {
@@ -100981,7 +101059,7 @@
               "format": "uuid"
             },
             "in": "path",
-            "name": "sportEventId",
+            "name": "contestSeasonSlotId",
             "required": true
           }
         ],
@@ -101054,7 +101132,7 @@
         "tags": [
           "Selections"
         ],
-        "description": "Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_EVENT_NOT_IN_CONTEST or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
+        "description": "Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
         "requestBody": {
           "required": true,
           "content": {
@@ -101090,7 +101168,7 @@
               "format": "uuid"
             },
             "in": "path",
-            "name": "sportEventId",
+            "name": "contestSeasonSlotId",
             "required": true
           }
         ],
@@ -101158,14 +101236,14 @@
         }
       }
     },
-    "/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks/{sportEventRoundMatchId}": {
+    "/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks/{sportEventRoundMatchId}": {
       "delete": {
         "operationId": "clearGamePick",
         "summary": "Clear a game pick",
         "tags": [
           "Selections"
         ],
-        "description": "Removes the caller's pick on one game and returns the event's games with the entry's picks (#716). Clearing a game with no pick changes nothing. In a bracket the later picks that followed from it are cleared too (#721). Before the event's first kickoff, clearing a pick of a submitted week sends it back to DRAFT. Refused as saving is, and with 409 PREDICTION_CLEAR_AFTER_FIRST_KICKOFF once the first game has started: a submitted week then stays submitted, and a pick on a game still to start can be changed to the other team but not cleared. In a survivor contest (#719), 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. 404 CONTEST_NOT_FOUND, CONTEST_EVENT_NOT_IN_CONTEST or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
+        "description": "Removes the caller's pick on one game and returns the event's games with the entry's picks (#716). Clearing a game with no pick changes nothing. In a bracket the later picks that followed from it are cleared too (#721). Before the event's first kickoff, clearing a pick of a submitted week sends it back to DRAFT. Refused as saving is, and with 409 PREDICTION_CLEAR_AFTER_FIRST_KICKOFF once the first game has started: a submitted week then stays submitted, and a pick on a game still to start can be changed to the other team but not cleared. In a survivor contest (#719), 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
         "parameters": [
           {
             "schema": {
@@ -101191,7 +101269,7 @@
               "format": "uuid"
             },
             "in": "path",
-            "name": "sportEventId",
+            "name": "contestSeasonSlotId",
             "required": true
           },
           {
@@ -101268,14 +101346,14 @@
         }
       }
     },
-    "/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks/submit": {
+    "/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks/submit": {
       "post": {
         "operationId": "submitGamePicks",
         "summary": "Submit an entry's game picks for one event",
         "tags": [
           "Selections"
         ],
-        "description": "Submits the caller's entry for one event (\"submit week 6\") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 PREDICTION_TIEBREAKER_MISSING otherwise. Submitting a submitted event changes nothing. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_EVENT_NOT_IN_CONTEST or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
+        "description": "Submits the caller's entry for one event (\"submit week 6\") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 PREDICTION_TIEBREAKER_MISSING otherwise. Submitting a submitted event changes nothing. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.",
         "parameters": [
           {
             "schema": {
@@ -101301,7 +101379,7 @@
               "format": "uuid"
             },
             "in": "path",
-            "name": "sportEventId",
+            "name": "contestSeasonSlotId",
             "required": true
           }
         ],

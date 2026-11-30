@@ -40,6 +40,8 @@ import {
 const CONTEST_ID = 'contest-1';
 const LEAGUE_ID = 'league-1';
 const EVENT_ID = 'event-1';
+// The contest's row for the event's Season slot (#2016): where each entry's one row sits.
+const ENTRY_SLOT_ID = 'contest-slot-season-slot-1';
 const SQUAD_A = 'squad-a';
 const SQUAD_B = 'squad-b';
 const ENTRY_A = 'entry-a';
@@ -110,8 +112,7 @@ function entry(id: string, squadId: string, tiebreakerValue: number | null = nul
     squadId,
     entryNumber: 1,
     name: `Entry ${id}`,
-    events: [{ sportEventId: EVENT_ID, status: 'DRAFT' }],
-    tiebreakerValue,
+    slots: [{ contestSeasonSlotId: ENTRY_SLOT_ID, status: 'DRAFT', ...(tiebreakerValue !== null && { tiebreakerValue }) }],
     ...TIMESTAMPS,
   };
 }
@@ -121,7 +122,7 @@ function buildWorld(options: WorldOptions = {}) {
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
     sportEventIds: [EVENT_ID],
-    coveredSlots: [buildCoveredSlot({ sportEventId: EVENT_ID })],
+    coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: EVENT_ID })],
     name: 'Masters Pool',
     status: options.status ?? ContestStatus.OPEN,
     selectionType: SelectionType.TIERED,
@@ -209,14 +210,14 @@ function buildWorld(options: WorldOptions = {}) {
     }));
   const settleStatus = (
     entryId: string,
-    sportEventId: string,
+    contestSeasonSlotId: string,
     at: Date,
     picksChanged: boolean,
     settle: (status: ContestEntryStatus) => ContestEntryStatus | null,
   ) => {
-    const key = `${entryId}:${sportEventId}`;
+    const key = `${entryId}:${contestSeasonSlotId}`;
     const status = statuses.get(key)
-      ?? entries.find((row) => row.id === entryId)?.events.find((event) => event.sportEventId === sportEventId)?.status
+      ?? entries.find((row) => row.id === entryId)?.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.status
       ?? ContestEntryStatus.DRAFT;
     const next = settle(status);
     if (next === null || next === status) return { picksChanged, status, submittedAt: null, statusChanged: false };
@@ -249,7 +250,7 @@ function buildWorld(options: WorldOptions = {}) {
     }),
     pickWrites: {
       // Decides on the entry's picks in the event, then applies the write, as the lock-holding service does.
-      changeEntryPick: async ({ entryId, sportEventId, at, decide, settle }: EntryPickChangeInput) => {
+      changeEntryPick: async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle }: EntryPickChangeInput) => {
         const write = decide(lockedPicks(entryId, sportEventId));
         if (write?.removePickId) {
           const index = picks.findIndex((pick) => pick.id === write.removePickId);
@@ -276,11 +277,11 @@ function buildWorld(options: WorldOptions = {}) {
             },
           });
         }
-        return settleStatus(entryId, sportEventId, at, write !== null, (status) =>
+        return settleStatus(entryId, contestSeasonSlotId, at, write !== null, (status) =>
           settle({ picks: lockedPicks(entryId, sportEventId), status, picksChanged: write !== null }));
       },
-      settleEntryEvent: async ({ entryId, sportEventId, at, settle }: EntryEventSettleInput) =>
-        settleStatus(entryId, sportEventId, at, false, (status) => settle({ picks: lockedPicks(entryId, sportEventId), status })),
+      settleEntryEvent: async ({ entryId, sportEventId, contestSeasonSlotId, at, settle }: EntryEventSettleInput) =>
+        settleStatus(entryId, contestSeasonSlotId, at, false, (status) => settle({ picks: lockedPicks(entryId, sportEventId), status })),
     } as unknown as ContestEntryPickService,
     tiers: {
       getEffectiveTiersAndValuations: async () => ({ tiers: tierGroups, valuations }),

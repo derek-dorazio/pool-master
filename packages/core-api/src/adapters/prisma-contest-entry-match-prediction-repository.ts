@@ -13,12 +13,12 @@ import {
   type ContestEntryMatchPrediction,
   type MatchPlace,
 } from '@poolmaster/shared/domain';
-import { toEntryEventStatus } from './prisma-contest-entry-repository';
+import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 
 type PredictionRow = Awaited<ReturnType<PrismaClient['contestEntryMatchPrediction']['findMany']>>[number];
 
 /** The entry's row for one event, as a change reads and writes it. */
-const WEEK_EVENT = { sportEventId: true, status: true, submittedAt: true, tiebreakerValue: true } as const;
+const WEEK_SLOT = { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } as const;
 /** A pick with its game's round and number, so a week's picks can be put in game order without another read. */
 const WITH_MATCH_PLACE = { sportEventRoundMatch: { select: { matchNumber: true, sportEventRound: { select: { roundNumber: true } } } } } as const;
 /** Game order: round first, then the match's number within its round (#2161). */
@@ -96,7 +96,7 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
     return row !== null;
   }
 
-  async save({ contestEntryId, sportEventId, at, decide }: ContestEntryMatchPredictionSave): Promise<ContestEntryMatchPredictionSaveResult> {
+  async save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide }: ContestEntryMatchPredictionSave): Promise<ContestEntryMatchPredictionSaveResult> {
     return this.prisma.$transaction(async (tx) => {
       // Touching the entry first takes its row lock, and the week is read under it, so two
       // changes to one entry's picks run one after the other and each judges the week the other
@@ -106,19 +106,21 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
         where: { id: contestEntryId },
         data: { updatedAt: at },
         select: {
-          events: { where: { sportEventId }, select: WEEK_EVENT },
+          contestId: true,
+          slots: { where: { contestSeasonSlotId }, select: WEEK_SLOT },
           predictions: { where: { sportEventRoundMatch: { sportEventId } }, include: WITH_MATCH_PLACE },
         },
       });
-      const lockedEvent = locked.events.at(0);
+      // At most one row: (entry, slot) is unique.
+      const lockedSlot = locked.slots.at(0);
       const before: LockedPredictionWeek = {
         predictions: inGameOrder(locked.predictions),
-        event: lockedEvent === undefined ? null : toEntryEventStatus(lockedEvent),
+        slot: lockedSlot === undefined ? null : toEntrySlotStatus(lockedSlot),
       };
       const change = decide(before);
       if (change === null) return { written: null, week: before };
 
-      const { saves, clearedMatchIds, eventStatus, tiebreakerValue, jobs = [] } = change;
+      const { saves, clearedMatchIds, slotStatus, tiebreakerValue, jobs = [] } = change;
       // A saved pick replaces the game's earlier one: both go in one delete, and the saves in one
       // insert, so the write costs the same for one game as for a full slate (#1254).
       const replacedMatchIds = new Set([...clearedMatchIds, ...saves.map((save) => save.sportEventRoundMatchId)]);
@@ -147,19 +149,19 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
           include: WITH_MATCH_PLACE,
         })
         : [];
-      const statusChange = eventStatus === null
+      const statusChange = slotStatus === null
         ? {}
-        : { status: eventStatus, submittedAt: eventStatus === ContestEntryStatus.SUBMITTED ? at : null };
-      // The event's tiebreaker rides on the entry's row for the event (#717).
+        : { status: slotStatus, submittedAt: slotStatus === ContestEntryStatus.SUBMITTED ? at : null };
+      // The tiebreaker rides on the entry's row for the slot (#717, #2016).
       const tiebreakerChange = tiebreakerValue === undefined ? {} : { tiebreakerValue };
-      const event = eventStatus !== null || tiebreakerValue !== undefined
-        ? toEntryEventStatus(await tx.contestEntryEvent.upsert({
-          where: { contestEntryId_sportEventId: { contestEntryId, sportEventId } },
-          create: { contestEntryId, sportEventId, ...statusChange, ...tiebreakerChange },
+      const slot = slotStatus !== null || tiebreakerValue !== undefined
+        ? toEntrySlotStatus(await tx.contestEntrySlot.upsert({
+          where: { contestEntryId_contestSeasonSlotId: { contestEntryId, contestSeasonSlotId } },
+          create: { contestEntryId, contestId: locked.contestId, contestSeasonSlotId, ...statusChange, ...tiebreakerChange },
           update: { ...statusChange, ...tiebreakerChange },
-          select: WEEK_EVENT,
+          select: WEEK_SLOT,
         }))
-        : before.event;
+        : before.slot;
       await insertBackgroundJobs(tx, jobs);
       return {
         written: change,
@@ -168,7 +170,7 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
             ...locked.predictions.filter((row) => !replacedMatchIds.has(row.sportEventRoundMatchId)),
             ...created,
           ]),
-          event,
+          slot,
         },
       };
     });

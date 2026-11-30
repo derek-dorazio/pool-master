@@ -207,16 +207,16 @@ export class InMemoryGamePicks {
           return { ...row, sportEventId, participantId: expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
         }),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
-      save: async ({ contestEntryId, sportEventId, at: when, decide }) => {
+      save: async ({ contestEntryId, sportEventId, contestSeasonSlotId, at: when, decide }) => {
         const week = (): LockedPredictionWeek => ({
           predictions: [...this.predictions.values()]
             .filter((row) => row.contestEntryId === contestEntryId && this.inEvent(row, sportEventId))
             .sort((left, right) => compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
-          event: expectDefined(this.world.entries.get(contestEntryId)).events.find((event) => event.sportEventId === sportEventId) ?? null,
+          slot: expectDefined(this.world.entries.get(contestEntryId)).slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId) ?? null,
         });
         const change = decide(week());
         if (change === null) return { written: null, week: week() };
-        const { saves, clearedMatchIds, eventStatus, tiebreakerValue, jobs = [] } = change;
+        const { saves, clearedMatchIds, slotStatus, tiebreakerValue, jobs = [] } = change;
         if (saves.some((save) => save.confidence !== null && save.confidence < 1)) {
           throw new Error('violates check constraint contest_entry_match_predictions_confidence_check');
         }
@@ -234,17 +234,17 @@ export class InMemoryGamePicks {
             updatedAt: when,
           });
         }
-        if (eventStatus !== null) {
-          this.world.setEntryEventStatus(contestEntryId, sportEventId, eventStatus, when);
+        if (slotStatus !== null) {
+          this.world.setEntrySlotStatus(contestEntryId, contestSeasonSlotId, slotStatus, when);
         }
         if (tiebreakerValue !== undefined) {
-          // On the entry's row for the event, created as a draft when it has none.
+          // On the entry's row for the slot, created as a draft when it has none.
           const entry = expectDefined(this.world.entries.get(contestEntryId));
-          const row = entry.events.find((event) => event.sportEventId === sportEventId) ?? { sportEventId, status: ContestEntryStatus.DRAFT };
+          const row = entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId) ?? { contestSeasonSlotId, status: ContestEntryStatus.DRAFT };
           this.world.entries.set(contestEntryId, {
             ...entry,
-            events: [
-              ...entry.events.filter((event) => event.sportEventId !== sportEventId),
+            slots: [
+              ...entry.slots.filter((slot) => slot.contestSeasonSlotId !== contestSeasonSlotId),
               { ...row, tiebreakerValue: tiebreakerValue ?? undefined },
             ],
           });

@@ -10,6 +10,7 @@ import {
   Sport,
   SportEventStatus,
   sideParticipantId,
+  entrySlotIdsOf,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
@@ -40,7 +41,7 @@ import {
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
-import { contestTemplateId, createContestRow } from '../../support/contest-rows';
+import { contestTemplateId, createContestRow, entrySlotOfEventRow } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -149,16 +150,18 @@ async function createPickEmContest(sportEventIds: string[]) {
     templateId: await contestTemplateId(getPrisma(), contest.id),
     configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
   });
-  const result = await new PrismaContestEntryRepository(getAppPrisma()).create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', tiebreakerValue: null }, { entriesPerContest: () => null });
+  const result = await new PrismaContestEntryRepository(getAppPrisma()).create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
   return { contest, entry: result.entry, viewerId: owner.user.id };
 }
 
 /** The entry's week submitted, picking the home team in every game. */
 async function submitHomePicks(entryId: string, sportEventId: string, games: readonly SportEventRoundMatch[], at: Date) {
+  const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, select: { contestId: true } });
   await writePicks(new PrismaContestEntryMatchPredictionRepository(getAppPrisma()), {
     contestEntryId: entryId,
     sportEventId,
+    contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, sportEventId),
     saves: games.map((game) => ({
       sportEventRoundMatchId: game.id,
       sportEventParticipantId: expectDefined(sideParticipantId(game, HOME_SIDE)),
@@ -166,7 +169,7 @@ async function submitHomePicks(entryId: string, sportEventId: string, games: rea
       confidence: null,
     })),
     clearedMatchIds: [],
-    eventStatus: ContestEntryStatus.SUBMITTED,
+    slotStatus: ContestEntryStatus.SUBMITTED,
     at,
   });
 }

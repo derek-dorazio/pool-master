@@ -35,8 +35,9 @@ import {
   MatchStatus,
   PickEmMode,
   SelectionType,
-  contestEntryEventStatus,
-  contestEntryEventTiebreaker,
+  contestEntrySlotStatus,
+  contestEntrySlotTiebreaker,
+  eventOfEntrySlot,
   isPredictionSelectionType,
   type BracketContestRules,
   type Contest,
@@ -118,7 +119,8 @@ export interface PredictionServiceDeps {
 export interface GamePicksInput {
   contestId: string;
   entryId: string;
-  sportEventId: string;
+  /** The covered slot the entry picks and submits on (#2016): one of its contest's events' entry slots. */
+  contestSeasonSlotId: string;
   actorUserId?: string;
 }
 
@@ -174,6 +176,8 @@ export interface GamePicksView {
   entryId: string;
   entryName: string;
   sportEventId: string;
+  /** The covered slot the entry picks and submits this week on (#2016). */
+  contestSeasonSlotId: string;
   selectionType: PredictionSelectionType;
   /** A pick'em pool's mode; null in a bracket or survivor pool. */
   mode: PickEmMode | null;
@@ -279,6 +283,8 @@ interface WeekSetup {
 
 interface WeekContext extends WeekSetup {
   contest: Contest;
+  /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
+  entrySlotId: string;
   configuration: ContestConfiguration | null;
   entry: ContestEntry & { squadName: string };
   predictions: ContestEntryMatchPrediction[];
@@ -455,7 +461,7 @@ export class PredictionService {
   async submitGamePicks(input: GamePicksInput): Promise<GamePicksView> {
     const context = await this.loadWeek(input);
     this.assertOwner(context, input.actorUserId);
-    if (contestEntryEventStatus(context.entry, context.sportEvent.id) === ContestEntryStatus.SUBMITTED) {
+    if (contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED) {
       return this.buildView(context);
     }
     this.assertContestTakesPicks(context);
@@ -471,12 +477,13 @@ export class PredictionService {
     const { written, week } = await this.deps.predictions.save({
       contestEntryId: context.entry.id,
       sportEventId: context.sportEvent.id,
+      contestSeasonSlotId: context.entrySlotId,
       at: context.now,
       decide: (locked) => {
         const current = this.withLockedWeek(context, locked);
         // A submit that committed while this one waited leaves nothing to do.
-        if (contestEntryEventStatus(current.entry, current.sportEvent.id) === ContestEntryStatus.SUBMITTED) return null;
-        const issue = this.findWeekIssues(current, current.predictions, contestEntryEventTiebreaker(current.entry, current.sportEvent.id)).at(0);
+        if (contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED) return null;
+        const issue = this.findWeekIssues(current, current.predictions, contestEntrySlotTiebreaker(current.entry, current.entrySlotId)).at(0);
         if (issue) {
           this.deps.logger?.warn(
             { action: 'prediction.submit.refused', data: { entryId: current.entry.id, issue: issue.kind } },
@@ -484,14 +491,14 @@ export class PredictionService {
           );
           throw this.weekIssueError(current, issue);
         }
-        return { saves: [], clearedMatchIds: [], eventStatus: ContestEntryStatus.SUBMITTED, jobs: followUps.jobs };
+        return { saves: [], clearedMatchIds: [], slotStatus: ContestEntryStatus.SUBMITTED, jobs: followUps.jobs };
       },
     });
     const submitted = this.withLockedWeek(context, week);
     const view = await this.buildView(submitted);
     if (!written) return view;
     this.deps.logger?.info(
-      { action: 'prediction.submit.submitted', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id } },
+      { action: 'prediction.submit.submitted', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id, contestSeasonSlotId: context.entrySlotId } },
       'Submitted a contest entry\'s game picks for one event',
     );
     followUps.queued();
@@ -516,55 +523,56 @@ export class PredictionService {
     const { written, week } = await this.deps.predictions.save({
       contestEntryId: context.entry.id,
       sportEventId: context.sportEvent.id,
+      contestSeasonSlotId: context.entrySlotId,
       at: context.now,
       decide: (locked) => {
         const current = this.withLockedWeek(context, locked);
         const change = plan(current);
         if (change === null) return null;
-        const submitted = contestEntryEventStatus(current.entry, current.sportEvent.id) === ContestEntryStatus.SUBMITTED;
-        const tiebreakerValue = change.tiebreakerValue === undefined ? contestEntryEventTiebreaker(current.entry, current.sportEvent.id) : change.tiebreakerValue;
+        const submitted = contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED;
+        const tiebreakerValue = change.tiebreakerValue === undefined ? contestEntrySlotTiebreaker(current.entry, current.entrySlotId) : change.tiebreakerValue;
         const issue = this.findWeekIssues(current, change.after, tiebreakerValue).at(0);
-        let eventStatus: ContestEntryStatus | null = null;
+        let slotStatus: ContestEntryStatus | null = null;
         if (submitted && issue) {
           if (hasSportEventStarted(current.window, current.now)) {
             throw this.weekIssueError(current, issue);
           }
-          eventStatus = ContestEntryStatus.DRAFT;
+          slotStatus = ContestEntryStatus.DRAFT;
         }
-        return { saves: change.saves, clearedMatchIds: change.clearedMatchIds, eventStatus, tiebreakerValue: change.tiebreakerValue, jobs: eventStatus ? followUps.jobs : [] };
+        return { saves: change.saves, clearedMatchIds: change.clearedMatchIds, slotStatus, tiebreakerValue: change.tiebreakerValue, jobs: slotStatus ? followUps.jobs : [] };
       },
     });
-    if (written?.eventStatus === ContestEntryStatus.DRAFT) {
+    if (written?.slotStatus === ContestEntryStatus.DRAFT) {
       this.deps.logger?.info(
-        { action: 'prediction.returnedToDraft', data: { entryId: context.entry.id, sportEventId: context.sportEvent.id } },
+        { action: 'prediction.returnedToDraft', data: { entryId: context.entry.id, sportEventId: context.sportEvent.id, contestSeasonSlotId: context.entrySlotId } },
         'Sent a submitted week back to draft after a change it no longer passes',
       );
     }
-    if (written?.eventStatus) followUps.queued();
+    if (written?.slotStatus) followUps.queued();
     return { after: this.withLockedWeek(context, week), written };
   }
 
   /**
    * The follow-ups of the week's status moving `from` → `to`, for its write to carry (#1946). This
    * is collected on every pick save, before the write knows whether the week moves, so the
-   * handlers of `CONTEST_ENTRY_EVENT_STATUS_CHANGED` must stay read-free: a read there would run
+   * handlers of `CONTEST_ENTRY_SLOT_STATUS_CHANGED` must stay read-free: a read there would run
    * on every save a member makes.
    */
   private weekStatusChanged(context: WeekContext, from: ContestEntryStatus, to: ContestEntryStatus): Promise<JobsForWrite> {
     return this.deps.domainEvents.collect({
-      type: DomainEventType.CONTEST_ENTRY_EVENT_STATUS_CHANGED,
-      contestEntryEvent: { contestId: context.contest.id, contestEntryId: context.entry.id, sportEventId: context.sportEvent.id },
+      type: DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED,
+      contestEntrySlot: { contestId: context.contest.id, contestEntryId: context.entry.id, contestSeasonSlotId: context.entrySlotId },
       from,
       to,
     });
   }
 
-  /** The week loaded, with the entry's picks and its row for the event as read under its lock. */
+  /** The week loaded, with the entry's picks and its row for the slot as read under its lock. */
   private withLockedWeek(context: WeekContext, week: LockedPredictionWeek): WeekContext {
-    const otherEvents = context.entry.events.filter((event) => event.sportEventId !== context.sportEvent.id);
+    const otherSlots = context.entry.slots.filter((slot) => slot.contestSeasonSlotId !== context.entrySlotId);
     return {
       ...context,
-      entry: { ...context.entry, events: week.event === null ? otherEvents : [...otherEvents, week.event] },
+      entry: { ...context.entry, slots: week.slot === null ? otherSlots : [...otherSlots, week.slot] },
       predictions: [...week.predictions],
     };
   }
@@ -649,7 +657,7 @@ export class PredictionService {
     this.assertNotEliminated(context, null);
     if (
       hasSportEventStarted(context.window, context.now)
-      && contestEntryEventStatus(context.entry, context.sportEvent.id) !== ContestEntryStatus.SUBMITTED
+      && contestEntrySlotStatus(context.entry, context.entrySlotId) !== ContestEntryStatus.SUBMITTED
     ) {
       throw selectionErrors.weekNotSubmittedInTime(context.entry.id, context.sportEvent.id);
     }
@@ -682,7 +690,7 @@ export class PredictionService {
   }
 
   private async loadWeek(input: GamePicksInput): Promise<WeekContext> {
-    const { contestId, entryId, sportEventId, actorUserId } = input;
+    const { contestId, entryId, contestSeasonSlotId, actorUserId } = input;
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     const { selectionType } = contest;
@@ -692,8 +700,11 @@ export class PredictionService {
     if (!isPredictionSelectionType(selectionType)) {
       throw selectionErrors.contestTakesRosterPicks(contestId);
     }
-    if (!contest.sportEventIds.includes(sportEventId)) {
-      throw selectionErrors.eventNotInContest(sportEventId, contestId);
+    // The slot must be the one its event's entry rows are kept on (#2016): until each slot is its
+    // own week, a pick'em or survivor week is its event's first covered slot.
+    const sportEventId = eventOfEntrySlot(contest, contestSeasonSlotId);
+    if (sportEventId === null) {
+      throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
     }
     const entry = await this.deps.entries.findByIdWithSquad(entryId);
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);
@@ -716,6 +727,7 @@ export class PredictionService {
     return {
       ...setup,
       contest,
+      entrySlotId: contestSeasonSlotId,
       configuration,
       entry,
       predictions,
@@ -817,7 +829,7 @@ export class PredictionService {
     const resolved = this.resolvePicks(context, context.predictions);
     const score = await this.scorePicks(context, resolved.kept);
 
-    const status = contestEntryEventStatus(entry, sportEvent.id);
+    const status = contestEntrySlotStatus(entry, context.entrySlotId);
     const viewGames = games.map((match): GamePickGame => {
       const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, openingRound, now);
       const shown = ownEntry || revealed;
@@ -838,13 +850,14 @@ export class PredictionService {
       && status === ContestEntryStatus.DRAFT
       && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
       && !hasSportEventStarted(window, now)
-      && this.findWeekIssues(context, context.predictions, contestEntryEventTiebreaker(entry, sportEvent.id)).length === 0;
+      && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
 
     return {
       contestId: contest.id,
       entryId: entry.id,
       entryName: entry.name,
       sportEventId: sportEvent.id,
+      contestSeasonSlotId: context.entrySlotId,
       selectionType: context.selectionType,
       mode: context.mode,
       againstTheSpread: context.againstTheSpread,
@@ -856,14 +869,14 @@ export class PredictionService {
         roundWeeks: [...context.season.weekNumberOfRound].map(([roundNumber, weekNumber]) => ({ roundNumber, weekNumber })),
       },
       status,
-      submittedAt: entry.events.find((event) => event.sportEventId === sportEvent.id)?.submittedAt ?? null,
+      submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,
       picksCloseAt: window.startDate,
       ownEntry,
       canSubmit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
-      tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntryEventTiebreaker(entry, sportEvent.id) : null,
+      tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
       points: everyPickShown ? score?.points ?? null : null,
       maxPossiblePoints: everyPickShown ? score?.maxPossiblePoints ?? null : null,
       games: viewGames,

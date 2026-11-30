@@ -8,9 +8,9 @@ import type { ContestServiceDeps } from '../../../packages/core-api/src/modules/
 function ports() {
   const contests = [{ id: 'c1' }, { id: 'c2' }];
   const entries = [
-    { id: 'e1', contestId: 'c1', events: [{ sportEventId: 'week-1', status: ContestEntryStatus.SUBMITTED }] },
-    { id: 'e2', contestId: 'c1', events: [{ sportEventId: 'week-1', status: ContestEntryStatus.DRAFT }] },
-    { id: 'e3', contestId: 'c2', events: [] },
+    { id: 'e1', contestId: 'c1', slots: [{ contestSeasonSlotId: 'week-1', status: ContestEntryStatus.SUBMITTED }] },
+    { id: 'e2', contestId: 'c1', slots: [{ contestSeasonSlotId: 'week-1', status: ContestEntryStatus.DRAFT }] },
+    { id: 'e3', contestId: 'c2', slots: [] },
   ];
   const picks = [
     { entryId: 'e1', sportEventId: 'week-1', id: 'p1' },
@@ -59,7 +59,7 @@ describe('batchedLeaderboardDeps', () => {
     expect(reads.configurations.findByContests).toHaveBeenCalledTimes(1);
   });
 
-  it('gives each contest its entries, only those submitted for an event when asked, in one read', async () => {
+  it('gives each contest its entries, only those submitted for a slot when asked, in one read', async () => {
     const { reads, deps } = ports();
 
     const [all, submitted, other] = await Promise.all([

@@ -151,7 +151,7 @@ describe('Pick\'em contest entry page', () => {
 
     await screen.findByTestId('pick-em-games');
     expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'week-1' },
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-1' },
     }));
     const games = within(screen.getByTestId('pick-em-games')).getAllByRole('listitem').map((item) => item.getAttribute('data-testid'));
     expect(games).toEqual(['pick-em-game-1-2', 'pick-em-game-1-3', 'pick-em-game-1-1']);
@@ -257,7 +257,7 @@ describe('Pick\'em contest entry page', () => {
 
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
     expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'week-1' },
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-1' },
     }));
   });
 
@@ -424,7 +424,7 @@ describe('Pick\'em contest entry page', () => {
     fireEvent.change(switcher, { target: { value: 'week-2' } });
 
     await waitFor(() => expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'week-2' },
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-2' },
     })));
   });
 

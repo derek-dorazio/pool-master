@@ -23,6 +23,7 @@ import {
   SelectionType,
   SportEventStatus,
   SurvivorWeekOutcome,
+  entrySlotOfEvent,
   type ContestEntry,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -83,6 +84,8 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
     configJson: { selectionType: SelectionType.SURVIVOR },
   });
 
+  // The playoffs' entry slot (#2016): one event, its survivor rounds picked on it until part C.
+  const entrySlotId = expectDefined(entrySlotOfEvent(contest, playoffs.id) ?? undefined);
   const users = new Map<Name, string>();
   for (const name of ['Alice', 'Bob', 'Cara', 'Dan'] as const) {
     const user = world.addUser({ email: `${name.toLowerCase()}@example.com` });
@@ -92,7 +95,7 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
     users.set(name, user.id);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber: 1, name,
-      events: [{ sportEventId: playoffs.id, status: ContestEntryStatus.DRAFT }],
+      slots: [{ contestSeasonSlotId: entrySlotId, status: ContestEntryStatus.DRAFT }],
       createdAt: T0, updatedAt: T0,
     };
     world.entries.set(entry.id, entry);
@@ -126,7 +129,7 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
   const input = (name: Name) => ({
     contestId: contest.id,
     entryId: `entry-${name.toLowerCase()}`,
-    sportEventId: playoffs.id,
+    contestSeasonSlotId: entrySlotId,
     actorUserId: expectDefined(users.get(name)),
   });
   const game = (matchNumber: number) => expectDefined(games.matches.get(`game-${matchNumber}`));

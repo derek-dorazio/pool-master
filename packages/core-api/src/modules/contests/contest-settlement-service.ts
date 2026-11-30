@@ -233,7 +233,7 @@ export class ContestSettlementService {
       // never reads it. A cancelled event is never scored, whatever scores it holds.
       const field = cancelled ? [] : await loadEventField(reads, sportEventId);
       if (!cancelled && !settledForEvent.has(contest.id)) {
-        const entries = await loadContestLeaderboardEntries(this.deps, contest.id, sportEventId);
+        const entries = await loadContestLeaderboardEntries(this.deps, contest, sportEventId);
         // Ranked by the one function the live leaderboard ranks an event with (#1435), from the
         // final scores: the standings frozen here are the board members saw as the event ended.
         const { rows: rankedEntries, scores: participants } = rankContestEvent({
@@ -471,7 +471,7 @@ export class ContestSettlementService {
       return null;
     }
     if (sportEvent.status !== SportEventStatus.CANCELLED && !weekSettled) {
-      const week = await loadPickEmWeekStandings(reads, contest.id, sportEvent, scoring);
+      const week = await loadPickEmWeekStandings(reads, contest, sportEvent, scoring);
       await this.deps.eventStandings.upsertMany(contest.id, week.entries.map((standing) => ({
         contestId: contest.id,
         contestEntryId: standing.entry.id,

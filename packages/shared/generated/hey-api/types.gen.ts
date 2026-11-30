@@ -17321,6 +17321,10 @@ export type ContestSportEventDto = {
      */
     scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
     /**
+     * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
+     */
+    entrySlotId: string | null;
+    /**
      * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
      */
     tierSetSeasonSlotId?: string | null;
@@ -17344,6 +17348,10 @@ export type SetContestCoverageRequest = {
  * One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it.
  */
 export type ContestCoveredSlotDto = {
+    /**
+     * The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by.
+     */
+    contestSeasonSlotId: string;
     /**
      * The Season slot (SportLeagueSeasonSlotDto.id).
      */
@@ -17405,19 +17413,19 @@ export type SetContestCupWeightRequest = {
 };
 
 /**
- * An entry's status in one event of its contest (#713): "submit week 6".
+ * An entry's status on one covered slot of its contest (#2016): "submit week 6". Pick'em and survivor entries have one per covered slot; every other entry one, for its contest's first covered slot.
  */
-export type ContestEntryEventDto = {
+export type ContestEntrySlotDto = {
     /**
-     * One event of the entry's contest.
+     * One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`).
      */
-    sportEventId: string;
+    contestSeasonSlotId: string;
     /**
-     * DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713).
+     * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
      */
     status: 'DRAFT' | 'SUBMITTED';
     /**
-     * When the event's picks were submitted; null while a draft.
+     * When the slot's picks were submitted; null while a draft.
      */
     submittedAt: string | null;
 };
@@ -17504,6 +17512,10 @@ export type ContestDto = {
          */
         scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
         /**
+         * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
+         */
+        entrySlotId: string | null;
+        /**
          * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
          */
         tierSetSeasonSlotId?: string | null;
@@ -17512,6 +17524,10 @@ export type ContestDto = {
      * The Season slots the contest covers, in play order (#2014), fixed at creation.
      */
     coveredSlots: Array<{
+        /**
+         * The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by.
+         */
+        contestSeasonSlotId: string;
         /**
          * The Season slot (SportLeagueSeasonSlotDto.id).
          */
@@ -17649,22 +17665,25 @@ export type ContestEntryDto = {
     entryNumber: number;
     name: string;
     /**
-     * The entry's status in each event of its contest, in the contest's event order.
+     * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
      */
-    events: Array<{
+    slots: Array<{
         /**
-         * One event of the entry's contest.
+         * One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`).
          */
-        sportEventId: string;
+        contestSeasonSlotId: string;
         /**
-         * DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713).
+         * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
          */
         status: 'DRAFT' | 'SUBMITTED';
         /**
-         * When the event's picks were submitted; null while a draft.
+         * When the slot's picks were submitted; null while a draft.
          */
         submittedAt: string | null;
     }>;
+    /**
+     * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
+     */
     tiebreakerValue?: number | null;
     /**
      * Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.
@@ -18461,6 +18480,10 @@ export type ContestResponse = {
              */
             scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
             /**
+             * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
+             */
+            entrySlotId: string | null;
+            /**
              * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
              */
             tierSetSeasonSlotId?: string | null;
@@ -18469,6 +18492,10 @@ export type ContestResponse = {
          * The Season slots the contest covers, in play order (#2014), fixed at creation.
          */
         coveredSlots: Array<{
+            /**
+             * The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by.
+             */
+            contestSeasonSlotId: string;
             /**
              * The Season slot (SportLeagueSeasonSlotDto.id).
              */
@@ -18629,6 +18656,10 @@ export type ContestListResponse = {
              */
             scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
             /**
+             * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
+             */
+            entrySlotId: string | null;
+            /**
              * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
              */
             tierSetSeasonSlotId?: string | null;
@@ -18637,6 +18668,10 @@ export type ContestListResponse = {
          * The Season slots the contest covers, in play order (#2014), fixed at creation.
          */
         coveredSlots: Array<{
+            /**
+             * The contest's own row for the slot (#2016): what an entry's slot rows (`ContestEntryDto.slots`) and the entry routes key by.
+             */
+            contestSeasonSlotId: string;
             /**
              * The Season slot (SportLeagueSeasonSlotDto.id).
              */
@@ -18785,22 +18820,25 @@ export type ContestEntryResponse = {
         entryNumber: number;
         name: string;
         /**
-         * The entry's status in each event of its contest, in the contest's event order.
+         * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
          */
-        events: Array<{
+        slots: Array<{
             /**
-             * One event of the entry's contest.
+             * One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`).
              */
-            sportEventId: string;
+            contestSeasonSlotId: string;
             /**
-             * DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713).
+             * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
             /**
-             * When the event's picks were submitted; null while a draft.
+             * When the slot's picks were submitted; null while a draft.
              */
             submittedAt: string | null;
         }>;
+        /**
+         * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
+         */
         tiebreakerValue?: number | null;
         /**
          * Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.
@@ -18858,22 +18896,25 @@ export type ContestEntryDetailResponse = {
         entryNumber: number;
         name: string;
         /**
-         * The entry's status in each event of its contest, in the contest's event order.
+         * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
          */
-        events: Array<{
+        slots: Array<{
             /**
-             * One event of the entry's contest.
+             * One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`).
              */
-            sportEventId: string;
+            contestSeasonSlotId: string;
             /**
-             * DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713).
+             * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
             /**
-             * When the event's picks were submitted; null while a draft.
+             * When the slot's picks were submitted; null while a draft.
              */
             submittedAt: string | null;
         }>;
+        /**
+         * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
+         */
         tiebreakerValue?: number | null;
         /**
          * Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.
@@ -18941,22 +18982,25 @@ export type MyContestEntriesResponse = {
         entryNumber: number;
         name: string;
         /**
-         * The entry's status in each event of its contest, in the contest's event order.
+         * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
          */
-        events: Array<{
+        slots: Array<{
             /**
-             * One event of the entry's contest.
+             * One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`).
              */
-            sportEventId: string;
+            contestSeasonSlotId: string;
             /**
-             * DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713).
+             * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
             /**
-             * When the event's picks were submitted; null while a draft.
+             * When the slot's picks were submitted; null while a draft.
              */
             submittedAt: string | null;
         }>;
+        /**
+         * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
+         */
         tiebreakerValue?: number | null;
         /**
          * Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.
@@ -19035,22 +19079,25 @@ export type ContestEntryListResponse = {
         entryNumber: number;
         name: string;
         /**
-         * The entry's status in each event of its contest, in the contest's event order.
+         * The entry's status on each covered slot it has a row for, in the contest's slot order (#2016).
          */
-        events: Array<{
+        slots: Array<{
             /**
-             * One event of the entry's contest.
+             * One covered slot of the entry's contest (`ContestCoveredSlotDto.contestSeasonSlotId`).
              */
-            sportEventId: string;
+            contestSeasonSlotId: string;
             /**
-             * DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713).
+             * DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).
              */
             status: 'DRAFT' | 'SUBMITTED';
             /**
-             * When the event's picks were submitted; null while a draft.
+             * When the slot's picks were submitted; null while a draft.
              */
             submittedAt: string | null;
         }>;
+        /**
+         * A roster contest entry's tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.
+         */
         tiebreakerValue?: number | null;
         /**
          * Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.
@@ -19710,7 +19757,14 @@ export type GamePicksResponse = {
     contestId: string;
     entryId: string;
     entryName: string;
+    /**
+     * The event whose games these are.
+     */
     sportEventId: string;
+    /**
+     * The entry slot the picks are saved and submitted on (#2016): the event's `entrySlotId`.
+     */
+    contestSeasonSlotId: string;
     selectionType: 'PICK_EM' | 'BRACKET' | 'SURVIVOR';
     /**
      * A pick'em pool's mode; null in a bracket or survivor pool.
@@ -44078,10 +44132,10 @@ export type SubmitContestEntryData = {
     path: {
         contestId: string;
         entryId: string;
-        sportEventId: string;
+        contestSeasonSlotId: string;
     };
     query?: never;
-    url: '/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/submit';
+    url: '/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/submit';
 };
 
 export type SubmitContestEntryErrors = {
@@ -44123,10 +44177,10 @@ export type GetGamePicksData = {
     path: {
         contestId: string;
         entryId: string;
-        sportEventId: string;
+        contestSeasonSlotId: string;
     };
     query?: never;
-    url: '/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks';
+    url: '/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks';
 };
 
 export type GetGamePicksErrors = {
@@ -44168,10 +44222,10 @@ export type SaveGamePicksData = {
     path: {
         contestId: string;
         entryId: string;
-        sportEventId: string;
+        contestSeasonSlotId: string;
     };
     query?: never;
-    url: '/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks';
+    url: '/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks';
 };
 
 export type SaveGamePicksErrors = {
@@ -44213,11 +44267,11 @@ export type ClearGamePickData = {
     path: {
         contestId: string;
         entryId: string;
-        sportEventId: string;
+        contestSeasonSlotId: string;
         sportEventRoundMatchId: string;
     };
     query?: never;
-    url: '/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks/{sportEventRoundMatchId}';
+    url: '/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks/{sportEventRoundMatchId}';
 };
 
 export type ClearGamePickErrors = {
@@ -44259,10 +44313,10 @@ export type SubmitGamePicksData = {
     path: {
         contestId: string;
         entryId: string;
-        sportEventId: string;
+        contestSeasonSlotId: string;
     };
     query?: never;
-    url: '/api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks/submit';
+    url: '/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks/submit';
 };
 
 export type SubmitGamePicksErrors = {

@@ -41,7 +41,7 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -857,7 +857,7 @@ async function createContestFixture(sportEventId: string) {
     },
   });
   const entry = await prisma.contestEntry.create({
-    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Entry ${suffix}`, events: { create: { sportEventId: sportEventId, status: 'SUBMITTED', submittedAt: new Date() } } },
+    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Entry ${suffix}`, slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
   });
   return { contestId: contest.id, entryId: entry.id };
 }

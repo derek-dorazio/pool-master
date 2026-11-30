@@ -11,7 +11,7 @@
  * Every read answers exactly what the port's own read would. Build the deps for one fan-out and
  * let them go with it: they remember nothing between batches.
  */
-import { ContestEntryStatus, contestEntryEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestLeaderboardSnapshotRead, ContestServiceDeps } from './service';
 
@@ -78,7 +78,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
         const { submittedFor } = options ?? {};
         return submittedFor === undefined
           ? contestEntries
-          : contestEntries.filter((entry) => contestEntryEventStatus(entry, submittedFor) === ContestEntryStatus.SUBMITTED);
+          : contestEntries.filter((entry) => contestEntrySlotStatus(entry, submittedFor) === ContestEntryStatus.SUBMITTED);
       },
     }),
     picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds) => picks.load({ entryIds, sportEventIds }) }),

@@ -90,6 +90,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     entryId: 'entry-1',
     entryName: 'Morgan’s Picks',
     sportEventId: 'week-1',
+    contestSeasonSlotId: 'contest-slot-week-1',
     selectionType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
@@ -142,9 +143,9 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     squadName,
     entryNumber: 1,
     name,
-    events: [
-      { sportEventId: 'week-1', status: 'DRAFT' as const, submittedAt: null },
-      { sportEventId: 'week-2', status: week2, submittedAt: week2 === 'SUBMITTED' ? '2099-09-02T12:00:00.000Z' : null },
+    slots: [
+      { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const, submittedAt: null },
+      { contestSeasonSlotId: 'contest-slot-week-2', status: week2, submittedAt: week2 === 'SUBMITTED' ? '2099-09-02T12:00:00.000Z' : null },
     ],
     tiebreakerValue: null,
     picksCount: 0,
@@ -287,7 +288,7 @@ export function playoffSurvivorContestFixture(overrides: Partial<ContestDto> = {
   return pickEmContestFixture({
     selectionType: 'SURVIVOR',
     status: 'ACTIVE',
-    sportEvents: [{ sportEventId: 'playoffs', name: 'Playoffs', startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
+    sportEvents: [{ sportEventId: 'playoffs', entrySlotId: 'contest-slot-playoffs', name: 'Playoffs', startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,
   });
 }

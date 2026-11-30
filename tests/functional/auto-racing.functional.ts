@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import {
   acceptInvitation,
   addEventParticipants,
@@ -172,7 +173,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
         const pick = await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(driver) } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ client, path: { contestId, entryId, sportEventId: eventId } })).response?.status).toBe(200);
+      expect((await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, ['Larson', 'Byron', 'Bell', 'Blaney', 'Elliott']);
@@ -309,7 +310,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
         const pick = await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(driver).id } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ client, path: { contestId, entryId, sportEventId: eventId } })).response?.status).toBe(200);
+      expect((await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     // The five cheapest, and the favourite in place of Piastri.

@@ -22,6 +22,7 @@ export type {
 export type {
   ContestCreate,
   ContestEntryCreate,
+  ContestEntryUpdate,
   ContestUpdate,
   ContestStatusFilter,
   PendingDrawReceipts,

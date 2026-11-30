@@ -77,8 +77,8 @@ function opensToPicks(contest: Pick<ContestDto, 'contestFormat' | 'selectionType
  * An entry's own line under its name: submitted, or a draft and how many picks it holds, and in a
  * budget contest what its picks cost of the cap.
  */
-function describeOwnEntry(entry: ContestEntryDto, currentEventId: string | undefined, spend: ReturnType<typeof lineupSpend>) {
-  const status = entryEventStatus(entry, currentEventId) === ContestEntryStatus.SUBMITTED
+function describeOwnEntry(entry: ContestEntryDto, contest: Pick<ContestDto, 'sportEvents'>, currentEventId: string | undefined, spend: ReturnType<typeof lineupSpend>) {
+  const status = entryEventStatus(entry, contest, currentEventId) === ContestEntryStatus.SUBMITTED
     ? 'Submitted'
     : `Draft · ${formatPickCount(entry.picksCount)}`;
   if (!spend) {
@@ -164,7 +164,7 @@ function EntryRow({
         </span>
         {isMine ? (
           <Text as="span" className="mt-1 block" data-testid={`contest-board-entry-status-${entry.id}`} tone="muted" variant="caption">
-            {describeOwnEntry(entry, currentEventId, lineupSpend(picks, lineupValues))}
+            {describeOwnEntry(entry, contest, currentEventId, lineupSpend(picks, lineupValues))}
             {survivorPick === null ? null : ` · ${survivorPick}`}
           </Text>
         ) : null}

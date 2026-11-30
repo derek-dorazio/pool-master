@@ -42,11 +42,11 @@ function selectionErrorResponses(...statuses: number[]): Record<number, unknown>
 
 const gamePickParams = {
   type: 'object',
-  required: ['contestId', 'entryId', 'sportEventId', 'sportEventRoundMatchId'],
+  required: ['contestId', 'entryId', 'contestSeasonSlotId', 'sportEventRoundMatchId'],
   properties: {
     contestId: { type: 'string', format: 'uuid' },
     entryId: { type: 'string', format: 'uuid' },
-    sportEventId: { type: 'string', format: 'uuid' },
+    contestSeasonSlotId: { type: 'string', format: 'uuid' },
     sportEventRoundMatchId: { type: 'string', format: 'uuid' },
   },
 } as const;
@@ -55,7 +55,7 @@ const gamePickParams = {
 const SURVIVOR_PICK_REFUSALS = 'In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round\'s one pick, each later round holds at most one pick (a new one replaces the entry\'s pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round.';
 
 /** What every game-pick route answers for a contest, event, entry or game it can't serve (#716). */
-const GAME_PICK_REFUSALS = '404 CONTEST_NOT_FOUND, CONTEST_EVENT_NOT_IN_CONTEST or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.';
+const GAME_PICK_REFUSALS = '404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest\'s events\' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.';
 
 const selectionPickParams = {
   type: 'object',
@@ -70,13 +70,14 @@ const selectionPickParams = {
 /** What both pick changes refuse, and how. */
 const PICK_CHANGE_REFUSALS = 'Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick\'s event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry\'s squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest\'s events. A change that leaves a SUBMITTED entry\'s lineup short, or over a budget contest\'s cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.';
 
-const contestEntryEventParams = {
+/** An entry slot (#2016): one of the contest's events' `entrySlotId`, the slot its entries pick and submit that event on. */
+const contestEntrySlotParams = {
   type: 'object',
-  required: ['contestId', 'entryId', 'sportEventId'],
+  required: ['contestId', 'entryId', 'contestSeasonSlotId'],
   properties: {
     contestId: { type: 'string', format: 'uuid' },
     entryId: { type: 'string', format: 'uuid' },
-    sportEventId: { type: 'string', format: 'uuid' },
+    contestSeasonSlotId: { type: 'string', format: 'uuid' },
   },
 } as const;
 
@@ -163,14 +164,14 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     handler: handlers.unselectContestPick,
   });
 
-  fastify.post('/:contestId/entries/:entryId/events/:sportEventId/submit', {
+  fastify.post('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/submit', {
     schema: {
       tags: ['Selections'],
       summary: 'Submit a contest entry\'s picks for one event',
       description:
-        'Submits the caller\'s entry for one event of its contest (#713: "submit week 6", "submit your Masters picks") once that event\'s lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier\'s picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event\'s start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_EVENT_NOT_IN_CONTEST for an event the contest does not cover. Only a member of the entry\'s squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise.',
+        'Submits the caller\'s entry on one entry slot of its contest, its event\'s lineup (#713, by slot since #2016: "submit week 6", "submit your Masters picks") once that event\'s lineup is complete, and returns the refreshed selection state for that event. Each event of an entry starts as DRAFT and counts nowhere (leaderboard, standings, settlement, entry counts) until it is SUBMITTED. The lineup must hold the full roster with exactly each tier\'s picks: 409 ENTRY_LINEUP_INCOMPLETE otherwise. In a budget contest its picks must also cost no more than the salary cap: 409 ENTRY_OVER_BUDGET otherwise, reported only once the lineup is complete. Submitting an already submitted event changes nothing. A later pick change that leaves the lineup short or over the cap sends that event back to DRAFT. An event is submitted only while the contest is OPEN or ACTIVE and that event\'s start time has not passed: 409 CONTEST_ENTRY_LOCKED otherwise. 404 CONTEST_SLOT_NOT_IN_CONTEST for a slot that is not one of the contest\'s events\' `entrySlotId` (#2016). Only a member of the entry\'s squad may submit it: 403 ENTRY_ACCESS_DENIED otherwise.',
       operationId: 'submitContestEntry',
-      params: contestEntryEventParams,
+      params: contestEntrySlotParams,
       response: {
         200: schemaRef('SelectionStateResponse'),
         ...selectionErrorResponses(400, 401, 403, 404, 409),
@@ -179,14 +180,14 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     handler: handlers.submitContestEntry,
   });
 
-  fastify.get('/:contestId/entries/:entryId/events/:sportEventId/game-picks', {
+  fastify.get('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks', {
     schema: {
       tags: ['Selections'],
       summary: 'Get a prediction contest entry\'s game picks for one event',
       description:
         `Returns one event's games, in game-number order and without cancelled games, with the entry's pick on each (#716). Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. The entry's own squad sees every pick; anyone else sees a pick only once its game is revealed, at that game's kickoff once the contest is live (in a bracket, every pick at the event's start). Each game carries its sides (#2016), each with where it plays, the team really playing on it and the team the entry's own picks put there (\`predictedTeam\`): in a bracket (#721) a later game offers the teams the entry picked to win the games before it, paired by seed in a reseeded round. A bracket's picks also carry their outcome (CORRECT, BUSTED or PENDING) and points, and the entry its points, the most it can still reach, and its tiebreaker. ${GAME_PICK_REFUSALS}`,
       operationId: 'getGamePicks',
-      params: contestEntryEventParams,
+      params: contestEntrySlotParams,
       response: {
         200: schemaRef('GamePicksResponse'),
         ...selectionErrorResponses(400, 401, 403, 404, 409),
@@ -196,14 +197,14 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     handler: handlers.getGamePicks,
   });
 
-  fastify.put('/:contestId/entries/:entryId/events/:sportEventId/game-picks', {
+  fastify.put('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks', {
     schema: {
       tags: ['Selections'],
       summary: 'Save game picks',
       description:
         `Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's \`tiebreakerValue\`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
       operationId: 'saveGamePicks',
-      params: contestEntryEventParams,
+      params: contestEntrySlotParams,
       body: schemaRef('SaveGamePicksRequest'),
       response: {
         200: schemaRef('GamePicksResponse'),
@@ -213,7 +214,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     handler: handlers.saveGamePicks,
   });
 
-  fastify.delete('/:contestId/entries/:entryId/events/:sportEventId/game-picks/:sportEventRoundMatchId', {
+  fastify.delete('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks/:sportEventRoundMatchId', {
     schema: {
       tags: ['Selections'],
       summary: 'Clear a game pick',
@@ -229,14 +230,14 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
     handler: handlers.clearGamePick,
   });
 
-  fastify.post('/:contestId/entries/:entryId/events/:sportEventId/game-picks/submit', {
+  fastify.post('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks/submit', {
     schema: {
       tags: ['Selections'],
       summary: 'Submit an entry\'s game picks for one event',
       description:
         `Submits the caller's entry for one event ("submit week 6") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 PREDICTION_TIEBREAKER_MISSING otherwise. Submitting a submitted event changes nothing. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
       operationId: 'submitGamePicks',
-      params: contestEntryEventParams,
+      params: contestEntrySlotParams,
       response: {
         200: schemaRef('GamePicksResponse'),
         ...selectionErrorResponses(400, 401, 403, 404, 409),

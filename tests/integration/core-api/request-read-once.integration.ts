@@ -42,7 +42,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot } from '../../support/test-slots';
 import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
-import { contestOnEvents, coverEvents, templateForEvent } from '../../support/contest-rows';
+import { contestOnEvents, coverEvents, templateForEvent, entrySlotsCreate } from '../../support/contest-rows';
 import { inTierSet, tierSetSlot } from '../../support/event-tier-sets';
 import { squaresGameCreate } from '../../support/squares-game-row';
 
@@ -481,7 +481,7 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
       },
     });
     const entry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId, entryNumber: 1, name: `Read Once Entry ${suffix} ${number}`, events: { create: { sportEventId: event.id } } },
+      data: { contestId: contest.id, squadId, entryNumber: 1, name: `Read Once Entry ${suffix} ${number}`, slots: await entrySlotsCreate(prisma, contest.id) },
     });
     await prisma.contestEntrySquare.createMany({
       data: TIER_KEYS.map((_, columnIndex) => ({ contestId: contest.id, contestEntryId: entry.id, rowIndex: 0, columnIndex })),

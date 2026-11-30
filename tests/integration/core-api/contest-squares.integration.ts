@@ -24,7 +24,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -95,8 +95,9 @@ async function seedSquaresContest(): Promise<SquaresFixture> {
       selectionType: 'SQUARES',
     },
   });
+  const slots = await entrySlotsCreate(prisma, contest.id);
   const entries = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({
-    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Squares Entry ${index} ${suffix}`, events: { create: { sportEventId: sportEvent.id } } },
+    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Squares Entry ${index} ${suffix}`, slots },
   })));
   const [first, second] = entries.map((entry) => entry.id);
   return { contestId: contest.id, sportEventId: sportEvent.id, gameId: game.id, gameOneId: gameOne.id, userId: user.id, entryIds: [first, second] as [string, string] };
@@ -202,7 +203,7 @@ describe('PrismaSquaresRepository recording the draw', () => {
       contestId: fixture.contestId, seed: 'integration-seed', rowDigits: IN_ORDER, columnDigits: [...IN_ORDER].reverse(),
       drawnByUserId: fixture.userId, drawnAt: DRAWN_AT,
     });
-    const statusOf = async (entryId: string) => (await prisma.contestEntryEvent.findFirstOrThrow({ where: { contestEntryId: entryId } })).status;
+    const statusOf = async (entryId: string) => (await prisma.contestEntrySlot.findFirstOrThrow({ where: { contestEntryId: entryId } })).status;
     expect(await statusOf(first)).toBe('SUBMITTED');
     expect(await statusOf(second)).toBe('DRAFT');
   });
@@ -241,7 +242,7 @@ describe('PrismaSquaresRepository recording the draw', () => {
     const entry = await prisma.contestEntry.findUniqueOrThrow({ where: { id: fixture.entryIds[0] } });
 
     expect(await new PrismaContestEntryRepository(getAppPrisma()).create({
-      contestId: fixture.contestId, squadId: entry.squadId, entryNumber: 2, name: 'Late Entry', tiebreakerValue: null,
+      contestId: fixture.contestId, squadId: entry.squadId, entryNumber: 2, name: 'Late Entry', contestSeasonSlotIds: await entrySlotIdsOfRow(prisma, fixture.contestId),
     }, { entriesPerContest: () => null })).toEqual({ status: 'contestDrawn' });
   });
 });
@@ -349,7 +350,7 @@ describe('a claim racing the draw', () => {
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
     expect(await drawn).toBe('drawn');
-    expect((await prisma.contestEntryEvent.findFirstOrThrow({ where: { contestEntryId: first } })).status).toBe('SUBMITTED');
+    expect((await prisma.contestEntrySlot.findFirstOrThrow({ where: { contestEntryId: first } })).status).toBe('SUBMITTED');
   });
 });
 

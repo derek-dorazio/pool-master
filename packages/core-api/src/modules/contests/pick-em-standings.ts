@@ -9,7 +9,9 @@ import {
   MatchStatus,
   SelectionType,
   SportEventStatus,
-  contestEntryEventTiebreaker,
+  contestEntrySlotTiebreaker,
+  entrySlotOfEvent,
+  type Contest,
   type ContestEntryMatchPrediction,
   type SportEvent,
   type SportEventRoundMatch,
@@ -89,15 +91,16 @@ export function pickEmWeekGames(
  */
 export async function loadPickEmWeekStandings(
   deps: PickEmStandingsReadDeps,
-  contestId: string,
+  contest: Pick<Contest, 'id' | 'selectionType' | 'coveredSlots'>,
   sportEvent: Pick<SportEvent, 'id' | 'status' | 'startDate'>,
   scoring: GamePickScoring,
   weekMatches?: readonly SportEventRoundMatch[],
   weekPredictions?: readonly ContestEntryMatchPrediction[],
 ): Promise<PickEmWeekStandings> {
   const sportEventId = sportEvent.id;
+  const entrySlotId = entrySlotOfEvent(contest, sportEventId);
   const [entries, matches] = await Promise.all([
-    deps.entries.findByContestWithSquad(contestId, { submittedFor: sportEventId }),
+    entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId }),
     weekMatches ?? deps.matches.findBySportEvent(sportEventId),
   ]);
   const { eventCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(sportEvent, matches);
@@ -113,7 +116,7 @@ export async function loadPickEmWeekStandings(
   const scored = entries.map((entry) => ({
     entry,
     score: scoreGamePicks(games, picksByEntry.get(entry.id) ?? [], scoring),
-    tiebreakerValue: contestEntryEventTiebreaker(entry, sportEventId),
+    tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
   }));
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points })),

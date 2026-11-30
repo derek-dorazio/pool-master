@@ -4,7 +4,7 @@ import {
   DOMAIN_EVENT_HANDLERS,
   DomainEventType,
   DomainEvents,
-  type ContestEntryEventStatusChanged,
+  type ContestEntrySlotStatusChanged,
   type ContestStatusChanged,
   type DomainEventHandler,
   type DomainEventHandlerContext,
@@ -50,10 +50,10 @@ function rescheduled(status: SportEventStatus, reopening: ReadonlySet<string> = 
   };
 }
 
-function weekStatusChanged(from: ContestEntryStatus, to: ContestEntryStatus): ContestEntryEventStatusChanged {
+function weekStatusChanged(from: ContestEntryStatus, to: ContestEntryStatus): ContestEntrySlotStatusChanged {
   return {
-    type: DomainEventType.CONTEST_ENTRY_EVENT_STATUS_CHANGED,
-    contestEntryEvent: { contestId: 'contest-1', contestEntryId: 'entry-1', sportEventId: 'sport-event-1' },
+    type: DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED,
+    contestEntrySlot: { contestId: 'contest-1', contestEntryId: 'entry-1', contestSeasonSlotId: 'contest-slot-1' },
     from,
     to,
   };
@@ -113,7 +113,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers'],
       GAME_DECIDED: ['settle-decided-game-contests', 'rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game'],
-      CONTEST_ENTRY_EVENT_STATUS_CHANGED: ['rebuild-contest-leaderboards'],
+      CONTEST_ENTRY_SLOT_STATUS_CHANGED: ['rebuild-contest-leaderboards'],
       CONTEST_STATUS_CHANGED: [
         'tell-league-contest-started',
         'tell-league-contest-reopened',
@@ -161,7 +161,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       // poolmaster-allow-query-in-loop: a unit test over the results-side events, no database
       for (const type of typesOf((await events.collect(event)).jobs)) expect(declaredFor).toContain(type);
     }
-    const declaredWeek = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_EVENT_STATUS_CHANGED.flatMap((handler) => handler.queues));
+    const declaredWeek = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_SLOT_STATUS_CHANGED.flatMap((handler) => handler.queues));
     for (const from of Object.values(ContestEntryStatus)) {
       for (const to of Object.values(ContestEntryStatus)) {
         // poolmaster-allow-query-in-loop: a unit test over every pair of statuses, no database
@@ -488,13 +488,13 @@ describe('SPORT_EVENT_GAMES_CHANGED handlers', () => {
   });
 });
 
-describe('CONTEST_ENTRY_EVENT_STATUS_CHANGED handlers', () => {
-  const [rebuild] = DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_EVENT_STATUS_CHANGED;
+describe('CONTEST_ENTRY_SLOT_STATUS_CHANGED handlers', () => {
+  const [rebuild] = DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_SLOT_STATUS_CHANGED;
 
   it('rebuilds the contest\'s own boards, one job per contest whichever entry moved, for a week submitted or sent back to draft', async () => {
     const ctx = { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD };
     const submitted = await rebuild.jobs(weekStatusChanged(ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED), ctx);
-    const backToDraft = await rebuild.jobs({ ...weekStatusChanged(ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT), contestEntryEvent: { contestId: 'contest-1', contestEntryId: 'entry-2', sportEventId: 'sport-event-1' } }, ctx);
+    const backToDraft = await rebuild.jobs({ ...weekStatusChanged(ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT), contestEntrySlot: { contestId: 'contest-1', contestEntryId: 'entry-2', contestSeasonSlotId: 'contest-slot-1' } }, ctx);
 
     expect(rebuild.when).toBeUndefined();
     expect(submitted).toEqual([{
@@ -708,7 +708,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
       '| `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |',
-      '| `CONTEST_ENTRY_EVENT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
+      '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-reopened` | `CONTEST_REOPENED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-settled` | `CONTEST_SETTLED_EMAILS` |',
@@ -727,7 +727,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_EVENT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
