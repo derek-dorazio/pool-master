@@ -14,7 +14,7 @@ process.env.JWT_SECRET = JWT_SECRET;
 // a non-admin is refused with 403 even when the request would fail validation.
 
 function bearer(isRootAdmin: boolean): Record<string, string> {
-  const token = jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin }, JWT_SECRET, { expiresIn: '15m' });
+  const token = jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
   return { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
 }
 
