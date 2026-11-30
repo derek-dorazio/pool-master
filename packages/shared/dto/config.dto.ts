@@ -23,7 +23,7 @@ const IngestionScheduleIntervalSchema = z.object({
     'How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.',
   ),
 }).refine((interval) => interval.intervalMinutes !== undefined || interval.intervalSeconds !== undefined, {
-  message: 'Give the interval in minutes or in seconds.',
+  error: 'Give the interval in minutes or in seconds.',
 }).describe('How often a sync runs in one Season state: in minutes or in seconds, at least one.');
 
 /**
@@ -97,7 +97,7 @@ export const IngestionScheduleConfigPatchSchema = z.object({
   [ProviderSyncKind.SCORES]: IngestionFeedSchedulePolicyPatchSchema.optional(),
   [ProviderSyncKind.ROSTER]: IngestionAlwaysOnSchedulePolicyPatchSchema.optional(),
 }).refine((value) => Object.keys(value).length > 0, {
-  message: 'At least one ingestion schedule change must be provided.',
+  error: 'At least one ingestion schedule change must be provided.',
 }).describe('Partial ingestion schedule update: only the sync kinds, states and properties it names change.');
 export type IngestionScheduleConfigPatch = z.infer<typeof IngestionScheduleConfigPatchSchema>;
 

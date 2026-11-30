@@ -24,7 +24,7 @@ import { recordStatements, statementCounts } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { sportRowKeys } from '../../support/sport-rows';
-import { eventRoundSlots, mapEventToProvider, fixtureSeasonId, type TestRoundSlot } from '../../support/event-edition';
+import { eventRoundSlots, feedScopeOf, mapEventToProvider, fixtureSeasonId, type TestRoundSlot } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, homeAwayOf } from '../../support/match-sides';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
@@ -207,16 +207,20 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * Publishes a provider's games as the app does: through the app's handler map onto the job table,
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
-function publish(externalEventId: string, games: GameScoreUpdate[]) {
-  return publishResult({ category: 'GAME', externalEventId, games });
+function publish(externalEventId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }) {
+  return publishResult({ category: 'GAME', externalEventId, games }, scope);
 }
 
-/** A provider's live scores written as the app writes them. */
-function publishResult(result: LiveScoreResult) {
+/**
+ * A provider's live scores written as the app writes them, for the event a scores job is about:
+ * `scope` when the test runs the job, otherwise the event the test linked the result's id to.
+ */
+async function publishResult(result: LiveScoreResult, scope?: { sportEventId: string }) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return publishLiveScoreUpdate(
     result,
+    scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId: result.externalEventId }),
     {
       prisma: getAppPrisma(),
       providerId: PROVIDER,
@@ -457,7 +461,7 @@ describe('game scores from a provider', () => {
       providerGameId: gameId, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.IN_PROGRESS, homeScore, awayScore,
     });
 
-    const { statements } = await recordStatements(() => publish(externalId, [live('g1', 'Duke', 'Houston', 20, 18), live('g2', 'Auburn', 'Florida', 11, 9)]));
+    const { statements } = await recordStatements(() => publish(externalId, [live('g1', 'Duke', 'Houston', 20, 18), live('g2', 'Auburn', 'Florida', 11, 9)], { sportEventId: event.id }));
     await publish(externalId, [{ ...live('g1', 'Duke', 'Houston', 0, 0), state: ProviderGameState.POSTPONED, homeScore: null, awayScore: null }]);
 
     // Pinned: the event's own reads, then one read of the matches, one of the sides, one of the
@@ -472,7 +476,6 @@ describe('game scores from a provider', () => {
       ['SELECT providers', 1],
       ['SELECT sport_event_participants', 1],
       // The event's provider ids and its Season, the event's path to its league (#2004).
-      ['SELECT sport_event_provider_mappings', 1],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each Game's side results with their periods (#2046): the matches' and the Games' reads,
@@ -537,13 +540,51 @@ describe('game scores from a provider', () => {
     expect((await statuses())[0]).toBe(MatchStatus.POSTPONED);
   });
 
+  it('writes a scores job\'s games into the event the job is about, never another event of a competition the same provider event reaches (#2154)', async () => {
+    const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Shared Id League ${randomUUID().slice(0, 8)}`);
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true, providerLeague: { select: { code: true } } } });
+    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    // Another event of the Season holding the same provider id, its mapping older than the job's event's.
+    const other = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+      sportLeagueId: event.sportLeagueId,
+      sportLeagueSeasonId: await fixtureSeasonId(prisma, event.sportLeagueId, 2027),
+      name: 'Other competition',
+      startDate: new Date('2027-04-03T22:00:00.000Z'),
+      status: 'IN_PROGRESS',
+      autoLifecycleEnabled: false,
+    });
+    await prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: event.id } });
+    await mapEventToProvider(prisma, other.id, { providerId: PROVIDER, externalId }, mapping.providerLeague.code);
+    await mapEventToProvider(prisma, event.id, { providerId: PROVIDER, externalId }, mapping.providerLeague.code);
+    const provider = fakeSportDataProvider({
+      providerId: PROVIDER,
+      getLiveScores: jest.fn(async () => ({
+        category: 'GAME' as const,
+        externalEventId: externalId,
+        games: [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: null, awayScore: null, state: ProviderGameState.POSTPONED }],
+      })),
+    });
+    const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
+      onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
+      onLiveScores: (result, scope) => publishResult(result, scope),
+    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
+    const job = await prisma.backgroundJob.create({
+      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id }, sportEventId: event.id },
+    });
+
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+
+    expect((await viewsOf(matches, event.id))[0].status).toBe(MatchStatus.POSTPONED);
+  });
+
   it('reads the event\'s matches, sides and team mappings once for a batch of finals, and pays only the result path for each', async () => {
-    const { externalId, teamId } = await linkedBracket();
+    const { event, externalId, teamId } = await linkedBracket();
 
     const { statements } = await recordStatements(() => publish(externalId, [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.FINAL, homeScore: 80, awayScore: 70 },
-    ]));
+    ], { sportEventId: event.id }));
 
     // Pinned: a new statement here is a new cost on every sync of a live bracket. Each final writes
     // its follow-up jobs (the game's settling, the boards' rebuild) in one insert with its result.
@@ -560,7 +601,7 @@ describe('game scores from a provider', () => {
       ['SELECT providers', 3],
       ['SELECT sport_event_participant_standings', 2],
       ['SELECT sport_event_participants', 1],
-      ['SELECT sport_event_provider_mappings', 3],
+      ['SELECT sport_event_provider_mappings', 2],
       // The event's Games with their provider ids (#2007), read once for the batch.
       ['SELECT sport_event_round_match_game_provider_mappings', 1],
       // Each read of the matches reads their sides and their Games' side results (#2046), and each

@@ -25,7 +25,7 @@ export const RosterPickPreviewRequestSchema = z.object({
   rules: z.discriminatedUnion('selectionType', [TieredContestRulesSchema, BudgetContestRulesSchema])
     .describe('The setup\'s rules as the form holds them now, unsaved: a tiered or a budget setup.'),
   sportEventParticipantIds: z.array(z.uuid()).max(PICK_PREVIEW_PICKS_MAX)
-    .refine((ids) => new Set(ids).size === ids.length, { message: 'Each golfer is picked at most once.' })
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'Each golfer is picked at most once.' })
     .describe('The field rows the commissioner has tapped so far, as an entry\'s picks would be. Empty for the screen as a member first sees it.'),
 }).describe('Request payload for previewing a roster setup\'s pick screen.');
 export type RosterPickPreviewRequest = z.infer<typeof RosterPickPreviewRequestSchema>;
@@ -54,7 +54,7 @@ export const GamePickPreviewRequestSchema = z.object({
   ]).describe('The setup\'s rules as the form holds them now, unsaved: a pick\'em, bracket or survivor setup.'),
   picks: z.array(GamePickWriteSchema).max(PICK_PREVIEW_PICKS_MAX)
     .refine((picks) => new Set(picks.map((pick) => pick.sportEventRoundMatchId)).size === picks.length, {
-      message: 'Each game is picked at most once.',
+      error: 'Each game is picked at most once.',
     })
     .describe('The picks the commissioner has tapped so far, one per game, as an entry\'s would be. Empty for the screen as a member first sees it.'),
 }).describe('Request payload for previewing a game setup\'s pick screen.');

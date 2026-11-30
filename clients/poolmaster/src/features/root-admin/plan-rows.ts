@@ -2,12 +2,11 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { z } from 'zod';
 import {
   type LeaguePlan,
-  PLAN_FEATURE_GROUP,
   PlanCap,
-  PlanFeature,
+  type PlanFeature,
   type PlanFeatureGroup,
 } from '@poolmaster/shared/domain';
-import type { PlanConfig } from '@/lib/api';
+import type { PlanConfig, PlanFeatureGroupDto } from '@/lib/api';
 import {
   PlanSettingsDraftSchema,
   toPlanConfig,
@@ -34,13 +33,14 @@ export function planCapRows(config: PlanConfig): PlanCapGridRow[] {
   return Object.values(PlanCap).map((cap) => ({ cap, name: enumLabel('PlanCap', cap), limits: config.caps[cap] }));
 }
 
-export function planFeatureRows(config: PlanConfig): PlanFeatureGridRow[] {
-  return Object.values(PlanFeature).map((feature) => ({
+/** Each feature in the API's groups (`featureGroups`, #2110, #2107): the app never keeps which group a feature is in. */
+export function planFeatureRows(config: PlanConfig, featureGroups: readonly PlanFeatureGroupDto[]): PlanFeatureGridRow[] {
+  return featureGroups.flatMap(({ group, features }) => features.map((feature) => ({
     feature,
     name: enumLabel('PlanFeature', feature),
-    group: PLAN_FEATURE_GROUP[feature],
+    group,
     startsAt: config.features[feature],
-  }));
+  })));
 }
 
 /** A cap dialog's form: Unlimited, or the number typed in, for each plan. */

@@ -168,6 +168,8 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
   const events = sportEvents.map((event) => ({ ...sportPlay(sport), ...event })) as ContestDto['sportEvents'];
   return {
     ...coverageOfEvents({ sportEvents: events }),
+    // The contest's computed start (#2015): its first event's, as the API answers for an event with no scheduled games.
+    startsAt: events.at(0)?.startDate ?? null,
     id: 'contest-1',
     leagueId: 'league-1',
     sport,

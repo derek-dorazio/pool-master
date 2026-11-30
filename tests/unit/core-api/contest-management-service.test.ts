@@ -957,6 +957,36 @@ describe('ContestManagementService', () => {
       expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
     });
 
+    it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
+      const { service } = buildService();
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ status: ContestStatus.DRAFT, openBlockedBy: null });
+    });
+
+    it('tells the manage page a draft past its cutoff cannot open, with openBlockedBy EVENT_STARTED, as Open refuses it (#2015)', async () => {
+      const { service } = buildService({ reader: createSportEventReader({ startDate: new Date('2026-04-23T11:59:59.000Z') }) });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'EVENT_STARTED' });
+    });
+
+    it('tells the manage page a field draft waits for the games feeding its first slot, with openBlockedBy FIELD_NOT_DECIDED, as Open refuses it (#2015)', async () => {
+      const { service } = buildService({
+        reader: createSportEventReader({ slotFieldDecided: false, playsMatches: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS }),
+        coveredSlots: [{ seasonSlotId: 'divisional-2027', slotDefinitionId: 'divisional', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-17T18:00:00.000Z'), isTestData: false }],
+      });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'FIELD_NOT_DECIDED' });
+    });
+
+    it('reads nothing for openBlockedBy once a contest is open, which has nothing left to open', async () => {
+      const reader = createSportEventReader({ startDate: new Date('2026-04-23T11:59:59.000Z') });
+      const { service, contestCoreRepo } = buildService({ reader });
+      (contestCoreRepo.findById as jest.Mock).mockResolvedValue({ ...(await contestCoreRepo.findById('contest-1')), status: ContestStatus.OPEN });
+
+      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: null });
+      expect(reader.findCutoffTiming).not.toHaveBeenCalled();
+    });
+
     it('refuses with 409 CONTEST_EVENT_ALREADY_STARTED once the event start time has passed, even while it is still SCHEDULED', async () => {
       const { service, contestCoreRepo } = buildService({
         reader: createSportEventReader({ startDate: new Date('2026-04-23T11:59:59.000Z') }),
@@ -1898,6 +1928,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       status: ContestStatus.DRAFT,
       selectionType,
       coveredSeasonSlotIds: ['season-slot-1'],
+      coveredSlots: [],
       coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID],
       cupWeight: CupWeight.NORMAL,
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
@@ -2517,6 +2548,7 @@ describe('ContestManagementService — a contest of several events', () => {
         ...contest,
         coveredSeasonSlotIds: sportEventIds.map(slotOf),
         coveredSlotDefinitionIds: sportEventIds.map(() => EVENT_SLOT_DEFINITION_ID),
+        coveredSlots: [],
       });
     }
     const configurationRepo = createContestConfigurationRepo();

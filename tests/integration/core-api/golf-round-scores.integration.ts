@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
-import type { SportEventParticipantResponse } from '@poolmaster/shared/dto';
+import type { LiveScoreResult, SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import {
   cleanupTestData,
   createTestUser,
@@ -18,9 +18,12 @@ import {
   type GolfScoreRowInput,
 } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
-import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
+import { publishLiveScoreUpdate, type LiveScorePublisherDeps } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
-import { fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
+import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
+
+/** Publishes scores as a scores job does, for the event the test linked the result's id to. */
+const publishLinked = async (result: LiveScoreResult, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -350,7 +353,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
       participantExternalId, round, strokes: 70, scoreToPar: -2, thru, status: 'FINISHED' as const,
     });
 
-    const result = await publishLiveScoreUpdate({
+    const result = await publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [1, 2, 3, 4].map((round) => update('ext-rory', round)).concat(update('ext-rory', 5), update('ext-jordan', 1, 19)),
@@ -398,7 +401,7 @@ describe('Golf round scores — a live sync writes only what changed', () => {
         { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-jordan', participantId: jordan.participant.id, sportLeagueId: jordan.participant.sportLeagueId },
       ],
     });
-    const tick = (jordanToPar: number) => publishLiveScoreUpdate({
+    const tick = (jordanToPar: number) => publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [
@@ -470,7 +473,7 @@ describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () 
     const prisma = getPrisma();
     await prisma.participantProviderMapping.create({ data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory-live', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId } });
 
-    await publishLiveScoreUpdate({
+    await publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],

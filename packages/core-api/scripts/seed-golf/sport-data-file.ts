@@ -106,7 +106,7 @@ const FieldEntrySchema = z.object({
 
 /** Both sides of a match, once each: checked here rather than as a fixed-length array, so clients read a plain list. */
 const bothSides = <T extends z.ZodType<{ sideNumber: number }>>(side: T) => z.array(side)
-  .refine((sides) => sides.length === 2 && new Set(sides.map((each) => each.sideNumber)).size === 2, { message: 'name side 1 and side 2 once each' });
+  .refine((sides) => sides.length === 2 && new Set(sides.map((each) => each.sideNumber)).size === 2, { error: 'name side 1 and side 2 once each' });
 const SideNumberSchema = z.number().int().min(1).max(2);
 
 const MatchSchema = z.object({

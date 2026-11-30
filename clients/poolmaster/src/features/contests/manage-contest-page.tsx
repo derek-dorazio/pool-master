@@ -190,6 +190,7 @@ export function ManageContestPage() {
       <ContestStatusCard
         configuration={configuration}
         contest={contest}
+        openBlockedBy={managedContest.openBlockedBy}
         event={event}
         leagueCode={leagueCode}
         teamCount={activeTeamCount}

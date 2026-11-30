@@ -114,7 +114,7 @@ export const FinishPositionPointsSettingsSchema = z.object({
     .max(FINISH_POSITION_POINTS_TABLE_MAX_PLACES)
     .refine(
       (table) => table.every((points, index) => index === 0 || points <= table[index - 1]),
-      { message: 'A better finishing place cannot score fewer points than a worse one.' },
+      { error: 'A better finishing place cannot score fewer points than a worse one.' },
     )
     .describe(`Points by finishing place: the first value is what the winner scores, the second second place, and so on, at most ${FINISH_POSITION_POINTS_TABLE_MAX_PLACES} places. Never increasing. A place beyond the table scores 0. Win / Place / Show is [5, 3, 1].`),
   // Required rather than defaulted: the settings travel inside a discriminated union, where a

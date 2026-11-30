@@ -44,7 +44,7 @@ export const CreateContestRequestSchema = z.object({
   sportEventRoundMatchGameId: z.uuid().optional().describe('A squares contest\'s Game (#711, #2050): one of the event\'s squares Game choices (GET /sport-events/{eventId}/squares-games), a Game of a slot that takes squares not yet kicked off. Required for SQUARES (422 CONTEST_SQUARES_GAME_REQUIRED) and refused for every other selection type; 422 CONTEST_SQUARES_GAME_INVALID for any other Game.'),
 }).refine(
   (request) => request.templateId !== undefined || request.configuration !== undefined,
-  { message: 'Name a template, supply a configuration, or both.', params: { code: CONTEST_CONFIGURATION_REQUIRED } },
+  { error: 'Name a template, supply a configuration, or both.', params: { code: CONTEST_CONFIGURATION_REQUIRED } },
 ).describe('Request payload for creating a contest.');
 export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
@@ -58,7 +58,7 @@ export const UpdateContestEntryRequestSchema = z.object({
   name: z.string().trim().min(1).max(100).optional().describe('Unique entry name shown anywhere the team entry is listed.'),
   tiebreakerValue: z.number().int().nullable().optional().describe('Optional tiebreaker prediction saved on the contest entry. Refused with 400 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
 }).refine((value) => value.name !== undefined || value.tiebreakerValue !== undefined, {
-  message: 'At least one contest entry field must be provided.',
+  error: 'At least one contest entry field must be provided.',
 }).describe('Request payload for updating a contest entry while the contest is still joinable.');
 export type UpdateContestEntryRequest = z.infer<typeof UpdateContestEntryRequestSchema>;
 

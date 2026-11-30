@@ -585,10 +585,10 @@ export interface ContestRepository {
   clearDrawReceiptsPending(contestIds: readonly string[]): Promise<void>;
   /**
    * Creates the contest unless the league's plan has no room for its sports league in its season
-   * (#947): under the league's row lock, the season's sports leagues are counted as
+   * (#947): under the league's row lock, the championship year's sports leagues are counted as
    * `findSportLeagueIdsByYear` does, so two contests racing for the last one cannot both get it.
    */
-  create(contest: ContestCreate, limits: ContestSeasonLimits): Promise<ContestCreateResult>;
+  create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult>;
   update(id: string, updates: ContestUpdate): Promise<Contest>;
   /**
    * Sets the Season slots the contest covers to `seasonSlotIds` (#2014), resolved again as at
@@ -675,15 +675,15 @@ export type ContestCreate = Pick<
 export type ContestUpdate = Partial<Pick<Contest, 'name' | 'endsAt'>>;
 
 /**
- * The plan's sports leagues a year (#947) for a contest's season, with the contest's own sports
- * league, which the season may already use; null is no limit.
+ * The plan's sports leagues a year (#947) for a contest's championship year, with the contest's own
+ * sports league, which the year may already use; null is no limit.
  */
-export type ContestSeasonLimits =
+export type ContestYearLimits =
   | { sportLeaguesPerYear: null }
   | { sportLeaguesPerYear: number; sportLeagueId: string };
 
-/** A season without room: its cap, and how many sports leagues its contests already use. */
-export interface ContestSeasonFull {
+/** A championship year without room: its cap, and how many sports leagues its contests already use. */
+export interface ContestYearFull {
   status: 'sportsLeagueLimitReached';
   sportLeaguesPerYear: number;
   sportLeagueCount: number;
@@ -691,7 +691,7 @@ export interface ContestSeasonFull {
 
 export type ContestCreateResult =
   | { status: 'created'; contest: Contest }
-  | ContestSeasonFull;
+  | ContestYearFull;
 
 /** A draft contest the nightly cleanup deleted (#1195), with its league for the run's log line. */
 export interface DeletedDraftContest {
