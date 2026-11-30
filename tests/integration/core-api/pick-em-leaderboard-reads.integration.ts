@@ -142,13 +142,11 @@ async function createPickEmContest(sportEventIds: string[]) {
     sportEventIds,
     name: `Season ${suffix}`,
     status: ContestStatus.ACTIVE,
-    contestFormat: 'PREDICTION',
     selectionType: SelectionType.PICK_EM,
   });
   await new PrismaContestConfigurationRepository(getAppPrisma()).create({
     contestId: contest.id,
     templateId: await contestTemplateId(getPrisma(), contest.id),
-    selectionType: SelectionType.PICK_EM,
     configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
   });
   const result = await new PrismaContestEntryRepository(getAppPrisma()).create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', tiebreakerValue: null }, { entriesPerContest: () => null });

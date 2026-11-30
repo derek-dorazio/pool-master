@@ -127,7 +127,6 @@ async function createPickEmEntry(sportEventIds: string[]) {
     sportEventIds,
     name: `Confidence ${suffix}`,
     status: ContestStatus.OPEN,
-    contestFormat: 'PREDICTION',
     selectionType: 'PICK_EM',
   });
   const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', tiebreakerValue: null }, { entriesPerContest: () => null });

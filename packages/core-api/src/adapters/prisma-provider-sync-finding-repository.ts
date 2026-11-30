@@ -18,7 +18,7 @@ import {
 } from '@poolmaster/shared/domain';
 
 const FINDING_INCLUDE = {
-  sportLeague: { select: { id: true, name: true, sport: { select: { sport: true } } } },
+  sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
   sportEvent: { select: { id: true, name: true } },
   provider: { select: { id: true, name: true } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
@@ -205,7 +205,7 @@ function toFinding(row: FindingRow): ProviderSyncFinding {
     kind: row.kind,
     severity: row.severity,
     status: row.status,
-    sportLeague: { id: row.sportLeague.id, name: row.sportLeague.name, sport: row.sportLeague.sport.sport },
+    sportLeague: { id: row.sportLeague.id, name: row.sportLeague.name, sport: row.sportLeague.sport.sport, sportUrlSegment: row.sportLeague.sport.urlSegment },
     sportEvent: row.sportEvent,
     provider: row.provider,
     providerValue: row.providerValue,

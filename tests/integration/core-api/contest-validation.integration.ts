@@ -10,7 +10,6 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
 import type { ContestListResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
 import {
-  ContestFormat,
   SelectionType,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
@@ -50,7 +49,6 @@ describe('Contest Validation Integration', () => {
       payload: {
         name: 'Broken Tiered Contest',
         sportEventIds: [randomUUID()],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         configuration: {
           selectionType: SelectionType.TIERED,
@@ -89,7 +87,6 @@ describe('Contest Validation Integration', () => {
       payload: {
         name: `Deferred ${selectionType}`,
         sportEventIds: [randomUUID()],
-        contestFormat: ContestFormat.ROSTER,
         selectionType,
         configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
       },

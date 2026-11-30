@@ -9,7 +9,6 @@ import { legacyMatch } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import type { StandingsEmailPosition } from '@poolmaster/shared/db';
 import {
-  ContestFormat,
   ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
@@ -492,7 +491,6 @@ describe('LiveStandings.queueDue', () => {
     const contest = world.addContest(league.id, {
       name: 'Majors Pool',
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.TIERED,
       sportEventIds: [masters.id, pga.id],
     });
@@ -549,7 +547,6 @@ describe('LiveStandings.queueDue', () => {
     const contest = world.addContest(league.id, {
       name: selectionType === SelectionType.PICK_EM ? 'NFL Pick\'em' : 'Last One Standing',
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType,
       sportEventIds: [week1.id, week2.id, week3.id],
     });
@@ -765,7 +762,6 @@ describe('LiveStandings.queueDue', () => {
     const contest = world.addContest(league.id, {
       name: 'Majors Pool',
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.TIERED,
       sportEventIds: [masters.id, pga.id, open.id],
     });
@@ -788,7 +784,6 @@ describe('LiveStandings.queueDue', () => {
     const contest = world.addContest(league.id, {
       name: 'March Madness',
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.BRACKET,
       sportEventIds: [tournament.id],
     });
@@ -859,7 +854,7 @@ describe('LiveStandings.queueDue', () => {
     const done = new Date('2026-04-30T04:30:00.000Z');
     const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
     const playoffs = world.addSportEvent({ name: 'NBA Playoffs', sport: 'BASKETBALL', startDate: new Date('2026-04-18T17:00:00.000Z'), status: SportEventStatus.IN_PROGRESS });
-    const contest = world.addContest(league.id, { name: 'Playoff Bracket', status: ContestStatus.ACTIVE, contestFormat: ContestFormat.PREDICTION, selectionType: SelectionType.BRACKET, sportEventIds: [playoffs.id] });
+    const contest = world.addContest(league.id, { name: 'Playoff Bracket', status: ContestStatus.ACTIVE, selectionType: SelectionType.BRACKET, sportEventIds: [playoffs.id] });
     slotNames = ['First Round', 'Conference Semifinals', 'Conference Finals', 'NBA Finals'];
     matches.set(playoffs.id, [
       game(1, MatchStatus.COMPLETED, after(done, -2880)),

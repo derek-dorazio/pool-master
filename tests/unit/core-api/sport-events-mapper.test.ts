@@ -220,15 +220,13 @@ describe('SportEvent admin counts on the wire (#1198)', () => {
   });
 });
 
-describe('SportEvent next statuses on the wire', () => {
-  it('carries the declared transitions from the event\'s current status, and its counts', () => {
+describe('SportEvent admin facts on the wire', () => {
+  it('carries the event\'s tier count and admin counts', () => {
     const adminCounts = { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [6], contestCount: 2 };
     expect(mapSportEventToDto({ event: event({ status: 'SCHEDULED' }), participantCount: 0, tierCount: 6, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts, slots: [] })).toMatchObject({
-      allowedTransitions: ['IN_PROGRESS', 'CANCELLED'],
       tierCount: 6,
       adminCounts,
     });
-    expect(mapSportEventToDto(summary(event({ status: 'COMPLETED' }), 0)).allowedTransitions).toEqual([]);
   });
 
   it('answers the sync kinds the event can run now: an in-play linked event its field and scores, a test event none', () => {
@@ -236,9 +234,6 @@ describe('SportEvent next statuses on the wire', () => {
     expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: 'balldontlie', providerMappings: [] }), 0)).syncKinds).toEqual([]);
   });
 
-  it('does not offer SCHEDULED from a draft: releasing it is its own action (#431)', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 0)).allowedTransitions).toEqual(['CANCELLED']);
-  });
 });
 
 describe('the event\'s rounds and tiers on the wire', () => {
@@ -291,12 +286,16 @@ describe('SportEvent provider sync on the wire (ADR 0011)', () => {
     const AT = new Date('2026-06-04T12:00:00.000Z');
     const slot = {
       id: 'slot-1', slotDefinitionId: 'def-1', key: 'MASTERS', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: 'Masters Tournament',
-      startsAt: AT, endsAt: null, status: SeasonSlotStatus.SCHEDULED, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+      startsAt: AT, endsAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
       pairing: SlotPairing.FIXED, isTestData: true, label: 'QA A', window: null,
     };
     const dto = mapSportEventToDto({ ...summary(event({ syncProviderId: 'balldontlie', providerMappings: [] }), 72), slots: [slot] });
 
     expect(dto).toMatchObject({ isTestData: true, providerName: null, providerMappings: [] });
-    expect(dto.slots).toEqual([{ ...slot, startsAt: AT.toISOString(), endsAt: null }]);
+    // A scheduled slot may be started, completed or cancelled by a root admin (#2013).
+    expect(dto.slots).toEqual([{
+      ...slot, startsAt: AT.toISOString(), endsAt: null,
+      allowedStatusMoves: [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
+    }]);
   });
 });

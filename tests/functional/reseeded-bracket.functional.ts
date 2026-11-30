@@ -11,11 +11,10 @@ import {
   recordEventMatchResult,
   releaseEvent,
   setEventRoundMatchups,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { isAtPlace, type MatchPlace, MatchSide, MatchStatus, ParticipantStandingStatus, Sport } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
-import { buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
+import { buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -151,7 +150,7 @@ describe('SDK Functional: Reseeded bracket', () => {
     // The Divisional round waits on its teams, and release lets it.
     const released = await releaseEvent({ client: a, path: { eventId } });
     expect([released.error, released.data?.event.status]).toEqual([undefined, 'SCHEDULED']);
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
 
     // --- What reseeding refuses -----------------------------------------------------------------
     expectFunctionalError(await proposeEventRoundMatchups({ client: a, path: { eventId, roundNumber: 2 } }), { status: 409, code: 'BRACKET_ROUND_NOT_FINISHED' });

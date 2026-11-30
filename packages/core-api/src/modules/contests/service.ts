@@ -51,6 +51,7 @@ import {
   contestRoundCoverage,
   TIER_SET_SELECTION_TYPES,
   ContestFormat,
+  contestFormatForSelectionType,
   ContestStatus,
   SelectionType,
   ContestEntryStatus,
@@ -939,9 +940,10 @@ export class ContestService {
       );
     }
 
-    if (contest.contestFormat !== ContestFormat.ROSTER) {
+    const contestFormat = contestFormatForSelectionType(contest.selectionType);
+    if (contestFormat !== ContestFormat.ROSTER) {
       throw new ContestOperationError(
-        contest.contestFormat === ContestFormat.SQUARES
+        contestFormat === ContestFormat.SQUARES
           ? 'A squares contest\'s entries claim boxes, not a lineup: its grid is its leaderboard.'
           : 'A prediction contest\'s entries pick games, not a lineup: a bracket and a pick\'em pool each have their own leaderboard.',
         'CONTEST_FORMAT_MISMATCH',
@@ -1717,10 +1719,11 @@ export class ContestService {
 
     if (updates.tiebreakerValue !== undefined) {
       // A bracket's tiebreaker rides with its picks, where its status is kept (#721).
-      if (context.contest.contestFormat !== ContestFormat.ROSTER) {
+      const contestFormat = contestFormatForSelectionType(context.contest.selectionType);
+      if (contestFormat !== ContestFormat.ROSTER) {
         this.logger.warn({ contestId, entryId, userId }, 'contest entry update refused a tiebreaker outside a roster contest');
         throw new ContestEntryOperationError(
-          context.contest.contestFormat === ContestFormat.SQUARES
+          contestFormat === ContestFormat.SQUARES
             ? 'A squares contest has no tiebreaker: its boxes win by the game\'s score.'
             : 'A prediction contest\'s tiebreaker is saved with its game picks.',
           'CONTEST_FORMAT_MISMATCH',

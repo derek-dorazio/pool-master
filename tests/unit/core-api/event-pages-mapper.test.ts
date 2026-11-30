@@ -3,7 +3,7 @@
  * and its own, and the path built from both, for the page and for the page a retired one sends
  * readers on to.
  */
-import { ContestFormat, ContestOpeningReason, EventPageOfferState, SelectionType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestOpeningReason, EventPageOfferState, SelectionType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { toEventPageDto } from '../../../packages/core-api/src/mappers/event-pages.mapper';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
@@ -21,7 +21,6 @@ const OFFER: EventPageOffer = {
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     slots: [],
     sportLeagueId: 'cw',
-    contestFormat: ContestFormat.ROSTER,
     selectionType: SelectionType.TIERED,
     templateKey: 'cw-tiered',
     name: 'Championship Weekend Stars',
@@ -30,7 +29,6 @@ const OFFER: EventPageOffer = {
     isDefault: true,
     active: true,
     configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
-    schemaVersion: 1,
     createdAt: STAMP,
     updatedAt: STAMP,
   },

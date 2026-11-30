@@ -658,7 +658,7 @@ export interface ContestStatusTransition {
  */
 export type ContestCreate = Pick<
   Contest,
-  'leagueId' | 'name' | 'status' | 'contestFormat' | 'selectionType' | 'sportLeagueSeasonId' | 'championshipYear'
+  'leagueId' | 'name' | 'status' | 'selectionType' | 'sportLeagueSeasonId' | 'championshipYear'
 > & {
   seasonSlotIds: readonly string[];
   /** A squares contest's Game (#2050), one of a covered slot's. */

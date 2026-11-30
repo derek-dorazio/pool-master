@@ -53,7 +53,6 @@ import {
   hasSportEventStarted,
   isOverSportLeagueCap,
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   CupWeight,
   LeagueMembershipStatus,
@@ -264,7 +263,6 @@ export class InMemoryContestWorld {
       championshipYear: 2026,
       cupWeight: CupWeight.NORMAL,
       status: ContestStatus.OPEN,
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.TIERED,
       createdAt: T0,
       updatedAt: T0,
@@ -287,7 +285,6 @@ export class InMemoryContestWorld {
     const configuration: ContestConfiguration = {
       id: this.nextId('configuration'),
       contestId,
-      selectionType: SelectionType.TIERED,
       templateId: 'template-tiered',
       // A managed tiered configuration stores picks per tier, never a roster size (#479).
       configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },

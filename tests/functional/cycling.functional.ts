@@ -17,10 +17,9 @@ import {
   releaseEvent,
   submitContestEntry,
   selectContestPick,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -149,7 +148,6 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
       body: {
         name: `Tour of the Harbour Picks ${RUN}`,
         sportEventIds: [eventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: tieredTemplate.id,
       },
@@ -179,7 +177,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     const memberEntryId = await enterWith(member.client, ['Pogacar', 'Vingegaard', 'Evenepoel', 'Ayuso', 'Almeida']);
 
     // --- The race runs, and the final overall order goes in, Ayuso's abandon as a DNF ----------
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     const rows = await byParticipantId(a, eventId, RIDERS.map((rider) => ({
       playerName: `${rider} ${RUN}`,
       resultStatus: FINISH[rider] === null ? 'DID_NOT_FINISH' as const : 'FINISHED' as const,
@@ -204,7 +202,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     expect(standingsOf(board.entries)).toEqual(expected);
     expect(board.entries.map((entry) => entry.entryId)).toEqual([commissionerEntryId, memberEntryId]);
 
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(standingsOf(settled.entries)).toEqual(expected);

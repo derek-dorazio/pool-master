@@ -693,7 +693,7 @@ describe('SportEvent core repositories', () => {
     const [playInDefinition, roundOf64Definition] = [await definitionOf(playInSlotId), await definitionOf(roundOf64SlotId)];
     // The tiered template starts at the round of 64; the play-in is listed only by a bracket and by a
     // retired tiered template, neither of which picks from a tier set.
-    const template = { sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', contestFormat: 'ROSTER', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {} } as const;
+    const template = { sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {} } as const;
     const templateIds: string[] = [];
     for (const [selectionType, active, definitionId] of [['TIERED', true, roundOf64Definition], ['BRACKET', true, playInDefinition], ['TIERED', false, playInDefinition]] as const) {
       // poolmaster-allow-query-in-loop: three templates, each with the slot it lists
@@ -734,7 +734,7 @@ describe('SportEvent core repositories', () => {
     });
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
-        sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', contestFormat: 'ROSTER', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
+        sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
         selectionType: 'TIERED', active: true, templateKey: `template-off-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } },
       },
       select: { id: true },

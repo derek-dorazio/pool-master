@@ -111,7 +111,6 @@ async function seedPickedWeek() {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Week lock ${seeded.suffix}`,
       status: ContestStatus.OPEN,
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.PICK_EM,
     },
   });
@@ -119,7 +118,6 @@ async function seedPickedWeek() {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: SelectionType.PICK_EM,
       configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
     },
   });

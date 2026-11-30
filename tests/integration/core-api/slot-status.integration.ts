@@ -18,7 +18,8 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { ErrorEnvelopeSchema, SportEventResponseSchema } from '@poolmaster/shared/dto';
 import { recordStatements, statementCounts } from '../statement-log';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
@@ -166,5 +167,64 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     // Pinned: the event, its slots with their Season slot, and its Matches with their round; nothing written.
     expect(await counted(large.event.id)).toEqual(await counted(small.event.id));
     expect((await counted(small.event.id)).filter(([sql]) => !sql.startsWith('SELECT'))).toEqual([]);
+  });
+});
+
+describe('a root admin setting a slot\'s status (#2013)', () => {
+  const setStatus = async (eventId: string, seasonSlotId: string, toStatus: SeasonSlotStatus, headers: Record<string, string>) => getApp().inject({
+    method: 'POST',
+    url: `/api/v1/events/${eventId}/slots/${seasonSlotId}/status`,
+    headers,
+    payload: { toStatus },
+  });
+  const statusSet = async (id: string) => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { status: true, statusSetAt: true, statusSetByUserId: true } });
+
+  it('completes a slot whose game the feed postponed, keeping who set it, and answers the event completed with it in the same request', async () => {
+    const admin = await createTestUser({ displayName: 'Slot Status Admin', isRootAdmin: true });
+    const { event, matchIds, seasonSlotId } = await week(2);
+    await getPrisma().sportEventRoundMatch.update({ where: { id: expectDefined(matchIds[0], 'match') }, data: { status: MatchStatus.COMPLETED } });
+    await getPrisma().sportEventRoundMatch.update({ where: { id: expectDefined(matchIds[1], 'match') }, data: { status: MatchStatus.POSTPONED } });
+    await service().refreshSlots(event.id);
+    await service().refreshEvent(event.id);
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+
+    const res = await setStatus(event.id, seasonSlotId, SeasonSlotStatus.COMPLETED, admin.headers);
+
+    expect(res.statusCode).toBe(200);
+    const body = SportEventResponseSchema.parse(res.json());
+    expect(body.event.status).toBe(SportEventStatus.COMPLETED);
+    expect(body.event.slots).toEqual([expect.objectContaining({ id: seasonSlotId, status: SeasonSlotStatus.COMPLETED, statusSetAt: expect.any(String), allowedStatusMoves: [] })]);
+    expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.COMPLETED, statusSetAt: expect.any(Date), statusSetByUserId: admin.user.id });
+  });
+
+  it('starts a slot by hand, and the slot forgets who set it once its games move it on their own', async () => {
+    const admin = await createTestUser({ displayName: 'Slot Start Admin', isRootAdmin: true });
+    const { event, matchIds, seasonSlotId } = await week(1);
+
+    expect((await setStatus(event.id, seasonSlotId, SeasonSlotStatus.IN_PROGRESS, admin.headers)).statusCode).toBe(200);
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
+    expect((await statusSet(seasonSlotId)).statusSetByUserId).toBe(admin.user.id);
+
+    await getPrisma().sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: { status: MatchStatus.COMPLETED } });
+    await service().refreshSlots(event.id);
+
+    expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.COMPLETED, statusSetAt: null, statusSetByUserId: null });
+  });
+
+  it('cancels the event once its one slot is cancelled, then refuses any further status with 409, a slot the event does not cover with 404, and a member with 403', async () => {
+    const admin = await createTestUser({ displayName: 'Slot Cancel Admin', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Slot Cancel Member' });
+    const { event, seasonSlotId } = await week(1);
+
+    expect((await setStatus(event.id, seasonSlotId, SeasonSlotStatus.CANCELLED, member.headers)).statusCode).toBe(403);
+    expect((await setStatus(event.id, seasonSlotId, SeasonSlotStatus.CANCELLED, admin.headers)).statusCode).toBe(200);
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.CANCELLED);
+
+    const refused = await setStatus(event.id, seasonSlotId, SeasonSlotStatus.COMPLETED, admin.headers);
+    expect(refused.statusCode).toBe(409);
+    expect(ErrorEnvelopeSchema.parse(refused.json()).error.code).toBe('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED');
+    const elsewhere = await setStatus(event.id, randomUUID(), SeasonSlotStatus.COMPLETED, admin.headers);
+    expect(elsewhere.statusCode).toBe(404);
+    expect(ErrorEnvelopeSchema.parse(elsewhere.json()).error.code).toBe('SEASON_SLOT_NOT_FOUND');
   });
 });

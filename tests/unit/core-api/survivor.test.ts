@@ -17,7 +17,6 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   HomeAway,
   MatchSide,
@@ -87,12 +86,10 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   const contest = world.addContest(league.id, {
     name: 'Office survivor',
     status: ContestStatus.ACTIVE,
-    contestFormat: ContestFormat.PREDICTION,
     selectionType: SelectionType.SURVIVOR,
     sportEventIds: [week1.id, week2.id, week3.id],
   });
   world.addConfiguration(contest.id, {
-    selectionType: SelectionType.SURVIVOR,
     configJson: { selectionType: SelectionType.SURVIVOR, ...rules },
   });
 
@@ -789,12 +786,10 @@ describe('ContestSettlementService — a survivor contest', () => {
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second survivor',
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.SURVIVOR,
       sportEventIds: [context.week1.id, context.week2.id, context.week3.id],
     });
     context.world.addConfiguration(second.id, {
-      selectionType: SelectionType.SURVIVOR,
       configJson: { selectionType: SelectionType.SURVIVOR },
     });
     context.playWeek1();

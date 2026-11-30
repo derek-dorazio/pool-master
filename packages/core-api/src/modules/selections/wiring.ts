@@ -48,8 +48,7 @@ export function createSelectionService(
     field: new PrismaSportEventParticipantRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
     picks: new PrismaContestEntryPickRepository(prisma),
-    // Module-scoped, one per fastify register (plans/117 §7.1): the service resolves
-    // Contest.contestFormat in the same Prisma transaction as the insert.
+    // Module-scoped, one per fastify register (plans/117 §7.1): the one pick-write path.
     pickWrites: new ContestEntryPickService(prisma, logger),
     tiers: createSportEventTierService(prisma, logger),
     sportEvents: new PrismaSportEventRepository(prisma),

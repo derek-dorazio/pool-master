@@ -58,7 +58,6 @@ async function templateFor(sportEventId: string) {
     data: {
       sportLeagueId: event.sportLeagueId,
       coverageMode: 'ONE_SLOT',
-      contestFormat: 'ROSTER',
       selectionType: SelectionType.TIERED,
       templateKey: `pick-6-${randomUUID().slice(0, 8)}`,
       name: 'Pick 6',
@@ -88,14 +87,13 @@ async function seedEventContests(contests: number) {
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Event Pool ${index}`,
         status: index === 0 ? ContestStatus.OPEN : ContestStatus.DRAFT,
-        contestFormat: 'ROSTER',
         selectionType: SelectionType.TIERED,
         createdAt: new Date(Date.UTC(2026, 10, 1, 12, index)),
         entries: { create: squads.map((squad) => ({ squadId: squad.id, entryNumber: 1, name: squad.name })) },
       },
     });
     if (index === 0) {
-      await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: template.id, selectionType: SelectionType.TIERED } });
+      await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: template.id, } });
     }
     made.push({ contest, league });
   }

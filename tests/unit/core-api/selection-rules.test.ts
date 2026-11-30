@@ -51,7 +51,6 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     id: 'config-1',
     templateId: 'template-1',
     contestId: 'contest-1',
-    selectionType: SelectionType.TIERED,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,

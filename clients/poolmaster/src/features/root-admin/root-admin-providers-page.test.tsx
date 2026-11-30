@@ -255,6 +255,15 @@ describe('RootAdminProvidersPage', () => {
     })));
   });
 
+  it('shows a switched-off provider league as Off and a switched-on one as On', async () => {
+    const settings = providerSettingsFixture();
+    seed({ providers: [provider({ settings: { ...settings, leagues: settings.leagues.map((league) => (league.code === 'mlb' ? { ...league, isEnabled: false } : league)) } })] });
+    renderPage();
+
+    expect(within(await screen.findByTestId('root-admin-provider-league-mlb')).getByText('Off')).toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-provider-league-nba')).getByText('On')).toBeInTheDocument();
+  });
+
   it('keeps a league\'s Save off for a length outside the range the API sends', async () => {
     seed();
     renderPage();

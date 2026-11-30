@@ -57,6 +57,8 @@ export interface SportLeagueSeasonSlot {
   startsAt: Date | null;
   endsAt: Date | null;
   status: SeasonSlotStatus;
+  /** When a root admin last set the status by hand (#2013); null while its Matches set it. */
+  statusSetAt: Date | null;
   seriesFormat: SeriesFormat;
   seriesGames: number;
   pairing: SlotPairing;

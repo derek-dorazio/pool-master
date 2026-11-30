@@ -17,13 +17,12 @@ import {
   releaseEvent,
   replaceEventSlotTierAssignments,
   replaceEventSlotTiers,
-  transitionEvent,
   updateEventParticipantGolfRoundScore,
   updateEventParticipants,
   updateSportLeague,
   updateSportLeagueParticipantRankings,
 } from '@poolmaster/shared/generated/hey-api';
-import { buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
+import { buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   disconnectFunctionalPrisma,
   expectFunctionalError,
@@ -330,10 +329,9 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(tierKeyById.get(expectDefined(expectDefined(moved.valuation).sportEventTierId))).toBe('tier-4');
 
     // --- Release for contests (#431): DRAFT -> SCHEDULED, then the tiers lock ---
-    expectFunctionalError(
-      await transitionEvent({ client: c, path: { eventId }, body: { toStatus: 'SCHEDULED' } }),
-      { status: 409, code: 'SPORT_EVENT_RELEASE_REQUIRED' },
-    );
+    // The generic status move is gone (#2013): an event moves with its slots, so the route answers 404.
+    const gone = await c.post({ url: '/api/v1/events/{eventId}/transition', path: { eventId }, body: { toStatus: 'SCHEDULED' }, headers: { 'Content-Type': 'application/json' } });
+    expect(gone.response?.status).toBe(404);
     const released = await releaseEvent({ client: c, path: { eventId } });
     expect(released.response?.status).toBe(200);
     expect(expectDefined(released.data).event.status).toBe('SCHEDULED');
@@ -343,9 +341,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     );
 
     // --- Lifecycle: SCHEDULED -> IN_PROGRESS ------------------------------------
-    const detail = await getEvent({ client: c, path: { eventId } });
-    expect(expectDefined(detail.data).event.allowedTransitions).toContain('IN_PROGRESS');
-    const toLive = await transitionEvent({ client: c, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } });
+    const toLive = await setEventSlotsStatus(c, eventId, 'IN_PROGRESS');
     expect(toLive.response?.status).toBe(200);
     expect(expectDefined(toLive.data).event.status).toBe('IN_PROGRESS');
 
@@ -376,7 +372,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(expectMatchesSchema(SportEventParticipantResponseSchema, correction.data).participant.rounds[0].golf).toMatchObject({ strokes: 65, scoreToPar: -1 });
 
     // --- COMPLETE the event -----------------------------------------------------
-    const toDone = await transitionEvent({ client: c, path: { eventId }, body: { toStatus: 'COMPLETED' } });
+    const toDone = await setEventSlotsStatus(c, eventId, 'COMPLETED');
     expect(toDone.response?.status).toBe(200);
     expect(expectDefined(toDone.data).event.status).toBe('COMPLETED');
 

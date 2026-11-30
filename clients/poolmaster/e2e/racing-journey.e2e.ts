@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import {
   adminSignIn,
   logOut,
@@ -6,6 +6,7 @@ import {
   type AdminCredentials,
 } from './helpers/admin-session';
 import { correctFieldParticipant } from './helpers/event-field';
+import { setEventSlotsInSlotsTab } from './helpers/event-slots';
 import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { createTestEvent, findSeededSportLeague } from './helpers/test-event';
@@ -183,7 +184,7 @@ test('act 1: the root admin builds a race — the seeded series, ten test driver
       slotLabel: run.tournamentName,
       startsAt: start,
       name: run.tournamentName,
-      // The journey moves the event's status by hand, so its results do not move it first (#2013).
+      // The journey moves the event's slot by hand, so its result does not move it first (#2013).
       autoLifecycleEnabled: false,
     });
     expect(created.sport).toBe('AUTO_RACING');
@@ -394,7 +395,7 @@ test('act 4: the root admin starts the race, its official finishing order comes 
 
   await test.step('root admin signs in and starts the race', async () => {
     await adminSignIn(page, readAdminCredentials());
-    await moveRaceTo(page, state.raceId, 'IN_PROGRESS');
+    await setEventSlotsInSlotsTab(page, 'auto-racing', state.raceId, 'IN_PROGRESS');
   });
 
   await test.step('the race\'s old results link opens its Rounds and matches tab, which offers no result entry', async () => {
@@ -434,8 +435,8 @@ test('act 4: the root admin starts the race, its official finishing order comes 
     expect(raceOf(nonFinisher)).toMatchObject({ finishPosition: null, resultStatus: 'DID_NOT_FINISH', isOfficial: true });
   });
 
-  await test.step('complete the race, which settles the contest', async () => {
-    await moveRaceTo(page, state.raceId, 'COMPLETED');
+  await test.step('complete the race\'s slot, which completes it and settles the contest', async () => {
+    await setEventSlotsInSlotsTab(page, 'auto-racing', state.raceId, 'COMPLETED');
   });
 
   await test.step(`the settled entry scores ${EXPECTED_ENTRY_POINTS} on the edited table, and the leaderboard says it is final`, async () => {
@@ -467,19 +468,6 @@ test('act 4: the root admin starts the race, its official finishing order comes 
     await logOut(page);
   });
 });
-
-async function moveRaceTo(page: Page, raceId: string, status: 'IN_PROGRESS' | 'COMPLETED') {
-  await page.goto(`/manage/sports/auto-racing/events/${raceId}`);
-  await page.getByTestId('root-admin-event-settings').click();
-  await page.getByTestId(`root-admin-sport-event-transition-${status}`).click();
-  const moved = await submitAndRead<{ event: { status: string } }>(
-    page,
-    'root-admin-sport-event-transition-confirm',
-    'POST',
-    `/api/v1/events/${raceId}/transition`,
-  );
-  expect(moved.event.status).toBe(status);
-}
 
 function addDays(date: Date, days: number): Date {
   const next = new Date(date);

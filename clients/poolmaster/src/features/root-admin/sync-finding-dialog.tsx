@@ -18,7 +18,7 @@ import {
 } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { buildSyncFindingMapParticipantPath } from './manage-navigation';
+import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingTitle } from './sync-finding-labels';
 import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
 
@@ -79,6 +79,16 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
             <Button data-testid={buttonTestId} onClick={() => setIsLinking(true)} size="sm" type="button" variant="secondary">
               {label}
             </Button>
+          ),
+        };
+      case ProviderSyncFindingAction.COMPLETE_SLOT:
+        // The kind always names its event; a finding without one offers no link to follow.
+        return {
+          description: 'Opens the event\'s Slots tab. Complete the slot whose game will not be played: the event completes once its other slots have. Then resolve this finding.',
+          control: finding.sportEvent === null ? NONE : (
+            <LinkButton data-testid={buttonTestId} size="sm" to={buildSportEventSlotsPath(finding.sportLeague.sportUrlSegment, finding.sportEvent.id)} variant="secondary">
+              {`${label} ›`}
+            </LinkButton>
           ),
         };
       case ProviderSyncFindingAction.WAIVE:

@@ -1,4 +1,4 @@
-import { ContestFormat, type Contest } from '@poolmaster/shared/domain';
+import { type Contest } from '@poolmaster/shared/domain';
 import type { ContestEntryStandingResult, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../../../packages/core-api/src/modules/contests/final-standings';
 import { buildContest } from '../../factories';
@@ -28,7 +28,7 @@ function deps(standings: ContestEntryStandingResult[], entries: ContestEntryWith
   } as unknown as FinalStandingsReadDeps;
 }
 
-const squares: Contest = buildContest({ id: 'pool', contestFormat: ContestFormat.SQUARES });
+const squares: Contest = buildContest({ id: 'pool' });
 
 describe('readFinalStandings', () => {
   it('orders places best first, entries sharing a place by entry number then name, and unplaced entries last', async () => {

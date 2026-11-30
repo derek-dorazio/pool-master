@@ -54,13 +54,18 @@ export const DomainEventType = {
    * slot's result routes alike; the refresh writes only a slot that moved.
    */
   MATCH_STATUS_CHANGED: 'MATCH_STATUS_CHANGED',
-  /** A Season slot's status moved (#2013), by the slot status refresh's guarded write. */
+  /** A Season slot's status moved (#2013), by the slot status refresh's guarded write or a root admin's. */
   SEASON_SLOT_STATUS_CHANGED: 'SEASON_SLOT_STATUS_CHANGED',
   /**
    * The feed moved Season slots that events play to a later start (#2015): the league events
    * sync's write of the slots' dates. A slot moved earlier, or dated for the first time, is not one.
    */
   SEASON_SLOTS_RESCHEDULED: 'SEASON_SLOTS_RESCHEDULED',
+  /**
+   * A root admin switched a sport event's automatic lifecycle back on (#2013): its Matches went on
+   * while it held its slots, so its slots and it may be behind them. Said by the event edit.
+   */
+  SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: 'SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -168,6 +173,11 @@ export interface SeasonSlotStatusChanged {
   to: SeasonSlotStatus;
 }
 
+export interface SportEventAutoLifecycleSwitchedOn {
+  type: typeof DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON;
+  sportEventId: string;
+}
+
 /** Every domain event: one member per entity change, discriminated by `type`. */
 /** Season slots moved to a later start (#2015), by the events playing them. */
 export interface SeasonSlotsRescheduled {
@@ -176,7 +186,7 @@ export interface SeasonSlotsRescheduled {
   sportEventIds: readonly string[];
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntryEventStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntryEventStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

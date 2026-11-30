@@ -25,7 +25,6 @@ import type {
 import {
   ContestStatus,
   PARTICIPANT_SCORING_DEFINITIONS,
-  ContestFormat,
   LeagueMembershipStatus,
   LeaguePlan,
   LeagueRole,
@@ -307,7 +306,6 @@ function buildReceiptPick(
     entryId: 'entry-1',
     sportEventId: 'event-1',
     sportEventParticipantId,
-    contestFormat: ContestFormat.ROSTER,
     isAutoPicked: false,
     pickedAt: new Date(pickedAt),
     createdAt: new Date(pickedAt),
@@ -341,7 +339,6 @@ function receiptConfiguration(configJson: NonNullable<ContestConfiguration['conf
   return {
     id: 'configuration-1',
     contestId: 'contest-1',
-    selectionType: configJson.selectionType,
     configJson,
   } as ContestConfiguration;
 }
@@ -607,7 +604,7 @@ describe('ContestService', () => {
       const contestRepo = createMockContestRepo({
         findCurrentByLeague: jest.fn().mockResolvedValue([
           buildContest({ id: 'draft', status: ContestStatus.DRAFT }),
-          buildContest({ id: 'open', status: ContestStatus.OPEN }),
+          buildContest({ id: 'open', selectionType: 'PICK_EM', status: ContestStatus.OPEN }),
         ]),
       });
       const service = buildService({
@@ -663,11 +660,11 @@ describe('ContestService', () => {
       const event = (id: string, status: string) => [id, { id, name: id, startDate: new Date(), status }] as const;
       const eventsById = new Map([event('week-12', 'IN_PROGRESS'), event('week-13', 'IN_PROGRESS'), event('w1', 'COMPLETED'), event('w2', 'IN_PROGRESS'), event('masters', 'IN_PROGRESS')]);
       const contests = [
-        buildContest({ id: 'one-week', contestFormat: 'PREDICTION', status: 'ACTIVE', sportEventIds: ['week-12'] }),
-        buildContest({ id: 'other-week', contestFormat: 'PREDICTION', status: 'ACTIVE', sportEventIds: ['week-13'] }),
-        buildContest({ id: 'season', contestFormat: 'PREDICTION', status: 'ACTIVE', sportEventIds: ['w1', 'w2'] }),
-        buildContest({ id: 'golf', contestFormat: 'ROSTER', status: 'ACTIVE', sportEventIds: ['masters'] }),
-        buildContest({ id: 'open', contestFormat: 'PREDICTION', status: 'OPEN', sportEventIds: ['week-12'] }),
+        buildContest({ id: 'one-week', selectionType: 'PICK_EM', status: 'ACTIVE', sportEventIds: ['week-12'] }),
+        buildContest({ id: 'other-week', selectionType: 'PICK_EM', status: 'ACTIVE', sportEventIds: ['week-13'] }),
+        buildContest({ id: 'season', selectionType: 'PICK_EM', status: 'ACTIVE', sportEventIds: ['w1', 'w2'] }),
+        buildContest({ id: 'golf', status: 'ACTIVE', sportEventIds: ['masters'] }),
+        buildContest({ id: 'open', status: 'OPEN', sportEventIds: ['week-12'] }),
       ];
 
       const progress = await service.findLiveProgress(contests, eventsById as never);
@@ -2270,9 +2267,9 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
   });
 
   it('refuses a squares contest\'s leaderboard with CONTEST_FORMAT_MISMATCH, since its grid is its board', async () => {
-    const service = buildService({ contests: contestRepoFor({ contestFormat: ContestFormat.SQUARES, selectionType: SelectionType.SQUARES }), memberships: member() });
+    const service = buildService({ contests: contestRepoFor({ selectionType: SelectionType.SQUARES }), memberships: member() });
 
-    await expect(service.leaderboardOf(buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], status: ContestStatus.ACTIVE, contestFormat: ContestFormat.SQUARES })))
+    await expect(service.leaderboardOf(buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], status: ContestStatus.ACTIVE, selectionType: SelectionType.SQUARES })))
       .rejects.toThrow('A squares contest\'s entries claim boxes, not a lineup: its grid is its leaderboard.');
   });
 
@@ -2561,7 +2558,7 @@ describe('ContestService list reads', () => {
   it('gives a live one-event prediction contest whose event has no games yet no progress', async () => {
     const matches = { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) };
     const service = buildService({ matches });
-    const contest = buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, contestFormat: ContestFormat.PREDICTION, sportEventIds: ['event-1'] });
+    const contest = buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, selectionType: SelectionType.PICK_EM, sportEventIds: ['event-1'] });
 
     const progress = await service.findLiveProgress([contest], new Map([['event-1', STARTED_EVENT]]));
 
@@ -2616,7 +2613,6 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     leagueId: 'league-1',
     sportEventIds: [STARTED_EVENT.id],
     status: ContestStatus.OPEN,
-    contestFormat: ContestFormat.SQUARES,
     selectionType: SelectionType.SQUARES,
     squaresGame: squaresGameOf('game-1'),
   });
@@ -2641,7 +2637,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
 
   it('gives a squares contest its game\'s kickoff as its start and a field contest its event\'s, computed rather than stored (#2015)', async () => {
     const { service } = squaresService(new Date(KICKOFF.getTime() - 60_000));
-    const field = buildContest({ ...squares, id: 'contest-field', contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED, squaresGame: undefined });
+    const field = buildContest({ ...squares, id: 'contest-field', selectionType: SelectionType.TIERED, squaresGame: undefined });
 
     const starts = await service.findContestStarts([squares, field], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
 

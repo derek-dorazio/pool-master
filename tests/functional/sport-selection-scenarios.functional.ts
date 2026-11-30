@@ -15,7 +15,6 @@ import {
   runContestDraw,
   submitContestEntry,
   selectContestPick,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestFormat,
@@ -40,7 +39,7 @@ import {
   type SportDataFile,
 } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { EVERY_GAME_PLAYED, inSeason, oneEventOf } from '../support/sport-test-seed';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, placeEventsForTemplate } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, placeEventsForTemplate, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -270,7 +269,7 @@ describe('SDK Functional: one journey per sport and selection type', () => {
       const contest = await createContest({
         client: commissioner.client,
         path: { id: league.id },
-        body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], contestFormat: ContestFormat.ROSTER, selectionType, templateId: preset.id },
+        body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], selectionType, templateId: preset.id },
       });
       expect([contest.response?.status, contest.error]).toEqual([201, undefined]);
       const contestId = expectDefined(contest.data).contest.id;
@@ -308,8 +307,8 @@ describe('SDK Functional: one journey per sport and selection type', () => {
       }
 
       // --- The event plays out and settles the contest ------------------------------------------
-      expect((await transitionEvent({ client: admin.client, path: { eventId: event.id }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
-      expect((await transitionEvent({ client: admin.client, path: { eventId: event.id }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+      expect((await setEventSlotsStatus(admin.client, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
+      expect((await setEventSlotsStatus(admin.client, event.id, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
       expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
 
       const board = expectMatchesSchema(ContestLeaderboardResponseSchema, (await getContestLeaderboard({ client: member.client, path: { contestId } })).data);

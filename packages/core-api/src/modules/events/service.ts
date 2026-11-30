@@ -58,6 +58,7 @@ import {
   type SportEventTierSlot,
   tierSetSlotOf,
   type SportLeagueSeasonSlot,
+  eventGroupOf,
   slotDatesChange,
   sportVocabulary,
   type SlotNamePattern,
@@ -390,9 +391,9 @@ export class SportEventService {
     for (const event of linkedEvents) {
       for (const externalId of externalIdsAt(event, input.providerId)) linkedIdsByExternalId.set(externalId, [...(linkedIdsByExternalId.get(externalId) ?? []), event.id]);
     }
-    const competitionsByEvent = new Map<string, Set<string>>();
+    const groupsByEvent = new Map<string, Set<string>>();
     for (const slot of slots) {
-      if (slot.sportEventId !== null) competitionsByEvent.set(slot.sportEventId, (competitionsByEvent.get(slot.sportEventId) ?? new Set()).add(slot.seasonCompetitionId));
+      if (slot.sportEventId !== null) groupsByEvent.set(slot.sportEventId, (groupsByEvent.get(slot.sportEventId) ?? new Set()).add(eventGroupOf(slot)));
     }
     // A window takes dates only from games between teams on its event's field (#2012): one read of
     // the linked events' fields, and none for a Season with no window.
@@ -424,14 +425,14 @@ export class SportEventService {
       const { externalId, name } = providerEvent;
       const linkedIds = linkedIdsByExternalId.get(externalId) ?? [];
       /**
-       * The linked event of a competition: its games' event there, and the field its window slots
-       * read. A linked event holding no slot yet is the first competition's to reach it (see
-       * `competitionsOf`), and no other's.
+       * The linked event of an event group (`eventGroupOf`): its games' event there, and the field its window slots
+       * read. A linked event holding no slot yet is the first group's to reach it (see
+       * `eventGroupsOf`), and no other's.
        */
-      const linkedIn = (seasonCompetitionId: string) => linkedIds.find((id) => competitionsByEvent.get(id)?.has(seasonCompetitionId) === true)
-        ?? linkedIds.find((id) => !competitionsByEvent.has(id));
+      const linkedIn = (groupId: string) => linkedIds.find((id) => groupsByEvent.get(id)?.has(groupId) === true)
+        ?? linkedIds.find((id) => !groupsByEvent.has(id));
       const fieldOf = (slot: SyncSeasonSlot) => {
-        const linkedId = linkedIn(slot.seasonCompetitionId);
+        const linkedId = linkedIn(eventGroupOf(slot));
         return (linkedId === undefined ? undefined : fields.get(linkedId)) ?? new Set<string>();
       };
       const { matched, unmatched: missed, unplaced: unplacedGames } = matchProviderSlots(providerEvent.providerSlots, slots, fieldOf);
@@ -455,22 +456,23 @@ export class SportEventService {
         if (slot.window?.status === SlotWindowStatus.TENTATIVE) confirmedWindows.add(slot.seasonSlotId);
       }
       const free = matched.filter(({ slot }) => !taken.has(slot.seasonSlotId));
-      // One event per competition its games reach (#2154): a season's slate of college football games
+      // One event per event group its games reach (#2154, #2182): a competition, or each slot of one
+      // whose slots are events of their own. A season's slate of college football games
       // reaches its bowls, its conference title games and its CFP, and no event crosses competitions.
-      // A competition with a linked event gives it its free slots; any other makes one when playable.
-      const judged = (matched.length === 0 ? [null] : competitionsOf(matched)).flatMap((competitionId) => {
-        const linkedId = competitionId === null ? undefined : linkedIn(competitionId);
-        const freeInCompetition = free.filter(({ slot }) => slot.seasonCompetitionId === competitionId);
-        if (linkedId !== undefined && competitionId !== null) {
-          competitionsByEvent.set(linkedId, (competitionsByEvent.get(linkedId) ?? new Set()).add(competitionId));
-          for (const { slot } of freeInCompetition) {
+      // A group with a linked event gives it its free slots; any other makes one when playable.
+      const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched)).flatMap((groupId) => {
+        const linkedId = groupId === null ? undefined : linkedIn(groupId);
+        const freeInGroup = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        if (linkedId !== undefined && groupId !== null) {
+          groupsByEvent.set(linkedId, (groupsByEvent.get(linkedId) ?? new Set()).add(groupId));
+          for (const { slot } of freeInGroup) {
             taken.add(slot.seasonSlotId);
             eventSlots.push({ sportEventId: linkedId, sportLeagueSeasonId: input.sportLeagueSeasonId, seasonSlotId: slot.seasonSlotId });
           }
           return [];
         }
-        const inCompetition = matched.filter(({ slot }) => slot.seasonCompetitionId === competitionId);
-        return [{ plays: freeInCompetition, reason: unplayableReason(providerEvent, inCompetition, freeInCompetition.map(({ slot }) => slot), now) }];
+        const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeInGroup.map(({ slot }) => slot), now) }];
       });
       // An event that lists sessions plays those of its league's types as Rounds: with none scheduled, it has nothing to play yet.
       const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessionTypes);
@@ -693,7 +695,7 @@ export class SportEventService {
     updates: SportEventUpdate,
     options: { tellMembers: boolean },
   ): Promise<SportEventAdminSummary> {
-    const { startDate: startedAt, status } = await this.requireEvent(sportEventId);
+    const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
     const movesStart = updates.startDate !== undefined && updates.startDate.getTime() !== startedAt.getTime();
     if (movesStart && !options.tellMembers && !isDateOnlyPlaceholder(startedAt)) {
       this.deps.logger?.warn(
@@ -714,7 +716,14 @@ export class SportEventService {
       ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, startedAt)
       : NO_JOBS_FOR_WRITE;
     // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
-    const written = combineJobsForWrite(told, await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }));
+    const written = combineJobsForWrite(
+      told,
+      await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }),
+      // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013).
+      updates.autoLifecycleEnabled === true && !autoLifecycleEnabled
+        ? await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON, sportEventId })
+        : NO_JOBS_FOR_WRITE,
+    );
     // The event and its jobs are one write; the rounds and reminders follow it, not in its
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
     // writes only reject a round the event lacks, and they read the event's rounds first, so in
@@ -1156,13 +1165,13 @@ function providerEdition(
 }
 
 /**
- * The Season competitions matched slots are in, each once: those with no rest-of-phase slot first,
- * then in the order first matched. A linked event holding no slot yet goes to the first (#2154), so
+ * The event groups matched slots are in (`eventGroupOf`, #2182), each once: those with no
+ * rest-of-phase slot first, then in the order first matched. A linked event holding no slot yet goes to the first (#2154), so
  * a playoff's own event is never taken for the rest of its phase.
  */
-function competitionsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>): string[] {
-  const rest = new Set(matched.flatMap(({ slot }) => (slot.restOfPhase ? [slot.seasonCompetitionId] : [])));
-  const all = [...new Set(matched.map(({ slot }) => slot.seasonCompetitionId))];
+function eventGroupsOf(matched: ReadonlyArray<{ slot: SyncSeasonSlot }>): string[] {
+  const rest = new Set(matched.flatMap(({ slot }) => (slot.restOfPhase ? [eventGroupOf(slot)] : [])));
+  const all = [...new Set(matched.map(({ slot }) => eventGroupOf(slot)))];
   return [...all.filter((id) => !rest.has(id)), ...all.filter((id) => rest.has(id))];
 }
 

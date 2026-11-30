@@ -29,6 +29,7 @@ export type SharedEnums = {
   LeaguePhase: Enums.LeaguePhase;
   SlotKind: Enums.SlotKind;
   SeriesFormat: Enums.SeriesFormat;
+  EventGrouping: Enums.EventGrouping;
   SlotPairing: Enums.SlotPairing;
   SeasonSlotStatus: Enums.SeasonSlotStatus;
   SeasonCompetitionStatus: Enums.SeasonCompetitionStatus;

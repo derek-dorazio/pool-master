@@ -101,7 +101,6 @@ function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?:
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Live Major ${seeded.suffix} ${String(index)}`,
         status: ContestStatus.ACTIVE,
-        contestFormat: 'ROSTER',
         selectionType,
       },
     });
@@ -109,7 +108,6 @@ function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?:
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        selectionType,
         configJson: ROSTER_RULES[selectionType],
         participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
@@ -162,11 +160,10 @@ function livePredictionContest(selectionType: typeof SelectionType.PICK_EM | typ
         ...(await contestOnEvents(prisma, [week.event.id])),
         name: `Live Week ${seeded.suffix} ${String(index)}`,
         status: ContestStatus.ACTIVE,
-        contestFormat: 'PREDICTION',
         selectionType,
       },
     });
-    await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), selectionType, configJson: PREDICTION_RULES[selectionType] } });
+    await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: PREDICTION_RULES[selectionType] } });
     const games = selectionType === SelectionType.SURVIVOR ? week.games.slice(0, 1) : week.games;
     for (const [team, squad] of seeded.squads.entries()) {
       const entry = await prisma.contestEntry.create({
@@ -204,7 +201,6 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Live Bracket ${seeded.suffix} ${String(index)}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.BRACKET,
     },
   });
@@ -212,7 +208,6 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: SelectionType.BRACKET,
       configJson: { selectionType: SelectionType.BRACKET },
       participantScoringRules: {
         create: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', sortOrder: 1, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' } } },

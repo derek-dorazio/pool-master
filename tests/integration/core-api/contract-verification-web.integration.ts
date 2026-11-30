@@ -45,7 +45,6 @@ import type {
   SendLeagueInvitationsResponse,
 } from '@poolmaster/shared/dto';
 import {
-  ContestFormat,
   PickEmMode,
   SelectionType,
   Sport,
@@ -634,7 +633,6 @@ describe('Contract verification (web)', () => {
       payload: {
         name: 'Contract Managed Contest',
         sportEventIds: [sportEvent.id],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: 'TIERED',
         templateId: defaultTemplate.id,
       },
@@ -830,7 +828,6 @@ describe('Contract verification (web)', () => {
         championshipYear: await seasonYearOf(getPrisma(), edition.sportLeagueSeasonId),
         name: 'Contract Draft Contest',
         status: 'DRAFT',
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
       },
     });
@@ -838,7 +835,6 @@ describe('Contract verification (web)', () => {
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        selectionType: SelectionType.TIERED,
         maxEntriesPerSquad: 1,
       },
     });
@@ -894,7 +890,6 @@ describe('Contract verification (web)', () => {
         championshipYear: await seasonYearOf(getPrisma(), edition.sportLeagueSeasonId),
         name: 'Contract Draw Contest',
         status: 'OPEN',
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.RANDOM_DRAW,
       },
     });
@@ -902,7 +897,6 @@ describe('Contract verification (web)', () => {
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        selectionType: SelectionType.RANDOM_DRAW,
         maxEntriesPerSquad: 1,
         configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
       },
@@ -970,7 +964,6 @@ describe('Contract verification (web)', () => {
         championshipYear: await seasonYearOf(getPrisma(), edition.sportLeagueSeasonId),
         name: 'Contract Pickem Contest',
         status: 'OPEN',
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.PICK_EM,
       },
     });
@@ -978,7 +971,6 @@ describe('Contract verification (web)', () => {
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        selectionType: SelectionType.PICK_EM,
         maxEntriesPerSquad: 1,
         configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
       },

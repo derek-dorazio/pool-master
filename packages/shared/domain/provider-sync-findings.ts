@@ -50,7 +50,7 @@ export interface ProviderSyncFinding {
   kind: ProviderSyncFindingKind;
   severity: ProviderSyncFindingSeverity;
   status: ProviderSyncFindingStatus;
-  sportLeague: { id: string; name: string; sport: Sport };
+  sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
   sportEvent: { id: string; name: string } | null;
   provider: { id: string; name: string } | null;
   providerValue: string | null;
@@ -106,7 +106,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],
   [ProviderSyncFindingKind.GAME_OVERDUE]: [],
   [ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN]: [],
-  [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [],
+  [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [ProviderSyncFindingAction.COMPLETE_SLOT],
   [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: [],
 };
 

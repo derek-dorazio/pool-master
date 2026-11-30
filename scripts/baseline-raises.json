@@ -981,6 +981,30 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "transitionEvent",
+      "now": 0,
+      "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TransitionSportEventRequest",
+      "now": 0,
+      "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "templateVersion",
+      "now": 0,
+      "reason": "retired by #2051"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PrismaContestFormat",
+      "now": 0,
+      "reason": "retired by #2051"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "PredictedResult",
       "now": 0,
       "reason": "retired by #2016"

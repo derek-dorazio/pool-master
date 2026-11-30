@@ -5,7 +5,7 @@
  * with its four rounds, their windows and window statuses kept. No mocks.
  */
 import { expect } from '@jest/globals';
-import { LeaguePhase, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, LeaguePhase, SeasonCompetitionStatus } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(async () => {
@@ -17,6 +17,7 @@ afterAll(() => teardownIntegrationTests());
 /** NCAA Men's Football's and the NFL's reference rows, seeded by migration. */
 const NCAA_FOOTBALL_ID = '37b259d2-b681-4ca5-94d4-894d5e9bcc10';
 const NFL_ID = 'f91f2566-1978-4171-a706-ae417c4d601a';
+const PGA_TOUR_ID = '2d39e488-42b8-4354-b8ca-47852b8a60b5';
 
 describe('the league competitions migration', () => {
   it('gives every other league\'s seeded phase one competition at order 1, coded as the phase', async () => {
@@ -42,6 +43,17 @@ describe('the league competitions migration', () => {
       { phase: LeaguePhase.POSTSEASON_CONFERENCE, isSynced: true, competitions: [{ code: 'CONFERENCE_CHAMPIONSHIPS', orderIndex: 1 }] },
       { phase: LeaguePhase.POSTSEASON, isSynced: true, competitions: [{ code: 'BOWLS', orderIndex: 1 }, { code: 'CFP', orderIndex: 2 }] },
     ]);
+  });
+
+  it('seeds each competition\'s event grouping (#2182): the NFL regular season an event per week, the CFP one event over its rounds, and the PGA TOUR postseason of tournaments an event per tournament', async () => {
+    const groupingOf = async (sportLeagueId: string, code: string) => (await getPrisma().sportLeagueCompetition.findFirstOrThrow({
+      where: { code, phase: { sportLeagueId } }, select: { eventGrouping: true },
+    })).eventGrouping;
+
+    expect(await groupingOf(NFL_ID, 'REGULAR')).toBe(EventGrouping.EVENT_PER_SLOT);
+    expect(await groupingOf(NFL_ID, 'POSTSEASON')).toBe(EventGrouping.ONE_EVENT);
+    expect(await groupingOf(NCAA_FOOTBALL_ID, 'CFP')).toBe(EventGrouping.ONE_EVENT);
+    expect(await groupingOf(PGA_TOUR_ID, 'POSTSEASON')).toBe(EventGrouping.EVENT_PER_SLOT);
   });
 
   it('gives every Season phase a scheduled Season competition for each competition of its phase, with no champion', async () => {

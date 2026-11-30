@@ -116,7 +116,7 @@ async function seedOwnerInvitations(invitations: number) {
 async function seedExpansionPayment(leagueId: string, payerId: string, name: string) {
   const prisma = getPrisma();
   const contest = await prisma.contest.create({
-    data: { leagueId, ...await anySeason(prisma, new Date().getUTCFullYear()), name, status: ContestStatus.OPEN, contestFormat: 'ROSTER', selectionType: SelectionType.TIERED },
+    data: { leagueId, ...await anySeason(prisma, new Date().getUTCFullYear()), name, status: ContestStatus.OPEN, selectionType: SelectionType.TIERED },
   });
   const payment = await prisma.leaguePayment.create({
     data: { leagueId, contestId: contest.id, payerId, kind: 'CONTEST_EXPANSION_PAYMENTS_OFF', amountCents: 0, description: `Expanded ${name}` },

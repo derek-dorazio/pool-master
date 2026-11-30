@@ -2,7 +2,7 @@
  * The contest started and final results email jobs (#1387): each reads again what the request
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
-import { BackgroundJobType, ContestFormat, ContestStatus, SelectionType, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SelectionType, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -22,7 +22,7 @@ const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate
 const TIERED_RULES = { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 };
 
 function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null } = {}) {
-  const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, contestFormat: ContestFormat.SQUARES }) : options.contest;
+  const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, selectionType: SelectionType.SQUARES }) : options.contest;
   const sportEvent = options.sportEvent === undefined ? SPORT_EVENT : options.sportEvent;
   const logger = fakeLogger();
   const notices = {

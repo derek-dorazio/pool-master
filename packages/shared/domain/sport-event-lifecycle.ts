@@ -1,20 +1,19 @@
 import { SportEventStatus } from './enums';
 
 /**
- * Declared SportEvent lifecycle transitions, keyed by current status. Every transition is
- * admin- or scheduler-driven and enforced strictly (`422 SPORT_EVENT_INVALID_TRANSITION` on an
- * undeclared jump). A provider never sets a status directly: a synced event's provider moves its
- * dates, and the lifecycle scheduler moves the status on them (ADR 0011).
+ * Declared SportEvent lifecycle transitions, keyed by current status, enforced strictly by the
+ * event lifecycle (`422 SPORT_EVENT_INVALID_TRANSITION` on an undeclared jump). Nothing sets an
+ * event's status directly: a released event follows its Season slots (#2013), whichever of the
+ * feed or a root admin's slot action moved them.
  *
  * `DRAFT` → `SCHEDULED` is the release (#431). It is declared here so it reads as a real step,
- * but only the release action may take it, after its readiness checks; the generic transition
- * refuses it.
+ * but only the release action may take it, after its readiness checks.
  *
  * `as const satisfies Record<SportEventStatus, ...>` gives compile-time
  * exhaustiveness: adding a new SportEventStatus value without adding its row
  * here is a type error, not a silent gap.
  */
-export const SPORT_EVENT_STATUS_TRANSITIONS = {
+const SPORT_EVENT_STATUS_TRANSITIONS = {
   [SportEventStatus.DRAFT]: [
     SportEventStatus.SCHEDULED,
     SportEventStatus.CANCELLED,

@@ -38,7 +38,7 @@ import { fakeLogger } from '../../support/fake-logger';
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
 const PROVIDER = balldontlieTestProvider();
-const LEAGUE = { id: 'league-1', name: 'PGA TOUR', sport: Sport.GOLF };
+const LEAGUE = { id: 'league-1', name: 'PGA TOUR', sport: Sport.GOLF, sportUrlSegment: 'golf' };
 
 function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFinding {
   return {
@@ -143,6 +143,11 @@ describe('providerSyncFindingActions', () => {
   it('offers an OPEN missing webhook secret only resolve and waive, since its fix is outside the app', () => {
     expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, status: ProviderSyncFindingStatus.OPEN }))
       .toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
+  });
+
+  it('offers an OPEN postponed game with no new date its complete-slot action first, then resolve and waive', () => {
+    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN }))
+      .toEqual([ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers a resolved or waived finding only reopen', () => {

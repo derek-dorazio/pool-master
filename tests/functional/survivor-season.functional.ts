@@ -21,11 +21,10 @@ import {
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
-  ContestFormat,
+
   ContestStatus,
   MatchSide,
   SelectionType,
@@ -38,7 +37,7 @@ import {
   SurvivorLeaderboardResponseSchema,
   type SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -217,7 +216,6 @@ describe('SDK Functional: a survivor season (#719)', () => {
         name: `Survivor ${RUN}`,
         sportEventIds: [week1.eventId, week2.eventId],
         templateId: await contestTemplateFor([week1.eventId, week2.eventId], SelectionType.SURVIVOR),
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.SURVIVOR,
         configuration: { selectionType: SelectionType.SURVIVOR, maxEntriesPerSquad: 1 },
       },
@@ -267,7 +265,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     expectFunctionalError(await getPickEmLeaderboard({ client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
 
     // --- Week 1 plays: Duke and Houston win, so Bob's Vermont is out ------------------------------
-    expect((await transitionEvent({ client: a, path: { eventId: week1.eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     await week1.result(1, 'home');
     await week1.result(2, 'home');
@@ -278,7 +276,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
       [entries.cara]: ['T1', true, null, 1, [SurvivorWeekOutcome.SURVIVED, null]],
       [entries.bob]: ['3', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null]],
     });
-    expect((await transitionEvent({ client: a, path: { eventId: week1.eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     const frozenWeek1 = await db.contestEntryEventStanding.findMany({ where: { contestId, sportEventId: week1.eventId } });
     expect(Object.fromEntries(frozenWeek1.map((standing) => [standing.contestEntryId, [standing.totalScore, standing.displayPosition]]))).toEqual({
@@ -311,12 +309,12 @@ describe('SDK Functional: a survivor season (#719)', () => {
       .toBe(ContestEntryStatus.DRAFT);
 
     // --- Week 2 plays: Purdue wins; Cara's week left in draft at kickoff puts her out ----------------
-    expect((await transitionEvent({ client: a, path: { eventId: week2.eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     await week2.result(1, 'home');
     await week2.result(2, 'home');
     await week2.result(3, 'home');
     await week2.result(4, 'home');
-    expect((await transitionEvent({ client: a, path: { eventId: week2.eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(await board()).toEqual({
       [entries.alice]: ['1', true, null, 2, [SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.SURVIVED]],
@@ -362,7 +360,6 @@ describe('SDK Functional: a survivor season (#719)', () => {
         name: `Survivor Cancel ${run}`,
         sportEventIds: [week.eventId],
         templateId: await contestTemplateFor([week.eventId], SelectionType.SURVIVOR),
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.SURVIVOR,
         configuration: { selectionType: SelectionType.SURVIVOR, maxEntriesPerSquad: 1 },
       },
@@ -375,7 +372,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     // The entry picks Purdue (game 3) and submits; the week kicks off with game 1.
     await saveGamePicks({ client: commissioner.client, path, body: { picks: [week.pick(3, 'home')] } });
     expect((await submitGamePicks({ client: commissioner.client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
-    expect((await transitionEvent({ client: a, path: { eventId: week.eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     await week.result(1, 'home');
 
     // Purdue's game is called off mid-week; the entry moves its pick to Baylor (game 4), still to play.

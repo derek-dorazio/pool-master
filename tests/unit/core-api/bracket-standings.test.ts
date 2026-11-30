@@ -11,7 +11,6 @@
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   MatchSide,
   PickOutcome,
@@ -75,12 +74,10 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
   const contest = world.addContest(league.id, {
     name: 'Bracket pool',
     status: options.contestStatus ?? ContestStatus.ACTIVE,
-    contestFormat: ContestFormat.PREDICTION,
     selectionType: SelectionType.BRACKET,
     sportEventIds: [sportEvent.id],
   });
   const configuration = world.addConfiguration(contest.id, {
-    selectionType: SelectionType.BRACKET,
     configJson: { selectionType: SelectionType.BRACKET },
   });
   const rules = options.rules?.(configuration.id)
@@ -284,12 +281,10 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second bracket pool',
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.BRACKET,
       sportEventIds: [context.sportEvent.id],
     });
     context.world.addConfiguration(second.id, {
-      selectionType: SelectionType.BRACKET,
       configJson: { selectionType: SelectionType.BRACKET },
     });
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
@@ -716,7 +711,7 @@ describe('ContestService.livePositionsOf', () => {
 
   it('ranks nobody in a squares contest, whose grid has no places until it settles', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, contestFormat: ContestFormat.SQUARES, selectionType: SelectionType.SQUARES });
+    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.SQUARES });
 
     expect(await context.contestService.livePositionsOf(context.contest.id)).toEqual([]);
   });
