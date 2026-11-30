@@ -203,6 +203,7 @@ describe('contest-management dto schemas', () => {
         name: 'Masters Pick 6',
         status: 'OPEN',
         salaryCap: null,
+        openBlockedBy: null,
         cupWeight: 'NORMAL',
         configuration: {
           id: 'config-1',
