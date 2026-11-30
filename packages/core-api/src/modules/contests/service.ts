@@ -1312,8 +1312,7 @@ export class ContestService {
         return [key, scoreGamePicks(games.games, picksOf.get(key) ?? [], scoring)] as const;
       }))));
     const missedParticipantIds = new Set(seasonPicks.flatMap((pick) => (
-      pick.participantId !== null
-        && scoresOf.get(entryWeekKey(pick.contestEntryId, pick.sportEventId))?.picks.get(pick.sportEventRoundMatchId)?.outcome === PickOutcome.BUSTED
+      scoresOf.get(entryWeekKey(pick.contestEntryId, pick.sportEventId))?.picks.get(pick.sportEventRoundMatchId)?.outcome === PickOutcome.BUSTED
         ? [pick.participantId]
         : []
     )));
@@ -2313,9 +2312,6 @@ function revealedWeekPicks(
 
 /** A pick that did not come true, named by its team (#1751); null names a tie pick. */
 function missedPickOf(pick: ContestEntrySeasonPrediction, teamLabelOf: ReadonlyMap<string, string>): PickEmLeaderboardMissedPickRow[] {
-  if (pick.participantId === null) {
-    return [{ teamName: null }];
-  }
   const teamName = teamLabelOf.get(pick.participantId);
   // Every picked team was read above; a participant row that has since gone names nothing.
   return teamName === undefined ? [] : [{ teamName }];

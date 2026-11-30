@@ -7,7 +7,6 @@ import {
   previewConfidence,
   previewRulesFor,
   previewTeamPick,
-  previewTiePick,
   toPreviewWeek,
 } from './pick-preview';
 import { awayAtHomeSides } from './test/game-pick-sides';
@@ -60,7 +59,6 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
     selectionType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
-    tiePicksOffered: false,
     pickedCount: 0,
     gameCount: 2,
     tiebreakerMatchId: 'match-2',
@@ -71,7 +69,6 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
 }
 
 const teamPickOf = (team: typeof bills, confidence?: number | null) => ({
-  predictedResult: 'TEAM' as const,
   sportEventParticipantId: team.sportEventParticipantId,
   confidence: confidence ?? null,
 });
@@ -162,8 +159,8 @@ describe('trial game picks', () => {
     const week = toPreviewWeek(preview({ games: [previewGame(1, previewPickOf(bills)), previewGame(2, previewPickOf(chiefs))] }), null);
 
     expect(previewTeamPick(week, week.games[0], chiefs)).toEqual([
-      { sportEventRoundMatchId: 'match-2', predictedResult: 'TEAM', sportEventParticipantId: 'sep-chiefs' },
-      { sportEventRoundMatchId: 'match-1', predictedResult: 'TEAM', sportEventParticipantId: 'sep-chiefs' },
+      { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' },
+      { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-chiefs' },
     ]);
   });
 
@@ -172,7 +169,7 @@ describe('trial game picks', () => {
     const week = toPreviewWeek(preview({ selectionType: 'BRACKET', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
 
     expect(previewTeamPick(week, week.games[0], chiefs)).toEqual([
-      { sportEventRoundMatchId: 'match-1', predictedResult: 'TEAM', sportEventParticipantId: 'sep-chiefs' },
+      { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-chiefs' },
     ]);
   });
 
@@ -180,20 +177,16 @@ describe('trial game picks', () => {
     const week = toPreviewWeek(preview({ selectionType: 'SURVIVOR', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
 
     expect(previewTeamPick(week, week.games[1], chiefs)).toEqual([
-      { sportEventRoundMatchId: 'match-2', predictedResult: 'TEAM', sportEventParticipantId: 'sep-chiefs' },
+      { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' },
     ]);
   });
 
-  it('picks a tie, and swaps a confidence value with the game that held it', () => {
+  it('swaps a confidence value with the game that held it', () => {
     const week = toPreviewWeek(preview({
       mode: 'CONFIDENCE',
-      tiePicksOffered: true,
       games: [previewGame(1, previewPickOf(bills, 2)), previewGame(2, previewPickOf(chiefs, 1))],
     }), null);
 
-    expect(previewTiePick(week, week.games[0])).toContainEqual(
-      { sportEventRoundMatchId: 'match-1', predictedResult: 'TIE', sportEventParticipantId: null, confidence: 2 },
-    );
     expect(previewConfidence(week, week.games[0], 1)).toEqual([
       { sportEventRoundMatchId: 'match-1', ...teamPickOf(bills, 1) },
       { sportEventRoundMatchId: 'match-2', ...teamPickOf(chiefs, 2) },

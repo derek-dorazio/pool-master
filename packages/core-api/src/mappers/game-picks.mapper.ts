@@ -4,24 +4,21 @@
  */
 
 import type { ContestEntryMatchPredictionWrite } from '@poolmaster/shared/db';
-import { finalRoundsOfMatches, matchIsNeutralSite, PredictedResult, type PredictedChoice } from '@poolmaster/shared/domain';
+import { finalRoundsOfMatches, matchIsNeutralSite } from '@poolmaster/shared/domain';
 import {
   GAME_PICKS_TIEBREAKER_MAX,
   type GamePickGameDto,
   type GamePickPreviewGameDto,
   type GamePickPreviewRequest,
   type GamePickPreviewResponse,
-  type GamePickWrite,
   type GamePicksResponse,
   type SaveGamePicksRequest,
 } from '@poolmaster/shared/dto';
 import type { GamePickGame, GamePickSide, GamePicksView, GamePreview, GamesPreview } from '../modules/selections/prediction-service';
-import { selectionErrors } from '../modules/selections/selection-errors';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 
-/** The side a pick's team is on among a game's predicted teams; null for a tie pick. */
-function pickedSideNumber(sides: readonly GamePickSide[], sportEventParticipantId: string | null): number | null {
-  if (sportEventParticipantId === null) return null;
+/** The side a pick's team is on among a game's predicted teams; null while it is on neither. */
+function pickedSideNumber(sides: readonly GamePickSide[], sportEventParticipantId: string): number | null {
   return sides.find((side) => side.predictedTeam?.sportEventParticipantId === sportEventParticipantId)?.sideNumber ?? null;
 }
 
@@ -43,7 +40,6 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
     pick: pick === null
       ? null
       : {
-        predictedResult: pick.predictedResult,
         sportEventParticipantId: pick.sportEventParticipantId,
         sideNumber: pickedSideNumber(game.sides, pick.sportEventParticipantId),
         confidence: pick.confidence,
@@ -65,7 +61,6 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     selectionType: view.selectionType,
     mode: view.mode,
     againstTheSpread: view.againstTheSpread,
-    tiePicksOffered: view.tiePicksOffered,
     survivor: view.survivor,
     status: view.status,
     submittedAt: view.submittedAt?.toISOString() ?? null,
@@ -82,26 +77,11 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
   };
 }
 
-/**
- * What one requested pick says: its team, or a tie (#792). The request schema's refinement is not
- * part of its published JSON schema, so the pairing is checked here: 400 PREDICTION_PICK_INVALID for
- * a TEAM pick without its team or a TIE pick with one.
- */
-function toChoice(pick: GamePickWrite): PredictedChoice {
-  if (pick.predictedResult === PredictedResult.TIE && pick.sportEventParticipantId === null) {
-    return { predictedResult: PredictedResult.TIE, sportEventParticipantId: null };
-  }
-  if (pick.predictedResult === PredictedResult.TEAM && pick.sportEventParticipantId !== null) {
-    return { predictedResult: PredictedResult.TEAM, sportEventParticipantId: pick.sportEventParticipantId };
-  }
-  throw selectionErrors.pickInvalid(pick.sportEventRoundMatchId);
-}
-
 /** The picks a save request, or a preview's trial picks (#1612), name, with an omitted confidence as none. */
 export function toGamePickWrites(request: SaveGamePicksRequest | GamePickPreviewRequest): ContestEntryMatchPredictionWrite[] {
   return request.picks.map((pick) => ({
     sportEventRoundMatchId: pick.sportEventRoundMatchId,
-    ...toChoice(pick),
+    sportEventParticipantId: pick.sportEventParticipantId,
     confidence: pick.confidence ?? null,
   }));
 }
@@ -123,7 +103,6 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
     pick: pick === null
       ? null
       : {
-        predictedResult: pick.predictedResult,
         sportEventParticipantId: pick.sportEventParticipantId,
         sideNumber: pickedSideNumber(game.sides, pick.sportEventParticipantId),
         confidence: pick.confidence,
@@ -139,7 +118,6 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     selectionType: preview.selectionType,
     mode: preview.mode,
     againstTheSpread: preview.againstTheSpread,
-    tiePicksOffered: preview.tiePicksOffered,
     pickedCount: preview.pickedCount,
     gameCount: preview.gameCount,
     tiebreakerMatchId: preview.tiebreakerMatchId,

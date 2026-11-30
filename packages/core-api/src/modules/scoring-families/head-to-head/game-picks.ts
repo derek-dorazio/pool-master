@@ -25,34 +25,31 @@
 import {
   MatchEnding,
   MatchStatus,
-  endedTied,
   matchScoreOf,
   matchSpread,
   opposingSideOf,
   winnerParticipantId,
   PickEmMode,
   PickOutcome,
-  PredictedResult,
-  type PredictedChoice,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import type { BracketScore, ScoredBracketPick } from './bracket-picks';
 
 /**
- * One pick'em pick: the team an entry says wins one game, or a tie (#792), with its confidence
- * value in a confidence pool.
+ * One pick'em pick: the team an entry says wins one game, with its confidence value in a
+ * confidence pool. There are no tie picks (#2016): a pick on a game that ends level earns nothing.
  */
-export type GamePick = PredictedChoice & {
+export interface GamePick {
   sportEventRoundMatchId: string;
+  sportEventParticipantId: string;
   confidence: number | null;
-};
+}
 
 /**
- * Whether a completed game's result is what the pick says: its team won, or for a tie pick, the
- * game ended level. Its one caller asks only of a completed game.
+ * Whether a completed game's result is what the pick says: its team won. A tied game has no
+ * winner, so no pick on it comes true. Its one caller asks only of a completed game.
  */
 function pickCameTrue(game: SportEventRoundMatch, pick: GamePick): boolean {
-  if (pick.predictedResult === PredictedResult.TIE) return endedTied(game);
   const winner = winnerParticipantId(game);
   return winner !== null && winner === pick.sportEventParticipantId;
 }
@@ -147,5 +144,6 @@ export function slotTiebreakerGame<Match extends Pick<SportEventRoundMatch, 'id'
 export function gameTotalPoints(game: SportEventRoundMatch | null): number | null {
   if (game?.status !== MatchStatus.COMPLETED) return null;
   const scores = game.sides.map((side) => matchScoreOf(game, side.sideNumber));
-  return scores.length === 0 || scores.some((score) => score === null) ? null : scores.reduce<number>((total, score) => total + (score ?? 0), 0);
+  const known = scores.filter((score): score is number => score !== null);
+  return scores.length === 0 || known.length < scores.length ? null : known.reduce((total, score) => total + score, 0);
 }

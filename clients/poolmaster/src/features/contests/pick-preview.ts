@@ -9,7 +9,7 @@ import type {
 } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds } from './contest-entry-lineup';
-import { confidencePicks, teamPick, tiePick, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { confidencePicks, teamPick, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
 /**
  * "Preview picks page" (#1612): the member pick screen for a setup that is not saved yet, from the
@@ -120,7 +120,6 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
     ownEntry: true,
     selectionType: preview.selectionType,
     survivor: null,
-    tiePicksOffered: preview.tiePicksOffered,
     tiebreakerMatchId: preview.tiebreakerMatchId,
     tiebreakerMax: preview.tiebreakerMax,
     tiebreakerValue,
@@ -136,7 +135,6 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
 function standingPicks(week: PickEmWeek): GamePickWrite[] {
   return week.games.flatMap((game) => (game.pick ? [{
     sportEventRoundMatchId: game.sportEventRoundMatchId,
-    predictedResult: game.pick.predictedResult,
     sportEventParticipantId: game.pick.sportEventParticipantId,
     ...(week.mode === PickEmMode.CONFIDENCE ? { confidence: game.pick.confidence } : {}),
   }] : []));
@@ -157,11 +155,6 @@ function withWrites(week: PickEmWeek, writes: GamePickWrite[]): GamePickWrite[] 
 /** The trial picks after a tap on a team. */
 export function previewTeamPick(week: PickEmWeek, game: PickEmGame, team: PickEmTeam): GamePickWrite[] {
   return withWrites(week, [teamPick(game, team, week.mode)]);
-}
-
-/** The trial picks after a tap on the tie. */
-export function previewTiePick(week: PickEmWeek, game: PickEmGame): GamePickWrite[] {
-  return withWrites(week, [tiePick(game, week.mode)]);
 }
 
 /** The trial picks after a confidence value is given, swapped with the game holding it. */

@@ -17,7 +17,7 @@ import { parseBracketTiebreaker } from './bracket-layout';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
-import { contestScoreUnit, contestTieLabel } from './contest-sport';
+import { contestScoreUnit } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
   nextTrialIds,
@@ -25,7 +25,6 @@ import {
   previewConfidence,
   previewRulesFor,
   previewTeamPick,
-  previewTiePick,
   toPreviewWeek,
   trialPickedAtById,
 } from './pick-preview';
@@ -179,7 +178,6 @@ function GamePickPreview({
         isBusy={isBusy}
         onConfidence={(game, value) => setPicks(previewConfidence(week, game, value))}
         onPick={(game, team) => setPicks(previewTeamPick(week, game, team))}
-        tie={{ label: contestTieLabel(event.sport), onPick: (game) => setPicks(previewTiePick(week, game)) }}
       />
       {tiebreaker ? (
         <TiebreakerNumberField

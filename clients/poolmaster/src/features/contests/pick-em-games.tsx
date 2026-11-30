@@ -3,7 +3,6 @@ import { Lock } from 'lucide-react';
 import { PickEmMode } from '@poolmaster/shared/domain';
 import {
   Chip,
-  cn,
   formatDateTimeDisplay,
   FormField,
   Select,
@@ -15,7 +14,7 @@ import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
 import { PickedLine, PickOption } from './pick-option';
-import { confidenceOptions, gameTeams, isSurvivorWeek, isTiePicked, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { confidenceOptions, gameTeams, isSurvivorWeek, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
 /**
  * How a pick stands against its game. A survivor pick reads its week as the API decides it
@@ -26,13 +25,6 @@ function pickOutcome(gamePicks: PickEmWeek, pick: NonNullable<PickEmGame['pick']
   return outcome && isSurvivorWeek(gamePicks) && pick.survivorOutcome !== null
     ? { ...outcome, label: enumLabel('SurvivorWeekOutcome', pick.survivorOutcome, { form: 'short' }) }
     : outcome;
-}
-
-/** A pool's tie pick (#792): what the sport calls a game that ends level, and its save. */
-export interface PickEmTie {
-  /** "Draw" in soccer, "Tie" elsewhere. */
-  label: string;
-  onPick: (game: PickEmGame) => void;
 }
 
 /** The team's name, with its spread beside it when the pool is scored against the spread (#720). */
@@ -46,37 +38,6 @@ function TeamName({ game, spread, team }: { game: PickEmGame; spread: string | n
         </Text>
       )}
     </span>
-  );
-}
-
-/**
- * The middle choice of a game in a pool that takes tie picks (#792): the game ends level, called
- * by the sport's word ("Draw" in soccer). A button while the game can change, a line after.
- */
-function TieChoice({
-  choosable,
-  game,
-  isBusy,
-  isPicked,
-  label,
-  onPick,
-}: {
-  choosable: boolean;
-  game: PickEmGame;
-  isBusy: boolean;
-  isPicked: boolean;
-  label: string;
-  onPick: (game: PickEmGame) => void;
-}) {
-  const testId = `pick-em-game-${game.roundNumber}-${game.matchNumber}-tie`;
-  return choosable ? (
-    <PickOption isBusy={isBusy} isPicked={isPicked} onPick={() => onPick(game)} testId={testId}>
-      <span>{label}</span>
-    </PickOption>
-  ) : (
-    <PickedLine isPicked={isPicked} testId={testId}>
-      <span>{label}</span>
-    </PickedLine>
   );
 }
 
@@ -138,7 +99,6 @@ function PickEmGameCard({
   isBusy,
   onConfidence,
   onPick,
-  tie,
   weekName,
 }: {
   canChange: boolean;
@@ -147,7 +107,6 @@ function PickEmGameCard({
   isBusy: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
   onPick: (game: PickEmGame, team: PickEmTeam) => void;
-  tie: PickEmTie;
   weekName: (weekNumber: number) => string;
 }) {
   const displayPreferences = useDisplayPreferences();
@@ -177,29 +136,15 @@ function PickEmGameCard({
       label={<span data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-kickoff`}>{formatDateTimeDisplay(game.kickoff, displayPreferences)}</span>}
       testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}`}
     >
-      <div className={cn('grid gap-2', gamePicks.tiePicksOffered ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
-        {gameTeams(game).flatMap((team, index) => {
-          // A pool that takes tie picks offers the tie between the two teams (#792).
-          const tieChoice = index === 1 && gamePicks.tiePicksOffered ? [(
-            <TieChoice
-              choosable={choosable}
-              game={game}
-              isBusy={isBusy}
-              isPicked={!isHidden && isTiePicked(game)}
-              key="tie"
-              label={tie.label}
-              onPick={tie.onPick}
-            />
-          )] : [];
+      <div className="grid gap-2 sm:grid-cols-2">
+        {gameTeams(game).map((team, index) => {
           if (!team) {
-            return [...tieChoice, (
-              <EmptyPickSlot key={index}>To be decided</EmptyPickSlot>
-            )];
+            return <EmptyPickSlot key={index}>To be decided</EmptyPickSlot>;
           }
           const isPicked = !isHidden && team.sportEventParticipantId === pickedId;
           const spread = teamSpread(gamePicks, game, team);
           const testId = `pick-em-game-${game.roundNumber}-${game.matchNumber}-team-${team.sportEventParticipantId}`;
-          return [...tieChoice, choosable ? (
+          return choosable ? (
             <PickOption
               isBusy={isBusy}
               isPicked={isPicked}
@@ -214,7 +159,7 @@ function PickEmGameCard({
             <PickedLine isPicked={isPicked} key={team.sportEventParticipantId} testId={testId}>
               <TeamName game={game} spread={spread} team={team} />
             </PickedLine>
-          )];
+          );
         })}
       </div>
       {isHidden ? (
@@ -248,7 +193,6 @@ export function PickEmGames({
   isBusy,
   onConfidence,
   onPick,
-  tie,
   weekName = defaultWeekName,
 }: {
   /** Whether the viewer may change this week now: their own entry, before its games lock. */
@@ -258,8 +202,6 @@ export function PickEmGames({
   isBusy: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
   onPick: (game: PickEmGame, team: PickEmTeam) => void;
-  /** The tie choice, shown on each game when the pool takes tie picks (`tiePicksOffered`). */
-  tie: PickEmTie;
   /** What a survivor week is called where a used team says when it was used: "Week 11", or a playoff's round. */
   weekName?: (weekNumber: number) => string;
 }) {
@@ -281,7 +223,6 @@ export function PickEmGames({
           weekName={weekName}
           onConfidence={onConfidence}
           onPick={onPick}
-          tie={tie}
         />
       ))}
     </ul>

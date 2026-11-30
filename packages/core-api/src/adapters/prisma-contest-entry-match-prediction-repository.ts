@@ -10,28 +10,12 @@ import type {
 import {
   ContestEntryStatus,
   compareMatchPlaces,
-  PredictedResult,
   type ContestEntryMatchPrediction,
-  type PredictedChoice,
   type MatchPlace,
 } from '@poolmaster/shared/domain';
 import { toEntryEventStatus } from './prisma-contest-entry-repository';
 
 type PredictionRow = Awaited<ReturnType<PrismaClient['contestEntryMatchPrediction']['findMany']>>[number];
-
-/**
- * What the row predicts: its team, or a tie. The database's check keeps the team named exactly
- * when the result is TEAM, so a team row without one is a broken row.
- */
-function toChoice(row: PredictionRow): PredictedChoice {
-  if (row.predictedResult === PredictedResult.TIE) {
-    return { predictedResult: PredictedResult.TIE, sportEventParticipantId: null };
-  }
-  if (row.sportEventParticipantId === null) {
-    throw new Error(`Match prediction ${row.id} is a team pick with no team.`);
-  }
-  return { predictedResult: PredictedResult.TEAM, sportEventParticipantId: row.sportEventParticipantId };
-}
 
 /** The entry's row for one event, as a change reads and writes it. */
 const WEEK_EVENT = { sportEventId: true, status: true, submittedAt: true, tiebreakerValue: true } as const;
@@ -60,7 +44,7 @@ function toPrediction(row: PredictionRow): ContestEntryMatchPrediction {
     id: row.id,
     contestEntryId: row.contestEntryId,
     sportEventRoundMatchId: row.sportEventRoundMatchId,
-    ...toChoice(row),
+    sportEventParticipantId: row.sportEventParticipantId,
     confidence: row.confidence,
     pickedAt: row.pickedAt,
     createdAt: row.createdAt,
@@ -103,12 +87,6 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
     return rows.map((row): ContestEntrySeasonPrediction => {
       const prediction = toPrediction(row);
       const sportEventId = row.sportEventRoundMatch.sportEventId;
-      if (prediction.predictedResult === PredictedResult.TIE) {
-        return { ...prediction, sportEventId, participantId: null };
-      }
-      if (row.sportEventParticipant === null) {
-        throw new Error(`Match prediction ${row.id} is a team pick with no team.`);
-      }
       return { ...prediction, sportEventId, participantId: row.sportEventParticipant.participantId };
     });
   }
@@ -150,22 +128,21 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
         });
       }
       // A pick names its match side by number (#2046): one read of the picked games' sides.
-      const pickedSides = saves.some((save) => save.sideNumber !== null)
+      const pickedSides = saves.length > 0
         ? await tx.sportEventRoundMatchSide.findMany({
-          where: { sportEventRoundMatchId: { in: saves.filter((save) => save.sideNumber !== null).map((save) => save.sportEventRoundMatchId) } },
+          where: { sportEventRoundMatchId: { in: saves.map((save) => save.sportEventRoundMatchId) } },
           select: { id: true, sportEventRoundMatchId: true, sideNumber: true },
         })
         : [];
-      const sideIdOf = (sportEventRoundMatchId: string, sideNumber: number | null): string | null => {
-        if (sideNumber === null) return null;
+      const sideIdOf = (sportEventRoundMatchId: string, sideNumber: number): string => {
         const side = pickedSides.find((each) => each.sportEventRoundMatchId === sportEventRoundMatchId && each.sideNumber === sideNumber);
         if (side === undefined) throw new Error(`Match ${sportEventRoundMatchId} has no side ${String(sideNumber)}.`);
         return side.id;
       };
       const created = saves.length > 0
         ? await tx.contestEntryMatchPrediction.createManyAndReturn({
-          data: saves.map(({ sportEventRoundMatchId, predictedResult, sportEventParticipantId, sideNumber, confidence }) => ({
-            contestEntryId, sportEventRoundMatchId, predictedResult, sportEventParticipantId, sportEventRoundMatchSideId: sideIdOf(sportEventRoundMatchId, sideNumber), confidence, pickedAt: at,
+          data: saves.map(({ sportEventRoundMatchId, sportEventParticipantId, sideNumber, confidence }) => ({
+            contestEntryId, sportEventRoundMatchId, sportEventParticipantId, sportEventRoundMatchSideId: sideIdOf(sportEventRoundMatchId, sideNumber), confidence, pickedAt: at,
           })),
           include: WITH_MATCH_PLACE,
         })

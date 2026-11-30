@@ -9,7 +9,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, SportEventStatus, contestEntryEventTiebreaker, isTeamChoice, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, SportEventStatus, contestEntryEventTiebreaker, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestBracketGames,
@@ -115,8 +115,7 @@ export async function loadBracketStandings(
   const final = bracketFinal(games);
   const rowOf = new Map(field.map((row) => [row.entry.id, row]));
   const scored = entries.map((entry) => {
-    // A bracket pick names a team (#792): a tie pick is never one.
-    const { kept } = resolveBracketPicks(games, (picksByEntry.get(entry.id) ?? []).filter(isTeamChoice), seedOf, withdrawn);
+    const { kept } = resolveBracketPicks(games, picksByEntry.get(entry.id) ?? [], seedOf, withdrawn);
     const score = scoreBracketPicks(games, kept, seedOf, settings, withdrawn);
     const finalPick = final ? kept.find((pick) => pick.sportEventRoundMatchId === final.id) : undefined;
     const row = finalPick ? rowOf.get(finalPick.sportEventParticipantId) : undefined;

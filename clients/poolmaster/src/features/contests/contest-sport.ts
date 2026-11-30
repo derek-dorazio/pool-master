@@ -56,11 +56,6 @@ export function contestScoreUnit(sport: Sport | null | undefined): string {
   return sportWord(sport ?? null, 'scoreUnit');
 }
 
-/** The tie word of a contest's sport (#792): "Draw" in soccer, "Tie" wherever the sport names none. */
-export function contestTieLabel(sport: Sport | null | undefined): string {
-  return sportWord(sport ?? null, 'tie');
-}
-
 /**
  * The tiebreaker a contest's entries predict, from its sport league's scoring family: a golf
  * entry's winning score against par, none for a race. A contest with no sport or no listed event

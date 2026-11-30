@@ -10,7 +10,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   PickEmMode,
-  PredictedResult,
   SelectionType,
   Sport,
   SportEventStatus,
@@ -359,7 +358,6 @@ async function seedPredictionContest(selectionType: PredictionType, { entries, w
         sportEventId: week.event.id,
         saves: picked.map((game) => ({
           sportEventRoundMatchId: game.id,
-          predictedResult: PredictedResult.TEAM,
           sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
           sideNumber: HOME_SIDE,
           confidence: null,
@@ -434,7 +432,6 @@ async function seedBracketContest(entries: number) {
       sportEventId: event.id,
       saves: [first, second, final].map((game) => ({
         sportEventRoundMatchId: game.id,
-        predictedResult: PredictedResult.TEAM,
         sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
         sideNumber: HOME_SIDE,
         confidence: null,

@@ -61,7 +61,6 @@ export const GamePickPreviewRequestSchema = z.object({
 export type GamePickPreviewRequest = z.infer<typeof GamePickPreviewRequestSchema>;
 
 export const GamePickPreviewPickDtoSchema = GamePickDtoSchema.pick({
-  predictedResult: true,
   sportEventParticipantId: true,
   sideNumber: true,
   confidence: true,
@@ -79,7 +78,6 @@ export const GamePickPreviewResponseSchema = z.object({
   selectionType: z.enum([SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR]),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em setup\'s mode; null in a bracket or survivor setup.'),
   againstTheSpread: z.boolean().describe('Whether picks would be scored against each game\'s spread. Only a pick\'em setup can be.'),
-  tiePicksOffered: z.boolean().describe('Whether a pick may say the game ends level (#792): a pick\'em setup in a sport that offers tie picks.'),
   pickedCount: z.number().int().describe('How many games hold a trial pick that stands.'),
   gameCount: z.number().int(),
   tiebreakerMatchId: z.uuid().nullable().describe('The game an entry\'s tiebreaker would guess the total points of: a bracket\'s final, a pick\'em week\'s last game. Null where there is none.'),

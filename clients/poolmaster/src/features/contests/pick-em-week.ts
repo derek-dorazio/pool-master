@@ -1,4 +1,4 @@
-import { ContestEntryStatus, PickEmMode, PredictedResult, SelectionType, formatSpread } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PickEmMode, SelectionType, formatSpread } from '@poolmaster/shared/domain';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
@@ -26,7 +26,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'selectionType' | 'survivor' | 'tiePicksOffered' | 'tiebreakerMatchId' | 'tiebreakerMax' | 'tiebreakerValue'
+  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'selectionType' | 'survivor' | 'tiebreakerMatchId' | 'tiebreakerMax' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -143,25 +143,9 @@ export function missedWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntr
 export function teamPick(game: PickEmGame, team: PickEmTeam, mode: GamePicksResponse['mode']): GamePickWrite {
   return {
     sportEventRoundMatchId: game.sportEventRoundMatchId,
-    predictedResult: PredictedResult.TEAM,
     sportEventParticipantId: team.sportEventParticipantId,
     ...(mode === PickEmMode.CONFIDENCE ? { confidence: game.pick?.confidence ?? null } : {}),
   };
-}
-
-/** A pick of a tie (#792), a draw in soccer, keeping the game's confidence value in a confidence pool. */
-export function tiePick(game: PickEmGame, mode: GamePicksResponse['mode']): GamePickWrite {
-  return {
-    sportEventRoundMatchId: game.sportEventRoundMatchId,
-    predictedResult: PredictedResult.TIE,
-    sportEventParticipantId: null,
-    ...(mode === PickEmMode.CONFIDENCE ? { confidence: game.pick?.confidence ?? null } : {}),
-  };
-}
-
-/** Whether the game's pick, as shown, says the game ends level. */
-export function isTiePicked(game: Pick<PickEmGame, 'pick'>): boolean {
-  return game.pick?.predictedResult === PredictedResult.TIE;
 }
 
 /**
@@ -175,7 +159,6 @@ export function confidencePicks(games: readonly PickEmGame[], game: PickEmGame, 
   }
   const picks: GamePickWrite[] = [{
     sportEventRoundMatchId: game.sportEventRoundMatchId,
-    predictedResult: game.pick.predictedResult,
     sportEventParticipantId: game.pick.sportEventParticipantId,
     confidence: value,
   }];
@@ -185,7 +168,6 @@ export function confidencePicks(games: readonly PickEmGame[], game: PickEmGame, 
   if (holder?.pick) {
     picks.push({
       sportEventRoundMatchId: holder.sportEventRoundMatchId,
-      predictedResult: holder.pick.predictedResult,
       sportEventParticipantId: holder.pick.sportEventParticipantId,
       confidence: game.pick.confidence,
     });

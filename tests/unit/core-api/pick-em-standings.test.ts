@@ -16,7 +16,6 @@ import {
   MatchSide,
   MatchStatus,
   PickEmMode,
-  PredictedResult,
   SelectionType,
   SportEventStatus,
   type ContestEntry,
@@ -84,7 +83,6 @@ function setup() {
       for (const [game, side] of week.picks) {
         games.predictions.set(`${entry.id}:${game.id}`, {
           id: `prediction-${entry.id}-${game.id}`, contestEntryId: entry.id, sportEventRoundMatchId: game.id,
-          predictedResult: PredictedResult.TEAM,
           sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
           confidence: null, pickedAt: T0, createdAt: T0, updatedAt: T0,
         });
@@ -376,19 +374,6 @@ describe('ContestService.getPickEmLeaderboard', () => {
     expect(leaderboard.entries.map((entry) => [entry.weeks[1]?.correctPickCount, entry.weeks[1]?.missedPicks])).toEqual([[null, []], [null, []], [null, []]]);
   });
 
-  it('names a missed tie pick with no team, for the page to call it a tie', async () => {
-    const context = setup();
-    const { g2 } = context.week1Games;
-    const alicePick = expectDefined(context.games.predictions.get(`entry-alice:${g2.id}`));
-    context.games.predictions.set(`entry-alice:${g2.id}`, { ...alicePick, predictedResult: PredictedResult.TIE, sportEventParticipantId: null });
-    context.playWeek1();
-
-    const leaderboard = await context.leaderboard();
-    const alice = expectDefined(leaderboard.entries.find((entry) => entry.entryName === 'Alice'));
-    expect(alice.weeks[0]?.missedPicks).toEqual([{ teamName: null }]);
-    expect(alice.currentWeekPicks.find((pick) => pick.sportEventRoundMatchId === g2.id)).toEqual({ sportEventRoundMatchId: g2.id, sportEventParticipantId: null, outcome: 'BUSTED' });
-  });
-
   it('carries only the picks on games that have kicked off, never one still to be played', async () => {
     const context = setup();
     // An hour after the first game kicks off; the second and third are a day and two away.
@@ -525,7 +510,6 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     world.entries.set(second.id, second);
     games.predictions.set(`${second.id}:${g1.id}`, {
       id: `prediction-${second.id}-${g1.id}`, contestEntryId: second.id, sportEventRoundMatchId: g1.id,
-      predictedResult: PredictedResult.TEAM,
       sportEventParticipantId: expectDefined(homeAwayOf(g1).awaySportEventParticipantId),
       confidence: null, pickedAt: T0, createdAt: T0, updatedAt: T0,
     });

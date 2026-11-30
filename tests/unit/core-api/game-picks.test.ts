@@ -4,7 +4,7 @@
  */
 import { legacyMatch, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { MatchEnding, MatchSide, MatchStatus, PickEmMode, PickOutcome, PredictedResult, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { MatchEnding, MatchSide, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { rankPredictionStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import {
   gameTotalPoints,
@@ -51,7 +51,6 @@ const played = (matchNumber: number, winnerSide: MatchSide | null, homeScore: nu
 
 const pick = (matchNumber: number, side: 'home' | 'away', confidence: number | null = null): GamePick => ({
   sportEventRoundMatchId: `game-${matchNumber}`,
-  predictedResult: PredictedResult.TEAM,
   sportEventParticipantId: `${side}-${matchNumber}`,
   confidence,
 });
@@ -78,31 +77,21 @@ describe('scoreGamePicks — a straight-up week', () => {
   });
 });
 
-const tiePick = (matchNumber: number, confidence: number | null = null): GamePick => ({
-  sportEventRoundMatchId: `game-${matchNumber}`,
-  predictedResult: PredictedResult.TIE,
-  sportEventParticipantId: null,
-  confidence,
-});
+describe('scoreGamePicks — a tied game (#2016: no tie picks)', () => {
+  it('earns nothing for either team\'s pick on a game that ended level, straight up', () => {
+    const home = scoreGamePicks(WEEK, [pick(3, 'home')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    const away = scoreGamePicks(WEEK, [pick(3, 'away')], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
 
-describe('scoreGamePicks — tie picks (#792)', () => {
-  it('scores a tie pick correct on the level game, busted on the games a team won, and pending on the game still to play', () => {
-    const score = scoreGamePicks(WEEK, [tiePick(1), tiePick(2), tiePick(3), tiePick(4)], { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
-
-    expect(score).toMatchObject({ points: 1, maxPossiblePoints: 2, correctPickCount: 1, decidedPickCount: 3 });
-    expect([...score.picks]).toEqual([
-      ['game-1', { outcome: PickOutcome.BUSTED, points: 0 }],
-      ['game-2', { outcome: PickOutcome.BUSTED, points: 0 }],
-      ['game-3', { outcome: PickOutcome.CORRECT, points: 1 }],
-      ['game-4', { outcome: PickOutcome.PENDING, points: null }],
-    ]);
+    expect(home.picks.get('game-3')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
+    expect(away.picks.get('game-3')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
+    expect([home.points, away.points]).toEqual([0, 0]);
   });
 
-  it('earns a correct tie pick its confidence value in a confidence week, as a team pick would', () => {
-    const score = scoreGamePicks(WEEK, [pick(1, 'home', 1), tiePick(3, 3), tiePick(4, 2)], { mode: PickEmMode.CONFIDENCE, againstTheSpread: false });
+  it('earns nothing for a pick on a game that ended level in a confidence week, whatever its value', () => {
+    const score = scoreGamePicks(WEEK, [pick(1, 'home', 1), pick(3, 'home', 3)], { mode: PickEmMode.CONFIDENCE, againstTheSpread: false });
 
-    expect(score).toMatchObject({ points: 4, maxPossiblePoints: 6, correctPickCount: 2 });
-    expect(score.picks.get('game-3')).toEqual({ outcome: PickOutcome.CORRECT, points: 3 });
+    expect(score.picks.get('game-3')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
+    expect(score.points).toBe(1);
   });
 });
 
@@ -214,6 +203,11 @@ describe('gameTotalPoints', () => {
     expect(gameTotalPoints(played(1, MatchSide.HOME, 24, 17))).toBe(41);
     expect(gameTotalPoints(game(4))).toBeNull();
     expect(gameTotalPoints(null)).toBeNull();
+  });
+
+  it('has no total for a completed game missing a team\'s score, or one with no teams', () => {
+    expect(gameTotalPoints(game(5, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 21, awayScore: null }))).toBeNull();
+    expect(gameTotalPoints({ ...played(6, MatchSide.HOME, 24, 17), sides: [] })).toBeNull();
   });
 });
 

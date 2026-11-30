@@ -35,7 +35,6 @@ export * from './event-match-format';
 export * from './template-coverage';
 export * from './sports';
 export * from './squares';
-export * from './predicted-choice';
 export * from './cup-points';
 export * from './championship';
 export * from './championship-calendar';

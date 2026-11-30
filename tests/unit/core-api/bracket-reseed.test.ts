@@ -202,19 +202,19 @@ describe('findRoundMatchupProblems', () => {
     ['a match set twice', [...proposal, proposal[3]], ['match 10 is set more than once']],
     ['a match of another round', [...proposal, pair(11, 'AFC-1', 'AFC-3')], ['match 11 is not in round 2']],
     ['a team that lost on Wild Card weekend', [proposal[0], pair(8, 'AFC-3', 'AFC-6'), proposal[2], proposal[3]], [
-      'match 8 away names a team that is not left in round 2',
+      'match 8 side 1 names a team that is not left in round 2',
       '1 team left in round 2 is not placed',
     ]],
     ['a team placed twice', [proposal[0], pair(8, 'AFC-3', 'AFC-7'), proposal[2], proposal[3]], [
-      'match 8 away names a team already placed',
+      'match 8 side 1 names a team already placed',
       '1 team left in round 2 is not placed',
     ]],
     ['a team moved to the other conference', [proposal[0], pair(8, 'AFC-3', 'NFC-3'), proposal[2], pair(10, 'NFC-2', 'AFC-5')], [
-      'match 8 away names a team from NFC, but the match is in AFC',
-      'match 10 away names a team from AFC, but the match is in NFC',
+      'match 8 side 1 names a team from NFC, but the match is in AFC',
+      'match 10 side 1 names a team from AFC, but the match is in NFC',
     ]],
     ['the bye team moved off its match', [pair(7, 'AFC-3', 'AFC-7'), pair(8, 'AFC-1', 'AFC-5'), proposal[2], proposal[3]], [
-      'match 8 home moves a team that holds match 7 home',
+      'match 8 side 2 moves a team that holds match 7 side 2',
     ]],
   ])('reports %s', (_case, matchups, expected) => {
     expect(findRoundMatchupProblems(bracket, 2, matchups, seedOf)).toEqual(expected);
@@ -317,7 +317,7 @@ describe('proposeRoundMatchups — edge cases', () => {
   });
 
   it('keeps a Wild Card winner its link already placed in the round', () => {
-    // The AFC 3 v 6 game links into match 8 home, where the 3 seed already stands.
+    // The AFC 3 v 6 game links into match 8 side 2, where the 3 seed already stands.
     const bracket = afterWildCard(UPSET_WEEKEND).map((match) => (match.matchNumber === 2
       ? withHomeAway(match, { advancesToMatchId: 'm8', advancesToSide: MatchSide.HOME })
       : match.matchNumber === 8 ? withHomeAway(match, { homeSportEventParticipantId: 'AFC-3' }) : match));
@@ -382,10 +382,10 @@ describe('findRoundMatchupProblems — wording', () => {
     const unregioned = bracket.map((match) => (match.matchNumber === 10 ? { ...match, regionLabel: null } : match));
 
     expect(findRoundMatchupProblems(unregioned, 2, [proposal[0], pair(8, 'AFC-3', 'AFC-3'), proposal[2], pair(10, 'NFC-2', 'NFC-2')], seedOf)).toEqual([
-      'match 8 away names a team already placed',
-      'match 10 home names a team from NFC, but the match is in no region',
-      'match 10 away names a team already placed',
-      'match 10 away names a team from NFC, but the match is in no region',
+      'match 8 side 1 names a team already placed',
+      'match 10 side 2 names a team from NFC, but the match is in no region',
+      'match 10 side 1 names a team already placed',
+      'match 10 side 1 names a team from NFC, but the match is in no region',
       '2 teams left in round 2 are not placed',
     ]);
   });
@@ -394,6 +394,6 @@ describe('findRoundMatchupProblems — wording', () => {
     const unregionedTeam = bracket.map((match) => (match.matchNumber === 6 ? { ...match, regionLabel: null } : match));
     const proposal = proposeRoundMatchups(bracket, 2, seedOf).matchups;
 
-    expect(findRoundMatchupProblems(unregionedTeam, 2, proposal, seedOf)).toEqual(['match 9 away names a team from no region, but the match is in NFC']);
+    expect(findRoundMatchupProblems(unregionedTeam, 2, proposal, seedOf)).toEqual(['match 9 side 1 names a team from no region, but the match is in NFC']);
   });
 });

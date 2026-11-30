@@ -32,7 +32,6 @@ import {
   MatchStatus,
   PickEmMode,
   PickOutcome,
-  PredictedResult,
   SelectionType,
   Sport,
 } from '@poolmaster/shared/domain';
@@ -175,7 +174,6 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   /** A confidence pick of game `matchNumber`'s home or away team. */
   const pick = (matchNumber: number, side: Side, confidence: number) => ({
     sportEventRoundMatchId: game(matchNumber).id,
-    predictedResult: PredictedResult.TEAM,
     sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
     confidence,
   });

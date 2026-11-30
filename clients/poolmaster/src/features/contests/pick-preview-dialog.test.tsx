@@ -77,7 +77,6 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
     selectionType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: true,
-    tiePicksOffered: false,
     pickedCount: pickedTeam ? 1 : 0,
     gameCount: 1,
     tiebreakerMatchId: 'match-1',
@@ -95,7 +94,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       sides: awayAtHomeSides(bills, chiefs, { spread: 3.5 }),
       locked: false,
       pick: pickedTeam
-        ? { predictedResult: 'TEAM', sportEventParticipantId: pickedTeam.sportEventParticipantId, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
+        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
         : null,
     }],
     ...overrides,
@@ -205,7 +204,7 @@ describe('Preview contest entry', () => {
       body: {
         sportEventId: nflEvent.id,
         rules: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: true },
-        picks: [{ sportEventRoundMatchId: 'match-1', predictedResult: 'TEAM', sportEventParticipantId: 'sep-bills' }],
+        picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' }],
       },
     }));
     expect(saveGamePicksMock).not.toHaveBeenCalled();

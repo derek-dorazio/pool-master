@@ -79,7 +79,6 @@ function openingGame(matchNumber: number, regionLabel: string, sideOne: Team, si
 /** The pick a game holds: its team, still pending until the games are played. */
 export function gamePick(picked: Team, overrides: Partial<NonNullable<Game['pick']>> = {}): NonNullable<Game['pick']> {
   return {
-    predictedResult: 'TEAM',
     sportEventParticipantId: picked.sportEventParticipantId,
     sideNumber: null,
     confidence: null,
@@ -150,7 +149,6 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     selectionType: 'BRACKET',
     mode: null,
     againstTheSpread: false,
-    tiePicksOffered: false,
     survivor: null,
     status: 'DRAFT',
     submittedAt: null,

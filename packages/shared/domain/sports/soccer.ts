@@ -21,8 +21,8 @@ export const soccerSportDefinition: SportDefinition = {
     SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR, SelectionType.SQUARES,
   ],
   scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
-  // A pick'em pick may be a draw (#792); soccer has no spread to pick against.
-  pickEm: { tiePicks: true, againstTheSpread: false },
+  // Soccer has no spread to pick against.
+  pickEm: { againstTheSpread: false },
   // A four-round knockout reads Round of 16, Quarter-finals, Semi-finals, Final; a five-round one
   // starts at the Round of 32.
 };

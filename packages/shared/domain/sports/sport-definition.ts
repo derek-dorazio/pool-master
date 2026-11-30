@@ -7,13 +7,8 @@ export interface SportNoun {
   many: string;
 }
 
-/**
- * What a sport's pick'em pools can be (#792): whether a pick may be a tie, and whether a pool
- * may be scored against the spread.
- */
+/** What a sport's pick'em pools can be (#792): whether a pool may be scored against the spread. */
 export interface SportPickEm {
-  /** Whether a pick'em pick may say the game ends level: soccer's draw. */
-  tiePicks: boolean;
   /** Whether a pick'em pool may be scored against each game's spread (#720): not in soccer. */
   againstTheSpread: boolean;
 }
@@ -33,8 +28,7 @@ export interface SportDefinition {
   scoringDefinitions: readonly [ParticipantScoringDefinitionId, ...ParticipantScoringDefinitionId[]];
   /**
    * What the sport's pick'em pools can be (#792). Present exactly when `selectionTypes` offers
-   * PICK_EM: contest setup refuses a spread pool where it says no, and a tie pick is taken only
-   * where it says yes.
+   * PICK_EM: contest setup refuses a spread pool where it says no.
    */
   pickEm?: SportPickEm;
 }

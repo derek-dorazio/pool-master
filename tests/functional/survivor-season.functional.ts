@@ -27,7 +27,6 @@ import {
 
   ContestStatus,
   MatchSide,
-  PredictedResult,
   SelectionType,
   Sport,
   SurvivorWeekOutcome,
@@ -153,7 +152,6 @@ async function releasedWeek(a: Client, sportLeagueId: string, teamIds: readonly 
   /** A pick of game `matchNumber`'s home or away team. */
   const pick = (matchNumber: number, side: Side) => ({
     sportEventRoundMatchId: game(matchNumber).id,
-    predictedResult: PredictedResult.TEAM,
     sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
   });
   /** The admin enters game `matchNumber`'s result: `side` wins it. */

@@ -177,7 +177,6 @@ describe('sport words (#1960)', () => {
     expect(sportWord(Sport.GOLF, 'participant', { count: 2 })).toBe('golfers');
     expect(sportWord(Sport.HORSE_RACING, 'sportLeague', { count: 2 })).toBe('circuits');
     expect(sportWord(Sport.AUTO_RACING, 'sportLeague', { count: 1 })).toBe('series');
-    expect(sportWord(Sport.SOCCER, 'tie')).toBe('Draw');
     expect(sportWord(Sport.HORSE_RACING, 'withdrawn')).toBe('Scratched');
   });
 
@@ -198,7 +197,6 @@ describe('sport words (#1960)', () => {
 
   it('read only the generic words for no sport', () => {
     expect(sportWord(null, 'participant', { count: 2 })).toBe('participants');
-    expect(sportWord(null, 'tie')).toBe('Tie');
     expect(sportWord(null, 'rider')).toBeUndefined();
   });
 
@@ -211,7 +209,6 @@ describe('sport words (#1960)', () => {
   it('give a role\'s short form when asked, and its name where it has none', () => {
     expect(strings.sportWord(Sport.GOLF, 'eventStart', { form: 'short' })).toBe('tee time');
     expect(strings.sportWord(Sport.GOLF, 'eventStart')).toBe('first tee time');
-    expect(strings.sportWord(Sport.GOLF, 'tie', { form: 'short' })).toBe('Tie');
     expect(strings.sportWord(Sport.GOLF, 'withdrawn', { form: 'short' })).toBe('WD');
   });
 

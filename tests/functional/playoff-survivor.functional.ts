@@ -13,7 +13,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestEntryStatus, ContestStatus, PredictedResult, SelectionType, Sport, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, SelectionType, Sport, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema, SurvivorLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
@@ -93,7 +93,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
       const team = rowOf(key);
       const game = expectDefined(bracket.find((match) => match.roundNumber === roundNumber
         && (match.homeSportEventParticipantId === team || match.awaySportEventParticipantId === team)), `${key}'s round ${roundNumber} game`);
-      return { sportEventRoundMatchId: game.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: team };
+      return { sportEventRoundMatchId: game.id, sportEventParticipantId: team };
     };
 
     // --- A survivor contest on the playoffs, entered by four teams ---------------------------------
