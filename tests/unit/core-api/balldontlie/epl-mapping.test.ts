@@ -5,7 +5,7 @@ import {
   toEplFieldParticipants,
   toEplGameScoreUpdates,
   toEplGamesEvent,
-  toEplMatchweekEvents,
+  toEplSeasonEvents,
   toEplTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
@@ -25,11 +25,15 @@ function withState(match: SoccerMatch, status_state: CompetitionStatusState): So
   return { ...match, status_state };
 }
 
-describe('a season\'s matchweek events', () => {
-  it('gives each round number one event, leaving out a match with no round number', () => {
-    const events = toEplMatchweekEvents(2026, matches2026);
+describe('a Premier League season as one provider event', () => {
+  it('is one event under the provider\'s own season id, with a play per round number its matches carry, named for its matchweek, leaving out a match with no round number', () => {
+    const events = toEplSeasonEvents(2026, matches2026);
 
-    expect(events.map((event) => event.providerSlots.map((play) => play.code))).toEqual([['REG:11'], ['REG:12']]);
+    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => [play.code, play.name])])).toEqual([['2026', [['REG:11', 'Premier League Matchweek 11'], ['REG:12', 'Premier League Matchweek 12']]]]);
+  });
+
+  it('is no event while no match has a round number', () => {
+    expect(toEplSeasonEvents(2026, matches2026.map((match) => ({ ...match, round_number: null })))).toEqual([]);
   });
 });
 
@@ -67,14 +71,6 @@ describe('a Premier League matchweek as an event', () => {
     const undated: SoccerMatch = { ...brentfordLeeds, date: undefined };
     expect(() => matchweekEvent([undated])).toThrow(BalldontlieContractError);
     expect(() => matchweekEvent([undated])).toThrow('match 900114 has no date');
-  });
-
-  it('lists each matchweek of a season once, earliest first', () => {
-    const reversed = [...matches2026].reverse();
-    expect(toEplMatchweekEvents(2026, reversed).map((event) => [event.externalId, event.status])).toEqual([
-      ['epl-2026-matchweek-11', 'IN_PROGRESS'],
-      ['epl-2026-matchweek-12', 'SCHEDULED'],
-    ]);
   });
 });
 

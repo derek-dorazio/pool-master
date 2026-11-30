@@ -1,6 +1,6 @@
 /**
- * The BALLDONTLIE NFL reads behind the adapter (#1496): the season's games grouped into events
- * (a regular season week, or the postseason), a scope's teams, every NFL team, and a scope's
+ * The BALLDONTLIE NFL reads behind the adapter (#1496): a season's games as its events (the
+ * regular season under the provider's season id, and the postseason), the postseason's teams, every NFL team, and a scope's
  * game scores, a season's standings for the postseason's seeds, and the active players' roster
  * (#2025). The games, teams, standings and active players endpoints name no paid tier in the
  * vendor's document.
@@ -12,15 +12,12 @@ import type { BalldontlieClient } from './balldontlie-client';
 import { NflSeasonType, nflGameListSchema, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
   nflScopeId,
-  NflScopeKind,
-  seasonTypeOf,
   toGameScoreUpdates,
   toNflFieldParticipants,
   toNflPlayoffBracket,
   toNflPlayoffField,
   toNflPostseasonGames,
   toNflRosterPlayer,
-  toNflScheduledGames,
   toNflSportEvent,
   toNflSportEvents,
   toNflTeamParticipant,
@@ -41,19 +38,19 @@ export class NflReader {
 
   /**
    * One season's events, when `season` names it (the events sync asks for a Season by its id here,
-   * #2003); otherwise the events whose games start inside `dateRange`. An NFL season runs from
+   * #2003); otherwise the events whose games are played inside `dateRange`. An NFL season runs from
    * September into the next February, so a range reads the seasons from the year before it starts
    * to the year it ends. With neither, or a range too wide to walk, it reads none: nothing here
    * works out a season from today's date.
    */
   async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    if (season !== undefined) return toNflSportEvents(await this.seasonGames(season));
-    const games: NflGame[] = [];
+    if (season !== undefined) return toNflSportEvents(season, await this.seasonGames(season));
+    const events: SportEvent[] = [];
     for (const each of this.seasonsFor(dateRange)) {
-      games.push(...await this.seasonGames(each));
+      events.push(...toNflSportEvents(each, await this.seasonGames(each)));
     }
-    return toNflSportEvents(games)
-      .filter((event) => !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
+    // A season's regular season is one event, so it is in the range while any of its games is.
+    return events.filter((event) => !dateRange || (event.startDate <= dateRange.to && (event.endDate ?? event.startDate) >= dateRange.from));
   }
 
   private seasonGames(season: number): Promise<NflGame[]> {
@@ -65,8 +62,8 @@ export class NflReader {
   }
 
   /**
-   * The scope with its teams and games; null when the vendor has no game in it yet. A week's teams
-   * are the ones playing its games. The postseason's are each conference's seeds 1 to 7 from the
+   * The postseason with its teams and games; null when the vendor has no game in it yet. Its teams
+   * are each conference's seeds 1 to 7 from the
    * season's standings, with their seeds, so the 1 seeds are in its field before they play (until
    * the standings seed anyone, the NFL teams its games have so far), and
    * once both conferences are seeded it carries its whole bracket (#1728).
@@ -74,10 +71,6 @@ export class NflReader {
   async eventDetails(scope: NflScope): Promise<SportEventDetail | null> {
     const games = await this.gamesOf(scope);
     if (games.length === 0) return null;
-    if (scope.kind === NflScopeKind.WEEK) {
-      const participants = toNflFieldParticipants(games);
-      return { ...toNflSportEvent(scope, games), participants, games: toNflScheduledGames(games) };
-    }
     const standings = await this.client.get(STANDINGS_PATH, { season: scope.season }, nflStandingListSchema);
     const seeded = toNflPlayoffField(standings.data);
     // Before the standings seed anyone, the field is the NFL teams the games have so far.
@@ -118,7 +111,7 @@ export class NflReader {
     return players.map((player) => toNflRosterPlayer(player, ACTIVE_PLAYERS_PATH));
   }
 
-  /** Every game of the scope, with its teams, state and score. */
+  /** Every game of the postseason, with its teams, state and score. */
   async liveScores(scope: NflScope): Promise<LiveScoreResult> {
     const games = await this.gamesOf(scope);
     return { category: 'GAME', externalEventId: nflScopeId(scope), games: toGameScoreUpdates(games) };
@@ -129,8 +122,7 @@ export class NflReader {
       GAMES_PATH,
       {
         'seasons[]': [scope.season],
-        'season_types[]': [seasonTypeOf(scope)],
-        'weeks[]': scope.kind === NflScopeKind.WEEK ? [scope.week] : undefined,
+        'season_types[]': [NflSeasonType.POSTSEASON],
       },
       nflGameListSchema,
     );

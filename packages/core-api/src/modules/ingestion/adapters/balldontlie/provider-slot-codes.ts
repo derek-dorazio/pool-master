@@ -75,18 +75,20 @@ export async function readSlotGames<Row>(client: BalldontlieClient, endpoint: Ga
 export interface CodedGame {
   code: string;
   start: number;
+  /** The provider's own name for the games at its place (NFL Week 5), where the reduction names them. */
+  name?: string;
 }
 
 /** The places an event's games are in, each once with its games' earliest and latest start, earliest first. */
 export function slotPlaysOf(games: readonly CodedGame[]): ProviderSlotPlay[] {
-  const byCode = new Map<string, { first: number; last: number }>();
+  const byCode = new Map<string, { first: number; last: number; name?: string }>();
   for (const game of games) {
     const span = byCode.get(game.code);
     byCode.set(game.code, span === undefined
-      ? { first: game.start, last: game.start }
-      : { first: Math.min(span.first, game.start), last: Math.max(span.last, game.start) });
+      ? { first: game.start, last: game.start, ...(game.name !== undefined && { name: game.name }) }
+      : { ...span, first: Math.min(span.first, game.start), last: Math.max(span.last, game.start) });
   }
   return [...byCode]
-    .map(([code, span]) => ({ code, startsAt: new Date(span.first), endsAt: new Date(span.last) }))
+    .map(([code, span]) => ({ code, startsAt: new Date(span.first), endsAt: new Date(span.last), ...(span.name !== undefined && { name: span.name }) }))
     .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
 }
