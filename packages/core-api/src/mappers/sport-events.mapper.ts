@@ -10,8 +10,6 @@ import {
   isTestEvent,
   ReleaseCheckKey,
   type ReleaseCheck,
-  SPORT_EVENT_STATUS_TRANSITIONS,
-  SportEventStatus,
   type SportEventContest,
   isTierSetEditable,
   eventProviderNameOf,
@@ -30,16 +28,6 @@ import { evaluateEventOperationalState } from '../modules/events/operational-tim
 import type { SetTier } from '../modules/events/sport-event-tier-service';
 import type { SportEventSummary } from '../modules/events/service';
 import type { SportEventRoundView } from '../modules/events/sport-event-round-service';
-
-/**
- * The statuses the generic transition may move an event to. DRAFT → SCHEDULED is declared,
- * but it is the release, which only the release action takes (#431), so it is not offered.
- */
-function genericTransitionsFrom(status: SportEventStatus): SportEventStatus[] {
-  return SPORT_EVENT_STATUS_TRANSITIONS[status].filter(
-    (toStatus) => !(status === SportEventStatus.DRAFT && toStatus === SportEventStatus.SCHEDULED),
-  );
-}
 
 export function mapSportEventToDto({
   event,
@@ -105,7 +93,6 @@ export function mapSportEventToDto({
       : null,
     adminCounts,
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
-    allowedTransitions: genericTransitionsFrom(event.status),
     syncKinds: eventSyncKindsOf(event),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),

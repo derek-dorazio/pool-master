@@ -18,7 +18,6 @@ import type {
   SportEventContestListResponse,
   SportEventRoundListResponse,
   SportEventTierListResponse,
-  TransitionSportEventRequest,
   UpdateSportEventParticipantsRequest,
   UpdateSportEventRequest,
   UpdateSportEventRoundsRequest,
@@ -58,11 +57,11 @@ import {
 } from '../../mappers';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import { SportEventNotSyncedError, SportProviderNotFoundError } from '../ingestion/ingestion-service';
-import type { EventLifecycleService } from './event-lifecycle-service';
 import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
-import type { ChooseSlotTiebreakerGameRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { SlotStatusService } from './slot-status-service';
+import type { ChooseSlotTiebreakerGameRequest, SetSeasonSlotStatusRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
@@ -96,7 +95,6 @@ function isOfferableEventList(query: SportEventListQuery): boolean {
 
 export interface EventHandlerDeps {
   services: SportEventServices;
-  eventLifecycle: EventLifecycleService;
   ingestion: IngestionService;
   /** Settle again (#1890): the event's contests' boards rebuilt from the results stored now. */
   leaderboards: Pick<LeaderboardRebuilds, 'eventsChanged'>;
@@ -104,6 +102,8 @@ export interface EventHandlerDeps {
   eventOverviews: Pick<SportLeaguePageService, 'getEventOverview'>;
   /** Each slot's tiebreaker game (#2048): the Slots tab reads it and a root admin chooses it. */
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
+  /** A root admin sets a slot's status by hand (#2013): the one manual way an event's status moves. */
+  slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
 }
 
 /**
@@ -111,7 +111,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, eventLifecycle, ingestion, leaderboards, eventOverviews, slotTiebreakers }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, leaderboards, eventOverviews, slotTiebreakers, slotStatuses }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, bracket, contests } = services;
 
   /** An admin action's answer: the event with the root admin's counts. */
@@ -189,17 +189,6 @@ export function createEventHandlers({ services, eventLifecycle, ingestion, leade
     /** "Release for contests" (#431): the one way out of DRAFT, after its readiness checks. */
     releaseEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
       return { event: mapSportEventToDto(await sportEvents.releaseEvent(request.params.eventId)) };
-    },
-
-    /** Status changes go through the lifecycle service, the one path that also activates and settles contests. */
-    transitionEvent: async (request: FastifyRequest<EventParams & { Body: TransitionSportEventRequest }>): Promise<SportEventResponse> => {
-      await requireEvent(request.params.eventId);
-      await eventLifecycle.applySportEventStatusTransition({
-        sportEventId: request.params.eventId,
-        toStatus: request.body.toStatus,
-        actor: { type: 'ROOT_ADMIN' },
-      });
-      return eventResponse(request.params.eventId);
     },
 
     /** Settle again (#1890): queues one rebuild of the event's contests' boards from the results stored now; 204. */
@@ -428,6 +417,20 @@ export function createEventHandlers({ services, eventLifecycle, ingestion, leade
       await requireEvent(request.params.eventId);
       const slot = await slotTiebreakers.chooseTiebreakerGame(request.params.eventId, request.params.seasonSlotId, request.body.gameId, request.authUser?.userId ?? '');
       return { slot: toSportEventSlotTiebreakerDto(slot) };
+    },
+
+    /** A root admin starts, completes or cancels one of the event's slots (#2013); answers the event as it stands after. */
+    setEventSlotStatus: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string }; Body: SetSeasonSlotStatusRequest }>,
+    ): Promise<SportEventResponse> => {
+      await requireEvent(request.params.eventId);
+      await slotStatuses.setSlotStatus({
+        sportEventId: request.params.eventId,
+        seasonSlotId: request.params.seasonSlotId,
+        toStatus: request.body.toStatus,
+        actorUserId: request.authUser?.userId ?? '',
+      });
+      return eventResponse(request.params.eventId);
     },
 
     updateEventBracketMatch: async (

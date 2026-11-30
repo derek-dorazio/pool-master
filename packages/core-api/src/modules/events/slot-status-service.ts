@@ -13,6 +13,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { SlotStatusRepository, SportEventRepository } from '@poolmaster/shared/db';
 import {
+  adminSlotStatusMoves,
   isDeclaredSportEventTransition,
   isSlotChangedAfterCompleted,
   ProviderSyncFindingKind,
@@ -20,10 +21,12 @@ import {
   seasonSlotStatusOf,
   sportEventStatusOfSlots,
   SportEventStatus,
+  type SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
-import type { EventLifecycleService } from './event-lifecycle-service';
+import { SportEventError } from './errors';
+import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
 export interface SlotStatusServiceDeps {
@@ -47,11 +50,12 @@ export class SlotStatusService {
   /**
    * Recomputes each Season slot of the event from its Matches, and writes each one that moved. A
    * COMPLETED slot whose Matches no longer complete it stays COMPLETED and raises the event's
-   * SLOT_CHANGED_AFTER_COMPLETED finding, one per event however many of its slots changed.
+   * SLOT_CHANGED_AFTER_COMPLETED finding, one per event however many of its slots changed. An event
+   * whose automatic lifecycle is off holds its slots too: a root admin moves them by hand.
    */
   async refreshSlots(sportEventId: string): Promise<StatusRefreshResult> {
     const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event) return { changedCount: 0 };
+    if (!event || !event.autoLifecycleEnabled) return { changedCount: 0 };
     const slots = await this.deps.slots.findBySportEvent(sportEventId);
     const changedAfterCompleted = slots.filter((slot) => isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal }));
     if (changedAfterCompleted.length > 0) {
@@ -94,17 +98,70 @@ export class SlotStatusService {
   }
 
   /**
-   * Moves the event to the status its slots give it. A draft stays a draft (only release moves
-   * it), and an event whose automatic lifecycle is switched off keeps the status its admin set.
-   * An event its slots finish before it started passes through IN_PROGRESS, as its declared
-   * transitions require. A move the transitions do not declare (back to SCHEDULED once started)
-   * is not made.
+   * A root admin sets one of the event's slots to a status by hand (#2013): starts it, completes it,
+   * or cancels it, on a synced or a test event alike. The write is guarded and carries the slot's
+   * follow-ups as the refresh's does, and keeps who set it. The event then takes the status its
+   * slots give it in the same request, its automatic lifecycle switched on or off, so the answer
+   * shows where it stands. 404
+   * SEASON_SLOT_NOT_FOUND for a slot the event does not cover; 409
+   * SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status the slot cannot be set to now
+   * (`adminSlotStatusMoves`), or when it moved elsewhere while this ran. Setting the status it
+   * already has changes nothing.
+   */
+  async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string; now?: Date }): Promise<StatusRefreshResult> {
+    const { sportEventId, seasonSlotId, toStatus, actorUserId } = input;
+    const slots = await this.deps.slots.findBySportEvent(sportEventId);
+    const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
+    if (slot === undefined) {
+      throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    }
+    if (slot.status === toStatus) return { changedCount: 0 };
+    if (!adminSlotStatusMoves(slot.status).includes(toStatus)) {
+      throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
+    }
+    const followUps = await this.deps.domainEvents.collect({
+      type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
+      sportEventId,
+      seasonSlotId,
+      from: slot.status,
+      to: toStatus,
+    });
+    const setBy = { userId: actorUserId, at: input.now ?? new Date() };
+    const moved = await this.deps.slots.transitionStatus(seasonSlotId, { from: slot.status, to: toStatus, setBy }, followUps.jobs);
+    if (!moved) {
+      throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
+    }
+    followUps.queued();
+    this.deps.logger?.info(
+      { action: 'events.slotStatus.setByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.status, to: toStatus } },
+      'A root admin set a slot\'s status',
+    );
+    // The event follows the slots as this request left them, read once.
+    await this.followSlots(sportEventId, { type: 'ROOT_ADMIN' }, slots.map((each) => (each.seasonSlotId === seasonSlotId ? toStatus : each.status)));
+    return { changedCount: 1 };
+  }
+
+  /**
+   * Moves the event to the status its slots give it, as its slots' refresh job does. A draft stays
+   * a draft (only release moves it), and an event whose automatic lifecycle is switched off keeps
+   * its status until a root admin sets one of its slots by hand.
    */
   async refreshEvent(sportEventId: string): Promise<StatusRefreshResult> {
+    return this.followSlots(sportEventId, { type: 'SYSTEM' });
+  }
+
+  /**
+   * The event takes the status its slots give it. A draft stays a draft. The automatic lifecycle
+   * switch holds back only the system: a root admin who sets a slot by hand moves the event with
+   * it, since that is the manual control an event with the switch off is left to: its slots and
+   * it move only by hand, one step at a time. An event its
+   * slots finish before it started passes through IN_PROGRESS, as its declared transitions
+   * require. A move the transitions do not declare (back to SCHEDULED once started) is not made.
+   */
+  private async followSlots(sportEventId: string, actor: SportEventStatusTransitionActor, slotStatuses?: readonly SeasonSlotStatus[]): Promise<StatusRefreshResult> {
     const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event || event.status === SportEventStatus.DRAFT || !event.autoLifecycleEnabled) return { changedCount: 0 };
-    const slots = await this.deps.slots.findBySportEvent(sportEventId);
-    const target = sportEventStatusOfSlots(slots.map((slot) => slot.status));
+    if (!event || event.status === SportEventStatus.DRAFT || (actor.type === 'SYSTEM' && !event.autoLifecycleEnabled)) return { changedCount: 0 };
+    const target = sportEventStatusOfSlots(slotStatuses ?? (await this.deps.slots.findBySportEvent(sportEventId)).map((slot) => slot.status));
     if (target === null || target === event.status) return { changedCount: 0 };
     const steps = isDeclaredSportEventTransition(event.status, target)
       ? [target]
@@ -117,7 +174,7 @@ export class SlotStatusService {
     }
     let fromStatus: SportEventStatus = event.status;
     for (const toStatus of steps) {
-      const moved = await this.deps.eventLifecycle.applySportEventStatusTransition({ sportEventId, toStatus, fromStatus, actor: { type: 'SYSTEM' } });
+      const moved = await this.deps.eventLifecycle.applySportEventStatusTransition({ sportEventId, toStatus, fromStatus, actor });
       if (moved.sportEvent.status !== toStatus) return { changedCount: 0 };
       fromStatus = toStatus;
     }

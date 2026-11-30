@@ -65,13 +65,35 @@ export function isSlotChangedAfterCompleted(scoringFamily: ScoringFamily, facts:
 }
 
 /**
+ * The statuses a root admin may set a slot to by hand (#2013), from where it stands: start it,
+ * complete it (a postponed game that will not be played, a test slot, a tournament the feed never
+ * calls final), or cancel it. COMPLETED and CANCELLED are final, so nothing moves on from them. A
+ * slot set IN_PROGRESS by hand goes back to SCHEDULED on the next refresh of its Matches if none has
+ * started; COMPLETED and CANCELLED hold.
+ */
+const ADMIN_SLOT_STATUS_MOVES: Readonly<Record<SeasonSlotStatus, readonly SeasonSlotStatus[]>> = {
+  [SeasonSlotStatus.SCHEDULED]: [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
+  [SeasonSlotStatus.IN_PROGRESS]: [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED],
+  [SeasonSlotStatus.COMPLETED]: [],
+  [SeasonSlotStatus.CANCELLED]: [],
+};
+
+/** The statuses a root admin may set a slot to from `status`, in the order they come. */
+export function adminSlotStatusMoves(status: SeasonSlotStatus): readonly SeasonSlotStatus[] {
+  return ADMIN_SLOT_STATUS_MOVES[status];
+}
+
+/**
  * The status an event's slots give it, or null for an event with no slots, which keeps its own:
  * CANCELLED when every slot is, COMPLETED when every slot is complete or cancelled, IN_PROGRESS
- * once any slot has started, SCHEDULED before.
+ * once any slot has started (a cancelled one has not), SCHEDULED before.
  */
 export function sportEventStatusOfSlots(slotStatuses: readonly SeasonSlotStatus[]): SportEventStatus | null {
   if (slotStatuses.length === 0) return null;
   if (slotStatuses.every((status) => status === SeasonSlotStatus.CANCELLED)) return SportEventStatus.CANCELLED;
   if (slotStatuses.every(isSlotStatusSettled)) return SportEventStatus.COMPLETED;
-  return slotStatuses.some((status) => status !== SeasonSlotStatus.SCHEDULED) ? SportEventStatus.IN_PROGRESS : SportEventStatus.SCHEDULED;
+  // A cancelled slot was never played, so it starts nothing: the event waits for its other slots.
+  return slotStatuses.some((status) => status === SeasonSlotStatus.IN_PROGRESS || status === SeasonSlotStatus.COMPLETED)
+    ? SportEventStatus.IN_PROGRESS
+    : SportEventStatus.SCHEDULED;
 }

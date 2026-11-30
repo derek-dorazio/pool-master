@@ -12411,6 +12411,14 @@ export type SportLeagueSeasonSlotDto = {
     endsAt: string | null;
     status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
     /**
+     * When a root admin last set the status by hand (#2013); null while its Matches set it.
+     */
+    statusSetAt: string | null;
+    /**
+     * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+     */
+    allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+    /**
      * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
      */
     seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -12471,6 +12479,14 @@ export type SportLeagueSeasonCompetitionSlotDto = {
      */
     endsAt: string | null;
     status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    /**
+     * When a root admin last set the status by hand (#2013); null while its Matches set it.
+     */
+    statusSetAt: string | null;
+    /**
+     * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+     */
+    allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
     /**
      * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
      */
@@ -12575,6 +12591,14 @@ export type SportLeagueSeasonSlotResponse = {
         endsAt: string | null;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
         /**
+         * When a root admin last set the status by hand (#2013); null while its Matches set it.
+         */
+        statusSetAt: string | null;
+        /**
+         * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+         */
+        allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+        /**
          * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
          */
         seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -12606,6 +12630,16 @@ export type SportLeagueSeasonSlotResponse = {
             status: 'TENTATIVE' | 'CONFIRMED';
         } | null;
     };
+};
+
+/**
+ * A root admin sets a slot's status by hand (#2013).
+ */
+export type SetSeasonSlotStatusRequest = {
+    /**
+     * One of the slot's allowedStatusMoves: IN_PROGRESS to start it, COMPLETED to complete it, CANCELLED to cancel it.
+     */
+    toStatus: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 };
 
 /**
@@ -12661,6 +12695,14 @@ export type SportLeagueSeasonCompetitionDto = {
          */
         endsAt: string | null;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        /**
+         * When a root admin last set the status by hand (#2013); null while its Matches set it.
+         */
+        statusSetAt: string | null;
+        /**
+         * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+         */
+        allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
         /**
          * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
          */
@@ -12782,6 +12824,14 @@ export type SportLeagueSeasonPhaseDto = {
              */
             endsAt: string | null;
             status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+            /**
+             * When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /**
+             * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+             */
+            allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
             /**
              * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              */
@@ -12945,6 +12995,14 @@ export type SportLeagueSeasonDto = {
                  */
                 endsAt: string | null;
                 status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+                /**
+                 * When a root admin last set the status by hand (#2013); null while its Matches set it.
+                 */
+                statusSetAt: string | null;
+                /**
+                 * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+                 */
+                allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
                 /**
                  * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                  */
@@ -13117,6 +13175,14 @@ export type SportLeagueSeasonListResponse = {
                      */
                     endsAt: string | null;
                     status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+                    /**
+                     * When a root admin last set the status by hand (#2013); null while its Matches set it.
+                     */
+                    statusSetAt: string | null;
+                    /**
+                     * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+                     */
+                    allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
                     /**
                      * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
                      */
@@ -13806,6 +13872,14 @@ export type SportEventDto = {
         endsAt: string | null;
         status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
         /**
+         * When a root admin last set the status by hand (#2013); null while its Matches set it.
+         */
+        statusSetAt: string | null;
+        /**
+         * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+         */
+        allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+        /**
          * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
          */
         seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -13967,10 +14041,6 @@ export type SportEventDto = {
          */
         contestCount: number;
     } | null;
-    /**
-     * Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.)
-     */
-    allowedTransitions: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
     /**
      * The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)
      */
@@ -14355,6 +14425,14 @@ export type SportEventListResponse = {
             endsAt: string | null;
             status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
             /**
+             * When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /**
+             * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+             */
+            allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+            /**
              * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              */
             seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -14516,10 +14594,6 @@ export type SportEventListResponse = {
              */
             contestCount: number;
         } | null;
-        /**
-         * Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.)
-         */
-        allowedTransitions: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
         /**
          * The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)
          */
@@ -14879,6 +14953,14 @@ export type SportEventResponse = {
             endsAt: string | null;
             status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
             /**
+             * When a root admin last set the status by hand (#2013); null while its Matches set it.
+             */
+            statusSetAt: string | null;
+            /**
+             * The statuses a root admin may set the slot to now (setEventSlotStatus); empty once COMPLETED or CANCELLED. Root admin only.
+             */
+            allowedStatusMoves: Array<'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+            /**
              * Copied from the definition when the Season was added, so a later format change never rewrites a past Season.
              */
             seriesFormat: 'SINGLE_GAME' | 'BEST_OF' | 'AGGREGATE';
@@ -15041,10 +15123,6 @@ export type SportEventResponse = {
             contestCount: number;
         } | null;
         /**
-         * Statuses the event may move to next, from the declared transition map. (Admin-only: operational detail no member surface reads.)
-         */
-        allowedTransitions: Array<'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
-        /**
          * The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)
          */
         syncKinds: Array<'FIELD' | 'SCORES'>;
@@ -15103,16 +15181,6 @@ export type UpdateSportEventRequest = {
      * false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true.
      */
     tellMembers?: boolean;
-};
-
-/**
- * Moves an event to its next lifecycle status, activating or settling its contests as that status requires.
- */
-export type TransitionSportEventRequest = {
-    /**
-     * One of the event's allowedTransitions. SCHEDULED from DRAFT is the release, which has its own action (releaseEvent).
-     */
-    toStatus: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 };
 
 /**
@@ -33954,6 +34022,10 @@ export type ProviderSyncFindingDto = {
         id: string;
         name: string;
         sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+        /**
+         * The URL segment of its sport: what a link to one of its events names the sport by.
+         */
+        sportUrlSegment: string;
     };
     /**
      * The event it is about; null when its kind names none.
@@ -34012,9 +34084,9 @@ export type ProviderSyncFindingDto = {
         displayName: string;
     } | null;
     /**
-     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
 };
 
 /**
@@ -34111,6 +34183,10 @@ export type ProviderSyncFindingListResponse = {
             id: string;
             name: string;
             sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
         };
         /**
          * The event it is about; null when its kind names none.
@@ -34169,9 +34245,9 @@ export type ProviderSyncFindingListResponse = {
             displayName: string;
         } | null;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -34203,6 +34279,10 @@ export type ProviderSyncFindingResponse = {
             id: string;
             name: string;
             sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
+            /**
+             * The URL segment of its sport: what a link to one of its events names the sport by.
+             */
+            sportUrlSegment: string;
         };
         /**
          * The event it is about; null when its kind names none.
@@ -34261,9 +34341,9 @@ export type ProviderSyncFindingResponse = {
             displayName: string;
         } | null;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     };
 };
 
@@ -39521,45 +39601,6 @@ export type ReleaseEventResponses = {
 
 export type ReleaseEventResponse = ReleaseEventResponses[keyof ReleaseEventResponses];
 
-export type TransitionEventData = {
-    body: TransitionSportEventRequest;
-    path: {
-        eventId: string;
-    };
-    query?: never;
-    url: '/api/v1/events/{eventId}/transition';
-};
-
-export type TransitionEventErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-};
-
-export type TransitionEventError = TransitionEventErrors[keyof TransitionEventErrors];
-
-export type TransitionEventResponses = {
-    /**
-     * One sport event.
-     */
-    200: SportEventResponse;
-};
-
-export type TransitionEventResponse = TransitionEventResponses[keyof TransitionEventResponses];
-
 export type ListEventRoundsData = {
     body?: never;
     path: {
@@ -40670,6 +40711,50 @@ export type ChooseEventSlotTiebreakerGameResponses = {
 };
 
 export type ChooseEventSlotTiebreakerGameResponse = ChooseEventSlotTiebreakerGameResponses[keyof ChooseEventSlotTiebreakerGameResponses];
+
+export type SetEventSlotStatusData = {
+    body: SetSeasonSlotStatusRequest;
+    path: {
+        eventId: string;
+        seasonSlotId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/slots/{seasonSlotId}/status';
+};
+
+export type SetEventSlotStatusErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+};
+
+export type SetEventSlotStatusError = SetEventSlotStatusErrors[keyof SetEventSlotStatusErrors];
+
+export type SetEventSlotStatusResponses = {
+    /**
+     * One sport event.
+     */
+    200: SportEventResponse;
+};
+
+export type SetEventSlotStatusResponse = SetEventSlotStatusResponses[keyof SetEventSlotStatusResponses];
 
 export type UpdateEventBracketMatchData = {
     body: UpdateSportEventRoundMatchRequest;

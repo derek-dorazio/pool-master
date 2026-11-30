@@ -15,12 +15,23 @@ export interface SlotStatusState {
   matchStatuses: MatchStatus[];
 }
 
+/** A root admin who set a slot's status by hand (#2013), and when. */
+export interface SlotStatusSetBy {
+  userId: string;
+  at: Date;
+}
+
 export interface SlotStatusRepository {
   /** Every slot of the event with its Matches' statuses; empty for an event that covers no slot. */
   findBySportEvent(sportEventId: string): Promise<SlotStatusState[]>;
   /**
    * Moves one Season slot from `from` to `to` with the jobs that follow it, only while it is still
-   * `from`; answers whether it moved.
+   * `from`; answers whether it moved. A root admin's move records `setBy`; a move its Matches made
+   * clears whoever set it last.
    */
-  transitionStatus(seasonSlotId: string, change: { from: SeasonSlotStatus; to: SeasonSlotStatus }, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
+  transitionStatus(
+    seasonSlotId: string,
+    change: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy },
+    jobs: readonly BackgroundJobRequest[],
+  ): Promise<boolean>;
 }

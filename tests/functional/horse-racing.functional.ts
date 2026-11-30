@@ -18,11 +18,10 @@ import {
   previewEventRaceResults,
   releaseEvent,
   runContestDraw,
-  transitionEvent,
   updateEventParticipants,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, placedTemplate } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, placedTemplate, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -187,7 +186,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     expect(horseOfEntry.size).toBe(2);
 
     // The race runs.
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
 
     // --- The finishing order: previewed, provisional, refused incomplete, then official -----
     const rows = await byParticipantId(a, eventId, [
@@ -234,7 +233,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
 
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(standingsOf(settled.entries)).toEqual(expected);

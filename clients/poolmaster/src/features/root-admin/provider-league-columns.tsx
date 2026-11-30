@@ -1,19 +1,10 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import type { ExplicitEnumOrder, Sport } from '@poolmaster/shared/domain';
+import type { ProviderLeagueDto } from '@/lib/api';
 
 /** One provider league with its provider's name, as the Provider leagues grid shows it. */
-export interface ProviderLeagueRow {
-  providerId: string;
-  providerName: string;
-  id: string;
-  code: string;
-  name: string;
-  sport: Sport;
-  quietAfterMinutes: number;
-  typicalGameMinutes: number;
-  isEnabled: boolean;
-}
+export type ProviderLeagueRow = ProviderLeagueDto & { providerId: string; providerName: string };
 
 const columnHelper = createColumnHelper<ProviderLeagueRow>();
 

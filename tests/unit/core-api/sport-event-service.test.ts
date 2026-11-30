@@ -1,4 +1,5 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { BackgroundJobType, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus } from '@poolmaster/shared/domain';
@@ -1133,6 +1134,19 @@ describe('SportEventService — read, update, delete', () => {
     expect(updated.event).toMatchObject({ name: 'Renamed', venue: undefined });
   });
 
+  it('queues a refresh of an event\'s status with the edit that switches its automatic lifecycle back on, so it catches up with its slots, and none while it stays on or goes off', async () => {
+    const { store, service } = setup();
+    const off = store.addEvent({ autoLifecycleEnabled: false });
+    const refreshes = () => store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_STATUS);
+
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, TELL);
+    expect(refreshes()).toEqual([expect.objectContaining({ payload: { sportEventId: off.id } })]);
+
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, TELL);
+    await service.updateEvent(off.id, { autoLifecycleEnabled: false }, TELL);
+    expect(refreshes()).toHaveLength(1);
+  });
+
   it('edits an event the provider has an id for, and 404s an unknown one', async () => {
     const { store, service } = setup();
     const linked = store.addEvent({ providerRef: { providerId: FEED, externalId: 'pga-2026-linked' } });
@@ -1289,7 +1303,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
 
   function setupHandlers() {
     const notice = recordingSportEventChangedNotice();
-    const { store, service, sportLeague, lifecycle } = setup(Sport.GOLF, notice);
+    const { store, service, sportLeague } = setup(Sport.GOLF, notice);
     const handlers = createEventHandlers({
       services: {
         sportEvents: service,
@@ -1304,11 +1318,11 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },
-      eventLifecycle: lifecycle,
       ingestion: stubInstance(IngestionService, {}),
       leaderboards: new RecordingLeaderboardRebuilds(),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
+      slotStatuses: stubInstance(SlotStatusService, {}),
     });
     return { store, service, sportLeague, notice, handlers };
   }
@@ -1375,11 +1389,11 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },
-      eventLifecycle: context.lifecycle,
       ingestion: stubInstance(IngestionService, {}),
       leaderboards: new RecordingLeaderboardRebuilds(),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
+      slotStatuses: stubInstance(SlotStatusService, {}),
     });
     const countContests = jest.spyOn(context.sportEvents, 'countContests');
     return { ...context, handlers, listBracket, countContests };

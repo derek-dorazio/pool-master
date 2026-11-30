@@ -22,7 +22,6 @@ import {
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import {
   ContestEntryStatus,
@@ -43,7 +42,7 @@ import {
   SportEventBracketResponseSchema,
   type PickEmLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -310,7 +309,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     });
 
     // --- Week 1 kicks off ---------------------------------------------------------------------------
-    expect((await transitionEvent({ client: a, path: { eventId: week1.eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     // A pick'em pool has its own leaderboard: the roster one refuses it.
     expectFunctionalError(await getContestLeaderboard({ client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
@@ -351,7 +350,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     });
 
     // --- Week 1 completes and settles; the contest goes on --------------------------------------
-    expect((await transitionEvent({ client: a, path: { eventId: week1.eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(await weeks()).toEqual([[week1.eventId, true, true, 136, [entries.alice], 3], [week2.eventId, false, false, null, [], 0]]);
     // The season places are by total points only: the week's tiebreaker does not split Alice and Bob there.
@@ -388,7 +387,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(1, 'home', 4), week2.pick(2, 'home', 3)] },
     })).data?.status).toBe(ContestEntryStatus.DRAFT);
 
-    expect((await transitionEvent({ client: a, path: { eventId: week2.eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     // Still in draft at the week's first kickoff, Cara's week can no longer change or be submitted.
     expectFunctionalError(
       await saveGamePicks({ client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(3, 'home', 2)], tiebreakerValue: 110 } }),
@@ -428,7 +427,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     });
 
     // --- Week 2 completes: the last week, so the season settles and the contest completes ------
-    expect((await transitionEvent({ client: a, path: { eventId: week2.eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     const finalBoard = {
       [entries.bob]: ['1', 13, [[7, '2', false], [6, '1', true]]],

@@ -18,7 +18,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
     severity: ProviderSyncFindingSeverity.WARNING,
     status: ProviderSyncFindingStatus.OPEN,
-    sportLeague: { id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', name: 'PGA TOUR', sport: Sport.GOLF },
+    sportLeague: { id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', name: 'PGA TOUR', sport: Sport.GOLF, sportUrlSegment: 'golf' },
     sportEvent: null,
     provider: null,
     providerValue: 'golfer-9',

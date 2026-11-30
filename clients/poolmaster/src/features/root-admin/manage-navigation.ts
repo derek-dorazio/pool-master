@@ -36,6 +36,11 @@ export function buildSportEventPath(sportUrlSegment: string, eventId: string) {
   return `${buildSportEventListPath(sportUrlSegment)}/${eventId}`;
 }
 
+/** The event page's Slots tab (#2004), where a root admin sets a slot's status (#2013). */
+export function buildSportEventSlotsPath(sportUrlSegment: string, eventId: string) {
+  return `${buildSportEventPath(sportUrlSegment, eventId)}/slots`;
+}
+
 /** The New test event page (#2004), opening on this sport league. */
 export function buildTestEventCreatePath(sportUrlSegment: string, sportLeagueId: string) {
   return `${buildSportEventListPath(sportUrlSegment)}/new?${new URLSearchParams({ sportLeagueId }).toString()}`;

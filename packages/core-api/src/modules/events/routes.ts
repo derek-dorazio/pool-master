@@ -38,6 +38,7 @@ import type { LeaderboardRebuilds } from '../contests/leaderboard-snapshots';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
+import type { SlotStatusService } from './slot-status-service';
 
 export interface EventsModuleOptions {
   /** The app's one status-change path, with its follow-ups (#1946). */
@@ -59,6 +60,8 @@ export interface EventsModuleOptions {
   webhookProviderIds: () => readonly string[];
   /** Each slot's tiebreaker game (#2048), built once with the app's findings and domain events. */
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
+  /** A root admin's slot status (#2013), on the app's one slot status service. */
+  slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
 }
 
 const TAGS = ['Events'];
@@ -110,7 +113,6 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
   const eventLifecycle = opts.eventLifecycleService;
   const handler = createEventHandlers({
     services: opts.services ?? createSportEventServices(prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents),
-    eventLifecycle,
     ingestion: opts.ingestionService,
     leaderboards: opts.leaderboards,
     eventOverviews: new SportLeaguePageService({
@@ -118,6 +120,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
         webhookProviderIds: opts.webhookProviderIds,
     }),
     slotTiebreakers: opts.slotTiebreakers,
+    slotStatuses: opts.slotStatuses,
   });
   const write = { onRequest: requireRootAdmin };
 
@@ -230,22 +233,6 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       },
     },
     handler: handler.releaseEvent,
-  });
-
-  fastify.post('/:eventId/transition', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Move a sport event to its next status',
-      description: 'Only to one of the event\'s allowedTransitions. Starting it activates its contests in the request; finishing or cancelling it queues a background job that settles them, so they reach COMPLETED shortly after this answers. '
-        + 'A DRAFT event is refused SCHEDULED with 409 SPORT_EVENT_RELEASE_REQUIRED: releasing it is its own action (releaseEvent). '
-        + '409 SPORT_EVENT_INVALID_TRANSITION when the event\'s status changed elsewhere while this request ran (the lifecycle scheduler, another admin) and it did not end in the status asked for. Root admin only.',
-      operationId: 'transitionEvent',
-      params: EVENT_PARAMS,
-      body: schemaRef('TransitionSportEventRequest'),
-      response: { 200: schemaRef('SportEventResponse'), ...errors(401, 403, 404, 409) },
-    },
-    handler: handler.transitionEvent,
   });
 
   // --- Rounds --------------------------------------------------------------------------
@@ -666,6 +653,29 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SportEventSlotTiebreakerResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.chooseEventSlotTiebreakerGame,
+  });
+
+  fastify.post('/:eventId/slots/:seasonSlotId/status', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a slot\'s status',
+      description: 'A root admin starts, completes or cancels one of the event\'s slots by hand (#2013), on a synced or a test event alike: to one of the slot\'s allowedStatusMoves. '
+        + 'The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event\'s status refresh and its contests going live. '
+        + 'The event then takes the status its slots give it in this request (a draft stays a draft, and an event whose automatic lifecycle is off keeps its own), and the answer is the event. '
+        + 'A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started; COMPLETED and CANCELLED are final. '
+        + 'Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. '
+        + '409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only.',
+      operationId: 'setEventSlotStatus',
+      params: {
+        type: 'object',
+        required: ['eventId', 'seasonSlotId'],
+        properties: { eventId: uuid, seasonSlotId: uuid },
+      },
+      body: schemaRef('SetSeasonSlotStatusRequest'),
+      response: { 200: schemaRef('SportEventResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.setEventSlotStatus,
   });
 
   fastify.patch('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber', {

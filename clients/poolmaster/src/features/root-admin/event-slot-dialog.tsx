@@ -1,25 +1,30 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import type { ReactNode } from 'react';
+import type { SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
   chooseEventSlotTiebreakerGame,
+  setEventSlotStatus,
   type SlotTiebreakerGameDto,
   type SportEventSlotTiebreakerDto,
   type SportLeagueSeasonSlotDto,
 } from '@/lib/api';
 import {
+  Button,
+  ConfirmDialog,
   DetailEditModal,
   formatDateTimeDisplay,
   FormField,
   LoadingState,
   Select,
   useDisplayPreferences,
+  type DetailAction,
   type DisplayPreferences,
   type Fact,
 } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
+import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
@@ -39,8 +44,9 @@ type TiebreakerValues = z.infer<typeof tiebreakerSchema>;
 /**
  * A slot on the Event page's Slots tab (⤢, #2004): all of it to read, with its tiebreaker game
  * (#2048), the one game whose combined score every contest covering the slot guesses. Edit chooses
- * another of the slot's games until the chosen one starts; the API says which can be chosen. The
- * slot itself is the sync's, or fixed once a test slot is made, so nothing else here edits.
+ * another of the slot's games until the chosen one starts; the API says which can be chosen. Its
+ * Actions set the slot's status by hand (#2013), to each status the API allows now: start it,
+ * complete it, or cancel it. The event follows from its slots.
  */
 export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; onClose: () => void; slot: SportLeagueSeasonSlotDto }) {
   const preferences = useDisplayPreferences();
@@ -70,6 +76,18 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
       logger.warn({ action: 'event.slot.tiebreaker.choose.failed', data: { eventId, seasonSlotId: slot.id }, err: error }, 'Choosing the slot\'s tiebreaker game was rejected'),
   });
 
+  const [statusTarget, setStatusTarget] = useState<SeasonSlotStatus | null>(null);
+  const statusMutation = useInvalidatingMutation({
+    mutationFn: async (toStatus: SeasonSlotStatus) => {
+      const response = await setEventSlotStatus({ path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
+      if (!response.data?.event) throwApiError(response.error, 'The slot status response is missing data.');
+    },
+    invalidates: [QueryKeys.rootAdmin.manageSport.event(eventId), QueryKeys.rootAdmin.manageSport.events],
+    onSuccess: () => setStatusTarget(null),
+    onError: (error) =>
+      logger.warn({ action: 'event.slot.status.set.failed', data: { eventId, seasonSlotId: slot.id }, err: error }, 'Setting the slot\'s status was rejected'),
+  });
+
   const testId = 'root-admin-event-slot-dialog';
   const facts: Fact[] = [
     { id: 'slot', label: 'Slot', value: slotLabel(slot), testId: `${testId}-slot` },
@@ -77,6 +95,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
     { id: 'starts', label: 'Starts', value: formatDateTimeDisplay(slot.startsAt, preferences, 'Not known yet'), testId: `${testId}-starts` },
     { id: 'ends', label: 'Ends', value: formatDateTimeDisplay(slot.endsAt, preferences, 'Not known yet'), testId: `${testId}-ends` },
     { id: 'status', label: 'Status', value: enumLabel('SeasonSlotStatus', slot.status), testId: `${testId}-status` },
+    { id: 'statusSet', label: 'Status set', value: slot.statusSetAt === null ? 'By its games' : `By a root admin, ${formatDateTimeDisplay(slot.statusSetAt, preferences)}`, testId: `${testId}-status-set` },
     { id: 'series', label: 'Series', value: `${enumLabel('SeriesFormat', slot.seriesFormat)} · ${String(slot.seriesGames)}`, testId: `${testId}-series` },
     { id: 'pairing', label: 'Pairing', value: enumLabel('SlotPairing', slot.pairing), testId: `${testId}-pairing` },
     { id: 'test', label: 'Test label', value: slot.label ?? 'Synced slot', testId: `${testId}-label` },
@@ -86,14 +105,27 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
   const choosable = tiebreaker?.games.filter((game) => game.choosable || game.id === tiebreaker.tiebreakerGameId) ?? [];
   const canChoose = tiebreaker !== undefined && tiebreaker.editable && tiebreaker.games.some((game) => game.choosable);
   const modal = dialog.modalProps(saveMutation);
+  const actions: DetailAction[] = slot.allowedStatusMoves.map((toStatus) => ({
+    id: `status-${toStatus}`,
+    name: `Set to ${enumLabel('SeasonSlotStatus', toStatus)}`,
+    description: 'The event follows from its slots, which can take contests live or settle them. Completed and Cancelled are final.',
+    control: (
+      <Button data-testid={`${testId}-status-${toStatus}`} onClick={() => setStatusTarget(toStatus)} size="sm" variant="secondary">
+        Set
+      </Button>
+    ),
+  }));
 
   return (
+    <>
     <DetailEditModal
       {...modal}
+      actions={actions}
       canSave={form.formState.isValid && form.formState.isDirty}
       errorFallback="We could not save the tiebreaker game."
       facts={facts}
       onEdit={canChoose ? modal.onEdit : undefined}
+      open={statusTarget === null}
       saveLabel="Save tiebreaker game"
       testId={testId}
       title={dialog.mode === 'view' ? slotLabel(slot) : `${slotLabel(slot)} · Edit`}
@@ -109,6 +141,21 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
         </Select>
       </FormField>
     </DetailEditModal>
+    <ConfirmDialog
+      confirmLabel={statusTarget ? `Set to ${enumLabel('SeasonSlotStatus', statusTarget)}` : 'Confirm'}
+      confirmTestId={`${testId}-status-confirm`}
+      description="The event follows from its slots, which can take contests live or settle them. Completed and Cancelled are final."
+      error={statusMutation.isError ? extractErrorMessage(statusMutation.error, { fallback: 'The slot status was not changed.' }) : undefined}
+      isPending={statusMutation.isPending}
+      onCancel={() => setStatusTarget(null)}
+      onConfirm={() => statusTarget && statusMutation.mutate(statusTarget)}
+      onOpenChange={(open) => !open && setStatusTarget(null)}
+      open={statusTarget !== null}
+      testId={`${testId}-status-modal`}
+      title={`Set ${slotLabel(slot)}'s status`}
+      tone="danger"
+    />
+    </>
   );
 }
 

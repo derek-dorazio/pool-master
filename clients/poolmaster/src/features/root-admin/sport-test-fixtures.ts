@@ -34,7 +34,7 @@ export const STANDARD_PLATFORM_PRICING_PROFILE_ID = '00000000-0000-4000-8000-000
 export function seasonSlotFixture(overrides: Partial<SportLeagueSeasonSlotDto> = {}): SportLeagueSeasonSlotDto {
   return {
     id: 'slot-1', slotDefinitionId: 'def-1', key: 'TEST_EVENT', slotKind: 'TOURNAMENT', weekNumber: null, name: null,
-    startsAt: '2026-05-07T12:00:00.000Z', endsAt: '2026-05-10T22:00:00.000Z', status: 'SCHEDULED',
+    startsAt: '2026-05-07T12:00:00.000Z', endsAt: '2026-05-10T22:00:00.000Z', status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
     seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED', isTestData: true, label: 'QA 1', window: null, ...overrides,
   };
 }
@@ -92,7 +92,6 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     releaseChecks: passingReleaseChecks(),
     lastAutoReleaseCheck: null,
-    allowedTransitions: ['CANCELLED'],
     syncKinds: [],
     createdAt: '2026-04-01T10:00:00.000Z',
     updatedAt: '2026-04-01T11:00:00.000Z',

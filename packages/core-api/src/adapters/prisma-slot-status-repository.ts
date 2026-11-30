@@ -1,11 +1,11 @@
 /**
  * Prisma adapter for Season slot status (#2013): each slot of an event with its Matches' statuses,
  * in two statements however many slots and Matches it has, and the guarded write that moves a
- * slot's status.
+ * slot's status, keeping the root admin who set it by hand (#2013).
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { SlotStatusRepository, SlotStatusState } from '@poolmaster/shared/db';
+import type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 
@@ -38,9 +38,16 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     }));
   }
 
-  async transitionStatus(seasonSlotId: string, { from, to }: { from: SeasonSlotStatus; to: SeasonSlotStatus }, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
+  async transitionStatus(
+    seasonSlotId: string,
+    { from, to, setBy }: { from: SeasonSlotStatus; to: SeasonSlotStatus; setBy?: SlotStatusSetBy },
+    jobs: readonly BackgroundJobRequest[],
+  ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const moved = await tx.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: seasonSlotId, status: from }, data: { status: to } });
+      const moved = await tx.sportLeagueSeasonCompetitionSlot.updateMany({
+        where: { id: seasonSlotId, status: from },
+        data: { status: to, statusSetAt: setBy?.at ?? null, statusSetByUserId: setBy?.userId ?? null },
+      });
       if (moved.count === 0) return false;
       await insertBackgroundJobs(tx, jobs);
       return true;

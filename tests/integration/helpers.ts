@@ -134,6 +134,8 @@ import { resolveMappedParticipantFindingsJobHandler } from '../../packages/core-
 import { PrismaSlotNamePatternRepository } from '../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { PrismaSlotTiebreakerRepository } from '../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { PrismaSlotStatusRepository } from '../../packages/core-api/src/adapters/prisma-slot-status-repository';
+import { SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
 import { PrismaProviderSyncFindingRepository } from '../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { ParticipantService } from '../../packages/core-api/src/modules/participants/service';
@@ -229,6 +231,23 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  */
 export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma()): EventLifecycleService {
   return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma) });
+}
+
+/**
+ * The slot status service (#2013) as index.ts builds it: the refresh jobs' and a root admin's slot
+ * status, over the event lifecycle and the sync findings.
+ */
+export function integrationSlotStatuses(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { eventLifecycle?: EventLifecycleService; domainEvents?: DomainEvents } = {},
+): SlotStatusService {
+  return new SlotStatusService({
+    slots: new PrismaSlotStatusRepository(prisma),
+    sportEvents: new PrismaSportEventRepository(prisma),
+    eventLifecycle: wiring.eventLifecycle ?? integrationEventLifecycle(prisma),
+    domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
+    findings: integrationSyncFindings(prisma),
+  });
 }
 
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
@@ -419,6 +438,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   // The championship year close (#2021), as index.ts wires it.
   const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger: testApp.log });
+  // A root admin's slot action (#2013) over the app's own lifecycle and follow-ups, as index.ts wires it.
+  const slotStatuses = integrationSlotStatuses(prisma, { eventLifecycle: eventLifecycleService, domainEvents });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
@@ -471,6 +492,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(eventsModule, {
     prefix: '/api/v1/events', eventLifecycleService, ingestionService, providerRegistry, cdn, domainEvents, leaderboards, webhookProviderIds,
     slotTiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents }),
+    slotStatuses,
   });
   testApp.register(sportsModule, { prefix: '/api/v1/sports' });
   testApp.register(eventPagesModule, { prefix: '/api/v1/event-pages' });

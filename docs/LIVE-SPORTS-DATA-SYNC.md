@@ -512,8 +512,9 @@ turns away rate limited, or one refused by its open circuit, writes nothing, so 
 scheduled and becomes overdue instead. Events have no postponed status of their own. A Game still
 `POSTPONED` more than 24 hours after its scheduled start (`gamePostponedWaitStart`, same file) raises
 a `GAME_POSTPONED_NO_DATE` WARNING from the same tick read, once per 24-hour wait, and resolves once
-the feed moves the Game to a new date or takes it out of `POSTPONED`. A root admin's action to
-complete its slot comes with the slot actions (#2013 part 3).
+the feed moves the Game to a new date or takes it out of `POSTPONED`. Its action, Complete slot,
+opens the event's Slots tab: a root admin completes the slot whose Game will not be played (the
+event completes once its other slots have), then resolves the finding.
 
 **Changed after completed (#2013).** A COMPLETED Season slot is final. When a slot refresh finds
 its Matches no longer complete it (a Match moved back from final, or the feed took back a

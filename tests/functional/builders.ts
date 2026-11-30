@@ -1,11 +1,11 @@
-import { createEvent, createLeague, createTestSlot, listEvents, loginUser, registerUser } from '@poolmaster/shared/generated/hey-api';
+import { createEvent, createLeague, createTestSlot, getEvent, listEvents, loginUser, registerUser, setEventSlotStatus } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { randomUUID } from 'node:crypto';
 import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRoundSlot } from '../support/event-edition';
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
 import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
-import { TemplateCoverageMode, type ContestRules, type SelectionType, type Sport } from '@poolmaster/shared/domain';
+import { type SportEventStatus, TemplateCoverageMode, type ContestRules, type SelectionType, type Sport } from '@poolmaster/shared/domain';
 import {
   createAuthenticatedClient,
   createFunctionalEmail,
@@ -13,6 +13,7 @@ import {
   getSdkClient,
 } from './setup';
 import { insertTestSportLeague } from '../support/test-sport-league';
+import { testSlotsToSet } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
 
 function describeSdkFailure(result: {
   response?: Response | undefined;
@@ -456,4 +457,26 @@ export async function seasonEvents(client: Client, sportLeagueId: string, champi
   const listed = await listEvents({ client, query: { sportLeagueSeasonId } });
   if (!listed.data) throw new Error(`Could not list the Season's events: ${JSON.stringify(listed.error)}`);
   return listed.data.events;
+}
+
+/**
+ * Plays an event forward as a root admin does by hand (#2013), through the slots `testSlotsToSet`
+ * names, as the test-data run does. The event follows its slots in the same request; one whose
+ * automatic lifecycle is on may already be following its results in a job, so the test waits for
+ * it. Answers the event's last response.
+ */
+export async function setEventSlotsStatus(client: Client, eventId: string, toStatus: typeof SportEventStatus.IN_PROGRESS | typeof SportEventStatus.COMPLETED) {
+  const read = await getEvent({ client, path: { eventId } });
+  if (!read.data) throw new Error(`Could not read event ${eventId}: ${JSON.stringify(read.error)}`);
+  let response: Awaited<ReturnType<typeof getEvent>> = read;
+  for (const slot of testSlotsToSet(read.data.event.slots, toStatus)) {
+    const set = await setEventSlotStatus({ client, path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
+    if (!set.data) throw new Error(`Could not set slot ${slot.id} to ${toStatus}: ${JSON.stringify(set.error)}`);
+    response = set;
+  }
+  for (let attempt = 0; attempt < 50 && response.data?.event.status !== toStatus; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    response = await getEvent({ client, path: { eventId } });
+  }
+  return response;
 }

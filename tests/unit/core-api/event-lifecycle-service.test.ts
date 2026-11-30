@@ -7,7 +7,7 @@ import {
   MatchStatus,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
-  SPORT_EVENT_STATUS_TRANSITIONS,
+  isDeclaredSportEventTransition,
   SeasonSlotStatus,
   SelectionType,
   SlotKind,
@@ -193,28 +193,17 @@ function seededEvents(overrides: Partial<SportEvent> = {}) {
   return { sportEvents: store.sportEventRepo(), storedEvent: () => store.events[0], statusJobs: () => store.backgroundJobs };
 }
 
-describe('SPORT_EVENT_STATUS_TRANSITIONS exhaustiveness', () => {
-  it('pool-master-g1z declares a row for every SportEventStatus value', () => {
-    // Compile-time exhaustiveness comes from the `satisfies` clause on the
-    // const itself; this is the runtime companion proving no key was silently
-    // dropped by an edit that also touched the type.
-    expect(Object.keys(SPORT_EVENT_STATUS_TRANSITIONS).sort()).toEqual(
-      Object.values(SportEventStatus).sort(),
-    );
-  });
-});
-
-describe('SPORT_EVENT_STATUS_TRANSITIONS DRAFT row (#431)', () => {
+describe('isDeclaredSportEventTransition DRAFT moves (#431)', () => {
   it('lets a draft move only to SCHEDULED (its release) or CANCELLED', () => {
-    expect(SPORT_EVENT_STATUS_TRANSITIONS[SportEventStatus.DRAFT]).toEqual([
+    expect(Object.values(SportEventStatus).filter((to) => isDeclaredSportEventTransition(SportEventStatus.DRAFT, to))).toEqual([
       SportEventStatus.SCHEDULED,
       SportEventStatus.CANCELLED,
     ]);
   });
 
   it('gives no status a way back to DRAFT', () => {
-    for (const targets of Object.values(SPORT_EVENT_STATUS_TRANSITIONS)) {
-      expect(targets).not.toContain(SportEventStatus.DRAFT);
+    for (const from of Object.values(SportEventStatus)) {
+      expect(isDeclaredSportEventTransition(from, SportEventStatus.DRAFT)).toBe(false);
     }
   });
 });
@@ -260,7 +249,7 @@ describe('EventLifecycleService release guard (#431)', () => {
     expect(start.releasedAt).toBeUndefined();
   });
 
-  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards, the start also takes its contests live', async () => {
+  it('writes each status change\'s jobs with the change itself: the release rebuilds the event\'s boards and catches it up with its slots, the start also takes its contests live', async () => {
     const store = new InMemorySportEvents();
     store.addEvent({ id: 'sport-event-1', name: 'PGA Championship', startDate: new Date('2026-05-14T12:00:00.000Z'), status: SportEventStatus.DRAFT, sportLeagueSeasonId: 'season-2026' });
     const jobs = startedJobs();
@@ -269,10 +258,11 @@ describe('EventLifecycleService release guard (#431)', () => {
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.SCHEDULED, actor: { type: 'ROOT_ADMIN' }, release: true });
     await service.applySportEventStatusTransition({ sportEventId: 'sport-event-1', toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'SYSTEM' } });
 
-    expect(store.backgroundJobs.map((job) => job.payload)).toEqual([
-      { subject: 'EVENT', id: 'sport-event-1' },
-      { sportEventId: 'sport-event-1' },
-      { subject: 'EVENT', id: 'sport-event-1' },
+    expect(store.backgroundJobs.map((job) => [job.type, job.payload])).toEqual([
+      [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
+      [BackgroundJobType.REFRESH_EVENT_STATUS, { sportEventId: 'sport-event-1' }],
+      [BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'sport-event-1' }],
+      [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'EVENT', id: 'sport-event-1' }],
     ]);
     expect(jobs.queued).toHaveBeenCalledTimes(2);
   });
