@@ -99,6 +99,17 @@ describe('IngestionPersistence', () => {
   const withRebuilds = () => new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
   const eventIdOf = async (externalId: string) => (await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere('balldontlie', externalId) })).id;
 
+  it('writes a field job\'s field into the event the job is about and leaves another event sharing the provider\'s id alone (#2154)', async () => {
+    const detail = await linkedField('integration-shared-provider-id', 'ingestion-shared-1');
+    const other = await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere('balldontlie', detail.externalId) });
+    const own = await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId: detail.externalId, name: 'Shared id, second competition', startDate: detail.startDate });
+
+    await new IngestionPersistence(getAppPrisma(), testDomainEvents()).persistEventDetailWithDiagnostics(detail, { sportEventId: own.id });
+
+    await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId: own.id } })).resolves.toBe(1);
+    await expect(getPrisma().sportEventParticipant.count({ where: { sportEventId: other.id } })).resolves.toBe(0);
+  });
+
   it('writes the event\'s leaderboard rebuild job with the field a sync changes, and none for a sync that changes nothing (#1466)', async () => {
     const detail = await linkedField('integration-rebuild-sync', 'ingestion-rebuild-1');
     const persistence = withRebuilds();
