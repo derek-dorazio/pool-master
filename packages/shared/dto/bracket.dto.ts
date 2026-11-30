@@ -121,7 +121,7 @@ const MatchSideTeamDtoSchema = z.object({
 
 /** Both sides of a match, once each: checked here rather than as a fixed-length array, so clients read a plain list. */
 const bothSides = <T extends z.ZodType<{ sideNumber: number }>>(side: T) => z.array(side)
-  .refine((sides) => sides.length === 2 && new Set(sides.map((each) => each.sideNumber)).size === 2, { message: 'Name side 1 and side 2 once each.' });
+  .refine((sides) => sides.length === 2 && new Set(sides.map((each) => each.sideNumber)).size === 2, { error: 'Name side 1 and side 2 once each.' });
 
 export const LoadSportEventBracketMatchSchema = z.object({
   roundNumber: z.number().int().min(1).describe('A round the event has.'),

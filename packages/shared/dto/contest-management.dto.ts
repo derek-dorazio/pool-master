@@ -307,7 +307,7 @@ export const UpdateContestConfigTemplateRequestSchema = z.object({
   coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots.'),
   slotDefinitionIds: z.array(z.uuid()).min(1).optional().describe('The slot definitions the template covers from now on, each of its own sport league (#2010). Contests already made keep the slots they copied. A bracket lists only knockout slots.'),
 }).refine((value) => Object.keys(value).length > 0, {
-  message: 'At least one contest template property must be provided.',
+  error: 'At least one contest template property must be provided.',
 }).describe('Contest template update payload. Every field optional; at least one is required.');
 export type UpdateContestConfigTemplateRequest = z.infer<
   typeof UpdateContestConfigTemplateRequestSchema

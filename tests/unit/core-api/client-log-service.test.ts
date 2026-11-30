@@ -180,7 +180,7 @@ describe('auth guard optional auth binding for client logs', () => {
         sub: '44444444-4444-4444-8444-444444444444',
         email: 'member@example.com',
         sid: '55555555-5555-4555-8555-555555555555',
-      },
+      } satisfies jwt.JwtPayload,
       'poolmaster-dev-secret-change-in-production',
       { expiresIn: '15m' },
     );
@@ -236,7 +236,7 @@ describe('auth guard optional auth binding for client logs', () => {
         sub: 'a0000000-0000-4000-8000-000000000001',
         email: 'member@example.com',
         sid: 'b0000000-0000-4000-8000-000000000002',
-      },
+      } satisfies jwt.JwtPayload,
       'poolmaster-dev-secret-change-in-production',
       { expiresIn: '15m' },
     );

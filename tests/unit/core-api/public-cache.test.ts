@@ -22,7 +22,7 @@ process.env.JWT_SECRET = JWT_SECRET;
 const TERRAFORM = readFileSync(join(__dirname, '../../../infrastructure/terraform/cloudfront.tf'), 'utf8');
 
 function accessToken(): string {
-  return jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin: false }, JWT_SECRET, { expiresIn: '15m' });
+  return jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin: false } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
 }
 
 async function buildApp(): Promise<FastifyInstance> {
