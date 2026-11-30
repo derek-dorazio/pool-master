@@ -53,7 +53,6 @@ export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
 export const UpdateContestRequestSchema = z.object({
   name: z.string().min(1).max(100).optional(),
-  startsAt: z.iso.datetime().optional(),
   endsAt: z.iso.datetime().optional(),
 }).describe('Patch payload for updating editable contest metadata.');
 export type UpdateContestRequest = z.infer<typeof UpdateContestRequestSchema>;
@@ -138,7 +137,7 @@ export const ContestDtoSchema = z.object({
   myEntryIds: z.array(z.string()).optional().describe('The requester\'s own squad\'s entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.'),
   progress: ContestProgressDtoSchema.nullable().optional().describe('How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only.'),
   entriesPerContest: z.number().int().min(1).nullable().describe('The most entries the contest takes, every squad\'s drafts included: its league plan\'s cap or its expansion (#987), whichever is higher. Null for no limit.'),
-  startsAt: z.iso.datetime().nullable().optional(),
+  startsAt: z.iso.datetime().nullable().optional().describe('When the contest closes to entries and goes live (#2015): its first covered Game\'s start, or a squares grid\'s own Game\'s kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.'),
   endsAt: z.iso.datetime().nullable().optional(),
   drawnAt: z.iso.datetime().nullable().optional().describe('When a random-draw contest\'s draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other selection type.'),
   createdAt: z.iso.datetime().optional(),

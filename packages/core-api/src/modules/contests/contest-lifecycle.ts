@@ -13,7 +13,12 @@ import type { ContestRepository, ContestStatusTransition } from '@poolmaster/sha
 import { DomainEventType, type ContestStatusChanged, type DomainEvents } from '../domain-events';
 
 /** A contest's move: the guarded write's statuses and timestamps, and the sport event that caused it, if one did. */
-export type ContestStatusChange = Omit<ContestStatusTransition, 'jobs'> & Pick<ContestStatusChanged, 'sportEventId'>;
+/**
+ * A move as the lifecycle asks for it: the guarded write, the event that caused it, and the start
+ * a move to OPEN or ACTIVE was due at, which its follow-ups (a reopen's email) carry. The start is
+ * not stored: a contest's cutoff is computed from its covered slots (#2015).
+ */
+export type ContestStatusChange = Omit<ContestStatusTransition, 'jobs'> & Pick<ContestStatusChanged, 'sportEventId' | 'startsAt'>;
 
 export class ContestLifecycle {
   constructor(
@@ -60,6 +65,6 @@ function statusChanged(contestId: string, change: ContestStatusChange): ContestS
   };
 }
 
-function transitionOf({ sportEventId: _cause, ...transition }: ContestStatusChange): Omit<ContestStatusTransition, 'jobs'> {
+function transitionOf({ sportEventId: _cause, startsAt: _due, ...transition }: ContestStatusChange): Omit<ContestStatusTransition, 'jobs'> {
   return transition;
 }

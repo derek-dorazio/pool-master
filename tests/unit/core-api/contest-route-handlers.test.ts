@@ -35,6 +35,9 @@ const me = authUser('user-1');
 const read = <Board>(board: Board) => ({ version: 4, computedFrom: AT, board });
 const etag = `"lb-4-${AT.getTime()}"`;
 
+/** The start the service computes for contest-1, its cutoff (#2015). */
+const CONTEST_START = new Date('2026-04-09T11:40:00.000Z');
+
 function contestService(overrides: Record<string, unknown> = {}) {
   return {
     listByLeague: jest.fn((..._args: unknown[]) => Promise.resolve([contest])),
@@ -44,6 +47,7 @@ function contestService(overrides: Record<string, unknown> = {}) {
     countAllEntriesByContest: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', 5]]))),
     findLiveProgress: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', { played: 2, total: 4, unit: 'WEEKS' }]]))),
     findCurrentSlotIds: jest.fn((..._args: unknown[]) => new Map([['contest-1', 'slot-1']])),
+    findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', CONTEST_START]]))),
     listFinishedYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], places: [{ entryId: entry.id, position: 3, displayPosition: 'T3' }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
@@ -88,8 +92,10 @@ describe('contest read handlers', () => {
     expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false }, 2025);
     expect(reply.body).toMatchObject({ contests: [{
       id: 'contest-1', entryCount: 3, allEntryCount: 5, entriesPerContest: 50, progress: { played: 2, total: 4, unit: 'WEEKS' }, sportEvents: [{ name: 'The Masters' }], currentSlotId: 'slot-1',
+      startsAt: CONTEST_START.toISOString(),
     }] });
     expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
+    expect(fake.findContestStarts).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findLiveProgress).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
   });
 
@@ -257,20 +263,20 @@ describe('contest entry handlers', () => {
 });
 
 describe('contest update and delete handlers', () => {
-  it('updates a contest\'s name and dates, reading the dates as dates, and answers with the contest', async () => {
+  it('updates a contest\'s name and end, reading the end as a date, and answers with the contest at its computed start', async () => {
     const fake = contestService();
     const handlers = handlersOver(fake);
 
     const reply = await callHandler(handlers.updateContest, stubRequest({
-      params: contestParams, body: { name: 'Majors', startsAt: '2026-04-09T12:00:00.000Z', endsAt: '2026-04-12T23:00:00.000Z' },
+      params: contestParams, body: { name: 'Majors', endsAt: '2026-04-12T23:00:00.000Z' },
     }));
     await callHandler(handlers.updateContest, stubRequest({ params: contestParams, body: { name: 'Majors' } }));
 
     expect(fake.updateContest.mock.calls).toEqual([
-      ['contest-1', { name: 'Majors', startsAt: new Date('2026-04-09T12:00:00.000Z'), endsAt: new Date('2026-04-12T23:00:00.000Z') }],
-      ['contest-1', { name: 'Majors', startsAt: undefined, endsAt: undefined }],
+      ['contest-1', { name: 'Majors', endsAt: new Date('2026-04-12T23:00:00.000Z') }],
+      ['contest-1', { name: 'Majors', endsAt: undefined }],
     ]);
-    expect(reply.body).toMatchObject({ contest: { id: 'contest-1', entriesPerContest: 50 } });
+    expect(reply.body).toMatchObject({ contest: { id: 'contest-1', entriesPerContest: 50, startsAt: CONTEST_START.toISOString() } });
   });
 
   it('answers an updated contest with no entry cap with none', async () => {

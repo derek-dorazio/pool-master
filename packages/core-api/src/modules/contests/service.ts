@@ -171,7 +171,6 @@ export interface ContestViewer {
 
 export interface UpdateContestInput {
   name?: string;
-  startsAt?: Date;
   endsAt?: Date;
 }
 
@@ -477,6 +476,18 @@ export class ContestService {
   /** Every entry each contest holds, drafts included, as its cap counts them (#1781). */
   async countAllEntriesByContest(contestIds: string[]): Promise<Map<string, number>> {
     return this.deps.entries.countByContests(contestIds);
+  }
+
+  /**
+   * When each contest closes to entries and goes live, by contest id (#2015): its cutoff on its
+   * first event in play order, the first covered Game's start or a squares grid's own Game's
+   * kickoff, as the lifecycle takes it live. Null until that game is scheduled. Computed, never
+   * stored: a contest has no start column (dropped by #2015), so a start never drifts from its
+   * cutoff; do not add one back. The same few reads however many contests (`findWindowsOfContests`).
+   */
+  async findContestStarts(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, Date | null>> {
+    const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
+    return new Map(contests.map((contest) => [contest.id, windows.get(contest.id)?.at(0)?.window.startDate ?? null]));
   }
 
   /**

@@ -1,0 +1,94 @@
+/**
+ * One cutoff rule, two readers (#2015), against Postgres: the computed cutoff the API returns and
+ * the lifecycle goes by (`cutoffTiming` of `contestCutoff`) and the SQL that leaves out drafts that
+ * can never open (`neverOpeningDraft`, read by the league's current contests and the year close)
+ * agree on every slot state a draft can cover. No mocks.
+ */
+import { randomUUID } from 'node:crypto';
+import { hasSportEventStarted, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { neverOpeningDraft } from '../../../packages/core-api/src/adapters/never-opening-draft';
+import { contestCutoff, cutoffTiming } from '../../../packages/core-api/src/modules/contests/entry-window';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { fixtureSeasonId } from '../../support/event-edition';
+import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { sportPlay } from '../../support/sport-play';
+import { sportRowKeys } from '../../support/sport-rows';
+import { linkTestSlot } from '../../support/test-slots';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+const NOW = new Date('2026-01-15T12:00:00.000Z');
+const HOUR = 60 * 60_000;
+
+interface DraftCase {
+  name: string;
+  /** The covered slot: synced unless `isTestData`, with its status and first game's start. */
+  slot: { isTestData: boolean; status: SeasonSlotStatus; startsAt: Date | null };
+  event: { status: SportEventStatus; startDate: Date };
+}
+
+const UPCOMING_EVENT = { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 48 * HOUR) };
+const CASES: DraftCase[] = [
+  { name: 'a synced slot under way', slot: { isTestData: false, status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT },
+  { name: 'a synced slot complete', slot: { isTestData: false, status: SeasonSlotStatus.COMPLETED, startsAt: new Date(NOW.getTime() - 24 * HOUR) }, event: UPCOMING_EVENT },
+  { name: 'a synced slot scheduled in the past', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT },
+  { name: 'a synced slot scheduled ahead', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() + HOUR) }, event: UPCOMING_EVENT },
+  { name: 'a synced slot not scheduled yet', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: UPCOMING_EVENT },
+  { name: 'a synced slot cancelled', slot: { isTestData: false, status: SeasonSlotStatus.CANCELLED, startsAt: new Date(NOW.getTime() - HOUR) }, event: UPCOMING_EVENT },
+  { name: 'a synced slot ahead on a finished event', slot: { isTestData: false, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() + HOUR) }, event: { status: SportEventStatus.COMPLETED, startDate: new Date(NOW.getTime() - 48 * HOUR) } },
+  { name: 'a test slot on an event past its start', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: { status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() - HOUR) } },
+  { name: 'a test slot on an event under way', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: { status: SportEventStatus.IN_PROGRESS, startDate: new Date(NOW.getTime() + HOUR) } },
+  { name: 'a test slot on an event ahead', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null }, event: UPCOMING_EVENT },
+];
+
+/** A draft tiered contest covering one slot of its own event, in a sport league of its own. */
+async function draftCovering(draft: DraftCase): Promise<string> {
+  const prisma = getPrisma();
+  const suffix = randomUUID().slice(0, 8);
+  const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
+  const sportLeague = await prisma.sportLeague.create({
+    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Cutoff League ${suffix}` },
+  });
+  const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2025);
+  const event = await prisma.sportEvent.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `Cutoff ${draft.name} ${suffix}`, ...draft.event } });
+  const seasonSlotId = await linkTestSlot(prisma, event, draft.slot.isTestData);
+  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: draft.slot.status, startsAt: draft.slot.startsAt } });
+  const league = await prisma.league.create({ data: { cupName: 'Cutoff Cup', leagueCode: `CUT${suffix.toUpperCase()}`, name: `Cutoff League ${suffix}` } });
+  const contest = await prisma.contest.create({
+    data: {
+      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2025, name: `Draft on ${draft.name}`, status: 'DRAFT', selectionType: 'TIERED',
+      seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } },
+    },
+  });
+  return contest.id;
+}
+
+describe('the computed cutoff and the never-opening draft SQL agree (#2015)', () => {
+  it.each(CASES.map((draft) => [draft.name, draft] as const))('agree for a draft covering %s', async (_name, draft) => {
+    const contestId = await draftCovering(draft);
+    const contest = await new PrismaContestRepository(getAppPrisma()).findById(contestId);
+    if (contest === null) throw new Error('The draft was not read back.');
+    const [sportEventId] = contest.sportEventIds;
+    const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(sportEventId);
+    if (sportEvent === null) throw new Error('The draft\'s event was not read back.');
+
+    const pastCutoff = hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), NOW);
+    const hiddenBySql = await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW) } });
+
+    expect(hiddenBySql === 1).toBe(pastCutoff);
+  });
+
+  it('covers both answers, so the agreement is not one of every draft open or every draft closed', async () => {
+    const answers = await Promise.all(CASES.map(async (draft) => {
+      const contestId = await draftCovering(draft);
+      return (await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW) } })) === 1;
+    }));
+
+    expect(new Set(answers)).toEqual(new Set([true, false]));
+  });
+});

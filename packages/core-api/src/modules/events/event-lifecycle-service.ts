@@ -117,7 +117,7 @@ export interface EventLifecycleContestDeps {
   configurations: Pick<ContestConfigurationRepository, 'findByContests'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** Where a draft field contest that can never open is raised (#2015). */
-  findings: Pick<ProviderSyncFindingService, 'raise'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
 }
 
 /** A contest starts from OPEN; any other status is left where it is. */
@@ -461,7 +461,7 @@ export class EventLifecycleService {
         activatedCount++;
       }
     }
-    await this.raiseFieldContestsThatCannotOpen(sportEvent, atCutoff.filter((contest) => contest.status === ContestStatus.DRAFT), now, games);
+    await this.checkFieldContestsThatCannotOpen(sportEvent, atCutoff.filter((contest) => contest.status === ContestStatus.DRAFT), now, games);
     return activatedCount;
   }
 
@@ -469,9 +469,10 @@ export class EventLifecycleService {
    * A draft field contest opens only once every team of its first slot is known (#2015). One whose
    * first slot, on this event, is fed by earlier slots' games (`slotWaitsForFeedingGames`) and has
    * started with a team still undecided can never open: the league's rounds overlap. One FIELD_CONTEST_CANNOT_OPEN warning per event tells a root admin. The games
-   * are read only when such a draft is past its cutoff.
+   * are read only when such a draft is past its cutoff, and once every such draft's teams are
+   * known the event's warning resolves, since those drafts can open now.
    */
-  private async raiseFieldContestsThatCannotOpen(
+  private async checkFieldContestsThatCannotOpen(
     sportEvent: SportEvent,
     drafts: readonly Contest[],
     now: Date,
@@ -488,16 +489,18 @@ export class EventLifecycleService {
     if (pastCutoff.length === 0) return;
     const games = knownGames ?? await this.contestDeps.matches.findBySportEvent(sportEvent.id);
     const undecided = [...new Set(pastCutoff)].filter((seasonSlotId) => !isSlotFieldDecided(games, seasonSlotId));
-    if (undecided.length === 0) return;
+    const subject = { kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: sportEvent.sportLeagueId, sportEventId: sportEvent.id };
+    if (undecided.length === 0) {
+      await this.contestDeps.findings.resolveOfEvent(subject);
+      return;
+    }
     this.logger?.warn(
       { sportEventId: sportEvent.id, seasonSlotIds: undecided },
       'Draft field contests reached their cutoff with their first slot\'s teams undecided, so they can never open',
     );
     await this.contestDeps.findings.raise([{
-      kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN,
+      ...subject,
       severity: ProviderSyncFindingSeverity.WARNING,
-      sportLeagueId: sportEvent.sportLeagueId,
-      sportEventId: sportEvent.id,
       providerId: null,
       providerValue: null,
       providerValueName: null,
