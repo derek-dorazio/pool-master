@@ -26,13 +26,13 @@ import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
  * Games in a full NFL postseason: six Wild Card, four Divisional, two Conference Championship
  * and the Super Bowl. A postseason with fewer is not over, however many of its games are.
  */
-export const NFL_POSTSEASON_GAMES = 13;
+const NFL_POSTSEASON_GAMES = 13;
 
 /** Rounds of an NFL postseason: Wild Card, Divisional, Conference Championship and the Super Bowl. */
-export const NFL_POSTSEASON_ROUNDS = 4;
+const NFL_POSTSEASON_ROUNDS = 4;
 
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
-export const NFL_PLAYOFF_SEEDS = 7;
+const NFL_PLAYOFF_SEEDS = 7;
 
 /** The conferences in the bracket's order: the AFC's matches come first, and its champion is the Super Bowl's home side. */
 const NFL_CONFERENCES = ['AFC', 'NFC'] as const;
@@ -105,7 +105,7 @@ export function toNflSportEvent(scope: NflScope, games: readonly NflGame[]): Spo
  * whether its games are all it will have: a scope's, or a week event's read by its slot's code
  * (#2182), which keeps the id it was asked by and is one round.
  */
-export function toNflGamesEvent(externalId: string, name: string, games: readonly NflGame[], shape: { rounds: number; complete: boolean }): SportEvent {
+function toNflGamesEvent(externalId: string, name: string, games: readonly NflGame[], shape: { rounds: number; complete: boolean }): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), shape.complete);
   return {

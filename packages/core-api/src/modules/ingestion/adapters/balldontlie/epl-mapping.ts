@@ -51,7 +51,7 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no id)' : String(match.id)}`;
 
 /** One event for a matchweek's matches, which must be at least one. */
-export function toEplMatchweekEvent(scope: EplScope, matches: readonly SoccerMatch[]): SportEvent {
+function toEplMatchweekEvent(scope: EplScope, matches: readonly SoccerMatch[]): SportEvent {
   return toEplGamesEvent(eplScopeId(scope), `Premier League Matchweek ${String(scope.matchweek)}`, matches);
 }
 
