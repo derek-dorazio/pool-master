@@ -24,7 +24,12 @@ import {
   tellLeaguesEventCancelledHandler,
   tellLeaguesEventRescheduledHandler,
 } from '../notifications/contest-email-job-requests';
-import { activateEventContestsHandler, activateSlotContestsHandler } from '../events/event-contests-job-requests';
+import {
+  activateEventContestsHandler,
+  activateSlotContestsHandler,
+  reopenRescheduledEventContestsHandler,
+  reopenRescheduledSlotContestsHandler,
+} from '../events/event-contests-job-requests';
 import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { refreshDecidedGameSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
@@ -40,7 +45,7 @@ export const DOMAIN_EVENT_HANDLERS = {
     tellLeaguesEventCancelledHandler,
     rebuildEventLeaderboardsHandler,
   ],
-  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler],
+  [DomainEventType.SPORT_EVENT_RESCHEDULED]: [tellLeaguesEventRescheduledHandler, reopenRescheduledEventContestsHandler],
   [DomainEventType.SPORT_EVENT_RESULTS_CHANGED]: [rebuildChangedResultsLeaderboardsHandler],
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [refreshSlotTiebreakersHandler],
   [DomainEventType.GAME_DECIDED]: [settleDecidedGameContestsHandler, rebuildDecidedGameLeaderboardsHandler, refreshDecidedGameSlotTiebreakersHandler],
@@ -60,4 +65,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved its event.
   [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler],
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, closeSeasonChampionshipYearsHandler],
+  // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
+  [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],
 } as const satisfies DomainEventHandlerMap;

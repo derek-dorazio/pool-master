@@ -493,6 +493,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.seasonSlotId),
+      REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
     },
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,
