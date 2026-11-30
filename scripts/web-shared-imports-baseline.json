@@ -50,8 +50,6 @@
       "reason": "Checks an error code the API sent against the contract's codes."
     }
   ],
-  "AUTO_RELEASE_DAYS_MAX": 1,
-  "blocksManualRelease": 1,
   "buildEventPagePath": 1,
   "CHAMPIONSHIP_MATRIX_PLACES": 1,
   "ContestStatusOrderForHomeCurrent": 1,

@@ -4,6 +4,7 @@
  */
 
 import {
+  AUTO_RELEASE_DAYS_RANGE,
   SportLeagueIssueType,
   adminSlotStatusMoves,
   assertNever,
@@ -70,6 +71,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     isActive: sportLeague.isActive,
     selectedProviderMapping: sportLeague.selectedProviderMapping === null ? null : { ...sportLeague.selectedProviderMapping },
     autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
+    autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,
     platformPricingProfileId: sportLeague.platformPricingProfileId,
     noun: sportLeague.noun,

@@ -772,6 +772,40 @@ export function hasSportEventStarted(
   return startsAt <= now.getTime();
 }
 
+/** The Season slot statuses that say a game of the slot has started: in progress or complete, never cancelled. */
+export const STARTED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
+
+/** Whether a Season slot's status says a game of it has started. */
+export function isSeasonSlotStatusStarted(status: SeasonSlotStatus): boolean {
+  return STARTED_SEASON_SLOT_STATUSES.includes(status);
+}
+
+/** A Season slot as the "has it started" rule reads it: its status, its first game's start (null before the sync places one), and whether it is test data. */
+export interface SeasonSlotStartTiming {
+  status: SeasonSlotStatus;
+  startsAt: Date | null;
+  isTestData: boolean;
+}
+
+/**
+ * The one rule for whether a Season slot has started (#2013, #2049), which a contest's cutoff, a
+ * draft that can never open and a release's next slot all read. A synced slot has started once its
+ * status says so (the feed saw a game start, however early) or, when not cancelled, once its first
+ * game's start has passed (however late the feed is); one with no start yet is not scheduled, so it
+ * has not. A test slot is never scheduled by the sync and a root admin moves its event by hand, so
+ * it goes by its event's timing.
+ */
+export function hasSeasonSlotStarted(
+  slot: SeasonSlotStartTiming,
+  event: { status: SportEventStatus; startDate: Date | string | null },
+  now: Date,
+): boolean {
+  if (slot.isTestData) return hasSportEventStarted(event, now);
+  if (isSeasonSlotStatusStarted(slot.status)) return true;
+  if (slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null) return false;
+  return slot.startsAt.getTime() <= now.getTime();
+}
+
 /**
  * The statuses an event can still take a contest in: released and not yet started (or moved), or a
  * knockout under way for a squares game to come. A finished or called
@@ -903,8 +937,6 @@ export const AutoReleaseCheckOutcomeOrder = explicitOrder<AutoReleaseCheckOutcom
  * each is passed or failed on the value it carries (`release-checks.ts`).
  */
 export const ReleaseCheckKey = {
-  /** Its start is still ahead: a started event can no longer be released. Value: the start. */
-  NOT_STARTED: 'NOT_STARTED',
   /** Its rounds are scheduled. Value: how many rounds it has. */
   ROUNDS_SCHEDULED: 'ROUNDS_SCHEDULED',
   /** Its field is loaded. Value: how many participants are in it. */
@@ -917,20 +949,46 @@ export const ReleaseCheckKey = {
   PRICES_ASSIGNED: 'PRICES_ASSIGNED',
   /** Its bracket is complete. Only an event played as matches has it. Value: what is missing, in words. */
   BRACKET_COMPLETE: 'BRACKET_COMPLETE',
+  /**
+   * Every active field participant has a seed, on an event one of whose slots pairs by seed
+   * (`pairingNeedsSeeds`, #2049). Only judged once its field is loaded. Value: how many have none.
+   */
+  SEEDS_PRESENT: 'SEEDS_PRESENT',
   /** Its sport league offers at least one active contest setup, so a contest can be made on it. Value: how many. */
   CONTEST_SETUPS_ON: 'CONTEST_SETUPS_ON',
 } as const;
 export type ReleaseCheckKey = (typeof ReleaseCheckKey)[keyof typeof ReleaseCheckKey];
 /** Check order: the order the checks are judged and listed in. */
 export const ReleaseCheckKeyOrder = explicitOrder<ReleaseCheckKey>({
-  [ReleaseCheckKey.NOT_STARTED]: 0,
-  [ReleaseCheckKey.ROUNDS_SCHEDULED]: 1,
-  [ReleaseCheckKey.FIELD_LOADED]: 2,
-  [ReleaseCheckKey.TIERS_ASSIGNED]: 3,
-  [ReleaseCheckKey.TIERS_FILLED]: 4,
-  [ReleaseCheckKey.PRICES_ASSIGNED]: 5,
-  [ReleaseCheckKey.BRACKET_COMPLETE]: 6,
+  [ReleaseCheckKey.ROUNDS_SCHEDULED]: 0,
+  [ReleaseCheckKey.FIELD_LOADED]: 1,
+  [ReleaseCheckKey.TIERS_ASSIGNED]: 2,
+  [ReleaseCheckKey.TIERS_FILLED]: 3,
+  [ReleaseCheckKey.PRICES_ASSIGNED]: 4,
+  [ReleaseCheckKey.BRACKET_COMPLETE]: 5,
+  [ReleaseCheckKey.SEEDS_PRESENT]: 6,
   [ReleaseCheckKey.CONTEST_SETUPS_ON]: 7,
+});
+
+/**
+ * Which releases a failed ready check holds (#2049): every release, a root admin's included; only
+ * the automatic one, whose sweep never judges what an admin would; or none, a warning shown on
+ * the event only.
+ */
+export const ReleaseCheckHold = {
+  /** Holds the automatic release and refuses a root admin's. */
+  EVERY_RELEASE: 'EVERY_RELEASE',
+  /** Holds only the automatic release; a root admin may release regardless. */
+  AUTOMATIC_RELEASE: 'AUTOMATIC_RELEASE',
+  /** Holds nothing: a warning to act on before it does. */
+  NOTHING: 'NOTHING',
+} as const;
+export type ReleaseCheckHold = (typeof ReleaseCheckHold)[keyof typeof ReleaseCheckHold];
+/** Most to least holding. */
+export const ReleaseCheckHoldOrder = explicitOrder<ReleaseCheckHold>({
+  [ReleaseCheckHold.EVERY_RELEASE]: 0,
+  [ReleaseCheckHold.AUTOMATIC_RELEASE]: 1,
+  [ReleaseCheckHold.NOTHING]: 2,
 });
 
 /**

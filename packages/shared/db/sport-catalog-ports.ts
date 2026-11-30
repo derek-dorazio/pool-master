@@ -6,12 +6,14 @@
 
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  SeasonSlotStartTiming,
   AutoReleaseCheck,
   BackgroundJobRequest,
   FieldOrderBasis,
   MatchStatus,
   PlatformPricingProfile,
   ProviderEventRef,
+  ProviderEventScope,
   SportEventParticipantStatus,
   Participant,
   ParticipantType,
@@ -133,6 +135,11 @@ export interface SportEventFilters {
   startsFrom?: Date;
   /** Only events starting before this moment. */
   startsBefore?: Date;
+  /**
+   * Only events with a slot still to start, by its status, whose start falls after `after` and by
+   * `by` (#2049). The caller judges the next slot to start (`nextSlotToStart`) from the slots.
+   */
+  slotStillToStartWithin?: { after: Date; by: Date };
 }
 
 /**
@@ -206,12 +213,15 @@ export interface SportEventReleaseFacts {
   contestSetupCount: number;
   /** The active tiered and budget setups covering one of the event's slots: those the field's tiers and prices serve. */
   rosterSetupCount: number;
+  /** Active field participants with no seed; 0 unless asked for an event that pairs by seed (#2049). */
+  unseededParticipantCount: number;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */
 export interface SportEventAutoReleaseCandidate {
   id: string;
-  startDate: Date;
+  /** When its next slot still to start starts (`nextSlotToStart`, #2049). */
+  nextSlotStart: Date;
   syncProviderId: string;
   autoReleaseDaysBeforeStart: number;
 }
@@ -229,15 +239,28 @@ export interface SportEventRepository {
   /** The events with these ids, id, name, sport league and provider only, in one read; an unknown id is left out. */
   findLinks(ids: readonly string[]): Promise<SportEventLink[]>;
   /**
-   * The events a provider knows by any of these identities, in one read (#1253). One identity can
-   * name several events, one per competition its games reach (#2154).
+   * The sport league's events a provider knows by any of these identities, in one read (#1253). One
+   * identity can name several events, one per competition its games reach (#2154); another league
+   * mapped to the same provider league never shares them (#2182).
    */
-  findByProviderRefs(providerId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
+  findByProviderRefs(providerId: string, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
+  /**
+   * Links each listed event to the provider by the given id in place of the one it had (#2182): a
+   * week event found by its slot answers to its Season's provider event from then on. One write per
+   * id; nothing for none.
+   */
+  relinkProviderRefs(providerId: string, relinks: ReadonlyArray<{ externalId: string; sportEventIds: readonly string[] }>): Promise<void>;
   /**
    * Each event's active field as the provider's feed ids for its teams in the sport league, by
    * event id, in one read (#2012): what a date window places by. An event with no field is left out.
    */
   findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
+  /**
+   * Where the event is in its provider's schedule (#2182), through its provider id's league mapping:
+   * the provider league's code, the event's Season's id there, and the provider codes of its Season
+   * slots, in one read. Null for an event the provider has no id for.
+   */
+  findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null>;
   /** Ordered by start date, then name. */
   findAll(filters: SportEventFilters): Promise<SportEvent[]>;
   /**
@@ -302,10 +325,10 @@ export interface SportEventRepository {
    * What only a release's ready checks read of one event (#1823), each a count: its scheduled
    * rounds, and the active contest setups its sport league offers.
    */
-  findReleaseFacts(event: { id: string; sportLeagueId: string }): Promise<SportEventReleaseFacts>;
+  findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean }): Promise<SportEventReleaseFacts>;
   /**
-   * The automatic release sweep's candidates (#1823): DRAFT events starting after `now` and by
-   * `horizon`, of an active sport league whose event sync names a provider and whose automatic
+   * The automatic release sweep's candidates (#1823): DRAFT events with a slot starting after
+   * `now` and by `horizon` (#2049), each with its next slot's start, of an active sport league whose event sync names a provider and whose automatic
    * release is on, each with what the sweep needs to judge its own window.
    */
   findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]>;
@@ -672,6 +695,8 @@ export interface SportLeaguePageEvent {
   status: SportEventStatus;
   /** A test event, on a test slot (#2004); every other event is one the league's sync keeps. */
   isTestData: boolean;
+  /** Its Season slots' timing, which its next slot to start is judged from (#2049). */
+  slots: SeasonSlotStartTiming[];
   releasedAt: Date | null;
   lastReleaseCheck: AutoReleaseCheck | null;
 }

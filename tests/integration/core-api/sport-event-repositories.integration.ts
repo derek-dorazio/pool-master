@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -35,7 +35,7 @@ import { freshEventEdition, mapEventToProvider, fixtureSeasonId } from '../../su
 import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { expectDefined } from '../../support/expect-defined';
-import { linkTestSlot } from '../../support/test-slots';
+import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { participantLeagueId } from '../../support/participant-league';
@@ -139,15 +139,16 @@ async function createPopulatedEvent() {
 }
 
 describe('SportEventRepository — writes', () => {
-  it('creates an event, finds it by the provider\'s id for it, and clears nullable fields with null but leaves undefined ones alone', async () => {
+  it('creates an event, finds it by the provider\'s id for it within its sport league only, and clears nullable fields with null but leaves undefined ones alone', async () => {
     const { events } = repos();
     const event = await createEvent();
     const externalId = `repo-${randomUUID()}`;
     await mapEventToProvider(getPrisma(), event.id, { providerId: 'balldontlie', externalId });
 
-    await expect(events.findByProviderRefs('balldontlie', [externalId])).resolves.toMatchObject([{ id: event.id, providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId }] }]);
-    await expect(events.findByProviderRefs('balldontlie', ['nobody'])).resolves.toEqual([]);
-    await expect(events.findByProviderRefs('no-such-provider', [externalId])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs('balldontlie', event.sportLeagueId, [externalId])).resolves.toMatchObject([{ id: event.id, providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId }] }]);
+    await expect(events.findByProviderRefs('balldontlie', randomUUID(), [externalId])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs('balldontlie', event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
+    await expect(events.findByProviderRefs('no-such-provider', event.sportLeagueId, [externalId])).resolves.toEqual([]);
 
     const updated = await events.update(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
 
@@ -897,9 +898,12 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     return league;
   }
 
-  /** A draft in the league, kept under BALLDONTLIE's id for it as a sync creates one unless `linked` is false. */
+  /**
+   * A draft in the league on a slot the sync keeps, starting with it, kept under BALLDONTLIE's id
+   * for it as a sync creates one unless `linked` is false.
+   */
   async function draftIn(sportLeagueId: string, daysAhead: number, status: 'DRAFT' | 'SCHEDULED' = 'DRAFT', linked = true) {
-    return createSportEventRow(repos().events, {
+    const event = await createSportEventRow(repos().events, {
       sportLeagueId,
       sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), sportLeagueId, 2026),
       ...(linked && { providerRef: { providerId: 'balldontlie', externalId: `auto-${randomUUID()}` } }),
@@ -908,7 +912,18 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       status,
       autoLifecycleEnabled: true,
     });
+    await linkTestSlot(getPrisma(), event, false);
+    return event;
   }
+
+  /** Gives an event one more slot the sync keeps, starting `daysAhead` days from now, with this status. */
+  async function addSlot(event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }, daysAhead: number, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) {
+    const slotId = await testSlotIdIn(getPrisma(), event.sportLeagueId, event.sportLeagueSeasonId, new Date(NOW.getTime() + daysAhead * DAY_MS), null, false);
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status } });
+    await getPrisma().sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slotId } });
+  }
+
+  const byId = <T extends { id: string }>(rows: T[]) => [...rows].sort((left, right) => (left.id < right.id ? -1 : 1));
 
   it('finds the drafts of synced leagues with automatic release on that start by the horizon, leaving out test events, with each league\'s window and sync provider, in a fixed indexed statement count', async () => {
     const synced = await syncedLeague(true, 5);
@@ -926,15 +941,50 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     const { result, statements } = await recordStatements(() => repos().events.findAutoReleaseCandidates(NOW, new Date(NOW.getTime() + 30 * DAY_MS)));
 
-    expect(result).toEqual([
-      { id: soon.id, startDate: soon.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
-      { id: unlinked.id, startDate: unlinked.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
-      { id: later.id, startDate: later.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
-    ]);
-    // The events (test events left out in the same read), then their Seasons, leagues, selected
-    // mappings, provider leagues and providers in one read each, however many events there are.
-    expect(statements).toHaveLength(6);
+    expect(result).toEqual(byId([
+      { id: soon.id, nextSlotStart: soon.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
+      { id: unlinked.id, nextSlotStart: unlinked.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
+      { id: later.id, nextSlotStart: later.startDate, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 },
+    ]));
+    // The events (test events left out in the same read), then their slots and those slots' timing
+    // (#2049), Seasons, leagues, selected mappings, provider leagues and providers in one read each,
+    // however many events there are.
+    expect(statements).toHaveLength(8);
     await expect(findUnindexedScans(getPrisma(), statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
+  });
+
+  it('finds a draft by its next slot to start, though its first slot started, and leaves out one whose later slot the feed already started or cancelled (#2049)', async () => {
+    const league = await syncedLeague(true, 5);
+    const lateRelease = await draftIn(league.id, -1);
+    await addSlot(lateRelease, 4);
+    const startedEarly = await draftIn(league.id, -1);
+    await addSlot(startedEarly, 4, SeasonSlotStatus.IN_PROGRESS);
+    const cancelled = await draftIn(league.id, -1);
+    await addSlot(cancelled, 4, SeasonSlotStatus.CANCELLED);
+
+    const result = await repos().events.findAutoReleaseCandidates(NOW, new Date(NOW.getTime() + 30 * DAY_MS));
+
+    expect(result).toEqual([{ id: lateRelease.id, nextSlotStart: new Date(NOW.getTime() + 4 * DAY_MS), syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 5 }]);
+  });
+
+  it('counts an event\'s active participants with no seed only when asked for an event that pairs by seed, in one more statement', async () => {
+    const league = await syncedLeague(true);
+    const event = await draftIn(league.id, 3);
+    const participants = await Promise.all(['Seeded', 'Unseeded', 'Withdrawn'].map((name) => getPrisma().participant.create({ data: { sportLeagueId: league.id, name, participantType: 'INDIVIDUAL' } })));
+    await getPrisma().sportEventParticipant.createMany({
+      data: [
+        { sportEventId: event.id, participantId: participants[0].id, seedNumber: 1 },
+        { sportEventId: event.id, participantId: participants[1].id },
+        { sportEventId: event.id, participantId: participants[2].id, status: SportEventParticipantStatus.WITHDRAWN },
+      ],
+    });
+
+    const fixed = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false }));
+    const reseeded = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: true }));
+
+    expect(fixed.result.unseededParticipantCount).toBe(0);
+    expect(reseeded.result.unseededParticipantCount).toBe(1);
+    expect(reseeded.statements).toHaveLength(fixed.statements.length + 1);
   });
 
   it('counts an event\'s rounds, the active setups its league offers and the active tiered or budget ones over its own slot, in three statements', async () => {
@@ -950,7 +1000,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       ],
     });
 
-    const { result, statements } = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id }));
+    const { result, statements } = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false }));
 
     expect(result.scheduledRoundCount).toBe(2);
     // Its own active setup; the retired one is not counted.
@@ -966,16 +1016,17 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     await getPrisma().contestConfigTemplateSlot.createMany({
       data: [covering.id, pickEm.id].map((templateId) => ({ sportLeagueId: league.id, templateId, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId })),
     });
-    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id })).rosterSetupCount).toBe(1);
+    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false })).rosterSetupCount).toBe(1);
   });
 
   it('sweeps 20 events in its window in the same statements as 2: one candidates read and one insert of every job', async () => {
     const league = await syncedLeague(true);
     const sweep = async () => (await recordStatements(() => sweeper().scheduler.runSweep())).statements;
-    await Promise.all([1, 2].map((day) => draftIn(league.id, day)));
+    // One after another: each draft's slot makes its own slot definition, which concurrent writes race for.
+    for (const day of [1, 2]) await draftIn(league.id, day);
     const small = await sweep();
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.RELEASE_SPORT_EVENT } });
-    await Promise.all(Array.from({ length: 18 }, (_, index) => draftIn(league.id, 1 + (index % 6))));
+    for (let index = 0; index < 18; index += 1) await draftIn(league.id, 1 + (index % 6));
 
     const large = await sweep();
 

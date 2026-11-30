@@ -107,13 +107,12 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
  */
 export function passingReleaseChecks(...replacements: ReleaseCheckDto[]): ReleaseCheckDto[] {
   const passing: ReleaseCheckDto[] = [
-    { key: 'NOT_STARTED', passed: true, value: '2026-05-07T12:00:00.000Z' },
-    { key: 'ROUNDS_SCHEDULED', passed: true, value: 4 },
-    { key: 'FIELD_LOADED', passed: true, value: 120 },
-    { key: 'TIERS_ASSIGNED', passed: true, value: 0 },
-    { key: 'TIERS_FILLED', passed: true, value: [] },
-    { key: 'PRICES_ASSIGNED', passed: true, value: 0 },
-    { key: 'CONTEST_SETUPS_ON', passed: true, value: 3 },
+    { key: 'ROUNDS_SCHEDULED', passed: true, holds: 'AUTOMATIC_RELEASE', value: 4 },
+    { key: 'FIELD_LOADED', passed: true, holds: 'EVERY_RELEASE', value: 120 },
+    { key: 'TIERS_ASSIGNED', passed: true, holds: 'EVERY_RELEASE', value: 0 },
+    { key: 'TIERS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: [] },
+    { key: 'PRICES_ASSIGNED', passed: true, holds: 'EVERY_RELEASE', value: 0 },
+    { key: 'CONTEST_SETUPS_ON', passed: true, holds: 'AUTOMATIC_RELEASE', value: 3 },
   ];
   return passing.map((check) => replacements.find((replacement) => replacement.key === check.key) ?? check)
     .concat(replacements.filter((replacement) => !passing.some((check) => check.key === replacement.key)));
@@ -367,6 +366,7 @@ export function sportLeagueFixture(overrides: Partial<SportLeagueDto> = {}): Spo
     name: 'PGA Tour',
     selectedProviderMapping: null,
     autoReleaseDaysBeforeStart: 7,
+    autoReleaseDaysRange: { min: 1, max: 30 },
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
     platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID,
     noun: null,

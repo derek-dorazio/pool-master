@@ -112,7 +112,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     restore = harness.restore;
 
     const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', providerSeasonId: '2025' }))[1];
-    const scores = await harness.adapter.getLiveScores('f1-1124');
+    const scores = await harness.adapter.getLiveScores('f1-1124', null);
 
     expect(abuDhabi).toMatchObject({ venue: undefined, location: undefined, startDate: new Date('2025-12-05T09:30:00.000Z'), endDate: new Date('2025-12-05T09:30:00.000Z') });
     if (scores.category !== 'RACE') throw new Error('expected RACE');
@@ -128,7 +128,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('f1-1108');
+      const detail = await harness.adapter.getEventDetails('f1-1108', null);
 
       expect(detail?.participants.map((driver) => [driver.externalId, driver.name, driver.ranking, driver.sport])).toEqual([
         ['31', 'Lando Norris', 1, Sport.AUTO_RACING],
@@ -143,7 +143,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup({ ...defaultRoutes, '/f1/v1/events': pagedRoute(next, (event, query) => idsIn(query, 'event_ids[]').includes(event.id)) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('f1-1124');
+      const detail = await harness.adapter.getEventDetails('f1-1124', null);
 
       expect(detail?.participants).toHaveLength(4);
       expect(requestLines(harness.api).filter((line) => line.startsWith('/f1/v1/driver_standings'))).toEqual([
@@ -159,8 +159,8 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       });
       restore = harness.restore;
 
-      expect(await harness.adapter.getEventDetails('f1-1126')).toBeNull();
-      const detail = await harness.adapter.getEventDetails('f1-1108');
+      expect(await harness.adapter.getEventDetails('f1-1126', null)).toBeNull();
+      const detail = await harness.adapter.getEventDetails('f1-1108', null);
       expect(detail?.participants).toEqual([expect.objectContaining({ externalId: '40', name: 'Zhou Guanyu', firstName: undefined, lastName: undefined, nationality: undefined, ranking: undefined })]);
     });
 
@@ -168,8 +168,8 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      expect(await harness.adapter.getEventDetails('f1-999')).toBeNull();
-      expect(await harness.adapter.getEventDetails('f1-x')).toBeNull();
+      expect(await harness.adapter.getEventDetails('f1-999', null)).toBeNull();
+      expect(await harness.adapter.getEventDetails('f1-x', null)).toBeNull();
       expect(requestLines(harness.api)).toEqual(['/f1/v1/events?event_ids[]=999']);
     });
   });
@@ -179,7 +179,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const scores = await harness.adapter.getLiveScores('f1-1108');
+      const scores = await harness.adapter.getLiveScores('f1-1108', null);
 
       expect(scores.category).toBe('RACE');
       if (scores.category !== 'RACE') return;
@@ -206,7 +206,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup({ ...defaultRoutes, '/f1/v1/sessions': pagedRoute(live, (session, query) => idsIn(query, 'event_ids[]').includes(session.event.id)) });
       restore = harness.restore;
 
-      const scores = await harness.adapter.getLiveScores('f1-1108');
+      const scores = await harness.adapter.getLiveScores('f1-1108', null);
 
       if (scores.category !== 'RACE') throw new Error('expected RACE');
       expect(scores.sessions[2].isOfficial).toBe(false);
@@ -218,7 +218,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const scores = await harness.adapter.getLiveScores('f1-1125');
+    const scores = await harness.adapter.getLiveScores('f1-1125', null);
 
     expect(scores).toEqual({ category: 'RACE', externalEventId: 'f1-1125', sessions: [] });
     expect(requestLines(harness.api)).toEqual(['/f1/v1/sessions?event_ids[]=1125&per_page=100']);

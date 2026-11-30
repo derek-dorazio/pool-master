@@ -116,7 +116,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('ncaaf-2025-cfp');
+      const detail = await harness.adapter.getEventDetails('ncaaf-2025-cfp', null);
 
       expect(detail).toMatchObject({ externalId: 'ncaaf-2025-cfp', sport: Sport.FOOTBALL, status: 'COMPLETED' });
       expect(detail?.participants.map((team) => team.name)).toContain('Navy Midshipmen');
@@ -127,7 +127,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('ncaaf-2027-cfp')).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('ncaaf-2027-cfp', null)).resolves.toBeNull();
     });
   });
 
@@ -136,7 +136,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       const harness = setup(defaultRoutes, Date.UTC(2026, 11, 19, 3));
       restore = harness.restore;
 
-      const result = await harness.adapter.getLiveScores('ncaaf-2026-cfp');
+      const result = await harness.adapter.getLiveScores('ncaaf-2026-cfp', null);
 
       expect(result).toMatchObject({ category: 'GAME', externalEventId: 'ncaaf-2026-cfp' });
       expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?dates[]=2026-12-18&dates[]=2026-12-19&dates[]=2026-12-20&per_page=100']);
@@ -152,7 +152,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       const harness = setup({ ...defaultRoutes, '/ncaaf/v1/games': pagedRoute(many) });
       restore = harness.restore;
 
-      const result = await harness.adapter.getLiveScores('ncaaf-2025-cfp');
+      const result = await harness.adapter.getLiveScores('ncaaf-2025-cfp', null);
 
       expect(gameIdsOf(result)).toHaveLength(101);
       expect(harness.api.requests).toHaveLength(2);

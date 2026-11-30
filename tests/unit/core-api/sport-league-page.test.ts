@@ -11,6 +11,7 @@ import {
   ProviderSyncKind,
   ProviderSyncRunStatus,
   ReleaseCheckKey,
+  SeasonSlotStatus,
   Sport,
   SportEventReleaseAtKind,
   SportEventReleaseMode,
@@ -62,6 +63,7 @@ function pageEvent(overrides: Partial<SportLeaguePageEvent> = {}): SportLeaguePa
   return {
     id: 'e1', name: 'Opening Day', sportLeagueSeasonId: '6e1d2c3b-4a5f-4e6d-8c7b-9a0b1c2d3e4f', startDate: at('2027-04-20T17:00:00.000Z'), endDate: null,
     status: SportEventStatus.DRAFT, isTestData: false, releasedAt: null, lastReleaseCheck: null,
+    slots: [{ startsAt: at('2027-04-20T17:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED, isTestData: false }],
     ...overrides,
   };
 }
@@ -78,7 +80,7 @@ function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEven
   return { league: league(), event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
-const context = { webhookProviderIds: [] as string[], syncsRoster: false };
+const context = { webhookProviderIds: [] as string[], syncsRoster: false, now: NOW };
 
 describe('buildSportLeagueSyncs', () => {
   it('reports every sync kind in order, each with its latest run and its health from that run', () => {
@@ -125,8 +127,8 @@ describe('buildSportLeagueSyncs', () => {
 });
 
 describe('buildSportLeagueEvents', () => {
-  it('plans an automatic draft\'s release for its start less its league\'s window', () => {
-    const [row] = buildSportLeagueEvents(eventFacts());
+  it('plans an automatic draft\'s release for its next slot\'s start less its league\'s window', () => {
+    const [row] = buildSportLeagueEvents(eventFacts(), NOW);
 
     expect(row).toMatchObject({ releaseMode: SportEventReleaseMode.AUTO, releaseAtKind: SportEventReleaseAtKind.PLANNED });
     expect(row.releaseAt).toEqual(new Date(at('2027-04-20T17:00:00.000Z').getTime() - 7 * DAY));
@@ -139,17 +141,28 @@ describe('buildSportLeagueEvents', () => {
         pageEvent({ status: SportEventStatus.SCHEDULED, releasedAt }),
         pageEvent({ id: 'e2', status: SportEventStatus.SCHEDULED, releasedAt, isTestData: true }),
       ],
-    }));
+    }), NOW);
 
     expect(auto).toMatchObject({ releaseMode: SportEventReleaseMode.AUTO, releaseAt: releasedAt, releaseAtKind: SportEventReleaseAtKind.ACTUAL });
     expect(manual).toMatchObject({ releaseMode: SportEventReleaseMode.MANUAL, releaseAt: releasedAt, releaseAtKind: SportEventReleaseAtKind.ACTUAL });
   });
 
+  it('plans a draft whose first slot already started for its next slot to start less the window, and gives one with no slot ahead no date (#2049)', () => {
+    const started = { startsAt: at('2027-04-14T17:00:00.000Z'), status: SeasonSlotStatus.COMPLETED, isTestData: false };
+    const later = { startsAt: at('2027-04-25T17:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED, isTestData: false };
+    const [withLater, allStarted] = buildSportLeagueEvents(eventFacts({
+      events: [pageEvent({ slots: [started, later] }), pageEvent({ id: 'e2', slots: [started] })],
+    }), NOW);
+
+    expect(withLater).toMatchObject({ releaseAtKind: SportEventReleaseAtKind.PLANNED, releaseAt: new Date(later.startsAt.getTime() - 7 * DAY) });
+    expect(allStarted).toMatchObject({ releaseMode: SportEventReleaseMode.AUTO, releaseAt: null, releaseAtKind: null });
+  });
+
   it('gives a manual draft, and an event released before release times were kept, no release date', () => {
     const [unsynced, offLeague, oldRelease] = [
-      buildSportLeagueEvents(eventFacts({ events: [pageEvent({ isTestData: true })] }))[0],
-      buildSportLeagueEvents(eventFacts({ league: league({ autoReleaseDaysBeforeStart: null }) }))[0],
-      buildSportLeagueEvents(eventFacts({ events: [pageEvent({ status: SportEventStatus.COMPLETED })] }))[0],
+      buildSportLeagueEvents(eventFacts({ events: [pageEvent({ isTestData: true })] }), NOW)[0],
+      buildSportLeagueEvents(eventFacts({ league: league({ autoReleaseDaysBeforeStart: null }) }), NOW)[0],
+      buildSportLeagueEvents(eventFacts({ events: [pageEvent({ status: SportEventStatus.COMPLETED })] }), NOW)[0],
     ];
 
     expect(unsynced).toMatchObject({ releaseMode: SportEventReleaseMode.MANUAL, releaseAt: null, releaseAtKind: null });
@@ -166,7 +179,7 @@ describe('buildSportLeagueEvents', () => {
         run(ProviderSyncKind.SCORES, { status: ProviderSyncRunStatus.FAILED, createdAt: at('2027-04-15T11:30:00.000Z') }),
         run(ProviderSyncKind.FIELD),
       ]]]),
-    }));
+    }), NOW);
 
     expect(row.issues.map((issue) => [issue.type, issue.count])).toEqual([
       [SportLeagueIssueType.SYNC, 1],
@@ -176,13 +189,13 @@ describe('buildSportLeagueEvents', () => {
   });
 
   it('gives an event with no runs, no field and nothing wrong no issues, no field size and no last sync', () => {
-    const [row] = buildSportLeagueEvents(eventFacts());
+    const [row] = buildSportLeagueEvents(eventFacts(), NOW);
 
     expect(row).toMatchObject({ issues: [], fieldSize: null, lastSyncedAt: null });
   });
 
   it('sends each event in the shape the contract declares', () => {
-    const [row] = buildSportLeagueEvents(eventFacts({ events: [pageEvent({ id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', lastReleaseCheck: { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.FIELD_LOADED] } })] }));
+    const [row] = buildSportLeagueEvents(eventFacts({ events: [pageEvent({ id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', lastReleaseCheck: { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.FIELD_LOADED] } })] }), NOW);
 
     expect(SportLeagueEventOverviewDtoSchema.parse(mapSportLeagueEventOverviewToDto(row))).toBeTruthy();
   });

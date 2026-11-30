@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { MatchSide, ProviderCode, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { MatchSide, ProviderCode, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -43,8 +43,11 @@ export interface SportDataProvider {
    */
   getUpcomingEvents(sport: Sport, dateRange: DateRange | undefined, options: ProviderEventListOptions): Promise<SportEvent[]>;
 
-  /** Fetch details for a specific event. */
-  getEventDetails(eventId: string): Promise<SportEventDetail | null>;
+  /**
+   * Fetch details for a specific event: by the provider's own id for it, or, for a game league's
+   * event, by `scope`, the provider codes of its Season slots in its league and Season (#2182).
+   */
+  getEventDetails(eventId: string, scope: ProviderEventScope | null): Promise<SportEventDetail | null>;
 
   /** Fetch participant list for a sport (athletes, drivers, teams). */
   getParticipants(sport: Sport): Promise<ProviderParticipant[]>;
@@ -72,7 +75,7 @@ export interface SportDataProvider {
    * Fetch live/current scores for an event. Returns a typed
    * `LiveScoreResult` discriminated by sport category.
    */
-  getLiveScores(eventId: string): Promise<LiveScoreResult>;
+  getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<LiveScoreResult>;
 }
 
 export interface ProviderPayloadCapture {

@@ -42,7 +42,7 @@ import {
   ReleaseCheckKey,
 } from '../domain/enums';
 import { ScoringFamily } from '../domain/sports/scoring-family';
-import { AUTO_RELEASE_DAYS_MAX } from '../domain/release-checks';
+import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema } from './common.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
@@ -77,7 +77,7 @@ export const SportLeagueProviderMappingDtoSchema = z.object({
 export type SportLeagueProviderMappingDto = z.infer<typeof SportLeagueProviderMappingDtoSchema>;
 
 /** The automatic release window, in days before an event's start (#1823); the database checks the same range. */
-const AutoReleaseDaysSchema = z.number().int().min(1).max(AUTO_RELEASE_DAYS_MAX);
+const AutoReleaseDaysSchema = z.number().int().min(AUTO_RELEASE_DAYS_RANGE.min).max(AUTO_RELEASE_DAYS_RANGE.max);
 
 export const SportLeagueDtoSchema = z.object({
   id: z.uuid().describe('Sport league identifier.'),
@@ -93,7 +93,11 @@ export const SportLeagueDtoSchema = z.object({
   timeZone: z.string().describe('The IANA time zone the sport league\'s calendar weeks break in, Monday to Sunday there, such as America/New_York. Set with the league\'s reference data.'),
   isActive: z.boolean().describe('Whether the sport league is in use; a read filter, not a write lock.'),
   selectedProviderMapping: SportLeagueProviderMappingDtoSchema.nullable().describe('The provider league whose sync creates and keeps the sport league\'s events (ADR 0011): a scheduled pass imports that provider league\'s events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season\'s edition. null when the league is not synced.'),
-  autoReleaseDaysBeforeStart: AutoReleaseDaysSchema.nullable().describe('How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.'),
+  autoReleaseDaysBeforeStart: AutoReleaseDaysSchema.nullable().describe('How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.'),
+  autoReleaseDaysRange: z.object({
+    min: z.number().int().describe('The shortest window, in days.'),
+    max: z.number().int().describe('The longest window, in days.'),
+  }).describe('The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves.'),
   platformTierProfileId: z.uuid().describe('The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.'),
   platformPricingProfileId: z.uuid().describe('The pricing profile the sport league names (PlatformPricingProfileDto): a synced field of the league never priced before is priced with its values.'),
   noun: z.enum(SportLeagueNoun).nullable().describe('What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport\'s noun. Set with the league\'s reference data, never by a request.'),
@@ -133,7 +137,7 @@ export type SportLeagueResponse = z.infer<typeof SportLeagueResponseSchema>;
 export const UpdateSportLeagueRequestSchema = z.object({
   name: z.string().min(1).optional(),
   isActive: z.boolean().optional(),
-  autoReleaseDaysBeforeStart: AutoReleaseDaysSchema.nullable().optional().describe('Days before an event\'s start that its automatic release begins, 1 to 30; null turns automatic release off for the sport league.'),
+  autoReleaseDaysBeforeStart: AutoReleaseDaysSchema.nullable().optional().describe('Days before an event\'s next slot starts that its automatic release begins, within autoReleaseDaysRange; null turns automatic release off for the sport league.'),
   syncProviderLeagueId: z.uuid().nullable().optional().describe('Turns the sport league\'s event sync on with that provider league (a ProviderLeagueDto id), mapping the sport league to it when it is not yet, or off with null, which keeps the mapping. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when its provider or the league is switched off or not running.'),
   platformTierProfileId: z.uuid().optional().describe('Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist. An event already made keeps its tiers; its next auto-tiering uses the new profile.'),
   platformPricingProfileId: z.uuid().optional().describe('Names another pricing profile. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist. A field already priced keeps its values; a field never priced is priced with the new profile.'),

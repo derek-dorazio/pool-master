@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AUTO_RELEASE_DAYS_MAX } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -22,20 +21,23 @@ import { useProvidersQuery } from './use-providers-query';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useUpdateSportLeague } from './use-update-sport-league';
 
-const settingsSchema = z.object({
-  isActive: z.enum(['on', 'off']),
-  /** The provider league whose sync keeps the league's events; empty is none. */
-  syncProviderLeagueId: z.string(),
-  /** Days before an event's start its automatic release begins; empty is off. */
-  autoReleaseDays: z.string().refine(
-    (value) => value === '' || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= AUTO_RELEASE_DAYS_MAX),
-    `Enter 1 to ${String(AUTO_RELEASE_DAYS_MAX)} days, or leave it empty for no automatic release`,
-  ),
-  platformTierProfileId: z.string().min(1),
-  platformPricingProfileId: z.string().min(1),
-});
+/** The form's rules; the automatic release window's bounds are the API's (`autoReleaseDaysRange`). */
+function settingsSchemaFor({ min, max }: SportLeagueDto['autoReleaseDaysRange']) {
+  return z.object({
+    isActive: z.enum(['on', 'off']),
+    /** The provider league whose sync keeps the league's events; empty is none. */
+    syncProviderLeagueId: z.string(),
+    /** Days before an event's next slot starts its automatic release begins; empty is off. */
+    autoReleaseDays: z.string().refine(
+      (value) => value === '' || (/^\d+$/.test(value) && Number(value) >= min && Number(value) <= max),
+      `Enter ${String(min)} to ${String(max)} days, or leave it empty for no automatic release`,
+    ),
+    platformTierProfileId: z.string().min(1),
+    platformPricingProfileId: z.string().min(1),
+  });
+}
 
-type SettingsValues = z.infer<typeof settingsSchema>;
+type SettingsValues = z.infer<ReturnType<typeof settingsSchemaFor>>;
 
 function valuesOf(sportLeague: SportLeagueDto): SettingsValues {
   return {
@@ -92,7 +94,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   const current = valuesOf(sportLeague);
 
   const form = useForm<SettingsValues>({
-    resolver: zodResolver(settingsSchema),
+    resolver: zodResolver(settingsSchemaFor(sportLeague.autoReleaseDaysRange)),
     defaultValues: current,
     mode: 'onChange',
   });

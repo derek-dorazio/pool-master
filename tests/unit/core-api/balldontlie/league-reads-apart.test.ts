@@ -108,9 +108,9 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(freePlan);
     restore = harness.restore;
 
-    const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, YEAR_2026, { providerLeagueCode: 'nfl' });
+    const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
 
-    expect(events.map((event) => event.externalId)).toEqual(['nfl-2026-week-12']);
+    expect(events.map((event) => event.externalId)).toEqual(['2026']);
     expect(pathsRead(harness.api)).toEqual(['/nfl/v1/games']);
   });
 
@@ -167,7 +167,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(nflRoutes, undefined, ['nfl'], ['nfl']);
     restore = harness.restore;
 
-    await expect(harness.adapter.getEventDetails('401')).resolves.toBeNull();
+    await expect(harness.adapter.getEventDetails('401', null)).resolves.toBeNull();
     expect(pathsRead(harness.api)).toEqual([]);
   });
 
@@ -175,7 +175,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(nflRoutes, undefined, ['nfl'], ['nfl']);
     restore = harness.restore;
 
-    await expect(harness.adapter.getLiveScores('401')).rejects.toThrow('401');
+    await expect(harness.adapter.getLiveScores('401', null)).rejects.toThrow('401');
     expect(pathsRead(harness.api)).toEqual([]);
   });
 
@@ -183,7 +183,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup({}, undefined, ['pga'], ['pga']);
     restore = harness.restore;
 
-    await expect(harness.adapter.getEventDetails('nfl-2026-week-12')).resolves.toBeNull();
+    await expect(harness.adapter.getEventDetails('nfl-2026-week-12', null)).resolves.toBeNull();
     expect(pathsRead(harness.api)).toEqual([]);
   });
 });
