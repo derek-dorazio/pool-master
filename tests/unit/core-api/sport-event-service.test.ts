@@ -451,6 +451,23 @@ describe('SportEventService.importProviderSeason', () => {
     expect(whole.created.map(({ slots }) => slots.map((slot) => slot.id))).toEqual([[firstSlot, secondSlot]]);
   });
 
+  it('names an event-per-slot event from its slot, its proper name or the word for its week, never the provider\'s name for the Season, and keeps that name on every later sync (#2182)', async () => {
+    const { store, service, sportLeague } = setup();
+    const ids = [store.addSyncSlot(sportLeague, 'REG:1'), store.addSyncSlot(sportLeague, 'REG:2')];
+    for (const id of ids) store.slotCompetitions.set(id, 'regular-season');
+    store.competitionGroupings.set('regular-season', EventGrouping.EVENT_PER_SLOT);
+    store.seasonSlots = store.seasonSlots.map((slot) => (slot.id === ids[0] ? { ...slot, slotKind: SlotKind.WEEK, weekNumber: 1 }
+      : slot.id === ids[1] ? { ...slot, slotKind: SlotKind.WEEK, weekNumber: 2, name: 'Kickoff Weekend' } : slot));
+    const season = { ...providerEvent('2026', 'NFL 2026 Regular Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [playOf('REG:1', slate[0].startDate, slate[0].endDate), playOf('REG:2', slate[1].startDate, slate[1].endDate)] };
+
+    const made = await service.importProviderSeason(importOf(sportLeague, [season]));
+    const again = await service.importProviderSeason(importOf(sportLeague, [season]));
+
+    expect(made.created.map(({ event }) => event.name)).toEqual(['Week 1', 'Kickoff Weekend']);
+    expect(again.created).toEqual([]);
+    expect(new Set(again.eventNames.values())).toEqual(new Set(['Week 1', 'Kickoff Weekend']));
+  });
+
   it('skips an event already linked to the provider event, and creates one whose name a hand-made event of the Season shares, telling events apart by feed id, never by name', async () => {
     const { store, service, sportLeague } = setup();
     slotsFor(store, sportLeague, slate);
@@ -581,7 +598,7 @@ describe('SportEventService.importProviderSeason', () => {
     const cfpEventId = made.created[0].event.id;
     expect(store.slotsByEvent.get(cfpEventId)?.map((slot) => slot.id)).toEqual([firstRound]);
     // The sync that keeps events current keeps the bowls event's name, and the CFP its own.
-    expect([...again.competitionNames.values()]).toEqual(['Bowl Games']);
+    expect([...again.eventNames.values()]).toEqual(['Bowl Games']);
   });
 
   it('gives a linked event that holds no slot yet to the playoff its slate reaches, not to the rest of the phase, though a bowl kicks off first (#2154)', async () => {
@@ -785,7 +802,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     await sportEvents.update(eventId, { name: 'Bowl Games' });
     const renamed = { ...listed, name: 'College football 2026 season', venue: 'B Links' };
 
-    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [renamed], competitionNames: new Map([[eventId, 'Bowl Games']]) });
+    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [renamed], eventNames: new Map([[eventId, 'Bowl Games']]) });
 
     expect(changes.map((change) => change.changed)).toEqual([['venue']]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Bowl Games', venue: 'B Links' }));

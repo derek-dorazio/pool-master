@@ -101,14 +101,14 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
   afterEach(() => restore?.());
 
   describe('getUpcomingEvents', () => {
-    it('lists each matchweek starting in the range, reading the seasons that start the year before to the year it ends', async () => {
+    it('lists each season with a match in the range as one event under its season id, reading the seasons that start the year before to the year it ends', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2026-11-25T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'epl' });
 
       expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['epl-2026-matchweek-12', 'Premier League Matchweek 12', 'SCHEDULED'],
+        ['2026', 'Premier League 2026', 'IN_PROGRESS'],
       ]);
       expect(eplRequests(harness.api)).toEqual([
         '/epl/v2/matches?season=2025&per_page=100',

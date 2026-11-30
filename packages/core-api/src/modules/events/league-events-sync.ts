@@ -303,7 +303,7 @@ export class LeagueEventsSync {
     await this.raiseGamesUnplaced(sportLeagueId, providerId, season, imported.unplaced);
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
-    const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, competitionNames: imported.competitionNames });
+    const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames });
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
   }
 

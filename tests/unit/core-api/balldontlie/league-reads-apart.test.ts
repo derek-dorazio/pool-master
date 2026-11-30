@@ -108,9 +108,9 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(freePlan);
     restore = harness.restore;
 
-    const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, YEAR_2026, { providerLeagueCode: 'nfl' });
+    const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
 
-    expect(events.map((event) => event.externalId)).toEqual(['nfl-2026-week-12']);
+    expect(events.map((event) => event.externalId)).toEqual(['2026']);
     expect(pathsRead(harness.api)).toEqual(['/nfl/v1/games']);
   });
 

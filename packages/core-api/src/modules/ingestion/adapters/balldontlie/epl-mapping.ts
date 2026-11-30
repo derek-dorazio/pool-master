@@ -2,11 +2,10 @@
  * Pure mappings from BALLDONTLIE's Premier League responses to the provider port's shapes
  * (#1496). No I/O.
  *
- * PoolMaster's Premier League events are matchweeks, the pick'em event: one event per season
- * and matchweek (`epl-2026-matchweek-11`, played in November 2026), read from the vendor's
- * matches by their `round_number`. The season is the year it starts, as the vendor numbers it.
- * A match with no round number belongs to no matchweek and is left out. The scope id is the
- * event's externalId, as an NFL week's is.
+ * PoolMaster's Premier League events are matchweeks, the pick'em event. The vendor's season is
+ * one provider event under its own season id (`2026`, the year it starts, as the vendor numbers
+ * it), each match coded by its `round_number`'s slot, so the import makes one event per
+ * matchweek slot (#2182). A match with no round number belongs to no matchweek and is left out.
  *
  * A match names its teams by id alone, so their names come from the season's teams list. Team
  * ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
@@ -27,19 +26,6 @@ import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
 export const EPL_MATCHES_PATH = EPL_MATCHES_ENDPOINT.path;
 export const EPL_TEAMS_PATH = '/epl/v2/teams';
 
-
-/** One Premier League matchweek. */
-interface EplScope {
-  season: number;
-  matchweek: number;
-}
-
-function eplScopeId(scope: EplScope): string {
-  return `epl-${String(scope.season)}-matchweek-${String(scope.matchweek)}`;
-}
-
-
-
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
   if (value === undefined || value === null) {
@@ -50,13 +36,8 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 
 const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no id)' : String(match.id)}`;
 
-/** One event for a matchweek's matches, which must be at least one. */
-function toEplMatchweekEvent(scope: EplScope, matches: readonly SoccerMatch[]): SportEvent {
-  return toEplGamesEvent(eplScopeId(scope), `Premier League Matchweek ${String(scope.matchweek)}`, matches);
-}
-
 /**
- * One event of matches, which must be at least one, by the id and name it is given: a matchweek's,
+ * One event of matches, which must be at least one, by the id and name it is given: a season's,
  * or a slot event's read by its slot's code (#2182), which keeps the id it was asked by.
  */
 export function toEplGamesEvent(externalId: string, name: string, matches: readonly SoccerMatch[]): SportEvent {
@@ -79,22 +60,13 @@ export function toEplGamesEvent(externalId: string, name: string, matches: reado
   };
 }
 
-/** A season's matches by matchweek, each matchweek's in the order the vendor lists them. */
-function matchesByMatchweek(matches: readonly SoccerMatch[]): Map<number, SoccerMatch[]> {
-  const byMatchweek = new Map<number, SoccerMatch[]>();
-  for (const match of matches) {
-    const matchweek = match.round_number;
-    if (matchweek === undefined || matchweek === null) continue;
-    byMatchweek.set(matchweek, [...byMatchweek.get(matchweek) ?? [], match]);
-  }
-  return byMatchweek;
-}
-
-/** Every matchweek of a season's matches as one event each, earliest first. */
-export function toEplMatchweekEvents(season: number, matches: readonly SoccerMatch[]): SportEvent[] {
-  return [...matchesByMatchweek(matches)]
-    .map(([matchweek, games]) => toEplMatchweekEvent({ season, matchweek }, games))
-    .sort((left, right) => left.startDate.getTime() - right.startDate.getTime());
+/**
+ * A season's matches as its one event under the provider's own season id (#2182), every match
+ * coded by its matchweek's slot; none while no match has a round number.
+ */
+export function toEplSeasonEvents(season: number, matches: readonly SoccerMatch[]): SportEvent[] {
+  const placed = matches.filter((match) => gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match) !== null);
+  return placed.length === 0 ? [] : [toEplGamesEvent(String(season), `Premier League ${String(season)}`, placed)];
 }
 
 export function toEplTeamParticipant(team: SoccerTeam): ProviderParticipant {

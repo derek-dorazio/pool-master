@@ -75,6 +75,9 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
 
 const requestLine = (api: FakeBalldontlie) => api.requests.filter((request) => request.path.startsWith('/nfl/')).map((request) => `${request.path}?${decodeURIComponent(request.query.toString())}`);
 
+/** Week 12's feed scope: the NFL's 2026 Season and the week's slot code, a competition of an event per slot. */
+const WEEK_12 = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['REG:12'], eventGrouping: EventGrouping.EVENT_PER_SLOT };
+
 describe('BalldontlieAdapter (NFL)', () => {
   let restore: (() => void) | undefined;
   afterEach(() => {
@@ -83,7 +86,7 @@ describe('BalldontlieAdapter (NFL)', () => {
   });
 
   describe('getUpcomingEvents', () => {
-    it('lists each week and each postseason starting in the range, reading the seasons it can fall in', async () => {
+    it('lists each season\'s regular season under its provider season id and each postseason with a game in the range, reading the seasons it can fall in', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -91,7 +94,7 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
         ['nfl-2025-postseason', 'NFL Playoffs', 'COMPLETED'],
-        ['nfl-2026-week-12', 'NFL Week 12', 'IN_PROGRESS'],
+        ['2026', 'NFL 2026 Regular Season', 'IN_PROGRESS'],
       ]);
       expect(requestLine(harness.api)).toEqual([
         '/nfl/v1/games?seasons[]=2025&season_types[]=2&season_types[]=3&per_page=100',
@@ -130,24 +133,12 @@ describe('BalldontlieAdapter (NFL)', () => {
   });
 
   describe('getEventDetails', () => {
-    it('gives a week with the teams playing in it and its games as scheduled, reading only that week\'s regular season games', async () => {
+    it('reads nothing for a week by an old week id: a week is read by its slot\'s code', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('nfl-2026-week-12', null);
-
-      expect(detail).toMatchObject({ externalId: 'nfl-2026-week-12', sport: Sport.FOOTBALL, rounds: 1 });
-      expect(detail?.participants).toHaveLength(8);
-      expect(detail?.participants.map((team) => team.externalId)).toEqual(
-        ['25', '27', '9', '4', '17', '3', '31', '30'],
-      );
-      expect(detail?.games).toHaveLength(4);
-      expect(detail?.games?.[0]).toMatchObject({ roundNumber: 1, homeTeamExternalId: '25', awayTeamExternalId: '27' });
-      expect(detail?.games?.[0].games[0]?.providerGameId).toMatch(/^\d+$/);
-      expect(detail?.games?.[0].scheduledAt).toBeInstanceOf(Date);
-      const teamsInGames = detail?.games?.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]);
-      expect(teamsInGames?.slice().sort()).toEqual(detail?.participants.map((team) => team.externalId).sort());
-      expect(requestLine(harness.api)).toEqual(['/nfl/v1/games?seasons[]=2026&season_types[]=2&weeks[]=12&per_page=100']);
+      await expect(harness.adapter.getEventDetails('nfl-2026-week-12', null)).resolves.toBeNull();
+      expect(requestLine(harness.api)).toEqual([]);
     });
 
     it('gives a postseason with each conference\'s seven seeds as its field, its games in their rounds and its whole bracket', async () => {
@@ -210,8 +201,6 @@ describe('BalldontlieAdapter (NFL)', () => {
   });
 
   describe('a week read by its Season slot\'s code (#2182)', () => {
-    const WEEK_12 = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['REG:12'], eventGrouping: EventGrouping.EVENT_PER_SLOT };
-
     it('gives the week\'s teams and games from the season\'s games whose code its slot names, under the id it was asked by', async () => {
       const harness = setup();
       restore = harness.restore;
@@ -245,13 +234,13 @@ describe('BalldontlieAdapter (NFL)', () => {
     });
   });
 
-  it('gives a scope\'s game scores in the GAME category, under the scope\'s id', async () => {
+  it('gives a week\'s game scores in the GAME category, under the id it was asked by, each with its state', async () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('nfl-2026-week-12', null);
+    const result = await harness.adapter.getLiveScores('week-12-event', WEEK_12);
 
-    expect(result).toMatchObject({ category: 'GAME', externalEventId: 'nfl-2026-week-12' });
+    expect(result).toMatchObject({ category: 'GAME', externalEventId: 'week-12-event' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.state]) : []).toEqual([
       ['401201', ProviderGameState.FINAL],
       ['401202', ProviderGameState.IN_PROGRESS],
@@ -259,12 +248,12 @@ describe('BalldontlieAdapter (NFL)', () => {
     ]);
   });
 
-  it('reads every page of a scope\'s games', async () => {
+  it('reads every page of a season\'s games for a week asked by its slot\'s code', async () => {
     const many = Array.from({ length: 101 }, (_, index) => ({ ...games[0], id: 500000 + index }));
     const harness = setup({ ...defaultRoutes, '/nfl/v1/games': pagedRoute(many) });
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('nfl-2026-week-12', null);
+    const result = await harness.adapter.getLiveScores('week-12-event', WEEK_12);
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
     expect(harness.api.requests).toHaveLength(2);

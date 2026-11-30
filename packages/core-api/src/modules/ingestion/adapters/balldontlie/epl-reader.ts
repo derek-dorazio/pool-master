@@ -1,6 +1,6 @@
 /**
- * The BALLDONTLIE Premier League reads behind the adapter (#1496): a season's matches grouped
- * into matchweek events, a matchweek's teams, the season's teams, and a matchweek's scores. The
+ * The BALLDONTLIE Premier League reads behind the adapter (#1496): a season's matches as one
+ * event under its season id, a matchweek's teams, the season's teams, and a matchweek's scores. The
  * matches endpoint filters by season, dates or teams but not by matchweek, so a matchweek is read
  * as its season's matches (about four pages) and picked out by round number. The matches and
  * teams endpoints name no paid tier in the vendor's document.
@@ -18,7 +18,7 @@ import {
   EPL_TEAMS_PATH,
   toEplFieldParticipants,
   toEplGamesEvent,
-  toEplMatchweekEvents,
+  toEplSeasonEvents,
   toEplScheduledGames,
   toEplTeamParticipant,
 } from './epl-mapping';
@@ -31,17 +31,17 @@ export class EplReader {
   constructor(private readonly client: BalldontlieClient) {}
 
   /**
-   * One season's matchweeks, when `season` names it (the events sync asks for a Season by its id,
-   * #2003); otherwise the matchweeks that start inside `dateRange`. A season runs from August into
+   * One season's event, when `season` names it (the events sync asks for a Season by its id,
+   * #2003); otherwise the seasons' events with a match inside `dateRange`. A season runs from August into
    * the next May, so a range reads the seasons starting the year before it to the year it ends.
    * With neither, or a range too wide to walk, it reads none.
    */
   async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
     const events: SportEvent[] = [];
     for (const each of season === undefined ? this.seasonsFor(dateRange) : [season]) {
-      events.push(...toEplMatchweekEvents(each, await this.matchesOf(each)));
+      events.push(...toEplSeasonEvents(each, await this.matchesOf(each)));
     }
-    return events.filter((event) => season !== undefined || !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
+    return events.filter((event) => season !== undefined || !dateRange || (event.startDate <= dateRange.to && (event.endDate ?? event.startDate) >= dateRange.from));
   }
 
   /**

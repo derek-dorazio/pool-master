@@ -63,7 +63,9 @@ import {
   sportVocabulary,
   type SlotNamePattern,
   type SyncSeasonSlot,
+  EventGrouping,
 } from '@poolmaster/shared/domain';
+import { slotLabel } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks } from './release-checks';
 import type { EventLifecycleService } from './event-lifecycle-service';
@@ -187,11 +189,11 @@ export interface ProviderSeasonImport {
    */
   unplacedNames: Array<{ normalizedName: string; name: string; reason: 'UNMATCHED' | 'AMBIGUOUS' | 'SEASON_COMPETITION_MISSING' }>;
   /**
-   * The name each of the Season's events takes from its competition (#2154), by event id: a
-   * provider event whose games reach several competitions names none of them, so these events keep
-   * their competition's name rather than the provider's.
+   * The name each of the Season's events takes from the model (`syncedEventName`), by event id: a
+   * provider event whose games reach several competitions (#2154) or slots (#2182) names none of
+   * them, so these events keep their competition's or slot's name rather than the provider's.
    */
-  competitionNames: ReadonlyMap<string, string>;
+  eventNames: ReadonlyMap<string, string>;
 }
 
 /** One synced event whose details its provider changed, and which details (#1727). */
@@ -395,6 +397,16 @@ export class SportEventService {
     for (const slot of slots) {
       if (slot.sportEventId !== null) groupsByEvent.set(slot.sportEventId, (groupsByEvent.get(slot.sportEventId) ?? new Set()).add(eventGroupOf(slot)));
     }
+    /**
+     * An event-per-slot slot's event, by its group (#2182): the slot is its group, so the event on
+     * it is the group's whatever provider id it was linked by. A Season's one provider event finds
+     * its weeks' events this way, and each is linked to it (`relinks`).
+     */
+    const slotEventOf = new Map(slots.flatMap((slot) => (
+      slot.sportEventId !== null && slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? [[eventGroupOf(slot), slot.sportEventId] as const] : []
+    )));
+    /** Events found by their slot that their provider event's id does not link yet, by that id. */
+    const relinks = new Map<string, Set<string>>();
     // A window takes dates only from games between teams on its event's field (#2012): one read of
     // the linked events' fields, and none for a Season with no window.
     const fields = linkedEvents.length === 0 || !slots.some((slot) => slot.window !== null)
@@ -429,7 +441,8 @@ export class SportEventService {
        * read. A linked event holding no slot yet is the first group's to reach it (see
        * `eventGroupsOf`), and no other's.
        */
-      const linkedIn = (groupId: string) => linkedIds.find((id) => groupsByEvent.get(id)?.has(groupId) === true)
+      const linkedIn = (groupId: string) => slotEventOf.get(groupId)
+        ?? linkedIds.find((id) => groupsByEvent.get(id)?.has(groupId) === true)
         ?? linkedIds.find((id) => !groupsByEvent.has(id));
       const fieldOf = (slot: SyncSeasonSlot) => {
         const linkedId = linkedIn(eventGroupOf(slot));
@@ -465,6 +478,7 @@ export class SportEventService {
         const freeInGroup = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
         if (linkedId !== undefined && groupId !== null) {
           groupsByEvent.set(linkedId, (groupsByEvent.get(linkedId) ?? new Set()).add(groupId));
+          if (!linkedIds.includes(linkedId)) relinks.set(externalId, (relinks.get(externalId) ?? new Set()).add(linkedId));
           for (const { slot } of freeInGroup) {
             taken.add(slot.seasonSlotId);
             eventSlots.push({ sportEventId: linkedId, sportLeagueSeasonId: input.sportLeagueSeasonId, seasonSlotId: slot.seasonSlotId });
@@ -489,8 +503,8 @@ export class SportEventService {
       }
       for (const plays of playable) {
         for (const { slot } of plays) taken.add(slot.seasonSlotId);
-        // A named competition names its event; the provider's name is the slate's (#2154).
-        const competitionName = plays.find(({ slot }) => slot.competitionName !== null)?.slot.competitionName ?? null;
+        // The model names its event where it can; the provider's name is the slate's or the Season's (#2154, #2182).
+        const competitionName = plays.map(({ slot }) => syncedEventName(slot)).find((each) => each !== null) ?? null;
         editionNames.push(competitionName);
         editions.push(providerEdition({
           ...providerEvent,
@@ -504,6 +518,8 @@ export class SportEventService {
       }
     }
     const written = await this.createEditions(sportLeague, editions);
+    // The events found by their slots now answer to their Season's provider event (#2182).
+    await this.deps.sportEvents.relinkProviderRefs(input.providerId, [...relinks].map(([externalId, ids]) => ({ externalId, sportEventIds: [...ids] })));
     const rescheduled = rescheduledEventIds.size === 0 ? NO_JOBS_FOR_WRITE
       : await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, sportEventIds: [...rescheduledEventIds] });
     await this.deps.seasons.recordSyncedSlots({
@@ -548,11 +564,14 @@ export class SportEventService {
       },
       'Imported provider Season',
     );
-    const competitionNames = new Map([
-      ...slots.flatMap((slot) => (slot.sportEventId === null || slot.competitionName === null ? [] : [[slot.sportEventId, slot.competitionName] as const])),
+    const eventNames = new Map([
+      ...slots.flatMap((slot) => {
+        const eventName = syncedEventName(slot);
+        return slot.sportEventId === null || eventName === null ? [] : [[slot.sportEventId, eventName] as const];
+      }),
       ...written.flatMap(({ event }, index) => (editionNames[index] === null ? [] : [[event.id, editionNames[index]] as const])),
     ]);
-    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, competitionNames };
+    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames };
   }
 
   /**
@@ -624,8 +643,8 @@ export class SportEventService {
     sportLeagueId: string;
     providerId: string;
     providerEvents: ReadonlyArray<ProviderEventDetail & { externalId: string }>;
-    /** The events that take their competition's name, not the provider's (#2154): the import's. */
-    competitionNames?: ReadonlyMap<string, string>;
+    /** The events that take their competition's or slot's name, not the provider's (#2154, #2182): the import's. */
+    eventNames?: ReadonlyMap<string, string>;
   }): Promise<ProviderEventDetailsChange[]> {
     const linked = await this.deps.sportEvents.findByProviderRefs(
       input.providerId,
@@ -641,7 +660,7 @@ export class SportEventService {
       const providerEvent = externalId === undefined ? undefined : providerEventById.get(externalId);
       if (externalId === undefined || !providerEvent || event.sportLeagueId !== input.sportLeagueId) continue;
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
-      const named = { ...providerEvent, name: input.competitionNames?.get(event.id) ?? providerEvent.name };
+      const named = { ...providerEvent, name: input.eventNames?.get(event.id) ?? providerEvent.name };
       const updates = providerDetailUpdates(event, slotDates === null ? named : { ...named, ...slotDates });
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
       if (changed.length === 0) continue;
@@ -1163,6 +1182,15 @@ function providerEdition(
     },
     rounds: schedule,
   };
+}
+
+/**
+ * The name the sync gives the event a slot's group makes (#2154, #2182): an event-per-slot slot's
+ * own label ("Week 5", or its proper name), else its competition's proper name; null where the
+ * provider's name stands. The one rule, for a new event and an existing one alike.
+ */
+function syncedEventName(slot: SyncSeasonSlot): string | null {
+  return slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? slotLabel(slot) : slot.competitionName;
 }
 
 /**

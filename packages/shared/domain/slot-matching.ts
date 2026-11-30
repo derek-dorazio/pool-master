@@ -10,7 +10,7 @@
  * (#2154): a phase's bowls, or a conference title weekend. Calendar weeks come with #2142.
  */
 
-import { EventGrouping } from './enums';
+import { EventGrouping, type SlotKind } from './enums';
 import type { SlotWindow } from './sport-league-seasons';
 
 /**
@@ -62,6 +62,11 @@ export interface SyncSeasonSlot {
   eventGrouping: EventGrouping;
   /** Its competition's own proper name, which names the event the sync makes for it; null for none (#2154). */
   competitionName: string | null;
+  /** Its definition's own proper name (Super Bowl); null where screens use the word for its kind (#2182). */
+  name: string | null;
+  slotKind: SlotKind;
+  /** The week's number in its phase, on a WEEK slot; null otherwise. */
+  weekNumber: number | null;
   /**
    * Whether the league's selected provider mapping matches the slot's definition by its Season
    * window: DATE_WINDOW or REST_OF_PHASE.

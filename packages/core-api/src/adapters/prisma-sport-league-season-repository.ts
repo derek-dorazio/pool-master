@@ -180,6 +180,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         definition: {
           select: {
             key: true,
+            name: true,
+            slotKind: true,
+            weekNumber: true,
             providerMappings: {
               where: { sportLeagueProviderMappingId, matchType: { in: [PrismaSlotProviderMatchType.PROVIDER_CODE, ...WINDOW_MATCH_TYPES] } },
               select: { matchType: true, providerValue: true },
@@ -205,6 +208,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         sportEventId: row.eventSlot?.sportEventId ?? null,
         seasonCompetitionId: row.sportLeagueSeasonCompetitionId,
         competitionName: row.seasonCompetition.competition.name,
+        name: row.definition.name,
+        slotKind: row.definition.slotKind,
+        weekNumber: row.definition.weekNumber,
         eventGrouping: row.seasonCompetition.competition.eventGrouping,
         conferenceTeams: conferenceTeamsOf(row.seasonCompetition.competition.conference),
         startsAt: row.startsAt,

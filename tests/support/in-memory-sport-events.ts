@@ -267,6 +267,9 @@ export class InMemorySportEvents {
           sportEventId: ownerOf(slot.id),
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
+          name: slot.name,
+          slotKind: slot.slotKind,
+          weekNumber: slot.weekNumber,
           eventGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.ONE_EVENT,
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
@@ -665,6 +668,14 @@ export class InMemorySportEvents {
       findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
       // Events here are found by their provider ids: none is read by its slots' codes.
       findFeedScope: async () => null,
+      relinkProviderRefs: async (providerId, relinks) => {
+        for (const { externalId, sportEventIds } of relinks) {
+          this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row : {
+            ...row,
+            providerMappings: row.providerMappings.map((mapping) => (providerSourceIdOf(mapping.providerCode) === providerId ? { ...mapping, externalId } : mapping)),
+          }));
+        }
+      },
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
         const fields = new Map<string, Set<string>>();

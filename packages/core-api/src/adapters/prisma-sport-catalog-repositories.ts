@@ -297,6 +297,16 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map(toSportEvent);
   }
 
+  async relinkProviderRefs(providerId: string, relinks: ReadonlyArray<{ externalId: string; sportEventIds: readonly string[] }>): Promise<void> {
+    const code = providerCodeOfSourceId(providerId);
+    if (relinks.length === 0 || code === undefined) return;
+    // poolmaster-allow-query-in-loop: one write per provider event that reached events by their slots: a Season import's one regular-season event, and none once every week is linked
+    await this.prisma.$transaction(relinks.map(({ externalId, sportEventIds }) => this.prisma.sportEventProviderMapping.updateMany({
+      where: { sportEventId: { in: [...sportEventIds] }, provider: { code } },
+      data: { externalId },
+    })));
+  }
+
   async findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
     const code = providerCodeOfSourceId(providerId);
     const fields = new Map<string, Set<string>>();
