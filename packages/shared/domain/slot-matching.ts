@@ -10,6 +10,7 @@
  * (#2154): a phase's bowls, or a conference title weekend. Calendar weeks come with #2142.
  */
 
+import { EventGrouping } from './enums';
 import type { SlotWindow } from './sport-league-seasons';
 
 /**
@@ -57,6 +58,8 @@ export interface SyncSeasonSlot {
   endsAt: Date | null;
   /** The Season competition the slot is in: an event's slots are all of one (#2153). */
   seasonCompetitionId: string;
+  /** Whether its competition's slots make one event or one each (#2182). */
+  eventGrouping: EventGrouping;
   /** Its competition's own proper name, which names the event the sync makes for it; null for none (#2154). */
   competitionName: string | null;
   /**
@@ -275,4 +278,12 @@ export function placeSlotsByName(
       ? { outcome: 'CREATE', slotDefinitionId, play, name, normalizedName }
       : { outcome: 'LINK', seasonSlotId: slot.seasonSlotId, play, name };
   });
+}
+
+/**
+ * The Season slots that make one event together (#2182), by an id they share: the slot's Season
+ * competition when its slots make one event, or the slot itself when each is an event of its own.
+ */
+export function eventGroupOf(slot: Pick<SyncSeasonSlot, 'eventGrouping' | 'seasonCompetitionId' | 'seasonSlotId'>): string {
+  return slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? slot.seasonSlotId : slot.seasonCompetitionId;
 }

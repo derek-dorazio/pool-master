@@ -4,7 +4,7 @@
  * league has them; a league a test made has none, so the builders add them here. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import type { LeaguePhase } from '@poolmaster/shared/domain';
+import { EventGrouping, type LeaguePhase } from '@poolmaster/shared/domain';
 
 type LeagueDb = Pick<PrismaClient, 'sportLeaguePhase' | 'sportLeagueCompetition'>;
 type SeasonDb = Pick<PrismaClient, 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition'>;
@@ -18,11 +18,12 @@ export interface TestCompetition {
 /**
  * The league's competition of `code` in `phase`, made with the phase when either is missing. With
  * no code, the phase's first competition, or one made with the phase value as its code (as the
- * migration gave every phase's first competition). The order index defaults to 1.
+ * migration gave every phase's first competition). The order index defaults to 1 and the event
+ * grouping to ONE_EVENT.
  */
 export async function competitionFor(
   prisma: LeagueDb,
-  input: { sportLeagueId: string; phase: LeaguePhase; code?: string; orderIndex?: number; isSynced?: boolean },
+  input: { sportLeagueId: string; phase: LeaguePhase; code?: string; orderIndex?: number; isSynced?: boolean; eventGrouping?: EventGrouping },
 ): Promise<TestCompetition> {
   const { sportLeagueId, phase } = input;
   // createMany with skipDuplicates, then a read: two first uses can race safely.
@@ -35,7 +36,7 @@ export async function competitionFor(
   }
   const code = input.code ?? phase;
   await prisma.sportLeagueCompetition.createMany({
-    data: [{ sportLeagueId, sportLeaguePhaseId: phaseRow.id, leaguePhase: phase, code, orderIndex: input.orderIndex ?? 1 }],
+    data: [{ sportLeagueId, sportLeaguePhaseId: phaseRow.id, leaguePhase: phase, code, orderIndex: input.orderIndex ?? 1, eventGrouping: input.eventGrouping ?? EventGrouping.ONE_EVENT }],
     skipDuplicates: true,
   });
   const competition = await prisma.sportLeagueCompetition.findUniqueOrThrow({ where: { sportLeagueId_code: { sportLeagueId, code } }, select: { id: true } });
