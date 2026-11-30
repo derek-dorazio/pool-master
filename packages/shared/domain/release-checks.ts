@@ -43,6 +43,8 @@ export function nextSlotToStart(
   event: { status: SportEventStatus; startDate: Date | string | null },
   now: Date,
 ): Date | null {
+  // The slot rule counts a cancelled or unscheduled slot as not started, which is right for a
+  // cutoff; here neither is a slot to start, so both are left out before the rule is asked.
   const ahead = slots.flatMap((slot) => (
     slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null || hasSeasonSlotStarted(slot, event, now) ? [] : [slot.startsAt.getTime()]
   ));
