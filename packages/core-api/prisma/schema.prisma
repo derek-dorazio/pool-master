@@ -3243,8 +3243,7 @@ model SportLeagueCompetitionSlotBracketSeat {
   /// The team's place in its seed group, from 1.
   seed                         Int
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
-  /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds), or one whose match is a
-  /// yearly fact set in the Season copy (the NHL's wild cards).
+  /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
   matchNumber                  Int?     @map("match_number")
   /// Which side of that match the seat starts on (the side sense, never home or away).
   startingSideNumber           Int?     @map("starting_side_number")
@@ -3548,8 +3547,8 @@ model SportLeagueSeasonCompetitionSlot {
 /// One seat of a Season slot's bracket (#2182): the Season's copy of a definition seat, made with
 /// the Season slot, and the team that holds its seed this Season. The team comes from the feed's
 /// seed where it sends one, else a root admin or a skill sets it from the published bracket; it is
-/// never derived. The yearly facts of a seat the definition leaves unplaced (the NHL's wild cards'
-/// first-round matches) are set here the same way, never into the definition.
+/// never derived. A Season's yearly facts (March Madness's Elite Eight numbering, 10h-3) are set
+/// here the same way, never into the definition.
 model SportLeagueSeasonCompetitionSlotBracketSeat {
   id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sportLeagueId                      String   @map("sport_league_id") @db.Uuid
@@ -3562,7 +3561,7 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   /// The team's place in its seed group, from 1.
   seed                               Int
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
-  /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds), or one not placed yet.
+  /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
   matchNumber                        Int?     @map("match_number")
   /// Which side of that match the seat starts on (the side sense, never home or away).
   startingSideNumber                 Int?     @map("starting_side_number")
