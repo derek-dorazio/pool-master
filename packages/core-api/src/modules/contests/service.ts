@@ -479,21 +479,22 @@ export class ContestService {
   }
 
   /**
-   * Each contest's current covered slot (#2014), by contest id: the one its pages open on, by
-   * `currentCoveredSlot` at this service's clock. `eventsById` holds the contests' events, already
-   * read; a contest covering no slot is left out.
-   */
-  /**
    * When each contest closes to entries and goes live, by contest id (#2015): its cutoff on its
    * first event in play order, the first covered Game's start or a squares grid's own Game's
    * kickoff, as the lifecycle takes it live. Null until that game is scheduled. Computed, never
-   * stored; the same few reads however many contests (`findWindowsOfContests`).
+   * stored: a contest has no start column (dropped by #2015), so a start never drifts from its
+   * cutoff; do not add one back. The same few reads however many contests (`findWindowsOfContests`).
    */
   async findContestStarts(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, Date | null>> {
     const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
     return new Map(contests.map((contest) => [contest.id, windows.get(contest.id)?.at(0)?.window.startDate ?? null]));
   }
 
+  /**
+   * Each contest's current covered slot (#2014), by contest id: the one its pages open on, by
+   * `currentCoveredSlot` at this service's clock. `eventsById` holds the contests' events, already
+   * read; a contest covering no slot is left out.
+   */
   findCurrentSlotIds(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Map<string, string> {
     const now = this.now();
     return new Map(contests.flatMap((contest) => {
