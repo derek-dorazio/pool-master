@@ -37,9 +37,8 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
   const logger = useMemo(() => getLogger().child({ feature: 'start-page' }), []);
   const contestsQuery = useLeagueContestsQuery(offer ? league.id : '');
   const cap = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
-  const year = offer?.nextSlot.championshipYear ?? 0;
   const isCapCounted = offer !== null && cap !== null;
-  const usedQuery = useQuery({ ...sportLeaguesUsedQuery(league.id, year, offer ? [offer.template.sportLeagueId] : []), enabled: isCapCounted });
+  const usedQuery = useQuery({ ...sportLeaguesUsedQuery(league.id, offer?.nextSlot.championshipYear ?? null, offer ? [offer.template.sportLeagueId] : []), enabled: isCapCounted });
   const isChecking = (offer !== null && contestsQuery.isPending) || (isCapCounted && usedQuery.isPending);
   const checkError = offer !== null ? contestsQuery.error ?? (isCapCounted ? usedQuery.error : null) : null;
   const testId = `start-league-${league.leagueCode}`;
@@ -69,7 +68,7 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
         ]
         : isCapped
           ? [
-            `Your plan's ${String(cap)} sports leagues for ${String(year)} are used`,
+            `Your plan's ${String(cap)} sports leagues for ${String(offer.nextSlot.championshipYear)} are used`,
             <LinkButton data-testid={`${testId}-plans`} key="plans" size="sm" to={buildLeagueAdminPlanPath(league.leagueCode)} variant="secondary">See plans</LinkButton>,
           ]
           : [

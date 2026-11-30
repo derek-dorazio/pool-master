@@ -3,7 +3,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  ContestSeasonLimits,
+  ContestYearLimits,
   LeagueChampionshipYearRepository,
   ParticipantContestScoringRuleRepository,
   SportLeagueSeasonRepository,
@@ -397,7 +397,7 @@ export class ContestManagementService {
     // A squares contest starts at its Game's slot, which coverage refuses unless the template lists it
     // (#2050): so the Game is always in a covered slot.
     const seasonSlotIds = await this.resolveCoverage(template, sportLeagueSeasonId, sportEvents.map((event) => event.id), squaresGameSlotId ?? input.startingSlotId);
-    const limits = await this.seasonLimits(context.leagueId, sportEvent.sportLeagueId);
+    const limits = await this.yearLimits(context.leagueId, sportEvent.sportLeagueId);
     const created = await this.contestRepo.create({
       leagueId: context.leagueId,
       sportLeagueSeasonId,
@@ -991,11 +991,11 @@ export class ContestManagementService {
   }
 
   /**
-   * A league's plan caps the different sports leagues its contests use in a season (#947), read
+   * A league's plan caps the different sports leagues its contests use in a championship year (#947), read
    * live: the repository counts them under the league's row lock when a contest is made in a
-   * season or moved into one, and over the cap a season still takes the sports leagues it uses.
+   * year or moved into one, and over the cap a year still takes the sports leagues it uses.
    */
-  private async seasonLimits(leagueId: string, sportLeagueId: string): Promise<ContestSeasonLimits> {
+  private async yearLimits(leagueId: string, sportLeagueId: string): Promise<ContestYearLimits> {
     const { caps } = await this.planEntitlements.forLeague(leagueId);
     const sportLeaguesPerYear = caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
     return sportLeaguesPerYear === null ? { sportLeaguesPerYear } : { sportLeaguesPerYear, sportLeagueId };
@@ -1471,9 +1471,9 @@ export class ContestManagementService {
 }
 
 /** A season without room for the contest's sports league (#947); `outcome` says what is refused. */
-function sportsLeagueLimitError(cap: number, seasonYear: number, used: number, outcome: string): ContestManagementError {
+function sportsLeagueLimitError(cap: number, championshipYear: number, used: number, outcome: string): ContestManagementError {
   return new ContestManagementError(
-    `This league's plan allows ${cap} ${cap === 1 ? 'sports league' : 'sports leagues'} a year, and ${seasonYear} already has contests in ${used}. ${outcome}`,
+    `This league's plan allows ${cap} ${cap === 1 ? 'sports league' : 'sports leagues'} a year, and ${championshipYear} already has contests in ${used}. ${outcome}`,
     'PLAN_SPORTS_LEAGUE_LIMIT_REACHED',
     409,
   );
