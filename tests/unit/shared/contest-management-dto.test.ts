@@ -13,7 +13,6 @@ describe('contest-management dto schemas', () => {
     const parsed = CreateContestRequestSchema.parse({
       name: 'Masters Pick 6',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
       configuration: {
         maxEntriesPerSquad: 3,
@@ -46,7 +45,6 @@ describe('contest-management dto schemas', () => {
     const parsed = CreateContestRequestSchema.parse({
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      contestFormat: 'PREDICTION',
       selectionType: 'PICK_EM',
       configuration: { selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
     });
@@ -58,7 +56,6 @@ describe('contest-management dto schemas', () => {
     expect(CreateContestRequestSchema.safeParse({
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      contestFormat: 'PREDICTION',
       selectionType: 'PICK_EM',
       configuration: { selectionType: 'PICK_EM', mode: 'CONFIDENCE' },
     }).success).toBe(false);
@@ -68,7 +65,6 @@ describe('contest-management dto schemas', () => {
     const parsed = CreateContestRequestSchema.parse({
       name: 'Masters Template Contest',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
       templateId: '11111111-1111-4111-8111-111111111111',
     });
@@ -81,7 +77,6 @@ describe('contest-management dto schemas', () => {
     const result = CreateContestRequestSchema.safeParse({
       name: 'Empty',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
     });
 
@@ -99,20 +94,7 @@ describe('contest-management dto schemas', () => {
       CreateContestRequestSchema.safeParse({
         name: 'Last man standing',
         sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-        contestFormat: 'PREDICTION',
         selectionType: 'LAST_MAN_STANDING',
-        templateId: '11111111-1111-4111-8111-111111111111',
-      }).success,
-    ).toBe(false);
-  });
-
-  it('refuses a create whose contest format is not ROSTER or PREDICTION', () => {
-    expect(
-      CreateContestRequestSchema.safeParse({
-        name: 'Bracket',
-        sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-        contestFormat: 'BRACKET',
-        selectionType: 'TIERED',
         templateId: '11111111-1111-4111-8111-111111111111',
       }).success,
     ).toBe(false);
@@ -158,7 +140,6 @@ describe('contest-management dto schemas', () => {
       sortOrder: 1,
       isDefault: true,
       active: true,
-      schemaVersion: 1,
       rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1 },
       configuration: {
         maxEntriesPerSquad: 1,

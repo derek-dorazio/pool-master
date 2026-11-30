@@ -27,7 +27,7 @@ import {
   type ContestCoveredSlot,
   type ContestEntry,
   type ContestStatus,
-  type ContestFormat,
+  contestFormatForSelectionType,
   type ParticipantScoringDefinitionId,
   type SelectionType,
   type SportEventStatus,
@@ -48,7 +48,6 @@ interface ContestRow {
   championshipYear: number;
   name: string;
   status: ContestStatus;
-  contestFormat: ContestFormat;
   selectionType: SelectionType;
   sport?: Contest['sport'] | null;
   sportUrlSegment?: string | null;
@@ -200,7 +199,7 @@ export function toContestDto(
     id: contest.id,
     name: contest.name,
     status: contest.status,
-    contestFormat: contest.contestFormat,
+    contestFormat: contestFormatForSelectionType(contest.selectionType),
     selectionType: contest.selectionType,
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,

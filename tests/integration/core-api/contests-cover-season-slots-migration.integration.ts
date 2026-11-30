@@ -104,7 +104,7 @@ async function seedLeague() {
   await putEventInSlot(prisma, event.id, otherDefinitionId);
   const template = await prisma.contestConfigTemplate.create({
     data: {
-      sportLeagueId: sportLeague.id, contestFormat: 'ROSTER', selectionType: 'TIERED', templateKey: 'coverage-tiered', name: 'Coverage Tiered',
+      sportLeagueId: sportLeague.id, selectionType: 'TIERED', templateKey: 'coverage-tiered', name: 'Coverage Tiered',
       description: 'A template listing one of the event\'s two slots.', sortOrder: 1, isDefault: true, configJson: { selectionType: 'TIERED' },
       coverageMode: 'ALL_LISTED', slots: { create: { sportLeagueCompetitionSlotId: listedDefinitionId } },
     },
@@ -114,7 +114,7 @@ async function seedLeague() {
     data: {
       leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name, status: 'OPEN', selectionType: 'TIERED',
       seasonSlots: { create: covered.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
-      configuration: { create: { templateId: template.id, selectionType: 'TIERED' } },
+      configuration: { create: { templateId: template.id } },
     },
   })).id;
   // Before the migration a contest linked the whole event, so each starts with its event's link alone.

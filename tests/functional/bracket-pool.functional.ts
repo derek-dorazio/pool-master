@@ -252,7 +252,6 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       name: `Bracket Pool ${RUN}`,
       sportEventIds: [eventId],
       templateId,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.BRACKET,
       configuration: {
         selectionType: SelectionType.BRACKET,
@@ -261,10 +260,6 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       },
       ...overrides,
     });
-    expectFunctionalError(
-      await createContest({ client: alice.client, path: { id: league.id }, body: { ...contestBody(), contestFormat: ContestFormat.ROSTER } }),
-      { status: 422, code: 'CONTEST_FORMAT_NOT_ALLOWED' },
-    );
     // A client still sending the retired starting round (#2172) has it dropped: the bracket is the full one.
     const retiredStartRound = { ...contestBody().configuration, startsAtRound: 3 };
     const contest = await createContest({ client: alice.client, path: { id: league.id }, body: contestBody({ configuration: retiredStartRound }) });
@@ -484,7 +479,6 @@ describe('SDK Functional: a bracket pool (#721)', () => {
         name: `Playoff Bracket ${RUN}`,
         sportEventIds: [eventId],
         templateId: await contestTemplateFor([eventId], SelectionType.BRACKET),
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.BRACKET,
         configuration: {
           selectionType: SelectionType.BRACKET,
@@ -576,7 +570,6 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const template = await db.contestConfigTemplate.create({
       data: {
         sportLeagueId,
-        contestFormat: ContestFormat.PREDICTION,
         selectionType: SelectionType.BRACKET,
         templateKey: `play-in-bracket-${RUN}`,
         name: 'Bracket',
@@ -602,7 +595,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const created = await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Play-in Bracket ${RUN}`, sportEventIds: [eventId], contestFormat: ContestFormat.PREDICTION, selectionType: SelectionType.BRACKET, templateId: template.id },
+      body: { name: `Play-in Bracket ${RUN}`, sportEventIds: [eventId], selectionType: SelectionType.BRACKET, templateId: template.id },
     });
     const contestId = expectDefined(created.data, JSON.stringify(created.error)).contest.id;
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);

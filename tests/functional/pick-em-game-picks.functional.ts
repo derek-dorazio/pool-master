@@ -172,7 +172,6 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
       name: `Confidence ${RUN}`,
       sportEventIds: [eventId],
       templateId,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.PICK_EM,
       configuration: {
         selectionType: SelectionType.PICK_EM,
@@ -182,10 +181,6 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
         scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' as const } } },
       },
     };
-    expectFunctionalError(
-      await createContest({ client: commissioner.client, path: { id: league.id }, body: { ...contestBody, contestFormat: ContestFormat.ROSTER } }),
-      { status: 422, code: 'CONTEST_FORMAT_NOT_ALLOWED' },
-    );
     const contest = await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;

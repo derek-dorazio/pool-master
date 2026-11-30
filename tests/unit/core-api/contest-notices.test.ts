@@ -205,7 +205,6 @@ describe('ContestNotices', () => {
       const masters = world.addSportEvent({ name: 'The Masters', startDate: STARTS_AT });
       const contest = world.addContest(league.id, { name: 'Masters Budget', sportEventIds: [masters.id], selectionType: SelectionType.BUDGET_PICK });
       world.addConfiguration(contest.id, {
-        selectionType: SelectionType.BUDGET_PICK,
         configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       });
       const nora = member(league.id, 'Nora');
@@ -270,7 +269,6 @@ describe('ContestNotices', () => {
       const week = world.addSportEvent({ name: 'NFL Week 1', sport: Sport.FOOTBALL, startDate: STARTS_AT });
       const contest = world.addContest(league.id, { name: 'Week 1 Pick\'em', selectionType: SelectionType.PICK_EM, sportEventIds: [week.id] });
       world.addConfiguration(contest.id, {
-        selectionType: SelectionType.PICK_EM,
         configJson: { selectionType: SelectionType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
       });
       matches = [1, 2].map((matchNumber) => legacyMatch({ id: `game-${String(matchNumber)}`, sportEventId: week.id, matchNumber }));

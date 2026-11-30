@@ -179,7 +179,9 @@
     "allowedTransitions": "#2013 (14): a slot's allowedStatusMoves",
     "SPORT_EVENT_ALREADY_STARTED": "#2049 (14b): a late release is allowed; nothing refuses a started event",
     "blocksManualRelease": "#2049 (14b): each release check's holds (ReleaseCheckHold) on the API",
-    "AUTO_RELEASE_DAYS_MAX": "#2049 (14b): AUTO_RELEASE_DAYS_RANGE, sent as the league's autoReleaseDaysRange"
+    "AUTO_RELEASE_DAYS_MAX": "#2049 (14b): AUTO_RELEASE_DAYS_RANGE, sent as the league's autoReleaseDaysRange",
+    "templateVersion": "#2051 (15c): the template a contest was made from is its templateId; no version kept",
+    "PrismaContestFormat": "#2051 (15c): the contest format follows from the selection type (contestFormatForSelectionType)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -359,5 +361,7 @@
   "allowedTransitions": 0,
   "SPORT_EVENT_ALREADY_STARTED": 0,
   "blocksManualRelease": 0,
-  "AUTO_RELEASE_DAYS_MAX": 0
+  "AUTO_RELEASE_DAYS_MAX": 0,
+  "templateVersion": 0,
+  "PrismaContestFormat": 0
 }

@@ -131,7 +131,6 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
           ...(await contestOnEvents(prisma, [event.id])),
           name: `Invalid Settlement ${suffix}`,
           status: 'ACTIVE',
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
         },
       }),
@@ -451,7 +450,6 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Unplayed Settlement ${suffix}`,
         status: 'ACTIVE',
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
       },
     });
@@ -459,7 +457,6 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        selectionType: 'TIERED',
         configJson: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 },
         participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
@@ -555,7 +552,6 @@ async function createSettlementContest(input: {
       ...(await contestOnEvents(prisma, [input.sportEventId])),
       name: input.name,
       status: input.status ?? 'ACTIVE',
-      contestFormat: 'ROSTER',
       selectionType: 'TIERED',
     },
   });
@@ -563,7 +559,6 @@ async function createSettlementContest(input: {
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      selectionType: 'TIERED',
       configJson: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 },
       ...(input.withScoringRule !== false && {
         participantScoringRules: {

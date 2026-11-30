@@ -99,7 +99,6 @@ describe('RosterPick CRUD integration', () => {
       payload: {
         name: 'Roster Pick CRUD Contest',
         sportEventIds: [sportEvent.id],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId,
         configuration: {

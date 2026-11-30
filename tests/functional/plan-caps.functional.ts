@@ -17,7 +17,7 @@ import {
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, LeaguePlan, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { LeaguePlan, SelectionType, Sport } from '@poolmaster/shared/domain';
 import { LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema, SportLeaguesUsedResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, createTestEvent } from './builders';
@@ -141,7 +141,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       const create = (name: string, eventId: string, templateId: string) => createContest({
         client: commissioner.client,
         path: { id: league.id },
-        body: { name: `${name} ${RUN}`, sportEventIds: [eventId], contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED, templateId },
+        body: { name: `${name} ${RUN}`, sportEventIds: [eventId], selectionType: SelectionType.TIERED, templateId },
       });
       // Create contest offers both sports leagues; the API says which a new contest would put over the cap.
       const used = async () => SportLeaguesUsedResponseSchema.parse(expectDefined((await listSportLeaguesUsed({

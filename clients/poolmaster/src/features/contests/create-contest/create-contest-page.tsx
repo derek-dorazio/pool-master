@@ -92,7 +92,6 @@ export function CreateContestPage() {
         name: submitted.contestName.trim(),
         // A contest starts on one event; the commissioner adds more from its Events page (#713).
         sportEventIds: [event.id],
-        contestFormat: template.contestFormat,
         selectionType: submitted.selectionType,
         ...(submitted.selectionType === SelectionType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
         templateId: submitted.selectedTemplateId,

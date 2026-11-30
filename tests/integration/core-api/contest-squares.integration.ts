@@ -92,7 +92,6 @@ async function seedSquaresContest(): Promise<SquaresFixture> {
       squaresGame: { create: { sportEventRoundMatchGameId: gameOne.id } },
       name: `Squares Contest ${suffix}`,
       status: 'OPEN',
-      contestFormat: 'SQUARES',
       selectionType: 'SQUARES',
     },
   });

@@ -153,7 +153,7 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     const contest = await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED, templateId: tiered.id },
+      body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], selectionType: SelectionType.TIERED, templateId: tiered.id },
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;

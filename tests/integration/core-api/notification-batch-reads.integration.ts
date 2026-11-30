@@ -35,7 +35,6 @@ async function contestOn(leagueId: string, sportEventIds: readonly string[], sta
       ...(await contestOnEvents(getPrisma(), sportEventIds)),
       name: `Batch ${randomUUID().slice(0, 8)}`,
       status,
-      contestFormat: 'PREDICTION',
       selectionType: SelectionType.PICK_EM,
     },
   });

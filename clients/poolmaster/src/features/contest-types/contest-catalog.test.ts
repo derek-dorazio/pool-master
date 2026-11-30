@@ -24,7 +24,6 @@ function template(templateKey: string, overrides: Partial<ContestConfigTemplateD
     sortOrder: 1,
     isDefault: false,
     active: true,
-    schemaVersion: 1,
     configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     rulesLimits: RULES_LIMITS,
     ...overrides,

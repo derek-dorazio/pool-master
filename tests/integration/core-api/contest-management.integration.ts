@@ -214,7 +214,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Masters Pick 6',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: templateIds.TIERED,
         configuration: {
@@ -370,7 +369,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Masters Template Contest',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: defaultTemplate.id,
       },
@@ -389,7 +387,6 @@ describe('Contest management integration', () => {
       picksPerTier: defaultTemplate.configuration.selectionType === SelectionType.TIERED ? defaultTemplate.configuration.picksPerTier : undefined,
     });
     expect(configuration.templateId).toBe(defaultTemplate.id);
-    expect(configuration.templateVersion).toBe(1);
   });
 
   it('rejects unsupported legacy contest-management payloads', async () => {
@@ -400,7 +397,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Invalid Masters Pick 6',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: templateIds.TIERED,
         configuration: {
@@ -422,7 +418,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Empty Create',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
       },
     });
@@ -442,7 +437,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Last Man Standing Create',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'LAST_MAN_STANDING',
         templateId: templateIds.TIERED,
         configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
@@ -461,7 +455,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Pick Em As Roster',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'PICK_EM',
         templateId: templateIds.TIERED,
         configuration: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false },
@@ -481,7 +474,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Budget Create',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'BUDGET_PICK',
         templateId: templateIds.BUDGET_PICK,
         configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
@@ -501,7 +493,6 @@ describe('Contest management integration', () => {
       data: {
         sportLeagueId: otherLeague.id,
         coverageMode: 'ONE_SLOT',
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateKey: `itest-league-${randomUUID().slice(0, 8)}`,
         name: 'LPGA-style preset',
@@ -518,7 +509,6 @@ describe('Contest management integration', () => {
         payload: {
           name: 'Other League Template',
           sportEventIds: [sportEventId],
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
           templateId: leagueTemplate.id,
         },
@@ -550,7 +540,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Unpriced Budget Create',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'BUDGET_PICK',
         templateId: templateIds.BUDGET_PICK,
         configuration: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
@@ -581,7 +570,6 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Masters Template Override',
         sportEventIds: [sportEventId],
-        contestFormat: 'ROSTER',
         selectionType: 'TIERED',
         templateId: defaultTemplate.id,
         configuration: {
@@ -615,7 +603,6 @@ describe('Contest management integration', () => {
         payload: {
           name,
           sportEventIds: [sportEventId],
-          contestFormat: 'ROSTER',
           selectionType: 'TIERED',
           templateId: templateIds.TIERED,
           configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },

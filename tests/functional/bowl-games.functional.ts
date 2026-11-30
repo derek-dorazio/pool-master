@@ -18,7 +18,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, MatchSide, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchSide, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -167,7 +167,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const pickEm = await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Bowl Pick'em ${RUN}`, sportEventIds: [event.id], contestFormat: ContestFormat.PREDICTION, selectionType: SelectionType.PICK_EM, templateId: pickEmTemplate.id },
+      body: { name: `Bowl Pick'em ${RUN}`, sportEventIds: [event.id], selectionType: SelectionType.PICK_EM, templateId: pickEmTemplate.id },
     });
     expect(pickEm.response?.status).toBe(201);
     const pickEmId = expectDefined(pickEm.data).contest.id;
@@ -201,7 +201,6 @@ describe('SDK Functional: bowl games (#2154)', () => {
         name: `Bowl Squares ${RUN}`,
         sportEventIds: [event.id],
         sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, event.id, bowl1.id),
-        contestFormat: ContestFormat.SQUARES,
         selectionType: SelectionType.SQUARES,
         templateId: template('bowls-squares').id,
       },
@@ -214,7 +213,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const sweepstakes = await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Bowl Sweepstakes ${RUN}`, sportEventIds: [event.id], contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.RANDOM_DRAW, templateId: sweepstakesTemplate.id },
+      body: { name: `Bowl Sweepstakes ${RUN}`, sportEventIds: [event.id], selectionType: SelectionType.RANDOM_DRAW, templateId: sweepstakesTemplate.id },
     });
     expect([sweepstakes.error, sweepstakes.response?.status]).toEqual([undefined, 201]);
     const sweepstakesId = expectDefined(sweepstakes.data).contest.id;

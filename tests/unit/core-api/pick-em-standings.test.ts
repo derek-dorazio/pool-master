@@ -12,7 +12,6 @@ import { withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
-  ContestFormat,
   ContestStatus,
   MatchSide,
   MatchStatus,
@@ -60,12 +59,10 @@ function setup() {
   const contest = world.addContest(league.id, {
     name: 'Office pick\'em',
     status: ContestStatus.ACTIVE,
-    contestFormat: ContestFormat.PREDICTION,
     selectionType: SelectionType.PICK_EM,
     sportEventIds: [week1.id, week2.id],
   });
   world.addConfiguration(contest.id, {
-    selectionType: SelectionType.PICK_EM,
     configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
   });
   const viewer = world.addUser({ email: 'viewer@example.com' });

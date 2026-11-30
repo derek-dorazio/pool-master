@@ -162,7 +162,6 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
       body: {
         name: `Harbour Marathon Picks ${RUN}`,
         sportEventIds: [eventId],
-        contestFormat: ContestFormat.ROSTER,
         selectionType: SelectionType.TIERED,
         templateId: tieredTemplate.id,
       },

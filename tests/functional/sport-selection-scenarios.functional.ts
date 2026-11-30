@@ -269,7 +269,7 @@ describe('SDK Functional: one journey per sport and selection type', () => {
       const contest = await createContest({
         client: commissioner.client,
         path: { id: league.id },
-        body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], contestFormat: ContestFormat.ROSTER, selectionType, templateId: preset.id },
+        body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], selectionType, templateId: preset.id },
       });
       expect([contest.response?.status, contest.error]).toEqual([201, undefined]);
       const contestId = expectDefined(contest.data).contest.id;

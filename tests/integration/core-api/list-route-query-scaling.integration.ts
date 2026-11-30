@@ -6,7 +6,7 @@
  * real route. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { ContestFormat, ContestStatus, CupWeight, RecordType, SelectionType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, CupWeight, RecordType, SelectionType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
   createTestUser,
@@ -66,7 +66,6 @@ async function seedLeagueWithContests(contests: number) {
       sportEventIds: [event.id],
       name: `Contest ${seeded.suffix} ${index}`,
       status: ContestStatus.OPEN,
-      contestFormat: ContestFormat.ROSTER,
       selectionType: SelectionType.TIERED,
     });
   }
@@ -89,7 +88,6 @@ async function seedLeagueWithLivePickEms(contests: number) {
       sportEventIds: [event.id],
       name: `Pick'em ${seeded.suffix} ${index}`,
       status: ContestStatus.ACTIVE,
-      contestFormat: ContestFormat.PREDICTION,
       selectionType: SelectionType.PICK_EM,
     });
   }

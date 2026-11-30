@@ -1,21 +1,12 @@
 import { ContestStatus, SelectionType } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import {
-  formatStillToPick,
   getCompletionStats,
   getContestPhaseLabel,
   getNextIncompleteGroupId,
 } from './contest-entry-helpers';
 
-const golfers = { one: 'golfer', many: 'golfers' };
-
 describe('contest entry helpers', () => {
-  it('says how many picks are left in the singular for one and the plural for any other count', () => {
-    expect(formatStillToPick(1, golfers)).toBe('1 golfer still to pick');
-    expect(formatStillToPick(3, golfers)).toBe('3 golfers still to pick');
-    expect(formatStillToPick(0, golfers)).toBe('0 golfers still to pick');
-  });
-
   it('reads an open roster contest as editable until the event starts and an open random draw as open until the draw', () => {
     expect(getContestPhaseLabel({ selectionType: SelectionType.TIERED, status: ContestStatus.OPEN }, true)).toBe('Editable until the event starts');
     expect(getContestPhaseLabel({ selectionType: SelectionType.RANDOM_DRAW, status: ContestStatus.OPEN }, true)).toBe('Open until the draw');

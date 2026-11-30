@@ -44,7 +44,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
-  ContestFormat,
+  isRosterSelectionType,
   ContestStatus,
   LeagueRole,
   PickOutcome,
@@ -155,7 +155,7 @@ export class LiveStandings implements DueNotifications {
 
   async queueDue(now: Date): Promise<void> {
     const contests = (await this.deps.contests.findByStatuses([ContestStatus.ACTIVE]))
-      .filter((contest) => contest.contestFormat === ContestFormat.ROSTER
+      .filter((contest) => isRosterSelectionType(contest.selectionType)
         || contest.selectionType === SelectionType.PICK_EM
         || contest.selectionType === SelectionType.SURVIVOR
         || contest.selectionType === SelectionType.BRACKET);
@@ -184,7 +184,7 @@ export class LiveStandings implements DueNotifications {
         const contestEvents = contest.sportEventIds
           .map((id) => sportEvents.get(id))
           .filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
-        const due = contest.contestFormat === ContestFormat.ROSTER
+        const due = isRosterSelectionType(contest.selectionType)
           ? [
             ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
             ...await this.dueEventResults(contest, contestEvents, isDue),
