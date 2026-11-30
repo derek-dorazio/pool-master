@@ -17150,6 +17150,10 @@ export type ContestDto = {
     selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     leagueId: string;
     /**
+     * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
+     */
+    championshipYear: number;
+    /**
      * The events that play the contest's covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.
      */
     sportEvents: Array<{
@@ -18100,6 +18104,10 @@ export type ContestResponse = {
         selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
         /**
+         * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
+         */
+        championshipYear: number;
+        /**
          * The events that play the contest's covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.
          */
         sportEvents: Array<{
@@ -18260,6 +18268,10 @@ export type ContestListResponse = {
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
+        /**
+         * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
+         */
+        championshipYear: number;
         /**
          * The events that play the contest's covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.
          */

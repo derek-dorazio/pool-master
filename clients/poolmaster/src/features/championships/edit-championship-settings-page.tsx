@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
-import { CupPointsScale, PlanFeature, easternCalendarYear } from '@poolmaster/shared/domain';
+import { CupPointsScale, PlanFeature } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { updateLeagueCupSettings, type LeagueDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
@@ -15,6 +15,7 @@ import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { useChampionshipCalendarQuery } from './use-championship-query';
 import { Checkbox, ChoiceCard, ChoiceCardText, FormField, FormPage, FormSection, Input, Notice, Text, formatNumberList } from '@/features/shared/ui';
 import {
   CUP_POINTS_SCALES,
@@ -93,6 +94,8 @@ function PointsPreview({ scale, customPoints, limits }: { scale: CupPointsScale;
 }
 
 function ChampionshipSettingsForm({ league }: { league: LeagueDto }) {
+  // The year shown in front of the name is the league's current championship year (#2021).
+  const currentYear = useChampionshipCalendarQuery(league.id).data?.currentYear ?? null;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const settingsPath = buildLeagueAdminPath(league.leagueCode);
@@ -147,7 +150,7 @@ function ChampionshipSettingsForm({ league }: { league: LeagueDto }) {
       title="Edit championships"
     >
       <FormSection
-        help={`The championship every contest counts toward. Members see it with the year in front${cupName ? `: ${easternCalendarYear(new Date())} ${cupName}` : ''}.`}
+        help={`The championship every contest counts toward. Members see it with the year in front${cupName && currentYear !== null ? `: ${currentYear} ${cupName}` : ''}.`}
         testId="edit-championships-name-section"
         title="Name"
       >

@@ -121,19 +121,14 @@ describe('buildLeagueContestEntryLinkPath', () => {
 describe('buildContestBreadcrumb', () => {
   it('leads back to League Home, focused on a contest that is not final', () => {
     for (const status of [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE]) {
-      expect(buildContestBreadcrumb('BIGDAWGS', { endsAt: null, id: 'c1', status })).toEqual({ href: '/league/BIGDAWGS?focus=c1', label: 'Home' });
+      expect(buildContestBreadcrumb('BIGDAWGS', { championshipYear: 2026, id: 'c1', status })).toEqual({ href: '/league/BIGDAWGS?focus=c1', label: 'Home' });
     }
   });
 
-  it('leads back to My team\'s Past contests at the US Eastern year a final contest ended, focused on it', () => {
-    // 3 AM UTC on New Year's Day is still New Year's Eve in the East.
-    expect(buildContestBreadcrumb('BIGDAWGS', { endsAt: '2027-01-01T03:00:00.000Z', id: 'c1', status: ContestStatus.COMPLETED }))
-      .toEqual({ href: '/league/BIGDAWGS/team?past=all&pastYear=2026&focus=c1', label: 'My team' });
-  });
-
-  it('opens Past contests on its newest year, focused on the contest, when a final contest has no end', () => {
-    expect(buildContestBreadcrumb('BIGDAWGS', { endsAt: null, id: 'c1', status: ContestStatus.COMPLETED }))
-      .toEqual({ href: '/league/BIGDAWGS/team?past=all&focus=c1', label: 'My team' });
+  it('leads back to My team\'s Past contests at a final contest\'s championship year, focused on it, however late it went final', () => {
+    // An NFL 2025 contest settled with the Super Bowl in February 2026 is still in 2025.
+    expect(buildContestBreadcrumb('BIGDAWGS', { championshipYear: 2025, id: 'c1', status: ContestStatus.COMPLETED }))
+      .toEqual({ href: '/league/BIGDAWGS/team?past=all&pastYear=2025&focus=c1', label: 'My team' });
   });
 });
 

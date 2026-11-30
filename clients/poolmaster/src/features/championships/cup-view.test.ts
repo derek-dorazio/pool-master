@@ -138,15 +138,14 @@ describe('cup view', () => {
     })).toBe('The greyed column shows where each team would stand if Tour Championship Tiers and Wyndham Budget ended now.');
   });
 
-  it('ends a cup\'s season once its year is past and no contest of it is open or live, but not while one still is', () => {
-    const now = new Date('2026-02-03T12:00:00.000Z');
+  it('ends a cup\'s season once the league closes its year and no contest of it is open or live, but not while one still is, nor while the year is open', () => {
     const finals = [buildCupContest()];
     const stillLive = [...finals, buildCupContest({ contestId: 'super-bowl', status: 'ACTIVE', count: 'NOT_FINAL', completedAt: null })];
 
     expect([
-      isCupSeasonOver(buildCup({ seasonYear: 2025, contests: finals }), now),
-      isCupSeasonOver(buildCup({ seasonYear: 2025, contests: stillLive }), now),
-      isCupSeasonOver(buildCup({ seasonYear: 2026, contests: finals }), now),
+      isCupSeasonOver(buildCup({ seasonYear: 2025, contests: finals }), true),
+      isCupSeasonOver(buildCup({ seasonYear: 2025, contests: stillLive }), true),
+      isCupSeasonOver(buildCup({ seasonYear: 2026, contests: finals }), false),
     ]).toEqual([true, false, false]);
   });
 });

@@ -126,6 +126,7 @@ export const ContestDtoSchema = z.object({
   contestFormat: z.enum(Object.values(ContestFormat) as [string, ...string[]]),
   selectionType: z.enum(SelectionType),
   leagueId: z.string(),
+  championshipYear: z.number().int().describe('The championship year the contest counts toward (#2021): its Season\'s year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.'),
   sportEvents: z.array(ContestSportEventDtoSchema).describe('The events that play the contest\'s covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.'),
   coveredSlots: z.array(ContestCoveredSlotDtoSchema).describe('The Season slots the contest covers, in play order (#2014), fixed at creation.'),
   currentSlotId: z.uuid().nullable().describe('The covered slot the contest\'s pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.'),

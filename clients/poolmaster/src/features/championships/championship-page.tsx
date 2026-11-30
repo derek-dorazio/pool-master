@@ -6,6 +6,7 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { Button, ErrorState, Eyebrow, Icon, LoadingState, MetricGrid, MetricTile, SectionCard, SectionNote, useDisplayPreferences } from '@/features/shared/ui';
+import { describeYearClose } from './championship-year';
 import { describePointsTable } from './cup-settings-view';
 import { joinNames } from './cup-view';
 import { ChampionshipContestList } from './championship-contest-list';
@@ -28,8 +29,9 @@ import { useChampionshipsRoute } from './use-championships-route';
  * without the championship, the locked note instead (#948).
  */
 export function ChampionshipPage() {
-  const { league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
-  const { locale } = useDisplayPreferences();
+  const { calendar, league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
+  const preferences = useDisplayPreferences();
+  const { locale } = preferences;
   const isInPlan = hasPlanFeature(league, PlanFeature.CHAMPIONSHIP);
   const championshipQuery = useChampionshipQuery(isInPlan ? leagueId : '', year);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -52,11 +54,11 @@ export function ChampionshipPage() {
   const championship = championshipQuery.data;
   const filteredSquadName = championship.standings.find((row) => row.squadId === filter?.squadId)?.squadName ?? '';
   const podium = championship.isOver ? buildPodium(championship.standings) : [];
+  const yearClose = championship.isOver ? null : describeYearClose(calendar, year, preferences);
 
   return (
     <div className="space-y-6" data-testid="championship">
       <SectionCard
-        help={championship.isOver ? undefined : `The trophy is presented on 1 January. Contests still live then count toward ${year + 1}.`}
         padded
         testId="championship-summary"
         title={championship.name}
@@ -70,6 +72,7 @@ export function ChampionshipPage() {
             </Eyebrow>
           ) : null}
           <SectionNote testId="championship-standing" tone="default">{describeChampionshipStanding(championship, locale)}</SectionNote>
+          {yearClose === null ? null : <SectionNote testId="championship-closes" tone="muted">{yearClose}</SectionNote>}
           {podium.length ? (
             <div className="w-full max-w-sm pt-2">
               <Podium focusSquadId={viewer.mySquadId} steps={podium} testId="championship-podium" />

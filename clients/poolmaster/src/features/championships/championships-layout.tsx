@@ -1,11 +1,12 @@
-import { PlanFeature, easternCalendarYear } from '@poolmaster/shared/domain';
+import { PlanFeature } from '@poolmaster/shared/domain';
 import { useEffect, useMemo } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
-import { buildLeagueChampionshipsPath } from '@/features/leagues/league-routing';
+import { buildLeagueChampionshipsPath, buildLeagueHistoryPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { ErrorState, LoadingState } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { ChampionshipsHeader } from './championships-header';
 import {
@@ -13,16 +14,30 @@ import {
   championshipsTitle,
   championshipsYearTabPaths,
   championshipYearsOffered,
+  isChampionshipYearClosed,
+  openChampionshipYears,
   parseChampionshipYearParam,
 } from './championship-year';
-import { useChampionshipYearsQuery } from './use-championship-query';
+import { useChampionshipCalendarQuery, useChampionshipYearsQuery } from './use-championship-query';
 import { useCupSeasonsQuery } from './use-cups-query';
 import { YearReviewBanner } from './year-review-banner';
 
-/** Championships with no year opens the current one. */
+/**
+ * Championships with no year opens the league's current championship year (#2021): the earliest
+ * open year with a live contest, as the API decides. A league with no year at all opens All years.
+ */
 export function ChampionshipsRedirect() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  return <Navigate replace to={buildLeagueChampionshipsPath(leagueCode, easternCalendarYear(new Date()))} />;
+  const { league } = useLeagueContext(leagueCode);
+  const calendarQuery = useChampionshipCalendarQuery(league?.id ?? '');
+  if (calendarQuery.isError) {
+    return <ErrorState body="We couldn't load the league's championship years." onRetry={() => void calendarQuery.refetch()} testId="championships-calendar-error" />;
+  }
+  if (!calendarQuery.data) {
+    return <LoadingState body="Loading championships..." />;
+  }
+  const { currentYear } = calendarQuery.data;
+  return <Navigate replace to={currentYear === null ? buildLeagueHistoryPath(leagueCode) : buildLeagueChampionshipsPath(leagueCode, currentYear)} />;
 }
 
 /**
@@ -31,8 +46,9 @@ export function ChampionshipsRedirect() {
  * across every sport; Trophy case has a card per sports league cup; Points race is one cup's
  * standings, race chart and contests. The year picker (#837) changes every tab to another year
  * the league has a championship or a cup in; the year is in the path, so a year can be shared.
- * Without PAST_YEARS on the league's plan it offers only the current year, and an earlier year
- * opened from a link shows the locked note in place of its page (#948).
+ * Each year the league has not closed is marked Open (#2021). Without PAST_YEARS on the league's
+ * plan it offers only the open years, and a closed year opened from a link shows the locked note
+ * in place of its page (#948).
  */
 export function ChampionshipsLayout() {
   const { leagueCode = '', year: yearParam } = useParams<{ leagueCode: string; year: string }>();
@@ -41,7 +57,7 @@ export function ChampionshipsLayout() {
   const logger = useMemo(() => getLogger().child({ feature: 'championships-layout' }), []);
   const { league, query: leagueQuery, viewer } = useLeagueContext(leagueCode);
   const year = parseChampionshipYearParam(yearParam);
-  const currentYear = easternCalendarYear(new Date());
+  const calendarQuery = useChampionshipCalendarQuery(league?.id ?? '');
   const hasPastYears = hasPlanFeature(league, PlanFeature.PAST_YEARS);
   // The year lists name earlier years, so they are asked for only on a plan that shows them.
   const championshipYearsQuery = useChampionshipYearsQuery(
@@ -65,6 +81,16 @@ export function ChampionshipsLayout() {
   if (leagueContext.state === 'blocked') {
     return leagueContext.element;
   }
+  if (calendarQuery.isError) {
+    return <ErrorState body="We couldn't load the league's championship years." onRetry={() => void calendarQuery.refetch()} testId="championships-calendar-error" />;
+  }
+  // Whether the year is closed decides its title and its lock, so the page waits for the calendar.
+  if (!calendarQuery.data) {
+    return <LoadingState body="Loading championships..." />;
+  }
+  const calendar = calendarQuery.data;
+  const isClosed = isChampionshipYearClosed(calendar, year);
+  const openYears = openChampionshipYears(calendar);
 
   const paths = championshipsYearTabPaths(leagueCode, year);
   const tab: ChampionshipsYearTab = pathname.startsWith(paths.race)
@@ -74,9 +100,9 @@ export function ChampionshipsLayout() {
   const years = championshipYearsOffered(
     [year, ...(championshipYearsQuery.data ?? []).map((row) => row.year)],
     cupSeasonsQuery.data ?? [],
-    currentYear,
+    hasPastYears ? calendar.years.map((row) => row.championshipYear) : openYears,
   );
-  const isPastYearLocked = year < currentYear && !hasPastYears;
+  const isPastYearLocked = isClosed && !hasPastYears;
 
   return (
     <section className="space-y-6" data-testid="championships-page">
@@ -84,10 +110,11 @@ export function ChampionshipsLayout() {
         leagueCode={leagueCode}
         season={{
           onChange: (nextYear) => void navigate(championshipsYearTabPaths(leagueCode, nextYear)[tab]),
+          openYears,
           years,
         }}
         tab={tab}
-        title={championshipsTitle(year, new Date())}
+        title={championshipsTitle(year, isClosed)}
         year={year}
       />
       {league ? <YearReviewBanner isCommissioner={viewer.isCommissioner} league={league} /> : null}

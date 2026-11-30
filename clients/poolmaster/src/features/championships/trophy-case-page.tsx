@@ -30,7 +30,7 @@ export function TrophyCasePage() {
 }
 
 function SeasonCups() {
-  const { league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
+  const { isYearClosed, league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
   const { locale } = useDisplayPreferences();
   const cupsQuery = useSeasonCupsQuery(leagueId, year);
 
@@ -49,8 +49,6 @@ function SeasonCups() {
       </SectionCard>
     );
   }
-  const now = new Date();
-
   return (
     <div className="space-y-4" data-testid="trophy-case">
       {viewer.isCommissioner && hasPlanFeature(league, PlanFeature.CUP_CROWNING)
@@ -65,7 +63,7 @@ function SeasonCups() {
                 facts={describeCupStanding(cup, { squadId: viewer.mySquadId, isViewer: true })}
                 key={cup.id}
                 name={cup.name}
-                note={isCupSeasonOver(cup, now) ? undefined : `${formatNumber(progress.final, locale)} of ${formatNumber(progress.total, locale)} contests final`}
+                note={isCupSeasonOver(cup, isYearClosed) ? undefined : `${formatNumber(progress.final, locale)} of ${formatNumber(progress.total, locale)} contests final`}
                 testId={`cup-card-${cup.id}`}
                 to={buildLeaguePointsRacePath(leagueCode, year, cup.sportLeagueId)}
               />
