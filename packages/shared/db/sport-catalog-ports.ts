@@ -496,11 +496,18 @@ export interface SportEventSlotTierRepository {
    * is given.
    */
   replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void>;
-  /** Valuations placed in each tier of these slots, by tier id, in one grouped read; a tier with none is left out. */
-  countValuations(sportEventSlotIds: readonly string[]): Promise<Map<string, number>>;
+  /** Valuations placed in each tier of these slots, with the tier's slot, in one grouped read; a tier with none is left out. */
+  countValuations(sportEventSlotIds: readonly string[]): Promise<TierPlacementCount[]>;
 }
 
 export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 'tierNumber'>;
+
+/** How many of a slot's field one of its tiers holds. */
+export interface TierPlacementCount {
+  sportEventSlotId: string;
+  sportEventSlotTierId: string;
+  count: number;
+}
 
 /** A tier to create, on its event slot. */
 export type SportEventSlotTierCreate = SportEventSlotTierDefinition & { sportEventSlotId: string };

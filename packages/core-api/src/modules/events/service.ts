@@ -1038,10 +1038,9 @@ export class SportEventService {
       const tierSetSlot = tierSetSlotOf(holdingSlots.get(event.id) ?? []);
       return tierSetSlot === undefined ? [] : [[event.id, tierSetSlot]];
     }));
-    const [tiers, tierSizes] = await Promise.all([
-      this.deps.sportEvents.countTiers([...holdingSlots.values()].flat().map((slot) => slot.id)),
-      this.deps.tiers.tierSizesOfSlots([...tierSetSlots.values()]),
-    ]);
+    const tiers = await this.deps.sportEvents.countTiers([...holdingSlots.values()].flat().map((slot) => slot.id));
+    // The tier-set slot is one of the holding slots, so its tiers are already counted.
+    const tierSizes = await this.deps.tiers.tierSizesOfSlots([...tierSetSlots.values()], tiers);
     return events.map((event) => {
       const holding = holdingSlots.get(event.id) ?? [];
       const tierSetSlot = tierSetSlots.get(event.id) ?? null;
