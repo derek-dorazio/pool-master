@@ -1068,11 +1068,12 @@ describe('mock contest feed provider event-first verification', () => {
       providerId: 'balldontlie',
       eventId: eventExternalId,
       sportEventId: linkedEvent.id,
+      scope: null,
       kinds: ['FIELD'],
     });
 
     expect(fieldJob.status).toBe('COMPLETED');
-    expect(getEventDetailsSpy).toHaveBeenCalledWith(eventExternalId);
+    expect(getEventDetailsSpy).toHaveBeenCalledWith(eventExternalId, null);
     expect(getUpcomingEventsSpy).not.toHaveBeenCalled();
 
     const hydratedEventParticipantCount = await prisma.sportEventParticipant.count({

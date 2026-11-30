@@ -1,27 +1,27 @@
 import { tierLabel } from '@poolmaster/shared/display-strings';
-import { assertNever } from '@poolmaster/shared/domain';
+import { assertNever, ReleaseCheckKey, SportEventReleaseAtKind } from '@poolmaster/shared/domain';
 import { formatDateTimeDisplay, type DisplayPreferences } from '@/features/shared/ui';
 import type { ReleaseCheckDto, SportEventOverviewDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 
 /** The value a ready check was judged on, as data in a few words. */
-export function releaseCheckValueText(check: ReleaseCheckDto, preferences: DisplayPreferences): string {
+export function releaseCheckValueText(check: ReleaseCheckDto): string {
   switch (check.key) {
-    case 'NOT_STARTED':
-      return `Starts ${formatDateTimeDisplay(check.value, preferences)}`;
-    case 'ROUNDS_SCHEDULED':
+    case ReleaseCheckKey.ROUNDS_SCHEDULED:
       return plural(check.value, 'round');
-    case 'FIELD_LOADED':
+    case ReleaseCheckKey.FIELD_LOADED:
       return `${plural(check.value, 'participant')} active`;
-    case 'TIERS_ASSIGNED':
+    case ReleaseCheckKey.TIERS_ASSIGNED:
       return `${plural(check.value, 'participant')} without a tier`;
-    case 'TIERS_FILLED':
+    case ReleaseCheckKey.TIERS_FILLED:
       return check.value.length === 0 ? 'None empty' : `Empty: ${check.value.map(tierLabel).join(', ')}`;
-    case 'PRICES_ASSIGNED':
+    case ReleaseCheckKey.PRICES_ASSIGNED:
       return check.value === null ? 'Not priced' : `${plural(check.value, 'participant')} without a price`;
-    case 'BRACKET_COMPLETE':
+    case ReleaseCheckKey.BRACKET_COMPLETE:
       return check.value.length === 0 ? 'Complete' : check.value.join(', ');
-    case 'CONTEST_SETUPS_ON':
+    case ReleaseCheckKey.SEEDS_PRESENT:
+      return `${plural(check.value, 'participant')} without a seed`;
+    case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return `${plural(check.value, 'contest template')} on`;
     default:
       return assertNever(check);
@@ -32,5 +32,5 @@ export function releaseCheckValueText(check: ReleaseCheckDto, preferences: Displ
 export function releaseTriesText(overview: Pick<SportEventOverviewDto, 'releaseAt' | 'releaseAtKind'> | undefined, preferences: DisplayPreferences): string {
   if (overview?.releaseAt == null) return '—';
   const at = formatDateTimeDisplay(overview.releaseAt, preferences);
-  return overview.releaseAtKind === 'ACTUAL' ? `Released ${at}` : `Hourly from ${at}`;
+  return overview.releaseAtKind === SportEventReleaseAtKind.ACTUAL ? `Released ${at}` : `Hourly from ${at}`;
 }

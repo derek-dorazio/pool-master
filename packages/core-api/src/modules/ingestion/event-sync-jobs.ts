@@ -31,7 +31,7 @@ import type { EventSyncJobPayload } from './event-sync-job-requests';
 import { SyncRunOutcomeUnrecordedError, type ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 
 export interface EventSyncJobsDependencies {
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   feeds: Pick<EventFeedSync, 'runEventSync'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findManyByIds' | 'findByBackgroundJobIds'>;
   syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissions' | 'executeFeedRun' | 'failSubmittedRun'>;
@@ -67,7 +67,12 @@ export class EventSyncJobs {
     const feedRef = eventFeedRef(event);
     if (feedRef === undefined) throw new PermanentBackgroundJobError(`Sport event ${event.id} has no id at its league's provider any more`);
     const scope = { sport: event.sport, providerId: feedRef.providerId, eventId: feedRef.externalId };
-    const feed = () => this.deps.feeds.runEventSync({ ...scope, sportEventId: event.id, kinds: [kind] });
+    const feed = async () => this.deps.feeds.runEventSync({
+      ...scope,
+      sportEventId: event.id,
+      scope: await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId),
+      kinds: [kind],
+    });
 
     if (payload.syncRunId !== undefined) {
       return this.runSubmitted(payload.syncRunId, feed, context, { ...scope, kind, sportEventId: event.id });

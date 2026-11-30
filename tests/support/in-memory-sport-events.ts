@@ -41,7 +41,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -662,7 +662,17 @@ export class InMemorySportEvents {
           const held = syncProviderId !== undefined && this.externalIdAt(id, syncProviderId) !== undefined;
           return { id, name, sportLeagueId, providerId: held ? syncProviderId : null };
         }),
-      findByProviderRefs: async (providerId, externalIds) => this.events.filter((row) => externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
+      findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
+      // Events here are found by their provider ids: none is read by its slots' codes.
+      findFeedScope: async () => null,
+      relinkProviderRefs: async (providerId, relinks) => {
+        for (const { externalId, sportEventIds } of relinks) {
+          this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row : {
+            ...row,
+            providerMappings: row.providerMappings.map((mapping) => (providerSourceIdOf(mapping.providerCode) === providerId ? { ...mapping, externalId } : mapping)),
+          }));
+        }
+      },
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
         const fields = new Map<string, Set<string>>();
@@ -782,15 +792,21 @@ export class InMemorySportEvents {
         scheduledRoundCount: this.roundRows.filter((round) => round.sportEventId === event.id).length,
         contestSetupCount: this.contestSetupCounts.get(event.sportLeagueId) ?? 1,
         rosterSetupCount: this.rosterSetupCounts.get(event.id) ?? 1,
+        unseededParticipantCount: event.pairsBySeed
+          ? this.field.filter((row) => row.sportEventId === event.id && row.status === SportEventParticipantStatus.ACTIVE && row.seedNumber == null).length
+          : 0,
       }),
+      // An event is a candidate by its next slot to start (#2049), as the adapter narrows it.
       findAutoReleaseCandidates: async (now, horizon) => this.events.flatMap((row) => {
         const league = this.sportLeagues.find((candidate) => candidate.id === row.sportLeagueId);
-        if (row.status !== 'DRAFT' || row.startDate <= now || row.startDate > horizon) return [];
+        const slots = this.slotsByEvent.get(row.id) ?? [];
+        const nextSlotStart = nextSlotToStart(slots, row, now);
+        if (row.status !== 'DRAFT' || nextSlotStart === null || nextSlotStart > horizon) return [];
         if (!league?.isActive || league.selectedProviderMapping === null || league.autoReleaseDaysBeforeStart === null) return [];
         // A test event is released by hand only (#2004).
-        if ((this.slotsByEvent.get(row.id) ?? []).some((slot) => slot.isTestData)) return [];
+        if (slots.some((slot) => slot.isTestData)) return [];
         return [{
-          id: row.id, startDate: row.startDate,
+          id: row.id, nextSlotStart,
           syncProviderId: league.selectedProviderMapping.providerId, autoReleaseDaysBeforeStart: league.autoReleaseDaysBeforeStart,
         }];
       }),

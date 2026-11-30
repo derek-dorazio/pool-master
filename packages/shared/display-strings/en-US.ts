@@ -277,14 +277,19 @@ export const enUS = {
       HELD: 'Held',
     },
     ReleaseCheckKey: {
-      NOT_STARTED: 'Not started',
       ROUNDS_SCHEDULED: 'Rounds scheduled',
       FIELD_LOADED: 'Field loaded',
       TIERS_ASSIGNED: 'Every participant in a tier',
       TIERS_FILLED: 'No empty tier',
       PRICES_ASSIGNED: 'Prices made',
       BRACKET_COMPLETE: 'Bracket complete',
+      SEEDS_PRESENT: 'Every participant seeded',
       CONTEST_SETUPS_ON: 'Contest template on',
+    },
+    ReleaseCheckHold: {
+      EVERY_RELEASE: 'Every release',
+      AUTOMATIC_RELEASE: 'Automatic release only',
+      NOTHING: 'Warning only',
     },
     SportLeagueSyncHealth: {
       OK: 'OK',
@@ -1165,7 +1170,6 @@ export const enUS = {
     SLOT_HOLDS_NO_TIER_SET: 'No tiered or budget contest starts at this slot, so it has no tiers or prices.',
     SLOT_NAME_PATTERN_TAKEN: 'That tournament name already places a tournament on a slot.',
     SLOT_COMPETITION_NOT_IN_SEASON: 'This league\'s current Season has no place for that slot yet.',
-    SPORT_EVENT_ALREADY_STARTED: 'This event has already started, so it can no longer be released.',
     SPORT_EVENT_BRACKET_LOCKED: 'This event has been released, so its bracket is locked.',
     SPORT_EVENT_FIELD_NOT_LOADED: 'This event\'s field has not loaded yet.',
     SPORT_EVENT_FILTER_REQUIRED: 'Choose a sport, a sport league or a year to list events.',
@@ -1333,9 +1337,6 @@ export const enUS = {
     PREDICTION_WEEK_INCOMPLETE: {
       bracketEntry: 'Every {{match}} needs a pick before your bracket can be submitted.',
       pickEm: 'Every {{match}} needs a pick before this week can be submitted.',
-    },
-    SPORT_EVENT_ALREADY_STARTED: {
-      createEvent: 'This {{event}} has already started, so it can’t be added.',
     },
   },
   word: {

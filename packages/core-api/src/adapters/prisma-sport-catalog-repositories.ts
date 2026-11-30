@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -54,6 +54,7 @@ import type {
   AutoReleaseCheck,
   BackgroundJobRequest,
   MatchStatus,
+  ProviderEventScope,
   RoundResultFacts,
   RoundResultGroup,
   Sport,
@@ -70,7 +71,7 @@ import type {
   SlotPricing,
   SlotTierSettings,
 } from '@poolmaster/shared/domain';
-import { chooseTierSetSlot, chooseTierSetSlots, compareCoveredSlots, TIER_SET_SELECTION_TYPES, compareMatchPlaces, compareSeasonSlots, isTestEvent, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, compareCoveredSlots, TIER_SET_SELECTION_TYPES, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -248,6 +249,20 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   }
 }
 
+/** What the one "has this slot started" rule (`hasSeasonSlotStarted`) reads of a Season slot. */
+const SLOT_START_TIMING_SELECT = { startsAt: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+
+/**
+ * Events with a slot whose start falls after `after` and by `by` and whose status does not say it
+ * has started or been cancelled (#2049): a superset of the events whose next slot to start
+ * (`nextSlotToStart`) falls there, which the caller narrows with that rule.
+ */
+function slotStillToStartWithin(after: Date, by: Date): Prisma.SportEventWhereInput {
+  return {
+    slots: { some: { seasonSlot: { startsAt: { gt: after, lte: by }, status: { notIn: [SeasonSlotStatus.CANCELLED, ...STARTED_SEASON_SLOT_STATUSES] } } } },
+  };
+}
+
 export class PrismaSportEventRepository implements SportEventRepository {
   constructor(private readonly prisma: Db) {}
 
@@ -286,14 +301,24 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async findByProviderRefs(providerId: string, externalIds: readonly string[]): Promise<SportEvent[]> {
+  async findByProviderRefs(providerId: string, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]> {
     const code = providerCodeOfSourceId(providerId);
     if (externalIds.length === 0 || code === undefined) return [];
     const rows = await this.prisma.sportEvent.findMany({
-      where: { providerMappings: { some: { provider: { code }, externalId: { in: [...externalIds] } } } },
+      where: { sportLeagueSeason: { sportLeagueId }, providerMappings: { some: { provider: { code }, externalId: { in: [...externalIds] } } } },
       include: SPORT_EVENT_INCLUDE,
     });
     return rows.map(toSportEvent);
+  }
+
+  async relinkProviderRefs(providerId: string, relinks: ReadonlyArray<{ externalId: string; sportEventIds: readonly string[] }>): Promise<void> {
+    const code = providerCodeOfSourceId(providerId);
+    if (relinks.length === 0 || code === undefined) return;
+    // poolmaster-allow-query-in-loop: one write per provider event that reached events by their slots: a Season import's one regular-season event, and none once every week is linked
+    await this.prisma.$transaction(relinks.map(({ externalId, sportEventIds }) => this.prisma.sportEventProviderMapping.updateMany({
+      where: { sportEventId: { in: [...sportEventIds] }, provider: { code } },
+      data: { externalId },
+    })));
   }
 
   async findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
@@ -317,6 +342,40 @@ export class PrismaSportEventRepository implements SportEventRepository {
       fields.set(row.sportEventId, field);
     }
     return fields;
+  }
+
+  async findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null> {
+    const code = providerCodeOfSourceId(providerId);
+    if (code === undefined) return null;
+    const mapping = await this.prisma.sportEventProviderMapping.findFirst({
+      where: { sportEventId, provider: { code } },
+      select: {
+        // An event never crosses competitions (#2154), so any of its slots names its competition.
+        sportEvent: { select: { slots: { take: 1, select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { eventGrouping: true } } } } } } } } } },
+        sportLeagueProviderMapping: {
+          select: {
+            providerLeague: { select: { code: true } },
+            seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
+            slotMappings: {
+              where: { matchType: PrismaSlotProviderMatchType.PROVIDER_CODE, slot: { seasonSlots: { some: { eventSlot: { sportEventId } } } } },
+              select: { providerValue: true },
+              orderBy: { providerValue: 'asc' },
+            },
+          },
+        },
+      },
+    });
+    // poolmaster-allow-position: an event never crosses competitions, so any slot names its competition
+    const competition = mapping?.sportEvent.slots.at(0)?.seasonSlot.seasonCompetition.competition;
+    if (mapping === null || competition === undefined) return null;
+    const league = mapping.sportLeagueProviderMapping;
+    return {
+      providerLeagueCode: league.providerLeague.code,
+      // A Season has one provider id per league mapping (the mappings' season and provider key).
+      providerSeasonId: league.seasonMappings.at(0)?.providerSeasonId ?? null,
+      eventGrouping: competition.eventGrouping,
+      providerSlotCodes: league.slotMappings.flatMap((slot) => (slot.providerValue === null ? [] : [slot.providerValue])),
+    };
   }
 
   async findAll(filters: SportEventFilters): Promise<SportEvent[]> {
@@ -344,6 +403,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...((filters.startsFrom !== undefined || filters.startsBefore !== undefined) && {
           startDate: { gte: filters.startsFrom, lt: filters.startsBefore },
         }),
+        ...(filters.slotStillToStartWithin !== undefined && slotStillToStartWithin(filters.slotStillToStartWithin.after, filters.slotStillToStartWithin.by)),
       },
       include: SPORT_EVENT_INCLUDE,
       orderBy: [{ startDate: 'asc' }, { name: 'asc' }],
@@ -603,8 +663,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return numbers;
   }
 
-  async findReleaseFacts(event: { id: string; sportLeagueId: string }): Promise<SportEventReleaseFacts> {
-    const [scheduledRoundCount, contestSetupCount, rosterSetupCount] = await Promise.all([
+  async findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean }): Promise<SportEventReleaseFacts> {
+    const [scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount] = await Promise.all([
       this.prisma.sportEventRound.count({ where: { sportEventId: event.id } }),
       // The setups a commissioner could make a contest on the event from: every setup belongs to one sport league (#1825).
       this.prisma.contestConfigTemplate.count({ where: { active: true, sportLeagueId: event.sportLeagueId } }),
@@ -617,31 +677,39 @@ export class PrismaSportEventRepository implements SportEventRepository {
           slots: { some: { definition: { seasonSlots: { some: { eventSlot: { sportEventId: event.id } } } } } },
         },
       }),
+      // Seeds are counted only for an event one of whose slots pairs by them (#2049).
+      event.pairsBySeed
+        ? this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null } })
+        : Promise.resolve(0),
     ]);
-    return { scheduledRoundCount, contestSetupCount, rosterSetupCount };
+    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount };
   }
 
   async findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]> {
+    // An event is a candidate by a slot still to start within the horizon (#2049), not by its own
+    // start: a late release loses only the slots already under way.
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         status: SportEventStatus.DRAFT,
-        startDate: { gt: now, lte: horizon },
         sportLeagueSeason: { sportLeague: { isActive: true, selectedProviderMappingId: { not: null }, autoReleaseDaysBeforeStart: { not: null } } },
         // A test event is released by hand only (#2004).
-        slots: { none: COVERS_TEST_SLOT },
+        AND: [{ slots: { none: COVERS_TEST_SLOT } }, slotStillToStartWithin(now, horizon)],
       },
       select: {
         id: true,
+        status: true,
         startDate: true,
+        slots: { select: { seasonSlot: { select: SLOT_START_TIMING_SELECT } } },
         sportLeagueSeason: { select: { sportLeague: { select: { ...SYNC_PROVIDER_SELECT, autoReleaseDaysBeforeStart: true } } } },
       },
-      orderBy: { startDate: 'asc' },
+      orderBy: { id: 'asc' },
     });
     return rows.flatMap((row) => {
       const { autoReleaseDaysBeforeStart } = row.sportLeagueSeason.sportLeague;
       const syncProviderId = syncProviderIdOf(row.sportLeagueSeason.sportLeague);
-      if (syncProviderId === null || autoReleaseDaysBeforeStart === null) return [];
-      return [{ id: row.id, startDate: row.startDate, syncProviderId, autoReleaseDaysBeforeStart }];
+      const nextStart = nextSlotToStart(row.slots.map((slot) => slot.seasonSlot), row, now);
+      if (syncProviderId === null || autoReleaseDaysBeforeStart === null || nextStart === null) return [];
+      return [{ id: row.id, nextSlotStart: nextStart, syncProviderId, autoReleaseDaysBeforeStart }];
     });
   }
 

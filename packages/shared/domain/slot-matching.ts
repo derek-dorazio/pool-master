@@ -31,6 +31,11 @@ export interface ProviderSlotPlay {
    * slot each game is placed in, so an event playing a slot gets that slot's games (#2154).
    */
   gameIds?: readonly string[];
+  /**
+   * The provider's own name for the play's games, where it names them (NFL Week 5): the name an
+   * event made of this one slot takes, when one provider event reaches many such slots (#2182).
+   */
+  name?: string;
 }
 
 /** A Season slot as the events sync reads it: what it is matched by, who covers it, and who plays it. */

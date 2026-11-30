@@ -1,4 +1,4 @@
-import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus } from './enums';
+import { ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping } from './enums';
 
 /**
  * Each provider adapter's own id, by its Provider code (#1997): the key the provider registry and
@@ -46,6 +46,21 @@ export interface SportEventProviderMapping {
   providerName: string;
   /** The provider's own id for the event, as it sends it. */
   externalId: string;
+}
+
+/**
+ * Where a game league's event is in its provider's schedule (#2182): the provider's code for the
+ * league, its id for the event's Season, and the provider codes of the event's Season slots
+ * (`REG:5`), as the league's slot mappings name them. A feed job asks the provider for these
+ * games, so no provider event id is built or parsed for them. A slot placed by date window has no
+ * code, so an event of only such slots asks for none.
+ */
+export interface ProviderEventScope {
+  providerLeagueCode: string;
+  providerSeasonId: string | null;
+  providerSlotCodes: readonly string[];
+  /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its codes. */
+  eventGrouping: EventGrouping;
 }
 
 /** An event's id at a provider, as the provider adapters key it: the adapter's id and the event's. */

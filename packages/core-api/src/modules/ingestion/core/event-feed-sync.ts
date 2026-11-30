@@ -6,7 +6,7 @@
  * the feed here, recorded as a sync run by the job (`EventSyncJobs`).
  */
 
-import { ProviderSyncFindingKind, ProviderSyncKind, type IngestionJobStatus, type Sport } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncKind, type IngestionJobStatus, type ProviderEventScope, type Sport } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderRegistry } from './provider-registry';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
@@ -77,6 +77,11 @@ export interface EventSyncRequest {
   eventId: string;
   /** The event the sync is about (#2182): what it reads is written into this event and no other. */
   sportEventId: string;
+  /**
+   * Where a game league's event is in its provider's schedule (#2182), read from the event's
+   * mappings when the job runs; null for an event its provider knows only by its own id.
+   */
+  scope: ProviderEventScope | null;
   kinds: EventSyncKind[];
 }
 
@@ -116,11 +121,11 @@ export class EventFeedSync {
 
     for (const kind of dedupe(request.kinds)) {
       if (kind === ProviderSyncKind.FIELD) {
-        jobs.push(await this.runEventFieldSync(request.sport, request.providerId, request.eventId, request.sportEventId));
+        jobs.push(await this.runEventFieldSync(request.sport, request.providerId, request.eventId, request.sportEventId, request.scope));
         continue;
       }
 
-      jobs.push(await this.pollLiveScores(request.sport, request.providerId, request.eventId, request.sportEventId));
+      jobs.push(await this.pollLiveScores(request.sport, request.providerId, request.eventId, request.sportEventId, request.scope));
     }
 
     this.logger?.info({
@@ -139,6 +144,7 @@ export class EventFeedSync {
     providerId: string,
     eventId: string,
     sportEventId: string,
+    scope: ProviderEventScope | null = null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Polling live scores for event');
     const provider = this.providerServing(providerId);
@@ -148,7 +154,7 @@ export class EventFeedSync {
     }
 
     return this.runJob('EVENT_LIVE_SCORES_SYNC', provider.providerId, sport, provider, async () => {
-      const result = await provider.getLiveScores(eventId);
+      const result = await provider.getLiveScores(eventId, scope);
       const updateCount = countLiveScoreUpdates(result);
       this.logger?.debug({
         sport,
@@ -194,6 +200,7 @@ export class EventFeedSync {
     providerId: string,
     eventId: string,
     sportEventId: string,
+    scope: ProviderEventScope | null = null,
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Running participant sync for event');
     const provider = this.providerServing(providerId);
@@ -203,7 +210,7 @@ export class EventFeedSync {
     }
 
     return this.runJob('EVENT_PARTICIPANTS_SYNC', provider.providerId, sport, provider, async () => {
-      const detail = await provider.getEventDetails(eventId);
+      const detail = await provider.getEventDetails(eventId, scope);
       if (!detail) {
         this.logger?.warn({ sport, eventId, providerId: provider.providerId }, 'Provider returned no event detail for participant sync');
         throw new Error(`Provider returned no event detail for event ${eventId}`);

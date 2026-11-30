@@ -993,6 +993,30 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "allowedTransitions",
+      "now": 0,
+      "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SPORT_EVENT_ALREADY_STARTED",
+      "now": 0,
+      "reason": "retired by #2049"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "blocksManualRelease",
+      "now": 0,
+      "reason": "retired by #2049"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AUTO_RELEASE_DAYS_MAX",
+      "now": 0,
+      "reason": "retired by #2049"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "templateVersion",
       "now": 0,
       "reason": "retired by #2051"
@@ -1056,6 +1080,24 @@
       "key": "contestTieLabel",
       "now": 0,
       "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "nflScopeId",
+      "now": 6,
+      "reason": "retired by #2311"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eplScopeId",
+      "now": 2,
+      "reason": "retired by #2311"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toEplMatchweekEvents",
+      "now": 3,
+      "reason": "retired by #2311"
     }
   ]
 }

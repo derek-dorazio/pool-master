@@ -8,6 +8,7 @@ import {
   ReleaseAttemptOutcome,
   ReleaseAttemptSkipReason,
   ReleaseAttemptTrigger,
+  ReleaseCheckHold,
   ReleaseCheckKey,
   type ReleaseAttemptResult,
   type ReleaseCheck,
@@ -16,7 +17,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { releaseSportEventJobHandler } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 
 const PAYLOAD = { sportEventId: 'sport-event-1', trigger: ReleaseAttemptTrigger.SCHEDULE };
-const TIERS_MISSING: ReleaseCheck = { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, value: 3 };
+const TIERS_MISSING: ReleaseCheck = { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: 3 };
 
 function handlerAnswering(attempt: ReleaseAttemptResult) {
   return releaseSportEventJobHandler({ autoReleaseEvent: async () => attempt });

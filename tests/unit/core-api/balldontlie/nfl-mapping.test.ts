@@ -1,20 +1,17 @@
 import { z } from 'zod';
 import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
-import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { nflGameListSchema, nflStandingListSchema, type NflGame, type NflStanding } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
 import {
-  NflScopeKind,
   nflScopeId,
   parseNflScope,
-  scopeOfGame,
-  seasonTypeOf,
   toGameScoreUpdates,
   toNflFieldParticipants,
   toNflPlayoffBracket,
   toNflPlayoffField,
   toNflPostseasonGames,
   toNflSportEvent,
+  toNflSlotDetail,
   toNflSportEvents,
   toNflTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping';
@@ -27,53 +24,34 @@ const postseason2025 = gamesIn('games-2025-postseason.json');
 const postseason2026 = gamesIn('games-2026-postseason-partial.json');
 const standingRows = z.object({ data: z.array(z.looseObject({ season: z.number() })) }).parse(readBalldontlieFixture('nfl', 'standings.json')).data;
 const standings2025: NflStanding[] = nflStandingListSchema.parse({ data: standingRows.filter((row) => row.season === 2025) }).data;
-const WEEK_12 = { kind: NflScopeKind.WEEK, season: 2026, week: 12 } as const;
-const POSTSEASON_2025 = { kind: NflScopeKind.POSTSEASON, season: 2025 } as const;
+const POSTSEASON_2025 = { season: 2025 } as const;
+
+/** A week's games as the event its slot's code reads them into, under the id it was asked by. */
+const weekEvent = (games: readonly NflGame[]) => toNflSlotDetail('week-12-event', games);
 
 function withState(game: NflGame, status_state: CompetitionStatusState): NflGame {
   return { ...game, status_state };
 }
 
-describe('NFL event scopes', () => {
-  it('names a week and a postseason by season, and reads each name back', () => {
-    expect(nflScopeId(WEEK_12)).toBe('nfl-2026-week-12');
+describe('the NFL postseason\'s id', () => {
+  it('names a postseason by its season, and reads the name back', () => {
     expect(nflScopeId(POSTSEASON_2025)).toBe('nfl-2025-postseason');
-    expect(parseNflScope('nfl-2026-week-12')).toEqual(WEEK_12);
     expect(parseNflScope('nfl-2025-postseason')).toEqual(POSTSEASON_2025);
   });
 
-  it('reads a golf tournament id, a week 0 or a malformed scope as no NFL scope', () => {
+  it('reads a golf tournament id, a week\'s old id or a malformed id as no postseason', () => {
     expect(parseNflScope('41')).toBeNull();
-    expect(parseNflScope('nfl-2026-week-0')).toBeNull();
-    expect(parseNflScope('nfl-2026-week-')).toBeNull();
+    expect(parseNflScope('nfl-2026-week-12')).toBeNull();
     expect(parseNflScope('nfl-26-postseason')).toBeNull();
-  });
-
-  it('reads a week\'s games as the regular season and the postseason\'s as the postseason', () => {
-    expect(seasonTypeOf(WEEK_12)).toBe(2);
-    expect(seasonTypeOf(POSTSEASON_2025)).toBe(3);
-  });
-
-  it('places a game in its week, or in its season\'s postseason whatever its week', () => {
-    expect(scopeOfGame(weekFinal)).toEqual(WEEK_12);
-    expect(scopeOfGame(postseason2025[0])).toEqual(POSTSEASON_2025);
-  });
-
-  it('refuses to place a game with no season, postseason flag or regular season week', () => {
-    expect(() => scopeOfGame({ ...weekFinal, season: undefined })).toThrow('has no season');
-    expect(() => scopeOfGame({ ...weekFinal, postseason: undefined })).toThrow('has no postseason');
-    expect(() => scopeOfGame({ ...weekFinal, week: undefined })).toThrow(BalldontlieContractError);
-    expect(() => scopeOfGame({ ...weekFinal, id: undefined, week: undefined })).toThrow('game (no id) has no week');
   });
 });
 
 describe('NFL events', () => {
-  it('makes a week one round from its first game to its last, under the NFL league', () => {
-    expect(toNflSportEvent(WEEK_12, week12)).toEqual({
-      externalId: 'nfl-2026-week-12',
+  it('makes a week one round from its first game to its last, under the id it was asked by', () => {
+    expect(weekEvent(week12)).toMatchObject({
+      externalId: 'week-12-event',
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
-      name: 'NFL Week 12',
       startDate: new Date('2026-11-26T17:30:00.000Z'),
       endDate: new Date('2026-12-01T01:15:00.000Z'),
       status: 'IN_PROGRESS',
@@ -92,40 +70,47 @@ describe('NFL events', () => {
 
   it('reduces each playoff game to the vendor\'s own postseason week, the Super Bowl\'s week 5 after the gap, and a week\'s games to REG and its week (#2005)', () => {
     expect(toNflSportEvent(POSTSEASON_2025, postseason2025).providerSlots.map((play) => play.code)).toEqual(['POST:1', 'POST:2', 'POST:3', 'POST:5']);
-    expect(toNflSportEvent(WEEK_12, week12).providerSlots.map((play) => play.code)).toEqual(['REG:12']);
+    expect(weekEvent(week12).providerSlots.map((play) => play.code)).toEqual(['REG:12']);
   });
 
   it('calls a week scheduled until a game starts, and postponed only when every game is', () => {
-    expect(toNflSportEvent(WEEK_12, [weekScheduled, weekUnknown])).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
-    expect(toNflSportEvent(WEEK_12, [withState(weekScheduled, CompetitionStatusState.POSTPONED)])).toMatchObject({ status: 'POSTPONED', fieldLocked: false });
-    expect(toNflSportEvent(WEEK_12, [withState(weekScheduled, CompetitionStatusState.POSTPONED), weekScheduled])).toMatchObject({ status: 'SCHEDULED' });
+    expect(weekEvent([weekScheduled, weekUnknown])).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
+    expect(weekEvent([withState(weekScheduled, CompetitionStatusState.POSTPONED)])).toMatchObject({ status: 'POSTPONED', fieldLocked: false });
+    expect(weekEvent([withState(weekScheduled, CompetitionStatusState.POSTPONED), weekScheduled])).toMatchObject({ status: 'SCHEDULED' });
   });
 
   it('calls a week live while a game is delayed or suspended, or once any game is done', () => {
-    expect(toNflSportEvent(WEEK_12, [withState(weekLive, CompetitionStatusState.DELAYED), weekScheduled]).status).toBe('IN_PROGRESS');
-    expect(toNflSportEvent(WEEK_12, [withState(weekLive, CompetitionStatusState.SUSPENDED)]).status).toBe('IN_PROGRESS');
-    expect(toNflSportEvent(WEEK_12, [weekFinal, weekScheduled]).status).toBe('IN_PROGRESS');
+    expect(weekEvent([withState(weekLive, CompetitionStatusState.DELAYED), weekScheduled]).status).toBe('IN_PROGRESS');
+    expect(weekEvent([withState(weekLive, CompetitionStatusState.SUSPENDED)]).status).toBe('IN_PROGRESS');
+    expect(weekEvent([weekFinal, weekScheduled]).status).toBe('IN_PROGRESS');
   });
 
   it('keeps a week scheduled, its field open, when a game is called off before any kicks off', () => {
-    expect(toNflSportEvent(WEEK_12, [withState(weekLive, CompetitionStatusState.CANCELED), weekScheduled])).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
+    expect(weekEvent([withState(weekLive, CompetitionStatusState.CANCELED), weekScheduled])).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
   });
 
   it('completes a week whose games are final or called off, and cancels one whose every game was called off', () => {
-    expect(toNflSportEvent(WEEK_12, [weekFinal, withState(weekLive, CompetitionStatusState.CANCELED)]).status).toBe('COMPLETED');
-    expect(toNflSportEvent(WEEK_12, [withState(weekLive, CompetitionStatusState.CANCELED), withState(weekScheduled, CompetitionStatusState.ABANDONED)]).status).toBe('CANCELLED');
+    expect(weekEvent([weekFinal, withState(weekLive, CompetitionStatusState.CANCELED)]).status).toBe('COMPLETED');
+    expect(weekEvent([withState(weekLive, CompetitionStatusState.CANCELED), withState(weekScheduled, CompetitionStatusState.ABANDONED)]).status).toBe('CANCELLED');
   });
 
   it('refuses a game with no date', () => {
-    expect(() => toNflSportEvent(WEEK_12, [{ ...weekFinal, date: undefined }])).toThrow('has no date');
+    expect(() => weekEvent([{ ...weekFinal, date: undefined }])).toThrow('has no date');
   });
 
-  it('groups a season\'s games into one event per week and one for the postseason, earliest first', () => {
-    const events = toNflSportEvents([...postseason2026, weekLive, weekFinal]);
-    expect(events.map((event) => [event.externalId, event.status])).toEqual([
-      ['nfl-2026-week-12', 'IN_PROGRESS'],
-      ['nfl-2026-postseason', 'IN_PROGRESS'],
+  it('makes a season\'s regular season one event under the provider\'s season id, a play per week named for its week, and its postseason one under the postseason\'s id', () => {
+    const events = toNflSportEvents(2026, [...postseason2026, weekLive, weekFinal]);
+    expect(events.map((event) => [event.externalId, event.status, event.providerSlots.map((play) => play.code)])).toEqual([
+      ['2026', 'IN_PROGRESS', ['REG:12']],
+      ['nfl-2026-postseason', 'IN_PROGRESS', expect.arrayContaining(['POST:1'])],
     ]);
+    expect(events[0].providerSlots.map((play) => play.name)).toEqual(['NFL Week 12']);
+  });
+
+  it('makes no event of a part of the season with no game yet, and refuses a game that does not say whether it is a postseason game', () => {
+    expect(toNflSportEvents(2026, [weekLive]).map((event) => event.externalId)).toEqual(['2026']);
+    expect(toNflSportEvents(2026, [])).toEqual([]);
+    expect(() => toNflSportEvents(2026, [{ ...weekLive, postseason: undefined }])).toThrow('has no postseason');
   });
 });
 

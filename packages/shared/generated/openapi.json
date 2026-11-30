@@ -13930,13 +13930,36 @@
             "additionalProperties": false
           },
           "autoReleaseDaysBeforeStart": {
-            "description": "How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.",
+            "description": "How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.",
             "type": [
               "integer",
               "null"
             ],
             "minimum": 1,
             "maximum": 30
+          },
+          "autoReleaseDaysRange": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The shortest window, in days."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The longest window, in days."
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves."
           },
           "platformTierProfileId": {
             "type": "string",
@@ -14023,6 +14046,7 @@
           "isActive",
           "selectedProviderMapping",
           "autoReleaseDaysBeforeStart",
+          "autoReleaseDaysRange",
           "platformTierProfileId",
           "platformPricingProfileId",
           "noun",
@@ -14220,13 +14244,36 @@
                   "additionalProperties": false
                 },
                 "autoReleaseDaysBeforeStart": {
-                  "description": "How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.",
+                  "description": "How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.",
                   "type": [
                     "integer",
                     "null"
                   ],
                   "minimum": 1,
                   "maximum": 30
+                },
+                "autoReleaseDaysRange": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The shortest window, in days."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The longest window, in days."
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves."
                 },
                 "platformTierProfileId": {
                   "type": "string",
@@ -14313,6 +14360,7 @@
                 "isActive",
                 "selectedProviderMapping",
                 "autoReleaseDaysBeforeStart",
+                "autoReleaseDaysRange",
                 "platformTierProfileId",
                 "platformPricingProfileId",
                 "noun",
@@ -14478,13 +14526,36 @@
                 "additionalProperties": false
               },
               "autoReleaseDaysBeforeStart": {
-                "description": "How many days before its start a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.",
+                "description": "How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league.",
                 "type": [
                   "integer",
                   "null"
                 ],
                 "minimum": 1,
                 "maximum": 30
+              },
+              "autoReleaseDaysRange": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The shortest window, in days."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The longest window, in days."
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves."
               },
               "platformTierProfileId": {
                 "type": "string",
@@ -14571,6 +14642,7 @@
               "isActive",
               "selectedProviderMapping",
               "autoReleaseDaysBeforeStart",
+              "autoReleaseDaysRange",
               "platformTierProfileId",
               "platformPricingProfileId",
               "noun",
@@ -14603,7 +14675,7 @@
             "type": "boolean"
           },
           "autoReleaseDaysBeforeStart": {
-            "description": "Days before an event's start that its automatic release begins, 1 to 30; null turns automatic release off for the sport league.",
+            "description": "Days before an event's next slot starts that its automatic release begins, within autoReleaseDaysRange; null turns automatic release off for the sport league.",
             "type": [
               "integer",
               "null"
@@ -14899,13 +14971,13 @@
                             "items": {
                               "type": "string",
                               "enum": [
-                                "NOT_STARTED",
                                 "ROUNDS_SCHEDULED",
                                 "FIELD_LOADED",
                                 "TIERS_ASSIGNED",
                                 "TIERS_FILLED",
                                 "PRICES_ASSIGNED",
                                 "BRACKET_COMPLETE",
+                                "SEEDS_PRESENT",
                                 "CONTEST_SETUPS_ON"
                               ]
                             },
@@ -15264,13 +15336,13 @@
                                   "items": {
                                     "type": "string",
                                     "enum": [
-                                      "NOT_STARTED",
                                       "ROUNDS_SCHEDULED",
                                       "FIELD_LOADED",
                                       "TIERS_ASSIGNED",
                                       "TIERS_FILLED",
                                       "PRICES_ASSIGNED",
                                       "BRACKET_COMPLETE",
+                                      "SEEDS_PRESENT",
                                       "CONTEST_SETUPS_ON"
                                     ]
                                   },
@@ -15677,13 +15749,13 @@
                 "items": {
                   "type": "string",
                   "enum": [
-                    "NOT_STARTED",
                     "ROUNDS_SCHEDULED",
                     "FIELD_LOADED",
                     "TIERS_ASSIGNED",
                     "TIERS_FILLED",
                     "PRICES_ASSIGNED",
                     "BRACKET_COMPLETE",
+                    "SEEDS_PRESENT",
                     "CONTEST_SETUPS_ON"
                   ]
                 },
@@ -15908,13 +15980,13 @@
                             "items": {
                               "type": "string",
                               "enum": [
-                                "NOT_STARTED",
                                 "ROUNDS_SCHEDULED",
                                 "FIELD_LOADED",
                                 "TIERS_ASSIGNED",
                                 "TIERS_FILLED",
                                 "PRICES_ASSIGNED",
                                 "BRACKET_COMPLETE",
+                                "SEEDS_PRESENT",
                                 "CONTEST_SETUPS_ON"
                               ]
                             },
@@ -16067,13 +16139,13 @@
                       "items": {
                         "type": "string",
                         "enum": [
-                          "NOT_STARTED",
                           "ROUNDS_SCHEDULED",
                           "FIELD_LOADED",
                           "TIERS_ASSIGNED",
                           "TIERS_FILLED",
                           "PRICES_ASSIGNED",
                           "BRACKET_COMPLETE",
+                          "SEEDS_PRESENT",
                           "CONTEST_SETUPS_ON"
                         ]
                       },
@@ -16298,13 +16370,13 @@
                                   "items": {
                                     "type": "string",
                                     "enum": [
-                                      "NOT_STARTED",
                                       "ROUNDS_SCHEDULED",
                                       "FIELD_LOADED",
                                       "TIERS_ASSIGNED",
                                       "TIERS_FILLED",
                                       "PRICES_ASSIGNED",
                                       "BRACKET_COMPLETE",
+                                      "SEEDS_PRESENT",
                                       "CONTEST_SETUPS_ON"
                                     ]
                                   },
@@ -16725,13 +16797,13 @@
                             "items": {
                               "type": "string",
                               "enum": [
-                                "NOT_STARTED",
                                 "ROUNDS_SCHEDULED",
                                 "FIELD_LOADED",
                                 "TIERS_ASSIGNED",
                                 "TIERS_FILLED",
                                 "PRICES_ASSIGNED",
                                 "BRACKET_COMPLETE",
+                                "SEEDS_PRESENT",
                                 "CONTEST_SETUPS_ON"
                               ]
                             },
@@ -17204,13 +17276,13 @@
                                 "items": {
                                   "type": "string",
                                   "enum": [
-                                    "NOT_STARTED",
                                     "ROUNDS_SCHEDULED",
                                     "FIELD_LOADED",
                                     "TIERS_ASSIGNED",
                                     "TIERS_FILLED",
                                     "PRICES_ASSIGNED",
                                     "BRACKET_COMPLETE",
+                                    "SEEDS_PRESENT",
                                     "CONTEST_SETUPS_ON"
                                   ]
                                 },
@@ -21485,38 +21557,21 @@
               "key": {
                 "type": "string",
                 "enum": [
-                  "NOT_STARTED"
-                ]
-              },
-              "passed": {
-                "type": "boolean",
-                "description": "Whether the check passed."
-              },
-              "value": {
-                "type": "string",
-                "format": "date-time",
-                "description": "NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not."
-              }
-            },
-            "required": [
-              "key",
-              "passed",
-              "value"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "enum": [
                   "ROUNDS_SCHEDULED"
                 ]
               },
               "passed": {
                 "type": "boolean",
                 "description": "Whether the check passed."
+              },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
               },
               "value": {
                 "type": "integer",
@@ -21528,6 +21583,7 @@
             "required": [
               "key",
               "passed",
+              "holds",
               "value"
             ],
             "additionalProperties": false
@@ -21545,6 +21601,15 @@
                 "type": "boolean",
                 "description": "Whether the check passed."
               },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
               "value": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -21555,6 +21620,7 @@
             "required": [
               "key",
               "passed",
+              "holds",
               "value"
             ],
             "additionalProperties": false
@@ -21572,6 +21638,15 @@
                 "type": "boolean",
                 "description": "Whether the check passed."
               },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
               "value": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -21582,6 +21657,7 @@
             "required": [
               "key",
               "passed",
+              "holds",
               "value"
             ],
             "additionalProperties": false
@@ -21599,6 +21675,15 @@
                 "type": "boolean",
                 "description": "Whether the check passed."
               },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
               "value": {
                 "type": "array",
                 "items": {
@@ -21612,6 +21697,7 @@
             "required": [
               "key",
               "passed",
+              "holds",
               "value"
             ],
             "additionalProperties": false
@@ -21629,6 +21715,15 @@
                 "type": "boolean",
                 "description": "Whether the check passed."
               },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
               "value": {
                 "description": "PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.",
                 "type": [
@@ -21642,6 +21737,7 @@
             "required": [
               "key",
               "passed",
+              "holds",
               "value"
             ],
             "additionalProperties": false
@@ -21659,6 +21755,15 @@
                 "type": "boolean",
                 "description": "Whether the check passed."
               },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
               "value": {
                 "type": "array",
                 "items": {
@@ -21670,6 +21775,44 @@
             "required": [
               "key",
               "passed",
+              "holds",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": [
+                  "SEEDS_PRESENT"
+                ]
+              },
+              "passed": {
+                "type": "boolean",
+                "description": "Whether the check passed."
+              },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
+              "value": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+              }
+            },
+            "required": [
+              "key",
+              "passed",
+              "holds",
               "value"
             ],
             "additionalProperties": false
@@ -21687,6 +21830,15 @@
                 "type": "boolean",
                 "description": "Whether the check passed."
               },
+              "holds": {
+                "type": "string",
+                "enum": [
+                  "EVERY_RELEASE",
+                  "AUTOMATIC_RELEASE",
+                  "NOTHING"
+                ],
+                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+              },
               "value": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -21697,6 +21849,7 @@
             "required": [
               "key",
               "passed",
+              "holds",
               "value"
             ],
             "additionalProperties": false
@@ -21774,13 +21927,13 @@
             "items": {
               "type": "string",
               "enum": [
-                "NOT_STARTED",
                 "ROUNDS_SCHEDULED",
                 "FIELD_LOADED",
                 "TIERS_ASSIGNED",
                 "TIERS_FILLED",
                 "PRICES_ASSIGNED",
                 "BRACKET_COMPLETE",
+                "SEEDS_PRESENT",
                 "CONTEST_SETUPS_ON"
               ]
             },
@@ -22928,38 +23081,21 @@
                     "key": {
                       "type": "string",
                       "enum": [
-                        "NOT_STARTED"
-                      ]
-                    },
-                    "passed": {
-                      "type": "boolean",
-                      "description": "Whether the check passed."
-                    },
-                    "value": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not."
-                    }
-                  },
-                  "required": [
-                    "key",
-                    "passed",
-                    "value"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "key": {
-                      "type": "string",
-                      "enum": [
                         "ROUNDS_SCHEDULED"
                       ]
                     },
                     "passed": {
                       "type": "boolean",
                       "description": "Whether the check passed."
+                    },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
                     },
                     "value": {
                       "type": "integer",
@@ -22971,6 +23107,7 @@
                   "required": [
                     "key",
                     "passed",
+                    "holds",
                     "value"
                   ],
                   "additionalProperties": false
@@ -22988,6 +23125,15 @@
                       "type": "boolean",
                       "description": "Whether the check passed."
                     },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
                     "value": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -22998,6 +23144,7 @@
                   "required": [
                     "key",
                     "passed",
+                    "holds",
                     "value"
                   ],
                   "additionalProperties": false
@@ -23015,6 +23162,15 @@
                       "type": "boolean",
                       "description": "Whether the check passed."
                     },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
                     "value": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -23025,6 +23181,7 @@
                   "required": [
                     "key",
                     "passed",
+                    "holds",
                     "value"
                   ],
                   "additionalProperties": false
@@ -23042,6 +23199,15 @@
                       "type": "boolean",
                       "description": "Whether the check passed."
                     },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
                     "value": {
                       "type": "array",
                       "items": {
@@ -23055,6 +23221,7 @@
                   "required": [
                     "key",
                     "passed",
+                    "holds",
                     "value"
                   ],
                   "additionalProperties": false
@@ -23072,6 +23239,15 @@
                       "type": "boolean",
                       "description": "Whether the check passed."
                     },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
                     "value": {
                       "description": "PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.",
                       "type": [
@@ -23085,6 +23261,7 @@
                   "required": [
                     "key",
                     "passed",
+                    "holds",
                     "value"
                   ],
                   "additionalProperties": false
@@ -23102,6 +23279,15 @@
                       "type": "boolean",
                       "description": "Whether the check passed."
                     },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
                     "value": {
                       "type": "array",
                       "items": {
@@ -23113,6 +23299,44 @@
                   "required": [
                     "key",
                     "passed",
+                    "holds",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "SEEDS_PRESENT"
+                      ]
+                    },
+                    "passed": {
+                      "type": "boolean",
+                      "description": "Whether the check passed."
+                    },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
+                    "value": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "passed",
+                    "holds",
                     "value"
                   ],
                   "additionalProperties": false
@@ -23130,6 +23354,15 @@
                       "type": "boolean",
                       "description": "Whether the check passed."
                     },
+                    "holds": {
+                      "type": "string",
+                      "enum": [
+                        "EVERY_RELEASE",
+                        "AUTOMATIC_RELEASE",
+                        "NOTHING"
+                      ],
+                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                    },
                     "value": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -23140,6 +23373,7 @@
                   "required": [
                     "key",
                     "passed",
+                    "holds",
                     "value"
                   ],
                   "additionalProperties": false
@@ -23172,13 +23406,13 @@
                 "items": {
                   "type": "string",
                   "enum": [
-                    "NOT_STARTED",
                     "ROUNDS_SCHEDULED",
                     "FIELD_LOADED",
                     "TIERS_ASSIGNED",
                     "TIERS_FILLED",
                     "PRICES_ASSIGNED",
                     "BRACKET_COMPLETE",
+                    "SEEDS_PRESENT",
                     "CONTEST_SETUPS_ON"
                   ]
                 },
@@ -24252,38 +24486,21 @@
                           "key": {
                             "type": "string",
                             "enum": [
-                              "NOT_STARTED"
-                            ]
-                          },
-                          "passed": {
-                            "type": "boolean",
-                            "description": "Whether the check passed."
-                          },
-                          "value": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not."
-                          }
-                        },
-                        "required": [
-                          "key",
-                          "passed",
-                          "value"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "key": {
-                            "type": "string",
-                            "enum": [
                               "ROUNDS_SCHEDULED"
                             ]
                           },
                           "passed": {
                             "type": "boolean",
                             "description": "Whether the check passed."
+                          },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
                           },
                           "value": {
                             "type": "integer",
@@ -24295,6 +24512,7 @@
                         "required": [
                           "key",
                           "passed",
+                          "holds",
                           "value"
                         ],
                         "additionalProperties": false
@@ -24312,6 +24530,15 @@
                             "type": "boolean",
                             "description": "Whether the check passed."
                           },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
                           "value": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -24322,6 +24549,7 @@
                         "required": [
                           "key",
                           "passed",
+                          "holds",
                           "value"
                         ],
                         "additionalProperties": false
@@ -24339,6 +24567,15 @@
                             "type": "boolean",
                             "description": "Whether the check passed."
                           },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
                           "value": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -24349,6 +24586,7 @@
                         "required": [
                           "key",
                           "passed",
+                          "holds",
                           "value"
                         ],
                         "additionalProperties": false
@@ -24366,6 +24604,15 @@
                             "type": "boolean",
                             "description": "Whether the check passed."
                           },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
                           "value": {
                             "type": "array",
                             "items": {
@@ -24379,6 +24626,7 @@
                         "required": [
                           "key",
                           "passed",
+                          "holds",
                           "value"
                         ],
                         "additionalProperties": false
@@ -24396,6 +24644,15 @@
                             "type": "boolean",
                             "description": "Whether the check passed."
                           },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
                           "value": {
                             "description": "PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.",
                             "type": [
@@ -24409,6 +24666,7 @@
                         "required": [
                           "key",
                           "passed",
+                          "holds",
                           "value"
                         ],
                         "additionalProperties": false
@@ -24426,6 +24684,15 @@
                             "type": "boolean",
                             "description": "Whether the check passed."
                           },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
                           "value": {
                             "type": "array",
                             "items": {
@@ -24437,6 +24704,44 @@
                         "required": [
                           "key",
                           "passed",
+                          "holds",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "SEEDS_PRESENT"
+                            ]
+                          },
+                          "passed": {
+                            "type": "boolean",
+                            "description": "Whether the check passed."
+                          },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
+                          "value": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "passed",
+                          "holds",
                           "value"
                         ],
                         "additionalProperties": false
@@ -24454,6 +24759,15 @@
                             "type": "boolean",
                             "description": "Whether the check passed."
                           },
+                          "holds": {
+                            "type": "string",
+                            "enum": [
+                              "EVERY_RELEASE",
+                              "AUTOMATIC_RELEASE",
+                              "NOTHING"
+                            ],
+                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                          },
                           "value": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -24464,6 +24778,7 @@
                         "required": [
                           "key",
                           "passed",
+                          "holds",
                           "value"
                         ],
                         "additionalProperties": false
@@ -24496,13 +24811,13 @@
                       "items": {
                         "type": "string",
                         "enum": [
-                          "NOT_STARTED",
                           "ROUNDS_SCHEDULED",
                           "FIELD_LOADED",
                           "TIERS_ASSIGNED",
                           "TIERS_FILLED",
                           "PRICES_ASSIGNED",
                           "BRACKET_COMPLETE",
+                          "SEEDS_PRESENT",
                           "CONTEST_SETUPS_ON"
                         ]
                       },
@@ -25531,38 +25846,21 @@
                         "key": {
                           "type": "string",
                           "enum": [
-                            "NOT_STARTED"
-                          ]
-                        },
-                        "passed": {
-                          "type": "boolean",
-                          "description": "Whether the check passed."
-                        },
-                        "value": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "NOT_STARTED: the event's start, which must still be ahead. 409 SPORT_EVENT_ALREADY_STARTED from a release once it is not."
-                        }
-                      },
-                      "required": [
-                        "key",
-                        "passed",
-                        "value"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string",
-                          "enum": [
                             "ROUNDS_SCHEDULED"
                           ]
                         },
                         "passed": {
                           "type": "boolean",
                           "description": "Whether the check passed."
+                        },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
                         },
                         "value": {
                           "type": "integer",
@@ -25574,6 +25872,7 @@
                       "required": [
                         "key",
                         "passed",
+                        "holds",
                         "value"
                       ],
                       "additionalProperties": false
@@ -25591,6 +25890,15 @@
                           "type": "boolean",
                           "description": "Whether the check passed."
                         },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
                         "value": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -25601,6 +25909,7 @@
                       "required": [
                         "key",
                         "passed",
+                        "holds",
                         "value"
                       ],
                       "additionalProperties": false
@@ -25618,6 +25927,15 @@
                           "type": "boolean",
                           "description": "Whether the check passed."
                         },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
                         "value": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -25628,6 +25946,7 @@
                       "required": [
                         "key",
                         "passed",
+                        "holds",
                         "value"
                       ],
                       "additionalProperties": false
@@ -25645,6 +25964,15 @@
                           "type": "boolean",
                           "description": "Whether the check passed."
                         },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
                         "value": {
                           "type": "array",
                           "items": {
@@ -25658,6 +25986,7 @@
                       "required": [
                         "key",
                         "passed",
+                        "holds",
                         "value"
                       ],
                       "additionalProperties": false
@@ -25675,6 +26004,15 @@
                           "type": "boolean",
                           "description": "Whether the check passed."
                         },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
                         "value": {
                           "description": "PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.",
                           "type": [
@@ -25688,6 +26026,7 @@
                       "required": [
                         "key",
                         "passed",
+                        "holds",
                         "value"
                       ],
                       "additionalProperties": false
@@ -25705,6 +26044,15 @@
                           "type": "boolean",
                           "description": "Whether the check passed."
                         },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
                         "value": {
                           "type": "array",
                           "items": {
@@ -25716,6 +26064,44 @@
                       "required": [
                         "key",
                         "passed",
+                        "holds",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "enum": [
+                            "SEEDS_PRESENT"
+                          ]
+                        },
+                        "passed": {
+                          "type": "boolean",
+                          "description": "Whether the check passed."
+                        },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
+                        "value": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "passed",
+                        "holds",
                         "value"
                       ],
                       "additionalProperties": false
@@ -25733,6 +26119,15 @@
                           "type": "boolean",
                           "description": "Whether the check passed."
                         },
+                        "holds": {
+                          "type": "string",
+                          "enum": [
+                            "EVERY_RELEASE",
+                            "AUTOMATIC_RELEASE",
+                            "NOTHING"
+                          ],
+                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
+                        },
                         "value": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -25743,6 +26138,7 @@
                       "required": [
                         "key",
                         "passed",
+                        "holds",
                         "value"
                       ],
                       "additionalProperties": false
@@ -25775,13 +26171,13 @@
                     "items": {
                       "type": "string",
                       "enum": [
-                        "NOT_STARTED",
                         "ROUNDS_SCHEDULED",
                         "FIELD_LOADED",
                         "TIERS_ASSIGNED",
                         "TIERS_FILLED",
                         "PRICES_ASSIGNED",
                         "BRACKET_COMPLETE",
+                        "SEEDS_PRESENT",
                         "CONTEST_SETUPS_ON"
                       ]
                     },
@@ -92591,7 +92987,7 @@
         "tags": [
           "Events"
         ],
-        "description": "DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier, every tier has an active participant, and the start time has not passed. An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only.",
+        "description": "DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only.",
         "parameters": [
           {
             "schema": {
@@ -92645,7 +93041,7 @@
             }
           },
           "409": {
-            "description": "SPORT_EVENT_NOT_DRAFT: the event has already been released. SPORT_EVENT_ALREADY_STARTED: its start time has passed.",
+            "description": "SPORT_EVENT_NOT_DRAFT: the event has already been released.",
             "content": {
               "application/json": {
                 "schema": {
@@ -92655,7 +93051,7 @@
             }
           },
           "422": {
-            "description": "SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, or a bracket event's bracket is incomplete. The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823).",
+            "description": "SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event's bracket is incomplete, or, inside its sport league's automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.",
             "content": {
               "application/json": {
                 "schema": {
@@ -95941,7 +96337,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. autoReleaseDaysBeforeStart sets how many days before its start a synced draft event is released on its own once its ready checks pass, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). Root admin only.",
+        "description": "The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). Root admin only.",
         "requestBody": {
           "required": true,
           "content": {

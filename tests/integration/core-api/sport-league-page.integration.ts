@@ -30,6 +30,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { linkTestSlot } from '../../support/test-slots';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -67,6 +68,8 @@ async function event(sportLeagueId: string, input: { startDate: Date; status?: '
   });
   // Kept under BALLDONTLIE's id for it, as a sync leaves it (#2004).
   await mapEventToProvider(prisma, created.id, { providerId: 'balldontlie', externalId: `page-${created.id}` });
+  // On a slot the sync keeps, starting with it: a draft's planned release counts from its next slot (#2049).
+  await linkTestSlot(prisma, created, false);
   return created;
 }
 

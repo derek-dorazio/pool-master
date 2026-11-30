@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { blocksManualRelease } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ReleaseCheckHold } from '@poolmaster/shared/domain';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { releaseEvent, type SportEventDto, type SportEventOverviewDto } from '@/lib/api';
@@ -22,7 +22,9 @@ const logger = getLogger().child({ feature: 'root-admin-event-release' });
 /**
  * The header's Release chip opens this (#1890): how the draft event is released, when automatic
  * release tries and what its last try found, then each ready check with ✓ or ✗ and its value.
- * Release now asks first, and is off while a check a root admin's release needs still fails.
+ * Each check says which releases it holds (#2049): a check that holds only the automatic release,
+ * or a warning that holds none, is noted. Release now asks first, and is off while a check that
+ * holds every release still fails.
  */
 export function EventReleaseChecksDialog({
   event,
@@ -36,7 +38,7 @@ export function EventReleaseChecksDialog({
   const preferences = useDisplayPreferences();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const checks = event.releaseChecks ?? [];
-  const blocked = event.releaseChecks === null || checks.some((check) => !check.passed && blocksManualRelease(check.key));
+  const blocked = event.releaseChecks === null || checks.some((check) => !check.passed && check.holds === ReleaseCheckHold.EVERY_RELEASE);
   const lastTry = event.lastAutoReleaseCheck;
 
   const releaseMutation = useInvalidatingMutation({
@@ -76,10 +78,10 @@ export function EventReleaseChecksDialog({
                 aside={check.passed
                   ? <Check aria-label="Passed" size={16} />
                   : <X aria-label="Failed" size={16} />}
-                facts={releaseCheckValueText(check, preferences)}
+                facts={releaseCheckValueText(check)}
                 key={check.key}
                 name={enumLabel('ReleaseCheckKey', check.key)}
-                note={blocksManualRelease(check.key) ? undefined : 'Automatic release only'}
+                note={check.holds === ReleaseCheckHold.EVERY_RELEASE ? undefined : enumLabel('ReleaseCheckHold', check.holds)}
                 testId={`root-admin-event-release-check-${check.key}`}
               />
             ))}
@@ -91,7 +93,7 @@ export function EventReleaseChecksDialog({
           {
             id: 'lastTry',
             label: 'Last try',
-            value: lastTry === null ? 'Never' : `${formatDateTimeDisplay(lastTry.checkedAt, preferences)} · ${lastTry.outcome === 'HELD' ? 'held' : 'released'}`,
+            value: lastTry === null ? 'Never' : `${formatDateTimeDisplay(lastTry.checkedAt, preferences)} · ${lastTry.outcome === AutoReleaseCheckOutcome.HELD ? 'held' : 'released'}`,
           },
         ]}
         onCancel={onClose}
