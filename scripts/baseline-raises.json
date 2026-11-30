@@ -966,6 +966,18 @@
       "key": "tellLeaguesEventPostponedHandler",
       "now": 0,
       "reason": "retired by #2013"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "easternCalendarYear",
+      "now": 0,
+      "reason": "retired by #2021"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CHAMPIONSHIP_TIME_ZONE",
+      "now": 0,
+      "reason": "retired by #2021"
     }
   ]
 }

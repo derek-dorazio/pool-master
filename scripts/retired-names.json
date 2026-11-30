@@ -171,7 +171,9 @@
     "SportEventStatus.POSTPONED": "#2013 (14): postponement is the Game's MatchStatus.POSTPONED",
     "FOLLOW_POSTPONED_EVENT_CONTESTS": "#2013 (14): no event-level postponement to follow",
     "followPostponedEventContests": "#2013 (14): no event-level postponement to follow",
-    "tellLeaguesEventPostponedHandler": "#2013 (14): no event-level postponement to tell"
+    "tellLeaguesEventPostponedHandler": "#2013 (14): no event-level postponement to tell",
+    "easternCalendarYear": "#2021 (20): a championship year is the Season's or the championship calendar's, never the clock's",
+    "CHAMPIONSHIP_TIME_ZONE": "#2021 (20): no championship year is read from a time zone"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -343,5 +345,7 @@
   "SportEventStatus.POSTPONED": 0,
   "FOLLOW_POSTPONED_EVENT_CONTESTS": 0,
   "followPostponedEventContests": 0,
-  "tellLeaguesEventPostponedHandler": 0
+  "tellLeaguesEventPostponedHandler": 0,
+  "easternCalendarYear": 0,
+  "CHAMPIONSHIP_TIME_ZONE": 0
 }
