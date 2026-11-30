@@ -193,15 +193,15 @@ function primeMocks({
       squadMembership: hasTeam ? buildLeagueSquadMember() : null,
     },
   )));
-  // The contest list carries each contest's event start, which is when its entries close.
+  // The contest list carries each contest's start (#2015), which is when its entries close: here its event's.
   listContestsMock.mockResolvedValue(apiSuccess({
-    contests: contests.map((listed) => ({
-      ...listed,
-      sportEvents: listed.sportEvents.map((sportEvent) => ({
+    contests: contests.map((listed) => {
+      const sportEvents = listed.sportEvents.map((sportEvent) => ({
         ...sportEvent,
         startDate: eventStarts[sportEvent.sportEventId] ?? sportEvent.startDate,
-      })),
-    })),
+      }));
+      return { ...listed, sportEvents, startsAt: sportEvents.at(0)?.startDate ?? null };
+    }),
   }));
   getLeagueSquadMock.mockImplementation(getLeagueSquadFrom(
     hasTeam ? [buildLeagueSquad({ members: [buildLeagueSquadMember()] })] : [],

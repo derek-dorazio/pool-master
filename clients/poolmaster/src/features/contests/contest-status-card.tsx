@@ -23,14 +23,16 @@ function NotOpenCard({
   configuration,
   contest,
   event,
+  openBlockedBy,
   tierCount,
 }: {
   configuration: ContestManagementDetailDto['configuration'];
   contest: ContestDto;
   event: SportEventDto;
+  openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
   tierCount: number;
 }) {
-  const checks = getContestReadinessChecks(event, new Date());
+  const checks = getContestReadinessChecks(event, { openBlockedBy, startsAt: contest.startsAt }, new Date());
   const isReady = checks.every((check) => check.isMet);
 
   return (
@@ -98,12 +100,14 @@ function OpenCard({
   return (
     <LifecyclePanel
       actions={<ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />}
-      help={`Entries close at the ${sportVocabulary(event.sport).eventStart}, ${formatDateTimeDisplay(event.startDate, displayPreferences)}. The contest goes live then and is final when the event ends.`}
+      help={contest.startsAt
+        ? `Entries close at the ${sportVocabulary(event.sport).eventStart}, ${formatDateTimeDisplay(contest.startsAt, displayPreferences)}. The contest goes live then and is final when the event ends.`
+        : `Entries close at the ${sportVocabulary(event.sport).eventStart}. The contest goes live then and is final when the event ends.`}
       stats={entered
         ? [
           { label: 'Entries', testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
           { label: 'Yet to enter', testId: 'contest-stat-teams-to-go', value: formatNumber(Math.max(teamCount - entered.teamCount, 0), locale) },
-          { label: 'Until close', testId: 'contest-stat-until-close', value: formatTimeUntil(event.startDate) },
+          { label: 'Until close', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : 'Not scheduled' },
         ]
         : undefined}
       status={contest.status}
@@ -140,8 +144,9 @@ function DrawOpenCard({
   const drawnAt = contest.drawnAt;
 
   const { eventStart, participant } = sportVocabulary(event.sport);
-  const startsAt = formatDateTimeDisplay(event.startDate, displayPreferences);
-  const untilStart = { label: 'Until it starts', testId: 'contest-stat-until-close', value: formatTimeUntil(event.startDate) };
+  // The contest's start is the API's, from its first covered game (#2015); none until that game is scheduled.
+  const startsAt = contest.startsAt ? formatDateTimeDisplay(contest.startsAt, displayPreferences) : 'not scheduled yet';
+  const untilStart = { label: 'Until it starts', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : 'Not scheduled' };
 
   if (drawnAt) {
     return (
@@ -232,6 +237,7 @@ export function ContestStatusCard({
   contest,
   event,
   leagueCode,
+  openBlockedBy,
   teamCount,
   tierCount,
 }: {
@@ -240,6 +246,8 @@ export function ContestStatusCard({
   contest: ContestDto;
   event: SportEventDto;
   leagueCode: string;
+  /** What holds a set-up contest's Open back now, the API's (#2015); null when it can open. */
+  openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
   teamCount: number;
   /** The event's tier count, which a tiered preview needs. */
   tierCount: number;
@@ -251,6 +259,7 @@ export function ContestStatusCard({
           configuration={configuration}
           contest={contest}
           event={event}
+          openBlockedBy={openBlockedBy}
           tierCount={tierCount}
         />
       );

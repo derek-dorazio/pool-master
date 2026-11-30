@@ -11565,6 +11565,18 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "openBlockedBy": {
+            "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "EVENT_STARTED",
+              "FIELD_NOT_DECIDED",
+              null
+            ]
+          },
           "cupWeight": {
             "type": "string",
             "enum": [
@@ -11611,6 +11623,7 @@
           "status",
           "configuration",
           "salaryCap",
+          "openBlockedBy",
           "cupWeight",
           "createdAt",
           "updatedAt"
@@ -13730,6 +13743,18 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "openBlockedBy": {
+                "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "EVENT_STARTED",
+                  "FIELD_NOT_DECIDED",
+                  null
+                ]
+              },
               "cupWeight": {
                 "type": "string",
                 "enum": [
@@ -13776,6 +13801,7 @@
               "status",
               "configuration",
               "salaryCap",
+              "openBlockedBy",
               "cupWeight",
               "createdAt",
               "updatedAt"
