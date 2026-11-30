@@ -159,6 +159,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         sportLeagueSeasonCompetitionId: true,
         seasonCompetition: { select: { competition: { select: {
           name: true,
+          eventGrouping: true,
           // A conference's competition places only its teams' games (#2052): the provider's feed
           // ids of the teams holding the conference this Season, in the same read.
           conference: { select: { seasonTeams: {
@@ -204,6 +205,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         sportEventId: row.eventSlot?.sportEventId ?? null,
         seasonCompetitionId: row.sportLeagueSeasonCompetitionId,
         competitionName: row.seasonCompetition.competition.name,
+        eventGrouping: row.seasonCompetition.competition.eventGrouping,
         conferenceTeams: conferenceTeamsOf(row.seasonCompetition.competition.conference),
         startsAt: row.startsAt,
         endsAt: row.endsAt,

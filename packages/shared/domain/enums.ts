@@ -212,6 +212,23 @@ export const SlotPairingOrder = explicitOrder<SlotPairing>({
   [SlotPairing.RESEEDED]: 1,
 });
 
+/**
+ * Which of a competition's Season slots share one sport event (#2182): all of them (a playoff,
+ * a soccer tournament's matchdays and knockout), or one event per slot (a regular season's weeks,
+ * a tour's tournaments). Read when the season import creates events from the feed's games.
+ */
+export const EventGrouping = {
+  /** The competition's slots make one event. */
+  ONE_EVENT: 'ONE_EVENT',
+  /** Each slot is an event of its own. */
+  EVENT_PER_SLOT: 'EVENT_PER_SLOT',
+} as const;
+export type EventGrouping = (typeof EventGrouping)[keyof typeof EventGrouping];
+export const EventGroupingOrder = explicitOrder<EventGrouping>({
+  [EventGrouping.ONE_EVENT]: 0,
+  [EventGrouping.EVENT_PER_SLOT]: 1,
+});
+
 /** Where a Season's slot is in play (#2003, plan §2), in the order it moves through them. */
 export const SeasonSlotStatus = {
   /** Not started. */

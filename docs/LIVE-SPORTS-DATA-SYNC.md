@@ -267,10 +267,14 @@ other slots' windows. A rest-of-phase slot's own games give it its dates and con
 window, as a date-window slot's do. One provider event's games can reach several competitions (a
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its
-own competition's slots. Those events all carry the provider event's one id, so that id is not
-unique per provider. Each event has its own field and scores jobs, and a job writes only into the
-event it is about, named by our id (#2182), never into another event that shares the provider's
-id. An event made for a competition with a name (`SportLeagueCompetition.name`, such
+own competition's slots. A competition's `eventGrouping` (#2182) says how its slots form events:
+`ONE_EVENT` makes one event over every slot the provider event reaches in it (a postseason, the
+CFP, a soccer tournament's matchdays and knockout), and `EVENT_PER_SLOT` makes one event per slot
+(a regular season's weeks, a postseason made only of tournaments). It is seeded by migration, so a
+league's grouping changes by migration, never in adapter code. Those events all carry the provider
+event's one id, so that id is not unique per provider. Each event has its own field and scores
+jobs, and a job writes only into the event it is about, named by our id (#2182), never into another
+event that shares the provider's id. An event made for a competition with a name (`SportLeagueCompetition.name`, such
 as "Bowl Games") takes that name, and the sync that keeps events current keeps it, rather than the
 provider's slate name.
 

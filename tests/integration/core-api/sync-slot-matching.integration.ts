@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -117,6 +117,24 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
     await runSync(buildSync({ events: [week('2027-10-09T00:15:00Z')] }), league.id);
     expect(await reopens()).toEqual([{ payload: { sportEventId: eventIds[0] } }]);
+  });
+
+  it('makes an event per week when the week slots\' competition groups an event per slot, and one event over both weeks when it groups one event (#2182)', async () => {
+    // Each league's slate has its own feed id: the two test leagues share the provider's one NFL league.
+    const regularSeason = (externalId: string) => slateEvent(externalId, 'NFL Regular Season', [play('REG:1', '2027-09-10T00:20:00Z', '2027-09-14T00:15:00Z'), play('REG:2', '2027-09-17T00:15:00Z', '2027-09-21T00:15:00Z')]);
+    const slotsOfEvents = async (eventGrouping: EventGrouping) => {
+      const { league, slotIds } = await footballLeague([{ code: 'REG:1' }, { code: 'REG:2' }]);
+      await getPrisma().sportLeagueCompetition.updateMany({ where: { phase: { sportLeagueId: league.id } }, data: { eventGrouping } });
+      await runSync(buildSync({ events: [regularSeason(`nfl-2027-regular-${eventGrouping}`)] }), league.id);
+      const events = await eventsWithSlots(league.id);
+      return { slots: events.map((event) => event.slotIds).sort((a, b) => a[0].localeCompare(b[0])), slotIds };
+    };
+
+    const perWeek = await slotsOfEvents(EventGrouping.EVENT_PER_SLOT);
+    const whole = await slotsOfEvents(EventGrouping.ONE_EVENT);
+
+    expect(perWeek.slots).toEqual([[perWeek.slotIds.get('REG:1') ?? ''], [perWeek.slotIds.get('REG:2') ?? '']].sort((a, b) => a[0].localeCompare(b[0])));
+    expect(whole.slots).toEqual([[whole.slotIds.get('REG:1') ?? '', whole.slotIds.get('REG:2') ?? ''].sort()]);
   });
 
   it('creates no event for a slot no contest template lists, though the slot takes its games\' dates (ADR 0011)', async () => {
