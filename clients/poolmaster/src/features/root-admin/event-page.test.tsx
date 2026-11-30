@@ -583,6 +583,23 @@ describe('Event page Release checks dialog', () => {
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeEnabled();
   });
 
+  it('keeps Release now off when the read carries no checks to judge it by', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft({ releaseChecks: null }) });
+
+    const dialog = await openReleaseChecks();
+    expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
+  });
+
+  it('closes the checks with Escape, without releasing', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft() });
+
+    await openReleaseChecks();
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByTestId('root-admin-event-release-checks')).not.toBeInTheDocument());
+    expect(releaseEventMock).not.toHaveBeenCalled();
+  });
+
   it('keeps Release now off while the seeds check holds every release inside the window', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field', {
       event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEEDS_PRESENT', passed: false, holds: 'EVERY_RELEASE', value: 1 }) }),
