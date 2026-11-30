@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
+import type { DisplayPreferences } from '@/features/shared/ui';
 import {
   championshipsTitle,
+  describeYearClose,
   championshipsYearTabPaths,
   championshipYearsOffered,
   isChampionshipYearClosed,
@@ -18,7 +20,43 @@ const calendar: ChampionshipCalendarResponse = {
   ],
 };
 
+const US: DisplayPreferences = { timeZone: 'America/New_York', locale: 'en-US', hour12: true };
+
+const slot = (sportLeagueName: string, name: string, startsAt: string | null, endsAt: string | null) => ({
+  sportLeagueId: `sport-league-${sportLeagueName}`, sportLeagueName, key: 'FINAL', name, slotKind: 'FINAL' as const, weekNumber: null, startsAt, endsAt,
+});
+
+const closingCalendar: ChampionshipCalendarResponse = {
+  currentYear: 2025,
+  years: [
+    { championshipYear: 2027, isClosed: false, closesAfter: [], unfinishedContests: [{ contestId: 'a', name: 'Spring pool' }, { contestId: 'b', name: 'Summer pool' }] },
+    { championshipYear: 2026, isClosed: false, closesAfter: [], unfinishedContests: [{ contestId: 'c', name: 'Playoff pool' }] },
+    {
+      championshipYear: 2025,
+      isClosed: false,
+      closesAfter: [slot('NFL', 'Super Bowl', '2026-02-08T23:30:00.000Z', null), slot('NBA', 'NBA Finals', null, null)],
+      unfinishedContests: [],
+    },
+    { championshipYear: 2024, isClosed: false, closesAfter: [], unfinishedContests: [] },
+    { championshipYear: 2023, isClosed: true, closesAfter: [], unfinishedContests: [] },
+  ],
+};
+
 describe('championship year', () => {
+  it('says an open year closes after each sport league\'s last slot, dated by its end or else its start and undated when it has neither', () => {
+    expect(describeYearClose(closingCalendar, 2025, US)).toBe('2025 closes after Super Bowl (2/8/2026) and NBA Finals.');
+  });
+
+  it('says an open year with no slot left closes when its contests go final, one contest or several', () => {
+    expect(describeYearClose(closingCalendar, 2026, US)).toBe('2026 closes when Playoff pool goes final.');
+    expect(describeYearClose(closingCalendar, 2027, US)).toBe('2027 closes when Spring pool and Summer pool go final.');
+  });
+
+  it('says nothing for a closed year, a year with nothing holding it, a year the calendar lacks, or before the calendar loads', () => {
+    expect([2023, 2024, 2019].map((year) => describeYearClose(closingCalendar, year, US))).toEqual([null, null, null]);
+    expect(describeYearClose(undefined, 2025, US)).toBeNull();
+  });
+
   it('offers the calendar\'s years and every championship year and cup season once, newest first', () => {
     expect(championshipYearsOffered([2026, 2024], [2025, 2024], [2026])).toEqual([2026, 2025, 2024]);
     expect(championshipYearsOffered([], [], [2027])).toEqual([2027]);
