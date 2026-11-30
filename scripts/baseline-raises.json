@@ -978,6 +978,60 @@
       "key": "CHAMPIONSHIP_TIME_ZONE",
       "now": 0,
       "reason": "retired by #2021"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PredictedResult",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "predictedResult",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PrismaPredictedResult",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "tiePicksOffered",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "takesTiePicks",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PREDICTION_TIE_NOT_OFFERED",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PredictedChoice",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isTeamChoice",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestTieLabel",
+      "now": 0,
+      "reason": "retired by #2016"
     }
   ]
 }

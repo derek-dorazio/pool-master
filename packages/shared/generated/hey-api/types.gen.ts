@@ -19301,13 +19301,9 @@ export type SaveGamePicksRequest = {
          */
         sportEventRoundMatchId: string;
         /**
-         * What the pick says happens: TEAM, the team named wins; TIE, the game ends level (#792). Only a pick'em pool whose sport offers tie picks (`tiePicksOffered`) takes a TIE.
+         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
          */
-        predictedResult: 'TEAM' | 'TIE';
-        /**
-         * With TEAM, the team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. Null with TIE.
-         */
-        sportEventParticipantId: string | null;
+        sportEventParticipantId: string;
         /**
          * A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.
          */
@@ -19563,9 +19559,9 @@ export type PickEmLeaderboardResponse = {
              */
             missedPicks: Array<{
                 /**
-                 * The team picked, by its short name where it has one; null for a tie pick.
+                 * The team picked, by its short name where it has one.
                  */
-                teamName: string | null;
+                teamName: string;
             }>;
         }>;
         /**
@@ -19574,9 +19570,9 @@ export type PickEmLeaderboardResponse = {
         currentWeekPicks: Array<{
             sportEventRoundMatchId: string;
             /**
-             * The field row of the team picked; null for a tie pick.
+             * The field row of the team picked.
              */
-            sportEventParticipantId: string | null;
+            sportEventParticipantId: string;
             /**
              * How the pick stands: CORRECT or BUSTED once its game is played, PUSH for a game that landed on the spread, PENDING until then.
              */
@@ -19671,10 +19667,6 @@ export type GamePicksResponse = {
      * Whether picks are scored against each game's spread: a pick names the team that covers. Only a pick'em pool can be.
      */
     againstTheSpread: boolean;
-    /**
-     * Whether a pick may say the game ends level (#792): a pick'em pool in a sport that offers tie picks, a draw in soccer. False in a bracket or survivor pool.
-     */
-    tiePicksOffered: boolean;
     /**
      * A survivor pool's season for the entry; null in the other pools.
      */
@@ -19863,15 +19855,11 @@ export type GamePicksResponse = {
          */
         pick: {
             /**
-             * What the pick says happens: TEAM, its team wins; TIE, the game ends level (#792).
+             * The team picked to win.
              */
-            predictedResult: 'TEAM' | 'TIE';
+            sportEventParticipantId: string;
             /**
-             * The team picked to win; null for a TIE pick.
-             */
-            sportEventParticipantId: string | null;
-            /**
-             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null for a TIE pick.
+             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
              */
             sideNumber: number | null;
             /**
@@ -19880,7 +19868,7 @@ export type GamePicksResponse = {
             confidence: number | null;
             pickedAt: string;
             /**
-             * How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), or for a TIE pick once the game ended level, BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.
+             * How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.
              */
             outcome: 'CORRECT' | 'BUSTED' | 'PUSH' | 'PENDING' | null;
             /**
@@ -20064,13 +20052,9 @@ export type GamePickPreviewRequest = {
          */
         sportEventRoundMatchId: string;
         /**
-         * What the pick says happens: TEAM, the team named wins; TIE, the game ends level (#792). Only a pick'em pool whose sport offers tie picks (`tiePicksOffered`) takes a TIE.
+         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
          */
-        predictedResult: 'TEAM' | 'TIE';
-        /**
-         * With TEAM, the team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. Null with TIE.
-         */
-        sportEventParticipantId: string | null;
+        sportEventParticipantId: string;
         /**
          * A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.
          */
@@ -20092,10 +20076,6 @@ export type GamePickPreviewResponse = {
      * Whether picks would be scored against each game's spread. Only a pick'em setup can be.
      */
     againstTheSpread: boolean;
-    /**
-     * Whether a pick may say the game ends level (#792): a pick'em setup in a sport that offers tie picks.
-     */
-    tiePicksOffered: boolean;
     /**
      * How many games hold a trial pick that stands.
      */
@@ -20223,15 +20203,11 @@ export type GamePickPreviewResponse = {
          */
         pick: {
             /**
-             * What the pick says happens: TEAM, its team wins; TIE, the game ends level (#792).
+             * The team picked to win.
              */
-            predictedResult: 'TEAM' | 'TIE';
+            sportEventParticipantId: string;
             /**
-             * The team picked to win; null for a TIE pick.
-             */
-            sportEventParticipantId: string | null;
-            /**
-             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null for a TIE pick.
+             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
              */
             sideNumber: number | null;
             /**

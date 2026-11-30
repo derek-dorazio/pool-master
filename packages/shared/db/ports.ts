@@ -14,8 +14,6 @@ import type {
   ContestEntryEventStatus,
   ContestEntryMatchPrediction,
   ContestEntryStatus,
-  PredictedChoice,
-  PredictedResult,
   League,
   LeaguePlan,
   LeaguePlanChangeReason,
@@ -795,17 +793,19 @@ export interface StandingsEmailPositionRepository {
 }
 
 /** One game's pick as it is saved (#716): replaces the entry's pick on that game, if any. */
-export type ContestEntryMatchPredictionWrite = PredictedChoice & {
+export interface ContestEntryMatchPredictionWrite {
   sportEventRoundMatchId: string;
+  /** The field row of the team picked to win. */
+  sportEventParticipantId: string;
   confidence: number | null;
-};
+}
 
 /**
  * One game's pick as the change writes it: with the number of the match side it picks (#2046),
  * the side its team plays or, in a bracket's later game, the side the entry's earlier picks put
- * the team on; null for a tie pick.
+ * the team on.
  */
-export type ContestEntryMatchPredictionSidedWrite = ContestEntryMatchPredictionWrite & { sideNumber: number | null };
+export type ContestEntryMatchPredictionSidedWrite = ContestEntryMatchPredictionWrite & { sideNumber: number };
 
 /** An entry's picks and its row for one event, as a change reads them under the entry's lock (#1268). */
 export interface LockedPredictionWeek {
@@ -847,11 +847,8 @@ export interface ContestEntryMatchPredictionSaveResult {
   week: LockedPredictionWeek;
 }
 
-/** A pick read across several events (#719): which event its game is in, and the participant its field row stands for (null for a tie pick, #792). */
-export type ContestEntrySeasonPrediction = ContestEntryMatchPrediction & { sportEventId: string } & (
-  | { predictedResult: typeof PredictedResult.TEAM; participantId: string }
-  | { predictedResult: typeof PredictedResult.TIE; participantId: null }
-);
+/** A pick read across several events (#719): which event its game is in, and the participant its field row stands for. */
+export type ContestEntrySeasonPrediction = ContestEntryMatchPrediction & { sportEventId: string; participantId: string };
 
 export interface ContestEntryMatchPredictionRepository {
   /** The entry's picks on the event's games. */

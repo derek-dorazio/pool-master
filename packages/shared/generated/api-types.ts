@@ -3934,7 +3934,7 @@ export interface paths {
         get: operations["getGamePicks"];
         /**
          * Save game picks
-         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win, or in a pick'em pool whose sport offers it (`tiePicksOffered`) a tie (#792), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; 400 PREDICTION_PICK_INVALID for a TEAM pick without its team or a TIE pick with one; 422 PREDICTION_TIE_NOT_OFFERED for a tie pick in a pool that takes none; 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_EVENT_NOT_IN_CONTEST or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
+         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_EVENT_NOT_IN_CONTEST or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
          */
         put: operations["saveGamePicks"];
         post?: never;
@@ -4099,7 +4099,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a game setup's pick screen
-         * @description The pick screen a pick'em, bracket or survivor setup gives members, from the setup's rules as the form holds them, unsaved, and the event's real games and lines: the games an entry would pick, each locked as it would be once the contest opens, with the trial picks resolved as an entry's would be. A bracket's later games hold the teams the earlier trial picks put there, and a trial pick that no longer follows, or a tie pick the setup does not offer, is dropped, and so is a confidence value the setup's mode does not take (a saved entry is refused for one instead). It writes nothing: no contest, entry or pick is created, and the trial picks are only read back. Commissioners of the league only (root admins bypass). 404 SPORT_EVENT_NOT_FOUND for an unknown event; 404 PREDICTION_GAME_NOT_FOUND for a trial pick on a game the setup does not pick; 400 PREDICTION_PICK_INVALID for a TEAM pick without its team or a TIE pick with one.
+         * @description The pick screen a pick'em, bracket or survivor setup gives members, from the setup's rules as the form holds them, unsaved, and the event's real games and lines: the games an entry would pick, each locked as it would be once the contest opens, with the trial picks resolved as an entry's would be. A bracket's later games hold the teams the earlier trial picks put there, and a trial pick that no longer follows is dropped, and so is a confidence value the setup's mode does not take (a saved entry is refused for one instead). It writes nothing: no contest, entry or pick is created, and the trial picks are only read back. Commissioners of the league only (root admins bypass). 404 SPORT_EVENT_NOT_FOUND for an unknown event; 404 PREDICTION_GAME_NOT_FOUND for a trial pick on a game the setup does not pick.
          */
         post: operations["previewGamePicks"];
         delete?: never;
@@ -18608,15 +18608,10 @@ export interface components {
                  */
                 sportEventRoundMatchId: string;
                 /**
-                 * @description What the pick says happens: TEAM, the team named wins; TIE, the game ends level (#792). Only a pick'em pool whose sport offers tie picks (`tiePicksOffered`) takes a TIE.
-                 * @enum {string}
-                 */
-                predictedResult: "TEAM" | "TIE";
-                /**
                  * Format: uuid
-                 * @description With TEAM, the team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. Null with TIE.
+                 * @description The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
                  */
-                sportEventParticipantId: string | null;
+                sportEventParticipantId: string;
                 /** @description A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted. */
                 confidence?: number | null;
             }[];
@@ -18791,8 +18786,8 @@ export interface components {
                     correctPickCount: number | null;
                     /** @description The entry's picks for the week's played games that did not come true, in game order. Empty until the week starts. */
                     missedPicks: {
-                        /** @description The team picked, by its short name where it has one; null for a tie pick. */
-                        teamName: string | null;
+                        /** @description The team picked, by its short name where it has one. */
+                        teamName: string;
                     }[];
                 }[];
                 /** @description The entry's picks on the current week's games, in game order: only games that have kicked off, so no entry sees a pick it could still copy. */
@@ -18801,9 +18796,9 @@ export interface components {
                     sportEventRoundMatchId: string;
                     /**
                      * Format: uuid
-                     * @description The field row of the team picked; null for a tie pick.
+                     * @description The field row of the team picked.
                      */
-                    sportEventParticipantId: string | null;
+                    sportEventParticipantId: string;
                     /**
                      * @description How the pick stands: CORRECT or BUSTED once its game is played, PUSH for a game that landed on the spread, PENDING until then.
                      * @enum {string}
@@ -18880,8 +18875,6 @@ export interface components {
             mode: "STRAIGHT_UP" | "CONFIDENCE" | null;
             /** @description Whether picks are scored against each game's spread: a pick names the team that covers. Only a pick'em pool can be. */
             againstTheSpread: boolean;
-            /** @description Whether a pick may say the game ends level (#792): a pick'em pool in a sport that offers tie picks, a draw in soccer. False in a bracket or survivor pool. */
-            tiePicksOffered: boolean;
             /** @description A survivor pool's season for the entry; null in the other pools. */
             survivor: {
                 /** @description The week number (1 for the contest's first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week. */
@@ -19021,23 +19014,18 @@ export interface components {
                 /** @description The entry's pick on the game. Null when it has none, and on another team's entry until the game is revealed. */
                 pick: {
                     /**
-                     * @description What the pick says happens: TEAM, its team wins; TIE, the game ends level (#792).
-                     * @enum {string}
-                     */
-                    predictedResult: "TEAM" | "TIE";
-                    /**
                      * Format: uuid
-                     * @description The team picked to win; null for a TIE pick.
+                     * @description The team picked to win.
                      */
-                    sportEventParticipantId: string | null;
-                    /** @description The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null for a TIE pick. */
+                    sportEventParticipantId: string;
+                    /** @description The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand. */
                     sideNumber: number | null;
                     /** @description The pick's confidence value; null in a straight-up pool, in a bracket, or until given. */
                     confidence: number | null;
                     /** Format: date-time */
                     pickedAt: string;
                     /**
-                     * @description How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), or for a TIE pick once the game ended level, BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.
+                     * @description How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.
                      * @enum {string|null}
                      */
                     outcome: "CORRECT" | "BUSTED" | "PUSH" | "PENDING" | null;
@@ -19170,15 +19158,10 @@ export interface components {
                  */
                 sportEventRoundMatchId: string;
                 /**
-                 * @description What the pick says happens: TEAM, the team named wins; TIE, the game ends level (#792). Only a pick'em pool whose sport offers tie picks (`tiePicksOffered`) takes a TIE.
-                 * @enum {string}
-                 */
-                predictedResult: "TEAM" | "TIE";
-                /**
                  * Format: uuid
-                 * @description With TEAM, the team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. Null with TIE.
+                 * @description The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
                  */
-                sportEventParticipantId: string | null;
+                sportEventParticipantId: string;
                 /** @description A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted. */
                 confidence?: number | null;
             }[];
@@ -19196,8 +19179,6 @@ export interface components {
             mode: "STRAIGHT_UP" | "CONFIDENCE" | null;
             /** @description Whether picks would be scored against each game's spread. Only a pick'em setup can be. */
             againstTheSpread: boolean;
-            /** @description Whether a pick may say the game ends level (#792): a pick'em setup in a sport that offers tie picks. */
-            tiePicksOffered: boolean;
             /** @description How many games hold a trial pick that stands. */
             pickedCount: number;
             gameCount: number;
@@ -19297,16 +19278,11 @@ export interface components {
                 /** @description The trial pick on the game; null when there is none, or it no longer stands (in a bracket, a later pick whose team an earlier trial pick knocked out). */
                 pick: {
                     /**
-                     * @description What the pick says happens: TEAM, its team wins; TIE, the game ends level (#792).
-                     * @enum {string}
-                     */
-                    predictedResult: "TEAM" | "TIE";
-                    /**
                      * Format: uuid
-                     * @description The team picked to win; null for a TIE pick.
+                     * @description The team picked to win.
                      */
-                    sportEventParticipantId: string | null;
-                    /** @description The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null for a TIE pick. */
+                    sportEventParticipantId: string;
+                    /** @description The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand. */
                     sideNumber: number | null;
                     /** @description The pick's confidence value; null in a straight-up pool, in a bracket, or until given. */
                     confidence: number | null;

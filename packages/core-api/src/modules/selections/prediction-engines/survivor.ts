@@ -9,7 +9,7 @@
  * have their teams. A team picked in one round is used for every other.
  */
 
-import { PickEmMode, SelectionType, isTeamChoice } from '@poolmaster/shared/domain';
+import { PickEmMode, SelectionType } from '@poolmaster/shared/domain';
 import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks } from '../../scoring-families/head-to-head/game-picks';
@@ -20,7 +20,6 @@ export const survivorPredictionEngine: PredictionEngine = {
   pickWindow: PickWindow.UNTIL_MATCH_START,
   onePickPerRound: true,
   readsEarlierWeeks: true,
-  takesTiePicks: false,
 
   tiebreakerGame() {
     return null;
@@ -29,10 +28,9 @@ export const survivorPredictionEngine: PredictionEngine = {
   resolvePicks({ games, predictions }) {
     const sides = new Map(games.map((game) => [game.id, realSides(game)]));
     const roundOf = new Map(games.map((game) => [game.id, game.roundNumber]));
-    // A survivor pick names a team: a tie pick never stands.
     const valid = (prediction: (typeof predictions)[number]) => {
       const game = sides.get(prediction.sportEventRoundMatchId);
-      return game !== undefined && isTeamChoice(prediction)
+      return game !== undefined
         && predictedSideOf(game, prediction.sportEventParticipantId) !== null;
     };
     // Each round holds one pick: the latest valid one stands, and any other is cleared.
@@ -73,7 +71,7 @@ export const survivorPredictionEngine: PredictionEngine = {
       issues.push({ kind: PredictionIssueKind.ONE_PICK_REQUIRED, pickedCount: crowded ?? firstRoundCount });
     }
     const seen = new Set<string>();
-    for (const pick of picked.filter(isTeamChoice)) {
+    for (const pick of picked) {
       const participantId = season?.participantIdOf.get(pick.sportEventParticipantId);
       if (seen.has(pick.sportEventParticipantId)
         || (participantId !== undefined && season?.usedTeamWeeks.has(participantId) === true)) {

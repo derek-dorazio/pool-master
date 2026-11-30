@@ -219,10 +219,6 @@ export const enUS = {
       PUSH: 'Push',
       PENDING: 'Pending',
     },
-    PredictedResult: {
-      TEAM: 'Team',
-      TIE: 'Tie',
-    },
     SurvivorWeekOutcome: {
       SURVIVED: 'Survived',
       LIFE_LOST: 'Life lost',
@@ -1112,11 +1108,9 @@ export const enUS = {
     PREDICTION_GAME_NOT_FOUND: 'That game is not in this event.',
     PREDICTION_GAME_STARTED: 'This game has started, so its pick can no longer change.',
     PREDICTION_ONE_PICK_REQUIRED: 'Pick exactly one team.',
-    PREDICTION_PICK_INVALID: 'That pick is not valid.',
     PREDICTION_TEAM_ALREADY_USED: 'You already picked this team: each team is picked once.',
     PREDICTION_TEAM_NOT_IN_GAME: 'That team is not playing in this game.',
     PREDICTION_TIEBREAKER_MISSING: 'Enter a tiebreaker before you submit.',
-    PREDICTION_TIE_NOT_OFFERED: 'This pool takes no tie picks: pick a winner.',
     PREDICTION_WEEK_INCOMPLETE: 'Pick every game before you submit.',
     PRICE_MISSING: 'This pick has no price yet, so it can’t be chosen.',
     PRICING_CONFIG_INVALID: 'These prices don’t fit together: the worst participant’s share can’t be above the best’s, and the rounding unit can’t be above the worst participant’s price.',
@@ -1362,7 +1356,6 @@ export const enUS = {
     notScheduledYet: 'not scheduled yet',
     entriesCloseAtFirstGame: 'Entries close at its first game',
     overtime: 'overtime',
-    tie: 'Tie',
     scoreUnit: 'points',
     firstGame: 'first game',
     // Round labels where no proper name is kept for the round.
@@ -1555,7 +1548,6 @@ export const enUS = {
       eliminated: 'Eliminated',
       withdrawn: 'Withdrawn',
       eventStart: 'opening tip-off',
-      tie: 'Tie',
     },
     FOOTBALL: {
       participant_one: 'team',
@@ -1571,7 +1563,6 @@ export const enUS = {
       eliminated: 'Eliminated',
       withdrawn: 'Withdrawn',
       eventStart: 'first kickoff',
-      tie: 'Tie',
     },
     HOCKEY: {
       participant_one: 'team',
@@ -1587,7 +1578,6 @@ export const enUS = {
       eliminated: 'Eliminated',
       withdrawn: 'Withdrawn',
       eventStart: 'opening puck drop',
-      tie: 'Tie',
       scoreUnit: 'goals',
     },
     BASEBALL: {
@@ -1604,7 +1594,6 @@ export const enUS = {
       eliminated: 'Eliminated',
       withdrawn: 'Withdrawn',
       eventStart: 'first pitch',
-      tie: 'Tie',
       scoreUnit: 'games',
     },
     SOCCER: {
@@ -1624,7 +1613,6 @@ export const enUS = {
       withdrawn: 'Withdrawn',
       eventStart: 'first kickoff',
       overtime: 'extra time',
-      tie: 'Draw',
       scoreUnit: 'goals',
       shootout: 'pens',
     },
@@ -1642,7 +1630,6 @@ export const enUS = {
       eliminated: 'Out',
       withdrawn: 'Withdrawn',
       eventStart: 'first match',
-      tie: 'Tie',
       scoreUnit: 'sets',
     },
   },

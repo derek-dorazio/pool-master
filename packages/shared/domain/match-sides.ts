@@ -184,8 +184,8 @@ export function runningPeriodScores(game: Pick<SportEventRoundMatchGame, 'sideRe
 
 /**
  * The side number a HOME or AWAY names (#2046): the sync puts the home team on side 2 and the
- * away team on side 1. Match DTOs (#2184) and predictions (#2016) name sides by number; a
- * bracket's reseed, a provider's slate and squares still bridge until they do too.
+ * away team on side 1. Match DTOs (#2184), predictions and the bracket reseed (#2016) name
+ * sides by number; a provider's slate and squares still bridge until they do too.
  */
 export function sideNumberOfMatchSide(side: MatchSide): number {
   return side === MatchSide.HOME ? 2 : 1;

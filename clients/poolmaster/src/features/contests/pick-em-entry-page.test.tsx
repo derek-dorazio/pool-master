@@ -16,7 +16,6 @@ import {
   survivorWeekFixture,
   week1Games,
   weekPick,
-  weekTiePick,
 } from './test/pick-em-fixtures';
 import { awayAtHomeSides } from './test/game-pick-sides';
 
@@ -172,28 +171,12 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
   });
 
-  // #792: a sport whose games can end level offers a tie choice between the two teams.
-  it('offers a tie between the teams when the sport allows tie picks, saving it as a tie with no team', async () => {
-    primeMocks({ week: pickEmWeekFixture({ tiePicksOffered: true }) });
-    saveGamePicksMock.mockResolvedValue({
-      data: pickEmWeekFixture({ tiePicksOffered: true, games: week1Games({ 2: { pick: weekTiePick() } }) }),
-    });
-    renderPickEmEntry();
-
-    const sunday = within(await screen.findByTestId('pick-em-game-1-2')).getAllByRole('button').map((button) => button.textContent);
-    expect(sunday).toEqual(['Bills', 'Tie', 'Chiefs']);
-    fireEvent.click(screen.getByTestId('pick-em-game-1-2-tie'));
-
-    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-2', predictedResult: 'TIE', sportEventParticipantId: null }] });
-    await waitFor(() => expect(screen.getByTestId('pick-em-game-1-2-tie')).toHaveAttribute('aria-pressed', 'true'));
-  });
-
-  it('offers no tie choice when the sport allows no tie picks', async () => {
+  it('offers only the game\'s two teams to pick, with no tie choice', async () => {
     primeMocks();
     renderPickEmEntry();
 
-    await screen.findByTestId('pick-em-game-1-2');
+    const sunday = within(await screen.findByTestId('pick-em-game-1-2')).getAllByRole('button').map((button) => button.textContent);
+    expect(sunday).toEqual(['Bills', 'Chiefs']);
     expect(screen.queryByTestId('pick-em-game-1-2-tie')).not.toBeInTheDocument();
   });
 
@@ -207,7 +190,7 @@ describe('Pick\'em contest entry page', () => {
     fireEvent.click(await screen.findByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.chiefs.sportEventParticipantId}`));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-2', predictedResult: 'TEAM', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId }] });
+    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId }] });
     await waitFor(() => expect(team(1, 2, NFL_TEAMS.chiefs.sportEventParticipantId)).toHaveAttribute('aria-pressed', 'true'));
     expect(screen.getByTestId('pick-em-picked-count')).toHaveTextContent('1 of 3');
   });
@@ -324,8 +307,8 @@ describe('Pick\'em contest entry page', () => {
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({
       picks: [
-        { sportEventRoundMatchId: 'match-2', predictedResult: 'TEAM', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId, confidence: 3 },
-        { sportEventRoundMatchId: 'match-1', predictedResult: 'TEAM', sportEventParticipantId: NFL_TEAMS.packers.sportEventParticipantId, confidence: 1 },
+        { sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId, confidence: 3 },
+        { sportEventRoundMatchId: 'match-1', sportEventParticipantId: NFL_TEAMS.packers.sportEventParticipantId, confidence: 1 },
       ],
     });
   });
@@ -340,7 +323,7 @@ describe('Pick\'em contest entry page', () => {
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({
-      picks: [{ sportEventRoundMatchId: 'match-2', predictedResult: 'TEAM', sportEventParticipantId: NFL_TEAMS.bills.sportEventParticipantId, confidence: 2 }],
+      picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.bills.sportEventParticipantId, confidence: 2 }],
     });
   });
 
@@ -499,7 +482,7 @@ describe('Survivor contest entry page', () => {
     fireEvent.click(await screen.findByTestId(`pick-em-game-1-3-team-${NFL_TEAMS.eagles.sportEventParticipantId}`));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-3', predictedResult: 'TEAM', sportEventParticipantId: NFL_TEAMS.eagles.sportEventParticipantId }] });
+    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-3', sportEventParticipantId: NFL_TEAMS.eagles.sportEventParticipantId }] });
     await waitFor(() => expect(screen.getByTestId('survivor-pick')).toHaveTextContent('Eagles'));
     expect(screen.getByTestId('pick-em-submit')).toBeEnabled();
   });

@@ -10,7 +10,6 @@ import {
   ContestEntryStatus,
   ContestStatus,
   PickEmMode,
-  PredictedResult,
   SelectionType,
   SportEventStatus,
   contestEntryEventStatus,
@@ -131,7 +130,6 @@ async function seedPickedWeek() {
     data: games.map((game) => ({
       contestEntryId: entry.id,
       sportEventRoundMatchId: game.id,
-      predictedResult: PredictedResult.TEAM,
       sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE) ?? undefined),
       sportEventRoundMatchSideId: rowSideId(game, HOME_SIDE),
       pickedAt: new Date(),

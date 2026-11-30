@@ -5,18 +5,15 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, PredictedResult, SelectionType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
+import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, SelectionType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
 import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
 
 // --- Requests ---
 
 export const GamePickWriteSchema = z.object({
   sportEventRoundMatchId: z.uuid().describe('The game picked: one of the event\'s games.'),
-  predictedResult: z.enum(PredictedResult).describe('What the pick says happens: TEAM, the team named wins; TIE, the game ends level (#792). Only a pick\'em pool whose sport offers tie picks (`tiePicksOffered`) takes a TIE.'),
-  sportEventParticipantId: z.uuid().nullable().describe('With TEAM, the team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. Null with TIE.'),
+  sportEventParticipantId: z.uuid().describe('The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).'),
   confidence: z.number().int().min(1).nullable().optional().describe('A confidence pool\'s value for this pick, 1 to the week\'s number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.'),
-}).refine((pick) => (pick.predictedResult === PredictedResult.TEAM) === (pick.sportEventParticipantId !== null), {
-  error: 'A TEAM pick names its team, and a TIE pick names none.',
 }).describe('One game\'s pick as it is saved.');
 export type GamePickWrite = z.infer<typeof GamePickWriteSchema>;
 
@@ -53,12 +50,11 @@ const GamePickSideDtoSchema = z.object({
 }).describe('One side of a game on a pick screen (#2016).');
 
 export const GamePickDtoSchema = z.object({
-  predictedResult: z.enum(PredictedResult).describe('What the pick says happens: TEAM, its team wins; TIE, the game ends level (#792).'),
-  sportEventParticipantId: z.uuid().nullable().describe('The team picked to win; null for a TIE pick.'),
-  sideNumber: z.number().int().min(1).max(2).nullable().describe('The side the picked team is on (#2016): its side in the game\'s `sides`, by the entry\'s own predicted teams in a bracket. Null for a TIE pick.'),
+  sportEventParticipantId: z.uuid().describe('The team picked to win.'),
+  sideNumber: z.number().int().min(1).max(2).nullable().describe('The side the picked team is on (#2016): its side in the game\'s `sides`, by the entry\'s own predicted teams in a bracket. Null only while the team picked is on neither side as the entry\'s picks now stand.'),
   confidence: z.number().int().nullable().describe('The pick\'s confidence value; null in a straight-up pool, in a bracket, or until given.'),
   pickedAt: z.iso.datetime(),
-  outcome: z.enum(PickOutcome).nullable().describe('How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), or for a TIE pick once the game ended level, BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.'),
+  outcome: z.enum(PickOutcome).nullable().describe('How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.'),
   points: z.number().int().nullable().describe('What the pick earned when CORRECT: in a bracket its round\'s value plus any upset bonus, in a pick\'em pool 1 point straight up or its confidence value. 0 when BUSTED or PUSH, null while PENDING or not scored.'),
   survivorOutcome: z.enum(SurvivorWeekOutcome).nullable().describe('In a survivor pool, the pick\'s week as the entry\'s season decides it (#1992): SURVIVED when its team won or its game was cancelled; after a loss or a tie, LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last; PENDING while the game is unplayed. Null in the other pools, before the week starts, and for a week after the entry went out.'),
 }).describe('An entry\'s pick on one game.');
@@ -105,7 +101,6 @@ export const GamePicksResponseSchema = z.object({
   selectionType: z.enum([SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR]),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em pool\'s mode; null in a bracket or survivor pool.'),
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread: a pick names the team that covers. Only a pick\'em pool can be.'),
-  tiePicksOffered: z.boolean().describe('Whether a pick may say the game ends level (#792): a pick\'em pool in a sport that offers tie picks, a draw in soccer. False in a bracket or survivor pool.'),
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status for this event: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted event counts.'),
   submittedAt: z.iso.datetime().nullable(),
@@ -171,7 +166,7 @@ export const PickEmLeaderboardWeekDtoSchema = z.object({
 export type PickEmLeaderboardWeekDto = z.infer<typeof PickEmLeaderboardWeekDtoSchema>;
 
 export const PickEmLeaderboardMissedPickDtoSchema = z.object({
-  teamName: z.string().nullable().describe('The team picked, by its short name where it has one; null for a tie pick.'),
+  teamName: z.string().describe('The team picked, by its short name where it has one.'),
 }).describe('One pick of an entry\'s that did not come true.');
 export type PickEmLeaderboardMissedPickDto = z.infer<typeof PickEmLeaderboardMissedPickDtoSchema>;
 
@@ -189,7 +184,7 @@ export type PickEmLeaderboardEntryWeekDto = z.infer<typeof PickEmLeaderboardEntr
 
 export const PickEmLeaderboardEntryPickDtoSchema = z.object({
   sportEventRoundMatchId: z.uuid(),
-  sportEventParticipantId: z.uuid().nullable().describe('The field row of the team picked; null for a tie pick.'),
+  sportEventParticipantId: z.uuid().describe('The field row of the team picked.'),
   outcome: z.enum(PickOutcome).describe('How the pick stands: CORRECT or BUSTED once its game is played, PUSH for a game that landed on the spread, PENDING until then.'),
 }).describe('One entry\'s pick on one game of the current week, shown once the game has kicked off.');
 export type PickEmLeaderboardEntryPickDto = z.infer<typeof PickEmLeaderboardEntryPickDtoSchema>;

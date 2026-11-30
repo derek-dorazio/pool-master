@@ -9,7 +9,6 @@ import {
   type SportDefinition,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { enUS } from '@poolmaster/shared/display-strings';
 import { getSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/registry';
 import { getPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/registry';
 
@@ -44,10 +43,6 @@ describe.each(definitions.map((definition) => [definition.sport, definition] as 
 
   it('says what its pick\'em pools can be exactly when it offers pick\'em (#792)', () => {
     expect(definition.pickEm !== undefined).toBe(definition.selectionTypes.includes(SelectionType.PICK_EM));
-  });
-
-  it('has its own display string for a game that ends level exactly when it offers a prediction contest, so results and picks call a tie by its word (#792)', () => {
-    expect('tie' in enUS.sport[definition.sport]).toBe(definition.selectionTypes.some(isPredictionSelectionType));
   });
 
   it('has a name and every sport word filled in, its own or the generic one', () => {
@@ -222,9 +217,8 @@ describe('American football', () => {
     expect(sportVocabulary(americanFootball).eventStart).toBe('first kickoff');
   });
 
-  it('offers pick\'em pools against the spread but no tie pick, and calls a game that ends level a Tie (#792)', () => {
-    expect(americanFootball.pickEm).toEqual({ tiePicks: false, againstTheSpread: true });
-    expect(sportVocabulary(americanFootball).tie).toBe('Tie');
+  it('offers pick\'em pools against the spread (#720)', () => {
+    expect(americanFootball.pickEm).toEqual({ againstTheSpread: true });
   });
 });
 
@@ -288,8 +282,7 @@ describe('soccer', () => {
     expect(soccer.selectionTypes).toEqual([
       SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR, SelectionType.SQUARES,
     ]);
-    expect(soccer.pickEm).toEqual({ tiePicks: true, againstTheSpread: false });
-    expect(sportVocabulary(soccer).tie).toBe('Draw');
+    expect(soccer.pickEm).toEqual({ againstTheSpread: false });
   });
 
   it('calls the event a tournament, its sport league a competition, and the moment entries close the first kickoff', () => {

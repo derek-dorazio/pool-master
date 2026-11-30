@@ -654,22 +654,6 @@ export const PickOutcomeOrder = explicitOrder<PickOutcome>({
 });
 
 /**
- * What one game pick says happens (#792). TEAM: the team it names wins. TIE: the game ends level,
- * a draw in soccer. Only a pick'em pool on a sport that offers tie picks takes a TIE pick
- * (`SportPickEm.tiePicks`); a bracket and survivor pick always names a team.
- */
-export const PredictedResult = {
-  TEAM: 'TEAM',
-  TIE: 'TIE',
-} as const;
-export type PredictedResult = (typeof PredictedResult)[keyof typeof PredictedResult];
-/** The order the values are declared in. */
-export const PredictedResultOrder = explicitOrder<PredictedResult>({
-  [PredictedResult.TEAM]: 0,
-  [PredictedResult.TIE]: 1,
-});
-
-/**
  * How a survivor entry's week went (#719). SURVIVED: its team won, or its game was cancelled.
  * ELIMINATED: its team lost or tied, or the week started with no submitted pick, and that cost
  * the entry its last life. LIFE_LOST: the same, in a contest of two lives (#1754), costing a life

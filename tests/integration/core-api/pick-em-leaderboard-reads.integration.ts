@@ -6,7 +6,6 @@ import {
   HomeAway,
   MatchSide,
   PickEmMode,
-  PredictedResult,
   SelectionType,
   Sport,
   SportEventStatus,
@@ -164,7 +163,6 @@ async function submitHomePicks(entryId: string, sportEventId: string, games: rea
     sportEventId,
     saves: games.map((game) => ({
       sportEventRoundMatchId: game.id,
-      predictedResult: PredictedResult.TEAM,
       sportEventParticipantId: expectDefined(sideParticipantId(game, HOME_SIDE)),
       sideNumber: HOME_SIDE,
       confidence: null,

@@ -17,7 +17,7 @@ import {
   submitGamePicks,
   transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestEntryStatus, ContestFormat, ContestStatus, MatchSide, PickEmMode, PredictedResult, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestFormat, ContestStatus, MatchSide, PickEmMode, SelectionType, Sport } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
@@ -257,7 +257,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
             const picks = games.map((game) => {
               const sides = game.sides.flatMap((side) => (side.predictedTeam === null ? [] : [side.predictedTeam]));
               expect(sides).toHaveLength(2);
-              return { sportEventRoundMatchId: game.sportEventRoundMatchId, predictedResult: PredictedResult.TEAM, sportEventParticipantId: choose(roundNumber, sides).sportEventParticipantId, confidence: null };
+              return { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choose(roundNumber, sides).sportEventParticipantId, confidence: null };
             });
             const saved = await saveGamePicks({ client: entrant.client, path: path(entrant.entryId), body: { picks, ...(roundNumber === played.rounds ? { tiebreakerValue } : {}) } });
             expect(saved.error).toBeUndefined();
@@ -297,7 +297,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
         const teams = games.flatMap((match) => [match.homeSportEventParticipantId, match.awaySportEventParticipantId]).filter((id): id is string => id !== null);
         const team = choose(teams);
         const game = expectDefined(games.find((match) => match.homeSportEventParticipantId === team || match.awaySportEventParticipantId === team));
-        const saved = await saveGamePicks({ client: entrant.client, path: path(entrant.entryId), body: { picks: [{ sportEventRoundMatchId: game.id, predictedResult: PredictedResult.TEAM, sportEventParticipantId: team }] } });
+        const saved = await saveGamePicks({ client: entrant.client, path: path(entrant.entryId), body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
         expect(saved.error).toBeUndefined();
         used.add(team);
       };
@@ -375,7 +375,7 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
       const path = { contestId, entryId, sportEventId: eventId };
       const games = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client, path })).data).games;
       expect(games).toHaveLength(matches.length);
-      const picks = games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, predictedResult: PredictedResult.TEAM, sportEventParticipantId: choose(game), confidence: null }));
+      const picks = games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choose(game), confidence: null }));
       expect((await saveGamePicks({ client, path, body: { picks, tiebreakerValue } })).error).toBeUndefined();
       expect((await submitGamePicks({ client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
       return entryId;
@@ -425,9 +425,9 @@ async function soccerWeek(week: PlayoffLeague, tag: string, season: number) {
   return { eventId, seed, matches, nameOfRow, winnerName, commissioner, other, league };
 }
 
-describe('SDK Functional: soccer week pools with draw picks, on the Premier League and Women\'s World Cup matchday test seeds', () => {
+describe('SDK Functional: soccer week pools, where a draw earns no pick a point, on the Premier League and Women\'s World Cup matchday test seeds', () => {
   it.each(SOCCER_WEEKS.map((week) => [week.event, week] as const))(
-    '%s, pick\'em: the entry that calls every result, draws included, scores a point a game, and the entry that picks every home team only for home wins',
+    '%s, pick\'em: there are no draw picks, so the entry that calls every winner scores a point for each decided game and nothing for a draw, and the entry that picks every home team only for home wins',
     async (_event, week) => {
       const tag = `${RUN}-${week.event}-pick-em`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
       const { eventId, seed, matches, nameOfRow, winnerName, commissioner, other, league } = await soccerWeek(week, tag, SEASON[SelectionType.PICK_EM]);
@@ -452,7 +452,7 @@ describe('SDK Functional: soccer week pools with draw picks, on the Premier Leag
       expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
 
       type Game = GamePicksResponse['games'][number];
-      const pickWeek = async (client: RegisteredUserContext['client'], choose: (game: Game) => { predictedResult: PredictedResult; sportEventParticipantId: string | null }) => {
+      const pickWeek = async (client: RegisteredUserContext['client'], choose: (game: Game) => { sportEventParticipantId: string }) => {
         const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
         const path = { contestId, entryId, sportEventId: eventId };
         const games = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client, path })).data).games;
@@ -464,21 +464,24 @@ describe('SDK Functional: soccer week pools with draw picks, on the Premier Leag
       };
       const realResult = (game: Game) => {
         const winner = winnerName(game.matchNumber);
-        if (winner === null) return { predictedResult: PredictedResult.TIE, sportEventParticipantId: null };
+        // A drawn game has no winner to call: the home side is picked, and earns nothing.
+        if (winner === null) return { sportEventParticipantId: expectDefined(pickSideOf(game, HOME_SIDE).team).sportEventParticipantId };
         const team = expectDefined(game.sides.map((side) => side.team).find((side) => side !== null && nameOfRow(side.sportEventParticipantId) === winner), `game ${game.matchNumber}'s winner`);
-        return { predictedResult: PredictedResult.TEAM, sportEventParticipantId: team.sportEventParticipantId };
+        return { sportEventParticipantId: team.sportEventParticipantId };
       };
       const perfect = await pickWeek(commissioner.client, realResult);
-      const rival = await pickWeek(other.client, (game) => ({ predictedResult: PredictedResult.TEAM, sportEventParticipantId: expectDefined(pickSideOf(game, HOME_SIDE).team).sportEventParticipantId }));
+      const rival = await pickWeek(other.client, (game) => ({ sportEventParticipantId: expectDefined(pickSideOf(game, HOME_SIDE).team).sportEventParticipantId }));
 
       await playOut(eventId, seed, 1);
 
       const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: other.client, path: { contestId } })).data);
+      const decided = matches.length - draws;
+      expect(homeWins).toBeLessThan(decided);
       expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalPoints])).toEqual([
-        [perfect, '1', matches.length],
+        [perfect, '1', decided],
         [rival, '2', homeWins],
       ]);
-      await expectSettled(contestId, other.client, [[perfect, matches.length], [rival, homeWins]]);
+      await expectSettled(contestId, other.client, [[perfect, decided], [rival, homeWins]]);
     },
     120_000,
   );
@@ -511,7 +514,7 @@ describe('SDK Functional: soccer week pools with draw picks, on the Premier Leag
     const pick = async (client: RegisteredUserContext['client'], gameId: string, team: string) => {
       const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
       const path = { contestId, entryId, sportEventId: eventId };
-      expect((await saveGamePicks({ client, path, body: { picks: [{ sportEventRoundMatchId: gameId, predictedResult: PredictedResult.TEAM, sportEventParticipantId: team }] } })).error).toBeUndefined();
+      expect((await saveGamePicks({ client, path, body: { picks: [{ sportEventRoundMatchId: gameId, sportEventParticipantId: team }] } })).error).toBeUndefined();
       expect((await submitGamePicks({ client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
       return entryId;
     };

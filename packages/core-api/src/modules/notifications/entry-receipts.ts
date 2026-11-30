@@ -244,20 +244,21 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   }
 
   private receiptOf(view: GamePicksView, sportEvent: SportEvent): EntryReceipt {
-    const tieWord = sportVocabulary(sportEvent.sport).tie;
-    const picked = view.games.filter((game) => game.pick !== null);
+    // A pick names its team (#2016); one whose team the game no longer shows is left off.
+    const picked = view.games.filter((game) => pickedTeam(game) !== null);
     switch (view.selectionType) {
       case SelectionType.PICK_EM:
         return {
           kind: EntryReceiptKind.GAME_PICKS,
           eventName: sportEvent.name,
-          games: picked.map((game): GamePickLine => {
+          games: picked.flatMap((game): GamePickLine[] => {
             const confidence = view.mode === PickEmMode.CONFIDENCE ? game.pick?.confidence ?? undefined : undefined;
-            return {
+            const pick = describePick(game, view.againstTheSpread);
+            return pick === null ? [] : [{
               matchup: describeMatchup(game),
-              pick: describePick(game, view.againstTheSpread, tieWord),
+              pick,
               ...(confidence !== undefined && { confidence }),
-            };
+            }];
           }),
         };
       case SelectionType.BRACKET:
@@ -272,11 +273,10 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
         return {
           kind: EntryReceiptKind.SURVIVOR,
           eventName: sportEvent.name,
-          picks: picked.map((game) => ({
-            team: describePick(game, false, tieWord),
-            matchup: describeMatchup(game),
-            kickoff: game.kickoff,
-          })),
+          picks: picked.flatMap((game) => {
+            const team = describePick(game, false);
+            return team === null ? [] : [{ team, matchup: describeMatchup(game), kickoff: game.kickoff }];
+          }),
         };
     }
   }
@@ -291,22 +291,22 @@ function bracketRounds(picked: GamePickGame[]): Array<{ name: string; picks: str
     picks: picked
       .filter((game) => game.match.roundNumber === roundNumber)
       .sort((left, right) => left.match.matchNumber - right.match.matchNumber)
-      .map((game) => describePick(game, false, '')),
+      .flatMap((game) => describePick(game, false) ?? []),
   }));
 }
 
 /** The team a game's pick names: the teams the entry's own picks put there in a bracket, else the game's. */
 function pickedTeam(game: GamePickGame): GamePickTeam | null {
-  const id = game.pick?.sportEventParticipantId ?? null;
-  if (id === null) return null;
+  const id = game.pick?.sportEventParticipantId;
+  if (id === undefined) return null;
   return [...game.sides.map((side) => side.predictedTeam), ...game.sides.map((side) => side.team)]
     .find((team) => team?.sportEventParticipantId === id) ?? null;
 }
 
-/** "Bears", "Bears -3.5" against the spread, or the sport's word for a tie. */
-function describePick(game: GamePickGame, againstTheSpread: boolean, tieWord: string): string {
+/** "Bears", or "Bears -3.5" against the spread; null when the game no longer shows the team picked. */
+function describePick(game: GamePickGame, againstTheSpread: boolean): string | null {
   const team = pickedTeam(game);
-  if (team === null) return tieWord;
+  if (team === null) return null;
   const spread = againstTheSpread ? teamSpread(game.match, team) : null;
   return spread === null ? team.name : `${team.name} ${formatSpread(spread)}`;
 }

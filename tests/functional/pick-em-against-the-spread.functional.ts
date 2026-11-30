@@ -29,7 +29,6 @@ import {
   ParticipantStandingStatus,
   PickEmMode,
   PickOutcome,
-  PredictedResult,
   SelectionType,
   Sport,
 } from '@poolmaster/shared/domain';
@@ -188,7 +187,6 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber), `game ${matchNumber}`);
     const pick = (matchNumber: number, side: Side) => ({
       sportEventRoundMatchId: game(matchNumber).id,
-      predictedResult: PredictedResult.TEAM,
       sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
     });
 

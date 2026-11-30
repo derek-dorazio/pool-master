@@ -34,13 +34,10 @@ import {
   ContestStatus,
   MatchStatus,
   PickEmMode,
-  PredictedResult,
   SelectionType,
   contestEntryEventStatus,
   contestEntryEventTiebreaker,
-  getSportDefinition,
   isPredictionSelectionType,
-  isTeamChoice,
   type BracketContestRules,
   type Contest,
   type ContestConfiguration,
@@ -50,8 +47,6 @@ import {
   type ContestEntryMatchPrediction,
   type PickEmContestRules,
   type PredictionSelectionType,
-  type Sport,
-  type SportDefinition,
   type SportEvent,
   type SportEventRoundMatch,
   type SportEventParticipant,
@@ -116,8 +111,6 @@ export interface PredictionServiceDeps {
    * written in its transaction: the contest's board rebuild among them (#1435, #1466).
    */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  /** Each sport's definition, for what its pools offer (tie picks, #792); the sport registry unless given. */
-  sportDefinitionOf?: (sport: Sport) => SportDefinition;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -186,8 +179,6 @@ export interface GamePicksView {
   mode: PickEmMode | null;
   /** A pick'em pool scored against each game's spread (#720); false in every other pool. */
   againstTheSpread: boolean;
-  /** Whether a pick may say the game ends level (#792): a pick'em pool in a sport that offers tie picks. */
-  tiePicksOffered: boolean;
   /** A survivor entry's season (#719); null in the other pools. */
   survivor: GamePicksSurvivorView | null;
   status: ContestEntryStatus;
@@ -238,7 +229,6 @@ export interface GamesPreview {
   selectionType: PredictionSelectionType;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
-  tiePicksOffered: boolean;
   pickedCount: number;
   gameCount: number;
   tiebreakerMatchId: string | null;
@@ -271,8 +261,6 @@ interface WeekSetup {
   selectionType: PredictionSelectionType;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
-  /** Whether a pick may be a tie (#792): the engine takes one and the event's sport offers it. */
-  tiePicksOffered: boolean;
   sportEvent: SportEvent;
   /** The timing the contest's window runs on: the event's (#721). */
   window: EventTiming;
@@ -302,10 +290,9 @@ interface WeekContext extends WeekSetup {
 
 /**
  * A pick with the number of the side it picks (#2046): the side its game's predicted sides put its
- * team on, which in a bracket's later game the entry's earlier picks decide. A tie pick picks no side.
+ * team on, which in a bracket's later game the entry's earlier picks decide.
  */
 function withPickedSide(pick: ContestEntryMatchPredictionWrite, sides: ReadonlyMap<string, PredictedSides>): ContestEntryMatchPredictionSidedWrite {
-  if (!isTeamChoice(pick)) return { ...pick, sideNumber: null };
   const sideNumber = predictedSideOf(sides.get(pick.sportEventRoundMatchId), pick.sportEventParticipantId);
   // A saved pick whose team its game does not offer is refused before it is written.
   if (sideNumber === null) throw new Error(`Game ${pick.sportEventRoundMatchId} does not offer team ${pick.sportEventParticipantId}.`);
@@ -379,15 +366,8 @@ export class PredictionService {
       if (!game) throw selectionErrors.gameNotFound(pick.sportEventRoundMatchId, context.sportEvent.id);
       this.assertGameOpen(context, game);
       this.assertNotEliminated(context, game.roundNumber);
-      if (pick.predictedResult === PredictedResult.TIE && !context.tiePicksOffered) {
-        this.deps.logger?.warn(
-          { action: 'prediction.tieRefused', data: { entryId: context.entry.id, sportEventRoundMatchId: game.id, selectionType: context.selectionType } },
-          'Refused a tie pick in a pool that takes none',
-        );
-        throw selectionErrors.tieNotOffered(game.id);
-      }
       // A team withdrawn after the draw (#704) is in no game: an earlier pick of it stands, a new one can't.
-      if (isTeamChoice(pick) && context.withdrawn.has(pick.sportEventParticipantId)) {
+      if (context.withdrawn.has(pick.sportEventParticipantId)) {
         throw selectionErrors.teamNotInGame(pick.sportEventParticipantId, game.id);
       }
     }
@@ -402,8 +382,7 @@ export class PredictionService {
         ...current.predictions.filter((prediction) => !saved.has(prediction.sportEventRoundMatchId)),
         ...input.picks,
       ]);
-      // Every tie pick being saved is one the pool takes, so a refused pick names a team.
-      const refused = resolved.stranded.filter(isTeamChoice).find((pick) => saved.has(pick.sportEventRoundMatchId));
+      const refused = resolved.stranded.find((pick) => saved.has(pick.sportEventRoundMatchId));
       if (refused) throw selectionErrors.teamNotInGame(refused.sportEventParticipantId, refused.sportEventRoundMatchId);
       for (const pick of input.picks) this.assertTeamUnused(current, pick, resolved.kept);
       // A pick a new one replaces (survivor's one pick a week) is cleared only while its game is open.
@@ -625,7 +604,7 @@ export class PredictionService {
    * another round of this event (#785) among the picks that stand after the change.
    */
   private assertTeamUnused(context: WeekContext, pick: WeekPrediction, standing: readonly WeekPrediction[]): void {
-    if (context.season === null || !isTeamChoice(pick)) return;
+    if (context.season === null) return;
     const { sportEventParticipantId } = pick;
     const participantId = context.season.participantIdOf.get(sportEventParticipantId);
     const usedInAnotherRound = standing.some((other) => other.sportEventRoundMatchId !== pick.sportEventRoundMatchId
@@ -768,13 +747,11 @@ export class PredictionService {
       ? contestBracketGames(matches, coverage)
       : matches.filter((match) => match.status !== MatchStatus.CANCELLED);
     const engine = getPredictionEngine(rules.selectionType);
-    const sportDefinition = (this.deps.sportDefinitionOf ?? getSportDefinition)(sportEvent.sport);
     return {
       engine,
       selectionType: rules.selectionType,
       mode: rules.selectionType === SelectionType.PICK_EM ? rules.mode : null,
       againstTheSpread: rules.selectionType === SelectionType.PICK_EM && rules.againstTheSpread,
-      tiePicksOffered: engine.takesTiePicks && sportDefinition.pickEm?.tiePicks === true,
       sportEvent,
       window: cutoffTiming(contestCutoff(rules), sportEvent, matches),
       openingRound: openingRoundNumber(matches),
@@ -871,7 +848,6 @@ export class PredictionService {
       selectionType: context.selectionType,
       mode: context.mode,
       againstTheSpread: context.againstTheSpread,
-      tiePicksOffered: context.tiePicksOffered,
       survivor: context.season === null ? null : {
         eliminatedInWeek: this.eliminatedInWeekShown(context.season),
         usedTeams: ownEntry
@@ -931,8 +907,7 @@ export class PredictionService {
       seedOf: setup.seedOf,
       withdrawn: setup.withdrawn,
     });
-    const kept = resolved.kept.filter((pick) => setup.tiePicksOffered || isTeamChoice(pick));
-    const pickByMatchId = new Map(kept.map((pick) => [pick.sportEventRoundMatchId, pick]));
+    const pickByMatchId = new Map(resolved.kept.map((pick) => [pick.sportEventRoundMatchId, pick]));
     const now = this.now();
 
     return {
@@ -940,7 +915,6 @@ export class PredictionService {
       selectionType: setup.selectionType,
       mode: setup.mode,
       againstTheSpread: setup.againstTheSpread,
-      tiePicksOffered: setup.tiePicksOffered,
       pickedCount: pickByMatchId.size,
       gameCount: games.length,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,

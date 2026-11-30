@@ -9,7 +9,6 @@ import {
   contestRosterParticipantNoun,
   contestScoreUnit,
   contestSportDefinition,
-  contestTieLabel,
   selectionParticipantLabel,
 } from './contest-sport';
 import { getScoringFamilyUi } from './scoring-family-ui/registry';
@@ -60,8 +59,7 @@ describe('a contest\'s sport league definition and the words and tiebreaker read
     expect(selectionParticipantLabel({ participantName: 'Duke', seedNumber: null })).toBe('Duke');
   });
 
-  it('reads the score unit and the tie word from the sport, and the generic ones with no sport', () => {
+  it('reads the score unit from the sport, and the generic one with no sport', () => {
     expect(contestScoreUnit(Sport.TENNIS)).not.toBe(contestScoreUnit(undefined));
-    expect(contestTieLabel(Sport.SOCCER)).not.toBe(contestTieLabel(null));
   });
 });

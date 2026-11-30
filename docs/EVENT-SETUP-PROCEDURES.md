@@ -291,7 +291,7 @@ until a neutral-site final (the NWSL championship, each College Cup).
 Soccer's league seasons and group matchdays (#787) are week events, as an NFL week is: one event
 per Premier League matchweek, and one per group matchday of the World Cup, the Euros and the Copa
 América, or per Champions League league phase matchday, each in its competition's own sport
-league. A week takes pick'em, with draw picks, and the Premier League's also takes Last Man
+league. A week takes pick'em (a pick on a drawn game earns nothing; there are no draw picks), and the Premier League's also takes Last Man
 Standing, a survivor pool whose teams can be picked again once an entry has used all 20. A drawn
 game's result has no winner. A postponed match is cancelled from its week; when it is
 replayed later, it is a game of the week it is played in.

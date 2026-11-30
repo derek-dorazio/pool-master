@@ -28,8 +28,6 @@ export interface SportVocabulary {
   eventStart: string;
   /** Play after regulation, read after "Final, ": "extra time" for soccer, else "overtime". */
   overtime: string;
-  /** A game that ends level: "Draw" for soccer, else "Tie". */
-  tie: string;
   /** What one match's score counts, as a tiebreaker reads it: "sets" for tennis, else "points". */
   scoreUnit: string;
   /** Who rides each participant, as a result column: "Rider" for horse racing; absent elsewhere. */
@@ -61,7 +59,6 @@ export function sportVocabulary(source: SportWordSource, locale?: string | null)
     withdrawn: sportWord(source, 'withdrawn', word),
     eventStart: sportWord(source, 'eventStart', word),
     overtime: sportWord(source, 'overtime', word),
-    tie: sportWord(source, 'tie', word),
     scoreUnit: sportWord(source, 'scoreUnit', word),
     rider: sportWord(source, 'rider', word),
     topPlaces: sportWord(source, 'topPlaces', word),

@@ -30,7 +30,7 @@ import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, contestTieLabel, gamePickErrorValues } from './contest-sport';
+import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import {
   canRenameEntries,
 } from './contest-status';
@@ -47,7 +47,6 @@ import {
   survivorPickTeam,
   teamPick,
   tiebreakerLabel,
-  tiePick,
   weekRounds,
   weekSubmitHint,
   type PickEmGame,
@@ -82,7 +81,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const [requestedRound, setRequestedRound] = useState<number | null>(null);
   const eventRounds = useEventRoundNames(sportEventId);
   const nameOfRound = eventRounds.nameOfRound;
-  const tieLabel = contestTieLabel(contest.sport);
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
   const eventStart = contestEventStart(contest.sport);
@@ -156,11 +154,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     saveMutation.mutate(body);
   };
   const pick = (game: PickEmGame, team: PickEmTeam) => save({ picks: [teamPick(game, team, gamePicks.mode)] });
-  const pickTie = (game: PickEmGame) => save({ picks: [tiePick(game, gamePicks.mode)] });
-  // A pool that takes tie picks (#792) says so where it says how to pick.
-  const pickInstruction = gamePicks.tiePicksOffered
-    ? `Tap the team you think wins each game, or ${tieLabel} if you think it ends level`
-    : 'Tap the team you think wins each game';
+  const pickInstruction = 'Tap the team you think wins each game';
   const rank = (game: PickEmGame, value: number | null) => {
     const picks = confidencePicks(gamePicks.games, game, value);
     if (picks.length) {
@@ -279,7 +273,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
           isBusy={saveMutation.isPending}
           onConfidence={rank}
           onPick={pick}
-          tie={{ label: tieLabel, onPick: pickTie }}
           weekName={usedWeekName}
         />
       </SectionCard>

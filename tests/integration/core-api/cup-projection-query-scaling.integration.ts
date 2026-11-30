@@ -10,7 +10,7 @@
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 // First, before the app is built: no leaderboard is kept, so each board below is computed afresh.
-import { ContestEntryStatus, ContestStatus, PickEmMode, PredictedResult, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, PickEmMode, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
 import { CupProjectionResponseSchema } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
 import { PrismaContestEntryMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
@@ -239,7 +239,6 @@ async function savePicks(contestEntryId: string, event: { id: string; startDate:
     sportEventId: event.id,
     saves: picks.map(({ game, sideNumber }) => ({
       sportEventRoundMatchId: game.id,
-      predictedResult: PredictedResult.TEAM,
       sportEventParticipantId: expectDefined(rowSideTeam(game, sideNumber) ?? undefined),
       sideNumber,
       confidence: null,

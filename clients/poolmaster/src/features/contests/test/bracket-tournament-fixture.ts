@@ -97,7 +97,6 @@ export function tournamentGames({
         locked: true,
         revealed: true,
         pick: picked ? {
-          predictedResult: 'TEAM',
           sportEventParticipantId: picked.sportEventParticipantId,
           sideNumber: picked === predictedHome ? 1 : 2,
           confidence: null,

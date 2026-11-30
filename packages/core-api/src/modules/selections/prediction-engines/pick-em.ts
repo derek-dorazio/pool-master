@@ -1,10 +1,10 @@
 /**
- * Pick'em (#716): pick the winner of every game of each week, or a tie where the sport offers one (#792), or the team that covers when the
+ * Pick'em (#716): pick the winner of every game of each week (no tie picks, #2016; a pick on a tied game earns nothing), or the team that covers when the
  * pool is scored against the spread (#720), straight up or ranked by confidence, with a guess of the total points of the game the week's slot names as its tiebreaker (#717, #2048). Each
  * pick locks, and is revealed, at its own game's kickoff; game-picks.ts holds the scoring.
  */
 
-import { PickEmMode, SelectionType, isTeamChoice, type ContestRules } from '@poolmaster/shared/domain';
+import { PickEmMode, SelectionType, type ContestRules } from '@poolmaster/shared/domain';
 import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../../scoring-families/head-to-head/game-picks';
@@ -27,7 +27,6 @@ export const pickEmPredictionEngine: PredictionEngine = {
   pickWindow: PickWindow.UNTIL_MATCH_START,
   onePickPerRound: false,
   readsEarlierWeeks: false,
-  takesTiePicks: true,
 
   tiebreakerGame({ games }) {
     return slotTiebreakerGame(games);
@@ -35,11 +34,9 @@ export const pickEmPredictionEngine: PredictionEngine = {
 
   resolvePicks({ games, predictions }) {
     const sides = new Map(games.map((game) => [game.id, realSides(game)]));
-    // A tie pick stands on any of the week's games; the service takes one only where the sport offers it.
     const stands = (prediction: (typeof predictions)[number]) => {
       const game = sides.get(prediction.sportEventRoundMatchId);
-      return game !== undefined && (!isTeamChoice(prediction)
-        || predictedSideOf(game, prediction.sportEventParticipantId) !== null);
+      return game !== undefined && predictedSideOf(game, prediction.sportEventParticipantId) !== null;
     };
     return {
       sides,

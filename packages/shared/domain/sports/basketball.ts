@@ -19,7 +19,7 @@ export const basketballSportDefinition: SportDefinition = {
   name: 'Basketball',
   selectionTypes: [SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR, SelectionType.SQUARES],
   scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
-  pickEm: { tiePicks: false, againstTheSpread: true },
+  pickEm: { againstTheSpread: true },
   // A six-round bracket reads First Round, Second Round, Sweet 16, Elite Eight, Final Four,
   // National Championship; a shorter one keeps the names counted back from its final.
 };

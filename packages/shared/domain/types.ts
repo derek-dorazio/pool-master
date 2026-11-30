@@ -8,7 +8,6 @@
  */
 
 import type { CupPointsTable } from './cup-points';
-import type { PredictedChoice } from './predicted-choice';
 import type {
   AuthProvider,
   ContestEntryStatus,
@@ -499,12 +498,14 @@ export interface ContestEntryPick extends DomainEntity {
 }
 
 /**
- * A prediction contest entry's pick of one game (#716): the team it says wins, or a tie (#792),
- * and in a confidence pool the value it gives that pick. One per entry per game.
+ * A prediction contest entry's pick of one game (#716): the team it says wins (there are no tie
+ * picks, #2016), and in a confidence pool the value it gives that pick. One per entry per game.
  */
-export type ContestEntryMatchPrediction = DomainEntity & PredictedChoice & {
+export type ContestEntryMatchPrediction = DomainEntity & {
   contestEntryId: string;
   sportEventRoundMatchId: string;
+  /** The field row of the team picked to win. */
+  sportEventParticipantId: string;
   /** Null in a straight-up pool, and in a confidence pool until the entry gives one. */
   confidence: number | null;
   pickedAt: Date;

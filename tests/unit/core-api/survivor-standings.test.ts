@@ -2,7 +2,6 @@ import { legacyMatch } from '../../support/match-sides';
 import {
   ContestEntryStatus,
   MatchStatus,
-  PredictedResult,
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
@@ -65,7 +64,7 @@ describe('loadSurvivorSeason', () => {
     const started = week('week-1', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.IN_PROGRESS });
     const stray = {
       id: 'stray', contestEntryId: 'picker', sportEventRoundMatchId: 'not-a-week-game', sportEventId: 'week-1',
-      predictedResult: PredictedResult.TEAM, sportEventParticipantId: 'g1-home', participantId: 'p1', confidence: null,
+      sportEventParticipantId: 'g1-home', participantId: 'p1', confidence: null,
     } as unknown as ContestEntrySeasonPrediction;
 
     const season = await loadSurvivorSeason(

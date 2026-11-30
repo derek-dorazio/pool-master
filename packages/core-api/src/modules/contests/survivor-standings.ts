@@ -19,12 +19,10 @@ import {
   SportEventStatus,
   contestEntryEventStatus,
   hasSubmittedAnyEvent,
-  isTeamChoice,
   type Contest,
   type ContestEntry,
   type SportEvent,
   type SportEventRoundMatch,
-  type TeamChoice,
   hasSportEventStarted,
   isSportEventStatusFinished,
 } from '@poolmaster/shared/domain';
@@ -152,8 +150,8 @@ export function survivorWeeksOf(
 }
 
 /** Each entry's pick per week, by week key: a survivor week holds one. A pick on a game no week has is left out. */
-/** A survivor pick read across the season: always a team (#792), so it names its participant. */
-export type SurvivorSeasonPick = ContestEntrySeasonPrediction & TeamChoice;
+/** A survivor pick read across the season, with the participant it names. */
+export type SurvivorSeasonPick = ContestEntrySeasonPrediction;
 
 export function survivorPicksByEntry(
   predictions: readonly ContestEntrySeasonPrediction[],
@@ -161,7 +159,7 @@ export function survivorPicksByEntry(
 ): Map<string, Map<string, SurvivorSeasonPick>> {
   const weekOfGame = new Map(weeks.flatMap((week) => week.games.map((game) => [game.id, survivorWeekKey({ sportEventId: week.event.id, roundNumber: week.roundNumber })] as const)));
   const byEntry = new Map<string, Map<string, SurvivorSeasonPick>>();
-  for (const prediction of predictions.filter(isTeamChoice)) {
+  for (const prediction of predictions) {
     const key = weekOfGame.get(prediction.sportEventRoundMatchId);
     if (key === undefined) continue;
     const picks = byEntry.get(prediction.contestEntryId) ?? new Map<string, SurvivorSeasonPick>();

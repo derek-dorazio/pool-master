@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router';
-import { ContestEntryStatus, PredictedResult } from '@poolmaster/shared/domain';
+import { ContestEntryStatus } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { ContestDto } from '@/lib/api';
 import {
@@ -81,7 +81,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const pick = (game: BracketGame, team: BracketTeam) => {
     saveMutation.reset();
     saveMutation.mutate({
-      picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, predictedResult: PredictedResult.TEAM, sportEventParticipantId: team.sportEventParticipantId }],
+      picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: team.sportEventParticipantId }],
     });
   };
   const errorMessage = (error: Error | null, fallback: string) => (error

@@ -15,7 +15,6 @@ export const GENERIC_SPORT_WORD_ROLES = [
   'withdrawn',
   'eventStart',
   'overtime',
-  'tie',
   'scoreUnit',
 ] as const;
 
