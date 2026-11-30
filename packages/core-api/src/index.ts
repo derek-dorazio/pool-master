@@ -544,6 +544,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     services: sportEventServices,
     webhookProviderIds,
     slotTiebreakers,
+    slotStatuses,
   });
   app.register(sportsModule, { prefix: '/api/v1/sports' });
   app.register(sportLeaguesModule, {

@@ -13,10 +13,10 @@ import { fieldEntryFixture, participantFixture, seasonSlotFixture } from './spor
 // A slot's dialog on the Event page's Slots tab, with its tiebreaker game (#2048): the game the
 // rule or a root admin chose, and Edit choosing another until it starts.
 
-const { chooseMock, listTiebreakersMock, mockLogger } = vi.hoisted(() => {
+const { chooseMock, listTiebreakersMock, mockLogger, setStatusMock } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockReturnValue(logger);
-  return { chooseMock: vi.fn(), listTiebreakersMock: vi.fn(), mockLogger: logger };
+  return { chooseMock: vi.fn(), listTiebreakersMock: vi.fn(), mockLogger: logger, setStatusMock: vi.fn() };
 });
 
 const WEEK = seasonSlotFixture({ id: 'week-18', key: 'WEEK_18', slotKind: 'WEEK', weekNumber: 18, seriesGames: 1, label: null, isTestData: false });
@@ -30,6 +30,7 @@ const team = (id: string, name: string) => fieldEntryFixture({ id, participantId
 bindApiMocks({
   listEventSlotTiebreakers: listTiebreakersMock,
   chooseEventSlotTiebreakerGame: chooseMock,
+  setEventSlotStatus: setStatusMock,
   getEventBracket: vi.fn(() => ({
     data: {
       matches: [
@@ -64,11 +65,11 @@ function tiebreaker(overrides: Partial<SportEventSlotTiebreakerDto> = {}): Sport
   };
 }
 
-function renderDialog() {
+function renderDialog(slot = WEEK) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <EventSlotDialog eventId="evt-1" onClose={vi.fn()} slot={WEEK} />
+      <EventSlotDialog eventId="evt-1" onClose={vi.fn()} slot={slot} />
     </QueryClientProvider>,
   );
 }
@@ -122,5 +123,46 @@ describe('EventSlotDialog, a slot\'s tiebreaker game', () => {
 
     await waitFor(() => expect(screen.getByTestId(`${testId}-tiebreaker`)).toHaveTextContent('Doves @ Crows'));
     expect(screen.queryByTestId(`${testId}-edit`)).not.toBeInTheDocument();
+  });
+});
+
+describe('EventSlotDialog, a slot\'s status set by hand', () => {
+  it('offers one Set action for each status the API allows, and none for a completed slot', () => {
+    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    const { unmount } = renderDialog({ ...WEEK, status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] });
+
+    expect(screen.getByTestId(`${testId}-status-COMPLETED`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${testId}-status-CANCELLED`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`${testId}-status-IN_PROGRESS`)).not.toBeInTheDocument();
+    unmount();
+
+    renderDialog({ ...WEEK, status: 'COMPLETED', allowedStatusMoves: [], statusSetAt: '2027-01-11T12:00:00.000Z' });
+    expect(screen.queryByTestId(`${testId}-status-COMPLETED`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`${testId}-status-set`)).toHaveTextContent('By a root admin');
+  });
+
+  it('completes the slot after the confirm, sending the status for the slot, and says its games set it while no one has', async () => {
+    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    setStatusMock.mockResolvedValue({ data: { event: {} } });
+    renderDialog({ ...WEEK, status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] });
+
+    expect(screen.getByTestId(`${testId}-status-set`)).toHaveTextContent('By its games');
+    await userEvent.click(screen.getByTestId(`${testId}-status-COMPLETED`));
+    expect(setStatusMock).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByTestId(`${testId}-status-confirm`));
+
+    await waitFor(() => expect(setStatusMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: WEEK.id }, body: { toStatus: 'COMPLETED' } })));
+  });
+
+  it('shows the API\'s refusal in the confirm and keeps it open', async () => {
+    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    setStatusMock.mockResolvedValue({ error: { error: { code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', message: 'The slot cannot be set to that status from where it stands now. Reload to see its status.' } }, response: { status: 409 } });
+    renderDialog({ ...WEEK, status: 'SCHEDULED', allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'] });
+
+    await userEvent.click(screen.getByTestId(`${testId}-status-CANCELLED`));
+    await userEvent.click(await screen.findByTestId(`${testId}-status-confirm`));
+
+    expect(await screen.findByTestId(`${testId}-status-modal`)).toHaveTextContent('Reload to see its status');
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'event.slot.status.set.failed' }), expect.any(String));
   });
 });

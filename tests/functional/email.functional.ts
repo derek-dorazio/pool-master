@@ -12,7 +12,6 @@ import {
   sendLeagueInvitations,
   submitContestEntry,
   selectContestPick,
-  transitionEvent,
   unsubscribeFromEmail,
   updateContestEntry,
   updateUserEmailPreference,
@@ -24,6 +23,7 @@ import {
   placedTemplate,
   promoteToRootAdmin,
   type RegisteredUserContext,
+  setEventSlotsStatus,
 } from './builders';
 import { awaitSentMailTo, linksIn, sentMailTo, sentMailWithSubject } from './mail';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getSdkClient } from './setup';
@@ -333,11 +333,7 @@ describe('SDK Functional: system emails', () => {
     // Post-#435 every event is admin-owned: the admin's transition is what starts its contests.
     const admin = await buildRegisteredUser({ displayName: 'Email Root Admin' });
     await promoteToRootAdmin(admin);
-    const started = await transitionEvent({
-      client: admin.client,
-      path: { eventId: event.sportEventId },
-      body: { toStatus: 'IN_PROGRESS' },
-    });
+    const started = await setEventSlotsStatus(admin.client, event.sportEventId, 'IN_PROGRESS');
     expect(started.response?.status).toBe(200);
 
     const startedSubject = `${contestName} is live`;
@@ -379,7 +375,7 @@ describe('SDK Functional: email preferences and unsubscribe', () => {
 
     const admin = await buildRegisteredUser({ displayName: 'Preferences Root Admin' });
     await promoteToRootAdmin(admin);
-    const started = await transitionEvent({ client: admin.client, path: { eventId: event.sportEventId }, body: { toStatus: 'IN_PROGRESS' } });
+    const started = await setEventSlotsStatus(admin.client, event.sportEventId, 'IN_PROGRESS');
     expect(started.response?.status).toBe(200);
 
     // The commissioner still gets theirs; the member, who turned live standings off, does not.

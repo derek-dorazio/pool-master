@@ -18,7 +18,6 @@ import {
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
-  transitionEvent,
   updateEventBracketMatch,
 } from '@poolmaster/shared/generated/hey-api';
 import {
@@ -38,7 +37,7 @@ import {
   PickEmLeaderboardResponseSchema,
   SportEventBracketResponseSchema,
 } from '@poolmaster/shared/dto';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -239,7 +238,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     expectFunctionalError(await setSpread(1, -4), { status: 409, code: 'MATCH_SPREAD_LOCKED' });
 
     // --- The week plays and settles against the spread ------------------------------------------
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     for (const [matchNumber, homeScore, awayScore] of [[1, 70, 67], [2, 60, 64], [3, 73, 70], [4, 80, 70]] as const) {
       const recorded = await recordEventMatchResult({
         client: a,
@@ -268,7 +267,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       [4, PickOutcome.BUSTED, 0],
     ]);
 
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: bob.client, path: { contestId } })).data);
     expect(board).toMatchObject({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true });
     expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalPoints])).toEqual([

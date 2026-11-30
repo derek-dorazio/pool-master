@@ -347,6 +347,7 @@ export const enUS = {
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
       LINK_SLOT: 'Link to existing',
+      COMPLETE_SLOT: 'Complete slot',
       RESOLVE: 'Resolve',
       WAIVE: 'Waive',
       REOPEN: 'Reopen',
@@ -1158,6 +1159,7 @@ export const enUS = {
     SEASON_SLOT_NOT_CURRENT: 'That slot is not in the league\'s current Season.',
     SEASON_SLOT_NOT_FOUND: 'Slot not found.',
     SEASON_SLOT_NOT_TEST: 'Events can be made by hand only on a test slot.',
+    SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED: 'The slot cannot be set to that status from where it stands now. Reload to see its status.',
     SEASON_SLOT_TAKEN: 'That slot already has an event.',
     SELECTION_CONFIG_INVALID: 'This contest\'s pick settings are not usable.',
     SELECTION_DEALT_BY_DRAW: 'Picks in this contest are dealt by the commissioner’s draw, so they can’t be chosen.',

@@ -67,7 +67,6 @@ const tournament = sportEventFixture({
   name: 'Harbour Classic',
   status: 'IN_PROGRESS',
   roundCount: 2,
-  allowedTransitions: [],
 });
 
 const duke = fieldEntryFixture({ id: 'sep-1', participantId: 'p-1', seedNumber: 1, participant: participantFixture({ id: 'p-1', name: 'Duke' }) });

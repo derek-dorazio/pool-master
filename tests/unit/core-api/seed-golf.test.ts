@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Sport } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import {
   dueResultMatches,
   golferRoundScore,
@@ -9,6 +9,8 @@ import {
   shiftedEventDates,
   shiftedMatchTimes,
   testEventTransitions,
+  reusableTestSlot,
+  testSlotsToSet,
   testSeedEventNameOf,
 } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
 import { parseSportDataFile, SportDataContent, TEST_SEED_CONTENTS, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -789,6 +791,25 @@ describe('test seed results as games are played', () => {
     it('completes a tournament or race, whose results went in at load, once its end has passed', () => {
       expect(testEventTransitions(event, { now: THROUGH, playsMatches: false, everyResultIn: true })).toEqual(['IN_PROGRESS']);
       expect(testEventTransitions(event, { now: new Date('2026-12-01T00:00:00Z'), playsMatches: false, everyResultIn: true })).toEqual(['IN_PROGRESS', 'COMPLETED']);
+    });
+  });
+
+  describe('the slots a run sets by hand to take a test event a step', () => {
+    const slot = (id: string, status: SeasonSlotStatus) => ({ id, status, allowedStatusMoves: adminSlotStatusMoves(status) });
+
+    it('starts only the first slot of an event none of whose slots has started, and none once its results started one', () => {
+      expect(testSlotsToSet([slot('r1', SeasonSlotStatus.SCHEDULED), slot('r2', SeasonSlotStatus.SCHEDULED)], 'IN_PROGRESS').map((each) => each.id)).toEqual(['r1']);
+      expect(testSlotsToSet([slot('r1', SeasonSlotStatus.IN_PROGRESS), slot('r2', SeasonSlotStatus.SCHEDULED)], 'IN_PROGRESS')).toEqual([]);
+    });
+
+    it('completes every slot not yet complete or cancelled, leaving those its results finished', () => {
+      expect(testSlotsToSet([slot('r1', SeasonSlotStatus.COMPLETED), slot('r2', SeasonSlotStatus.IN_PROGRESS), slot('r3', SeasonSlotStatus.SCHEDULED), slot('r4', SeasonSlotStatus.CANCELLED)], 'COMPLETED').map((each) => each.id)).toEqual(['r2', 'r3']);
+    });
+
+    it('makes a file event again only on a free test slot not yet started, never on one an earlier event completed or cancelled', () => {
+      const free = (id: string, status: SeasonSlotStatus, sportEventId: string | null = null) => ({ id, status, sportEventId });
+      expect(reusableTestSlot([free('done', SeasonSlotStatus.COMPLETED), free('gone', SeasonSlotStatus.CANCELLED), free('held', SeasonSlotStatus.SCHEDULED, 'event-1'), free('open', SeasonSlotStatus.SCHEDULED)])?.id).toBe('open');
+      expect(reusableTestSlot([free('done', SeasonSlotStatus.COMPLETED)])).toBeUndefined();
     });
   });
 });

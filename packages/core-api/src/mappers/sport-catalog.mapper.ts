@@ -5,6 +5,7 @@
 
 import {
   SportLeagueIssueType,
+  adminSlotStatusMoves,
   assertNever,
   getSportDefinition,
   type SportConfig,
@@ -333,6 +334,8 @@ export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot): Spor
     startsAt: slot.startsAt?.toISOString() ?? null,
     endsAt: slot.endsAt?.toISOString() ?? null,
     status: slot.status,
+    statusSetAt: slot.statusSetAt?.toISOString() ?? null,
+    allowedStatusMoves: [...adminSlotStatusMoves(slot.status)],
     seriesFormat: slot.seriesFormat,
     seriesGames: slot.seriesGames,
     pairing: slot.pairing,

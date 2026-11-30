@@ -8,7 +8,6 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import { Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
-import type { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -119,19 +118,19 @@ function fakes() {
       setRoundMatchups: fn([]),
     },
   };
-  const lifecycle = { applySportEventStatusTransition: fn(undefined) };
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW) };
   const ingestion = { syncSportEvent: fn({ sport: 'GOLF', eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const leaderboards = { eventsChanged: fn(undefined) };
+  const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
   const handlers = createEventHandlers({
     services: services as unknown as SportEventServices,
-    eventLifecycle: lifecycle as unknown as EventLifecycleService,
     ingestion: ingestion as unknown as IngestionService,
     leaderboards,
     eventOverviews,
     slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
+    slotStatuses,
   });
-  return { services, lifecycle, ingestion, leaderboards, eventOverviews, handlers };
+  return { services, ingestion, leaderboards, eventOverviews, slotStatuses, handlers };
 }
 const params = { eventId: EVENT_ID };
 
@@ -228,15 +227,6 @@ describe('event writes', () => {
 
     expect((await callHandler(handlers.deleteEvent, stubRequest({ params }))).statusCode).toBe(204);
     expect((await callHandler(handlers.releaseEvent, stubRequest({ params }))).body).toMatchObject({ event: { id: EVENT_ID } });
-  });
-
-  it('moves an event\'s status through the lifecycle as the root admin, answering with the event', async () => {
-    const { lifecycle, handlers } = fakes();
-
-    const moved = await callHandler(handlers.transitionEvent, stubRequest({ params, body: { toStatus: SportEventStatus.IN_PROGRESS } }));
-
-    expect(lifecycle.applySportEventStatusTransition).toHaveBeenCalledWith({ sportEventId: EVENT_ID, toStatus: SportEventStatus.IN_PROGRESS, actor: { type: 'ROOT_ADMIN' } });
-    expect(moved.body).toEqual(expect.objectContaining({ event: expect.objectContaining({ id: EVENT_ID }) as unknown }));
   });
 
 });
@@ -542,5 +532,17 @@ describe('admin result writes on a test event only (#2074)', () => {
     await callHandler(handlers.proposeEventRoundMatchups, stubRequest({ params: roundParams }));
 
     expect(services.sportEvents.requireTestEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('a slot\'s status set by hand', () => {
+  it('records the signed-in root admin as the one who set it, and refuses to run with no one signed in rather than record a blank actor', async () => {
+    const { handlers, slotStatuses } = fakes();
+    const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
+
+    await callHandler(handlers.setEventSlotStatus, stubRequest({ params: slotParams, body: { toStatus: 'COMPLETED' }, authUser: admin }));
+    expect(slotStatuses.setSlotStatus).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotId: 'slot-1', actorUserId: admin.userId }));
+
+    await expect(callHandler(handlers.setEventSlotStatus, stubRequest({ params: slotParams, body: { toStatus: 'COMPLETED' } }))).rejects.toThrow('without a signed-in user');
   });
 });

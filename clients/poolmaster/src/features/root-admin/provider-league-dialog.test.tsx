@@ -23,6 +23,7 @@ const league: ProviderLeagueRow = {
   code: 'mlb',
   name: 'MLB',
   sport: 'BASEBALL',
+  webhookEventSet: 'GAME_PERIODS',
   quietAfterMinutes: 210,
   typicalGameMinutes: 180,
   isEnabled: false,

@@ -7,7 +7,7 @@ import type { Prisma } from '@prisma/client';
 import { slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 
 export const SEASON_SLOT_SELECT = {
-  id: true, sportLeagueCompetitionSlotId: true, startsAt: true, endsAt: true, status: true,
+  id: true, sportLeagueCompetitionSlotId: true, startsAt: true, endsAt: true, status: true, statusSetAt: true,
   seriesFormat: true, seriesGames: true, pairing: true, isTestData: true, label: true,
   windowStartsAt: true, windowEndsAt: true, windowStatus: true,
   definition: { select: { key: true, slotKind: true, weekNumber: true, name: true, canEndTied: true, isNeutralSite: true, squaresEligible: true, periodUnit: true, periodCount: true } },

@@ -18,14 +18,14 @@ import { registerSchema } from './schema-registry';
 export const ProviderSyncFindingSeveritySchema = z.enum(ProviderSyncFindingSeverity).describe('ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.');
 export const ProviderSyncFindingStatusSchema = z.enum(ProviderSyncFindingStatus).describe('OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.');
 export const ProviderSyncFindingKindSchema = z.enum(ProviderSyncFindingKind).describe('What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider\'s webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league\'s quiet threshold); it resolves on the Provider\'s next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).');
-export const ProviderSyncFindingActionSchema = z.enum(ProviderSyncFindingAction).describe('MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus.');
+export const ProviderSyncFindingActionSchema = z.enum(ProviderSyncFindingAction).describe('MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding\'s event whose game will not be played, from the event\'s Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus.');
 
 export const ProviderSyncFindingDtoSchema = z.object({
   id: z.uuid(),
   kind: ProviderSyncFindingKindSchema,
   severity: ProviderSyncFindingSeveritySchema,
   status: ProviderSyncFindingStatusSchema,
-  sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport) }).describe('The sport league it is about: every finding has one.'),
+  sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.') }).describe('The sport league it is about: every finding has one.'),
   sportEvent: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The event it is about; null when its kind names none.'),
   provider: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The Provider it is about; null when its kind names none.'),
   providerValue: z.string().nullable().describe('What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT\'s participant id as the feed sent it, or a SLOT_NAME_ finding\'s normalized tournament name; null when its kind has none.'),
@@ -40,7 +40,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
     id: z.uuid(),
     displayName: z.string().describe('Their name, for display.'),
   }).nullable().describe('The root admin who last set its status; null when the sync did, or that account was deleted.'),
-  actions: z.array(ProviderSyncFindingActionSchema).describe('What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind\'s own fix first (MAP_PARTICIPANT, LINK_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.'),
+  actions: z.array(ProviderSyncFindingActionSchema).describe('What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind\'s own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.'),
 }).describe('One sync finding: a problem the sync found, one per kind and subject.');
 export type ProviderSyncFindingDto = z.infer<typeof ProviderSyncFindingDtoSchema>;
 

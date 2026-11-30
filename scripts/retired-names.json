@@ -173,7 +173,10 @@
     "followPostponedEventContests": "#2013 (14): no event-level postponement to follow",
     "tellLeaguesEventPostponedHandler": "#2013 (14): no event-level postponement to tell",
     "easternCalendarYear": "#2021 (20): a championship year is the Season's or the championship calendar's, never the clock's",
-    "CHAMPIONSHIP_TIME_ZONE": "#2021 (20): no championship year is read from a time zone"
+    "CHAMPIONSHIP_TIME_ZONE": "#2021 (20): no championship year is read from a time zone",
+    "transitionEvent": "#2013 (14): the event follows its slots; a root admin sets a slot (setEventSlotStatus)",
+    "TransitionSportEventRequest": "#2013 (14): the slot status route's request",
+    "allowedTransitions": "#2013 (14): a slot's allowedStatusMoves"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -347,5 +350,8 @@
   "followPostponedEventContests": 0,
   "tellLeaguesEventPostponedHandler": 0,
   "easternCalendarYear": 0,
-  "CHAMPIONSHIP_TIME_ZONE": 0
+  "CHAMPIONSHIP_TIME_ZONE": 0,
+  "transitionEvent": 0,
+  "TransitionSportEventRequest": 0,
+  "allowedTransitions": 0
 }

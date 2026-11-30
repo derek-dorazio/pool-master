@@ -18,10 +18,9 @@ import {
   replaceEventSlotTiers,
   submitContestEntry,
   selectContestPick,
-  transitionEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
-import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
+import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -181,7 +180,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     const memberEntryId = await enterWith(member.client, ['Larson', 'Byron', 'Bell', 'Blaney', 'Hamlin']);
 
     // --- The race runs, and the official finishing order goes in ---------------------------
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     const rows = await byParticipantId(a, eventId, DRIVERS.map((driver) => ({
       playerName: `${driver} ${RUN}`,
       resultStatus: FINISH[driver] === null ? 'DID_NOT_FINISH' as const : 'FINISHED' as const,
@@ -206,7 +205,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     expect(standingsOf(board.entries)).toEqual(expected);
     expect(board.entries.map((entry) => entry.entryId)).toEqual([memberEntryId, commissionerEntryId]);
 
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(standingsOf(settled.entries)).toEqual(expected);
@@ -320,7 +319,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     const memberEntryId = await enterWith(member.client, ['Verstappen', 'Hamilton', 'Russell', 'Sainz', 'Alonso']);
 
     // --- The grand prix runs, and its classification goes in --------------------------------------
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'IN_PROGRESS' } })).data?.event.status).toBe('IN_PROGRESS');
+    expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     const official = await applyEventRaceResults({
       client: a,
       path: { eventId },
@@ -344,7 +343,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScore: number | null }>) =>
       Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: entry.totalScore, displayPosition: entry.displayPosition }]));
 
-    expect((await transitionEvent({ client: a, path: { eventId }, body: { toStatus: 'COMPLETED' } })).data?.event.status).toBe('COMPLETED');
+    expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
     const settled = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
     expect(settled.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
