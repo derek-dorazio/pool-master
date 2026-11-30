@@ -73,11 +73,6 @@ export function winnerParticipantId(match: MatchWithSides): string | null {
   return winningSide(match)?.sportEventParticipantId ?? null;
 }
 
-/** Whether a decided match ended level, both sides TIED. */
-export function endedTied(match: MatchWithSides): boolean {
-  return match.sides.length > 0 && match.sides.every((side) => side.outcome === MatchSideOutcome.TIED);
-}
-
 /** The spread on side 1 (the only side that holds one), or null. */
 export function matchSpread(match: MatchWithSides): number | null {
   return match.sides.find((side) => side.spread !== null)?.spread ?? null;
@@ -189,9 +184,4 @@ export function runningPeriodScores(game: Pick<SportEventRoundMatchGame, 'sideRe
  */
 export function sideNumberOfMatchSide(side: MatchSide): number {
   return side === MatchSide.HOME ? 2 : 1;
-}
-
-/** HOME or AWAY for a side number: the reverse of `sideNumberOfMatchSide`. */
-export function matchSideOfSideNumber(sideNumber: number): MatchSide {
-  return sideNumber === 2 ? MatchSide.HOME : MatchSide.AWAY;
 }

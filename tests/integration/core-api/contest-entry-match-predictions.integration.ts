@@ -655,7 +655,7 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
 });
 
 describe('the no tie picks migration (#2016)', () => {
-  const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218033600_no_tie_picks/migration.sql');
+  const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218034100_no_tie_picks/migration.sql');
   /** The table as it was before the migration: a pick said TEAM or TIE, and a tie named no team or side. */
   const PUT_BACK = [
     'CREATE TYPE "PrismaPredictedResult" AS ENUM (\'TEAM\', \'TIE\')',

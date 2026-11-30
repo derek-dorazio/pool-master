@@ -14,7 +14,6 @@ import {
   MatchSideOutcome,
   MatchStatus,
   matchScoreOf,
-  matchSideOfSideNumber,
   matchSpread,
   PeriodKind,
   runningPeriodScores,
@@ -34,6 +33,11 @@ import type { SportEventRoundMatchDto, SportEventRoundMatchSideDto } from '@pool
 import type { MatchResultInput, PeriodScoreInput } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import type { BracketMatchEdit, BracketMatchInput } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { roundSlot } from './round-slots';
+
+/** HOME for side 2, AWAY for side 1: how the sync places teams. */
+function homeAwayOfSideNumber(sideNumber: number): MatchSide {
+  return sideNumber === 2 ? MatchSide.HOME : MatchSide.AWAY;
+}
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 export const HOME_SIDE = sideNumberOfMatchSide(MatchSide.HOME);
@@ -187,13 +191,13 @@ function homeAwayFieldsOf(match: SportEventRoundMatch): HomeAwayView {
     completedAt: matchCompletedAt(match),
     homeSportEventParticipantId: sideParticipantId(match, HOME_SIDE),
     awaySportEventParticipantId: sideParticipantId(match, AWAY_SIDE),
-    winnerSide: winner === null ? null : matchSideOfSideNumber(winner.sideNumber),
+    winnerSide: winner === null ? null : homeAwayOfSideNumber(winner.sideNumber),
     homeScore: matchScoreOf(match, HOME_SIDE),
     awayScore: matchScoreOf(match, AWAY_SIDE),
     homeShootoutScore: gameOne === null ? null : shootoutScoreOf(gameOne, HOME_SIDE),
     awayShootoutScore: gameOne === null ? null : shootoutScoreOf(gameOne, AWAY_SIDE),
     homeSpread: spread === null ? null : 0 - spread,
-    advancesToSide: match.advancesToSideNumber === null ? null : matchSideOfSideNumber(match.advancesToSideNumber),
+    advancesToSide: match.advancesToSideNumber === null ? null : homeAwayOfSideNumber(match.advancesToSideNumber),
     periodScores: gameOne === null ? [] : runningPeriodScores(gameOne)
       .filter((period) => period.kind === PeriodKind.REGULAR)
       .map(({ periodNumber, totals }) => ({ periodNumber, homeScore: totals.get(HOME_SIDE) ?? 0, awayScore: totals.get(AWAY_SIDE) ?? 0 })),
