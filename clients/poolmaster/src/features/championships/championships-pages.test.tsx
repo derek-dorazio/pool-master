@@ -21,6 +21,7 @@ import { CupSquadPointsPage } from './cup-squad-points-page';
 import { PointsRacePage } from './points-race-page';
 import { TrophyCasePage } from './trophy-case-page';
 import {
+  buildChampionshipCalendar,
   buildChampionshipStanding,
   buildContestResult,
   buildCup,
@@ -31,8 +32,9 @@ import {
   buildRunningCupProjection,
 } from './test/fixtures';
 
-const { crownCupMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipYearsMock, listContestResultsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock } = vi.hoisted(() => ({
+const { crownCupMock, getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipYearsMock, listContestResultsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock } = vi.hoisted(() => ({
   crownCupMock: vi.fn(),
+  getChampionshipCalendarMock: vi.fn(),
   getChampionshipMock: vi.fn(),
   getHistorySummaryMock: vi.fn(),
   getCupProjectionMock: vi.fn(),
@@ -53,6 +55,7 @@ const { crownCupMock, getChampionshipMock, getHistorySummaryMock, getCupProjecti
 bindApiMocks({
   crownCup: crownCupMock,
   getChampionship: getChampionshipMock,
+  getChampionshipCalendar: getChampionshipCalendarMock,
   getHistorySummary: getHistorySummaryMock,
   getCupProjection: getCupProjectionMock,
   getCupSquadPoints: getCupSquadPointsMock,
@@ -115,6 +118,7 @@ function primeViewer(
   listCupsMock.mockResolvedValue(apiSuccess({ cups }));
   getCupProjectionMock.mockResolvedValue(apiSuccess({ projection: buildRunningCupProjection() }));
   listChampionshipYearsMock.mockResolvedValue(apiSuccess({ years: [{ year: 2026, isOver: false, leaders: [] }, { year: 2024, isOver: true, leaders: [] }] }));
+  getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   listCupSeasonsMock.mockResolvedValue(apiSuccess({ seasonYears: [2026, 2025] }));
   getChampionshipMock.mockResolvedValue(apiSuccess({ championship }));
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
@@ -197,7 +201,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  for (const mock of [crownCupMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipYearsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock]) {
+  for (const mock of [crownCupMock, getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, getYearReviewMock, listChampionshipYearsMock, listCupSeasonsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock, sendYearReviewMock]) {
     mock.mockReset();
   }
 });
@@ -222,13 +226,13 @@ describe('Championships', () => {
     expect(await screen.findByRole('heading', { name: '2025 Championships' })).toBeInTheDocument();
   });
 
-  it('offers every year with a championship or a cup, and the current one, newest first, and moves the tab shown to the year chosen', async () => {
+  it('offers every year with a championship or a cup and every calendar year, newest first, marks the open ones Open, and moves the tab shown to the year chosen', async () => {
     primeViewer();
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
 
     const picker = await screen.findByRole('combobox', { name: 'Season' });
-    await waitFor(() => expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026', '2025', '2024']));
+    await waitFor(() => expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026 · Open', '2025', '2024']));
     fireEvent.change(picker, { target: { value: '2025' } });
 
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2025\/trophies$/);
@@ -267,8 +271,7 @@ describe('Championships › Championship', () => {
 
     expect(await screen.findByTestId('championship-name')).toHaveTextContent('2026 Big Dawgs Cup');
     expect(screen.getByTestId('championship-standing')).toHaveTextContent('Birdie Bandits leads by 15 points with 2 contests to go.');
-    fireEvent.click(within(screen.getByTestId('championship-summary')).getByRole('button', { name: 'How this section works' }));
-    expect(screen.getByTestId('championship-name-help-callout')).toHaveTextContent('The trophy is presented on 1 January. Contests still live then count toward 2027.');
+    expect(screen.getByTestId('championship-closes')).toHaveTextContent('2026 closes after Tour Championship (8/30/2026).');
     expect(screen.queryByTestId('championship-podium')).not.toBeInTheDocument();
   });
 
@@ -1019,12 +1022,13 @@ describe('Championships › All years', () => {
     expect(screen.queryByTestId('championships-year')).not.toBeInTheDocument();
   });
 
-  it('opens the current year\'s Championship, Trophy case and Points race from its tabs', async () => {
+  it('opens the league\'s current championship year from the API on its Championship, Trophy case and Points race tabs', async () => {
     primeViewer();
     getHistorySummaryMock.mockResolvedValue(apiSuccess({ summary: SUMMARY }));
     renderChampionships('/league/BIGDAWGS/history');
 
-    expect(await screen.findByTestId('championships-tab-championship')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026');
+    // The tabs open the calendar's current year once it answers; Championships opens it before then.
+    await waitFor(() => expect(screen.getByTestId('championships-tab-championship')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026'));
     expect(screen.getByTestId('championships-tab-trophies')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies');
     expect(screen.getByTestId('championships-tab-race')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race');
 
@@ -1182,14 +1186,14 @@ describe('Championships › on a plan without them', () => {
     expect(getYearReviewMock).not.toHaveBeenCalled();
   });
 
-  it('offers only the current year without past years, and locks an earlier year opened from a link', async () => {
+  it('offers only the open years without past years, and locks a closed year opened from a link', async () => {
     primeViewer(undefined, undefined, 'MEMBER', featuresWithout(PlanFeature.PAST_YEARS));
 
     renderChampionships('/league/BIGDAWGS/championships/2025');
 
     expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Past years');
     expect(getChampionshipMock).not.toHaveBeenCalled();
-    expect(within(screen.getByTestId('championships-year')).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026', '2025']);
+    expect(within(screen.getByTestId('championships-year')).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026 · Open', '2025']);
     expect(listChampionshipYearsMock).not.toHaveBeenCalled();
     expect(listCupSeasonsMock).not.toHaveBeenCalled();
   });

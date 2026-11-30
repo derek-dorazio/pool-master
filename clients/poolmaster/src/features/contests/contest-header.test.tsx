@@ -17,7 +17,8 @@ vi.mock('@/features/auth/auth-context', () => ({
 }));
 
 const contest = {
-  endsAt: '2026-04-12T23:00:00.000Z',
+  championshipYear: 2025,
+  endsAt: '2026-02-09T03:00:00.000Z',
   id: 'contest-1',
   leagueId: 'league-1',
   myEntryIds: ['entry-1'],
@@ -128,14 +129,20 @@ describe('The contest breadcrumb', () => {
     expect(breadcrumbs().getByText('Masters Pool')).toHaveAttribute('aria-current', 'page');
   });
 
-  it('trails My team from a final contest, opening its Past contests at the year the contest ended, focused on it', () => {
+  it('trails My team from a final contest, opening its Past contests at its championship year, not the year it ended, focused on it', () => {
     renderFrame({ contestOverrides: { status: ContestStatus.COMPLETED } });
 
     expect(breadcrumbs().getByRole('link', { name: 'My team' })).toHaveAttribute(
       'href',
-      '/league/BIGDAWGS/team?past=all&pastYear=2026&focus=contest-1',
+      '/league/BIGDAWGS/team?past=all&pastYear=2025&focus=contest-1',
     );
   });
+
+  it('says on the fact line which championship year the contest counts toward', () => {
+    renderFrame();
+    expect(screen.getByTestId('frame-header-championship-year')).toHaveTextContent('Counts toward the 2025 championship');
+  });
+
 
   it('trails Home, the contest and the entry on an entry page, the contest opening its one page', () => {
     renderFrame({ entryName: 'Birdie Hunters 2', url: '/league/BIGDAWGS/contests/contest-1/entries/entry-9' });

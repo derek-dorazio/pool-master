@@ -95,7 +95,7 @@ function CupStatTiles({ cup, isSeasonOver, mySquadId }: { cup: CupDto; isSeasonO
 export function PointsRacePage() {
   const displayPreferences = useDisplayPreferences();
   const { sportLeagueId } = useParams<{ sportLeagueId: string }>();
-  const { league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
+  const { isYearClosed, league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
   const isInPlan = hasPlanFeature(league, PlanFeature.CUP_STANDINGS);
   const cupsQuery = useSeasonCupsQuery(isInPlan ? leagueId : '', year);
   const squadPath = useCallback(
@@ -145,7 +145,7 @@ export function PointsRacePage() {
     );
   }
   const progress = cupProgress(cup);
-  const isSeasonOver = isCupSeasonOver(cup, new Date());
+  const isSeasonOver = isCupSeasonOver(cup, isYearClosed);
   const isCrowned = cup.status === CupStatus.CROWNED;
 
   return (

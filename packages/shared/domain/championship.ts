@@ -6,22 +6,8 @@ import { ChampionshipTile, CupWeight } from './enums';
 import { rankTallies, type Ranked } from './cup-points';
 import type { LeagueYearFinish } from './types';
 
-/** The championship's year is decided in US Eastern for every league. */
-export const CHAMPIONSHIP_TIME_ZONE = 'America/New_York';
-
 /** The finish matrix's columns: 1st to 10th. */
 export const CHAMPIONSHIP_MATRIX_PLACES = 10;
-
-const yearFormat = new Intl.DateTimeFormat('en-US', { timeZone: CHAMPIONSHIP_TIME_ZONE, year: 'numeric' });
-
-/**
- * The calendar year an instant falls in, in US Eastern: 04:00Z on 1 January is still the old year
- * in New York. Never a contest's championship year, which is its Season's (`Contest.championshipYear`);
- * the web's last clock readers move to the API's years (#2021 part 3).
- */
-export function easternCalendarYear(at: Date): number {
-  return Number(yearFormat.format(at));
-}
 
 /** A squad's championship year: its points and how often it finished in each place. */
 export interface ChampionshipTally {

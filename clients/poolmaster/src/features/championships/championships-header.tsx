@@ -1,5 +1,4 @@
-import { easternCalendarYear } from '@poolmaster/shared/domain';
-import { buildLeagueHistoryPath } from '@/features/leagues/league-routing';
+import { buildLeagueChampionshipsPath, buildLeagueHistoryPath } from '@/features/leagues/league-routing';
 import { PageHeader, PageTabs, YearPicker } from '@/features/shared/ui';
 import { type ChampionshipsYearTab, championshipsYearTabPaths } from './championship-year';
 
@@ -7,6 +6,8 @@ type SeasonPicker = {
   onChange: (year: number) => void;
   /** The years offered, newest first; the one being read is among them. */
   years: number[];
+  /** The years still open (#2021), marked Open. */
+  openYears: readonly number[];
 };
 
 type ChampionshipsHeaderProps = {
@@ -15,8 +16,11 @@ type ChampionshipsHeaderProps = {
 } & (
   /** A year-based tab, with the season picker alone at the tab row's right end. */
   | { tab: ChampionshipsYearTab; year: number; season: SeasonPicker }
-  /** All years, where a season means nothing: no picker, and the other tabs open the current year. */
-  | { tab: 'allYears'; year?: never; season?: never }
+  /**
+   * All years, where a season means nothing: no picker, and the other tabs open the league's
+   * current championship year from the API (#2021); before it is known, Championships opens it.
+   */
+  | { tab: 'allYears'; currentYear: number | null; year?: never; season?: never }
 );
 
 /**
@@ -26,7 +30,9 @@ type ChampionshipsHeaderProps = {
  */
 export function ChampionshipsHeader(props: ChampionshipsHeaderProps) {
   const { leagueCode, tab, title } = props;
-  const paths = championshipsYearTabPaths(leagueCode, props.year ?? easternCalendarYear(new Date()));
+  const year = props.tab === 'allYears' ? props.currentYear : props.year;
+  const championships = buildLeagueChampionshipsPath(leagueCode);
+  const paths = year === null ? { championship: championships, trophies: championships, race: championships } : championshipsYearTabPaths(leagueCode, year);
   const items = [
     { label: 'Championship', testId: 'championships-tab-championship', to: paths.championship, isActive: tab === 'championship' },
     { label: 'Trophy case', testId: 'championships-tab-trophies', to: paths.trophies, isActive: tab === 'trophies' },
@@ -38,7 +44,7 @@ export function ChampionshipsHeader(props: ChampionshipsHeaderProps) {
     <PageHeader
       tabs={<PageTabs aria-label="Championship views" items={items} variant="link" />}
       tabsEnd={props.season ? (
-        <YearPicker onChange={props.season.onChange} testId="championships-year" value={props.year} years={props.season.years} />
+        <YearPicker onChange={props.season.onChange} openYears={props.season.openYears} testId="championships-year" value={props.year} years={props.season.years} />
       ) : undefined}
       testId="championships-header"
       title={title}
