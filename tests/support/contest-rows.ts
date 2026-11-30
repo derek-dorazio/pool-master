@@ -172,6 +172,8 @@ export async function placeEventForTemplate(prisma: PrismaClient, sportEventId: 
   const taken = await prisma.sportLeagueSeasonCompetitionSlot.count({
     where: { sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueCompetitionSlotId: first.id, label, id: { not: held.id } },
   });
+  // Its bracket seats are its old definition's (#2182), so they go before it takes the new one.
+  await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: held.id } });
   await prisma.sportLeagueSeasonCompetitionSlot.update({
     where: { id: held.id },
     data: { sportLeagueCompetitionSlotId: first.id, sportLeagueSeasonCompetitionId: seasonCompetitionId, label: taken === 0 ? label : `${label} (event ${sportEventId})`, isTestData: true },

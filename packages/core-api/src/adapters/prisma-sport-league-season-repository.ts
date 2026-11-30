@@ -126,21 +126,25 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (competition === null) return { outcome: 'COMPETITION_NOT_IN_SEASON' };
     let row: SeasonSlotRow;
     try {
-      row = await this.prisma.sportLeagueSeasonCompetitionSlot.create({
-        data: {
-          sportLeagueId: input.sportLeagueId,
-          sportLeagueSeasonId: input.sportLeagueSeasonId,
-          sportLeagueSeasonCompetitionId: competition.id,
-          sportLeagueCompetitionSlotId: input.slotDefinitionId,
-          startsAt: input.startsAt,
-          endsAt: input.endsAt,
-          seriesFormat: definition.seriesFormat,
-          seriesGames: definition.seriesGames,
-          pairing: definition.pairing,
-          isTestData: true,
-          label: input.label,
-        },
-        select: SEASON_SLOT_SELECT,
+      row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.sportLeagueSeasonCompetitionSlot.create({
+          data: {
+            sportLeagueId: input.sportLeagueId,
+            sportLeagueSeasonId: input.sportLeagueSeasonId,
+            sportLeagueSeasonCompetitionId: competition.id,
+            sportLeagueCompetitionSlotId: input.slotDefinitionId,
+            startsAt: input.startsAt,
+            endsAt: input.endsAt,
+            seriesFormat: definition.seriesFormat,
+            seriesGames: definition.seriesGames,
+            pairing: definition.pairing,
+            isTestData: true,
+            label: input.label,
+          },
+          select: SEASON_SLOT_SELECT,
+        });
+        await copyBracketSeats(tx, input.sportLeagueId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId }]);
+        return created;
       });
     } catch (error) {
       // The Season's unique key on its definition and label.
@@ -277,6 +281,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         })),
         select: { id: true, sportLeagueCompetitionSlotId: true },
       });
+      await copyBracketSeats(tx, sportLeagueId, created);
       const codeByDefinition = new Map(input.creates.map((create) => [create.slotDefinitionId, create.code]));
       const links = [
         ...input.links,
@@ -346,4 +351,35 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 /** The feed ids of a conference's teams this Season, or null for a competition with no conference. */
 function conferenceTeamsOf(conference: { seasonTeams: Array<{ team: { providerMappings: Array<{ externalId: string }> } }> } | null): ReadonlySet<string> | null {
   return conference === null ? null : new Set(conference.seasonTeams.flatMap(({ team }) => team.providerMappings.map((mapping) => mapping.externalId)));
+}
+
+/**
+ * Copies each new Season slot's bracket seats from its definition (#2182), with no team yet: the
+ * feed's seed, a root admin or a skill sets the team, never a derivation. Two queries however many
+ * slots: one read of the definitions' seats, one write.
+ */
+async function copyBracketSeats(
+  tx: Prisma.TransactionClient,
+  sportLeagueId: string,
+  seasonSlots: ReadonlyArray<{ id: string; sportLeagueCompetitionSlotId: string }>,
+): Promise<void> {
+  if (seasonSlots.length === 0) return;
+  const seats = await tx.sportLeagueCompetitionSlotBracketSeat.findMany({
+    where: { sportLeagueCompetitionSlotId: { in: [...new Set(seasonSlots.map((slot) => slot.sportLeagueCompetitionSlotId))] } },
+    select: { id: true, sportLeagueCompetitionId: true, sportLeagueCompetitionSlotId: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true },
+  });
+  if (seats.length === 0) return;
+  await tx.sportLeagueSeasonCompetitionSlotBracketSeat.createMany({
+    data: seasonSlots.flatMap((slot) => seats.filter((seat) => seat.sportLeagueCompetitionSlotId === slot.sportLeagueCompetitionSlotId).map((seat) => ({
+      sportLeagueId,
+      sportLeagueCompetitionId: seat.sportLeagueCompetitionId,
+      sportLeagueCompetitionSlotId: seat.sportLeagueCompetitionSlotId,
+      sportLeagueSeasonCompetitionSlotId: slot.id,
+      definitionSeatId: seat.id,
+      seedGroupId: seat.seedGroupId,
+      seed: seat.seed,
+      matchNumber: seat.matchNumber,
+      startingSideNumber: seat.startingSideNumber,
+    }))),
+  });
 }
