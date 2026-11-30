@@ -462,17 +462,17 @@ export class SportEventService {
       // A group with a linked event gives it its free slots; any other makes one when playable.
       const judged = (matched.length === 0 ? [null] : eventGroupsOf(matched)).flatMap((groupId) => {
         const linkedId = groupId === null ? undefined : linkedIn(groupId);
-        const freeInCompetition = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        const freeInGroup = free.filter(({ slot }) => eventGroupOf(slot) === groupId);
         if (linkedId !== undefined && groupId !== null) {
           groupsByEvent.set(linkedId, (groupsByEvent.get(linkedId) ?? new Set()).add(groupId));
-          for (const { slot } of freeInCompetition) {
+          for (const { slot } of freeInGroup) {
             taken.add(slot.seasonSlotId);
             eventSlots.push({ sportEventId: linkedId, sportLeagueSeasonId: input.sportLeagueSeasonId, seasonSlotId: slot.seasonSlotId });
           }
           return [];
         }
-        const inCompetition = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
-        return [{ plays: freeInCompetition, reason: unplayableReason(providerEvent, inCompetition, freeInCompetition.map(({ slot }) => slot), now) }];
+        const inGroup = matched.filter(({ slot }) => eventGroupOf(slot) === groupId);
+        return [{ plays: freeInGroup, reason: unplayableReason(providerEvent, inGroup, freeInGroup.map(({ slot }) => slot), now) }];
       });
       // An event that lists sessions plays those of its league's types as Rounds: with none scheduled, it has nothing to play yet.
       const rounds = providerEvent.sessions === undefined ? undefined : sessionRounds(providerEvent.sessions, playedSessionTypes);

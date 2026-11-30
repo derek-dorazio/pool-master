@@ -19,7 +19,9 @@ export interface TestCompetition {
  * The league's competition of `code` in `phase`, made with the phase when either is missing. With
  * no code, the phase's first competition, or one made with the phase value as its code (as the
  * migration gave every phase's first competition). The order index defaults to 1 and the event
- * grouping to ONE_EVENT.
+ * grouping to ONE_EVENT, even for a REGULAR competition, though the migration seeds every REGULAR
+ * and PRESEASON competition EVENT_PER_SLOT: a test that models a regular season's weeks as an
+ * event each passes `EventGrouping.EVENT_PER_SLOT`.
  */
 export async function competitionFor(
   prisma: LeagueDb,
