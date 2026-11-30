@@ -780,6 +780,7 @@ export const enUS = {
       REFRESH_EVENT_STATUS: 'Event status',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'Season championship year close',
+      REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

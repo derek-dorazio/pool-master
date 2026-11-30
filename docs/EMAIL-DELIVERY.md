@@ -723,8 +723,9 @@ for the new date. The same sweep then moves every league whose date has passed t
 (`docs/DOMAIN-OPERATIONS.md`). No email follows the move itself (`plans/payments.md` Q9).
 
 The year in review (`YEAR_IN_REVIEW`, #872, category Results) is not on a timer: a league's
-commissioner sends it from the "ready to send" banner on league home and Championships, from
-1 January for the year before. Each active owner of an active squad that placed that year gets
+commissioner sends it from the "ready to send" banner on league home and Championships, once
+its latest championship year closes (#2021: every contest in it final and every Season slot of it
+finished), never on a date. Each active owner of an active squad that placed that year gets
 its year: championship place and points (with its trophy once the year is over), its contest
 1sts, 2nds and 3rds and contests played, each cup it placed in, and a link to its squad page for
 that year. The idempotency key (league, year, person) sends each once; the emails are recorded

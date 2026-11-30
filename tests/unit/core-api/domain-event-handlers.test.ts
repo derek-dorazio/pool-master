@@ -108,7 +108,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'tell-leagues-event-cancelled',
         'rebuild-event-leaderboards',
       ],
-      SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled'],
+      SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers'],
       GAME_DECIDED: ['settle-decided-game-contests', 'rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game'],
@@ -124,6 +124,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       PARTICIPANT_PROVIDER_MAPPED: ['resolve-mapped-participant-findings'],
       MATCH_STATUS_CHANGED: ['refresh-slot-status'],
       SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'close-season-championship-years'],
+      SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests'],
     });
   });
 
@@ -334,6 +335,34 @@ describe('Status bubbling handlers (#2013)', () => {
       })]);
     }
     expect(activateSlotContests.when?.(moved(SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED))).toBe(false);
+  });
+});
+
+describe('Reopen handlers (#2015)', () => {
+  const [reopenSlots] = DOMAIN_EVENT_HANDLERS.SEASON_SLOTS_RESCHEDULED;
+  const reopenEvent = expectDefined(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED.find((handler) => handler.key === 'reopen-rescheduled-event-contests'), 'handler');
+  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+
+  it('slots moved later queue one reopen per event playing them, held to one waiting per event', async () => {
+    const jobs = await reopenSlots.jobs({ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, sportEventIds: ['event-1', 'event-2'] }, context());
+
+    expect(jobs.map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
+      [BackgroundJobType.REOPEN_EVENT_CONTESTS, { sportEventId: 'event-1' }, 'REOPEN_EVENT_CONTESTS:event-1'],
+      [BackgroundJobType.REOPEN_EVENT_CONTESTS, { sportEventId: 'event-2' }, 'REOPEN_EVENT_CONTESTS:event-2'],
+    ]);
+  });
+
+  it('an event moved later queues its reopen only when the move reopens some contest', async () => {
+    const moved = (reopening: string[]) => ({
+      type: DomainEventType.SPORT_EVENT_RESCHEDULED,
+      sportEvent: { id: 'event-1', startDate: new Date('2027-01-10T00:00:00.000Z'), status: SportEventStatus.SCHEDULED },
+      previousStart: new Date('2027-01-03T00:00:00.000Z'),
+      reopeningContestIds: new Set(reopening),
+    } as const);
+
+    expect(reopenEvent.when?.(moved([]))).toBe(false);
+    expect(reopenEvent.when?.(moved(['contest-1']))).toBe(true);
+    expect(await reopenEvent.jobs(moved(['contest-1']), context())).toEqual([expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS, payload: { sportEventId: 'event-1' } })]);
   });
 });
 
@@ -648,6 +677,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_STATUS_CHANGED` | `tell-leagues-event-cancelled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `rebuild-event-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_RESCHEDULED` | `tell-leagues-event-rescheduled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
+      '| `SPORT_EVENT_RESCHEDULED` | `reopen-rescheduled-event-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
@@ -665,12 +695,13 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `activate-slot-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |',
+      '| `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_EVENT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_EVENT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

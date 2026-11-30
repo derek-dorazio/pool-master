@@ -1,4 +1,4 @@
-import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
 
 /** A cup standings row; points in tenths. */
 export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
@@ -253,6 +253,36 @@ export function buildSquadHistory(overrides: Partial<SquadHistoryDto> = {}): Squ
         championship: buildSquadChampionship({ name: '2025 Derek\'s Pool Cup', isOver: true, squadCount: 12 }),
         cups: [buildSquadCup({ cupId: 'cup-nfl', sportLeagueId: 'nfl', name: '2025 NFL Cup', status: 'CROWNED' }, { trophy: 'CHAMPION' })],
       }),
+    ],
+    ...overrides,
+  };
+}
+
+/**
+ * A league's championship calendar (#2021): 2026 open and current, held open by the PGA Tour's
+ * Tour Championship, and 2025 and 2024 closed.
+ */
+export function buildChampionshipCalendar(overrides: Partial<ChampionshipCalendarResponse> = {}): ChampionshipCalendarResponse {
+  return {
+    currentYear: 2026,
+    years: [
+      {
+        championshipYear: 2026,
+        isClosed: false,
+        closesAfter: [{
+          sportLeagueId: 'sport-league-pga',
+          sportLeagueName: 'PGA Tour',
+          key: 'TOUR_CHAMPIONSHIP',
+          name: 'Tour Championship',
+          slotKind: 'TOURNAMENT',
+          weekNumber: null,
+          startsAt: '2026-08-27T16:00:00.000Z',
+          endsAt: '2026-08-30T23:00:00.000Z',
+        }],
+        unfinishedContests: [],
+      },
+      { championshipYear: 2025, isClosed: true, closesAfter: [], unfinishedContests: [] },
+      { championshipYear: 2024, isClosed: true, closesAfter: [], unfinishedContests: [] },
     ],
     ...overrides,
   };

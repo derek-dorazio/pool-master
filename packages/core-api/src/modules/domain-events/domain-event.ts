@@ -56,6 +56,11 @@ export const DomainEventType = {
   MATCH_STATUS_CHANGED: 'MATCH_STATUS_CHANGED',
   /** A Season slot's status moved (#2013), by the slot status refresh's guarded write. */
   SEASON_SLOT_STATUS_CHANGED: 'SEASON_SLOT_STATUS_CHANGED',
+  /**
+   * The feed moved Season slots that events play to a later start (#2015): the league events
+   * sync's write of the slots' dates. A slot moved earlier, or dated for the first time, is not one.
+   */
+  SEASON_SLOTS_RESCHEDULED: 'SEASON_SLOTS_RESCHEDULED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -75,8 +80,8 @@ export interface SportEventRescheduled {
   sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>;
   previousStart: Date;
   /**
-   * The live contests the new start reopens, told by their reopen's email instead (#1910). None
-   * yet: the reopen keyed on a contest's cutoff moving back past now is #2015's.
+   * The live contests the new start reopens, told by their reopen's email instead (#1910): those
+   * whose cutoff the new start moves back past now (#2015), as the reopen job will find them.
    */
   reopeningContestIds: ReadonlySet<string>;
 }
@@ -121,7 +126,7 @@ export interface ContestStatusChanged {
    */
   from: readonly ContestStatus[];
   to: ContestStatus;
-  /** The sport event whose change moved the contest, when one did: its start took it live, or its postponement reopened it. */
+  /** The sport event whose change moved the contest, when one did: its start took it live, or its later start reopened it. */
   sportEventId?: string;
   /** The contest's start as the move sets it: when a reopened contest's picks close again. */
   startsAt?: Date;
@@ -164,7 +169,14 @@ export interface SeasonSlotStatusChanged {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntryEventStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | SeasonSlotStatusChanged;
+/** Season slots moved to a later start (#2015), by the events playing them. */
+export interface SeasonSlotsRescheduled {
+  type: typeof DomainEventType.SEASON_SLOTS_RESCHEDULED;
+  /** The events that play the moved slots, each once. */
+  sportEventIds: readonly string[];
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntryEventStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

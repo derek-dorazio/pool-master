@@ -407,6 +407,7 @@ export class SportEventService {
     const unmatched = new Map<string, ProviderSeasonImport['unmatched'][number]>();
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
+    const rescheduledEventIds = new Set<string>();
     const confirmedWindows = new Set<string>();
     const placed: ProviderSeasonImport['placed'] = [];
     /**
@@ -448,6 +449,8 @@ export class SportEventService {
         if (!fromGames) continue;
         const change = slotDatesChange(slot, play);
         if (change !== null) slotDates.push({ seasonSlotId: slot.seasonSlotId, ...change });
+        // A played slot the feed moved later may move live contests' cutoffs back past now (#2015).
+        if (change !== null && slot.sportEventId !== null && slot.startsAt !== null && change.startsAt > slot.startsAt) rescheduledEventIds.add(slot.sportEventId);
         // The feed placed the event's own game in a best-guess window: the window is now the feed's.
         if (slot.window?.status === SlotWindowStatus.TENTATIVE) confirmedWindows.add(slot.seasonSlotId);
       }
@@ -499,7 +502,10 @@ export class SportEventService {
       }
     }
     const written = await this.createEditions(sportLeague, editions);
+    const rescheduled = rescheduledEventIds.size === 0 ? NO_JOBS_FOR_WRITE
+      : await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, sportEventIds: [...rescheduledEventIds] });
     await this.deps.seasons.recordSyncedSlots({
+      jobs: rescheduled.jobs,
       eventSlots,
       slotDates,
       confirmedWindows: [...confirmedWindows],
@@ -507,6 +513,7 @@ export class SportEventService {
         ? { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: input.sportLeagueProviderMappingId, bySlot: [...placedGames].map(([seasonSlotId, externalIds]) => ({ seasonSlotId, externalIds })) }
         : null,
     });
+    rescheduled.queued();
     // The new events' slots as they now stand, with the dates just written: one read for them all.
     const slotsByEvent = written.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(written.map(({ event }) => event.id));
     const created = written.map((summary) => ({ ...summary, slots: slotsByEvent.get(summary.event.id) ?? [] }));

@@ -19,7 +19,7 @@ import {
   getLeagueSquadFrom,
 } from './test/fixtures';
 import type { ContestDto, ContestResultSummaryDto, CupDto } from '@/lib/api';
-import { buildContestResult, buildRunningCup } from '@/features/championships/test/fixtures';
+import { buildContestResult, buildRunningCup, buildChampionshipCalendar } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
 const getCurrentUserMock = vi.fn();
@@ -29,6 +29,7 @@ const getYearReviewMock = vi.fn();
 const listMyContestEntriesMock = vi.fn();
 const listContestsMock = vi.fn();
 const listCupsMock = vi.fn();
+const getChampionshipCalendarMock = vi.fn();
 const listContestResultsMock = vi.fn();
 const getEventBracketMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
@@ -42,6 +43,7 @@ bindApiMocks({
   listMyContestEntries: listMyContestEntriesMock,
   listContests: listContestsMock,
   listCups: listCupsMock,
+  getChampionshipCalendar: getChampionshipCalendarMock,
   listContestResults: listContestResultsMock,
   getEventBracket: getEventBracketMock,
   getLeagueSquad: getLeagueSquadMock,
@@ -207,7 +209,10 @@ function primeMocks({
     hasTeam ? [buildLeagueSquad({ members: [buildLeagueSquadMember()] })] : [],
   ));
   listCupsMock.mockResolvedValue(apiSuccess({ cups }));
-  listContestResultsMock.mockResolvedValue(apiSuccess({ contests: finals }));
+  getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
+  // The finals belong to the calendar's current year; its newest closed year has none lately.
+  const { currentYear } = buildChampionshipCalendar();
+  listContestResultsMock.mockImplementation(({ query }: { query: { year: number } }) => apiSuccess({ contests: query.year === currentYear ? finals : [] }));
   getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { year: 2025, status: 'READY', sentAt: null, sentByName: null } }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
   listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: Object.values(entriesByContest).flat(), places }));
@@ -223,7 +228,7 @@ afterEach(() => {
   for (const mock of [
     getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock, getYearReviewMock,
     listMyContestEntriesMock, listContestsMock, listCupsMock, getLeagueSquadMock, refreshTokenMock,
-    listContestResultsMock, getEventBracketMock,
+    listContestResultsMock, getEventBracketMock, getChampionshipCalendarMock,
   ]) {
     mock.mockReset();
   }
@@ -441,7 +446,7 @@ describe('League Home', () => {
     expect(hero.getByRole('link', { name: 'Watch' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1');
   });
 
-  it('makes one request each for the league, its contests and the team\'s entries, and one leaderboard per live hero', async () => {
+  it('makes one request each for the league, its contests and the team\'s entries, one leaderboard per live hero, and one results read per recently final year', async () => {
     primeMocks({
       contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN'), contest('live-1', 'Masters Pick 6', 'ACTIVE'), contest('live-2', 'NBA Finals Stars', 'ACTIVE')],
       entriesByContest: { 'live-1': [entry('live-1', 'team-1')] },
@@ -458,8 +463,9 @@ describe('League Home', () => {
     expect(listContestsMock).toHaveBeenCalledTimes(1);
     expect(listMyContestEntriesMock).toHaveBeenCalledTimes(1);
     expect(getContestLeaderboardMock).toHaveBeenCalledTimes(2);
-    // One results read, for the contests gone final lately; no games read: the list counts progress.
-    expect(listContestResultsMock).toHaveBeenCalledTimes(1);
+    // One results read per year a contest may have gone final lately (the open year and the newest
+    // closed one); no games read: the list counts progress.
+    expect(listContestResultsMock).toHaveBeenCalledTimes(2);
     expect(getEventBracketMock).not.toHaveBeenCalled();
   });
 

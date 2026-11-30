@@ -513,20 +513,19 @@ describe('ContestRepository', () => {
   it('transitions a contest only from the given statuses: the second run changes nothing and says so', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'To Start', ContestStatus.OPEN);
-    const startsAt = new Date('2026-06-04T12:00:00.000Z');
-    const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, startsAt };
+    const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE };
 
     await expect(repos().contests.transitionStatus(contest.id, start)).resolves.toBe(true);
     await expect(repos().contests.transitionStatus(contest.id, start)).resolves.toBe(false);
     const started = await repos().contests.findById(contest.id);
-    expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, startsAt, endsAt: undefined }));
+    expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, endsAt: undefined }));
 
     const endsAt = new Date('2026-06-07T22:00:00.000Z');
     await expect(repos().contests.transitionStatus(contest.id, {
       from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED, endsAt,
     })).resolves.toBe(true);
     const completed = await repos().contests.findById(contest.id);
-    expect(completed).toEqual(expect.objectContaining({ status: ContestStatus.COMPLETED, startsAt, endsAt }));
+    expect(completed).toEqual(expect.objectContaining({ status: ContestStatus.COMPLETED, endsAt }));
   });
 
   it('transitions several contests in one write, only those still in the given statuses, and answers the ids it moved', async () => {
@@ -534,8 +533,7 @@ describe('ContestRepository', () => {
     const first = await createContest(league.id, event.id, 'First to start', ContestStatus.OPEN);
     const second = await createContest(league.id, event.id, 'Second to start', ContestStatus.OPEN);
     const live = await createContest(league.id, event.id, 'Already live', ContestStatus.ACTIVE);
-    const startsAt = new Date('2026-06-04T12:00:00.000Z');
-    const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, startsAt };
+    const start = { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE };
 
     const moved = await repos().contests.transitionStatuses([first.id, second.id, live.id], start);
 
@@ -543,9 +541,8 @@ describe('ContestRepository', () => {
     await expect(repos().contests.transitionStatuses([first.id, second.id], start)).resolves.toEqual([]);
     await expect(repos().contests.transitionStatuses([], start)).resolves.toEqual([]);
     for (const id of [first.id, second.id]) {
-      await expect(repos().contests.findById(id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, startsAt }));
+      await expect(repos().contests.findById(id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
     }
-    await expect(repos().contests.findById(live.id)).resolves.toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, startsAt: undefined }));
   });
 
   it('writes the jobs a move asks for in its transaction, for the contests it moved only, and none on a move that changes nothing', async () => {
@@ -557,7 +554,6 @@ describe('ContestRepository', () => {
     const start = {
       from: [ContestStatus.OPEN],
       to: ContestStatus.ACTIVE,
-      startsAt: new Date('2026-06-04T12:00:00.000Z'),
       jobs: (contestIds: readonly string[]) => {
         asked.push([...contestIds]);
         return contestIds.map((contestId) => contestStartedEmailsJob(queue, contestId, event.id));
@@ -654,13 +650,13 @@ describe('ContestRepository', () => {
   it('updates only the contest fields given and returns the contest with its event\'s sport, as every read does', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Before', ContestStatus.DRAFT);
-    const startsAt = new Date('2026-06-04T12:00:00.000Z');
+    const endsAt = new Date('2026-06-04T12:00:00.000Z');
 
-    const renamed = await repos().contests.update(contest.id, { name: 'After', startsAt });
+    const renamed = await repos().contests.update(contest.id, { name: 'After', endsAt });
 
     expect(renamed).toEqual(expect.objectContaining({
       name: 'After',
-      startsAt,
+      endsAt,
       status: ContestStatus.DRAFT,
       sportEventIds: [event.id],
       sport: Sport.GOLF,
@@ -1898,7 +1894,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
       repos().contests.findById(open.id),
       repos().contests.findById(draft.id),
     ]);
-    expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE, startsAt: event.startDate }));
+    expect(started).toEqual(expect.objectContaining({ status: ContestStatus.ACTIVE }));
     expect(untouched?.status).toBe(ContestStatus.DRAFT);
     await deliverQueuedEmail();
     expect(send.mock.calls.map(([message]) => message.to).sort())

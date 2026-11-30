@@ -31,13 +31,15 @@ export function coverageOfEvents(
 }
 
 /** `contest` with the coverage its events give it, unless it names its own. */
-export function withCoverage<Contest extends ContestEvents & Partial<Pick<ContestDto, 'coveredSlots' | 'currentSlotId'>>>(
+export function withCoverage<Contest extends ContestEvents & Partial<Pick<ContestDto, 'coveredSlots' | 'currentSlotId' | 'championshipYear'>>>(
   contest: Contest,
   now?: Date,
-): Contest & Pick<ContestDto, 'coveredSlots' | 'currentSlotId'> {
+): Contest & Pick<ContestDto, 'coveredSlots' | 'currentSlotId' | 'championshipYear'> {
   const derived = coverageOfEvents(contest, now);
   return {
     ...contest,
+    // A fixture contest counts toward the 2026 championship unless it says otherwise (#2021).
+    championshipYear: contest.championshipYear ?? 2026,
     coveredSlots: contest.coveredSlots ?? derived.coveredSlots,
     currentSlotId: contest.currentSlotId !== undefined ? contest.currentSlotId : derived.currentSlotId,
   };

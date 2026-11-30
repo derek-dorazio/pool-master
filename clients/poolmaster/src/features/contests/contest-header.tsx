@@ -6,6 +6,7 @@ import {
   buildContestBreadcrumb,
   buildLeagueContestPath,
 } from '@/features/leagues/league-routing';
+import { describeCountsToward } from '@/features/championships/championship-year';
 import { useLeagueContextById } from '@/features/leagues/use-league-context';
 import { Notice, PageHeader } from '@/features/shared/ui';
 import { ContestStatusBadge } from './contest-status-badge';
@@ -13,7 +14,7 @@ import { EntryStatusPeek, type EntryStatusFact } from './entry-status-peek';
 import { describeScheduleChanges } from './schedule-changes';
 
 /** What a contest page's frame reads of its contest. */
-type FramedContest = Pick<ContestDto, 'endsAt' | 'id' | 'leagueId' | 'name' | 'sportEvents' | 'status'>;
+type FramedContest = Pick<ContestDto, 'championshipYear' | 'id' | 'leagueId' | 'name' | 'sportEvents' | 'status'>;
 
 /**
  * Where a contest page belongs when its URL names another league (#1412): the same page under the
@@ -97,7 +98,12 @@ export function ContestPageFrame({
         breadcrumbLabel="Contest breadcrumbs"
         breadcrumbs={trail}
         description={notes}
-        meta={summary}
+        meta={(
+          <>
+            {summary}
+            <span data-testid={`${headerTestId}-championship-year`}>{describeCountsToward(contest.championshipYear)}</span>
+          </>
+        )}
         status={status === undefined ? <ContestStatusBadge status={contest.status} /> : status}
         testId={headerTestId}
         title={title ?? contest.name}

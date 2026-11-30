@@ -2,7 +2,7 @@
  * The contest started and final results email jobs (#1387): each reads again what the request
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
-import { BackgroundJobType, ContestFormat, ContestStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestFormat, ContestStatus, SelectionType, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -17,6 +17,9 @@ import { buildContest } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
 
 const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate: new Date('2026-04-23T11:40:00.000Z') } as SportEvent;
+
+/** The tiered rules a reopened contest's cutoff is computed with: at its event's start, since it covers no synced slot here. */
+const TIERED_RULES = { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 };
 
 function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: SportEvent | null } = {}) {
   const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, contestFormat: ContestFormat.SQUARES }) : options.contest;
@@ -36,7 +39,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contests: { findById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
     finalStandings: {
-      configurations: { findByContest: jest.fn(async () => null) },
+      configurations: { findByContest: jest.fn(async () => ({ contestId: 'contest-1', configJson: TIERED_RULES })) },
       scoringRules: { findByContestConfiguration: jest.fn(async () => []) },
       standings: { findByContest: jest.fn(async () => standings) },
       entries: {
@@ -46,6 +49,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
         ]),
       },
     } as unknown as ContestEmailJobDeps['finalStandings'],
+    matches: { findBySportEvent: jest.fn(async () => []) },
     notices,
     logger,
   });
@@ -182,22 +186,25 @@ describe('contest email job requests', () => {
 
   describe('contestReopened (#1808)', () => {
     const reopen = { contestId: 'contest-1', sportEventId: SPORT_EVENT.id, startsAt: '2026-04-30T11:40:00.000Z' };
-    const reopenedContest = () => buildContest({ id: 'contest-1', status: ContestStatus.OPEN, startsAt: new Date(reopen.startsAt) });
+    const reopenedContest = () => buildContest({ id: 'contest-1', status: ContestStatus.OPEN });
+    /** The postponed event as it stands when the job runs: scheduled again to `startDate`. */
+    const movedTo = (startDate: string) => ({ ...SPORT_EVENT, status: SportEventStatus.SCHEDULED, startDate: new Date(startDate) }) as SportEvent;
 
-    it('asks for the picks are open again emails of a contest still open to the start its job names', async () => {
-      const { jobs, notices, contest } = setup({ contest: reopenedContest() });
+    it('asks for the picks are open again emails of a contest whose computed cutoff is still the start its job names', async () => {
+      const sportEvent = movedTo(reopen.startsAt);
+      const { jobs, notices, contest } = setup({ contest: reopenedContest(), sportEvent });
 
       await jobs.contestReopened(reopen);
 
-      expect(notices.contestReopened).toHaveBeenCalledWith(contest, SPORT_EVENT, reopen);
+      expect(notices.contestReopened).toHaveBeenCalledWith(contest, sportEvent, reopen);
     });
 
-    it('sends nothing, and says why, when the contest went live again or reopened to another start before the job ran', async () => {
+    it('sends nothing, and says why, when the contest went live again or its cutoff moved to another start before the job ran', async () => {
       for (const moved of [
-        buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, startsAt: new Date(reopen.startsAt) }),
-        buildContest({ id: 'contest-1', status: ContestStatus.OPEN, startsAt: new Date('2026-05-07T11:40:00.000Z') }),
+        { contest: buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE }), sportEvent: movedTo(reopen.startsAt) },
+        { contest: reopenedContest(), sportEvent: movedTo('2026-05-07T11:40:00.000Z') },
       ]) {
-        const { jobs, notices, logger } = setup({ contest: moved });
+        const { jobs, notices, logger } = setup(moved);
 
         await jobs.contestReopened(reopen);
 

@@ -10,6 +10,7 @@ import {
 import { Link } from 'react-router';
 import type { SportEventDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
+import { describeCountsToward } from '@/features/championships/championship-year';
 import {
   Chip,
   ChoiceCard,
@@ -198,6 +199,11 @@ export function CreateContestEventSection({
           sport={sportDefinition}
         />
       )}
+      {selectedEvent ? (
+        <Text as="p" data-testid="create-contest-championship-year" variant="meta">
+          {`${describeCountsToward(selectedEvent.championshipYear)}.`}
+        </Text>
+      ) : null}
       {sportLeagueCap !== null && selectedEvent ? (
         <Text as="p" data-testid="create-contest-sport-leagues-used" variant="meta">
           {`Sports leagues in ${selectedEvent.championshipYear}: ${formatNumber(sportLeaguesUsedThisYear, locale)} of ${formatNumber(sportLeagueCap, locale)}.`}

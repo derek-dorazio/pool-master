@@ -266,18 +266,18 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       contests.push({ slotId: sportLeagueSeasonCompetitionSlotId, contest: await contestOn(league.id, [week.event.id], ContestStatus.OPEN) });
     }
     const [byClock, byStatus] = contests;
-    const statusOf = async (id: string) => getPrisma().contest.findUniqueOrThrow({ where: { id }, select: { status: true, startsAt: true } });
+    const statusOf = async (id: string) => getPrisma().contest.findUniqueOrThrow({ where: { id }, select: { status: true } });
 
     await lifecycleSweep(new Date()).sweep();
     for (const { contest } of contests) expect((await statusOf(contest.id)).status).toBe(ContestStatus.OPEN);
 
     await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: byStatus.slotId }, data: { status: 'IN_PROGRESS' } });
     await lifecycleSweep(new Date()).sweep();
-    expect(await statusOf(byStatus.contest.id)).toEqual({ status: ContestStatus.ACTIVE, startsAt: slotStart });
+    expect(await statusOf(byStatus.contest.id)).toEqual({ status: ContestStatus.ACTIVE });
     expect((await statusOf(byClock.contest.id)).status).toBe(ContestStatus.OPEN);
 
     await lifecycleSweep(new Date(slotStart.getTime() + HOUR)).sweep();
-    expect(await statusOf(byClock.contest.id)).toEqual({ status: ContestStatus.ACTIVE, startsAt: slotStart });
+    expect(await statusOf(byClock.contest.id)).toEqual({ status: ContestStatus.ACTIVE });
   });
 
   it('keeps a contest open on an event under way whose covered round the sync has not scheduled yet, rather than at the event\'s start, and takes it live once the round is under way (#2013)', async () => {

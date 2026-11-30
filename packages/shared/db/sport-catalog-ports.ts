@@ -960,6 +960,8 @@ export interface SyncedSlotsRecord {
     sportLeagueProviderMappingId: string;
     bySlot: ReadonlyArray<{ seasonSlotId: string; externalIds: readonly string[] }>;
   } | null;
+  /** The jobs the write carries (#2015): a slot moved later reopens its live contests. */
+  jobs?: readonly BackgroundJobRequest[];
 }
 
 /** What adding a test slot did: the slot, or why there is none. */

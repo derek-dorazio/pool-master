@@ -1,5 +1,4 @@
-import { easternCalendarYear } from '@poolmaster/shared/domain';
-import type { ContestResultSummaryDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, ContestResultSummaryDto } from '@/lib/api';
 import { formatCount, formatNumber, formatPlace } from '@/features/shared/ui';
 
 /** How long a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
@@ -7,11 +6,14 @@ export const RECENTLY_FINAL_DAYS = 3;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The championship years a recently final contest can have gone final in: this one, and last year early in January. */
-export function recentlyFinalYears(now: Date): number[] {
-  const year = easternCalendarYear(now);
-  const windowStartYear = easternCalendarYear(new Date(now.getTime() - RECENTLY_FINAL_DAYS * DAY_MS));
-  return windowStartYear === year ? [year] : [year, windowStartYear];
+/**
+ * The championship years a recently final contest can be in (#2021), from the calendar: every open
+ * year, and the newest closed one, which a contest going final in the last few days may have closed.
+ */
+export function recentlyFinalYears(calendar: ChampionshipCalendarResponse | undefined): number[] {
+  const years = calendar?.years ?? [];
+  const newestClosed = years.find((row) => row.isClosed);
+  return [...years.filter((row) => !row.isClosed), ...(newestClosed ? [newestClosed] : [])].map((row) => row.championshipYear);
 }
 
 /**

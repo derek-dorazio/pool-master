@@ -394,7 +394,6 @@ export class PrismaContestRepository implements ContestRepository {
       where: { id },
       data: {
         ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.startsAt !== undefined && { startsAt: updates.startsAt }),
         ...(updates.endsAt !== undefined && { endsAt: updates.endsAt }),
       },
       include: CONTEST_INCLUDE,
@@ -501,7 +500,6 @@ function mapToContest(row: {
   squaresGame?: { sportEventRoundMatchGameId: string; game: { sportEventRoundMatchId: string } } | null;
   squaresDraw?: { drawnAt: Date } | null;
   openedAt: Date | null;
-  startsAt: Date | null;
   endsAt: Date | null;
   cupWeight: CupWeight;
   createdAt: Date;
@@ -523,7 +521,6 @@ function mapToContest(row: {
     sport: sport.sport,
     sportUrlSegment: sport.urlSegment,
     openedAt: row.openedAt ?? undefined,
-    startsAt: row.startsAt ?? undefined,
     endsAt: row.endsAt ?? undefined,
     // A contest has at most one of the two draws: a random draw's deal or squares' digits.
     drawnAt: row.draw?.drawnAt ?? row.squaresDraw?.drawnAt ?? undefined,
@@ -579,7 +576,6 @@ function toStatusTransitionData(transition: ContestStatusTransition): Prisma.Con
     status: transition.to,
     ...(transition.openedAt && { openedAt: transition.openedAt }),
     ...(transition.nextReminderAt && { nextReminderAt: transition.nextReminderAt }),
-    ...(transition.startsAt && { startsAt: transition.startsAt }),
     ...(transition.endsAt && { endsAt: transition.endsAt }),
   };
 }

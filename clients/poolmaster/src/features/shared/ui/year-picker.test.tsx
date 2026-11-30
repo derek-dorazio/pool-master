@@ -13,6 +13,14 @@ describe("YearPicker", () => {
     expect(picker).toHaveValue("2025");
   });
 
+  it("marks each year the API says is still open as Open, and leaves the closed years plain", () => {
+    render(<YearPicker onChange={() => undefined} openYears={[2026, 2025]} value={2025} years={[2026, 2025, 2024]} />);
+
+    const picker = screen.getByRole("combobox", { name: "Season" });
+    expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["2026 · Open", "2025 · Open", "2024"]);
+    expect(picker).toHaveValue("2025");
+  });
+
   it("hands the chosen year back as a number", () => {
     const onChange = vi.fn();
     render(<YearPicker onChange={onChange} value={2026} years={[2026, 2025]} />);

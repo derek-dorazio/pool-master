@@ -39447,10 +39447,6 @@
             "minLength": 1,
             "maxLength": 100
           },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
           "endsAt": {
             "type": "string",
             "format": "date-time"
@@ -39840,6 +39836,12 @@
           "leagueId": {
             "type": "string"
           },
+          "championshipYear": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. \"Counts toward the 2025 championship\" for an NFL 2025 contest settled in February 2026."
+          },
           "sportEvents": {
             "type": "array",
             "items": {
@@ -40137,6 +40139,7 @@
             "maximum": 9007199254740991
           },
           "startsAt": {
+            "description": "When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.",
             "type": [
               "string",
               "null"
@@ -40174,6 +40177,7 @@
           "contestFormat",
           "selectionType",
           "leagueId",
+          "championshipYear",
           "sportEvents",
           "coveredSlots",
           "currentSlotId",
@@ -41905,6 +41909,12 @@
               "leagueId": {
                 "type": "string"
               },
+              "championshipYear": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. \"Counts toward the 2025 championship\" for an NFL 2025 contest settled in February 2026."
+              },
               "sportEvents": {
                 "type": "array",
                 "items": {
@@ -42202,6 +42212,7 @@
                 "maximum": 9007199254740991
               },
               "startsAt": {
+                "description": "When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.",
                 "type": [
                   "string",
                   "null"
@@ -42239,6 +42250,7 @@
               "contestFormat",
               "selectionType",
               "leagueId",
+              "championshipYear",
               "sportEvents",
               "coveredSlots",
               "currentSlotId",
@@ -42299,6 +42311,12 @@
                 },
                 "leagueId": {
                   "type": "string"
+                },
+                "championshipYear": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. \"Counts toward the 2025 championship\" for an NFL 2025 contest settled in February 2026."
                 },
                 "sportEvents": {
                   "type": "array",
@@ -42597,6 +42615,7 @@
                   "maximum": 9007199254740991
                 },
                 "startsAt": {
+                  "description": "When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.",
                   "type": [
                     "string",
                     "null"
@@ -42634,6 +42653,7 @@
                 "contestFormat",
                 "selectionType",
                 "leagueId",
+                "championshipYear",
                 "sportEvents",
                 "coveredSlots",
                 "currentSlotId",
@@ -80313,7 +80333,8 @@
               "REFRESH_SLOT_STATUS",
               "REFRESH_EVENT_STATUS",
               "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
-              "CLOSE_SEASON_CHAMPIONSHIP_YEARS"
+              "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
+              "REOPEN_EVENT_CONTESTS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -80626,7 +80647,8 @@
                     "REFRESH_SLOT_STATUS",
                     "REFRESH_EVENT_STATUS",
                     "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
-                    "CLOSE_SEASON_CHAMPIONSHIP_YEARS"
+                    "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
+                    "REOPEN_EVENT_CONTESTS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -80898,7 +80920,8 @@
                   "REFRESH_SLOT_STATUS",
                   "REFRESH_EVENT_STATUS",
                   "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
-                  "CLOSE_SEASON_CHAMPIONSHIP_YEARS"
+                  "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
+                  "REOPEN_EVENT_CONTESTS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

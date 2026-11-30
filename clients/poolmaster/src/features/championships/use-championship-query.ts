@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, skipToken, useQuery } from '@tanstack/react-query';
 import {
   getChampionship,
+  getChampionshipCalendar,
   getHistorySummary,
   getSquadHistory,
   getSquadYear,
@@ -9,6 +10,7 @@ import {
   listContestResults,
   listPerpetualTrophies,
   listRecords,
+  type ChampionshipCalendarResponse,
   type ChampionshipDto,
   type ChampionshipYearDto,
   type ContestResultSummaryDto,
@@ -22,6 +24,28 @@ import {
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import type { ContestResultFilter } from './championship-view';
+
+/**
+ * The league's championship calendar (#2021): its years open and closed, the year it is in now and
+ * what holds each open year open. Every screen that names a championship year reads it here,
+ * never the clock.
+ */
+export function useChampionshipCalendarQuery(leagueId: string) {
+  return useQuery({
+    queryKey: QueryKeys.championship.calendar(leagueId),
+    queryFn: async (): Promise<ChampionshipCalendarResponse> => {
+      const response = await getChampionshipCalendar({ path: { id: leagueId } });
+
+      if (!response.data?.years) {
+        throwApiError(response.error, 'Championship calendar response is missing data.');
+      }
+
+      return response.data;
+    },
+    enabled: Boolean(leagueId),
+    retry: false,
+  });
+}
 
 /** The league championship's years with a counted contest, newest first (#863). */
 export function useChampionshipYearsQuery(leagueId: string) {
@@ -73,9 +97,20 @@ export function useChampionshipContestsQuery(
   finishOf: string | null = null,
   finishedSince: string | null = null,
 ) {
+  return useQuery(championshipContestsQueryOptions(leagueId, year, filter, finishOf, finishedSince));
+}
+
+/** `useChampionshipContestsQuery`'s read, for a screen that reads several years at once (`useQueries`). */
+export function championshipContestsQueryOptions(
+  leagueId: string,
+  year: number | null,
+  filter: ContestResultFilter | null,
+  finishOf: string | null = null,
+  finishedSince: string | null = null,
+) {
   const squadId = filter?.squadId ?? null;
   const place = filter?.place ?? null;
-  return useQuery({
+  return queryOptions({
     queryKey: QueryKeys.championship.contests(leagueId, year, squadId, place, finishOf, finishedSince),
     queryFn: async (): Promise<ContestResultSummaryDto[]> => {
       if (year === null) {
@@ -139,11 +174,11 @@ export function useRecordsQuery(leagueId: string) {
   });
 }
 
-/** One squad's year for its squad page (#872): its championship row and its cup rows. */
-export function useSquadYearQuery(leagueId: string, squadId: string, year: number) {
+/** One squad's year for its squad page (#872): its championship row and its cup rows. Waits while `year` is null. */
+export function useSquadYearQuery(leagueId: string, squadId: string, year: number | null) {
   return useQuery({
     queryKey: QueryKeys.championship.squadYear(leagueId, squadId, year),
-    queryFn: async (): Promise<SquadYearDto> => {
+    queryFn: year === null ? skipToken : async (): Promise<SquadYearDto> => {
       const response = await getSquadYear({ path: { id: leagueId, squadId }, query: { year } });
 
       if (!response.data?.squadYear) {

@@ -45,13 +45,13 @@ interface ContestRow {
   leagueId: string;
   sportEventIds: string[];
   coveredSlots: ContestCoveredSlot[];
+  championshipYear: number;
   name: string;
   status: ContestStatus;
   contestFormat: ContestFormat;
   selectionType: SelectionType;
   sport?: Contest['sport'] | null;
   sportUrlSegment?: string | null;
-  startsAt?: Date | null;
   endsAt?: Date | null;
   drawnAt?: Date | null;
   createdAt: Date;
@@ -194,7 +194,7 @@ function toContestCoveredSlotDto(slot: ContestCoveredSlot): ContestCoveredSlotDt
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; entryCount?: number; allEntryCount?: number; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
   return {
     id: contest.id,
@@ -203,6 +203,7 @@ export function toContestDto(
     contestFormat: contest.contestFormat,
     selectionType: contest.selectionType,
     leagueId: contest.leagueId,
+    championshipYear: contest.championshipYear,
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
       const event = eventsById.get(sportEventId);
       return event ? [toContestSportEventDto(event, opts.tierSetSeasonSlots)] : [];
@@ -217,7 +218,7 @@ export function toContestDto(
     myEntryIds: opts.detail?.myEntryIds,
     ...(opts.progress === undefined ? {} : { progress: opts.progress }),
     entriesPerContest: opts.entriesPerContest,
-    startsAt: contest.startsAt?.toISOString() ?? null,
+    startsAt: opts.startsAt?.toISOString() ?? null,
     endsAt: contest.endsAt?.toISOString() ?? null,
     drawnAt: contest.drawnAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),
@@ -239,7 +240,7 @@ export interface ContestEntrySummaryRow {
 export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null },
+  counts: { entriesPerContest: number | null; currentSlotId: string | null; startsAt: Date | null },
   detail?: ContestEntrySummaryRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
@@ -257,6 +258,8 @@ export function toContestListResponse(
     entryCounts: ReadonlyMap<string, number>;
     progress: ReadonlyMap<string, ContestProgressDto>;
     currentSlotIds: ReadonlyMap<string, string>;
+    /** Each contest's computed start (`findContestStarts`), by contest id. */
+    starts: ReadonlyMap<string, Date | null>;
   },
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
 ): ContestListResponse {
@@ -267,6 +270,7 @@ export function toContestListResponse(
       entriesPerContest: counts.entryCaps.get(c.id) ?? null,
       progress: counts.progress.get(c.id) ?? null,
       currentSlotId: counts.currentSlotIds.get(c.id) ?? null,
+      startsAt: counts.starts.get(c.id) ?? null,
     })),
   };
 }

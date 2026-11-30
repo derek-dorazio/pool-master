@@ -46,6 +46,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.REFRESH_EVENT_STATUS]: RefreshStatusJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: CloseSeasonChampionshipYearsJobPayloadSchema,
+  [BackgroundJobType.REOPEN_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -82,4 +83,5 @@ export const BACKGROUND_JOB_SCOPES: {
   // A league's year spans its sports leagues and events, so the job names none.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.REOPEN_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
 };

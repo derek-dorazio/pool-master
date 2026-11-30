@@ -108,6 +108,7 @@ export function createContestEmailJobs(prisma: PrismaClient, options: {
       standings: new PrismaContestEntryStandingRepository(prisma),
       entries: new PrismaContestEntryRepository(prisma),
     },
+    matches: new PrismaSportEventRoundMatchRepository(prisma),
     ...options,
   });
 }

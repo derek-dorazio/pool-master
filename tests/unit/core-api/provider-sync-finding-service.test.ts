@@ -624,3 +624,13 @@ describe('sync finding retention', () => {
     expect(retention.name).toBe('syncFindings');
   });
 });
+
+describe('ProviderSyncFindingService event resolves', () => {
+  it('resolves the event\'s open findings of the kind whatever Provider they name, since an app check names none', async () => {
+    const { findings, table } = service();
+
+    await findings.resolveOfEvent({ kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: 'nfl', sportEventId: 'playoffs-2027' });
+
+    expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN, sportLeagueId: 'nfl', sportEventId: 'playoffs-2027' }]);
+  });
+});

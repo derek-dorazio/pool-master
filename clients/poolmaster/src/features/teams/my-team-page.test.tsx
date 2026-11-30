@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ContestStatus, PlanFeature, TeamIconKey, easternCalendarYear } from '@poolmaster/shared/domain';
+import { ContestStatus, PlanFeature, TeamIconKey } from '@poolmaster/shared/domain';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -19,7 +19,7 @@ import {
 } from '@/features/leagues/test/fixtures';
 import { getTeamIconOption } from './team-icon-catalog';
 import { buildContest, buildContestEntry, buildContestSportEvent } from '@/features/contests/test/contest-admin-fixtures';
-import { buildContestResult, buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYear } from '@/features/championships/test/fixtures';
+import { buildContestResult, buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYear, buildChampionshipCalendar } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import type { LeagueDto, SquadDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
@@ -33,6 +33,7 @@ const createSquadOwnerInvitationMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getContestLeaderboardMock = vi.fn();
 const getSquadYearMock = vi.fn();
+const getChampionshipCalendarMock = vi.fn();
 const getSquadHistoryMock = vi.fn();
 const listContestResultsMock = vi.fn();
 const listRecordsMock = vi.fn();
@@ -56,6 +57,7 @@ bindApiMocks({
   getContestLeaderboard: getContestLeaderboardMock,
   getSquadHistory: getSquadHistoryMock,
   getSquadYear: getSquadYearMock,
+  getChampionshipCalendar: getChampionshipCalendarMock,
   listContestResults: listContestResultsMock,
   listMyContestEntries: listMyContestEntriesMock,
   listContests: listContestsMock,
@@ -158,6 +160,7 @@ function primeTeam({
   }));
   listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [] }));
   getSquadYearMock.mockResolvedValue(apiSuccess({ squadYear: buildSquadYear({ championship: null, cups: [] }) }));
+  getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [] }));
   getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory({ medals: { firsts: 0, seconds: 0, thirds: 0 }, trophies: [], years: [] }) }));
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
@@ -172,7 +175,7 @@ afterEach(() => {
     createLeagueSquadMock, createSquadOwnerInvitationMock, getCurrentUserMock, getLeagueByCodeMock,
     listLeagueMembersMock, getLeagueSquadMock, listSquadOwnerInvitationsMock, refreshTokenMock,
     replaceSquadOwnerMock, revokeSquadOwnerInvitationMock, updateLeagueSquadMock,
-    getContestLeaderboardMock, listMyContestEntriesMock, listContestsMock, listContestFinishedYearsMock, getSquadYearMock, getSquadHistoryMock, listContestResultsMock, listRecordsMock, listPerpetualTrophiesMock,
+    getContestLeaderboardMock, listMyContestEntriesMock, listContestsMock, listContestFinishedYearsMock, getSquadYearMock, getChampionshipCalendarMock, getSquadHistoryMock, listContestResultsMock, listRecordsMock, listPerpetualTrophiesMock,
   ]) {
     mock.mockReset();
   }
@@ -401,7 +404,7 @@ describe('My team › Past contests', () => {
 });
 
 describe('My team › This year', () => {
-  const YEAR = easternCalendarYear(new Date());
+  const YEAR = buildChampionshipCalendar().currentYear;
 
   it('shows the squad\'s championship place of N, its gap and movement, its own medal counts and matrix row, its cups on show and its counted contests', async () => {
     primeTeam();
@@ -531,7 +534,7 @@ describe('My team › This year › Yours marker', () => {
 });
 
 describe('My team › Trophies and past years', () => {
-  const YEAR = easternCalendarYear(new Date());
+  const YEAR = buildChampionshipCalendar().currentYear;
 
   it('shows the squad\'s contest medals and every trophy it won, each opening where it was won', async () => {
     primeTeam();
@@ -994,7 +997,7 @@ describe('Another team\'s page', () => {
 });
 
 describe('My team › on a plan without trophies or past years', () => {
-  const YEAR = easternCalendarYear(new Date());
+  const YEAR = buildChampionshipCalendar().currentYear;
   const without = (...locked: PlanFeature[]) => ({
     planEntitlements: buildPlanEntitlements({ features: Object.values(PlanFeature).filter((feature) => !locked.includes(feature)) }),
   });
@@ -1005,19 +1008,19 @@ describe('My team › on a plan without trophies or past years', () => {
     renderTeamRoutes();
 
     expect(await screen.findByTestId('plan-locked-TROPHY_SHELF')).toHaveTextContent('Trophy shelf');
-    expect(screen.getByTestId('squad-year')).toBeInTheDocument();
+    expect(await screen.findByTestId('squad-year')).toBeInTheDocument();
     expect(getSquadHistoryMock).not.toHaveBeenCalled();
     expect(listPerpetualTrophiesMock).not.toHaveBeenCalled();
   });
 
-  it('offers only the current year and no All years strip without past years', async () => {
+  it('offers only the open years, marked open, and no All years strip without past years', async () => {
     primeTeam({ league: without(PlanFeature.PAST_YEARS) });
     getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory() }));
 
     renderTeamRoutes();
 
     expect(await screen.findByTestId('squad-history-medal-firsts')).toBeInTheDocument();
-    expect(within(screen.getByTestId('squad-history-year')).getAllByRole('option').map((option) => option.textContent)).toEqual([String(YEAR)]);
+    expect(within(screen.getByTestId('squad-history-year')).getAllByRole('option').map((option) => option.textContent)).toEqual([`${YEAR} · Open`]);
     expect(screen.queryByTestId('squad-history-years')).not.toBeInTheDocument();
   });
 
