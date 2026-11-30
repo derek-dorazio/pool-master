@@ -119,7 +119,6 @@ export class PrismaContestConfigTemplateRepository
       orderBy: [
         { sportLeague: { sport: { displayOrder: 'asc' } } },
         { sportLeague: { name: 'asc' } },
-        { selectionType: 'asc' },
         { sortOrder: 'asc' },
         { name: 'asc' },
         { templateKey: 'asc' },
