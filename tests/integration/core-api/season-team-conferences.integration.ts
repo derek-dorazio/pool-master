@@ -12,7 +12,10 @@ import type { ProviderParticipant, SportEventDetail } from '../../../packages/co
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { writeSeasonTeamConferences } from '../../../packages/core-api/src/modules/ingestion/persistence/season-team-conferences';
 import { testDomainEvents } from '../../support/domain-events';
-import { linkedProviderEvent } from '../../support/event-edition';
+import { feedScopeOf, linkedProviderEvent } from '../../support/event-edition';
+
+/** Persists a detail as its feed job does, for the event the test linked it to. */
+const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>, detail: SportEventDetail) => persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(getPrisma(), detail));
 import { syncLeagueTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { SportLeagueConferenceListResponseSchema } from '@poolmaster/shared/dto';
@@ -274,7 +277,7 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     const findings = { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined) };
 
-    await new IngestionPersistence(getAppPrisma(), testDomainEvents(), undefined, undefined, undefined, findings).persistEventDetailWithDiagnostics(detail);
+    await persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents(), undefined, undefined, undefined, findings), detail);
 
     const rows = await prisma.sportLeagueSeasonTeamConference.findMany({ where: { sportLeagueId }, select: { sportLeagueSeasonId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } } });
     expect(rows).toEqual([{ sportLeagueSeasonId: event.sportLeagueSeasonId, conferenceId: afc.id, divisionId: afc.divisions['EAST'], team: { name: `Team ${suffix}-1` } }]);
