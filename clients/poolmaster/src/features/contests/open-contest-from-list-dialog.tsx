@@ -5,12 +5,14 @@ import { eventOfFirstSlot } from './contest-events';
 import { getContestReadinessChecks } from './contest-readiness';
 import { OpenContestDialog } from './open-contest-action';
 import { sportEventQueryOptions } from './use-contest-schedule';
+import { useManagedContestQuery } from './use-managed-contest-query';
 
 /**
  * "Open to league" from a contest's "⋯" in the contests list (#1648): the same question as the
  * contest's own page, with the page's readiness checks under it, and Open held until they pass.
  * The list carries only each event's name and start, so the dialog reads the contest's first
- * event once it opens. Nothing is read while it is closed. The server's own checks still have the last word.
+ * event and the contest's own readiness (`openBlockedBy`, #2015) once it opens. Nothing is read
+ * while it is closed. The server's own checks still have the last word.
  */
 export function OpenContestFromListDialog({
   contest,
@@ -22,10 +24,12 @@ export function OpenContestFromListDialog({
   open: boolean;
 }) {
   const eventQuery = useQuery(sportEventQueryOptions(open ? eventOfFirstSlot(contest)?.sportEventId ?? '' : ''));
+  const managedQuery = useManagedContestQuery(open ? contest.leagueId : undefined, contest.id);
 
-  const { isLoading, isError } = eventQuery;
-  const checks = eventQuery.data && !isLoading && !isError
-    ? getContestReadinessChecks(eventQuery.data, new Date())
+  const isLoading = eventQuery.isLoading || managedQuery.isLoading;
+  const isError = eventQuery.isError || managedQuery.isError;
+  const checks = eventQuery.data && managedQuery.data && !isLoading && !isError
+    ? getContestReadinessChecks(eventQuery.data, { openBlockedBy: managedQuery.data.openBlockedBy, startsAt: contest.startsAt }, new Date())
     : null;
 
   return (
@@ -44,7 +48,7 @@ export function OpenContestFromListDialog({
       ) : isError ? (
         <ErrorState
           body="We couldn't check whether this contest is ready."
-          onRetry={refetchFailed(eventQuery)}
+          onRetry={refetchFailed(eventQuery, managedQuery)}
           size="plain"
           testId="contest-open-readiness-error"
         />

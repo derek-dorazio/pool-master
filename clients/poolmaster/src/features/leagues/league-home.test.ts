@@ -19,10 +19,11 @@ function contestFixture(overrides: Partial<ContestDto> & { id: string }): Contes
   });
 }
 
-/** A listed contest whose event starts at `startDate`, as the contest list carries it. */
+/** A listed contest whose event starts at `startDate`, as the contest list carries it: its computed start (#2015) is that event's. */
 function onEvent(id: string, startDate: string, overrides: Partial<ContestDto> = {}): ContestDto {
   return contestFixture({
     id,
+    startsAt: startDate,
     sportEvents: [{ sportEventId: `event-${id}`, name: `Event ${id}`, startDate, endDate: null, status: 'SCHEDULED', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' }],
     ...overrides,
   });

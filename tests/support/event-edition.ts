@@ -9,7 +9,7 @@
  * seeded, since an event is scored by its league's family (#2001), and an event reads its sport
  * through its Season's league (#2042, #2004): a test about another sport's event names that sport.
  */
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, PrismaSlotKind, PrismaSlotPairing } from '@prisma/client';
 import { requireProviderCodeOfSourceId, Sport, type PeriodUnit } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
@@ -245,6 +245,19 @@ export const FIXTURE_EDITION_EVENTS: Prisma.SportEventWhereInput = {
  */
 export function providerEventWhere(providerId: string, externalId: string | Prisma.StringFilter): Prisma.SportEventWhereInput {
   return { providerMappings: { some: { provider: { code: requireProviderCodeOfSourceId(providerId) }, externalId } } };
+}
+
+/**
+ * The scope a feed job sends with an event's detail or scores (#2182): the event the job is
+ * about, found here by the provider's id for it, as the test linked it. A detail no stored event
+ * is linked to gets a job about an event that does not exist, so nothing is written.
+ */
+export async function feedScopeOf(
+  prisma: Pick<PrismaClient, 'sportEvent'>,
+  detail: { providerId: string; externalId: string },
+): Promise<{ sportEventId: string }> {
+  const event = await prisma.sportEvent.findFirst({ where: providerEventWhere(detail.providerId, detail.externalId), select: { id: true } });
+  return { sportEventId: event?.id ?? randomUUID() };
 }
 
 /**

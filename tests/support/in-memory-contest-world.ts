@@ -23,8 +23,8 @@ import type {
   ContestEntryStandingResult,
   ContestEntryWithSquad,
   ContestRepository,
-  ContestSeasonFull,
-  ContestSeasonLimits,
+  ContestYearFull,
+  ContestYearLimits,
   ContestStatusTransition,
   LeagueMembershipRepository,
   LeagueRepository,
@@ -383,18 +383,18 @@ export class InMemoryContestWorld {
       || left.createdAt.getTime() - right.createdAt.getTime();
   }
 
-  /** The adapter's season check (#947): the league's contests of the season, their sports leagues. */
-  private seasonFull(leagueId: string, seasonYear: number, limits: ContestSeasonLimits): ContestSeasonFull | null {
+  /** The adapter's year check (#947): the league's contests of the championship year, their sports leagues. */
+  private yearFull(leagueId: string, championshipYear: number, limits: ContestYearLimits): ContestYearFull | null {
     if (limits.sportLeaguesPerYear === null) return null;
-    const used = this.sportLeagueIdsBySeason(leagueId, seasonYear);
+    const used = this.sportLeagueIdsByYear(leagueId, championshipYear);
     return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, limits.sportLeagueId)
       ? { status: 'sportsLeagueLimitReached', sportLeaguesPerYear: limits.sportLeaguesPerYear, sportLeagueCount: used.length }
       : null;
   }
 
-  private sportLeagueIdsBySeason(leagueId: string, seasonYear: number): string[] {
+  private sportLeagueIdsByYear(leagueId: string, championshipYear: number): string[] {
     return [...new Set([...this.contests.values()]
-      .filter((contest) => contest.leagueId === leagueId && contest.championshipYear === seasonYear)
+      .filter((contest) => contest.leagueId === leagueId && contest.championshipYear === championshipYear)
       .flatMap((contest) => contest.sportEventIds.flatMap((id) => this.sportEvents.get(id)?.sportLeagueId ?? [])))];
   }
 
@@ -431,10 +431,10 @@ export class InMemoryContestWorld {
         [...this.contests.values()]
           .filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.OPEN)
           .map(({ id, name }) => ({ id, name })),
-      findSportLeagueIdsByYear: async (leagueId, championshipYear) => this.sportLeagueIdsBySeason(leagueId, championshipYear),
+      findSportLeagueIdsByYear: async (leagueId, championshipYear) => this.sportLeagueIdsByYear(leagueId, championshipYear),
       findSportLeagueIdsOfEveryYear: async (leagueId) => new Map([...new Set([...this.contests.values()]
         .filter((contest) => contest.leagueId === leagueId).map((contest) => contest.championshipYear))]
-        .map((year) => [year, this.sportLeagueIdsBySeason(leagueId, year)])),
+        .map((year) => [year, this.sportLeagueIdsByYear(leagueId, year)])),
       findBySportEvent: async (sportEventId, filter) =>
         [...this.contests.values()].filter((contest) =>
           contest.sportEventIds.includes(sportEventId)
@@ -470,7 +470,7 @@ export class InMemoryContestWorld {
       // The world records no draw rows, so none owes its receipts.
       findDrawReceiptsPending: async () => [],
       clearDrawReceiptsPending: async () => undefined,
-      create: async ({ seasonSlotIds, ...input }, limits) => this.seasonFull(input.leagueId, input.championshipYear, limits)
+      create: async ({ seasonSlotIds, ...input }, limits) => this.yearFull(input.leagueId, input.championshipYear, limits)
         ?? { status: 'created', contest: this.addContest(input.leagueId, { ...input, coveredSeasonSlotIds: [...seasonSlotIds] }) },
       update: async (id, updates) => {
         const existing = this.contests.get(id);

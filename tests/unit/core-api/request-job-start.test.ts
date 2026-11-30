@@ -24,7 +24,7 @@ process.env.JWT_SECRET = JWT_SECRET;
 const LEAGUE_ID = '00000000-0000-4000-8000-000000000010';
 
 function bearer(userId: string, isRootAdmin: boolean): Record<string, string> {
-  const token = jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin }, JWT_SECRET, { expiresIn: '15m' });
+  const token = jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
   return { authorization: `Bearer ${token}` };
 }
 

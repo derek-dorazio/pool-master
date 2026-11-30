@@ -153,8 +153,14 @@ export function buildContestSportEvent(
   };
 }
 
+/**
+ * A contest as a contest read gives it. Its `startsAt` is the API's computed cutoff (#2015): unless
+ * a test names one, its first event's start, as the API answers for an event with no scheduled games.
+ */
 export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
+  const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   return withCoverage({
+    startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
     id: 'contest-1',
     name: 'Masters One-and-Done',
     status: 'DRAFT',
@@ -162,7 +168,7 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     selectionType: SelectionType.TIERED,
     leagueId: 'league-1',
     entriesPerContest: null,
-    sportEvents: [buildContestSportEvent()],
+    sportEvents,
     sport: 'GOLF',
     entryCount: 0,
     enteredSquadCount: 0,
@@ -214,6 +220,7 @@ export function buildManagedContest(
     },
     rulesLimits: RULES_LIMITS,
     salaryCap: null,
+    openBlockedBy: null,
     ...overrides,
   };
 }

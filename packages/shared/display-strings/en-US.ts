@@ -1359,6 +1359,10 @@ export const enUS = {
     eliminated: { name: 'Eliminated', short: 'Out' },
     withdrawn: { name: 'Withdrawn', short: 'WD' },
     eventStart: 'start',
+    // A contest whose first game is not scheduled yet has no start (#2015).
+    notScheduled: 'Not scheduled',
+    notScheduledYet: 'not scheduled yet',
+    entriesCloseAtFirstGame: 'Entries close at its first game',
     overtime: 'overtime',
     tie: 'Tie',
     scoreUnit: 'points',

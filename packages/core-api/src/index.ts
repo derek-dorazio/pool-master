@@ -355,7 +355,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
 
   const ingestionCallbacks: IngestionCallbacks = {
-    async onEventDetail(detail: SportEventDetail) {
+    async onEventDetail(detail: SportEventDetail, scope) {
       app.log.info({
         providerId: detail.providerId,
         eventExternalId: detail.externalId,
@@ -364,17 +364,18 @@ export function buildApp(options: BuildAppOptions = {}) {
         startDate: detail.startDate.toISOString(),
         participantCount: detail.participants.length,
       }, 'Ingested event detail');
-      const persisted = await ingestionPersistence.persistEventDetailWithDiagnostics(detail);
+      const persisted = await ingestionPersistence.persistEventDetailWithDiagnostics(detail, scope);
       app.log.info({ persisted: persisted.value }, 'Persisted event detail');
       // Its games and then its tiers and prices follow in a job written with the field (#1952).
       return persisted;
     },
-    async onLiveScores(result: LiveScoreResult, providerId: string) {
+    async onLiveScores(result: LiveScoreResult, { providerId, sportEventId }) {
       app.log.info({
         category: result.category,
         providerId,
+        sportEventId,
       }, 'Ingested live scores (typed LiveScoreResult)');
-      return publishLiveScoreUpdate(result, {
+      return publishLiveScoreUpdate(result, { sportEventId }, {
         prisma,
         providerId,
         domainEvents,

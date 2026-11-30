@@ -7,8 +7,8 @@ import type {
   ContestCreate,
   ContestCreateResult,
   ContestRepository,
-  ContestSeasonFull,
-  ContestSeasonLimits,
+  ContestYearFull,
+  ContestYearLimits,
   ContestStatusFilter,
   ContestStatusTransition,
   ContestUpdate,
@@ -159,9 +159,9 @@ export class PrismaContestRepository implements ContestRepository {
     return byYear;
   }
 
-  async create(contest: ContestCreate, limits: ContestSeasonLimits): Promise<ContestCreateResult> {
+  async create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult> {
     return this.prisma.$transaction(async (tx) => {
-      const full = await seasonWithoutRoom(tx, contest.leagueId, contest.championshipYear, limits);
+      const full = await yearWithoutRoom(tx, contest.leagueId, contest.championshipYear, limits);
       if (full) return full;
       const row = await tx.contest.create({
         data: {
@@ -551,20 +551,20 @@ async function sportLeagueIdsByYear(
 }
 
 /**
- * Null when the season has room for a contest in `limits.sportLeagueId`, else the cap and how
+ * Null when the championship year has room for a contest in `limits.sportLeagueId`, else the cap and how
  * many sports leagues it already uses. Takes the league's row lock first, so contests made or moved into the
- * season meanwhile are counted, and two racing for its last sports league cannot both get it.
+ * year meanwhile are counted, and two racing for its last sports league cannot both get it.
  */
-async function seasonWithoutRoom(
+async function yearWithoutRoom(
   tx: Prisma.TransactionClient,
   leagueId: string,
-  seasonYear: number,
-  limits: ContestSeasonLimits,
-): Promise<ContestSeasonFull | null> {
+  championshipYear: number,
+  limits: ContestYearLimits,
+): Promise<ContestYearFull | null> {
   if (limits.sportLeaguesPerYear === null) return null;
   // poolmaster-allow-raw-sql: a row lock (SELECT … FOR UPDATE): Prisma has no row locks
   await tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
-  const used = await sportLeagueIdsByYear(tx, leagueId, seasonYear);
+  const used = await sportLeagueIdsByYear(tx, leagueId, championshipYear);
   return isOverSportLeagueCap(used, limits.sportLeaguesPerYear, limits.sportLeagueId)
     ? { status: 'sportsLeagueLimitReached', sportLeaguesPerYear: limits.sportLeaguesPerYear, sportLeagueCount: used.length }
     : null;

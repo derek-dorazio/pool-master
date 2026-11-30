@@ -759,7 +759,7 @@ export async function createTestUser(overrides: {
   // actor from the authenticated request instead, so the claim has to be present for a test
   // fixture to be a root admin at all.
   const accessToken = jwt.sign(
-    { sub: user.id, email: user.email, isRootAdmin: user.isRootAdmin },
+    { sub: user.id, email: user.email, isRootAdmin: user.isRootAdmin } satisfies jwt.JwtPayload,
     JWT_SECRET,
     { expiresIn: '15m' },
   );
@@ -787,7 +787,7 @@ export async function createTestUser(overrides: {
  */
 export function authHeaders(userId: string, email: string): Record<string, string> {
   const accessToken = jwt.sign(
-    { sub: userId, email },
+    { sub: userId, email } satisfies jwt.JwtPayload,
     JWT_SECRET,
     { expiresIn: '15m' },
   );

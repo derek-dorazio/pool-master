@@ -23,13 +23,6 @@ updates:
         update-types: ["version-update:semver-major"]
       # Set aside until #1185: 5.1 brings fast-json-stringify 7, which slows app startup past test timeouts.
       - dependency-name: "@fastify/fast-json-stringify-compiler"
-      # Set aside until #2293: typescript-eslint 8.74 flags deprecated calls on main; vitest 5.1.2 leaves two copies in the tree.
-      - dependency-name: typescript-eslint
-        versions: ["8.74.x"]
-      - dependency-name: vitest
-        versions: ["5.1.2"]
-      - dependency-name: "@vitest/coverage-v8"
-        versions: ["5.1.2"]
     groups:
       npm-minor-and-patch:
         applies-to: version-updates

@@ -4,6 +4,7 @@ import { TieredRosterChoiceDtoSchema } from './events.dto';
 import {
   BracketContestRulesSchema,
   BudgetContestRulesSchema,
+  ContestOpeningReason,
   ContestRulesWithEntryLimitSchema,
   ContestStatus,
   ContestFormat,
@@ -307,7 +308,7 @@ export const UpdateContestConfigTemplateRequestSchema = z.object({
   coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots.'),
   slotDefinitionIds: z.array(z.uuid()).min(1).optional().describe('The slot definitions the template covers from now on, each of its own sport league (#2010). Contests already made keep the slots they copied. A bracket lists only knockout slots.'),
 }).refine((value) => Object.keys(value).length > 0, {
-  message: 'At least one contest template property must be provided.',
+  error: 'At least one contest template property must be provided.',
 }).describe('Contest template update payload. Every field optional; at least one is required.');
 export type UpdateContestConfigTemplateRequest = z.infer<
   typeof UpdateContestConfigTemplateRequestSchema
@@ -366,6 +367,7 @@ export const ContestManagementDetailDtoSchema = z.object({
   configuration: ContestConfigurationDtoSchema.describe('Current commissioner-managed contest configuration.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules the commissioner may set on the contest (#2107).'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
+  openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.FIELD_NOT_DECIDED]).nullable().describe('Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.'),
   cupWeight: z.enum(CupWeight).describe('How much the contest counts toward its cup and the league championship (#841): NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Fixed once the contest is COMPLETED.'),
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest was last updated.'),

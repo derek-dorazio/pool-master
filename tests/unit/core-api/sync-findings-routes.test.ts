@@ -46,7 +46,7 @@ const changeStatus = jest.fn<ReturnType<ProviderSyncFindingService['changeStatus
 let app: FastifyInstance;
 
 const headers = {
-  authorization: `Bearer ${jwt.sign({ sub: 'root-1', email: 'root-1@example.test', isRootAdmin: true }, JWT_SECRET, { expiresIn: '15m' })}`,
+  authorization: `Bearer ${jwt.sign({ sub: 'root-1', email: 'root-1@example.test', isRootAdmin: true } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' })}`,
 };
 
 beforeEach(async () => {

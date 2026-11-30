@@ -26,7 +26,7 @@ process.env.JWT_SECRET = JWT_SECRET;
  */
 function authHeaders(userId: string, isRootAdmin: boolean): Record<string, string> {
   const token = jwt.sign(
-    { sub: userId, email: `${userId}@example.test`, isRootAdmin },
+    { sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload,
     JWT_SECRET,
     { expiresIn: '15m' },
   );

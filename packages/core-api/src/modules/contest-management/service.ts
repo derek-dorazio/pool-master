@@ -3,7 +3,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  ContestSeasonLimits,
+  ContestYearLimits,
   LeagueChampionshipYearRepository,
   ParticipantContestScoringRuleRepository,
   SportLeagueSeasonRepository,
@@ -260,6 +260,21 @@ const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STAR
   },
 };
 
+/** Why a draft does not open now (#2015): its cutoff has passed, or its first slot's teams are still to be decided. */
+type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.FIELD_NOT_DECIDED;
+
+/** What the server says when "Open to league" is refused, one code per reason. */
+const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: ApiErrorCode }>> = {
+  [ContestOpeningReason.EVENT_STARTED]: {
+    message: 'This contest\'s event has already started, so it can no longer be opened.',
+    code: CONTEST_EVENT_ALREADY_STARTED,
+  },
+  [ContestOpeningReason.FIELD_NOT_DECIDED]: {
+    message: 'This contest picks from its first round\'s teams, and the games deciding some of them have not finished.',
+    code: 'CONTEST_FIELD_NOT_DECIDED',
+  },
+};
+
 /** What the server says when a one-event contest is given more events, one line per such type. */
 const ONE_EVENT_REFUSALS: Readonly<Record<OneEventSelectionType, { message: string; code: ApiErrorCode }>> = {
   [SelectionType.RANDOM_DRAW]: {
@@ -399,7 +414,7 @@ export class ContestManagementService {
     // A squares contest starts at its Game's slot, which coverage refuses unless the template lists it
     // (#2050): so the Game is always in a covered slot.
     const seasonSlotIds = await this.resolveCoverage(template, sportLeagueSeasonId, sportEvents.map((event) => event.id), squaresGameSlotId ?? input.startingSlotId);
-    const limits = await this.seasonLimits(context.leagueId, sportEvent.sportLeagueId);
+    const limits = await this.yearLimits(context.leagueId, sportEvent.sportLeagueId);
     const created = await this.contestRepo.create({
       leagueId: context.leagueId,
       sportLeagueSeasonId,
@@ -504,6 +519,7 @@ export class ContestManagementService {
       configuration,
       await this.resolveContestSportEvents(contest),
       await this.contestSalaryCap(contest),
+      await this.openBlockedBy(contest, configuration),
     );
   }
 
@@ -583,6 +599,7 @@ export class ContestManagementService {
       refreshedConfiguration,
       await this.resolveContestSportEvents(contest),
       await this.contestSalaryCap(contest),
+      await this.openBlockedBy(contest, refreshedConfiguration),
     );
   }
 
@@ -637,8 +654,11 @@ export class ContestManagementService {
     }
 
     const sportEvents = await this.findContestSportEvents(contest);
-    await this.assertCutoffAhead(contestId, sportEvents, contestCutoff(configuration.configJson, contest));
-    await this.assertFieldDecided(contest, sportEvents);
+    const refusal = await this.openingRefusal(contest, sportEvents, contestCutoff(configuration.configJson, contest));
+    if (refusal !== null) {
+      this.logger.warn({ contestId, refusal }, 'contest management open contest refused');
+      throw new ContestManagementError(OPEN_REFUSALS[refusal].message, OPEN_REFUSALS[refusal].code, 409);
+    }
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
     await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), {
@@ -846,51 +866,37 @@ export class ContestManagementService {
    * Refuses opening a contest past its cutoff on any of its events: the event's start, or a
    * squares contest's game's kickoff.
    */
-  private async assertCutoffAhead(
-    contestId: string,
-    sportEvents: readonly ContestCreateSportEventState[],
-    cutoff: ContestCutoff,
-  ): Promise<void> {
-    const timings = await Promise.all(sportEvents.map(async (sportEvent) =>
-      ({ sportEvent, timing: await this.sportEventReader.findCutoffTiming(sportEvent, cutoff) })));
-    const started = timings.find(({ timing }) => hasSportEventStarted(timing, this.now()))?.sportEvent;
-    if (started) {
-      this.logger.warn({
-        contestId,
-        sportEventId: started.id,
-        status: started.status,
-        startDate: started.startDate.toISOString(),
-      }, 'contest management open contest refused for an event that has started');
-      throw new ContestManagementError(
-        'This contest\'s event has already started, so it can no longer be opened.',
-        CONTEST_EVENT_ALREADY_STARTED,
-        409,
-      );
-    }
-  }
-
   /**
-   * A contest picking from the field opens once every team of the slot it starts at is known
-   * (#2015): its field is that slot's teams, so it waits for the games feeding it. Its covered
-   * slots are in play order, so the first is where it starts.
+   * Why "Open to league" would be refused for this draft now, or null when it would open (#2015):
+   * one rule for the Open action and for the manage page's readiness, so the page never offers an
+   * Open the server refuses. EVENT_STARTED: the contest's cutoff on one of its events has passed.
+   * FIELD_NOT_DECIDED: a contest picking from the field starts at a slot with a team the games
+   * feeding it have still to decide; its field is that slot's teams. Its covered slots are in play
+   * order, so the first is where it starts.
    */
-  private async assertFieldDecided(
+  private async openingRefusal(
     contest: Pick<Contest, 'id' | 'selectionType' | 'coveredSlots'>,
     sportEvents: readonly ContestCreateSportEventState[],
-  ): Promise<void> {
+    cutoff: ContestCutoff,
+  ): Promise<ContestOpenRefusal | null> {
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
+    if (timings.some((timing) => hasSportEventStarted(timing, this.now()))) return ContestOpeningReason.EVENT_STARTED;
     // The contest's first event is its first covered slot's (they are ordered by event start); its
     // start slot on that event is the one the event plays first.
     const sportEvent = sportEvents.find((each) => each.id === contest.coveredSlots.at(0)?.sportEventId);
     const firstSlot = sportEvent === undefined ? undefined : contestStartSlot(contest.coveredSlots, sportEvent);
     if (!isRosterSelectionType(contest.selectionType) || firstSlot === undefined || sportEvent === undefined
-      || !slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)) return;
-    if (await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return;
-    this.logger.warn({ contestId: contest.id, seasonSlotId: firstSlot.seasonSlotId }, 'contest management open contest refused: its first slot\'s teams are not all decided');
-    throw new ContestManagementError(
-      'This contest picks from its first round\'s teams, and the games deciding some of them have not finished.',
-      'CONTEST_FIELD_NOT_DECIDED',
-      409,
-    );
+      || !slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)) return null;
+    return await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId) ? null : ContestOpeningReason.FIELD_NOT_DECIDED;
+  }
+
+  /**
+   * A draft's `openBlockedBy`: what holds Open back now; null for a contest past its draft. A read
+   * of the contest answers what it can rather than failing, so it checks the events it finds.
+   */
+  private async openBlockedBy(contest: Contest, configuration: { configJson?: ContestRules }): Promise<ContestOpenRefusal | null> {
+    if (contest.status !== ContestStatus.DRAFT) return null;
+    return this.openingRefusal(contest, await this.sportEventReader.findByIds(contest.sportEventIds), contestCutoff(configuration.configJson, contest));
   }
 
   /**
@@ -994,11 +1000,11 @@ export class ContestManagementService {
   }
 
   /**
-   * A league's plan caps the different sports leagues its contests use in a season (#947), read
+   * A league's plan caps the different sports leagues its contests use in a championship year (#947), read
    * live: the repository counts them under the league's row lock when a contest is made in a
-   * season or moved into one, and over the cap a season still takes the sports leagues it uses.
+   * year or moved into one, and over the cap a year still takes the sports leagues it uses.
    */
-  private async seasonLimits(leagueId: string, sportLeagueId: string): Promise<ContestSeasonLimits> {
+  private async yearLimits(leagueId: string, sportLeagueId: string): Promise<ContestYearLimits> {
     const { caps } = await this.planEntitlements.forLeague(leagueId);
     const sportLeaguesPerYear = caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
     return sportLeaguesPerYear === null ? { sportLeaguesPerYear } : { sportLeaguesPerYear, sportLeagueId };
@@ -1474,9 +1480,9 @@ export class ContestManagementService {
 }
 
 /** A season without room for the contest's sports league (#947); `outcome` says what is refused. */
-function sportsLeagueLimitError(cap: number, seasonYear: number, used: number, outcome: string): ContestManagementError {
+function sportsLeagueLimitError(cap: number, championshipYear: number, used: number, outcome: string): ContestManagementError {
   return new ContestManagementError(
-    `This league's plan allows ${cap} ${cap === 1 ? 'sports league' : 'sports leagues'} a year, and ${seasonYear} already has contests in ${used}. ${outcome}`,
+    `This league's plan allows ${cap} ${cap === 1 ? 'sports league' : 'sports leagues'} a year, and ${championshipYear} already has contests in ${used}. ${outcome}`,
     'PLAN_SPORTS_LEAGUE_LIMIT_REACHED',
     409,
   );
@@ -1608,6 +1614,7 @@ function buildContestManagementDetail(
   },
   sportEvents: ContestManagementSportEventDto[],
   salaryCap: number | null,
+  openBlockedBy: ContestOpenRefusal | null,
 ): ContestManagementDetailDto {
   const configJson = ensureTypedConfiguration(configuration);
   return {
@@ -1616,6 +1623,7 @@ function buildContestManagementDetail(
     sportEvents,
     rulesLimits: { ...CONTEST_RULES_LIMITS },
     salaryCap,
+    openBlockedBy,
     name: contest.name,
     status: contest.status,
     cupWeight: contest.cupWeight,

@@ -16,7 +16,7 @@ export const GamePickWriteSchema = z.object({
   sportEventParticipantId: z.uuid().nullable().describe('With TEAM, the team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. Null with TIE.'),
   confidence: z.number().int().min(1).nullable().optional().describe('A confidence pool\'s value for this pick, 1 to the week\'s number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.'),
 }).refine((pick) => (pick.predictedResult === PredictedResult.TEAM) === (pick.sportEventParticipantId !== null), {
-  message: 'A TEAM pick names its team, and a TIE pick names none.',
+  error: 'A TEAM pick names its team, and a TIE pick names none.',
 }).describe('One game\'s pick as it is saved.');
 export type GamePickWrite = z.infer<typeof GamePickWriteSchema>;
 
@@ -26,7 +26,7 @@ export const GAME_PICKS_TIEBREAKER_MAX = 999;
 export const SaveGamePicksRequestSchema = z.object({
   picks: z.array(GamePickWriteSchema)
     .refine((picks) => new Set(picks.map((pick) => pick.sportEventRoundMatchId)).size === picks.length, {
-      message: 'Each game is picked at most once per request.',
+      error: 'Each game is picked at most once per request.',
     })
     .describe('The picks to save, one per game; may be empty when only the tiebreaker changes. Each replaces the entry\'s pick on that game; the entry\'s other picks are kept, except that in a bracket a later pick that no longer follows from the entry\'s picks is cleared, and in a survivor pool, which takes one pick, the entry\'s pick on another game is cleared. Saved together or not at all, so two confidence values can be swapped, or a whole bracket filled, in one request.'),
   tiebreakerValue: z.number().int().min(0).max(GAME_PICKS_TIEBREAKER_MAX).nullable().optional()
