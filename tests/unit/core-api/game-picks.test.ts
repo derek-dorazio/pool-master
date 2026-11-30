@@ -204,6 +204,11 @@ describe('gameTotalPoints', () => {
     expect(gameTotalPoints(game(4))).toBeNull();
     expect(gameTotalPoints(null)).toBeNull();
   });
+
+  it('has no total for a completed game missing a team\'s score, or one with no teams', () => {
+    expect(gameTotalPoints(game(5, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 21, awayScore: null }))).toBeNull();
+    expect(gameTotalPoints({ ...played(6, MatchSide.HOME, 24, 17), sides: [] })).toBeNull();
+  });
 });
 
 describe('rankPredictionStandings — the week\'s tiebreaker', () => {

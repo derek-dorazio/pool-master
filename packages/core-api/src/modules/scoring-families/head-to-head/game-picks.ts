@@ -144,5 +144,6 @@ export function slotTiebreakerGame<Match extends Pick<SportEventRoundMatch, 'id'
 export function gameTotalPoints(game: SportEventRoundMatch | null): number | null {
   if (game?.status !== MatchStatus.COMPLETED) return null;
   const scores = game.sides.map((side) => matchScoreOf(game, side.sideNumber));
-  return scores.length === 0 || scores.some((score) => score === null) ? null : scores.reduce<number>((total, score) => total + (score ?? 0), 0);
+  const known = scores.filter((score): score is number => score !== null);
+  return scores.length === 0 || known.length < scores.length ? null : known.reduce((total, score) => total + score, 0);
 }
