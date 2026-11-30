@@ -114,7 +114,7 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('nhl-2024-postseason');
+      const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
 
       expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY, status: 'COMPLETED', fieldLocked: true });
       expect(detail?.participants).toHaveLength(16);
@@ -126,7 +126,7 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('nhl-2024-postseason');
+      const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
 
       const team = (id: number) => String(id);
       // Atlantic: Toronto v Ottawa (a wild card), Tampa Bay v Florida. Metropolitan: Washington v
@@ -161,14 +161,14 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('nhl-2025-postseason')).resolves.toMatchObject({ status: 'IN_PROGRESS' });
+      await expect(harness.adapter.getEventDetails('nhl-2025-postseason', null)).resolves.toMatchObject({ status: 'IN_PROGRESS' });
     });
 
     it('gives nothing for a postseason the vendor has no games in yet', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('nhl-2026-postseason')).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('nhl-2026-postseason', null)).resolves.toBeNull();
     });
   });
 
@@ -188,7 +188,7 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('nhl-2025-postseason');
+    const result = await harness.adapter.getLiveScores('nhl-2025-postseason', null);
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'nhl-2025-postseason' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.homeTeamExternalId, game.state, game.homeScore, game.awayScore]) : []).toEqual([
@@ -203,8 +203,8 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup({ ...defaultRoutes, '/nhl/v1/games': pagedRoute([...games, regularSeason]) });
     restore = harness.restore;
 
-    const detail = await harness.adapter.getEventDetails('nhl-2025-postseason');
-    const result = await harness.adapter.getLiveScores('nhl-2025-postseason');
+    const detail = await harness.adapter.getEventDetails('nhl-2025-postseason', null);
+    const result = await harness.adapter.getLiveScores('nhl-2025-postseason', null);
 
     expect(detail).toMatchObject({ externalId: 'nhl-2025-postseason', status: 'IN_PROGRESS', startDate: new Date('2026-04-18T00:00:00Z') });
     expect(detail?.participants).toHaveLength(8);
@@ -215,14 +215,14 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('nhl-2024-postseason');
+    const result = await harness.adapter.getLiveScores('nhl-2024-postseason', null);
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(86);
     expect(harness.api.requests).toHaveLength(1);
     const many = Array.from({ length: 101 }, (_, index) => ({ ...games[0], id: 500000 + index }));
     const paged = setup({ ...defaultRoutes, '/nhl/v1/games': pagedRoute(many) });
     restore = () => { harness.restore(); paged.restore(); };
-    const pagedResult = await paged.adapter.getLiveScores('nhl-2024-postseason');
+    const pagedResult = await paged.adapter.getLiveScores('nhl-2024-postseason', null);
     expect(pagedResult.category === 'GAME' ? pagedResult.games : []).toHaveLength(101);
     expect(paged.api.requests).toHaveLength(2);
   });

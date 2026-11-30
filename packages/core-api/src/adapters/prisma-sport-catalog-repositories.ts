@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -54,6 +54,7 @@ import type {
   AutoReleaseCheck,
   BackgroundJobRequest,
   MatchStatus,
+  ProviderEventScope,
   RoundResultFacts,
   RoundResultGroup,
   Sport,
@@ -286,11 +287,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async findByProviderRefs(providerId: string, externalIds: readonly string[]): Promise<SportEvent[]> {
+  async findByProviderRefs(providerId: string, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]> {
     const code = providerCodeOfSourceId(providerId);
     if (externalIds.length === 0 || code === undefined) return [];
     const rows = await this.prisma.sportEvent.findMany({
-      where: { providerMappings: { some: { provider: { code }, externalId: { in: [...externalIds] } } } },
+      where: { sportLeagueSeason: { sportLeagueId }, providerMappings: { some: { provider: { code }, externalId: { in: [...externalIds] } } } },
       include: SPORT_EVENT_INCLUDE,
     });
     return rows.map(toSportEvent);
@@ -317,6 +318,34 @@ export class PrismaSportEventRepository implements SportEventRepository {
       fields.set(row.sportEventId, field);
     }
     return fields;
+  }
+
+  async findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null> {
+    const code = providerCodeOfSourceId(providerId);
+    if (code === undefined) return null;
+    const mapping = await this.prisma.sportEventProviderMapping.findFirst({
+      where: { sportEventId, provider: { code } },
+      select: {
+        sportLeagueProviderMapping: {
+          select: {
+            providerLeague: { select: { code: true } },
+            seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
+            slotMappings: {
+              where: { matchType: PrismaSlotProviderMatchType.PROVIDER_CODE, slot: { seasonSlots: { some: { eventSlot: { sportEventId } } } } },
+              select: { providerValue: true },
+              orderBy: { providerValue: 'asc' },
+            },
+          },
+        },
+      },
+    });
+    if (mapping === null) return null;
+    const league = mapping.sportLeagueProviderMapping;
+    return {
+      providerLeagueCode: league.providerLeague.code,
+      providerSeasonId: league.seasonMappings.at(0)?.providerSeasonId ?? null,
+      providerSlotCodes: league.slotMappings.flatMap((slot) => (slot.providerValue === null ? [] : [slot.providerValue])),
+    };
   }
 
   async findAll(filters: SportEventFilters): Promise<SportEvent[]> {

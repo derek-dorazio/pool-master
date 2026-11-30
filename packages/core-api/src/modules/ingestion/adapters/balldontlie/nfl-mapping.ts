@@ -116,7 +116,7 @@ export function toNflSportEvent(scope: NflScope, games: readonly NflGame[]): Spo
 }
 
 /** A game's code (#2005): its season type and the vendor's own week, which numbers the postseason too. */
-function nflSlotCodeOf(game: NflGame): string {
+export function nflSlotCodeOf(game: NflGame): string {
   const seasonType = required(game.postseason, game.id, 'postseason') ? ProviderSeasonType.POSTSEASON : ProviderSeasonType.REGULAR_SEASON;
   return providerSlotCode(seasonType, required(game.week, game.id, 'week'));
 }

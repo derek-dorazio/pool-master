@@ -2,9 +2,7 @@ import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import {
-  eplScopeId,
-  matchesByMatchweek,
-  parseEplScope,
+  eplSlotCodeOf,
   toEplFieldParticipants,
   toEplGameScoreUpdates,
   toEplMatchweekEvent,
@@ -16,8 +14,8 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 
 const matches2026 = soccerMatchListSchema.parse(readBalldontlieFixture('epl', 'matches-2026.json')).data;
 const teams2026 = soccerTeamListSchema.parse(readBalldontlieFixture('epl', 'teams-2026.json')).data;
-const matchweek11 = matchesByMatchweek(matches2026).get(11) ?? [];
-const matchweek12 = matchesByMatchweek(matches2026).get(12) ?? [];
+const matchweek11 = matches2026.filter((match) => match.round_number === 11);
+const matchweek12 = matches2026.filter((match) => match.round_number === 12);
 const [cityFulham, arsenalChelsea, liverpoolEverton, brentfordLeeds, villaSpurs] = matchweek11;
 const MATCHWEEK_11 = { season: 2026, matchweek: 11 };
 
@@ -25,27 +23,18 @@ function withState(match: SoccerMatch, status_state: CompetitionStatusState): So
   return { ...match, status_state };
 }
 
-describe('Premier League matchweek scopes', () => {
-  it('names a season\'s matchweek and reads the name back', () => {
-    expect(eplScopeId(MATCHWEEK_11)).toBe('epl-2026-matchweek-11');
-    expect(parseEplScope('epl-2026-matchweek-11')).toEqual(MATCHWEEK_11);
-    expect(parseEplScope('epl-2026-matchweek-38')).toEqual({ season: 2026, matchweek: 38 });
-  });
+describe('a season\'s matchweek events', () => {
+  it('gives each round number one event, leaving out a match with no round number', () => {
+    const events = toEplMatchweekEvents(2026, matches2026);
 
-  it('reads a golf tournament id, another league\'s scope or a malformed id as no matchweek', () => {
-    expect(parseEplScope('41')).toBeNull();
-    expect(parseEplScope('nfl-2026-week-11')).toBeNull();
-    expect(parseEplScope('epl-2026-matchweek-0')).toBeNull();
-    expect(parseEplScope('epl-26-matchweek-11')).toBeNull();
+    expect(events.map((event) => event.providerSlots.map((play) => play.code))).toEqual([['REG:11'], ['REG:12']]);
   });
 });
 
-describe('a season\'s matches by matchweek', () => {
-  it('groups the matches by round number, leaving out one with no round number', () => {
-    const byMatchweek = matchesByMatchweek(matches2026);
-    expect([...byMatchweek.keys()]).toEqual([11, 12]);
-    expect(byMatchweek.get(11)?.map((match) => match.id)).toEqual([900111, 900112, 900113, 900114, 900115]);
-    expect([...byMatchweek.values()].flat().map((match) => match.id)).not.toContain(900199);
+describe('a Premier League match\'s code', () => {
+  it('is the regular season\'s code for its round number (#2182), the code a matchweek slot\'s mapping names', () => {
+    expect(eplSlotCodeOf(cityFulham)).toBe('REG:11');
+    expect(matchweek12.map(eplSlotCodeOf)).toEqual(matchweek12.map(() => 'REG:12'));
   });
 });
 

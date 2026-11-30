@@ -206,7 +206,7 @@
   "parseNflScope": 3,
   "parsePlayoffsScope": 3,
   "parseCfpScope": 3,
-  "parseEplScope": 3,
+  "parseEplScope": 0,
   "parseWorldCupScope": 3,
   "parseNcaaTournamentScope": 3,
   "AMERICAN_FOOTBALL": 0,

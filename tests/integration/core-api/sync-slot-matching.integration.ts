@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
-import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { EventGrouping, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
+import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -105,6 +105,16 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect([slot.startsAt, slot.endsAt]).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-12T00:15:00Z')]);
   });
 
+  it('gives a synced week\'s feed scope as its provider league\'s code, its Season\'s provider id and its slot\'s code, for its feed jobs to ask by (#2182)', async () => {
+    const { league, slotIds } = await footballLeague([{ code: 'REG:5' }, { code: 'REG:6' }]);
+    await runSync(buildSync({ events: [slateEvent('nfl-2027-week-5', 'NFL Week 5', [play('REG:5', '2027-10-07T00:15:00Z', '2027-10-12T00:15:00Z')])] }), league.id);
+    const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotIds.get('REG:5') }, select: { sportEventId: true } });
+    const events = new PrismaSportEventRepository(getAppPrisma());
+
+    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeagueCode: 'nfl', providerSeasonId: '2027', providerSlotCodes: ['REG:5'] });
+    await expect(events.findFeedScope(randomUUID(), providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toBeNull();
+  });
+
   it('queues one reopen of the week\'s live contests with the write when a second sync moves its played slot later, and none when it moves earlier (#2015)', async () => {
     const { league, slotIds } = await footballLeague([{ code: 'REG:5' }]);
     const week = (start: string) => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play('REG:5', start, '2027-10-12T00:15:00Z')]);
@@ -120,12 +130,13 @@ describe('The events sync matches games to Season slots by provider code (#2005)
   });
 
   it('makes an event per week when the week slots\' competition groups an event per slot, and one event over both weeks when it groups one event (#2182)', async () => {
-    // Each league's slate has its own feed id: the two test leagues share the provider's one NFL league.
+    // Both test leagues map the provider's one NFL league, so both slates carry one feed id: each
+    // league links only its own events by it (#2182).
     const regularSeason = (externalId: string) => slateEvent(externalId, 'NFL Regular Season', [play('REG:1', '2027-09-10T00:20:00Z', '2027-09-14T00:15:00Z'), play('REG:2', '2027-09-17T00:15:00Z', '2027-09-21T00:15:00Z')]);
     const slotsOfEvents = async (eventGrouping: EventGrouping) => {
       const { league, slotIds } = await footballLeague([{ code: 'REG:1' }, { code: 'REG:2' }]);
       await getPrisma().sportLeagueCompetition.updateMany({ where: { phase: { sportLeagueId: league.id } }, data: { eventGrouping } });
-      await runSync(buildSync({ events: [regularSeason(`nfl-2027-regular-${eventGrouping}`)] }), league.id);
+      await runSync(buildSync({ events: [regularSeason('nfl-2027-regular')] }), league.id);
       const events = await eventsWithSlots(league.id);
       return { slots: events.map((event) => event.slotIds).sort((a, b) => a[0].localeCompare(b[0])), slotIds };
     };

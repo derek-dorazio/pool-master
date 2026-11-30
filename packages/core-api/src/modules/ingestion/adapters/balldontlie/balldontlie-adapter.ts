@@ -56,7 +56,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderCode, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, type ProviderEventScope, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { errorMessage } from '../../../../core/error-message';
 import {
@@ -84,7 +84,6 @@ import { WNBA_PLAYOFFS, wnbaPlayoffsSource } from './wnba-mapping';
 import { NHL_PLAYOFFS, nhlPlayoffsSource } from './nhl-mapping';
 import { parsePlayoffsScope, type PlayoffsLeague } from './series-playoffs';
 import { PlayoffsReader } from './series-playoffs-reader';
-import { parseEplScope } from './epl-mapping';
 import { EplReader } from './epl-reader';
 import { parseWorldCupScope } from './fifa-world-cup-mapping';
 import { WorldCupReader } from './fifa-world-cup-reader';
@@ -168,6 +167,12 @@ interface LeagueReader {
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
   boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
   event(eventId: string): LeagueEventReads | null;
+  /**
+   * The reads of a game league's event by its Season slots' codes in a vendor season (#2182); null
+   * when the league reads this event by its id instead. Absent for a league that reads every
+   * event by its id.
+   */
+  slotEvent?(eventId: string, season: number, codes: ReadonlySet<string>): LeagueEventReads | null;
 }
 
 /** A Provider league row the adapter reads (#1997): the row's code, sport and name, with its reader. */
@@ -254,7 +259,14 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       }),
       nfl: () => {
         const reader = new NflReader(this.client);
-        return { ...scopedReader(parseNflScope, reader), roster: () => reader.roster() };
+        return {
+          ...scopedReader(parseNflScope, reader),
+          roster: () => reader.roster(),
+          slotEvent: (eventId, season, codes) => ({
+            details: () => reader.slotDetails(eventId, season, codes),
+            liveScores: () => reader.slotScores(eventId, season, codes),
+          }),
+        };
       },
       ncaaf: () => scopedReader(parseCfpScope, new NcaafReader(this.client, now)),
       ncaab: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_MEN), NCAA_MEN),
@@ -263,7 +275,19 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       wnba: () => playoffsReader(WNBA_PLAYOFFS, new PlayoffsReader(wnbaPlayoffsSource(this.client), options.logger)),
       nhl: () => playoffsReader(NHL_PLAYOFFS, new PlayoffsReader(nhlPlayoffsSource(this.client), options.logger)),
       mlb: () => playoffsReader(MLB_POSTSEASON, new PlayoffsReader(mlbPostseasonSource(this.client), options.logger)),
-      epl: () => scopedReader(parseEplScope, new EplReader(this.client)),
+      epl: () => {
+        const reader = new EplReader(this.client);
+        return {
+          events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+          participants: () => reader.teams(),
+          // Every matchweek is read by its slot's code (#2182), never by its id.
+          event: () => null,
+          slotEvent: (eventId, season, codes) => ({
+            details: () => reader.slotDetails(eventId, season, codes),
+            liveScores: () => reader.slotScores(eventId, season, codes),
+          }),
+        };
+      },
       worldcup: () => scopedReader(parseWorldCupScope, new WorldCupReader(this.client)),
       f1: () => {
         const f1 = new F1Reader(this.client);
@@ -339,8 +363,8 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * enabled league does, or when the vendor has no such event. Nothing is read for an id no
    * enabled league knows (#2005).
    */
-  async getEventDetails(eventId: string): Promise<SportEventDetail | null> {
-    const event = this.eventReads(eventId);
+  async getEventDetails(eventId: string, scope: ProviderEventScope | null): Promise<SportEventDetail | null> {
+    const event = this.eventReads(eventId, scope);
     return event === null ? null : event.details();
   }
 
@@ -393,14 +417,24 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * enabled league knows, a tournament id the vendor does not know, or a tournament of another
    * format fails the sync rather than returning nothing.
    */
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
-    const event = this.eventReads(eventId);
+  async getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<LiveScoreResult> {
+    const event = this.eventReads(eventId, scope);
     if (event === null) throw new Error(`BALLDONTLIE reads no enabled league with an event ${eventId}.`);
     return event.liveScores();
   }
 
-  /** The reads of the event an id names, from the first enabled league that knows it. */
-  private eventReads(eventId: string): LeagueEventReads | null {
+  /**
+   * The reads of an event: a game league's by its Season slots' codes, from the league its scope
+   * names (#2182), where that league reads the event so; otherwise the event an id names, from the
+   * first enabled league that knows it.
+   */
+  private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
+    if (scope !== null && scope.providerSlotCodes.length > 0) {
+      const league = this.leagues.find((each) => each.code === scope.providerLeagueCode);
+      const season = scope.providerSeasonId === null ? undefined : seasonOf(scope.providerSeasonId);
+      const bySlots = season === undefined ? null : league?.reader.slotEvent?.(eventId, season, new Set(scope.providerSlotCodes)) ?? null;
+      if (bySlots !== null) return bySlots;
+    }
     for (const league of this.leagues) {
       const event = league.reader.event(eventId);
       if (event !== null) return event;

@@ -48,6 +48,19 @@ export interface SportEventProviderMapping {
   externalId: string;
 }
 
+/**
+ * Where a game league's event is in its provider's schedule (#2182): the provider's code for the
+ * league, its id for the event's Season, and the provider codes of the event's Season slots
+ * (`REG:5`), as the league's slot mappings name them. A feed job asks the provider for these
+ * games, so no provider event id is built or parsed for them. A slot placed by date window has no
+ * code, so an event of only such slots asks for none.
+ */
+export interface ProviderEventScope {
+  providerLeagueCode: string;
+  providerSeasonId: string | null;
+  providerSlotCodes: readonly string[];
+}
+
 /** An event's id at a provider, as the provider adapters key it: the adapter's id and the event's. */
 export interface ProviderEventRef {
   providerId: string;

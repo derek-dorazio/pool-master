@@ -21,8 +21,15 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
 - **An event links to a provider by a `sport_event_provider_mappings` row** (#2004): the
   provider, its id for the event (`external_id`, unique per provider) and the league's provider
   mapping the event came under. Only the sync writes it; a test event has none. For BALLDONTLIE, which has
-  games but no events, the external id is a *scope id* the adapter invents and parses back
-  (`nfl-2026-week-12`, `nba-2025-postseason`).
+  games but no events, the external id is a *scope id* the adapter invents (`nfl-2026-week-12`,
+  `nba-2025-postseason`). Those ids are on their way out (#2182). A field or scores job for a game
+  league's event now asks by where the event is in the schedule, its **feed scope**
+  (`findFeedScope`): the provider league's code, the Season's provider id, and the provider codes
+  of the event's Season slots (`REG:12`). The NFL's weeks and the Premier League's matchweeks are
+  read that way: the adapter keeps the Season's games whose code is one asked for, comparing the
+  whole code and never taking it apart. The leagues not yet moved still parse their ids back. Only
+  the import builds them, and it links an id only to the league's own events (`findByProviderRefs`
+  takes the sport league).
 - **An event covers Season slots by `sport_event_slots` rows** (#2004): each slot at most one
   event's, in the event's own Season, and an event with slots takes its dates from them. Only a
   test event and the migration backfill write them until slice 8 makes the sync write them. A

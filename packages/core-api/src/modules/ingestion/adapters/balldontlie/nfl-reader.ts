@@ -13,6 +13,8 @@ import { NflSeasonType, nflGameListSchema, nflPlayerListSchema, nflStandingListS
 import {
   nflScopeId,
   NflScopeKind,
+  nflSlotCodeOf,
+  scopeOfGame,
   seasonTypeOf,
   toGameScoreUpdates,
   toNflFieldParticipants,
@@ -90,6 +92,34 @@ export class NflReader {
       games: scheduled,
       ...(bracket !== null && { bracket }),
     };
+  }
+
+  /**
+   * A week event's teams and games, read by its Season slots' codes (#2182): the season's games
+   * whose code is one asked for, the whole code compared, never taken apart. Null when the vendor
+   * has none of them yet. The event keeps the id it was asked by.
+   */
+  async slotDetails(eventId: string, season: number, codes: ReadonlySet<string>): Promise<SportEventDetail | null> {
+    const games = await this.slotGames(season, codes);
+    if (games.length === 0) return null;
+    // poolmaster-allow-position: a slot's games are one week or the postseason, so any of them names it
+    const scope = scopeOfGame(games[0]);
+    // The postseason's field is its seeds and its bracket, read from the standings until both move
+    // into the model (10h-2).
+    if (scope.kind === NflScopeKind.POSTSEASON) {
+      const postseason = await this.eventDetails(scope);
+      return postseason === null ? null : { ...postseason, externalId: eventId };
+    }
+    return { ...toNflSportEvent(scope, games), externalId: eventId, participants: toNflFieldParticipants(games), games: toNflScheduledGames(games) };
+  }
+
+  /** Every game in the slots the codes name, with its teams, state and score (#2182). */
+  async slotScores(eventId: string, season: number, codes: ReadonlySet<string>): Promise<LiveScoreResult> {
+    return { category: 'GAME', externalEventId: eventId, games: toGameScoreUpdates(await this.slotGames(season, codes)) };
+  }
+
+  private async slotGames(season: number, codes: ReadonlySet<string>): Promise<NflGame[]> {
+    return (await this.seasonGames(season)).filter((game) => codes.has(nflSlotCodeOf(game)));
   }
 
   /**

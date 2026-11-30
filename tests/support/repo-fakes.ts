@@ -290,6 +290,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findLinks: many(),
     findByProviderRefs: many(),
     findFieldFeedIds: async () => new Map(),
+    findFeedScope: async () => null,
     findAll: many(),
     createMany: echoCreateMany('sport-event'),
     update: echoUpdate(),

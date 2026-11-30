@@ -130,7 +130,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('ncaab-2025-tournament');
+      const detail = await harness.adapter.getEventDetails('ncaab-2025-tournament', null);
 
       expect(detail).toMatchObject({ externalId: 'ncaab-2025-tournament', sport: Sport.BASKETBALL, rounds: 7, status: 'COMPLETED' });
       expect(detail?.participants).toHaveLength(7);
@@ -143,7 +143,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('ncaaw-2025-tournament');
+      const detail = await harness.adapter.getEventDetails('ncaaw-2025-tournament', null);
 
       expect(detail).toMatchObject({ externalId: 'ncaaw-2025-tournament', name: 'NCAA Women\'s Tournament', rounds: 7 });
       expect(detail?.participants).toHaveLength(7);
@@ -155,7 +155,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       const harness = setup({ ...defaultRoutes, '/ncaab/v1/bracket': bracketRoute(bracketRow.array().parse(ncaaFullBracket())) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('ncaab-2025-tournament');
+      const detail = await harness.adapter.getEventDetails('ncaab-2025-tournament', null);
 
       // Two First Four games in this bracket: 62 teams placed straight into the round of 64, and 4 who play in.
       expect(detail?.participants).toHaveLength(66);
@@ -168,7 +168,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('ncaaw-2025-tournament');
+      const detail = await harness.adapter.getEventDetails('ncaaw-2025-tournament', null);
 
       expect(detail?.bracket).toBeUndefined();
       expect(detail?.games?.every((game) => game.roundNumber >= 1)).toBe(true);
@@ -178,7 +178,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('ncaab-2027-tournament')).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('ncaab-2027-tournament', null)).resolves.toBeNull();
     });
   });
 
@@ -202,7 +202,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('ncaab-2026-tournament');
+    const result = await harness.adapter.getLiveScores('ncaab-2026-tournament', null);
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'ncaab-2026-tournament' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.state]) : []).toEqual([
@@ -216,7 +216,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('ncaaw-2025-tournament');
+    const result = await harness.adapter.getLiveScores('ncaaw-2025-tournament', null);
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'ncaaw-2025-tournament' });
     expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['401856700', '401856710', '401856711', '401856772']);
@@ -229,7 +229,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
     const harness = setup({ ...defaultRoutes, '/ncaab/v1/bracket': bracketRoute(many) });
     restore = harness.restore;
 
-    const result = await harness.adapter.getLiveScores('ncaab-2026-tournament');
+    const result = await harness.adapter.getLiveScores('ncaab-2026-tournament', null);
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
     expect(requestLine(harness.api)).toEqual([

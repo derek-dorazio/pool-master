@@ -17,15 +17,14 @@ import type { BalldontlieClient } from './balldontlie-client';
 import {
   EPL_MATCHES_PATH,
   EPL_TEAMS_PATH,
-  eplScopeId,
-  matchesByMatchweek,
+  eplMatchweekOf,
+  eplSlotCodeOf,
   toEplFieldParticipants,
   toEplGameScoreUpdates,
   toEplMatchweekEvent,
   toEplMatchweekEvents,
   toEplScheduledGames,
   toEplTeamParticipant,
-  type EplScope,
 } from './epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from './soccer-contract';
 
@@ -49,13 +48,19 @@ export class EplReader {
     return events.filter((event) => season !== undefined || !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
   }
 
-  /** The matchweek with its teams; null when the vendor has no match in it. */
-  async eventDetails(scope: EplScope): Promise<SportEventDetail | null> {
-    const matches = await this.matchweekOf(scope);
+  /**
+   * A matchweek event's teams, read by its Season slots' codes (#2182): the season's matches whose
+   * code is one asked for, the whole code compared. Null when the vendor has none of them. The event
+   * keeps the id it was asked by.
+   */
+  async slotDetails(eventId: string, season: number, codes: ReadonlySet<string>): Promise<SportEventDetail | null> {
+    const matches = await this.slotMatches(season, codes);
     if (matches.length === 0) return null;
-    const teams = await this.client.get(EPL_TEAMS_PATH, { season: scope.season }, soccerTeamListSchema);
+    // poolmaster-allow-position: a slot's matches are one matchweek, so any of them names it
+    const first = matches[0];
+    const teams = await this.client.get(EPL_TEAMS_PATH, { season }, soccerTeamListSchema);
     const participants = toEplFieldParticipants(matches, teams.data);
-    return { ...toEplMatchweekEvent(scope, matches), participants, games: toEplScheduledGames(matches) };
+    return { ...toEplMatchweekEvent({ season, matchweek: eplMatchweekOf(first) }, matches), externalId: eventId, participants, games: toEplScheduledGames(matches) };
   }
 
   /**
@@ -67,13 +72,14 @@ export class EplReader {
     return page.data.map(toEplTeamParticipant);
   }
 
-  /** Every match of the matchweek, with its teams, state and score. */
-  async liveScores(scope: EplScope): Promise<LiveScoreResult> {
-    return { category: 'GAME', externalEventId: eplScopeId(scope), games: toEplGameScoreUpdates(await this.matchweekOf(scope)) };
+  /** Every match in the slots the codes name, with its teams, state and score (#2182). */
+  async slotScores(eventId: string, season: number, codes: ReadonlySet<string>): Promise<LiveScoreResult> {
+    return { category: 'GAME', externalEventId: eventId, games: toEplGameScoreUpdates(await this.slotMatches(season, codes)) };
   }
 
-  private async matchweekOf(scope: EplScope): Promise<SoccerMatch[]> {
-    return matchesByMatchweek(await this.matchesOf(scope.season)).get(scope.matchweek) ?? [];
+  private async slotMatches(season: number, codes: ReadonlySet<string>): Promise<SoccerMatch[]> {
+    // A match with no round number is in no matchweek, so no slot asks for it.
+    return (await this.matchesOf(season)).filter((match) => match.round_number !== undefined && match.round_number !== null && codes.has(eplSlotCodeOf(match)));
   }
 
   private matchesOf(season: number): Promise<SoccerMatch[]> {

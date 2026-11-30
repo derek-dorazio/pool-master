@@ -29,22 +29,15 @@ export const EPL_TEAMS_PATH = '/epl/v2/teams';
 
 
 /** One Premier League matchweek. */
-export interface EplScope {
+interface EplScope {
   season: number;
   matchweek: number;
 }
 
-const SCOPE_ID_PATTERN = /^epl-(\d{4})-matchweek-([1-9]\d?)$/;
-
-export function eplScopeId(scope: EplScope): string {
+function eplScopeId(scope: EplScope): string {
   return `epl-${String(scope.season)}-matchweek-${String(scope.matchweek)}`;
 }
 
-/** The scope an event id names, or null when it names no Premier League matchweek. */
-export function parseEplScope(eventId: string): EplScope | null {
-  const match = SCOPE_ID_PATTERN.exec(eventId);
-  return match ? { season: Number(match[1]), matchweek: Number(match[2]) } : null;
-}
 
 
 /** A field the document leaves optional but without which a row cannot be used. */
@@ -71,16 +64,22 @@ export function toEplMatchweekEvent(scope: EplScope, matches: readonly SoccerMat
     status,
     rounds: 1,
     fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
-    // A league match's code is the vendor's round number: the regular season is all there is.
-    providerSlots: slotPlaysOf(matches.map((match, index) => ({
-      code: providerSlotCode(ProviderSeasonType.REGULAR_SEASON, required(match.round_number, EPL_MATCHES_PATH, matchName(match), 'round_number')),
-      start: times[index],
-    }))),
+    providerSlots: slotPlaysOf(matches.map((match, index) => ({ code: eplSlotCodeOf(match), start: times[index] }))),
   };
 }
 
+/** A match's matchweek: the vendor's round number, which a placed match must have. */
+export function eplMatchweekOf(match: SoccerMatch): number {
+  return required(match.round_number, EPL_MATCHES_PATH, matchName(match), 'round_number');
+}
+
+/** A match's code (#2005): the vendor's round number, in the regular season, which is all there is. */
+export function eplSlotCodeOf(match: SoccerMatch): string {
+  return providerSlotCode(ProviderSeasonType.REGULAR_SEASON, eplMatchweekOf(match));
+}
+
 /** A season's matches by matchweek, each matchweek's in the order the vendor lists them. */
-export function matchesByMatchweek(matches: readonly SoccerMatch[]): Map<number, SoccerMatch[]> {
+function matchesByMatchweek(matches: readonly SoccerMatch[]): Map<number, SoccerMatch[]> {
   const byMatchweek = new Map<number, SoccerMatch[]>();
   for (const match of matches) {
     const matchweek = match.round_number;
