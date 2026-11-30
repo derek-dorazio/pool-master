@@ -15,6 +15,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, in
 import { DAY, HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents } from '../../support/contest-rows';
+import { expectSameStatementCount } from '../query-scaling';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -72,5 +73,18 @@ describe('REOPEN_EVENT_CONTESTS against Postgres (#2015)', () => {
     expect(await lifecycle().reopenEventContests({ sportEventId: week.event.id })).toEqual({ changedCount: 0 });
 
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id } })).resolves.toMatchObject({ status: ContestStatus.ACTIVE });
+  });
+
+  it('reopens 20 live contests on a week moved later with the same statements as 2', async () => {
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const { league } = await seedLeagueWithTeams(1);
+        const week = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 3 * DAY), status: SportEventStatus.SCHEDULED });
+        for (let index = 0; index < rows; index += 1) await liveContestOn(league.id, week.event.id);
+        return { sportEventId: week.event.id, service: lifecycle() };
+      },
+      call: ({ sportEventId, service }) => service.reopenEventContests({ sportEventId }),
+      rowsShown: ({ changedCount }) => changedCount,
+    });
   });
 });

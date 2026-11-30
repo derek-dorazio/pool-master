@@ -358,6 +358,8 @@ export class EventLifecycleService {
       .filter((contest) => contest.drawnAt === undefined && contest.selectionType !== SelectionType.SQUARES
         && (contest.coveredSlots.at(0)?.sportEventId ?? contest.sportEventIds.at(0)) === sportEvent.id)
       .flatMap((contest) => {
+        // No rules are passed: squares, the one contest whose rules move its cutoff to a Game, is
+        // filtered out above, so every contest here closes at its first covered Game.
         const window = cutoffTiming(contestCutoff(undefined, contest), sportEvent, []);
         return window.startDate !== null && !hasSportEventStarted(window, now) ? [{ contest, startsAt: window.startDate }] : [];
       });
