@@ -16948,7 +16948,6 @@ export type CreateContestRequest = {
  */
 export type UpdateContestRequest = {
     name?: string;
-    startsAt?: string;
     endsAt?: string;
 };
 
@@ -17278,6 +17277,9 @@ export type ContestDto = {
      * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
      */
     entriesPerContest: number | null;
+    /**
+     * When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+     */
     startsAt?: string | null;
     endsAt?: string | null;
     /**
@@ -18225,6 +18227,9 @@ export type ContestResponse = {
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
          */
         entriesPerContest: number | null;
+        /**
+         * When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+         */
         startsAt?: string | null;
         endsAt?: string | null;
         /**
@@ -18383,6 +18388,9 @@ export type ContestListResponse = {
          * The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit.
          */
         entriesPerContest: number | null;
+        /**
+         * When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+         */
         startsAt?: string | null;
         endsAt?: string | null;
         /**

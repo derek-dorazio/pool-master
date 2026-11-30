@@ -135,6 +135,18 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     expect(await findingsOf(event.id)).toEqual([{ severity: 'WARNING', status: 'OPEN' }]);
   });
 
+  it('resolves the event\'s warning on the next sweep once the final\'s last team is placed, since the draft can open now', async () => {
+    const { event, decideFinal } = await draftAtFinal(SelectionType.TIERED);
+    const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
+    if (sportEvent === null) throw new Error('The event was not read back.');
+    await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
+
+    await decideFinal();
+    await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
+
+    expect(await findingsOf(event.id)).toEqual([{ severity: 'WARNING', status: 'RESOLVED' }]);
+  });
+
   it('raises nothing for a draft pick\'em contest on the same final, which picks sides', async () => {
     const { event } = await draftAtFinal(SelectionType.PICK_EM);
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);

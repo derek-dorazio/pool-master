@@ -48,7 +48,6 @@ import {
 
 const UpdateContestBodySchema = zod.object({
   name: zod.string().min(1).max(100).optional(),
-  startsAt: zod.iso.datetime().optional(),
   endsAt: zod.iso.datetime().optional(),
 });
 
@@ -103,7 +102,8 @@ export function createContestHandlers(contestService: ContestService) {
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
     const currentSlotIds = contestService.findCurrentSlotIds(contests, eventsById);
-    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds }, eventsById);
+    const starts = await contestService.findContestStarts(contests, eventsById);
+    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, starts }, eventsById);
   }
 
   async function listFinishedYears(
@@ -152,7 +152,8 @@ export function createContestHandlers(contestService: ContestService) {
       myEntryCount: entrySummary.myEntryIds.length,
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId }, { ...entrySummary, tierSetSeasonSlots }));
+    const startsAt = (await contestService.findContestStarts([contest], eventsById)).get(contest.id) ?? null;
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, startsAt }, { ...entrySummary, tierSetSeasonSlots }));
   }
 
   async function listEntries(
@@ -465,7 +466,6 @@ export function createContestHandlers(contestService: ContestService) {
         request.params.contestId,
         {
           name: body.name,
-          startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
           endsAt: body.endsAt ? new Date(body.endsAt) : undefined,
         },
       );
@@ -474,7 +474,7 @@ export function createContestHandlers(contestService: ContestService) {
         contestService.findEventsForContests([contest]),
         contestService.findEntryCaps([contest]),
       ]);
-      return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null }));
+      return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null, startsAt: (await contestService.findContestStarts([contest], eventsById)).get(contest.id) ?? null }));
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId }, 'contest update route missing contest');
@@ -556,7 +556,7 @@ export function createCreateContestHandler(
         contestService.findEventsForContests([created]),
         contestService.findEntryCaps([created]),
       ]);
-      return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created], eventsById).get(created.id) ?? null }));
+      return reply.status(201).send(toContestResponse(created, eventsById, { entriesPerContest: entryCaps.get(created.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([created], eventsById).get(created.id) ?? null, startsAt: (await contestService.findContestStarts([created], eventsById)).get(created.id) ?? null }));
     } catch (error) {
       if (error instanceof ContestManagementError) {
         logger.warn({ leagueId: request.params.id, code: error.code }, 'contest create route rejected');

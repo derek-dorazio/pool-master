@@ -308,7 +308,6 @@ export interface Contest extends DomainEntity {
    * contest opened before this was kept.
    */
   openedAt?: Date;
-  startsAt?: Date;
   endsAt?: Date;
   /**
    * When a random-draw contest's draw dealt its picks (#601). Set only by the draw; from then

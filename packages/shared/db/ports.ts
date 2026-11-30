@@ -646,7 +646,6 @@ export interface ContestStatusTransition {
   openedAt?: Date;
   /** When the entry reminder sweep first looks at the contest (#1170): set as it opens. */
   nextReminderAt?: Date;
-  startsAt?: Date;
   endsAt?: Date;
   /**
    * The background jobs the move causes, written in its transaction (#1387): given the contests
@@ -673,7 +672,7 @@ export type ContestCreate = Pick<
  * (in Set up only, #2014), its season never (fixed at creation), and its status only through
  * `ContestLifecycle` (#1949).
  */
-export type ContestUpdate = Partial<Pick<Contest, 'name' | 'startsAt' | 'endsAt'>>;
+export type ContestUpdate = Partial<Pick<Contest, 'name' | 'endsAt'>>;
 
 /**
  * The plan's sports leagues a year (#947) for a contest's season, with the contest's own sports

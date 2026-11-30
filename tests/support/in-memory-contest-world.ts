@@ -879,7 +879,6 @@ export class InMemoryContestWorld {
       ...existing,
       status: transition.to,
       ...(transition.openedAt && { openedAt: transition.openedAt }),
-      ...(transition.startsAt && { startsAt: transition.startsAt }),
       ...(transition.endsAt && { endsAt: transition.endsAt }),
     });
     if (transition.nextReminderAt) this.reminderChecks.set(id, transition.nextReminderAt);

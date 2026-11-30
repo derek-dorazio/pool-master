@@ -2639,6 +2639,28 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     return { findByContest, findBySportEvents, service };
   }
 
+  it('gives a squares contest its game\'s kickoff as its start and a field contest its event\'s, computed rather than stored (#2015)', async () => {
+    const { service } = squaresService(new Date(KICKOFF.getTime() - 60_000));
+    const field = buildContest({ ...squares, id: 'contest-field', contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED, squaresGame: undefined });
+
+    const starts = await service.findContestStarts([squares, field], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
+
+    expect(starts).toEqual(new Map([[squares.id, KICKOFF], [field.id, STARTED_EVENT.startDate]]));
+  });
+
+  it('starts a contest covering a synced slot at the slot\'s first game, and has no start while the sync has not scheduled it (#2015)', async () => {
+    const service = buildService();
+    const covering = (id: string, startsAt: Date | null) => buildContest({
+      id, sportEventIds: [STARTED_EVENT.id],
+      coveredSlots: [buildCoveredSlot({ seasonSlotId: `slot-${id}`, sportEventId: STARTED_EVENT.id, status: SharedDomainEnums.SeasonSlotStatus.SCHEDULED, startsAt })],
+    });
+    const slotStart = new Date(KICKOFF.getTime() + 24 * 60 * 60_000);
+
+    const starts = await service.findContestStarts([covering('scheduled', slotStart), covering('unscheduled', null)], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
+
+    expect(starts).toEqual(new Map([['scheduled', slotStart], ['unscheduled', null]]));
+  });
+
   it('stays open after the event has started while its game is still to kick off, reading the lone contest\'s rules by its point read', async () => {
     const { findByContest, findBySportEvents, service } = squaresService(new Date(KICKOFF.getTime() - 60_000));
 

@@ -38938,10 +38938,6 @@
             "minLength": 1,
             "maxLength": 100
           },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
           "endsAt": {
             "type": "string",
             "format": "date-time"
@@ -39628,6 +39624,7 @@
             "maximum": 9007199254740991
           },
           "startsAt": {
+            "description": "When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.",
             "type": [
               "string",
               "null"
@@ -41693,6 +41690,7 @@
                 "maximum": 9007199254740991
               },
               "startsAt": {
+                "description": "When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.",
                 "type": [
                   "string",
                   "null"
@@ -42088,6 +42086,7 @@
                   "maximum": 9007199254740991
                 },
                 "startsAt": {
+                  "description": "When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.",
                   "type": [
                     "string",
                     "null"

@@ -16852,8 +16852,6 @@ export interface components {
         UpdateContestRequest: {
             name?: string;
             /** Format: date-time */
-            startsAt?: string;
-            /** Format: date-time */
             endsAt?: string;
         };
         /** @description Request payload for updating a contest entry while the contest is still joinable. */
@@ -17127,7 +17125,10 @@ export interface components {
             } | null;
             /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
             entriesPerContest: number | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+             */
             startsAt?: string | null;
             /** Format: date-time */
             endsAt?: string | null;
@@ -17811,7 +17812,10 @@ export interface components {
                 } | null;
                 /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
                 entriesPerContest: number | null;
-                /** Format: date-time */
+                /**
+                 * Format: date-time
+                 * @description When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+                 */
                 startsAt?: string | null;
                 /** Format: date-time */
                 endsAt?: string | null;
@@ -17954,7 +17958,10 @@ export interface components {
                 } | null;
                 /** @description The most entries the contest takes, every squad's drafts included: its league plan's cap or its expansion (#987), whichever is higher. Null for no limit. */
                 entriesPerContest: number | null;
-                /** Format: date-time */
+                /**
+                 * Format: date-time
+                 * @description When the contest closes to entries and goes live (#2015): its first covered Game's start, or a squares grid's own Game's kickoff, on its first event. Computed from its covered slots, never stored; null until that game is scheduled.
+                 */
                 startsAt?: string | null;
                 /** Format: date-time */
                 endsAt?: string | null;

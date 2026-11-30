@@ -1543,7 +1543,6 @@ model Contest {
   selectionType       PrismaSelectionType @map("selection_type")
   /// When the commissioner opened the contest to the league (#845); null for a draft, and for contests opened before it was kept.
   openedAt            DateTime?           @map("opened_at") @db.Timestamptz
-  startsAt            DateTime?           @map("starts_at") @db.Timestamptz
   endsAt              DateTime?           @map("ends_at") @db.Timestamptz
   /// When the entry reminder sweep next looks at the contest (#1170): its next reminder's moment,
   /// the end of the quiet hours after it opened, or once its events or their times change. Null

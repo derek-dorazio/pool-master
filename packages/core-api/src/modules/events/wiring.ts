@@ -305,7 +305,7 @@ export function createEventLifecycleService(
     logger?: FastifyBaseLogger;
     contestSettlement: FinishedSportEventSettlement;
     /** Where a draft field contest that can never open is raised (#2015). */
-    findings: Pick<ProviderSyncFindingService, 'raise'>;
+    findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
   },
 ): EventLifecycleService {
   return new EventLifecycleService(

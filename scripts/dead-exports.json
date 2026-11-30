@@ -131,7 +131,6 @@
   "own:packages/core-api/src/modules/ingestion/provider-settings-store.ts": 1,
   "own:packages/core-api/src/modules/leagues/service.ts": 2,
   "own:packages/core-api/src/modules/notifications/contest-email-job-requests.ts": 4,
-  "own:packages/core-api/src/modules/notifications/contest-summary.ts": 1,
   "own:packages/core-api/src/modules/notifications/due-notifications-scheduler.ts": 4,
   "own:packages/core-api/src/modules/notifications/entry-reminders.ts": 1,
   "own:packages/core-api/src/modules/notifications/wiring.ts": 5,

@@ -12,10 +12,11 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../contests/final-standings';
 import type { ContestNotices } from './contest-notices';
+import { contestClosesAt } from './contest-summary';
 import type {
   ContestEventChangedEmailsJobPayload,
   ContestReopenedEmailsJobPayload,
@@ -27,6 +28,8 @@ export interface ContestEmailJobDeps {
   contests: Pick<ContestRepository, 'findById'>;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   finalStandings: FinalStandingsReadDeps;
+  /** The event's games, for a squares grid's cutoff: a reopened contest is checked against its computed start (#2015). */
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened'>;
   logger?: FastifyBaseLogger;
 }
@@ -83,7 +86,7 @@ export class ContestEmailJobs {
 
   /**
    * "Event postponed, picks are open again" for one contest a postponement reopened. A contest that is live again,
-   * or open to another start, by the time the job runs has nothing to say: picks closed, or a
+   * or open to another start (its cutoff computed again, #2015), by the time the job runs has nothing to say: picks closed, or a
    * later reopen queued its own job.
    */
   async contestReopened(payload: ContestReopenedEmailsJobPayload): Promise<BackgroundJobOutcome> {
@@ -95,8 +98,9 @@ export class ContestEmailJobs {
       this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because its contest or event is gone');
       return NOTHING_SENT;
     }
-    const startsAt = new Date(payload.startsAt);
-    if (contest.status !== ContestStatus.OPEN || contest.startsAt?.getTime() !== startsAt.getTime()) {
+    const rules = contest.status === ContestStatus.OPEN ? (await this.deps.finalStandings.configurations.findByContest(contest.id))?.configJson : undefined;
+    const closesAt = rules === undefined ? null : await contestClosesAt(this.deps, contest, rules, sportEvent);
+    if (closesAt?.getTime() !== new Date(payload.startsAt).getTime()) {
       this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because the contest is no longer open to that start');
       return NOTHING_SENT;
     }

@@ -131,6 +131,7 @@ describe('ContestNotices', () => {
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
       finalStandings: {} as never,
+      matches: { findBySportEvent: async () => [] },
       notices: notices(),
       logger,
     });
@@ -746,7 +747,7 @@ describe('ContestNotices', () => {
       await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
       const [job] = jobRows.rows;
       const payload = job.payload as ContestEventChangedEmailsJobPayload;
-      const jobs = new ContestEmailJobs({ contests: world.contestRepo(), sportEvents: world.sportEventRepo(), finalStandings: {} as never, notices: notices(), logger });
+      const jobs = new ContestEmailJobs({ contests: world.contestRepo(), sportEvents: world.sportEventRepo(), finalStandings: {} as never, matches: { findBySportEvent: async () => [] }, notices: notices(), logger });
       jest.spyOn(outbox, 'recordMany').mockRejectedValueOnce(new Error('outbox unavailable'));
 
       await expect(jobs.contestEventChanged(payload)).rejects.toThrow('outbox unavailable');

@@ -311,6 +311,14 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * An app check on one event no longer finds what it raised (#2015): the event's OPEN findings of
+   * the kind resolve, in one statement, whatever Provider they name. Returns how many did.
+   */
+  async resolveOfEvent(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueId: input.sportLeagueId, sportEventId: input.sportEventId }, this.now());
+  }
+
+  /**
    * A league's sync against a Provider (named by its source id) succeeded: that league's OPEN
    * findings of the kind resolve, only those with one of `providerValues` when given, in one
    * statement. Returns how many did.
