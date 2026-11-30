@@ -9,7 +9,9 @@ import {
   SectionCard,
   useDisplayPreferences,
 } from '@/features/shared/ui';
+import type { PlanFeatureGroupDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
+import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
 import { extractErrorMessage } from '@/lib/errors';
 import { PlanCapDialog } from './plan-cap-dialog';
 import { planCapColumns, planFeatureColumns } from './plan-columns';
@@ -105,9 +107,8 @@ function CapsSection({ group }: { group: PlanSettingsGroup }) {
 }
 
 function FeaturesSection({ group }: { group: PlanSettingsGroup }) {
-  const [openFeature, setOpenFeature] = useState<PlanFeature | null>(null);
-  const rows = useMemo(() => planFeatureRows(group.value), [group.value]);
-  const openRow = rows.find((row) => row.feature === openFeature);
+  // Which group each feature is in is the API's (#2107), read with the plan list.
+  const plansQuery = useLeaguePlansQuery();
 
   return (
     <SectionCard
@@ -116,6 +117,26 @@ function FeaturesSection({ group }: { group: PlanSettingsGroup }) {
       testId="root-admin-plans-features"
       title="Features"
     >
+      <QueryState
+        error={extractErrorMessage(plansQuery.error, { fallback: 'We could not load the plan features right now.' })}
+        loading="Loading features..."
+        query={plansQuery}
+        size="plain"
+        testId="root-admin-plans-features-state"
+      >
+        {(plans) => <FeaturesGrid featureGroups={plans.featureGroups} group={group} />}
+      </QueryState>
+    </SectionCard>
+  );
+}
+
+function FeaturesGrid({ featureGroups, group }: { featureGroups: readonly PlanFeatureGroupDto[]; group: PlanSettingsGroup }) {
+  const [openFeature, setOpenFeature] = useState<PlanFeature | null>(null);
+  const rows = useMemo(() => planFeatureRows(group.value, featureGroups), [group.value, featureGroups]);
+  const openRow = rows.find((row) => row.feature === openFeature);
+
+  return (
+    <>
       <DataGrid
         columns={planFeatureColumns}
         data={rows}
@@ -128,6 +149,6 @@ function FeaturesSection({ group }: { group: PlanSettingsGroup }) {
         urlKey="features"
       />
       {openRow ? <PlanFeatureDialog group={group} key={openRow.feature} onClose={() => setOpenFeature(null)} row={openRow} /> : null}
-    </SectionCard>
+    </>
   );
 }
