@@ -3259,7 +3259,6 @@ model SportLeagueCompetitionSlotBracketSeat {
   @@unique([sportLeagueCompetitionSlotId, matchNumber, startingSideNumber], map: "sport_league_competition_slot_bracket_seats_side_key")
   /// The target of a Season seat's composite key.
   @@unique([sportLeagueCompetitionId, sportLeagueCompetitionSlotId, id], map: "sport_league_competition_slot_bracket_seats_slot_id_key")
-  @@index([sportLeagueCompetitionId, sportLeagueCompetitionSlotId], map: "sport_league_competition_slot_bracket_seats_slot_idx")
   @@index([sportLeagueCompetitionId, seedGroupId], map: "sport_league_competition_slot_bracket_seats_seed_group_idx")
   @@map("sport_league_competition_slot_bracket_seats")
 }
@@ -3584,6 +3583,7 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   @@unique([sportLeagueSeasonCompetitionSlotId, matchNumber, startingSideNumber], map: "sport_league_season_slot_bracket_seats_side_key")
   @@unique([sportLeagueSeasonCompetitionSlotId, participantId], map: "sport_league_season_slot_bracket_seats_team_key")
   @@index([sportLeagueCompetitionId, sportLeagueCompetitionSlotId, definitionSeatId], map: "sport_league_season_slot_bracket_seats_definition_seat_idx")
+  @@index([sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], map: "sport_league_season_slot_bracket_seats_season_slot_idx")
   @@index([sportLeagueCompetitionId, seedGroupId], map: "sport_league_season_slot_bracket_seats_seed_group_idx")
   @@index([sportLeagueId, participantId], map: "sport_league_season_slot_bracket_seats_team_idx")
   @@map("sport_league_season_competition_slot_bracket_seats")

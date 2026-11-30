@@ -102,9 +102,6 @@ CREATE TABLE "sport_league_season_competition_slot_bracket_seats" (
 );
 
 -- CreateIndex
-CREATE INDEX "sport_league_competition_slot_bracket_seats_slot_idx" ON "sport_league_competition_slot_bracket_seats"("sport_league_competition_id", "sport_league_competition_slot_id");
-
--- CreateIndex
 CREATE INDEX "sport_league_competition_slot_bracket_seats_seed_group_idx" ON "sport_league_competition_slot_bracket_seats"("sport_league_competition_id", "seed_group_id");
 
 -- CreateIndex
@@ -118,6 +115,9 @@ CREATE UNIQUE INDEX "sport_league_competition_slot_bracket_seats_slot_id_key" ON
 
 -- CreateIndex
 CREATE INDEX "sport_league_season_slot_bracket_seats_definition_seat_idx" ON "sport_league_season_competition_slot_bracket_seats"("sport_league_competition_id", "sport_league_competition_slot_id", "definition_seat_id");
+
+-- CreateIndex
+CREATE INDEX "sport_league_season_slot_bracket_seats_season_slot_idx" ON "sport_league_season_competition_slot_bracket_seats"("sport_league_competition_slot_id", "sport_league_season_competition_slot_id");
 
 -- CreateIndex
 CREATE INDEX "sport_league_season_slot_bracket_seats_seed_group_idx" ON "sport_league_season_competition_slot_bracket_seats"("sport_league_competition_id", "seed_group_id");
