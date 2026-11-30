@@ -78,7 +78,12 @@ export function toNflSportEvent(scope: NflScope, games: readonly NflGame[]): Spo
  * provider's season id, or a week event's read by its slot's code (#2182), which keeps the id it
  * was asked by and is one round.
  */
-function toNflGamesEvent(externalId: string, name: string, games: readonly NflGame[], shape: { rounds: number; complete: boolean }): SportEvent {
+function toNflGamesEvent(
+  externalId: string,
+  name: string,
+  games: readonly NflGame[],
+  shape: { rounds: number; complete: boolean; placeName?: (game: NflGame) => string },
+): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), shape.complete);
   return {
@@ -93,14 +98,15 @@ function toNflGamesEvent(externalId: string, name: string, games: readonly NflGa
     fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const code = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
-      return code === null ? [] : [{ code, start: times[index] }];
+      return code === null ? [] : [{ code, start: times[index], ...(shape.placeName !== undefined && { name: shape.placeName(game) }) }];
     })),
   };
 }
 
 /**
  * A season's events (#2182): its regular season as one event under the provider's own season id,
- * every game coded by its week's slot, so the import makes an event per week slot; and its
+ * every game coded by its week's slot and named for its week, so the import makes an event per
+ * week slot under the week's name; and its
  * postseason under its own id until 10h-2. A part with no game yet is no event. A game the vendor
  * sends without saying whether it is a postseason game cannot be placed, and is refused.
  */
@@ -108,7 +114,12 @@ export function toNflSportEvents(season: number, games: readonly NflGame[]): Spo
   const postseason = games.filter((game) => required(game.postseason, game.id, 'postseason'));
   const regular = games.filter((game) => game.postseason === false);
   return [
-    ...(regular.length === 0 ? [] : [toNflGamesEvent(String(season), `NFL ${String(season)} Regular Season`, regular, { rounds: 1, complete: true })]),
+    ...(regular.length === 0 ? [] : [toNflGamesEvent(String(season), `NFL ${String(season)} Regular Season`, regular, {
+      rounds: 1,
+      complete: true,
+      // The name each week's event takes (#2182), as the week events were named before.
+      placeName: (game) => `NFL Week ${String(required(game.week, game.id, 'week'))}`,
+    })]),
     ...(postseason.length === 0 ? [] : [toNflSportEvent({ season }, postseason)]),
   ];
 }

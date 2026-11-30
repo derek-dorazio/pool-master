@@ -291,8 +291,8 @@ event's one id, so that id is not unique per provider. Each event has its own fi
 jobs, and a job writes only into the event it is about, named by our id (#2182), never into another
 event that shares the provider's id. An event made for a competition with a name (`SportLeagueCompetition.name`, such
 as "Bowl Games") takes that name, and the sync that keeps events current keeps it, rather than the
-provider's slate name. An `EVENT_PER_SLOT` event takes its slot's name (`slotLabel`: its proper
-name, or the word for its kind and week, "Week 5"), never the provider's name for the Season; the
+provider's slate name. An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
+games (a play's `name`, "NFL Week 5"), never the provider event's name for the whole Season; the
 one rule is `syncedEventName`. The event an `EVENT_PER_SLOT` slot already has is its group's,
 whatever provider id it was linked by: an import finds it by the slot and links it to the
 provider event that reached it (`relinkProviderRefs`), so week events made under the old week ids

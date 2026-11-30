@@ -40,7 +40,7 @@ const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no
  * One event of matches, which must be at least one, by the id and name it is given: a season's,
  * or a slot event's read by its slot's code (#2182), which keeps the id it was asked by.
  */
-export function toEplGamesEvent(externalId: string, name: string, matches: readonly SoccerMatch[]): SportEvent {
+export function toEplGamesEvent(externalId: string, name: string, matches: readonly SoccerMatch[], placeName?: (match: SoccerMatch) => string): SportEvent {
   const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_PATH, matchName(match), 'date')));
   const status = eventStatusOf(matches.map((match) => PROGRESS_BY_STATE[match.status_state]), true);
   return {
@@ -55,18 +55,19 @@ export function toEplGamesEvent(externalId: string, name: string, matches: reado
     fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
       const code = gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match);
-      return code === null ? [] : [{ code, start: times[index] }];
+      return code === null ? [] : [{ code, start: times[index], ...(placeName !== undefined && { name: placeName(match) }) }];
     })),
   };
 }
 
 /**
  * A season's matches as its one event under the provider's own season id (#2182), every match
- * coded by its matchweek's slot; none while no match has a round number.
+ * coded by its matchweek's slot and named for its matchweek; none while no match has a round number.
  */
 export function toEplSeasonEvents(season: number, matches: readonly SoccerMatch[]): SportEvent[] {
   const placed = matches.filter((match) => gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match) !== null);
-  return placed.length === 0 ? [] : [toEplGamesEvent(String(season), `Premier League ${String(season)}`, placed)];
+  // Each matchweek's event takes the matchweek's name (#2182), as the matchweek events were named before.
+  return placed.length === 0 ? [] : [toEplGamesEvent(String(season), `Premier League ${String(season)}`, placed, (match) => `Premier League Matchweek ${String(match.round_number)}`)];
 }
 
 export function toEplTeamParticipant(team: SoccerTeam): ProviderParticipant {
