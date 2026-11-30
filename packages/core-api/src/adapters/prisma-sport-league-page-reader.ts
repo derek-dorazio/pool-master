@@ -26,7 +26,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import { buildEventPagePath, ProviderSyncRunStatus, seasonsToSync } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
-import { COVERS_TEST_SLOT, SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
+import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 
 const RUN_SELECT = { id: true, kind: true, status: true, createdAt: true, startedAt: true, summary: true, changedCount: true } as const;
 const SLOT_SELECT = {
@@ -44,8 +44,9 @@ const SLOT_SELECT = {
 const EVENT_SELECT = {
   id: true, name: true, sportLeagueSeasonId: true, startDate: true, endDate: true, status: true, releasedAt: true,
   autoReleaseCheckedAt: true, autoReleaseOutcome: true, autoReleaseFailedChecks: true,
-  // A test event is one on a test slot (#2004): its first such slot, if any, says so.
-  slots: { where: COVERS_TEST_SLOT, select: { id: true }, take: 1 },
+  // Its slots' timing: a draft's planned release is its next slot to start less the window
+  // (#2049), and a test event is one on a test slot (#2004).
+  slots: { select: { seasonSlot: { select: { startsAt: true, status: true, isTestData: true } } } },
 } as const;
 
 export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
@@ -416,7 +417,8 @@ type EventRow = Prisma.SportEventGetPayload<{ select: typeof EVENT_SELECT }>;
 function toPageEvent({ autoReleaseCheckedAt, autoReleaseOutcome, autoReleaseFailedChecks, slots, ...event }: EventRow): SportLeaguePageEvent {
   return {
     ...event,
-    isTestData: slots.length > 0,
+    isTestData: slots.some(({ seasonSlot }) => seasonSlot.isTestData),
+    slots: slots.map(({ seasonSlot }) => seasonSlot),
     // The check constraint sets the time and the outcome together.
     lastReleaseCheck: autoReleaseCheckedAt === null || autoReleaseOutcome === null
       ? null

@@ -4,7 +4,7 @@
  * sweep and the event read alike; each check carries the value it was judged on, so a held
  * release can say what held it and the log can show it later.
  */
-import { ReleaseCheckKey } from './enums';
+import { hasSeasonSlotStarted, ReleaseCheckHold, ReleaseCheckKey, type SeasonSlotStartTiming, SeasonSlotStatus, SlotPairing, type SportEventStatus } from './enums';
 
 /**
  * The checks only the automatic release waits for (#1823). A root admin's "Release for contests"
@@ -17,21 +17,51 @@ const AUTOMATIC_RELEASE_ONLY_CHECKS: ReadonlySet<ReleaseCheckKey> = new Set([
   ReleaseCheckKey.CONTEST_SETUPS_ON,
 ]);
 
-/** Whether a failing check of this key refuses a root admin's manual release, not only the automatic one. */
-export function blocksManualRelease(key: ReleaseCheckKey): boolean {
-  return !AUTOMATIC_RELEASE_ONLY_CHECKS.has(key);
+/** Which releases a failing check of this key holds, for every key but the seeds check, whose hold depends on the window. */
+export function releaseCheckHoldOf(key: Exclude<ReleaseCheckKey, typeof ReleaseCheckKey.SEEDS_PRESENT>): ReleaseCheckHold {
+  return AUTOMATIC_RELEASE_ONLY_CHECKS.has(key) ? ReleaseCheckHold.AUTOMATIC_RELEASE : ReleaseCheckHold.EVERY_RELEASE;
 }
 
-/** One ready check's verdict and the value it was judged on, typed by the check. */
-export type ReleaseCheck =
-  | { key: typeof ReleaseCheckKey.NOT_STARTED; passed: boolean; value: Date }
-  | { key: typeof ReleaseCheckKey.ROUNDS_SCHEDULED; passed: boolean; value: number }
-  | { key: typeof ReleaseCheckKey.FIELD_LOADED; passed: boolean; value: number }
-  | { key: typeof ReleaseCheckKey.TIERS_ASSIGNED; passed: boolean; value: number }
-  | { key: typeof ReleaseCheckKey.TIERS_FILLED; passed: boolean; value: number[] }
-  | { key: typeof ReleaseCheckKey.PRICES_ASSIGNED; passed: boolean; value: number | null }
-  | { key: typeof ReleaseCheckKey.BRACKET_COMPLETE; passed: boolean; value: string[] }
-  | { key: typeof ReleaseCheckKey.CONTEST_SETUPS_ON; passed: boolean; value: number };
+/** Whether a slot paired this way needs its field's seeds (#2049): a reseeded slot pairs its winners by seed. */
+const PAIRING_NEEDS_SEEDS: Readonly<Record<SlotPairing, boolean>> = {
+  [SlotPairing.FIXED]: false,
+  [SlotPairing.RESEEDED]: true,
+};
+
+export function pairingNeedsSeeds(pairing: SlotPairing): boolean {
+  return PAIRING_NEEDS_SEEDS[pairing];
+}
+
+/**
+ * When the event's next slot still to start starts (#2049), or null when none is ahead: the
+ * earliest start of the slots that have not started by the one rule (`hasSeasonSlotStarted`). A
+ * cancelled slot, and one with no start yet (a playoff round the sync has not placed), is no next
+ * slot.
+ */
+export function nextSlotToStart(
+  slots: readonly SeasonSlotStartTiming[],
+  event: { status: SportEventStatus; startDate: Date | string | null },
+  now: Date,
+): Date | null {
+  // The slot rule counts a cancelled or unscheduled slot as not started, which is right for a
+  // cutoff; here neither is a slot to start, so both are left out before the rule is asked.
+  const ahead = slots.flatMap((slot) => (
+    slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null || hasSeasonSlotStarted(slot, event, now) ? [] : [slot.startsAt.getTime()]
+  ));
+  return ahead.length === 0 ? null : new Date(Math.min(...ahead));
+}
+
+/** One ready check's verdict, which releases it holds when it fails, and the value it was judged on, typed by the check. */
+export type ReleaseCheck = { passed: boolean; holds: ReleaseCheckHold } & (
+  | { key: typeof ReleaseCheckKey.ROUNDS_SCHEDULED; value: number }
+  | { key: typeof ReleaseCheckKey.FIELD_LOADED; value: number }
+  | { key: typeof ReleaseCheckKey.TIERS_ASSIGNED; value: number }
+  | { key: typeof ReleaseCheckKey.TIERS_FILLED; value: number[] }
+  | { key: typeof ReleaseCheckKey.PRICES_ASSIGNED; value: number | null }
+  | { key: typeof ReleaseCheckKey.BRACKET_COMPLETE; value: string[] }
+  | { key: typeof ReleaseCheckKey.SEEDS_PRESENT; value: number }
+  | { key: typeof ReleaseCheckKey.CONTEST_SETUPS_ON; value: number }
+);
 
 /** How one automatic release attempt ended (#1823). */
 export const ReleaseAttemptOutcome = {
@@ -69,18 +99,28 @@ export type ReleaseAttemptResult =
   | { outcome: typeof ReleaseAttemptOutcome.HELD; checks: ReleaseCheck[]; sameHoldAsBefore: boolean }
   | { outcome: typeof ReleaseAttemptOutcome.SKIPPED; reason: ReleaseAttemptSkipReason };
 
-/** The longest automatic release window a sport league may set, in days; the database checks the same bound (#1823). */
-export const AUTO_RELEASE_DAYS_MAX = 30;
+/** The automatic release windows a sport league may set, in whole days; the database checks the same bounds (#1823). */
+export const AUTO_RELEASE_DAYS_RANGE = { min: 1, max: 30 } as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Whether an event starting at `startDate` is inside an automatic release window of `days` days: still ahead, and no more than that far away. */
-export function isWithinAutoReleaseWindow(startDate: Date, days: number, now: Date): boolean {
-  const msToStart = startDate.getTime() - now.getTime();
+/**
+ * Whether an event whose next slot starts at `nextStart` (`nextSlotToStart`) is inside an automatic
+ * release window of `days` days: that start still ahead, and no more than that far away. An event
+ * with no slot ahead never is.
+ */
+export function isWithinAutoReleaseWindow(nextStart: Date | null, days: number, now: Date): boolean {
+  if (nextStart === null) return false;
+  const msToStart = nextStart.getTime() - now.getTime();
   return msToStart > 0 && msToStart <= days * DAY_MS;
+}
+
+/** When an automatic release window of `days` days opens for a next slot starting at `nextStart`. */
+export function autoReleaseWindowOpensAt(nextStart: Date, days: number): Date {
+  return new Date(nextStart.getTime() - days * DAY_MS);
 }
 
 /** The latest start any sport league's automatic release window reaches from `now`. */
 export function autoReleaseHorizon(now: Date): Date {
-  return new Date(now.getTime() + AUTO_RELEASE_DAYS_MAX * DAY_MS);
+  return new Date(now.getTime() + AUTO_RELEASE_DAYS_RANGE.max * DAY_MS);
 }

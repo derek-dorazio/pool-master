@@ -45,6 +45,7 @@ import type {
   LeagueMembership,
   SportEvent,
   SportLeague,
+  SportLeagueSeasonSlot,
   Squad,
   SquadMembership,
   User,
@@ -132,7 +133,7 @@ export class InMemoryContestWorld {
   readonly sportEvents = new Map<string, SportEvent>();
   /** Each event's Season slots, one per slot definition it plays (#2014): what a contest covers. */
   /** Each event's Season slots, with the status its games give them: an event seeded under way has its slots under way (#2013). */
-  readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus }>();
+  readonly seasonSlots = new Map<string, { sportEventId: string; slotDefinitionId: string; status: SeasonSlotStatus; startsAt?: Date }>();
   /** The event's tiers, per sport event — what `listTiers` answers. */
   readonly eventTiers = new Map<string, SetTier[]>();
   /** Each contest's expansion bands, in the order they were added (#980); the highest applies. */
@@ -317,6 +318,31 @@ export class InMemoryContestWorld {
     }
     this.fieldSizes.set(event.id, 40);
     return event;
+  }
+
+  /** Gives an event one more Season slot, with its own start and status (an event's own slots start with it). */
+  addSeasonSlot(sportEventId: string, slot: { startsAt: Date; status: SeasonSlotStatus }): string {
+    const id = this.nextId('season-slot');
+    this.seasonSlots.set(id, { sportEventId, slotDefinitionId: this.nextId('definition'), ...slot });
+    return id;
+  }
+
+  /** An event's Season slots as the repository reads them: what the "has it started" rule reads. */
+  private seasonSlotsOf(sportEventId: string): SportLeagueSeasonSlot[] {
+    const event = this.sportEvents.get(sportEventId);
+    return [...this.seasonSlots].filter(([, slot]) => slot.sportEventId === sportEventId).map(([id, slot]) => ({
+      id,
+      slotDefinitionId: slot.slotDefinitionId,
+      status: slot.status,
+      startsAt: slot.startsAt ?? event?.startDate ?? null,
+      isTestData: false,
+    }) as SportLeagueSeasonSlot);
+  }
+
+  /** Whether a slot of the event, not started or cancelled by its status, starts after `after` and by `by`: the adapter's filter. */
+  private hasSlotStillToStartWithin(sportEventId: string, { after, by }: { after: Date; by: Date }): boolean {
+    return this.seasonSlotsOf(sportEventId).some((slot) => (
+      slot.startsAt !== null && slot.startsAt > after && slot.startsAt <= by && slot.status === SeasonSlotStatus.SCHEDULED));
   }
 
   /** Seeds an event's tiers, numbered 1..tierCount. A tiered roster is tierCount × picksPerTier. */
@@ -842,8 +868,10 @@ export class InMemoryContestWorld {
           && (filters.sportLeagueSeasonId === undefined || event.sportLeagueSeasonId === filters.sportLeagueSeasonId)
           && (filters.slotDefinitionIds === undefined || event.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
           && (filters.startsFrom === undefined || event.startDate >= filters.startsFrom)
-          && (filters.startsBefore === undefined || event.startDate < filters.startsBefore))
+          && (filters.startsBefore === undefined || event.startDate < filters.startsBefore)
+          && (filters.slotStillToStartWithin === undefined || this.hasSlotStillToStartWithin(event.id, filters.slotStillToStartWithin)))
         .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()),
+      findSlots: async (ids) => new Map(ids.map((id) => [id, this.seasonSlotsOf(id)])),
       countParticipants: async (ids) =>
         new Map(ids.map((id) => [id, this.fieldSizes.get(id) ?? 0])),
       transitionStatus: async (id, transition) => {

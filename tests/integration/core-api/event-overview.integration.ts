@@ -38,10 +38,11 @@ beforeEach(() => cleanupTestData());
  * its latest run of each kind, its field and the event page offering its series; then those latest runs and the
  * field's provider mappings; and the league's sync provider, its selected mapping, provider league
  * and provider one read each (#1997); and the event's provider mappings and their providers, one
- * read each (#2004); and the league's tier profile and its sources, one read each (#2160). A new
- * read, or one sent per field row, moves it.
+ * read each (#2004); and the league's tier profile and its sources, one read each (#2160); and the
+ * event's slots' timing, which its planned release counts from (#2049). A new read, or one sent per
+ * field row, moves it.
  */
-const OVERVIEW_STATEMENTS = 15;
+const OVERVIEW_STATEMENTS = 16;
 
 /**
  * A draft golf event `golfers` strong in a synced tour of its own that releases a week out, each
@@ -55,6 +56,8 @@ async function seedSyncedEvent(golfers: number) {
   await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { autoReleaseDaysBeforeStart: 7 } });
   await syncLeagueTo(prisma, sportLeagueId, 'pga');
   await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `overview-${event.id}` });
+  // On a slot the sync keeps, starting with it: its planned release counts from its next slot (#2049).
+  await linkTestSlot(prisma, event, false);
   const seenAt = new Date(Date.now() - 60 * 60 * 1000);
   for (const [index, row] of field.entries()) {
     await prisma.sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 10 + index } });
@@ -147,7 +150,7 @@ describe('GET /api/v1/events/{eventId}/overview', () => {
     });
   });
 
-  it('sends exactly 15 statements, the session check included, the league\'s selected mapping, provider league and provider one read each, its tier profile and that profile\'s sources one read each (#2160), and the event\'s provider mappings and their providers one read each, for a field of 2 and of 20 alike', async () => {
+  it('sends exactly 16 statements, the session check included, the league\'s selected mapping, provider league and provider one read each, its tier profile and that profile\'s sources one read each (#2160), and the event\'s provider mappings and their providers one read each, for a field of 2 and of 20 alike', async () => {
     const { small, large } = await measureQueryScaling({
       seed: seedSyncedEvent,
       call: ({ event, rootAdmin }) => get(`/api/v1/events/${event.id}/overview`, rootAdmin),

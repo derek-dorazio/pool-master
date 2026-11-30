@@ -6,7 +6,10 @@ import {
   JobErrorType,
   ReleaseAttemptOutcome,
   ReleaseAttemptSkipReason,
+  ReleaseCheckHold,
   ReleaseCheckKey,
+  SlotKind,
+  SlotPairing,
   Sport,
   SportEventStatus,
   type ReleaseAttemptResult,
@@ -116,13 +119,12 @@ describe('SportEventService.autoReleaseEvent: one automatic release attempt (#18
     expect(result).toEqual({
       outcome: ReleaseAttemptOutcome.RELEASED,
       checks: [
-        { key: ReleaseCheckKey.NOT_STARTED, passed: true, value: event.startDate },
-        { key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: true, value: 1 },
-        { key: ReleaseCheckKey.FIELD_LOADED, passed: true, value: 3 },
-        { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: true, value: 0 },
-        { key: ReleaseCheckKey.TIERS_FILLED, passed: true, value: [] },
-        { key: ReleaseCheckKey.PRICES_ASSIGNED, passed: true, value: 0 },
-        { key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: true, value: 1 },
+        { key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: true, holds: ReleaseCheckHold.AUTOMATIC_RELEASE, value: 1 },
+        { key: ReleaseCheckKey.FIELD_LOADED, passed: true, holds: ReleaseCheckHold.EVERY_RELEASE, value: 3 },
+        { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: true, holds: ReleaseCheckHold.EVERY_RELEASE, value: 0 },
+        { key: ReleaseCheckKey.TIERS_FILLED, passed: true, holds: ReleaseCheckHold.EVERY_RELEASE, value: [] },
+        { key: ReleaseCheckKey.PRICES_ASSIGNED, passed: true, holds: ReleaseCheckHold.EVERY_RELEASE, value: 0 },
+        { key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: true, holds: ReleaseCheckHold.AUTOMATIC_RELEASE, value: 1 },
       ],
     });
     expect(statusOf(store, event.id)).toBe(SportEventStatus.SCHEDULED);
@@ -135,7 +137,7 @@ describe('SportEventService.autoReleaseEvent: one automatic release attempt (#18
 
     await expect(service.autoReleaseEvent(noSetups.id)).resolves.toMatchObject({
       outcome: ReleaseAttemptOutcome.HELD,
-      checks: expect.arrayContaining([{ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, value: 0 }]),
+      checks: expect.arrayContaining([{ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, holds: ReleaseCheckHold.AUTOMATIC_RELEASE, value: 0 }]),
     });
     store.contestSetupCounts.delete(sportLeague.id);
     const noRounds = await readySyncedDraft(store, sportLeague.id, 3);
@@ -143,7 +145,7 @@ describe('SportEventService.autoReleaseEvent: one automatic release attempt (#18
 
     await expect(service.autoReleaseEvent(noRounds.id)).resolves.toMatchObject({
       outcome: ReleaseAttemptOutcome.HELD,
-      checks: expect.arrayContaining([{ key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: false, value: 0 }]),
+      checks: expect.arrayContaining([{ key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: false, holds: ReleaseCheckHold.AUTOMATIC_RELEASE, value: 0 }]),
     });
     expect(statusOf(store, noSetups.id)).toBe(SportEventStatus.DRAFT);
     expect(statusOf(store, noRounds.id)).toBe(SportEventStatus.DRAFT);
@@ -165,23 +167,39 @@ describe('SportEventService.autoReleaseEvent: one automatic release attempt (#18
     expect(statusOf(store, inWindow.id)).toBe(SportEventStatus.DRAFT);
   });
 
+  it('judges the window by the event\'s next slot to start, so a draft whose first slot started releases while a later slot is days away (#2049)', async () => {
+    const { store, service, sportLeague } = setup();
+    const event = await readySyncedDraft(store, sportLeague.id, -1);
+    store.addRoundSlots(event.id, [{ slotKind: SlotKind.TOURNAMENT, startsAt: new Date(NOW.getTime() + 3 * DAY_MS) }]);
+
+    await expect(service.autoReleaseEvent(event.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.RELEASED });
+    expect(statusOf(store, event.id)).toBe(SportEventStatus.SCHEDULED);
+  });
+
+  it('skips a draft with no slot left to start as outside its window (#2049)', async () => {
+    const { store, service, sportLeague } = setup();
+    const event = await readySyncedDraft(store, sportLeague.id, -1);
+
+    await expect(service.autoReleaseEvent(event.id)).resolves.toEqual({ outcome: ReleaseAttemptOutcome.SKIPPED, reason: ReleaseAttemptSkipReason.OUTSIDE_WINDOW });
+  });
+
   it('reports a skipped attempt as stored JSON with its reason alone', () => {
     expect(releaseAttemptResultToJson({ outcome: ReleaseAttemptOutcome.SKIPPED, reason: ReleaseAttemptSkipReason.NOT_DRAFT }))
       .toEqual({ outcome: 'SKIPPED', reason: 'NOT_DRAFT' });
   });
 
-  it('reports the attempt as stored JSON: the start as an ISO string, every other value as it is', async () => {
+  it('reports the attempt as stored JSON, each check with its hold and its value as it is', async () => {
     const { store, service, sportLeague } = setup();
     const event = await readySyncedDraft(store, sportLeague.id, 3);
 
     const json = releaseAttemptResultToJson(await service.autoReleaseEvent(event.id));
 
-    expect(json).toMatchObject({ outcome: 'RELEASED', checks: expect.arrayContaining([{ key: 'NOT_STARTED', passed: true, value: event.startDate.toISOString() }]) });
+    expect(json).toMatchObject({ outcome: 'RELEASED', checks: expect.arrayContaining([{ key: 'FIELD_LOADED', passed: true, holds: 'EVERY_RELEASE', value: 3 }]) });
   });
 
   it('reports a release as one changed event, a hold as CHECK_FAILED with nothing changed, and a skip as nothing changed, each with the attempt as its result (#1861)', () => {
-    const released: ReleaseAttemptResult = { outcome: ReleaseAttemptOutcome.RELEASED, checks: [{ key: ReleaseCheckKey.FIELD_LOADED, passed: true, value: 3 }] };
-    const held: ReleaseAttemptResult = { outcome: ReleaseAttemptOutcome.HELD, checks: [{ key: ReleaseCheckKey.FIELD_LOADED, passed: false, value: 0 }], sameHoldAsBefore: false };
+    const released: ReleaseAttemptResult = { outcome: ReleaseAttemptOutcome.RELEASED, checks: [{ key: ReleaseCheckKey.FIELD_LOADED, passed: true, holds: ReleaseCheckHold.EVERY_RELEASE, value: 3 }] };
+    const held: ReleaseAttemptResult = { outcome: ReleaseAttemptOutcome.HELD, checks: [{ key: ReleaseCheckKey.FIELD_LOADED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: 0 }], sameHoldAsBefore: false };
     const skipped: ReleaseAttemptResult = { outcome: ReleaseAttemptOutcome.SKIPPED, reason: ReleaseAttemptSkipReason.NOT_DRAFT };
 
     expect(releaseAttemptJobOutcome(released)).toEqual({ changedCount: 1, result: releaseAttemptResultToJson(released) });
@@ -195,7 +213,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     const { store, service, sportLeague } = setup();
     const event = await readySyncedDraft(store, sportLeague.id, 3);
 
-    expect((await service.requireSummary(event.id, { adminCounts: true })).releaseChecks).toHaveLength(7);
+    expect((await service.requireSummary(event.id, { adminCounts: true })).releaseChecks).toHaveLength(6);
     expect((await service.requireSummary(event.id, { adminCounts: false })).releaseChecks).toBeUndefined();
     await service.releaseEvent(event.id);
     expect((await service.requireSummary(event.id, { adminCounts: true })).releaseChecks).toBeUndefined();
@@ -231,11 +249,24 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('have no tier') });
   });
 
-  it('refuses a manual release of a started draft with 409 SPORT_EVENT_ALREADY_STARTED, as before', async () => {
+  it('lets a root admin release a draft whose first slot already started: a late release serves the slots still to start (#2049)', async () => {
     const { store, service, sportLeague } = setup();
     const event = await readySyncedDraft(store, sportLeague.id, -1);
 
-    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_ALREADY_STARTED', statusCode: 409 });
+    await expect(service.releaseEvent(event.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
+  });
+
+  it('refuses a manual release while a reseeded slot lacks seeds inside the window, and allows it with only a warning before the window (#2049)', async () => {
+    const { store, service, sportLeague } = setup();
+    const inWindow = await readySyncedDraft(store, sportLeague.id, 3);
+    store.eventSlotOf(inWindow.id).pairing = SlotPairing.RESEEDED;
+    const early = await readySyncedDraft(store, sportLeague.id, 20);
+    store.eventSlotOf(early.id).pairing = SlotPairing.RESEEDED;
+
+    await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('3 active participant(s) have no seed') });
+    const earlyChecks = (await service.requireSummary(early.id, { adminCounts: true })).releaseChecks;
+    expect(earlyChecks).toContainEqual({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: ReleaseCheckHold.NOTHING, value: 3 });
+    await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
   });
 });
 

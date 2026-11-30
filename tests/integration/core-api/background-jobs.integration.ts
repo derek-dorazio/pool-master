@@ -7,7 +7,7 @@ import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckHold, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
 import { releaseSportEventJob, releaseSportEventJobHandler } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import {
   getAppPrisma,
@@ -253,8 +253,8 @@ describe('background job table (#1440)', () => {
   });
 
   it('keeps one Activity row for each change in an event\'s release hold: three sweeps holding it for the same checks leave one row, a changed hold a second, the release a third (#1865)', async () => {
-    const tiersMissing: ReleaseCheck = { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, value: 3 };
-    const setupsOff: ReleaseCheck = { key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, value: 0 };
+    const tiersMissing: ReleaseCheck = { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: 3 };
+    const setupsOff: ReleaseCheck = { key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, holds: ReleaseCheckHold.AUTOMATIC_RELEASE, value: 0 };
     const held = (sameHoldAsBefore: boolean, failing: ReleaseCheck): ReleaseAttemptResult => ({ outcome: ReleaseAttemptOutcome.HELD, checks: [failing], sameHoldAsBefore });
     const attempts: ReleaseAttemptResult[] = [
       held(false, tiersMissing),

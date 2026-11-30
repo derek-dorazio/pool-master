@@ -17,17 +17,17 @@ describe('EVENT_PAGE_TABS', () => {
 
 describe('releaseCheckValueText', () => {
   it('reads each check\'s value as data, singular and plural', () => {
-    expect(releaseCheckValueText({ key: 'NOT_STARTED', passed: true, value: '2026-05-07T12:00:00.000Z' }, preferences)).toMatch(/^Starts /);
-    expect(releaseCheckValueText({ key: 'ROUNDS_SCHEDULED', passed: true, value: 1 }, preferences)).toBe('1 round');
-    expect(releaseCheckValueText({ key: 'FIELD_LOADED', passed: true, value: 80 }, preferences)).toBe('80 participants active');
-    expect(releaseCheckValueText({ key: 'TIERS_ASSIGNED', passed: false, value: 1 }, preferences)).toBe('1 participant without a tier');
-    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: true, value: [] }, preferences)).toBe('None empty');
-    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: false, value: [5, 6] }, preferences)).toBe('Empty: Tier 5, Tier 6');
-    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, value: null }, preferences)).toBe('Not priced');
-    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, value: 2 }, preferences)).toBe('2 participants without a price');
-    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: true, value: [] }, preferences)).toBe('Complete');
-    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: false, value: ['seed the East'] }, preferences)).toBe('seed the East');
-    expect(releaseCheckValueText({ key: 'CONTEST_SETUPS_ON', passed: true, value: 2 }, preferences)).toBe('2 contest templates on');
+    expect(releaseCheckValueText({ key: 'ROUNDS_SCHEDULED', passed: true, holds: 'AUTOMATIC_RELEASE', value: 1 })).toBe('1 round');
+    expect(releaseCheckValueText({ key: 'FIELD_LOADED', passed: true, holds: 'EVERY_RELEASE', value: 80 })).toBe('80 participants active');
+    expect(releaseCheckValueText({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 1 })).toBe('1 participant without a tier');
+    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: [] })).toBe('None empty');
+    expect(releaseCheckValueText({ key: 'TIERS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: [5, 6] })).toBe('Empty: Tier 5, Tier 6');
+    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: null })).toBe('Not priced');
+    expect(releaseCheckValueText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 2 })).toBe('2 participants without a price');
+    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: true, holds: 'EVERY_RELEASE', value: [] })).toBe('Complete');
+    expect(releaseCheckValueText({ key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: ['seed the East'] })).toBe('seed the East');
+    expect(releaseCheckValueText({ key: 'SEEDS_PRESENT', passed: false, holds: 'NOTHING', value: 3 })).toBe('3 participants without a seed');
+    expect(releaseCheckValueText({ key: 'CONTEST_SETUPS_ON', passed: true, holds: 'AUTOMATIC_RELEASE', value: 2 })).toBe('2 contest templates on');
   });
 });
 

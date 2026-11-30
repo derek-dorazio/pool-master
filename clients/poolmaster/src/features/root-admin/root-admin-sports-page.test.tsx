@@ -344,9 +344,9 @@ describe('RootAdminSportsPage', () => {
     expect(updateSportLeagueMock).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Save off for an auto release outside 1 to 30 days, and Cancel goes back to the settings unsaved', async () => {
+  it('keeps Save off for an auto release outside the range the API sends, and Cancel goes back to the settings unsaved', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID }) } });
+    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID, autoReleaseDaysRange: { min: 2, max: 20 } }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: [] } });
     renderPage();
@@ -355,9 +355,9 @@ describe('RootAdminSportsPage', () => {
     await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
     const days = screen.getByTestId('root-admin-sport-league-settings-auto-release-input');
     await userEvent.clear(days);
-    await userEvent.type(days, '45');
+    await userEvent.type(days, '25');
 
-    expect(await screen.findByText('Enter 1 to 30 days, or leave it empty for no automatic release')).toBeInTheDocument();
+    expect(await screen.findByText('Enter 2 to 20 days, or leave it empty for no automatic release')).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-sport-league-settings-save')).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByTestId('root-admin-sport-league-settings-auto-release')).toHaveTextContent('7 days before start');

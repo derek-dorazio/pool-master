@@ -646,12 +646,13 @@ export interface ContestNotOpenEmailData {
   contestAdminUrl: string;
 }
 
-/** G1: an event starts within 7 days and is still a draft, so no league can build a contest on it. */
+/** G1: an event's next slot to start is within 7 days and it is still a draft, so no league can build a contest on it. */
 export interface EventStillDraftEmailData {
   firstName: string;
   eventName: string;
+  /** When its next slot to start starts (#2049): its own start until its first slot is under way. */
   startsAt: Date;
-  /** Whole days until it starts, counting a part day as one: 7 down to 1. */
+  /** Whole days until then, counting a part day as one: 7 down to 1. */
   daysLeft: number;
   /** What it needs before release, in the release refusal's words; empty when it is ready. */
   stillNeeded: string[];

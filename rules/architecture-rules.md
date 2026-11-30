@@ -407,13 +407,14 @@ Building toward ADR-0011:
   **A synced draft releases itself once every ready check passes** (Derek, 2026-11-18, #1823,
   superseding the October rule that release is always an admin's press): an hourly sweep queues
   one `RELEASE_SPORT_EVENT` job per synced draft inside its sport league's
-  `autoReleaseDaysBeforeStart` window (7 days unless changed; null turns it off), and the job
+  `autoReleaseDaysBeforeStart` window before its next slot to start (7 days unless changed;
+  null turns it off; #2049), and the job
   releases through the same path as the manual button. The ready checks are judged on the server
   only (`modules/events/release-checks.ts`) and carried on the event read as `releaseChecks`; the
   web app words them and never recomputes them. Each attempt's checks and values are the job's
   result, released or held. The manual "Release for contests" stays, refused by the same checks
-  less the three only the automatic release waits for (`blocksManualRelease`: rounds, provider
-  links, contest setups).
+  less those each check marks as holding only the automatic release (`holds`: rounds, provider
+  links, contest setups) and the warnings that hold nothing (missing seeds before the window).
 - **On a synced event the provider wins.** A field the provider feeds for the event itself
   (name, dates, venue, participants, games) is overwritten by the next sync, an admin's edit
   included. There is no admin-correction marker for event details (Derek, 2026-11-13, choosing

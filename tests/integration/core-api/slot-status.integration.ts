@@ -34,8 +34,8 @@ beforeEach(() => cleanupTestData());
 
 const KICKOFF = new Date('2027-01-10T18:00:00.000Z');
 
-/** A football week of `games` single games in one slot, scheduled, its lifecycle automatic. */
-async function week(games: number) {
+/** A football week of `games` single games in one slot, scheduled unless `status` says otherwise, its lifecycle automatic. */
+async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({
     where: { sport: Sport.FOOTBALL },
@@ -50,7 +50,7 @@ async function week(games: number) {
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2027),
     name: 'Week 18',
     startDate: KICKOFF,
-    status: 'SCHEDULED',
+    status,
     autoLifecycleEnabled: true,
   });
   await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]);
@@ -226,5 +226,29 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     const elsewhere = await setStatus(event.id, randomUUID(), SeasonSlotStatus.COMPLETED, admin.headers);
     expect(elsewhere.statusCode).toBe(404);
     expect(ErrorEnvelopeSchema.parse(elsewhere.json()).error.code).toBe('SEASON_SLOT_NOT_FOUND');
+  });
+});
+
+describe('a root admin releasing a draft whose slot is already under way (#2049)', () => {
+  it('releases it late, and the release\'s refresh moves the event to where its slot stands', async () => {
+    const admin = await createTestUser({ displayName: 'Late Release Admin', isRootAdmin: true });
+    const { event, matchIds, seasonSlotId } = await week(1, 'DRAFT');
+    await moveMatches(event.id, [{ id: expectDefined(matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
+    await service().refreshSlots(event.id);
+    expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.IN_PROGRESS);
+    // A draft does not follow its slots.
+    await service().refreshEvent(event.id);
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.DRAFT);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: event.id } });
+
+    const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/release`, headers: admin.headers, payload: {} });
+
+    expect(res.statusCode).toBe(200);
+    expect(SportEventResponseSchema.parse(res.json()).event.status).toBe(SportEventStatus.SCHEDULED);
+    // The release writes the refresh with it; a worker may already have run it, so its status is not asserted.
+    const refreshes = await getPrisma().backgroundJob.count({ where: { sportEventId: event.id, type: BackgroundJobType.REFRESH_EVENT_STATUS } });
+    expect(refreshes).toBe(1);
+    await service().refreshEvent(event.id);
+    expect(await eventStatus(event.id)).toBe(SportEventStatus.IN_PROGRESS);
   });
 });

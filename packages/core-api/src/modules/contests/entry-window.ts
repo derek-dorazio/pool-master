@@ -19,7 +19,7 @@
  * change an entry, or the deal would no longer be the one every entry was given.
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import { ContestStatus, isMatchUnplayed, MatchStatus, SeasonSlotStatus, SelectionType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, hasPeriodScores } from '@poolmaster/shared/domain';
+import { ContestStatus, isMatchUnplayed, MatchStatus, SeasonSlotStatus, SelectionType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, hasPeriodScores } from '@poolmaster/shared/domain';
 
 /**
  * The timing a check runs on: an event's, or a contest's window on it. A window has no start yet
@@ -47,9 +47,6 @@ export type ContestCutoffKind = (typeof ContestCutoffKind)[keyof typeof ContestC
 
 /** A Season slot a contest covers, as its window reads it: its event, its status, and its first game's start. */
 export type CoveredSlotTiming = Pick<ContestCoveredSlot, 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>;
-
-/** The covered slot statuses that start a contest's window: in progress or complete, never cancelled. */
-const STARTED_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
 
 export type ContestCutoff =
   | { kind: typeof ContestCutoffKind.FIRST_COVERED_GAME; coveredSlots: readonly CoveredSlotTiming[] }
@@ -105,7 +102,9 @@ export function cutoffTiming(
       if (covered.length === 0 || covered.some((slot) => slot.isTestData)) {
         return sportEvent;
       }
-      const started = covered.some((slot) => STARTED_SLOT_STATUSES.includes(slot.status));
+      // Started by the one slot rule (`hasSeasonSlotStarted`): by status here, and by a start passed
+      // through the window's start date, which every check reads with `hasSportEventStarted`.
+      const started = covered.some((slot) => isSeasonSlotStatusStarted(slot.status));
       const starts = covered.flatMap((slot) => (
         slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null ? [] : [slot.startsAt.getTime()]
       ));

@@ -6,13 +6,24 @@
  * budget setup covers, provider links for an unsynced event) is left out rather than passed.
  */
 
-import { assertNever, ReleaseCheckKey, type ReleaseCheck, type SportNoun } from '@poolmaster/shared/domain';
+import {
+  assertNever,
+  isWithinAutoReleaseWindow,
+  ReleaseCheckHold,
+  releaseCheckHoldOf,
+  ReleaseCheckKey,
+  type ReleaseCheck,
+  type SportNoun,
+} from '@poolmaster/shared/domain';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 
 /** What the checks are judged on: the event's admin counts and its release facts. */
 export interface ReleaseCheckInputs {
-  startDate: Date;
   now: Date;
+  /** When the event's next slot starts (`nextSlotToStart`), or null with none ahead. */
+  nextSlotStart: Date | null;
+  /** The sport league's automatic release window in days, or null with automatic release off. */
+  autoReleaseDays: number | null;
   scheduledRoundCount: number;
   participantCount: number;
   untieredParticipantCount: number;
@@ -27,30 +38,70 @@ export interface ReleaseCheckInputs {
    * tiers or under a price cap, so with none (a bowl slate) the tier and price checks are left out.
    */
   rosterSetupCount: number;
+  /** Whether one of the event's slots pairs by seed (`pairingNeedsSeeds`). */
+  pairsBySeed: boolean;
+  /** Active field participants with no seed. */
+  unseededParticipantCount: number;
+}
+
+type CheckOf<K extends ReleaseCheck['key']> = Extract<ReleaseCheck, { key: K }>;
+
+/** A check of a key whose hold is fixed: its verdict and value with that hold. */
+function check<K extends Exclude<ReleaseCheck['key'], typeof ReleaseCheckKey.SEEDS_PRESENT>>(
+  key: K,
+  passed: boolean,
+  value: CheckOf<K>['value'],
+): ReleaseCheck {
+  return { key, passed, value, holds: releaseCheckHoldOf(key) } as ReleaseCheck;
 }
 
 export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[] {
   const checks: ReleaseCheck[] = [
-    { key: ReleaseCheckKey.NOT_STARTED, passed: inputs.startDate.getTime() > inputs.now.getTime(), value: inputs.startDate },
-    { key: ReleaseCheckKey.ROUNDS_SCHEDULED, passed: inputs.scheduledRoundCount > 0, value: inputs.scheduledRoundCount },
-    { key: ReleaseCheckKey.FIELD_LOADED, passed: inputs.participantCount > 0, value: inputs.participantCount },
+    check(ReleaseCheckKey.ROUNDS_SCHEDULED, inputs.scheduledRoundCount > 0, inputs.scheduledRoundCount),
+    check(ReleaseCheckKey.FIELD_LOADED, inputs.participantCount > 0, inputs.participantCount),
   ];
   if (inputs.rosterSetupCount > 0) checks.push(
-    { key: ReleaseCheckKey.TIERS_ASSIGNED, passed: inputs.untieredParticipantCount === 0, value: inputs.untieredParticipantCount },
-    { key: ReleaseCheckKey.TIERS_FILLED, passed: inputs.emptyTierNumbers.length === 0, value: [...inputs.emptyTierNumbers] },
+    check(ReleaseCheckKey.TIERS_ASSIGNED, inputs.untieredParticipantCount === 0, inputs.untieredParticipantCount),
+    check(ReleaseCheckKey.TIERS_FILLED, inputs.emptyTierNumbers.length === 0, [...inputs.emptyTierNumbers]),
     inputs.isPriced
-      ? { key: ReleaseCheckKey.PRICES_ASSIGNED, passed: inputs.unpricedParticipantCount === 0, value: inputs.unpricedParticipantCount }
-      : { key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, value: null },
+      ? check(ReleaseCheckKey.PRICES_ASSIGNED, inputs.unpricedParticipantCount === 0, inputs.unpricedParticipantCount)
+      : check(ReleaseCheckKey.PRICES_ASSIGNED, false, null),
   );
   if (inputs.bracketBlockers !== null) {
-    checks.push({ key: ReleaseCheckKey.BRACKET_COMPLETE, passed: inputs.bracketBlockers.length === 0, value: [...inputs.bracketBlockers] });
+    checks.push(check(ReleaseCheckKey.BRACKET_COMPLETE, inputs.bracketBlockers.length === 0, [...inputs.bracketBlockers]));
   }
-  checks.push({ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: inputs.contestSetupCount > 0, value: inputs.contestSetupCount });
+  // Seeds are judged once the field is known; an empty field is FIELD_LOADED's to report.
+  if (inputs.pairsBySeed && inputs.participantCount > 0) {
+    checks.push({
+      key: ReleaseCheckKey.SEEDS_PRESENT,
+      passed: inputs.unseededParticipantCount === 0,
+      value: inputs.unseededParticipantCount,
+      holds: seedsHold(inputs),
+    });
+  }
+  checks.push(check(ReleaseCheckKey.CONTEST_SETUPS_ON, inputs.contestSetupCount > 0, inputs.contestSetupCount));
   return checks;
 }
 
+/**
+ * What missing seeds hold (#2049): every release once the event is inside its league's automatic
+ * release window, when the pairing must have them; before then only a warning. A league with
+ * automatic release off has no window, so it is warned only.
+ */
+function seedsHold({ nextSlotStart, autoReleaseDays, now }: ReleaseCheckInputs): ReleaseCheckHold {
+  return autoReleaseDays !== null && isWithinAutoReleaseWindow(nextSlotStart, autoReleaseDays, now)
+    ? ReleaseCheckHold.EVERY_RELEASE
+    : ReleaseCheckHold.NOTHING;
+}
+
+/** The failed checks that hold a release of either kind; a warning holds nothing and is left out. */
 export function failedReleaseChecks(checks: readonly ReleaseCheck[]): ReleaseCheck[] {
-  return checks.filter((check) => !check.passed);
+  return checks.filter((each) => !each.passed && each.holds !== ReleaseCheckHold.NOTHING);
+}
+
+/** The failed checks that refuse a root admin's release: those that hold every release. */
+export function manualReleaseBlockers(checks: readonly ReleaseCheck[]): ReleaseCheck[] {
+  return failedReleaseChecks(checks).filter((each) => each.holds === ReleaseCheckHold.EVERY_RELEASE);
 }
 
 /**
@@ -59,8 +110,6 @@ export function failedReleaseChecks(checks: readonly ReleaseCheck[]): ReleaseChe
  */
 export function describeFailedReleaseCheck(check: ReleaseCheck, participant: SportNoun): string[] {
   switch (check.key) {
-    case ReleaseCheckKey.NOT_STARTED:
-      return ['its start time has passed'];
     case ReleaseCheckKey.ROUNDS_SCHEDULED:
       return ['its rounds are not scheduled'];
     case ReleaseCheckKey.FIELD_LOADED:
@@ -73,6 +122,8 @@ export function describeFailedReleaseCheck(check: ReleaseCheck, participant: Spo
       return check.value === null ? ['its prices have not been assigned'] : [`${check.value} active participant(s) have no price`];
     case ReleaseCheckKey.BRACKET_COMPLETE:
       return check.value;
+    case ReleaseCheckKey.SEEDS_PRESENT:
+      return [`${check.value} active participant(s) have no seed`];
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return ['its sport league has no active contest setup'];
     default:

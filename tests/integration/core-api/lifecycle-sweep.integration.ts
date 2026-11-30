@@ -27,6 +27,7 @@ import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBa
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { linkTestSlot } from '../../support/test-slots';
 
 let jobLock: PostgresJobLock;
 
@@ -145,8 +146,9 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const comingUp = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 8.5 });
     // Its first kickoff is in two hours, so the three-hour entry reminder is due.
     const closing = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 2 * HOUR), status: SportEventStatus.SCHEDULED });
-    // Starts in three days and is still a draft, so every active root admin is told.
+    // Still a draft whose next slot starts in three days (#2049), so every active root admin is told.
     const stillDraft = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3, status: SportEventStatus.DRAFT });
+    await linkTestSlot(getPrisma(), stillDraft.event);
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const open = await contestOn(league.id, [started.event.id], ContestStatus.OPEN);
     const live = await contestOn(league.id, [underWay.event.id], ContestStatus.ACTIVE);
