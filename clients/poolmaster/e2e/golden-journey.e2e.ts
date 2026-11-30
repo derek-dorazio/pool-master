@@ -1091,9 +1091,10 @@ test('act 6: completing the event settles the contest and freezes its standing a
     await expect(page.getByTestId('cup-race-chart')).toBeVisible();
   });
 
-  await test.step('the settled contest counts in this year\'s league championship, which Championships opens on', async () => {
-    // The championship counts a contest in the year it went final, which is now.
-    await page.goto(`/league/${run.leagueCode}/championships`);
+  await test.step('the settled contest counts in its championship year\'s league championship', async () => {
+    // Completing the tournament's slot finished its Season and its contest is final, so that year
+    // may already be closed and Championships open on the next: read the contest's year itself.
+    await page.goto(`/league/${run.leagueCode}/championships/${state.championshipYear}`);
     await expect(page.getByTestId('championship')).toBeVisible();
     await expect(page.getByTestId('championship-progress')).toHaveText(/^[1-9]\d* contests? final$/);
     await expect(page.getByTestId('championship-standings')).toBeVisible();
