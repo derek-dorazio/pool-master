@@ -147,6 +147,8 @@ export const ReadMemoKey = {
   sportEvent: 'sport-event:',
   /** An event's tier slots (#2044): under the event's prefix, so every write that forgets the event forgets them. */
   sportEventTierSlots: 'sport-event:tier-slots:',
+  /** A slot's tier rows, by the slot: under the event's prefix, so every write that forgets the event forgets them too. */
+  sportEventSlotTiers: 'sport-event:slot-tiers:',
   sportLeague: 'sport-league:',
   user: 'user:',
 } as const;

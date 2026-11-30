@@ -1,5 +1,5 @@
 import type { ContestConfigTemplateDto, EffectiveTierDto } from '@poolmaster/shared/dto';
-import { contestFormatForSelectionType, type ContestConfigTemplate } from '@poolmaster/shared/domain';
+import { CONTEST_RULES_LIMITS, contestFormatForSelectionType, type ContestConfigTemplate } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 
 export function mapContestConfigTemplateDto(
@@ -19,6 +19,7 @@ export function mapContestConfigTemplateDto(
     isDefault: template.isDefault,
     active: template.active,
     configuration: template.configJson,
+    rulesLimits: { ...CONTEST_RULES_LIMITS },
   };
 }
 

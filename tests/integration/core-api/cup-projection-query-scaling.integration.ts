@@ -164,7 +164,7 @@ function livePredictionContest(selectionType: typeof SelectionType.PICK_EM | typ
         selectionType,
       },
     });
-    await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), selectionType, configJson: PREDICTION_RULES[selectionType] } });
+    await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: PREDICTION_RULES[selectionType] } });
     const games = selectionType === SelectionType.SURVIVOR ? week.games.slice(0, 1) : week.games;
     for (const [team, squad] of seeded.squads.entries()) {
       const entry = await prisma.contestEntry.create({

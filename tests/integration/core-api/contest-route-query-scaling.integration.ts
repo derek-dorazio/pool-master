@@ -251,7 +251,6 @@ async function seedContestsInSportLeagues(
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Contest ${seeded.suffix} ${index}`,
         status,
-        contestFormat: bracket ? 'PREDICTION' : 'ROSTER',
         selectionType: bracket ? SelectionType.BRACKET : SelectionType.TIERED,
         entries: { create: { squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: { sportEventId: event.id } } } },
       },
@@ -296,7 +295,6 @@ async function seedTemplates(templates: number) {
     data: Array.from({ length: templates }, (_, index) => ({
       sportLeagueId,
       coverageMode: 'ONE_SLOT' as const,
-      contestFormat: 'ROSTER' as const,
       selectionType: SelectionType.TIERED,
       templateKey: `${SCALING_TEMPLATE_KEY}-${String(index)}`,
       name: `Scaling Template ${String(index)}`,
@@ -346,7 +344,7 @@ async function seedPredictionContest(selectionType: PredictionType, { entries, w
       selectionType,
     },
   });
-  await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), selectionType, configJson: RULES_OF[selectionType] } });
+  await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: RULES_OF[selectionType] } });
   const predictions = new PrismaContestEntryMatchPredictionRepository(getAppPrisma());
   const settledAt = new Date();
   const contestEntries = [];
