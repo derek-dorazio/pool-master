@@ -731,6 +731,18 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     })));
   });
 
+  it('logs a detail from no known provider apart from a job whose event is gone, and writes no field for it', async () => {
+    const prisma = unmappedPrisma();
+    const logger = fakeLogger();
+
+    const result = await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), logger)
+      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), providerId: 'no-such-feed', participants: [golfer('x-1', 'Tom Kim', 'no-such-feed')] }, JOB_SCOPE);
+
+    expect(result.value.sportEventParticipantsPersisted).toBe(0);
+    expect(prisma.sportEvent.findUnique).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith({ providerId: 'no-such-feed', sportEventId: JOB_SCOPE.sportEventId }, 'Event detail is from no known provider, so its field is not written');
+  });
+
   it('creates no participant for a feed whose provider has no Provider row, since its mappings could be keyed to none', async () => {
     const prisma = unmappedPrisma();
 

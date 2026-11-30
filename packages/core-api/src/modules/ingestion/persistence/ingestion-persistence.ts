@@ -305,6 +305,9 @@ export class IngestionPersistence {
     // The event the sync is about (#2182), never every event the provider's id reaches (one per
     // competition its games reach, #2154: each has a sync of its own), with its league through its Season.
     const providerCode = providerCodeOfSourceId(detail.providerId);
+    if (providerCode === undefined) {
+      this.logger?.warn({ providerId: detail.providerId, sportEventId: scope.sportEventId }, 'Event detail is from no known provider, so its field is not written');
+    }
     const persistedEvent = providerCode === undefined ? null : await this.prisma.sportEvent.findUnique({
       where: { id: scope.sportEventId },
       include: {
