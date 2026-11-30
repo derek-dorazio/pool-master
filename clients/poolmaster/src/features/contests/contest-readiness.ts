@@ -1,4 +1,4 @@
-import { enumLabel, sportWord } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel, sportWord } from '@poolmaster/shared/display-strings';
 import type { ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 
 const HOUR_MS = 60 * 60_000;
@@ -68,7 +68,7 @@ export function getContestReadinessChecks(
       isMet: contest.openBlockedBy === null,
       label: contest.openBlockedBy !== null
         ? enumLabel('ContestOpeningReason', contest.openBlockedBy)
-        : contest.startsAt ? `Entries close ${formatStartsIn(contest.startsAt, now)}` : 'Entries close at its first game',
+        : contest.startsAt ? `Entries close ${formatStartsIn(contest.startsAt, now)}` : displayString('word.entriesCloseAtFirstGame'),
     },
   ];
 }

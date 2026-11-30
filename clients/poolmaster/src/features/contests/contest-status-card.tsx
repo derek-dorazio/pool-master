@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestStatus, SelectionType, sportVocabulary } from '@poolmaster/shared/domain';
 import type { ContestDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import {
@@ -107,7 +108,7 @@ function OpenCard({
         ? [
           { label: 'Entries', testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
           { label: 'Yet to enter', testId: 'contest-stat-teams-to-go', value: formatNumber(Math.max(teamCount - entered.teamCount, 0), locale) },
-          { label: 'Until close', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : 'Not scheduled' },
+          { label: 'Until close', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') },
         ]
         : undefined}
       status={contest.status}
@@ -145,8 +146,8 @@ function DrawOpenCard({
 
   const { eventStart, participant } = sportVocabulary(event.sport);
   // The contest's start is the API's, from its first covered game (#2015); none until that game is scheduled.
-  const startsAt = contest.startsAt ? formatDateTimeDisplay(contest.startsAt, displayPreferences) : 'not scheduled yet';
-  const untilStart = { label: 'Until it starts', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : 'Not scheduled' };
+  const startsAt = contest.startsAt ? formatDateTimeDisplay(contest.startsAt, displayPreferences) : displayString('word.notScheduledYet');
+  const untilStart = { label: 'Until it starts', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') };
 
   if (drawnAt) {
     return (
