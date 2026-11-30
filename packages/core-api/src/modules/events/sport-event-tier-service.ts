@@ -233,8 +233,12 @@ export class SportEventTierService {
       tierCounts ?? this.deps.tiers.findBySlots(slotIds).then((tiers) => new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length]))),
       this.deps.tiers.countValuations(slotIds),
     ]);
+    const filledBySlot = new Map<string, number[]>();
+    for (const tier of placed) {
+      filledBySlot.set(tier.sportEventSlotId, [...filledBySlot.get(tier.sportEventSlotId) ?? [], tier.count]);
+    }
     return new Map(slotIds.map((slotId) => {
-      const filled = placed.filter((tier) => tier.sportEventSlotId === slotId).map((tier) => tier.count);
+      const filled = filledBySlot.get(slotId) ?? [];
       const empty = Math.max(0, (counted.get(slotId) ?? 0) - filled.length);
       return [slotId, [...filled.sort((left, right) => right - left), ...Array.from({ length: empty }, () => 0)]];
     }));
