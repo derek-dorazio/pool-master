@@ -12,7 +12,7 @@
 
 import { MatchSide, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderBracketMatch, ProviderParticipant, ProviderRosterPlayer, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
+import type { ProviderBracketMatch, ProviderParticipant, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
 import { NFL_GAMES_ENDPOINT, NflSeasonType, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
@@ -202,6 +202,18 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
     homeTeamExternalId: participantFeedId(required(required(game.home_team, game.id, 'home_team').id, game.id, 'home_team.id')),
     awayTeamExternalId: participantFeedId(required(required(game.visitor_team, game.id, 'visitor_team').id, game.id, 'visitor_team.id')),
     scheduledAt: new Date(required(game.date, game.id, 'date')),
+  };
+}
+
+/**
+ * A week event read by its slots' codes (#2182): its games, read by `NFL_GAMES_ENDPOINT`'s row,
+ * with their teams as its field, under the id it was asked by. The row's mapper, beside its row.
+ */
+export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): SportEventDetail {
+  return {
+    ...toNflGamesEvent(eventId, eventId, games, { rounds: 1, complete: true }),
+    participants: toNflFieldParticipants(games),
+    games: toNflScheduledGames(games),
   };
 }
 

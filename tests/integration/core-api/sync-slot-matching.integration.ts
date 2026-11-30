@@ -410,6 +410,25 @@ describe('The events sync gives a REST_OF_PHASE slot the games of its window no 
     expect(links.map((link) => link.externalId)).toEqual([slate.externalId, slate.externalId]);
   });
 
+  it('never gives one event slots of two competitions, though one provider event\'s games reach both, so any of an event\'s slots names its competition for its feed scope', async () => {
+    const { league, slotIds } = await windowedLeague([
+      { key: 'quarterfinal', window: windowOf('2027-12-30T10:00:00Z', '2028-01-02T12:00:00Z', 'CONFIRMED'), competitionCode: 'CFP' },
+      { key: 'bowls', window: windowOf('2027-12-13T10:00:00Z', '2028-01-26T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'BOWLS' },
+    ]);
+    const sync = buildSync({ events: [seasonSlate([kickoff('2027-12-20T17:00:00Z'), kickoff('2027-12-31T21:00:00Z', ['seed-1', 'seed-4'])])] });
+
+    await runSync(sync, league.id);
+    await placeSeeds(league.id, ['seed-1', 'seed-4'], slotIds.get('quarterfinal'));
+    await runSync(sync, league.id);
+
+    const events = await getPrisma().sportEvent.findMany({
+      where: { sportLeagueId: league.id },
+      select: { slots: { select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { code: true } } } } } } } } },
+    });
+    const competitionsPerEvent = events.map((event) => [...new Set(event.slots.map((slot) => slot.seasonSlot.seasonCompetition.competition.code))]);
+    expect(competitionsPerEvent.map((codes) => codes.join(',')).sort((a, b) => a.localeCompare(b))).toEqual(['BOWLS', 'CFP']);
+  });
+
   it('records the games the bowls hold, in one row each, and takes a quarterfinal off the bowls once its seeds are on the CFP field', async () => {
     const { league, slotIds } = await bowlsAndPlayoff();
     const placedIn = async () => (await getPrisma().sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({

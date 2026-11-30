@@ -87,7 +87,7 @@ import { PlayoffsReader } from './series-playoffs-reader';
 import { EplReader } from './epl-reader';
 import { parseWorldCupScope } from './fifa-world-cup-mapping';
 import { WorldCupReader } from './fifa-world-cup-reader';
-import { parseNflScope, toGameScoreUpdates, toNflFieldParticipants, toNflGamesEvent, toNflScheduledGames } from './nfl-mapping';
+import { parseNflScope, toGameScoreUpdates, toNflSlotDetail } from './nfl-mapping';
 import { NFL_GAMES_ENDPOINT } from './nfl-contract';
 import { toEplGameScoreUpdates } from './epl-mapping';
 import { EPL_MATCHES_ENDPOINT } from './soccer-contract';
@@ -311,12 +311,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const eplReader = new EplReader(this.client);
     this.slotGameLeagues = {
       nfl: slotGameLeague(this.client, NFL_GAMES_ENDPOINT, {
-        details: (eventId, _season, games) =>
-          Promise.resolve({
-            ...toNflGamesEvent(eventId, eventId, games, { rounds: 1, complete: true }),
-            participants: toNflFieldParticipants(games),
-            games: toNflScheduledGames(games),
-          }),
+        details: (eventId, _season, games) => Promise.resolve(toNflSlotDetail(eventId, games)),
         scores: toGameScoreUpdates,
       }),
       epl: slotGameLeague(this.client, EPL_MATCHES_ENDPOINT, {
