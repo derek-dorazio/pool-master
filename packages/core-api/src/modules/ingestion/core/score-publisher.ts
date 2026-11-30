@@ -23,7 +23,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerCodeOfSourceId, SportEventStatus } from '@poolmaster/shared/domain';
+import { JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
 import type { DomainEvents } from '../../domain-events';
@@ -86,13 +86,19 @@ export interface LiveScoreGameFinding {
   providerValue: string;
 }
 
+/** The event a live-score batch is for: the one its sync is about (#2182). */
+export interface LiveScoreScope {
+  sportEventId: string;
+}
+
 /**
- * Validate and persist. Returns event-side persistence diagnostics for
+ * Validate and persist into the event the sync is about. Returns event-side persistence diagnostics for
  * normalized round and standing rows; skipped provider rows are counted in
  * stats but are not written as fake diagnostic entities.
  */
 export async function publishLiveScoreUpdate(
   result: LiveScoreResult,
+  scope: LiveScoreScope,
   deps: LiveScorePublisherDeps,
 ): Promise<LiveScorePersistenceResult> {
   // 1. Validate before anything is persisted.
@@ -110,28 +116,23 @@ export async function publishLiveScoreUpdate(
   const validated = parsed.data;
   const updatesReturned = countLiveScoreUpdates(validated);
 
-  // 2/3. Resolve external → internal SportEvent so persistence is scoped
-  // to one event, then dispatch to the per-category persistence path.
-  // The event the provider knows by this id (#2004), and its league, and sport, through its Season.
-  const providerCode = providerCodeOfSourceId(deps.providerId);
-  const sportEvent = providerCode === undefined ? null : (await deps.prisma.sportEventProviderMapping.findFirst({
-    where: { provider: { code: providerCode }, externalId: validated.externalEventId },
+  // 2/3. The event the sync is about (#2182), never one re-found by the provider's id for it: one
+  // provider event can reach several competitions' events (#2154). With its league and sport,
+  // through its Season, then the per-category persistence path.
+  const sportEvent = await deps.prisma.sportEvent.findUnique({
+    where: { id: scope.sportEventId },
     select: {
-      sportEvent: {
-        select: {
-          id: true, status: true,
-          sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
-        },
-      },
+      id: true, status: true,
+      sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
     },
-  }))?.sportEvent ?? null;
+  });
   if (!sportEvent) {
     deps.logger?.warn(
       {
         action: 'liveScore.publish.unknownSportEvent',
-        data: { providerId: deps.providerId, externalEventId: validated.externalEventId, category: validated.category },
+        data: { providerId: deps.providerId, sportEventId: scope.sportEventId, category: validated.category },
       },
-      'Skipping live-score persistence — no internal SportEvent matches (providerId, externalEventId)',
+      'Skipping live-score persistence — the event the sync is about is gone',
     );
     // The WARN above is the diagnostic record.
     return {
@@ -149,7 +150,7 @@ export async function publishLiveScoreUpdate(
     deps.logger?.warn(
       {
         action: 'liveScore.publish.eventNotInProgress',
-        data: { providerId: deps.providerId, externalEventId: validated.externalEventId, sportEventId: sportEvent.id, status: sportEvent.status },
+        data: { providerId: deps.providerId, sportEventId: sportEvent.id, status: sportEvent.status },
       },
       'Skipping live-score persistence — the event is not scheduled or in progress',
     );
@@ -176,7 +177,6 @@ export async function publishLiveScoreUpdate(
         action: 'liveScore.publish.categoryNotAccepted',
         data: {
           providerId: deps.providerId,
-          externalEventId: validated.externalEventId,
           sportEventId: sportEvent.id,
           sport: sportEvent.sportLeagueSeason.sportLeague.sport.sport,
           category: validated.category,

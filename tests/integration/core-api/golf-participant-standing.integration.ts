@@ -10,9 +10,13 @@ import {
   integrationSyncFindings,
 } from '../helpers';
 import { PeriodUnit, Sport } from '@poolmaster/shared/domain';
-import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
+import { publishLiveScoreUpdate, type LiveScorePublisherDeps } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
+import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
-import { fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
+import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
+
+/** Publishes scores as a scores job does, for the event the test linked the result's id to. */
+const publishLinked = async (result: LiveScoreResult, deps: LiveScorePublisherDeps) => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerId: deps.providerId, externalId: result.externalEventId }), deps);
 import { expectDefined } from '../../support/expect-defined';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';
@@ -92,7 +96,7 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
       },
     });
 
-    const persisted = await publishLiveScoreUpdate(
+    const persisted = await publishLinked(
       {
         category: 'GOLF',
         externalEventId: 'golf-standing-event-1',
@@ -210,7 +214,7 @@ describe('Golf live-score persistence', () => {
   it('writes each round and standing only for the named event', async () => {
     const { event, sepByKey, otherSepByKey } = await createLiveField('scoped', ['rory', 'tiger']);
 
-    const persisted = await publishLiveScoreUpdate({
+    const persisted = await publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [
@@ -238,7 +242,7 @@ describe('Golf live-score persistence', () => {
   it('records non-finishers as WITHDRAWN and a missed cut as ELIMINATED on the cross-sport standing', async () => {
     const { event, sepByKey } = await createLiveField('status', ['dnf', 'dsq', 'cut']);
 
-    await publishLiveScoreUpdate({
+    await publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [
@@ -262,8 +266,8 @@ describe('Golf live-score persistence', () => {
     };
     const deps = { prisma: getAppPrisma(), providerId: PROVIDER, domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, scoringFamilyForEvent, findings: integrationSyncFindings() };
 
-    await publishLiveScoreUpdate(result, deps);
-    const second = await publishLiveScoreUpdate(result, deps);
+    await publishLinked(result, deps);
+    const second = await publishLinked(result, deps);
 
     expect(second.writeDiagnostics.summary).toEqual({ total: 2, unchanged: 2, created: 0, updated: 0, deleted: 0 });
     expect(second.writeDiagnostics.rows).toEqual(expect.arrayContaining([
@@ -284,7 +288,7 @@ describe('Golf live-score persistence', () => {
     const { event, sepByKey } = await createLiveField('first-score', ['rory']);
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
 
-    const persisted = await publishLiveScoreUpdate({
+    const persisted = await publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'first-score-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -301,7 +305,7 @@ describe('Golf live-score persistence', () => {
       const { event, sepByKey } = await createLiveField(`closed-${status.toLowerCase()}`, ['rory']);
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status } });
 
-      const persisted = await publishLiveScoreUpdate({
+      const persisted = await publishLinked({
         category: 'GOLF',
         externalEventId: event.externalId,
         rounds: [{ participantExternalId: `closed-${status.toLowerCase()}-rory`, round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -318,7 +322,7 @@ describe('Golf live-score persistence', () => {
   it('writes nothing for a round the provider sent without strokes', async () => {
     const { event, sepByKey } = await createLiveField('nostrokes', ['rory']);
 
-    const persisted = await publishLiveScoreUpdate({
+    const persisted = await publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'nostrokes-rory', round: 1, strokes: null, scoreToPar: -2, status: null }],
@@ -334,7 +338,7 @@ describe('Golf live-score persistence', () => {
   it('skips a round whose provider id maps to no participant, and persists the rest', async () => {
     const { event } = await createLiveField('unmapped', ['rory']);
 
-    const persisted = await publishLiveScoreUpdate({
+    const persisted = await publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [
