@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   listSportLeagueParticipants: vi.fn(),
   listProviderSyncFindingSlotChoices: vi.fn(),
   linkProviderSyncFindingSlot: vi.fn(),
+  rerunProviderSyncFindingRatings: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -67,6 +68,10 @@ const SLOT_CHOICES = [
   { slotDefinitionId: 'slot-masters', key: 'MASTERS', slotKind: 'TOURNAMENT', weekNumber: null, name: 'Masters Tournament', patterns: ['masters tournament'] },
   { slotDefinitionId: 'slot-memorial', key: 'MEMORIAL_TOURNAMENT', slotKind: 'TOURNAMENT', weekNumber: null, name: 'the Memorial Tournament', patterns: ['the memorial tournament'] },
 ] as const;
+const RATING_HISTORY = finding({
+  id: 'finding-6', kind: 'PLAYER_RATING_HISTORY_MISSING', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
+  provider: null, providerValue: 'team-chiefs', providerValueName: 'Kansas City Chiefs', actions: ['RERUN_RATINGS', 'RESOLVE', 'WAIVE'],
+});
 const WAIVED = finding({
   id: 'finding-3', status: 'WAIVED', providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',
   statusChangedBy: { id: 'admin-1', displayName: 'Root Admin' }, actions: ['REOPEN'],
@@ -185,6 +190,33 @@ describe('RootAdminSyncFindingsPage', () => {
 
     expect(dialog.queryByTestId(`${DIALOG}-MAP_PARTICIPANT`)).not.toBeInTheDocument();
     expect(dialog.getByTestId(`${DIALOG}-RESOLVE`)).toBeInTheDocument();
+  });
+
+  it('re-runs a league\'s ratings from a missing rating history finding with one click, leaving the finding for the run to resolve', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RATING_HISTORY] } });
+    mocks.rerunProviderSyncFindingRatings.mockResolvedValue({ data: { finding: RATING_HISTORY } });
+    renderPage();
+
+    await openFinding('finding-6');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RERUN_RATINGS`));
+
+    await waitFor(() => expect(mocks.rerunProviderSyncFindingRatings).toHaveBeenCalledWith(expect.objectContaining({ path: { findingId: 'finding-6' } })));
+    expect(screen.queryByTestId(`${DIALOG}-error`)).not.toBeInTheDocument();
+  });
+
+  it('shows why when a re-run of the ratings is refused, keeping the finding open', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RATING_HISTORY] } });
+    mocks.rerunProviderSyncFindingRatings.mockResolvedValue({
+      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', message: 'A RESOLVED finding does not offer RERUN_RATINGS.' } },
+      response: { status: 409 },
+    });
+    renderPage();
+
+    await openFinding('finding-6');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RERUN_RATINGS`));
+
+    expect(await screen.findByTestId(`${DIALOG}-error`)).toBeInTheDocument();
+    expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
   });
 
   it('resolves a finding with one click and reloads the findings', async () => {

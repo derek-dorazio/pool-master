@@ -72,7 +72,7 @@ const OPTIONAL_COLUMNS = {
     id: 'rating',
     header: 'Rating',
     meta: { info: 'The player\'s rating: their average score over their team\'s latest completed games, as the league\'s rating profile counts it. What player tiers and prices order by.', type: { kind: 'number' } },
-    // One decimal place reads cleanly; the stored rating keeps its full value.
+    // One decimal place reads cleanly; the stored rating keeps two.
     cell: ({ getValue }) => <RatingCell rating={getValue()} />,
   }),
   ratingAsOf: columnHelper.accessor((participant) => (participant.roster?.ratingAsOf == null ? null : slotLabel(participant.roster.ratingAsOf)), {
