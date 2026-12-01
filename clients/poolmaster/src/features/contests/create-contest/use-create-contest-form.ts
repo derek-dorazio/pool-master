@@ -200,6 +200,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   );
   const presets = useMemo(() => presetsFor(contestType), [presetsFor, contestType]);
   // Whether the contest type scores an entry's picks: the API's format on its templates (#2192).
+  // A type with no presets for the event reads as not scoring picks; every offered type has templates today.
   const scoresPicks = presets.some((preset) => preset.contestFormat === ContestFormat.PREDICTION);
   // poolmaster-allow-list-lookup: the chosen one of the active contest templates the picker lists anyway
   const selectedTemplate = templatesQuery.data?.find((template) => template.id === selectedTemplateId) ?? null;
