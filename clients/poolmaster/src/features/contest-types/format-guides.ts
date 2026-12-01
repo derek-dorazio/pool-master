@@ -1,4 +1,4 @@
-import type { SelectionType } from '@poolmaster/shared/domain';
+import type { ContestType } from '@poolmaster/shared/domain';
 
 /**
  * How one way to play goes, on the How to Play page: a line on its card, at most two lines on a
@@ -10,11 +10,11 @@ export interface FormatGuide {
 }
 
 /**
- * Each way to play's guide on the How to Play page (#878). A `Record` over the selection types,
+ * Each way to play's guide on the How to Play page (#878). A `Record` over the contest types,
  * so a new way to play gains its guide with its definition, as a sport gains its line in
  * `SPORT_BLURBS`.
  */
-export const FORMAT_GUIDES: Record<SelectionType, FormatGuide> = {
+export const FORMAT_GUIDES: Record<ContestType, FormatGuide> = {
   TIERED: {
     summary: 'One pick per tier, from favorites to long shots.',
     steps: [

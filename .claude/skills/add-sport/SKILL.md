@@ -25,7 +25,7 @@ Fill in a refinement table for the sport before any code, one row per decision:
 | Sport leagues | Which real-world leagues or tours run its events (one sport, many leagues: auto racing has F1, IndyCar and NASCAR) |
 | Event and field | What one event is, how big its field is, how many rounds or stages |
 | Seeding source | Ranking, seed lines or odds: what feeds tiers and budget prices, and how an admin gets it in before release |
-| Selection types | Which existing selection types fit: roster picks (tiered, budget, random draw), and for a sport played in games the prediction types too (bracket, pick'em, survivor) |
+| Contest types | Which existing contest types fit: roster picks (tiered, budget, random draw), and for a sport played in games the prediction types too (bracket, pick'em, survivor) |
 | Scoring rules and presets | How a participant scores, and any per-league presets |
 | Results source | Admin entry only, or a provider feed |
 | Vocabulary | Participant, round, knocked out, event start, as the audience says them |
@@ -63,7 +63,7 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
    Reusing a family is the normal case and needs no new tables. A **new** family is a model
    change and a much larger slice: stop and confirm with the user.
 2. **Participant type.** Individual or team.
-3. **Selection types.** List the ones the sport offers in its definition's `selectionTypes`;
+3. **Contest types.** List the ones the sport offers in its definition's `contestTypes`;
    contest create refuses any other. What fits follows the scoring family:
    - Every sport: the roster picks, `TIERED`, `BUDGET_PICK` and `RANDOM_DRAW`.
    - A sport played in games (head to head) can add the prediction types: `BRACKET`, a knockout
@@ -75,7 +75,7 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
      (an NFL pick'em or survivor across weeks). Which slots a template covers is its
      `ContestConfigTemplateSlot` rows and `coverageMode`, so the sport adds nothing for it; a
      field pool never spans events (ADR 0014).
-   A new selection type is separate work through the selection-engine registry, not part of
+   A new contest type is separate work through the selection-engine registry, not part of
    adding a sport.
    Which of these a league should offer, and how many variations of each, is a judgement, not a
    rule: start from the recommendations in `docs/CONTEST-TEMPLATE-GUIDELINES.md` (the 12-team
@@ -193,9 +193,9 @@ In order:
    sport already there. Then open both pages and read the sport's section
    (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*, item 12).
 9. **Tests.** The registry conformance suite covers the new definition automatically; make
-   sure it runs. Add the sport's row to the sport x selection-type scenario suite
+   sure it runs. Add the sport's row to the sport x contest-type scenario suite
    (`tests/functional/sport-selection-scenarios.functional.ts`): one played event from its
-   last-season test seed (step 11), which yields a journey per roster selection type, from
+   last-season test seed (step 11), which yields a journey per roster contest type, from
    preset to settled board. Add integration coverage for any new query (`rules/testing-rules.md` §9
    *Integration Test Depth Requirement*), and one end-to-end journey: create event, seed field,
    create contest, enter, score, settle (`rules/testing-rules.md` §6 *Functional and Browser
@@ -241,7 +241,7 @@ down: a lesson that was true mid-series may not be by the end.
 ## Where this goes wrong
 
 - **Reading an event's definition off its sport alone.** The participant type and scoring
-  family are the sport league's, so anything decided for an event (its family, selection
+  family are the sport league's, so anything decided for an event (its family, contest
   types, scoring definitions, tiers, rounds) reads `eventSportDefinition(event)`, and whether
   it plays matches reads its slots' match format through `eventPlaysMatches(event)`. Whatever builds an event shape
   for a service (contest setup's event reader) carries the league's two along; the types
@@ -343,7 +343,7 @@ down: a lesson that was true mid-series may not be by the end.
   them, and a tiered entry picks from every tier. A variation that wants fewer tiers is a
   different tier profile on the sport league, not a new tier layout or a contest setting.
 - **Squares on a league whose final is a series.** A series is one bracket match scored in
-  games won, so it has no single game for a grid. Leave squares out of such a sport's selection
+  games won, so it has no single game for a grid. Leave squares out of such a sport's contest
   types and its period layout off the definition, and add the league to the template checks'
   series leagues, which otherwise expect a squares default (MLB, the NBA, the NHL).
 - **Choosing templates for an event by hand.** Which templates fit an event is the template

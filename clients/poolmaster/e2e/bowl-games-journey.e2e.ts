@@ -206,13 +206,13 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await page.getByTestId('contest-format-PICK_EM').click();
     await expect(page.getByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
     await page.getByTestId('contest-name').fill(run.contestName);
-    const created = await submitAndRead<{ contest: { contestFormat: string; selectionType: string } }>(
+    const created = await submitAndRead<{ contest: { contestFormat: string; contestType: string } }>(
       page,
       'create-contest-submit',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
-    expect([created.contest.contestFormat, created.contest.selectionType]).toEqual(['PREDICTION', 'PICK_EM']);
+    expect([created.contest.contestFormat, created.contest.contestType]).toEqual(['PREDICTION', 'PICK_EM']);
     await expect(page.getByTestId('manage-contest-page')).toBeVisible();
   });
 
@@ -230,13 +230,13 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     // Not a neutral site, so the away team is at the home team.
     await expect(game).toContainText(`${teamName(run, firstBowl.away)} @ ${teamName(run, firstBowl.home)}`);
     await page.getByTestId('contest-name').fill(e2eName('Bowl Squares', run.runId));
-    const created = await submitAndRead<{ contest: { contestFormat: string; selectionType: string } }>(
+    const created = await submitAndRead<{ contest: { contestFormat: string; contestType: string } }>(
       page,
       'create-contest-submit',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
-    expect([created.contest.contestFormat, created.contest.selectionType]).toEqual(['SQUARES', 'SQUARES']);
+    expect([created.contest.contestFormat, created.contest.contestType]).toEqual(['SQUARES', 'SQUARES']);
     await expect(page.getByTestId('manage-contest-page')).toBeVisible();
   });
 });

@@ -6,7 +6,7 @@
  */
 
 import type { SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, type LeagueYearFinish, type SelectionType } from '@poolmaster/shared/domain';
+import { CupWeight, type LeagueYearFinish, type ContestType } from '@poolmaster/shared/domain';
 
 /** A trophy shows once the league has run its contest in this many years. */
 export const PERPETUAL_TROPHY_MIN_YEARS = 2;
@@ -24,7 +24,7 @@ export interface PerpetualTrophy {
   /** What it is run on: its first slot's proper name, else its newest run's event name. */
   name: string;
   sportLeagueName: string;
-  selectionType: SelectionType;
+  contestType: ContestType;
   /** Newest year first; a year it didn't run has no plate. */
   plates: PerpetualPlate[];
 }
@@ -41,7 +41,7 @@ export function isWeekOfGames(games: SeriesContest['games']): boolean {
 }
 
 /**
- * The league's perpetual trophies, in sports league, name and selection type order. Contests
+ * The league's perpetual trophies, in sports league, name and contest type order. Contests
  * not counted are left out, as everywhere; a contest that went final with nobody placed is a
  * plate with no winner.
  */
@@ -55,7 +55,7 @@ export function buildPerpetualTrophies(contests: readonly SeriesContest[], finis
     // An event with no Season slot is no contest run again: there is nothing to key it by.
     if (contest.cupWeight === CupWeight.NOT_COUNTED || isWeekOfGames(contest.games) || contest.slotDefinitionIds.length === 0) continue;
     // A map key only, never read back: the definitions the event covers and the way of picking.
-    const key = JSON.stringify([[...contest.slotDefinitionIds].sort(), contest.selectionType]);
+    const key = JSON.stringify([[...contest.slotDefinitionIds].sort(), contest.contestType]);
     byTrophy.set(key, [...(byTrophy.get(key) ?? []), contest]);
   }
   return [...byTrophy.values()]
@@ -68,11 +68,11 @@ export function buildPerpetualTrophies(contests: readonly SeriesContest[], finis
         trophyId: newest.slotDefinitionIds[0],
         name: newest.slotName ?? newest.eventName,
         sportLeagueName: newest.sportLeagueName,
-        selectionType: newest.selectionType,
+        contestType: newest.contestType,
         plates: newestFirst.map((contest) => ({ year: contest.championshipYear, contestId: contest.id, winnerSquadIds: winners.get(contest.id) ?? [] })),
       };
     })
     .sort((left, right) => left.sportLeagueName.localeCompare(right.sportLeagueName)
       || left.name.localeCompare(right.name)
-      || left.selectionType.localeCompare(right.selectionType));
+      || left.contestType.localeCompare(right.contestType));
 }

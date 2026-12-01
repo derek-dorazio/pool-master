@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
-import { entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, type Contest, type ContestEntryStatus, type SelectionType } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, type Contest, type ContestEntryStatus, type ContestType } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER, PrismaContestRepository } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
@@ -73,22 +73,22 @@ export async function createContestRow(prisma: Db, contests: Pick<ContestReposit
 
 /**
  * A template for a fixture contest's configuration (#2014: every contest has one): the league's
- * first of the selection type, else a seeded league's (the first by id). A fixture makes no
+ * first of the contest type, else a seeded league's (the first by id). A fixture makes no
  * template, so seeded templates stay the only ones; its rules live on its configuration.
  */
-export async function fixtureTemplateId(prisma: Db, template: { sportLeagueId: string; selectionType: SelectionType }): Promise<string> {
+export async function fixtureTemplateId(prisma: Db, template: { sportLeagueId: string; contestType: ContestType }): Promise<string> {
   const order = [{ sortOrder: 'asc' as const }, { id: 'asc' as const }];
   const own = await prisma.contestConfigTemplate.findFirst({
-    where: { sportLeagueId: template.sportLeagueId, selectionType: template.selectionType },
+    where: { sportLeagueId: template.sportLeagueId, contestType: template.contestType },
     orderBy: order,
     select: { id: true },
   });
   const found = own ?? await prisma.contestConfigTemplate.findFirst({
-    where: { selectionType: template.selectionType, sportLeague: { displayOrder: { not: null } } },
+    where: { contestType: template.contestType, sportLeague: { displayOrder: { not: null } } },
     orderBy: order,
     select: { id: true },
   });
-  if (found === null) throw new Error(`fixture: no seeded ${template.selectionType} template`);
+  if (found === null) throw new Error(`fixture: no seeded ${template.contestType} template`);
   return found.id;
 }
 
@@ -109,9 +109,9 @@ export async function anySeason(prisma: Db, championshipYear: number): Promise<{
 export async function contestTemplateId(prisma: Db, contestId: string): Promise<string> {
   const contest = await prisma.contest.findUniqueOrThrow({
     where: { id: contestId },
-    select: { selectionType: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
+    select: { contestType: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
   });
-  return fixtureTemplateId(prisma, { sportLeagueId: contest.sportLeagueSeason.sportLeagueId, selectionType: contest.selectionType });
+  return fixtureTemplateId(prisma, { sportLeagueId: contest.sportLeagueSeason.sportLeagueId, contestType: contest.contestType });
 }
 
 /**
@@ -137,9 +137,9 @@ export async function coverEvents(prisma: Db, contestId: string, sportEventIds: 
 export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<string[]> {
   const contest = await prisma.contest.findUniqueOrThrow({
     where: { id: contestId },
-    select: { selectionType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
+    select: { contestType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
   });
-  return entrySlotIdsOf({ selectionType: contest.selectionType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+  return entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
 }
 
 /** The covered slot of a fixture contest that holds an entry's status for the event (`entrySlotOfEvent`, #2016). */
@@ -179,10 +179,10 @@ export async function entrySlotsCreate(
  * type, else its first, with the event put in a Season slot of the template's first listed
  * definition unless it already holds a listed one.
  */
-export async function templateForEvent(prisma: PrismaClient, sportEventId: string, selectionType: SelectionType): Promise<string> {
+export async function templateForEvent(prisma: PrismaClient, sportEventId: string, contestType: ContestType): Promise<string> {
   const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
   const template = await prisma.contestConfigTemplate.findFirstOrThrow({
-    where: { sportLeagueId: event.sportLeagueId, selectionType, active: true },
+    where: { sportLeagueId: event.sportLeagueId, contestType, active: true },
     orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }, { id: 'asc' }],
     select: { id: true },
   });

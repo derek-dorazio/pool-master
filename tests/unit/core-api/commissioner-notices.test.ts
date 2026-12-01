@@ -9,7 +9,7 @@ import {
   EventEmailDelivery,
   LeagueRole,
   MatchFormat,
-  SelectionType,
+  ContestType,
   SlotKind,
   Sport,
   SportEventStatus,
@@ -308,7 +308,7 @@ describe('CommissionerNotices', () => {
       world.addContest(busy.id, { status: ContestStatus.DRAFT, sportEventIds: [masters.id] });
       templates = [
         template({ id: 'pick-6', name: 'Tiered: Pick 6', sortOrder: 2 }),
-        template({ id: 'tour-salary', name: 'Budget Pick: Tour Salary Cap', sportLeagueId: 'pga-tour', selectionType: SelectionType.BUDGET_PICK, sortOrder: 1 }),
+        template({ id: 'tour-salary', name: 'Budget Pick: Tour Salary Cap', sportLeagueId: 'pga-tour', contestType: ContestType.BUDGET_PICK, sortOrder: 1 }),
         template({ id: 'variation', name: 'Pick 4 Tiers', isDefault: false }),
         template({ id: 'other-tour', name: 'LPGA Pick 6', sportLeagueId: 'lpga' }),
         template({ id: 'football', name: 'Weekly Pick\'em', sportLeagueId: 'nfl', slots: [{ id: slotOf('Week 1'), slotKind: SlotKind.WEEK } as ContestTemplateSlot] }),
@@ -658,7 +658,7 @@ describe('CommissionerNotices', () => {
       sportLeagueId: 'pga-tour',
       coverageMode: TemplateCoverageMode.ONE_SLOT,
       slots: TOURNAMENTS.map((name) => ({ id: slotOf(name), slotKind: SlotKind.TOURNAMENT }) as ContestTemplateSlot),
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       description: 'Pick a golfer from each tier.',
       sortOrder: 0,
       isDefault: true,

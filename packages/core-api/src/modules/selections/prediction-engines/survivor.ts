@@ -9,14 +9,14 @@
  * have their teams. A team picked in one round is used for every other.
  */
 
-import { PickEmMode, SelectionType } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks } from '../../scoring-families/head-to-head/game-picks';
 import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
 
 export const survivorPredictionEngine: PredictionEngine = {
-  selectionType: SelectionType.SURVIVOR,
+  contestType: ContestType.SURVIVOR,
   pickWindow: PickWindow.UNTIL_MATCH_START,
   onePickPerRound: true,
   readsEarlierWeeks: true,

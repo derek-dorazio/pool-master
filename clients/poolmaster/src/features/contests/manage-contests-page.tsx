@@ -1,4 +1,4 @@
-import { ContestStatus, formatSelectionTypeName  } from '@poolmaster/shared/domain';
+import { ContestStatus, formatContestTypeName  } from '@poolmaster/shared/domain';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -124,7 +124,7 @@ export function ManageContestsPage() {
         contest,
         event,
         eventName: event?.name ?? '',
-        formatName: formatSelectionTypeName(contest.selectionType),
+        formatName: formatContestTypeName(contest.contestType),
       };
     });
     return built.sort(filter === 'active' ? compareContestRows : compareHistoryRows);

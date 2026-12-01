@@ -17,7 +17,7 @@ import {
   updateContestEntry,
   updateUserEmailPreference,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ParticipantType, SelectionType } from '@poolmaster/shared/domain';
+import { ContestFormat, ParticipantType, ContestType } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,
   buildRegisteredUser,
@@ -170,9 +170,9 @@ async function enteredContest() {
     body: {
       name: contestName,
       sportEventIds: [event.sportEventId],
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       templateId: await placedTemplate([event.sportEventId], template?.id),
-      configuration: { maxEntriesPerSquad: 1, selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 },
+      configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
     },
   });
   expect(created.response?.status).toBe(201);

@@ -1,6 +1,6 @@
 import {
   FinishPositionPointsSettingsSchema,
-  SelectionType,
+  ContestType,
   KnockoutRoundPointsSettingsSchema,
   UpsetBonusRule,
   describeKnockoutRoundPoints,
@@ -44,8 +44,11 @@ type ScoringSettingsResult =
 
 export type ScoringSettingsFieldsProps = {
   onChange: (next: Partial<ScoringSettingsValues>) => void;
-  /** How the contest's entries pick: a bracket's points are earned by its correct picks, not by the teams. */
-  selectionType: SelectionType;
+  /**
+   * Whether the contest type scores an entry's picks rather than the teams it holds (a bracket's
+   * correct picks), from the API's `contestFormat` on the contest type's templates.
+   */
+  scoresPicks: boolean;
   vocabulary: SportVocabulary;
   values: ScoringSettingsValues;
 };
@@ -63,9 +66,9 @@ interface ScoringSettingsUi {
   parse: (values: ScoringSettingsValues) => ScoringSettingsResult;
   /**
    * The sentence members read about how picks score, or null when the rules sentence says it all.
-   * The contest's selection type says whether its scoring scores teams or an entry's predictions.
+   * The contest's type says whether its scoring scores teams or an entry's predictions.
    */
-  describe: (scoring: ContestScoringSettings | null, selectionType: SelectionType) => string | null;
+  describe: (scoring: ContestScoringSettings | null, contestType: ContestType) => string | null;
 }
 
 /** "5, 3, 1" as numbers. A blank, a non-whole number or a negative one reads as not a table. */
@@ -157,8 +160,8 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
       error: null,
     };
   },
-  describe: (scoring, selectionType) => (scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
-    ? describeKnockoutRoundPoints(scoring.config, selectionType)
+  describe: (scoring, contestType) => (scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
+    ? describeKnockoutRoundPoints(scoring.config, contestType)
     : null),
 };
 
@@ -186,13 +189,13 @@ export const SCORING_SETTINGS_UI: Readonly<Record<ParticipantScoringDefinitionId
 };
 
 /**
- * The scoring settings Create contest offers a contest of this selection type. A pick'em pool
+ * The scoring settings Create contest offers a contest of this contest type. A pick'em pool
  * scores by its mode alone (1 point, or the pick's confidence value), and a squares pool by the
  * quarters its boxes win (#711), so they take none; every other type takes its scoring
  * definition's.
  */
-export function scoringSettingsUiFor(selectionType: SelectionType, definitionId: ParticipantScoringDefinitionId): ScoringSettingsUi {
-  return selectionType === SelectionType.PICK_EM || selectionType === SelectionType.SQUARES
+export function scoringSettingsUiFor(contestType: ContestType, definitionId: ParticipantScoringDefinitionId): ScoringSettingsUi {
+  return contestType === ContestType.PICK_EM || contestType === ContestType.SQUARES
     ? noSettingsUi
     : SCORING_SETTINGS_UI[definitionId];
 }

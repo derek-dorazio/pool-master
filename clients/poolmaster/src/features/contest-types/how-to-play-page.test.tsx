@@ -39,14 +39,14 @@ function template(templateKey: string, overrides: Record<string, unknown>) {
     sportLeagueId: 'pga',
     eventType: null,
     contestFormat: 'ROSTER',
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     templateKey,
     name: `${templateKey} name`,
     description: `${templateKey} description.`,
     sortOrder: 1,
     isDefault: true,
     active: true,
-    configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
+    configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     ...overrides,
   };
 }
@@ -77,7 +77,7 @@ const GOLF_AND_FOOTBALL = [
   ...copiesFor(['pga', 'lpga'], 'golf-tiered-pick-6', {}),
   ...copiesFor(['pga', 'lpga'], 'golf-tiered-pick-12', { isDefault: false, sortOrder: 2 }),
   template('nfl-tiered', { sport: 'FOOTBALL', sportLeagueId: 'nfl' }),
-  template('nfl-squares', { sport: 'FOOTBALL', sportLeagueId: 'nfl', selectionType: 'SQUARES', contestFormat: 'SQUARES', configuration: { selectionType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 } }),
+  template('nfl-squares', { sport: 'FOOTBALL', sportLeagueId: 'nfl', contestType: 'SQUARES', contestFormat: 'SQUARES', configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 } }),
   template('cfp-tiered', { sport: 'FOOTBALL', sportLeagueId: 'cfp' }),
 ];
 
@@ -414,7 +414,7 @@ describe('How to Play', () => {
     // The NHL's own tiered, and the NHL's and the PWHL's survivor.
     const HOCKEY = [
       template('nhl-tiered', { sport: 'HOCKEY', sportLeagueId: 'nhl' }),
-      ...copiesFor(['nhl', 'pwhl'], 'hockey-survivor', { sport: 'HOCKEY', selectionType: 'SURVIVOR', contestFormat: 'SURVIVOR', configuration: { selectionType: 'SURVIVOR', maxEntriesPerSquad: 1 } }),
+      ...copiesFor(['nhl', 'pwhl'], 'hockey-survivor', { sport: 'HOCKEY', contestType: 'SURVIVOR', contestFormat: 'SURVIVOR', configuration: { contestType: 'SURVIVOR', maxEntriesPerSquad: 1 } }),
     ];
     const HOCKEY_LEAGUES = [
       sportLeagueFixture({ id: 'nhl', sport: 'HOCKEY', name: 'NHL', displayOrder: 10 }),

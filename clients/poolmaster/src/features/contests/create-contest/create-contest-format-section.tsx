@@ -1,7 +1,7 @@
-import { formatSelectionTypeName, SelectionType, type SportDefinition, sportVocabulary } from '@poolmaster/shared/domain';
+import { formatContestTypeName, ContestType, type SportDefinition, sportVocabulary } from '@poolmaster/shared/domain';
 import type { ContestConfigTemplateDto } from '@/lib/api';
 import { ChoiceCard, ChoiceCardText, FormSection, Text } from '@/features/shared/ui';
-import { formatChoicesFor, type CreatableSelectionType } from './create-contest-helpers';
+import { formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 
 /**
  * Create contest, step 2: the sport's formats, one card each, then the presets of the chosen
@@ -13,16 +13,16 @@ export function CreateContestFormatSection({
   onSelectPreset,
   presets,
   selectedTemplateId,
-  selectionType,
+  contestType,
   sportDefinition,
 }: {
   /** The chosen event has no prices yet, so a budget contest cannot run on it. */
   isBudgetUnavailable: boolean;
-  onSelectFormat: (format: CreatableSelectionType) => void;
+  onSelectFormat: (format: CreatableContestType) => void;
   onSelectPreset: (templateId: string) => void;
   presets: readonly Pick<ContestConfigTemplateDto, 'description' | 'id' | 'name' | 'templateKey'>[];
   selectedTemplateId: string;
-  selectionType: SelectionType;
+  contestType: ContestType;
   sportDefinition: SportDefinition;
 }) {
   const { participant } = sportVocabulary(sportDefinition);
@@ -35,24 +35,24 @@ export function CreateContestFormatSection({
     >
       <div aria-label="Format" className="grid gap-2 md:grid-cols-2" role="radiogroup">
         {formatChoicesFor(sportDefinition).map((choice) => {
-          const isSelected = choice.selectionType === selectionType;
+          const isSelected = choice.contestType === contestType;
           // A budget contest needs a priced field; the card says so rather than vanishing.
-          const isUnavailable = choice.selectionType === SelectionType.BUDGET_PICK && isBudgetUnavailable;
+          const isUnavailable = choice.contestType === ContestType.BUDGET_PICK && isBudgetUnavailable;
           const Icon = choice.icon;
           return (
             <ChoiceCard
               isDisabled={isUnavailable && !isSelected}
               isSelected={isSelected}
-              key={choice.selectionType}
-              onSelect={() => onSelectFormat(choice.selectionType)}
-              testId={`contest-format-${choice.selectionType}`}
+              key={choice.contestType}
+              onSelect={() => onSelectFormat(choice.contestType)}
+              testId={`contest-format-${choice.contestType}`}
             >
               <ChoiceCardText
                 description={isUnavailable ? `This event’s ${participant.many} have no prices yet.` : choice.describe(participant)}
                 label={(
                   <>
                     <Icon aria-hidden size={16} />
-                    {formatSelectionTypeName(choice.selectionType)}
+                    {formatContestTypeName(choice.contestType)}
                   </>
                 )}
               />

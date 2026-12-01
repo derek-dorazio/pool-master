@@ -10,7 +10,7 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
 import type { ContestListResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
 import {
-  SelectionType,
+  ContestType,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 
@@ -49,9 +49,9 @@ describe('Contest Validation Integration', () => {
       payload: {
         name: 'Broken Tiered Contest',
         sportEventIds: [randomUUID()],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         configuration: {
-          selectionType: SelectionType.TIERED,
+          contestType: ContestType.TIERED,
           countedScores: 4,
         },
       },
@@ -79,21 +79,21 @@ describe('Contest Validation Integration', () => {
   it.each([
     'SNAKE_DRAFT',
     'OPEN_SELECTION',
-  ])('rejects the unbuilt selection type %s at the create contract boundary', async (selectionType) => {
+  ])('rejects the unbuilt contest type %s at the create contract boundary', async (contestType) => {
     const createRes = await getApp().inject({
       method: 'POST',
       url: API_ROUTES.leagues.contests(leagueId),
       headers: ownerHeaders,
       payload: {
-        name: `Deferred ${selectionType}`,
+        name: `Deferred ${contestType}`,
         sportEventIds: [randomUUID()],
-        selectionType,
-        configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+        contestType,
+        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
 
     expect(createRes.statusCode).toBe(400);
-    expect(JSON.stringify(createRes.json())).toContain('selectionType');
+    expect(JSON.stringify(createRes.json())).toContain('contestType');
 
     const listRes = await getApp().inject({
       method: 'GET',
@@ -104,7 +104,7 @@ describe('Contest Validation Integration', () => {
     expect(listRes.statusCode).toBe(200);
     expect(listRes.json<ContestListResponse>().contests).toEqual(
       expect.not.arrayContaining([
-        expect.objectContaining({ name: `Deferred ${selectionType}` }),
+        expect.objectContaining({ name: `Deferred ${contestType}` }),
       ]),
     );
   });

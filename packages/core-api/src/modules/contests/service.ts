@@ -50,11 +50,11 @@ import type {
 } from '@poolmaster/shared/domain';
 import {
   contestRoundCoverage,
-  TIER_SET_SELECTION_TYPES,
+  TIER_SET_CONTEST_TYPES,
   ContestFormat,
-  contestFormatForSelectionType,
+  contestFormatForContestType,
   ContestStatus,
-  SelectionType,
+  ContestType,
   ContestEntryStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
@@ -396,10 +396,10 @@ export class ContestService {
   /**
    * The Season slot of each of a tiered or budget contest's events whose set its picks come from
    * (#2044, `contestTierSetSlot`): the first slot the contest covers holding a set. Empty for a
-   * contest of another selection type, which picks from no set.
+   * contest of another contest type, which picks from no set.
    */
   async findTierSetSeasonSlots(contest: Contest): Promise<Map<string, string>> {
-    if (!TIER_SET_SELECTION_TYPES.includes(contest.selectionType)) return new Map();
+    if (!TIER_SET_CONTEST_TYPES.includes(contest.contestType)) return new Map();
     const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds });
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, slot.seasonSlotId]));
   }
@@ -440,7 +440,7 @@ export class ContestService {
    * grid's (#711). Every other contest's closes at its first covered Game, which needs no Game read. Only squares reads its rules for it, a lone contest through its remembered point read (#1176) and several in one read.
    */
   private async findCutoffs(contests: readonly Contest[]): Promise<Map<string, ContestCutoff>> {
-    const ruled = contests.filter((contest) => contest.selectionType === SelectionType.SQUARES);
+    const ruled = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
     const configurations = ruled.length === 1
       ? [await this.deps.configurations.findByContest(ruled[0].id)].filter((configuration) => configuration !== null)
       : await this.deps.configurations.findByContests(ruled.map((contest) => contest.id));
@@ -955,7 +955,7 @@ export class ContestService {
       );
     }
 
-    const contestFormat = contestFormatForSelectionType(contest.selectionType);
+    const contestFormat = contestFormatForContestType(contest.contestType);
     if (contestFormat !== ContestFormat.ROSTER) {
       throw new ContestOperationError(
         contestFormat === ContestFormat.SQUARES
@@ -1126,7 +1126,7 @@ export class ContestService {
    */
   async bracketStandingsOf(contest: Contest): Promise<{ leaderboard: BracketLeaderboardModel }> {
     const contestId = contest.id;
-    if (contest.selectionType !== SelectionType.BRACKET) {
+    if (contest.contestType !== ContestType.BRACKET) {
       throw new ContestOperationError(
         'Only a bracket contest has a bracket leaderboard.',
         'CONTEST_FORMAT_MISMATCH',
@@ -1243,7 +1243,7 @@ export class ContestService {
   /** The pick'em leaderboard, with the next kickoff of the season's games, whose picks it reveals (#1435). */
   private async pickEmBoardOf(contest: Contest): Promise<{ leaderboard: PickEmLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
-    if (contest.selectionType !== SelectionType.PICK_EM) {
+    if (contest.contestType !== ContestType.PICK_EM) {
       throw new ContestOperationError(
         'Only a pick\'em contest has a pick\'em leaderboard.',
         'CONTEST_FORMAT_MISMATCH',
@@ -1432,7 +1432,7 @@ export class ContestService {
   /** The survivor leaderboard, with the next kickoff of the season's games, whose picks it reveals (#1435). */
   private async survivorBoardOf(contest: Contest): Promise<{ leaderboard: SurvivorLeaderboardModel; validUntil: Date | null }> {
     const contestId = contest.id;
-    if (contest.selectionType !== SelectionType.SURVIVOR) {
+    if (contest.contestType !== ContestType.SURVIVOR) {
       throw new ContestOperationError(
         'Only a survivor contest has a survivor leaderboard.',
         'CONTEST_FORMAT_MISMATCH',
@@ -1731,7 +1731,7 @@ export class ContestService {
 
     if (updates.tiebreakerValue !== undefined) {
       // A bracket's tiebreaker rides with its picks, where its status is kept (#721).
-      const contestFormat = contestFormatForSelectionType(context.contest.selectionType);
+      const contestFormat = contestFormatForContestType(context.contest.contestType);
       if (contestFormat !== ContestFormat.ROSTER) {
         this.logger.warn({ contestId, entryId, userId }, 'contest entry update refused a tiebreaker outside a roster contest');
         throw new ContestEntryOperationError(
@@ -1819,7 +1819,7 @@ export class ContestService {
     const rules = input.configuration?.configJson;
     // A sweepstakes entry is dealt its picks by the draw (#867): nobody submitted it, and there is
     // nothing left to change.
-    const quickPick = rules?.selectionType === SelectionType.RANDOM_DRAW;
+    const quickPick = rules?.contestType === ContestType.RANDOM_DRAW;
     const golf = eventSportDefinition(sportEvent).scoringFamily === ScoringFamily.STROKE_PLAY;
     const templateKey = 'CONTEST_ENTRY_COMPLETED';
     const sends: Array<{ userId: string; input: EmailSendInput<typeof templateKey> }> = [];
@@ -1860,7 +1860,7 @@ export class ContestService {
           : {
             kind: EntryReceiptKind.LINEUP,
             tiers: lineup.tiers,
-            ...(rules?.selectionType === SelectionType.BUDGET_PICK && input.salaryCap !== null && { budget: { spent: lineup.spent, salaryCap: input.salaryCap } }),
+            ...(rules?.contestType === ContestType.BUDGET_PICK && input.salaryCap !== null && { budget: { spent: lineup.spent, salaryCap: input.salaryCap } }),
             // A roster contest's picks close when its event starts.
             changeUntil: sportEvent.startDate,
           },
@@ -2041,7 +2041,7 @@ export class ContestService {
   }
 
   /** The entry as just written, in its contest's event order. */
-  private async loadEntryDtoById(entryId: string, contest: Pick<Contest, 'coveredSlots' | 'selectionType'>): Promise<ContestEntryDto> {
+  private async loadEntryDtoById(entryId: string, contest: Pick<Contest, 'coveredSlots' | 'contestType'>): Promise<ContestEntryDto> {
     const row = await this.deps.entries.findByIdWithSquad(entryId);
     if (!row) {
       throw new ContestEntryOperationError(
@@ -2256,7 +2256,7 @@ function buildEntryTierSelections(
  */
 function withContestSlotOrder<Entry extends ContestEntry>(
   entry: Entry,
-  contest: Pick<Contest, 'coveredSlots' | 'selectionType'>,
+  contest: Pick<Contest, 'coveredSlots' | 'contestType'>,
 ): Entry & { tiebreakerValue: number | null } {
   const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
   const order = (contestSeasonSlotId: string) => {
@@ -2266,7 +2266,7 @@ function withContestSlotOrder<Entry extends ContestEntry>(
   return {
     ...entry,
     slots: [...entry.slots].sort((left, right) => order(left.contestSeasonSlotId) - order(right.contestSeasonSlotId)),
-    tiebreakerValue: contestFormatForSelectionType(contest.selectionType) === ContestFormat.ROSTER
+    tiebreakerValue: contestFormatForContestType(contest.contestType) === ContestFormat.ROSTER
       ? contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest))
       : null,
   };

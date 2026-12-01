@@ -92,7 +92,7 @@ async function seedSquaresContest(): Promise<SquaresFixture> {
       squaresGame: { create: { sportEventRoundMatchGameId: gameOne.id } },
       name: `Squares Contest ${suffix}`,
       status: 'OPEN',
-      selectionType: 'SQUARES',
+      contestType: 'SQUARES',
     },
   });
   const slots = await entrySlotsCreate(prisma, contest.id);

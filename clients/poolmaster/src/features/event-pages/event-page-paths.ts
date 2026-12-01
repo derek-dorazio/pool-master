@@ -1,4 +1,4 @@
-import type { SelectionType } from '@poolmaster/shared/domain';
+import type { ContestType } from '@poolmaster/shared/domain';
 
 /** How to Play, every contest type explained. */
 export const HOW_TO_PLAY_PATH = '/how-to-play';
@@ -12,12 +12,12 @@ export function buildHowToPlaySportPath(sportUrlSegment: string): string {
  * How to Play opened on one way to play (#1392), at the contest's sport when it has one: where a
  * contest page sends a member who wants its rules explained.
  */
-export function buildHowToPlayFormatPath(sportUrlSegment: string | null, selectionType: SelectionType): string {
-  const format = `format=${encodeURIComponent(selectionType)}`;
+export function buildHowToPlayFormatPath(sportUrlSegment: string | null, contestType: ContestType): string {
+  const format = `format=${encodeURIComponent(contestType)}`;
   return sportUrlSegment ? `${buildHowToPlaySportPath(sportUrlSegment)}&${format}` : `${HOW_TO_PLAY_PATH}?${format}`;
 }
 
 /** The anchor of a way to play's tile on How to Play, which the format link scrolls to. */
-export function howToPlayFormatAnchor(selectionType: SelectionType): string {
-  return `how-to-play-${selectionType.toLowerCase().replaceAll('_', '-')}`;
+export function howToPlayFormatAnchor(contestType: ContestType): string {
+  return `how-to-play-${contestType.toLowerCase().replaceAll('_', '-')}`;
 }

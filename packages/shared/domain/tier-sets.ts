@@ -1,23 +1,23 @@
-import { SeasonSlotStatus, SelectionType, SportEventStatus, TemplateCoverageMode } from './enums';
+import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode } from './enums';
 import type { SportEventTierSlot } from './sport-catalog-types';
 
 /**
- * Whether a contest of each selection type picks from its event's tier set (#2044): a tiered roster
+ * Whether a contest of each contest type picks from its event's tier set (#2044): a tiered roster
  * by tier, a budget pick by price. The other types read no tiers or prices.
  */
-const READS_TIER_SET_BY_SELECTION_TYPE = {
-  [SelectionType.TIERED]: true,
-  [SelectionType.BUDGET_PICK]: true,
-  [SelectionType.RANDOM_DRAW]: false,
-  [SelectionType.PICK_EM]: false,
-  [SelectionType.BRACKET]: false,
-  [SelectionType.SURVIVOR]: false,
-  [SelectionType.SQUARES]: false,
-} as const satisfies Readonly<Record<SelectionType, boolean>>;
+const READS_TIER_SET_BY_CONTEST_TYPE = {
+  [ContestType.TIERED]: true,
+  [ContestType.BUDGET_PICK]: true,
+  [ContestType.RANDOM_DRAW]: false,
+  [ContestType.PICK_EM]: false,
+  [ContestType.BRACKET]: false,
+  [ContestType.SURVIVOR]: false,
+  [ContestType.SQUARES]: false,
+} as const satisfies Readonly<Record<ContestType, boolean>>;
 
-/** The selection types whose contests pick from a tier set, from `READS_TIER_SET_BY_SELECTION_TYPE`. */
-export const TIER_SET_SELECTION_TYPES: readonly SelectionType[] = Object.values(SelectionType)
-  .filter((selectionType) => READS_TIER_SET_BY_SELECTION_TYPE[selectionType]);
+/** The contest types whose contests pick from a tier set, from `READS_TIER_SET_BY_CONTEST_TYPE`. */
+export const TIER_SET_CONTEST_TYPES: readonly ContestType[] = Object.values(ContestType)
+  .filter((contestType) => READS_TIER_SET_BY_CONTEST_TYPE[contestType]);
 
 /**
  * Whether a contest of a template with each coverage may start at any slot the template lists
@@ -31,7 +31,7 @@ const STARTS_AT_EACH_LISTED_SLOT_BY_COVERAGE = {
   [TemplateCoverageMode.FROM_SLOT]: true,
 } as const satisfies Readonly<Record<TemplateCoverageMode, boolean>>;
 
-/** An active tiered or budget template that lists a slot (`TIER_SET_SELECTION_TYPES`), as the tier-set rule reads it. */
+/** An active tiered or budget template that lists a slot (`TIER_SET_CONTEST_TYPES`), as the tier-set rule reads it. */
 export interface TierSetTemplateListing {
   templateId: string;
   coverageMode: TemplateCoverageMode;

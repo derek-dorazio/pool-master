@@ -62,7 +62,7 @@ async function completedContest(championshipYear: number) {
   const squad = await prisma.squad.create({ data: { leagueId: league.id, name: `Eagles ${suffix}`, createdBy: commissioner.user.id } });
   const sportLeagueSeasonId = await anySeasonId(prisma, championshipYear);
   const contest = await prisma.contest.create({
-    data: { leagueId: league.id, sportLeagueSeasonId, championshipYear, name: `Playoffs ${suffix}`, status: 'COMPLETED', selectionType: 'TIERED' },
+    data: { leagueId: league.id, sportLeagueSeasonId, championshipYear, name: `Playoffs ${suffix}`, status: 'COMPLETED', contestType: 'TIERED' },
   });
   return { league, squad, contest, sportLeagueSeasonId };
 }
@@ -103,7 +103,7 @@ describe('a contest\'s championship year (#2021)', () => {
     const { league, sportLeagueSeasonId } = await completedContest(2025);
 
     await expect(getPrisma().contest.create({
-      data: { leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name: 'Drifted', status: 'DRAFT', selectionType: 'TIERED' },
+      data: { leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name: 'Drifted', status: 'DRAFT', contestType: 'TIERED' },
     })).rejects.toThrow(/contests_season_year_fkey/);
   });
 });
@@ -131,7 +131,7 @@ async function footballYear() {
   await prisma.leagueMembership.create({ data: { leagueId: league.id, userId: commissioner.user.id, role: 'COMMISSIONER' } });
   const contest = (name: string, status: 'DRAFT' | 'ACTIVE' | 'COMPLETED', seasonSlotId: string) => prisma.contest.create({
     data: {
-      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2025, name: `${name} ${suffix}`, status, selectionType: 'TIERED',
+      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2025, name: `${name} ${suffix}`, status, contestType: 'TIERED',
       seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } },
     },
   });

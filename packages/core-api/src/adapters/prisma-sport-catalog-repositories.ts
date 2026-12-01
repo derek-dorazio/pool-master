@@ -71,7 +71,7 @@ import type {
   SlotPricing,
   SlotTierSettings,
 } from '@poolmaster/shared/domain';
-import { chooseTierSetSlot, chooseTierSetSlots, compareCoveredSlots, TIER_SET_SELECTION_TYPES, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, compareCoveredSlots, TIER_SET_CONTEST_TYPES, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -673,7 +673,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         where: {
           active: true,
           sportLeagueId: event.sportLeagueId,
-          selectionType: { in: [...TIER_SET_SELECTION_TYPES] },
+          contestType: { in: [...TIER_SET_CONTEST_TYPES] },
           slots: { some: { definition: { seasonSlots: { some: { eventSlot: { sportEventId: event.id } } } } } },
         },
       }),
@@ -949,14 +949,14 @@ const FIELD_ORDER = [
 
 /**
  * A Season slot as the tier-set rule reads it (#2044): its place in play, and the active tiered or
- * budget templates of its league that list its definition (`TIER_SET_SELECTION_TYPES`), with their coverage.
+ * budget templates of its league that list its definition (`TIER_SET_CONTEST_TYPES`), with their coverage.
  */
 const TIER_SET_SEASON_SLOT_SELECT = {
   ...SEASON_SLOT_SELECT,
   definition: {
     select: {
       ...SEASON_SLOT_SELECT.definition.select,
-      templateSlots: { where: { template: { active: true, selectionType: { in: [...TIER_SET_SELECTION_TYPES] } } }, select: { template: { select: { id: true, coverageMode: true } } } },
+      templateSlots: { where: { template: { active: true, contestType: { in: [...TIER_SET_CONTEST_TYPES] } } }, select: { template: { select: { id: true, coverageMode: true } } } },
     },
   },
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;

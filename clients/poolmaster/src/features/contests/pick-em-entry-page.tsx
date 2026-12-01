@@ -5,7 +5,7 @@ import {
   ContestEntryStatus,
   PickEmMode,
   formatPickEmRulesName,
-  formatSelectionTypeName,
+  formatContestTypeName,
 } from '@poolmaster/shared/domain';
 import type { ContestDto, SaveGamePicksRequest } from '@/lib/api';
 import {
@@ -214,7 +214,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
       phaseLabel={enumLabel('ContestStatus', contest.status)}
       rules={[
         ...(gamePicks.mode ? [formatPickEmRulesName({ mode: gamePicks.mode, againstTheSpread: gamePicks.againstTheSpread })] : []),
-        ...(isSurvivor ? [formatSelectionTypeName(gamePicks.selectionType)] : []),
+        ...(isSurvivor ? [formatContestTypeName(gamePicks.contestType)] : []),
       ]}
       status={gamePicks.status}
       statusLine={statusLine}
@@ -261,7 +261,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
           : gamePicks.mode === PickEmMode.CONFIDENCE
           ? `${pickInstruction}, then rank your picks from ${gamePicks.gameCount}, the one you're surest of, down to 1. A correct pick scores its value. Each pick locks at its game's kickoff.`
           : `${pickInstruction}. Each correct pick scores 1 point. Each pick locks at its game's kickoff.`) : undefined}
-        helpLink={canChange ? { label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.selectionType) } : undefined}
+        helpLink={canChange ? { label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) } : undefined}
         padded
         testId="pick-em-picks"
         title={canChange ? (isSurvivor ? 'Pick a winner' : 'Pick each game') : 'Picks'}

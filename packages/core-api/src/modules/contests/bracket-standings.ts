@@ -80,7 +80,7 @@ export class BracketScoringUnavailableError extends Error {
  */
 export async function loadBracketStandings(
   deps: BracketStandingsReadDeps,
-  contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds' | 'selectionType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds' | 'contestType' | 'coveredSlots'>,
   sportEvent: Pick<SportEvent, 'id' | 'status'>,
 ): Promise<BracketStandings> {
   const contestId = contest.id;

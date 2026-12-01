@@ -510,7 +510,7 @@ describe('Championships › Trophy case', () => {
       trophyId: '11111111-1111-4111-8111-111111111111',
       name: 'Super Bowl',
       sportLeagueName: 'NFL',
-      selectionType: 'SQUARES',
+      contestType: 'SQUARES',
       plates: [
         { year: 2026, contestId: 'bowl-2026', winners: [casey, birdies] },
         { year: 2025, contestId: 'bowl-2025', winners: [] },
@@ -534,7 +534,7 @@ describe('Championships › Trophy case', () => {
       trophyId,
       name: 'US Open',
       sportLeagueName,
-      selectionType: 'BRACKET',
+      contestType: 'BRACKET',
       plates: [{ year: 2026, contestId: `${sportLeagueName}-2026`, winners: [] }, { year: 2025, contestId: `${sportLeagueName}-2025`, winners: [] }],
     } as const);
     listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [
@@ -554,7 +554,7 @@ describe('Championships › Trophy case', () => {
       trophyId: '11111111-1111-4111-8111-111111111111',
       name: 'Masters Tournament',
       sportLeagueName: 'PGA Tour',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       plates: [{ year: 2025, contestId: 'masters-2025', winners: [] }, { year: 2024, contestId: 'masters-2024', winners: [] }],
     }] }));
 

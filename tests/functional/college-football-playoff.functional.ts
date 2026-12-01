@@ -18,7 +18,7 @@ import {
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { LoadAction, LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -148,13 +148,13 @@ describe('SDK Functional: College Football Playoff', () => {
       query: { sportLeagueId: cfp.id, active: true },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
-    const tiered = expectDefined(templates.find((template) => template.isDefault && template.selectionType === SelectionType.TIERED), 'the College Football Playoff tiered default');
+    const tiered = expectDefined(templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED), 'the College Football Playoff tiered default');
     expect(tiered.templateKey).toBe('cfp-tiered-pick-3');
 
     const contest = await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], selectionType: SelectionType.TIERED, templateId: tiered.id },
+      body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], contestType: ContestType.TIERED, templateId: tiered.id },
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;

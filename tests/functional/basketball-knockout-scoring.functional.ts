@@ -22,7 +22,7 @@ import {
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestStatus, isAtPlace, MatchSide, MatchStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, isAtPlace, MatchSide, MatchStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import {
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
@@ -171,15 +171,15 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
 
-    const templateId = await contestTemplateFor([eventId], SelectionType.TIERED);
+    const templateId = await contestTemplateFor([eventId], ContestType.TIERED);
     const contestBody = (roundValues: number[]) => ({
       name: `Harbour Bracket Pool ${RUN}`,
       sportEventIds: [eventId],
       templateId,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       configuration: {
         maxEntriesPerSquad: 1,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         picksPerTier: 1,
         countedScores: 2,
         scoring: { ...SCORING, config: { ...SCORING.config, roundValues } },

@@ -1,5 +1,5 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { formatSelectionTypeName, SelectionTypeOrder, type SelectionType } from '@poolmaster/shared/domain';
+import { formatContestTypeName, ContestTypeOrder, type ContestType } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { Chip, DataGrid, QueryState, SectionCard, Text } from '@/features/shared/ui';
 import type { ContestConfigTemplateDto } from '@/lib/api';
@@ -29,13 +29,13 @@ const leagueContestTemplateColumns = [
       </span>
     ),
   }),
-  columnHelper.accessor('selectionType', {
-    header: 'Selection type',
+  columnHelper.accessor('contestType', {
+    header: 'Contest type',
     meta: {
       info: 'How an entry picks in a contest made from it.',
-      type: { kind: 'enum', order: SelectionTypeOrder, label: (value) => formatSelectionTypeName(value as SelectionType) },
+      type: { kind: 'enum', order: ContestTypeOrder, label: (value) => formatContestTypeName(value as ContestType) },
     },
-    cell: ({ getValue }) => formatSelectionTypeName(getValue()),
+    cell: ({ getValue }) => formatContestTypeName(getValue()),
   }),
   columnHelper.accessor((template) => (template.active ? LEAGUE_STATUS.ON : LEAGUE_STATUS.OFF), {
     id: 'status',

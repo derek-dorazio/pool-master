@@ -20,7 +20,7 @@ import {
   ContestStatus,
   MatchSide,
   MatchStatus,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   SurvivorWeekOutcome,
   entrySlotOfEvent,
@@ -77,11 +77,11 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
   const contest = world.addContest(league.id, {
     name: 'Playoff survivor',
     status: ContestStatus.OPEN,
-    selectionType: SelectionType.SURVIVOR,
+    contestType: ContestType.SURVIVOR,
     sportEventIds: [playoffs.id],
   });
   world.addConfiguration(contest.id, {
-    configJson: { selectionType: SelectionType.SURVIVOR },
+    configJson: { contestType: ContestType.SURVIVOR },
   });
 
   // The playoffs' entry slot (#2016): one event, its survivor rounds picked on it until part C.

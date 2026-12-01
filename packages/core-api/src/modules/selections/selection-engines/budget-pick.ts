@@ -9,7 +9,7 @@
  * spent against the cap. Money is summed in whole cents, never as floats.
  */
 
-import { SelectionType, toCents } from '@poolmaster/shared/domain';
+import { ContestType, toCents } from '@poolmaster/shared/domain';
 import { LineupIssueKind, type LineupIssue, type SelectionParticipant } from '../types';
 import {
   completenessIssues,
@@ -23,7 +23,7 @@ import {
 
 /** The contest's salary cap when it carries budget rules (#2050), else null. */
 function salaryCapOf(configuration: EngineRules, salaryCap: number | null): number | null {
-  return configuration?.configJson?.selectionType === SelectionType.BUDGET_PICK ? salaryCap : null;
+  return configuration?.configJson?.contestType === ContestType.BUDGET_PICK ? salaryCap : null;
 }
 
 /**
@@ -51,11 +51,11 @@ function byPriceDescending(left: SelectionParticipant, right: SelectionParticipa
 }
 
 export const budgetPickSelectionEngine: SelectionEngine = {
-  selectionType: SelectionType.BUDGET_PICK,
+  contestType: ContestType.BUDGET_PICK,
 
   /** The roster size the contest's budget rules carry, and 0 when it carries none. */
   rosterSize: ({ configuration }) =>
-    configuration?.configJson?.selectionType === SelectionType.BUDGET_PICK ? configuration.configJson.rosterSize : 0,
+    configuration?.configJson?.contestType === ContestType.BUDGET_PICK ? configuration.configJson.rosterSize : 0,
 
   evaluate: ({ participant, existingPicks, rosterSize }) => {
     if (participant.price === undefined) {
@@ -103,7 +103,7 @@ export const budgetPickSelectionEngine: SelectionEngine = {
       .slice(0, openSlots);
 
     return {
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
       salaryCap,
       spent: spent / 100,
       remaining: (capCents - spent) / 100,

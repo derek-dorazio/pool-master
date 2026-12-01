@@ -66,7 +66,7 @@ describe('createContestSportEventReader over a soccer tournament before its grou
   it('counts the sweepstake\'s covered knockout rounds from the event\'s rounds, one value of the draw for each, though no game is placed', async () => {
     const { event, definitions } = await worldCupBeforeTheGroupStage();
     const draws = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeagueId: event.sportLeagueId, selectionType: 'RANDOM_DRAW' },
+      where: { sportLeagueId: event.sportLeagueId, contestType: 'RANDOM_DRAW' },
       select: { templateKey: true, configJson: true, slots: { select: { sportLeagueCompetitionSlotId: true } } },
     });
     expect(draws.length).toBeGreaterThan(0);

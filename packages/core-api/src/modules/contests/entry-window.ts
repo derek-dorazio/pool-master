@@ -19,7 +19,7 @@
  * change an entry, or the deal would no longer be the one every entry was given.
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import { ContestStatus, isMatchUnplayed, MatchStatus, SeasonSlotStatus, SelectionType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, hasPeriodScores } from '@poolmaster/shared/domain';
+import { ContestStatus, isMatchUnplayed, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, hasPeriodScores } from '@poolmaster/shared/domain';
 
 /**
  * The timing a check runs on: an event's, or a contest's window on it. A window has no start yet
@@ -66,7 +66,7 @@ export function contestCutoff(
   rules: ContestRules | undefined,
   contest: { squaresGame?: Pick<ContestSquaresGame, 'sportEventRoundMatchGameId'>; coveredSlots?: readonly CoveredSlotTiming[] } = {},
 ): ContestCutoff {
-  if (rules?.selectionType === SelectionType.SQUARES && contest.squaresGame !== undefined) {
+  if (rules?.contestType === ContestType.SQUARES && contest.squaresGame !== undefined) {
     return { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: contest.squaresGame.sportEventRoundMatchGameId };
   }
   return { kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: contest.coveredSlots ?? [] };

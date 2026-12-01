@@ -26,10 +26,10 @@ import {
   ContestStatus,
   eventFeedRef,
   eventPlaysMatches,
-  isRosterSelectionType,
+  isRosterContestType,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   isDeclaredSportEventTransition,
   hasSportEventStarted,
@@ -355,7 +355,7 @@ export class EventLifecycleService {
   private async contestsToReopen(sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>, now: Date): Promise<ReopenPlan> {
     const dueByStart = new Map<number, string[]>();
     const ahead = (await this.contestDeps.contests.findBySportEvent(sportEvent.id, { statuses: REOPENABLE }))
-      .filter((contest) => contest.drawnAt === undefined && contest.selectionType !== SelectionType.SQUARES
+      .filter((contest) => contest.drawnAt === undefined && contest.contestType !== ContestType.SQUARES
         && (contest.coveredSlots.at(0)?.sportEventId ?? contest.sportEventIds.at(0)) === sportEvent.id)
       .flatMap((contest) => {
         // No rules are passed: squares, the one contest whose rules move its cutoff to a Game, is
@@ -424,7 +424,7 @@ export class EventLifecycleService {
     const candidates = atCutoff.filter((contest) => STARTABLE.includes(contest.status));
     let games: readonly SportEventRoundMatch[] | undefined = knownGames;
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
-    const cutoffConfigured = candidates.filter((contest) => contest.selectionType === SelectionType.SQUARES);
+    const cutoffConfigured = candidates.filter((contest) => contest.contestType === ContestType.SQUARES);
     const configJsonByContest = new Map(
       (cutoffConfigured.length === 0 ? [] : await this.contestDeps.configurations.findByContests(cutoffConfigured.map((contest) => contest.id)))
         .map((configuration) => [configuration.contestId, configuration.configJson]),
@@ -434,7 +434,7 @@ export class EventLifecycleService {
     // (#1199), since an NFL Sunday can start hundreds of contests on one event.
     const dueByStart = new Map<number, Array<{ contest: Contest; cutoff: ContestCutoffKind }>>();
     for (const contest of candidates) {
-      const cutoff = contestCutoff(contest.selectionType === SelectionType.SQUARES ? configJsonByContest.get(contest.id) : undefined, contest);
+      const cutoff = contestCutoff(contest.contestType === ContestType.SQUARES ? configJsonByContest.get(contest.id) : undefined, contest);
       const window: EventTiming = cutoffTiming(
         cutoff,
         sportEvent,
@@ -493,7 +493,7 @@ export class EventLifecycleService {
     const pastCutoff = drafts.flatMap((contest) => {
       // Only a contest whose first event is this one (covered slots are ordered by event start).
       const firstSlot = contest.coveredSlots.at(0)?.sportEventId === sportEvent.id ? contestStartSlot(contest.coveredSlots, played) : undefined;
-      if (!isRosterSelectionType(contest.selectionType) || firstSlot === undefined
+      if (!isRosterContestType(contest.contestType) || firstSlot === undefined
         || !slotWaitsForFeedingGames(played, firstSlot.slotDefinitionId)) return [];
       return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [firstSlot.seasonSlotId] : [];
     });

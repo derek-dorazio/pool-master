@@ -4,7 +4,7 @@
  * contest's pages open on.
  */
 import { withHomeAway, legacyMatch, squaresGameOf } from '../../support/match-sides';
-import { ContestStatus, MatchStatus, PickEmMode, SeasonSlotStatus, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchStatus, PickEmMode, SeasonSlotStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   ContestCutoffKind,
   PickWindow,
@@ -254,9 +254,9 @@ describe('contestCutoff — where a contest\'s window closes', () => {
   it('closes every contest but squares at the first Game of the slots it covers, a bracket included', () => {
     const coveredSlots = [{ sportEventId: 'playoffs', status: SeasonSlotStatus.SCHEDULED, startsAt: NOW, isTestData: false }];
     expect(contestCutoff(undefined)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
-    expect(contestCutoff({ selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 }, { coveredSlots })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots });
-    expect(contestCutoff({ selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
-    expect(contestCutoff({ selectionType: SelectionType.BRACKET })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
+    expect(contestCutoff({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, { coveredSlots })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots });
+    expect(contestCutoff({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
+    expect(contestCutoff({ contestType: ContestType.BRACKET })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
   });
 });
 
@@ -326,8 +326,8 @@ describe('cutoffTiming — a squares contest closes at its one game\'s kickoff (
   const SUPER_BOWL = { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'super-bowl-g1' } as const;
 
   it('closes a squares contest at its game\'s kickoff, and every other contest as before', () => {
-    expect(contestCutoff({ selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 }, { squaresGame: squaresGameOf('super-bowl') })).toEqual(SUPER_BOWL);
-    expect(contestCutoff({ selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 }, { squaresGame: squaresGameOf('super-bowl') })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
+    expect(contestCutoff({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, { squaresGame: squaresGameOf('super-bowl') })).toEqual(SUPER_BOWL);
+    expect(contestCutoff({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, { squaresGame: squaresGameOf('super-bowl') })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
   });
 
   it('is not yet started, at the game\'s kickoff, while the playoffs are under way and the game is still to play', () => {

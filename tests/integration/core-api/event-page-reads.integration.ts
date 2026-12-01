@@ -12,7 +12,7 @@ import {
   GameSideStatus,
   ReleaseCheckKey,
   RoundStatus,
-  SelectionType,
+  ContestType,
   SportEventStatus,
 } from '@poolmaster/shared/domain';
 import {
@@ -58,7 +58,7 @@ async function templateFor(sportEventId: string) {
     data: {
       sportLeagueId: event.sportLeagueId,
       coverageMode: 'ONE_SLOT',
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       templateKey: `pick-6-${randomUUID().slice(0, 8)}`,
       name: 'Pick 6',
       description: 'Six golfers, one from each tier.',
@@ -87,7 +87,7 @@ async function seedEventContests(contests: number) {
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Event Pool ${index}`,
         status: index === 0 ? ContestStatus.OPEN : ContestStatus.DRAFT,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         createdAt: new Date(Date.UTC(2026, 10, 1, 12, index)),
         entries: { create: squads.map((squad) => ({ squadId: squad.id, entryNumber: 1, name: squad.name })) },
       },

@@ -586,7 +586,7 @@ export const GolfRoundScoreChangeOrder = explicitOrder<GolfRoundScoreChange>({
  * RANDOM_DRAW — nobody picks: the commissioner's draw deals each entry members of the field
  *   at random (a sweepstake, #601); exclusive, since each is dealt once.
  */
-export const SelectionType = {
+export const ContestType = {
   TIERED: 'TIERED',
   BUDGET_PICK: 'BUDGET_PICK',
   RANDOM_DRAW: 'RANDOM_DRAW',
@@ -608,9 +608,9 @@ export const SelectionType = {
    */
   SQUARES: 'SQUARES',
 } as const;
-export type SelectionType = (typeof SelectionType)[keyof typeof SelectionType];
+export type ContestType = (typeof ContestType)[keyof typeof ContestType];
 /** No natural order: A to Z by its display strings. */
-export const SelectionTypeOrder = alphabeticalOrder('SelectionType');
+export const ContestTypeOrder = alphabeticalOrder('ContestType');
 
 /**
  * How a contest made from a template covers the template's slot definitions (#2010, plan §7).

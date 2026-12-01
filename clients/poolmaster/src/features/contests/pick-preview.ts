@@ -1,4 +1,4 @@
-import { PickEmMode, SelectionType, type SportNoun } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import type {
   GamePickPreviewRequest,
@@ -27,38 +27,38 @@ export type PreviewRules =
 
 /** The formats with a pick screen to preview: tiered and budget lineups, and game picks. */
 export function previewRulesFor(configuration: ContestConfigurationRequest): PreviewRules | null {
-  switch (configuration.selectionType) {
-    case SelectionType.TIERED:
+  switch (configuration.contestType) {
+    case ContestType.TIERED:
       return {
         kind: 'roster',
         rules: {
-          selectionType: SelectionType.TIERED,
+          contestType: ContestType.TIERED,
           picksPerTier: configuration.picksPerTier,
           countedScores: configuration.countedScores,
         },
       };
-    case SelectionType.BUDGET_PICK:
+    case ContestType.BUDGET_PICK:
       return {
         kind: 'roster',
-        rules: { selectionType: SelectionType.BUDGET_PICK, rosterSize: configuration.rosterSize, countedScores: configuration.countedScores },
+        rules: { contestType: ContestType.BUDGET_PICK, rosterSize: configuration.rosterSize, countedScores: configuration.countedScores },
       };
-    case SelectionType.PICK_EM:
+    case ContestType.PICK_EM:
       return {
         kind: 'games',
-        rules: { selectionType: SelectionType.PICK_EM, mode: configuration.mode, againstTheSpread: configuration.againstTheSpread },
+        rules: { contestType: ContestType.PICK_EM, mode: configuration.mode, againstTheSpread: configuration.againstTheSpread },
       };
-    case SelectionType.BRACKET:
-      return { kind: 'games', rules: { selectionType: SelectionType.BRACKET } };
-    case SelectionType.SURVIVOR:
+    case ContestType.BRACKET:
+      return { kind: 'games', rules: { contestType: ContestType.BRACKET } };
+    case ContestType.SURVIVOR:
       return {
         kind: 'games',
         rules: {
-          selectionType: SelectionType.SURVIVOR,
+          contestType: ContestType.SURVIVOR,
           ...(configuration.reuseTeamsOnceAllUsed === undefined ? {} : { reuseTeamsOnceAllUsed: configuration.reuseTeamsOnceAllUsed }),
         },
       };
-    case SelectionType.RANDOM_DRAW:
-    case SelectionType.SQUARES:
+    case ContestType.RANDOM_DRAW:
+    case ContestType.SQUARES:
       return null;
   }
 }
@@ -75,19 +75,19 @@ export function pickPreviewUnavailableReason({
   event,
   participant,
   rulesError,
-  selectionType,
+  contestType,
   tierCount,
 }: {
   event: PreviewEvent | null;
   participant: SportNoun;
   rulesError: string | null;
-  selectionType: SelectionType;
+  contestType: ContestType;
   tierCount: number;
 }): string | null {
-  if (selectionType === SelectionType.RANDOM_DRAW) {
+  if (contestType === ContestType.RANDOM_DRAW) {
     return `Members pick nothing in a sweepstakes: the draw deals each entry its ${participant.many}.`;
   }
-  if (selectionType === SelectionType.SQUARES) {
+  if (contestType === ContestType.SQUARES) {
     return 'Squares has no picks page: members claim boxes on the game\'s grid.';
   }
   if (event === null) {
@@ -99,10 +99,10 @@ export function pickPreviewUnavailableReason({
   if (event.participantCount === 0) {
     return `This event's ${participant.many} aren't loaded yet, so there is nothing to pick from.`;
   }
-  if (selectionType === SelectionType.TIERED && tierCount === 0) {
+  if (contestType === ContestType.TIERED && tierCount === 0) {
     return `This event's tiers aren't set yet, so its ${participant.many} can't be shown by tier.`;
   }
-  if (selectionType === SelectionType.BUDGET_PICK && event.pricing === null) {
+  if (contestType === ContestType.BUDGET_PICK && event.pricing === null) {
     return `This event's ${participant.many} aren't priced yet.`;
   }
   return null;
@@ -118,7 +118,7 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
     gameCount: preview.gameCount,
     mode: preview.mode,
     ownEntry: true,
-    selectionType: preview.selectionType,
+    contestType: preview.contestType,
     survivor: null,
     tiebreakerMatchId: preview.tiebreakerMatchId,
     tiebreakerMax: preview.tiebreakerMax,
@@ -145,7 +145,7 @@ function standingPicks(week: PickEmWeek): GamePickWrite[] {
  * replace theirs, and a survivor week keeps only its one pick.
  */
 function withWrites(week: PickEmWeek, writes: GamePickWrite[]): GamePickWrite[] {
-  if (week.selectionType === SelectionType.SURVIVOR) {
+  if (week.contestType === ContestType.SURVIVOR) {
     return writes;
   }
   const written = new Set(writes.map((write) => write.sportEventRoundMatchId));
@@ -175,13 +175,13 @@ export function trialPickedAtById(trialIds: readonly string[]): Map<string, stri
  * swaps a full tier's newest pick, and a full budget roster takes no one new.
  */
 export function nextTrialIds(
-  preview: Pick<RosterPickPreviewResponse, 'selectionType'>,
+  preview: Pick<RosterPickPreviewResponse, 'contestType'>,
   group: SelectionGroup,
   participantId: string,
   trialIds: readonly string[],
 ): string[] {
   const groupIds = new Set(group.participants.map((participant) => participant.sportEventParticipantId));
-  const nextGroupIds = preview.selectionType === SelectionType.BUDGET_PICK
+  const nextGroupIds = preview.contestType === ContestType.BUDGET_PICK
     ? getNextBudgetSelectedParticipantIds(group, participantId)
     : getNextSelectedParticipantIds(group, participantId, trialPickedAtById(trialIds));
   const kept = trialIds.filter((id) => !groupIds.has(id) || nextGroupIds.includes(id));

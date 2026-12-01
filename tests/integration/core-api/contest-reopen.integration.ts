@@ -4,7 +4,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
@@ -44,7 +44,7 @@ async function liveContestOn(leagueId: string, sportEventId: string) {
       ...(await contestOnEvents(getPrisma(), [sportEventId])),
       name: `Reopen ${randomUUID().slice(0, 8)}`,
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.PICK_EM,
+      contestType: ContestType.PICK_EM,
       openedAt: new Date(0),
     },
   });

@@ -7,7 +7,7 @@ import {
   selectContestPick,
   unselectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture } from './builders';
 import {
   cleanupFunctionalData,
@@ -56,9 +56,9 @@ async function seedRandomDrawFixture() {
 
   const { contestId } = await seedContestFixture(league.id, {
     name: 'Draw Functional Contest',
-    selectionType: SelectionType.RANDOM_DRAW,
+    contestType: ContestType.RANDOM_DRAW,
     configuration: {
-      configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
+      configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
     },
   });
 
@@ -176,7 +176,7 @@ describe('SDK Functional: Sweepstakes', () => {
     const prisma = getFunctionalPrisma();
     await prisma.contestConfiguration.update({
       where: { contestId },
-      data: { configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
+      data: { configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
     });
 
     const refused = await runContestDraw({ client: fixture.commissioner.client, path: { contestId } });

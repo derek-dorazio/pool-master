@@ -10,7 +10,7 @@ import {
   ContestStatus,
   MatchStatus,
   type BackgroundJobRequest,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   SurvivorWeekOutcome,
   survivorLivesOf,
@@ -174,7 +174,7 @@ export class ContestSettlementService {
     let contestsCompleted = 0;
     let contestsSettled = 0;
     for (const contest of contests) {
-      if (contest.selectionType === SelectionType.BRACKET) {
+      if (contest.contestType === ContestType.BRACKET) {
         const settled = await this.settleBracketContest(reads, contest, sportEvent, completedAt, rebuild.jobs);
         if (settled) {
           contestsSettled++;
@@ -183,14 +183,14 @@ export class ContestSettlementService {
         }
         continue;
       }
-      if (contest.selectionType === SelectionType.SURVIVOR) {
+      if (contest.contestType === ContestType.SURVIVOR) {
         const settled = await this.settleSurvivorWeek(reads, contest, sportEvent, completedAt, settledForEvent.has(contest.id), rebuild.jobs);
         contestsSettled++;
         standingsUpserted += settled.standingsUpserted;
         if (settled.completed) contestsCompleted++;
         continue;
       }
-      if (contest.selectionType === SelectionType.SQUARES) {
+      if (contest.contestType === ContestType.SQUARES) {
         // Its game normally settles it first (`settleFinishedGame`); an event finished without
         // that game's result leaves it Final with no scores.
         const settled = await this.settleSquaresContest(reads, contest, sportEvent, completedAt);
@@ -199,7 +199,7 @@ export class ContestSettlementService {
         if (settled.completed) contestsCompleted++;
         continue;
       }
-      if (contest.selectionType === SelectionType.PICK_EM) {
+      if (contest.contestType === ContestType.PICK_EM) {
         const settled = await this.settlePickEmWeek(reads, contest, sportEvent, completedAt, settledForEvent.has(contest.id), rebuild.jobs);
         if (settled) {
           contestsSettled++;
@@ -313,7 +313,7 @@ export class ContestSettlementService {
       return 0;
     }
     const contests = (await this.deps.contests.findBySportEvent(sportEventId, { excludeStatuses: NOT_SETTLED }))
-      .filter((contest) => contest.selectionType === SelectionType.SQUARES && contest.squaresGame?.sportEventRoundMatchId === sportEventRoundMatchId);
+      .filter((contest) => contest.contestType === ContestType.SQUARES && contest.squaresGame?.sportEventRoundMatchId === sportEventRoundMatchId);
     let completed = 0;
     for (const contest of contests) {
       const settled = await this.settleSquaresContest(reads, contest, sportEvent, input?.completedAt ?? new Date(), { waitForEveryPeriod: true });

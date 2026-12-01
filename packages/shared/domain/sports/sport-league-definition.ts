@@ -17,7 +17,7 @@ export interface SportLeaguePlay {
 export type SportLeagueDefinition = SportDefinition & SportLeaguePlay;
 
 /**
- * A sport league's definition (#934, #2001). Every reader of an event's selection types, scoring
+ * A sport league's definition (#934, #2001). Every reader of an event's contest types, scoring
  * definitions, tiers or rounds reads it through here.
  */
 export function sportLeagueDefinitionOf(sport: Sport, play: SportLeaguePlay): SportLeagueDefinition {

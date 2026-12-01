@@ -49,8 +49,8 @@ email header and the event page hero through `sportHeaderImagePath`, so changing
 Change the How to Play illustration in the web app, then from `clients/poolmaster` run
 `node scripts/render-email-images.mjs`. It redraws every drawn picture and rewrites
 `public/email/drawn.json`; commit the pictures that changed and the JSON. A new sport or
-selection type is drawn on the next run with no list to update, since `emailIllustrations` walks
-every supported sport and selection type. The script loads its fonts from Google Fonts:
+contest type is drawn on the next run with no list to update, since `emailIllustrations` walks
+every supported sport and contest type. The script loads its fonts from Google Fonts:
 open the new picture before committing, since without them it draws in fallback fonts.
 
 ## A link preview image

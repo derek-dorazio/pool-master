@@ -307,14 +307,14 @@ describe('horse racing contest — read and settled from the finishing order', (
     const contest = await prisma.contest.create({
       data: {
         leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Win Place Show ${suffix}`,
-        status: 'ACTIVE', selectionType: 'BUDGET_PICK',
+        status: 'ACTIVE', contestType: 'BUDGET_PICK',
       },
     });
     await prisma.contestConfiguration.create({
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        configJson: { selectionType: 'BUDGET_PICK', rosterSize: 2, countedScores: 2, salaryCap: 100 },
+        configJson: { contestType: 'BUDGET_PICK', rosterSize: 2, countedScores: 2, salaryCap: 100 },
         participantScoringRules: {
           create: {
             participantScoringDefinitionId: 'FINISH_POSITION_POINTS',

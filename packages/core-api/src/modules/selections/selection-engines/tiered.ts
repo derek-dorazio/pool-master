@@ -8,7 +8,7 @@
  * deliberate; the engines #323 deleted rejected on a full tier and disagreed with production.
  */
 
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import { findTierByNumber } from '../selection-rules';
 import type { SelectionTierConfig } from '../types';
@@ -68,7 +68,7 @@ export function resolveTieredPlacement(input: {
 }
 
 export const tieredSelectionEngine: SelectionEngine = {
-  selectionType: SelectionType.TIERED,
+  contestType: ContestType.TIERED,
 
   /**
    * However many picks the tiers ask for, added up (the event's tier count times the

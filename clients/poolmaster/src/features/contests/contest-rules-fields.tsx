@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import {
   PickEmMode,
-  SelectionType,
+  ContestType,
   type SportNoun,
   describeBracketRules,
   formatDollars,
@@ -17,7 +17,7 @@ import {
   tieredRosterSizeFor,
   type ContestRulesBounds,
   type ContestRulesValues,
-  type EditableSelectionType,
+  type EditableContestType,
 } from './contest-rules-form';
 
 function TieredRulesInputs({
@@ -245,21 +245,21 @@ type RulesInputsProps = {
 };
 
 /** Each format's own inputs. A `Record` over the type, so a new format without inputs fails the typecheck. */
-const RULES_INPUTS: Record<EditableSelectionType, (props: RulesInputsProps) => ReactElement> = {
-  [SelectionType.TIERED]: ({ bounds, onChange, participant, tierCount, values }: RulesInputsProps) => (
+const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => ReactElement> = {
+  [ContestType.TIERED]: ({ bounds, onChange, participant, tierCount, values }: RulesInputsProps) => (
     <TieredRulesInputs choices={bounds.tieredRosterChoices} onChange={onChange} participant={participant} tierCount={tierCount} values={values} />
   ),
-  [SelectionType.BUDGET_PICK]: ({ bounds, onChange, participant, salaryCap, values }: RulesInputsProps) => (
+  [ContestType.BUDGET_PICK]: ({ bounds, onChange, participant, salaryCap, values }: RulesInputsProps) => (
     <BudgetRulesInputs limits={bounds.limits} onChange={onChange} participant={participant} salaryCap={salaryCap} values={values} />
   ),
-  [SelectionType.RANDOM_DRAW]: ({ bounds, onChange, participant, values }: RulesInputsProps) => (
+  [ContestType.RANDOM_DRAW]: ({ bounds, onChange, participant, values }: RulesInputsProps) => (
     <RandomDrawRulesInputs limits={bounds.limits} onChange={onChange} participant={participant} values={values} />
   ),
-  [SelectionType.PICK_EM]: ({ onChange, values }: RulesInputsProps) => (
+  [ContestType.PICK_EM]: ({ onChange, values }: RulesInputsProps) => (
     <PickEmRulesInputs onChange={onChange} values={values} />
   ),
-  [SelectionType.BRACKET]: () => <BracketRulesInputs />,
-  [SelectionType.SURVIVOR]: ({ bounds, onChange, values }: RulesInputsProps) => {
+  [ContestType.BRACKET]: () => <BracketRulesInputs />,
+  [ContestType.SURVIVOR]: ({ bounds, onChange, values }: RulesInputsProps) => {
     const choices = survivorLivesChoices(bounds.limits);
     const lives = values.survivorLives ?? bounds.limits?.livesDefault ?? null;
     return (
@@ -299,7 +299,7 @@ const RULES_INPUTS: Record<EditableSelectionType, (props: RulesInputsProps) => R
     </div>
     );
   },
-  [SelectionType.SQUARES]: ({ bounds, onChange, values }: RulesInputsProps) => (
+  [ContestType.SQUARES]: ({ bounds, onChange, values }: RulesInputsProps) => (
     <FormField helperText="Boxes nobody claims stay empty, and a quarter won by an empty box has no winner." label="Boxes per entry">
       <Input
         data-testid="contest-squares-boxes-per-entry"
@@ -325,7 +325,7 @@ export function ContestRulesFields({
   onChange,
   participant,
   salaryCap,
-  selectionType,
+  contestType,
   tierCount,
   values,
 }: {
@@ -336,14 +336,14 @@ export function ContestRulesFields({
   participant: SportNoun;
   /** The event's salary cap, or null while its field is unpriced. */
   salaryCap: number | null;
-  selectionType: EditableSelectionType;
+  contestType: EditableContestType;
   tierCount: number;
   values: ContestRulesValues;
 }) {
   return (
     <div className="space-y-4">
-      {RULES_INPUTS[selectionType]({ bounds, onChange, participant, salaryCap, tierCount, values })}
-      {selectionType === SelectionType.SQUARES ? (
+      {RULES_INPUTS[contestType]({ bounds, onChange, participant, salaryCap, tierCount, values })}
+      {contestType === ContestType.SQUARES ? (
         // The box limit is per entry, so a squares contest takes one entry per member (#711).
         <Text as="p" data-testid="contest-squares-one-entry" variant="meta">One entry per member, which holds their boxes.</Text>
       ) : (

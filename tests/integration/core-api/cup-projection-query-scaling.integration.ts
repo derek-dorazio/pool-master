@@ -3,14 +3,14 @@
  * as for 20. It used to build each live contest's leaderboard on its own, about 20 statements a
  * contest, so a busy week multiplied the cup page's cost.
  *
- * Each case seeds one league whose open cup counts `rows` live contests of one selection type,
- * each on an event of its own under way, with both teams entered: each selection type builds its
+ * Each case seeds one league whose open cup counts `rows` live contests of one contest type,
+ * each on an event of its own under way, with both teams entered: each contest type builds its
  * leaderboard from reads of its own. In every contest the first team is ahead and the second
  * behind, so the batched boards are checked against the places each contest gives.
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 // First, before the app is built: no leaderboard is kept, so each board below is computed afresh.
-import { ContestEntryStatus, ContestStatus, PickEmMode, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { CupProjectionResponseSchema } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
 import { PrismaContestEntryMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
@@ -65,22 +65,22 @@ async function cupOf(event: { sportLeagueId: string; startDate: Date }): Promise
   return { sportLeagueId, seasonYear: event.startDate.getUTCFullYear() };
 }
 
-type RosterType = typeof SelectionType.TIERED | typeof SelectionType.BUDGET_PICK | typeof SelectionType.RANDOM_DRAW;
+type RosterType = typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK | typeof ContestType.RANDOM_DRAW;
 
 /** Each roster type's rules: two golfers an entry, both counting. */
 const ROSTER_RULES = {
-  [SelectionType.TIERED]: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
-  [SelectionType.BUDGET_PICK]: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, salaryCap: 100, countedScores: 2 },
-  [SelectionType.RANDOM_DRAW]: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 2 },
+  [ContestType.TIERED]: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
+  [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, salaryCap: 100, countedScores: 2 },
+  [ContestType.RANDOM_DRAW]: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 2 },
 } as const;
 
 /**
- * An ACTIVE golf roster contest of `selectionType` on a major that started yesterday, its four
+ * An ACTIVE golf roster contest of `contestType` on a major that started yesterday, its four
  * golfers each a stroke behind the last (with `tied`, all level), dealt into two tiers. Each team
  * has a lineup: the first team the leading two golfers, the second the trailing two, submitted or,
  * in a sweepstakes, dealt by its draw. Nothing has settled, so it scores live.
  */
-function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?: boolean } = {}): LiveContestSeed {
+function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: boolean } = {}): LiveContestSeed {
   return async (seeded, index) => {
     const prisma = getPrisma();
     const { event, field } = await seedEventWithField(4, { startsInDays: -1, status: SportEventStatus.IN_PROGRESS });
@@ -101,14 +101,14 @@ function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?:
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Live Major ${seeded.suffix} ${String(index)}`,
         status: ContestStatus.ACTIVE,
-        selectionType,
+        contestType,
       },
     });
     await prisma.contestConfiguration.create({
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        configJson: ROSTER_RULES[selectionType],
+        configJson: ROSTER_RULES[contestType],
         participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
@@ -127,11 +127,11 @@ function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?:
       await prisma.contestEntryPick.createMany({
         data: field.slice(2 * team, 2 * team + 2).map((row) => ({
           entryId: entry.id, sportEventParticipantId: row.id, pickedAt: new Date(),
-          isAutoPicked: selectionType === SelectionType.RANDOM_DRAW,
+          isAutoPicked: contestType === ContestType.RANDOM_DRAW,
         })),
       });
     }
-    if (selectionType === SelectionType.RANDOM_DRAW) {
+    if (contestType === ContestType.RANDOM_DRAW) {
       await prisma.contestDraw.create({
         data: { contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds, drawnAt: new Date(event.startDate.getTime() - DAY) },
       });
@@ -141,8 +141,8 @@ function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?:
 }
 
 const PREDICTION_RULES = {
-  [SelectionType.PICK_EM]: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
-  [SelectionType.SURVIVOR]: { selectionType: SelectionType.SURVIVOR },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+  [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
 } as const;
 
 /**
@@ -150,7 +150,7 @@ const PREDICTION_RULES = {
  * home team winning. Each team submitted the week: the first team the home team in every game
  * (in a survivor pool, the first game's), the second the away team.
  */
-function livePredictionContest(selectionType: typeof SelectionType.PICK_EM | typeof SelectionType.SURVIVOR): LiveContestSeed {
+function livePredictionContest(contestType: typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR): LiveContestSeed {
   return async (seeded, index) => {
     const prisma = getPrisma();
     const week = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - 3 * HOUR), status: SportEventStatus.IN_PROGRESS, played: 1 });
@@ -160,11 +160,11 @@ function livePredictionContest(selectionType: typeof SelectionType.PICK_EM | typ
         ...(await contestOnEvents(prisma, [week.event.id])),
         name: `Live Week ${seeded.suffix} ${String(index)}`,
         status: ContestStatus.ACTIVE,
-        selectionType,
+        contestType,
       },
     });
-    await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: PREDICTION_RULES[selectionType] } });
-    const games = selectionType === SelectionType.SURVIVOR ? week.games.slice(0, 1) : week.games;
+    await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: PREDICTION_RULES[contestType] } });
+    const games = contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games;
     for (const [team, squad] of seeded.squads.entries()) {
       const entry = await prisma.contestEntry.create({
         data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
@@ -201,14 +201,14 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Live Bracket ${seeded.suffix} ${String(index)}`,
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.BRACKET,
+      contestType: ContestType.BRACKET,
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { selectionType: SelectionType.BRACKET },
+      configJson: { contestType: ContestType.BRACKET },
       participantScoringRules: {
         create: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', sortOrder: 1, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' } } },
       },
@@ -263,23 +263,23 @@ function projectionCase(seedContest: LiveContestSeed) {
 
 describe("a cup's projection costs the same statements for 2 live contests as for 20", () => {
   it('GET a cup projection over live tiered roster contests: the same statements for 2 contests as for 20 (#1315)', async () => {
-    await expectConstantQueries(projectionCase(liveRosterContest(SelectionType.TIERED)));
+    await expectConstantQueries(projectionCase(liveRosterContest(ContestType.TIERED)));
   });
 
   it('GET a cup projection over live budget roster contests: the same statements for 2 contests as for 20 (#1315)', async () => {
-    await expectConstantQueries(projectionCase(liveRosterContest(SelectionType.BUDGET_PICK)));
+    await expectConstantQueries(projectionCase(liveRosterContest(ContestType.BUDGET_PICK)));
   });
 
   it('GET a cup projection over live sweepstakes roster contests: the same statements for 2 contests as for 20 (#1315)', async () => {
-    await expectConstantQueries(projectionCase(liveRosterContest(SelectionType.RANDOM_DRAW)));
+    await expectConstantQueries(projectionCase(liveRosterContest(ContestType.RANDOM_DRAW)));
   });
 
   it("GET a cup projection over live pick'em pools: the same statements for 2 contests as for 20 (#1315)", async () => {
-    await expectConstantQueries(projectionCase(livePredictionContest(SelectionType.PICK_EM)));
+    await expectConstantQueries(projectionCase(livePredictionContest(ContestType.PICK_EM)));
   });
 
   it('GET a cup projection over live survivor pools: the same statements for 2 contests as for 20 (#1315)', async () => {
-    await expectConstantQueries(projectionCase(livePredictionContest(SelectionType.SURVIVOR)));
+    await expectConstantQueries(projectionCase(livePredictionContest(ContestType.SURVIVOR)));
   });
 
   it('GET a cup projection over live brackets: the same statements for 2 contests as for 20 (#1315)', async () => {
@@ -290,13 +290,13 @@ describe("a cup's projection costs the same statements for 2 live contests as fo
 describe('live positions read together (#1315)', () => {
   it("gives each contest of a mixed cup the places its own leaderboard gives, a tie included", async () => {
     const seeds = [
-      liveRosterContest(SelectionType.TIERED),
-      liveRosterContest(SelectionType.TIERED, { tied: true }),
-      liveRosterContest(SelectionType.BUDGET_PICK),
-      liveRosterContest(SelectionType.RANDOM_DRAW),
-      livePredictionContest(SelectionType.PICK_EM),
-      livePredictionContest(SelectionType.PICK_EM),
-      livePredictionContest(SelectionType.SURVIVOR),
+      liveRosterContest(ContestType.TIERED),
+      liveRosterContest(ContestType.TIERED, { tied: true }),
+      liveRosterContest(ContestType.BUDGET_PICK),
+      liveRosterContest(ContestType.RANDOM_DRAW),
+      livePredictionContest(ContestType.PICK_EM),
+      livePredictionContest(ContestType.PICK_EM),
+      livePredictionContest(ContestType.SURVIVOR),
       liveBracketContest,
       liveBracketContest,
     ];

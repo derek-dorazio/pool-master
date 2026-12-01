@@ -13,6 +13,7 @@ import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapt
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
+import { asBeforeContestTypeRename } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -53,7 +54,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
     const tiersBySlot = await prisma.$transaction(async (tx) => {
       await tx.contestConfigTemplate.create({
         data: {
-          sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', selectionType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
+          sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
           sortOrder: 1, configJson: {}, templateKey: `listed-${randomUUID()}`, slots: { create: listed.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
         },
       });
@@ -65,7 +66,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
           { sportEventSlotId: sweet16SlotId, tierKey: 'tier-1', tierNumber: 1 },
         ],
       });
-      for (const statement of statementsOf(readFileSync(MIGRATION, 'utf8'))) {
+      for (const statement of asBeforeContestTypeRename(statementsOf(readFileSync(MIGRATION, 'utf8')))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }
@@ -93,7 +94,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
     const definitions = await Promise.all(slotIds.map(async (sportEventSlotId) => (await prisma.sportEventSlot.findUniqueOrThrow({
       where: { id: sportEventSlotId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
     })).seasonSlot.sportLeagueCompetitionSlotId));
-    const template = { sportLeagueId: event.sportLeagueId, selectionType: 'TIERED', name: 'Pick 3', description: 'Pick 3', sortOrder: 1, configJson: {} } as const;
+    const template = { sportLeagueId: event.sportLeagueId, contestType: 'TIERED', name: 'Pick 3', description: 'Pick 3', sortOrder: 1, configJson: {} } as const;
 
     const tiersBySlot = await prisma.$transaction(async (tx) => {
       await tx.contestConfigTemplate.create({
@@ -105,7 +106,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
       await tx.sportEventSlotTier.createMany({
         data: [1, 2, 3].map((tierNumber) => ({ sportEventSlotId: roundOf16SlotId, tierKey: `tier-${String(tierNumber)}`, tierNumber })),
       });
-      for (const statement of statementsOf(readFileSync(MIGRATION, 'utf8'))) {
+      for (const statement of asBeforeContestTypeRename(statementsOf(readFileSync(MIGRATION, 'utf8')))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }

@@ -14,7 +14,7 @@ import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../su
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { uncachedStatement } from '../../support/put-back-sql';
+import { asBeforeContestTypeRename, uncachedStatement } from '../../support/put-back-sql';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 
 const made = { sportLeagueIds: [] as string[] };
@@ -109,15 +109,15 @@ async function seedLeague() {
   await putEventInSlot(prisma, event.id, otherDefinitionId);
   const template = await prisma.contestConfigTemplate.create({
     data: {
-      sportLeagueId: sportLeague.id, selectionType: 'TIERED', templateKey: 'coverage-tiered', name: 'Coverage Tiered',
-      description: 'A template listing one of the event\'s two slots.', sortOrder: 1, isDefault: true, configJson: { selectionType: 'TIERED' },
+      sportLeagueId: sportLeague.id, contestType: 'TIERED', templateKey: 'coverage-tiered', name: 'Coverage Tiered',
+      description: 'A template listing one of the event\'s two slots.', sortOrder: 1, isDefault: true, configJson: { contestType: 'TIERED' },
       coverageMode: 'ALL_LISTED', slots: { create: { sportLeagueCompetitionSlotId: listedDefinitionId } },
     },
   });
   const league = await prisma.league.create({ data: { cupName: 'Coverage Cup', leagueCode: `COV${suffix.toUpperCase()}`, name: `Coverage League ${suffix}` } });
   const contest = async (name: string, covered: readonly string[]) => (await prisma.contest.create({
     data: {
-      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name, status: 'OPEN', selectionType: 'TIERED',
+      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name, status: 'OPEN', contestType: 'TIERED',
       seasonSlots: { create: covered.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
       configuration: { create: { templateId: template.id } },
     },
@@ -156,7 +156,7 @@ describe('the contests-cover-Season-slots migration', () => {
       // The old rows: the configuration with no template, and the draw's receipts pending on the event.
       await tx.$executeRaw`${uncachedStatement()} UPDATE "contest_configurations" SET "template_id" = NULL WHERE "contest_id" = ${templateless}::uuid`;
       await tx.$executeRaw`${uncachedStatement()} UPDATE "contest_draws" SET "receipts_pending_sport_event_id" = ${seeded.event.id}::uuid WHERE "contest_id" = ${onEvent}::uuid`;
-      for (const statement of migrationStatements()) {
+      for (const statement of asBeforeContestTypeRename(migrationStatements())) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }

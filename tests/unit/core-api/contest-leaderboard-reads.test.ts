@@ -4,7 +4,7 @@ import {
   toParticipantScores,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
 import type { ContestScoringSettings } from '@poolmaster/shared/domain';
-import { GameSideStatus, SelectionType, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import { GameSideStatus, ContestType, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import { buildCoveredSlot } from '../../factories';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import {
@@ -25,7 +25,7 @@ const CONTEST = { id: 'contest-1', coveredSlotDefinitionIds: ['def-tournament'] 
 /** A roster contest covering the event's one slot; each entry's one row sits on it (#2016). */
 const ROSTER_CONTEST = {
   id: 'contest-1',
-  selectionType: SelectionType.TIERED,
+  contestType: ContestType.TIERED,
   coveredSlots: [{ ...buildCoveredSlot({ sportEventId: 'event-1' }), contestSeasonSlotId: 'contest-slot-1' }],
 };
 

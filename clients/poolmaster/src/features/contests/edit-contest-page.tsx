@@ -1,4 +1,4 @@
-import { ContestStatus, eventSportDefinition, formatSelectionTypeName, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestStatus, eventSportDefinition, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
@@ -97,7 +97,7 @@ function EditContestForm({
   // The API's bounds on the rules (#2107): the contest's limits and its first event's tiers' choices.
   const bounds: ContestRulesBounds = { limits: managedContest.rulesLimits, tieredRosterChoices: firstEvent?.tieredRosterChoices ?? [] };
   const { participant } = sportVocabulary(eventSportDefinition(event));
-  const { selectionType } = configuration;
+  const { contestType } = configuration;
   // The cap the API reads from the contest's first covered slot (#2050); null for any other contest.
   const { salaryCap } = managedContest;
   const [rulesError, setRulesError] = useState<string | null>(null);
@@ -106,7 +106,7 @@ function EditContestForm({
     defaultValues: { contestName: contest.name, ...toContestRulesValues(configuration) },
   });
   const values = form.watch();
-  const parseRules = (submitted: EditContestFormValues) => parseContestRules(submitted, selectionType, bounds, participant);
+  const parseRules = (submitted: EditContestFormValues) => parseContestRules(submitted, contestType, bounds, participant);
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (submitted: EditContestFormValues) => {
@@ -177,7 +177,7 @@ function EditContestForm({
           leagueId={leagueId}
           participant={participant}
           rulesError={parsedPreview.error}
-          selectionType={selectionType}
+          contestType={contestType}
           tierCount={tierCount}
         />
       )}
@@ -195,7 +195,7 @@ function EditContestForm({
       }}
       pendingLabel="Saving..."
       preview={previewRules === null ? null : (
-        <MemberPreview eventName={event.name} name={values.contestName} rules={previewRules} selectionType={selectionType} />
+        <MemberPreview eventName={event.name} name={values.contestName} rules={previewRules} contestType={contestType} />
       )}
       submitLabel="Save"
       submitTestId="edit-contest-save"
@@ -218,7 +218,7 @@ function EditContestForm({
       >
         <div className="grid gap-4 md:grid-cols-2">
           <FixedValue label={contest.sportEvents.length > 1 ? 'First event' : 'Event'}>{`${event.name} · ${formatDateDisplay(event.startDate, displayPreferences)}`}</FixedValue>
-          <FixedValue label="Format">{formatSelectionTypeName(contest.selectionType)}</FixedValue>
+          <FixedValue label="Format">{formatContestTypeName(contest.contestType)}</FixedValue>
         </div>
       </FormSection>
       <FormSection testId="edit-contest-rules" title="Rules">
@@ -231,7 +231,7 @@ function EditContestForm({
           }}
           participant={participant}
           salaryCap={salaryCap}
-          selectionType={selectionType}
+          contestType={contestType}
           tierCount={tierCount}
           values={values}
         />

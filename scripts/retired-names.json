@@ -221,7 +221,10 @@
     "contestEntryEventStanding": "#2016 (17.B2): contestEntrySlotStanding",
     "findContestsSettledFor": "#2016 (17.B2): findSlotsSettled",
     "DEFAULT_SHOWN_EVENT": "#2016 (17.B2): DEFAULT_BOARD, a null shown slot",
-    "fakeContestEntryEventStandingRepo": "#2016 (17.B2): fakeContestEntrySlotStandingRepo"
+    "fakeContestEntryEventStandingRepo": "#2016 (17.B2): fakeContestEntrySlotStandingRepo",
+    "SelectionType": "#2192 (15.d): ContestType, one value per contest we offer",
+    "selectionType": "#2192 (15.d): contestType",
+    "selection_type": "#2192 (15.d): contest_type"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -443,5 +446,8 @@
   "contestEntryEventStanding": 0,
   "findContestsSettledFor": 0,
   "DEFAULT_SHOWN_EVENT": 0,
-  "fakeContestEntryEventStandingRepo": 0
+  "fakeContestEntryEventStandingRepo": 0,
+  "SelectionType": 0,
+  "selectionType": 0,
+  "selection_type": 0
 }

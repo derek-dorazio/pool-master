@@ -47,14 +47,14 @@ function template(templateKey: string, overrides: Record<string, unknown>) {
     slots: [templateSlotFixture(sportSlotId('FOOTBALL'))],
     sportLeagueId: NFL,
     contestFormat: 'ROSTER',
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     templateKey,
     name: `${templateKey} name`,
     description: `${templateKey} description.`,
     sortOrder: 1,
     isDefault: true,
     active: true,
-    configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
+    configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     ...overrides,
   };
 }
@@ -62,7 +62,7 @@ function template(templateKey: string, overrides: Record<string, unknown>) {
 const TEMPLATES = [
   template('nfl-tiered-doubling', { id: 'tpl-nfl-tiered' }),
   template('nfl-tiered-doubling-upset-bonus', { id: 'tpl-nfl-tiered-upset', isDefault: false, sortOrder: 2 }),
-  template('nfl-pick-em-straight-up', { id: 'tpl-nfl-pick-em', slots: [templateSlotFixture(WEEK_SLOT_ID)], contestFormat: 'PREDICTION', selectionType: 'PICK_EM', configuration: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 } }),
+  template('nfl-pick-em-straight-up', { id: 'tpl-nfl-pick-em', slots: [templateSlotFixture(WEEK_SLOT_ID)], contestFormat: 'PREDICTION', contestType: 'PICK_EM', configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 } }),
   template('nba-tiered-doubling', { id: 'tpl-nba-tiered', slots: [templateSlotFixture(sportSlotId('BASKETBALL'))], sportLeagueId: NBA }),
 ];
 
@@ -145,8 +145,8 @@ describe('League › Contest types', () => {
     const GOLF_TEMPLATES = [
       ...golf('golf-tiered-pick-6', { id: 'tpl-golf-tiered' }),
       ...golf('golf-tiered-pick-12', { id: 'tpl-golf-tiered-12', isDefault: false, sortOrder: 2 }),
-      ...golf('golf-budget-pick-6-best-4', { id: 'tpl-golf-budget', selectionType: 'BUDGET_PICK', configuration: { selectionType: 'BUDGET_PICK', picks: 6, countedScores: 4, maxEntriesPerSquad: 1 } }),
-      ...golf('golf-quick-pick-6', { id: 'tpl-golf-quick', selectionType: 'RANDOM_DRAW', configuration: { selectionType: 'RANDOM_DRAW', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 } }),
+      ...golf('golf-budget-pick-6-best-4', { id: 'tpl-golf-budget', contestType: 'BUDGET_PICK', configuration: { contestType: 'BUDGET_PICK', picks: 6, countedScores: 4, maxEntriesPerSquad: 1 } }),
+      ...golf('golf-quick-pick-6', { id: 'tpl-golf-quick', contestType: 'RANDOM_DRAW', configuration: { contestType: 'RANDOM_DRAW', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 } }),
       golfOn(PGA, 'pga-tour-tiered-top-four-tiers', { id: 'tpl-pga-top-four', isDefault: false, sortOrder: 10 }),
       template('horse-racing-tiered', { id: 'tpl-horse-tiered', slots: [templateSlotFixture(sportSlotId('HORSE_RACING'))], sportLeagueId: THOROUGHBRED }),
     ];
@@ -248,7 +248,7 @@ describe('League › Contest types', () => {
 
   it('shows one Survivor tile on a league that offers Survivor on weeks and in the playoffs, the playoff setup among its variations, with no kind of event named', async () => {
     primeMocks('MEMBER');
-    const survivor = { contestFormat: 'PREDICTION', selectionType: 'SURVIVOR', configuration: { selectionType: 'SURVIVOR', maxEntriesPerSquad: 1 } };
+    const survivor = { contestFormat: 'PREDICTION', contestType: 'SURVIVOR', configuration: { contestType: 'SURVIVOR', maxEntriesPerSquad: 1 } };
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [
       ...TEMPLATES,
       template('nfl-survivor', { id: 'tpl-nfl-survivor', slots: [templateSlotFixture(WEEK_SLOT_ID)], ...survivor }),
@@ -309,8 +309,8 @@ describe('League › Contest types', () => {
     const NCAA_MEN = '80300000-0000-4000-8000-000000000003';
     const BRACKETS = [
       template('ncaa-men-bracket-doubling', {
-        id: 'tpl-full-bracket', slots: [templateSlotFixture(sportSlotId('BASKETBALL'))], sportLeagueId: NCAA_MEN, contestFormat: 'PREDICTION', selectionType: 'BRACKET',
-        configuration: { selectionType: 'BRACKET', maxEntriesPerSquad: 1 },
+        id: 'tpl-full-bracket', slots: [templateSlotFixture(sportSlotId('BASKETBALL'))], sportLeagueId: NCAA_MEN, contestFormat: 'PREDICTION', contestType: 'BRACKET',
+        configuration: { contestType: 'BRACKET', maxEntriesPerSquad: 1 },
       }),
     ];
     const MARCH_MADNESS = {

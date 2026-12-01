@@ -405,8 +405,8 @@ describe('sport catalog mappers', () => {
 
     expect(dto).toEqual(expect.objectContaining({ participantCount: 32, sportEventCount: 18, createdAt: ISO }));
     expect(dto.sportName).toBe(getSportDefinition(Sport.FOOTBALL).name);
-    expect(dto.selectionTypes).toEqual(getSportDefinition(Sport.FOOTBALL).selectionTypes);
-    expect(dto.selectionTypes).not.toBe(getSportDefinition(Sport.FOOTBALL).selectionTypes);
+    expect(dto.contestTypes).toEqual(getSportDefinition(Sport.FOOTBALL).contestTypes);
+    expect(dto.contestTypes).not.toBe(getSportDefinition(Sport.FOOTBALL).contestTypes);
   });
 
   it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name, and null for a league not synced', () => {
@@ -479,7 +479,7 @@ describe('toGamePicksResponse', () => {
     entryId: 'en1',
     entryName: 'Mine',
     sportEventId: 'e1',
-    selectionType: 'PICK_EM',
+    contestType: 'PICK_EM',
     mode: null,
     againstTheSpread: false,
     survivor: null,
@@ -543,7 +543,7 @@ describe('toGamePickPreviewResponse', () => {
   it('sends the highest tiebreaker a save takes with a setup\'s pick preview', () => {
     const preview = {
       sportEventId: 'e1',
-      selectionType: 'PICK_EM',
+      contestType: 'PICK_EM',
       mode: null,
       againstTheSpread: false,
       pickedCount: 0,

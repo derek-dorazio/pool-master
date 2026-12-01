@@ -6,7 +6,7 @@
  * that writer's change in it, starts the request under test, waits until Postgres reports it
  * blocked behind the holder, and only then commits. The interleaving is fixed, not timed.
  */
-import { ContestEntryStatus, ContestStatus, SelectionType } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import {
   authHeaders,
@@ -45,14 +45,14 @@ async function seedFullEntry(status: ContestEntryStatus) {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Lock ${seeded.suffix}`,
       status: ContestStatus.OPEN,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
     },
   });
   const entry = await prisma.contestEntry.create({

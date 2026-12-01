@@ -12,6 +12,22 @@ export function uncachedStatement(): Prisma.Sql {
   return Prisma.raw(`/* ${randomUUID()} */`);
 }
 
+/** The tables whose `contest_type` column was `selection_type` before #2192. */
+const CONTEST_TYPE_TABLES = ['contests', 'contest_config_templates'];
+
+/**
+ * A migration written before #2192 renamed the selection type to the contest type, run as it was
+ * written: its statements between putting the old column name back and taking the new one again,
+ * so the rows a test wrote before and reads after keep the schema's names.
+ */
+export function asBeforeContestTypeRename(statements: readonly string[]): string[] {
+  return [
+    ...CONTEST_TYPE_TABLES.map((table) => `ALTER TABLE "${table}" RENAME COLUMN "contest_type" TO "selection_type"`),
+    ...statements,
+    ...CONTEST_TYPE_TABLES.map((table) => `ALTER TABLE "${table}" RENAME COLUMN "selection_type" TO "contest_type"`),
+  ];
+}
+
 /**
  * A migration file's statements in order, its comments left out, so a migration test can run them
  * one by one on put-back tables: a DO block's own semicolons stay inside it.

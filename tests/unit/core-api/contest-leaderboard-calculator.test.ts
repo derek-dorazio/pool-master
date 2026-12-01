@@ -1,7 +1,7 @@
 import {
   PARTICIPANT_SCORING_DEFINITIONS,
   ScoringFamily,
-  SelectionType,
+  ContestType,
   parseContestScoringSettings,
   type ContestRules,
 } from '@poolmaster/shared/domain';
@@ -213,12 +213,12 @@ describe('contest counting rule', () => {
   });
 
   it('counts the best countedScores golfers of a tiered contest', () => {
-    expect(resolveContestCountingRule(config({ selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 })))
+    expect(resolveContestCountingRule(config({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 })))
       .toEqual({ type: 'BEST_N', count: 4 });
   });
 
   it('counts the best countedScores golfers of a budget contest, the same as a tiered one', () => {
-    expect(resolveContestCountingRule(config({ selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 6 })))
+    expect(resolveContestCountingRule(config({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 6 })))
       .toEqual({ type: 'BEST_N', count: 6 });
   });
 
@@ -248,25 +248,25 @@ describe('a full entry\'s pick count, the M of "best N of M"', () => {
   })) as Parameters<typeof resolveLineupSize>[1];
 
   it('is a budget contest\'s roster size', () => {
-    expect(resolveLineupSize({ selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, [])).toBe(6);
+    expect(resolveLineupSize({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, [])).toBe(6);
   });
 
   it('is a random draw\'s picks per entry', () => {
-    expect(resolveLineupSize({ selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }, [])).toBe(3);
+    expect(resolveLineupSize({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }, [])).toBe(3);
   });
 
   it('is a tiered contest\'s tiers in the event times its picks per tier', () => {
     const field = tieredField(['t1', 't1', 't2', 't3', null]);
-    expect(resolveLineupSize({ selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 4 }, field)).toBe(6);
+    expect(resolveLineupSize({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, field)).toBe(6);
   });
 
   it('is unknown for a tiered contest whose event is not tiered yet', () => {
-    expect(resolveLineupSize({ selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 }, tieredField([null, null]))).toBeNull();
+    expect(resolveLineupSize({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, tieredField([null, null]))).toBeNull();
   });
 
   it('is unknown for a contest with no lineup rules', () => {
     expect(resolveLineupSize(null, [])).toBeNull();
-    expect(resolveLineupSize({ selectionType: SelectionType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }, [])).toBeNull();
+    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }, [])).toBeNull();
   });
 });
 

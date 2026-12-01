@@ -34,11 +34,11 @@ import {
   ContestStatus,
   MatchStatus,
   PickEmMode,
-  SelectionType,
+  ContestType,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   eventOfEntrySlot,
-  isPredictionSelectionType,
+  isPredictionContestType,
   type BracketContestRules,
   type Contest,
   type ContestConfiguration,
@@ -47,7 +47,7 @@ import {
   type ContestEntry,
   type ContestEntryMatchPrediction,
   type PickEmContestRules,
-  type PredictionSelectionType,
+  type PredictionContestType,
   type SportEvent,
   type SportEventRoundMatch,
   type SportEventParticipant,
@@ -178,7 +178,7 @@ export interface GamePicksView {
   sportEventId: string;
   /** The covered slot the entry picks and submits this week on (#2016). */
   contestSeasonSlotId: string;
-  selectionType: PredictionSelectionType;
+  contestType: PredictionContestType;
   /** A pick'em pool's mode; null in a bracket or survivor pool. */
   mode: PickEmMode | null;
   /** A pick'em pool scored against each game's spread (#720); false in every other pool. */
@@ -230,7 +230,7 @@ export interface GamePreview extends Omit<GamePickGame, 'revealed' | 'pick' | 'p
  */
 export interface GamesPreview {
   sportEventId: string;
-  selectionType: PredictionSelectionType;
+  contestType: PredictionContestType;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
   pickedCount: number;
@@ -262,7 +262,7 @@ type GameRules = PickEmContestRules | BracketContestRules | SurvivorContestRules
  */
 interface WeekSetup {
   engine: PredictionEngine;
-  selectionType: PredictionSelectionType;
+  contestType: PredictionContestType;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
   sportEvent: SportEvent;
@@ -693,11 +693,11 @@ export class PredictionService {
     const { contestId, entryId, contestSeasonSlotId, actorUserId } = input;
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
-    const { selectionType } = contest;
-    if (selectionType === SelectionType.SQUARES) {
+    const { contestType } = contest;
+    if (contestType === ContestType.SQUARES) {
       throw selectionErrors.contestTakesSquares(contestId);
     }
-    if (!isPredictionSelectionType(selectionType)) {
+    if (!isPredictionContestType(contestType)) {
       throw selectionErrors.contestTakesRosterPicks(contestId);
     }
     // The slot must be the one its event's entry rows are kept on (#2016): until each slot is its
@@ -720,7 +720,7 @@ export class PredictionService {
     const sportEvent = sportEvents.at(0);
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
     const rules = configuration?.configJson;
-    if (rules?.selectionType !== selectionType) throw selectionErrors.selectionConfigInvalid(contestId);
+    if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
     const setup = this.weekSetup(rules, contestRoundCoverage(contest), sportEvent, matches, field);
     const now = this.now();
 
@@ -733,7 +733,7 @@ export class PredictionService {
       predictions,
       season: setup.engine.readsEarlierWeeks
         ? await this.loadSeason(contest, entry, { sportEvent, matches }, field, {
-          reuseTeamsOnceAllUsed: rules.selectionType !== SelectionType.SURVIVOR || (rules.reuseTeamsOnceAllUsed ?? true),
+          reuseTeamsOnceAllUsed: rules.contestType !== ContestType.SURVIVOR || (rules.reuseTeamsOnceAllUsed ?? true),
           lives: survivorLivesOf(rules),
         }, now)
         : null,
@@ -755,15 +755,15 @@ export class PredictionService {
     matches: SportEventRoundMatch[],
     field: SportEventParticipant[],
   ): WeekSetup {
-    const games = rules.selectionType === SelectionType.BRACKET
+    const games = rules.contestType === ContestType.BRACKET
       ? contestBracketGames(matches, coverage)
       : matches.filter((match) => match.status !== MatchStatus.CANCELLED);
-    const engine = getPredictionEngine(rules.selectionType);
+    const engine = getPredictionEngine(rules.contestType);
     return {
       engine,
-      selectionType: rules.selectionType,
-      mode: rules.selectionType === SelectionType.PICK_EM ? rules.mode : null,
-      againstTheSpread: rules.selectionType === SelectionType.PICK_EM && rules.againstTheSpread,
+      contestType: rules.contestType,
+      mode: rules.contestType === ContestType.PICK_EM ? rules.mode : null,
+      againstTheSpread: rules.contestType === ContestType.PICK_EM && rules.againstTheSpread,
       sportEvent,
       window: cutoffTiming(contestCutoff(rules), sportEvent, matches),
       openingRound: openingRoundNumber(matches),
@@ -858,7 +858,7 @@ export class PredictionService {
       entryName: entry.name,
       sportEventId: sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,
-      selectionType: context.selectionType,
+      contestType: context.contestType,
       mode: context.mode,
       againstTheSpread: context.againstTheSpread,
       survivor: context.season === null ? null : {
@@ -925,7 +925,7 @@ export class PredictionService {
 
     return {
       sportEventId: sportEvent.id,
-      selectionType: setup.selectionType,
+      contestType: setup.contestType,
       mode: setup.mode,
       againstTheSpread: setup.againstTheSpread,
       pickedCount: pickByMatchId.size,

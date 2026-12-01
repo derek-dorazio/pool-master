@@ -1,10 +1,10 @@
-import { formatSelectionTypeName, type EventPageAddress } from '@poolmaster/shared/domain';
+import { formatContestTypeName, type EventPageAddress } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { SPORT_BLURBS } from '@/features/contest-types/sport-blurbs';
 
 /** One way to play as its card tells it: the contest type, a line on how it plays, a few facts. */
 export interface EventPageOfferCopy {
-  contestType: string;
+  contestTypeName: string;
   line: string;
   facts: readonly string[];
   /** When a NOT_YET offer opens, in words: "when the four teams are set". */
@@ -47,13 +47,13 @@ export const EVENT_PAGE_COPY: Readonly<Record<string, Readonly<Record<string, Ev
       leagueName: 'the NFL',
       offers: {
         'nfl-bracket-doubling': {
-          contestType: 'Bracket',
+          contestTypeName: 'Bracket',
           line: 'Call the last three games: both conference winners and the champion. Later rounds are worth more.',
           facts: ['Three picks, done in a minute', 'Runs through the Super Bowl'],
           opensWhen: 'when the four teams are set',
         },
         'nfl-squares': {
-          contestType: 'Squares',
+          contestTypeName: 'Squares',
           line: 'Claim boxes on a 10 by 10 grid for one of the two games. The digits are drawn, and each quarter\'s score picks a winner.',
           facts: ['You choose the game', 'No football knowledge needed'],
           opensWhen: 'when the games are scheduled',
@@ -93,7 +93,7 @@ export function eventPageCopy(page: Pick<EventPageDto, 'sport' | 'sportUrlSegmen
 
 export function eventPageOfferCopy(copy: EventPageCopy, offer: EventPageOfferDto): EventPageOfferCopy {
   return copy.offers[offer.template.templateKey] ?? {
-    contestType: formatSelectionTypeName(offer.template.selectionType),
+    contestTypeName: formatContestTypeName(offer.template.contestType),
     line: offer.template.description,
     facts: [],
     opensWhen: 'soon',

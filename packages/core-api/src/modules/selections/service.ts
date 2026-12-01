@@ -16,9 +16,9 @@
  *
  * **This is the shared handler; the per-type rules are engines (#198).** Auth, the pick
  * window, participant-in-event, availability, exclusivity and persistence are the same for
- * every selection type and live here. What differs (roster size, what a selection does to the
+ * every contest type and live here. What differs (roster size, what a selection does to the
  * entry, lineup completeness, a pick's round) is a `SelectionEngine`, looked up by the
- * contest's `SelectionType`; every type has one. An engine's `evaluate` returns
+ * contest's `ContestType`; every type has one. An engine's `evaluate` returns
  * which outcome applies, and this service performs it.
  *
  * Dependencies arrive as an **options object**. `docs/LAYERS.md` §5 records why: the services
@@ -32,14 +32,14 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   ContestEntryStatus,
   ContestStatus,
-  SelectionType,
+  ContestType,
   LeagueMembershipStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entrySlotOfEvent,
   eventOfEntrySlot,
   contestRoundCoverage,
-  isPredictionSelectionType,
+  isPredictionContestType,
   type BudgetContestRules,
   type ContestEntry,
   type Participant,
@@ -208,7 +208,7 @@ export class SelectionService {
     const field = await this.deps.field.findBySportEvent(sportEvent.id);
     const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field);
     // A budget setup picks under the cap of the set it reads, so an event never priced has none to preview under.
-    if (rules.selectionType === SelectionType.BUDGET_PICK && salaryCap === null) throw selectionErrors.eventNotPriced(sportEvent.id);
+    if (rules.contestType === ContestType.BUDGET_PICK && salaryCap === null) throw selectionErrors.eventNotPriced(sportEvent.id);
     const configuration: EngineRules = { configJson: rules };
     const participantByRowId = new Map(selectionParticipants.map((row) => [row.sportEventParticipantId, row]));
     const picked = input.sportEventParticipantIds.map((rowId) => {
@@ -217,7 +217,7 @@ export class SelectionService {
       return row;
     });
 
-    const engine = getSelectionEngine(rules.selectionType);
+    const engine = getSelectionEngine(rules.contestType);
     const tiers = selectionTiersOf(configuration, tierGroups);
     const rosterSize = engine.rosterSize({ configuration, tiers });
     const pickedIds = new Set(picked.map((row) => row.sportEventParticipantId));
@@ -232,7 +232,7 @@ export class SelectionService {
 
     return {
       sportEventId: sportEvent.id,
-      selectionType: rules.selectionType,
+      contestType: rules.contestType,
       rosterSize,
       selectionGroups: buildSelectionGroups({ tiers, selectionParticipants }, engine, rosterSize, pickedIds),
       availableSportEventParticipantIds: [...available],
@@ -264,7 +264,7 @@ export class SelectionService {
       throw selectionErrors.contestNotFound(input.contestId);
     }
 
-    const engine = getSelectionEngine(context.selectionType);
+    const engine = getSelectionEngine(context.contestType);
 
     return this.buildRoomView({
       context,
@@ -384,7 +384,7 @@ export class SelectionService {
     );
     if (!ownsEntry) throw selectionErrors.entryAccessDenied();
 
-    const engine = getSelectionEngine(context.selectionType);
+    const engine = getSelectionEngine(context.contestType);
 
     // Placing, swapping and unselecting alike: once the contest leaves OPEN its picks are
     // revealed to the league, so a change after that would be made with the others in view;
@@ -495,7 +495,7 @@ export class SelectionService {
    *
    * The guards are a pick change's, in the same order, because they protect the same thing:
    * an unknown entry answers 404 before an unauthenticated caller 401, then ownership, the
-   * selection type, and the window picks change in. Submitting an entry that is already
+   * contest type, and the window picks change in. Submitting an entry that is already
    * submitted changes nothing and answers with the room.
    */
   async submitEntry(input: SubmitEntryInput): Promise<SelectionView> {
@@ -512,7 +512,7 @@ export class SelectionService {
     );
     if (!ownsEntry) throw selectionErrors.entryAccessDenied();
 
-    const engine = getSelectionEngine(context.selectionType);
+    const engine = getSelectionEngine(context.contestType);
 
     if (!context.acceptsPicks) {
       this.deps.logger?.warn(
@@ -597,15 +597,15 @@ export class SelectionService {
     const context = await this.loadContext(contestId);
     const { contest } = context;
 
-    if (contest.selectionType !== SelectionType.RANDOM_DRAW) {
-      throw selectionErrors.notRandomDraw(contestId, contest.selectionType);
+    if (contest.contestType !== ContestType.RANDOM_DRAW) {
+      throw selectionErrors.notRandomDraw(contestId, contest.contestType);
     }
     if (contest.drawnAt) throw selectionErrors.drawAlreadyRun(contestId);
     if (contest.status !== ContestStatus.OPEN) throw selectionErrors.drawNotOpen(contestId, contest.status);
     if (!context.acceptsPicks) throw selectionErrors.drawEventStarted(contestId);
     if (context.entries.length === 0) throw selectionErrors.drawNoEntries(contestId);
 
-    const engine = getSelectionEngine(context.selectionType);
+    const engine = getSelectionEngine(context.contestType);
     const picksPerEntry = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
     if (picksPerEntry <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
 
@@ -711,11 +711,11 @@ export class SelectionService {
   ): Promise<SelectionContext> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
-    const { selectionType } = contest;
-    if (selectionType === SelectionType.SQUARES) {
+    const { contestType } = contest;
+    if (contestType === ContestType.SQUARES) {
       throw selectionErrors.contestTakesSquares(contestId);
     }
-    if (isPredictionSelectionType(selectionType)) {
+    if (isPredictionContestType(contestType)) {
       throw selectionErrors.contestTakesGamePicks(contestId);
     }
 
@@ -757,7 +757,7 @@ export class SelectionService {
 
     return {
       contest,
-      selectionType,
+      contestType,
       sportEvent,
       entrySlotId,
       configuration,
@@ -1003,7 +1003,7 @@ function buildSelectionGroups(
  * 0, and the room refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
  */
 function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
-  return configuration?.configJson?.selectionType === SelectionType.TIERED
+  return configuration?.configJson?.contestType === ContestType.TIERED
     ? buildSelectionTiers(tierGroups, configuration.configJson.picksPerTier)
     : buildSelectionTiers(tierGroups, 0);
 }

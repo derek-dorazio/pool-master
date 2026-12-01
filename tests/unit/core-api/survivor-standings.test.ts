@@ -3,7 +3,7 @@ import { buildCoveredSlot } from '../../factories';
 import {
   ContestEntryStatus,
   MatchStatus,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
@@ -27,7 +27,7 @@ const slotOfWeek = (sportEventId: string) => `contest-slot-season-slot-${sportEv
 function survivorContest(sportEventIds: string[]) {
   return {
     id: 'survivor',
-    selectionType: SelectionType.SURVIVOR,
+    contestType: ContestType.SURVIVOR,
     sportEventIds,
     coveredSlots: sportEventIds.map((sportEventId) => buildCoveredSlot({ seasonSlotId: `season-slot-${sportEventId}`, sportEventId })),
   };

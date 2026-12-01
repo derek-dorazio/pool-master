@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
 import {
-  SelectionType,
+  ContestType,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
 import { createContest } from '@/lib/api';
@@ -75,14 +75,14 @@ export function CreateContestPage() {
       }
       const parsed = parseContestRules(
         submitted,
-        submitted.selectionType,
+        submitted.contestType,
         { limits: template.rulesLimits, tieredRosterChoices: event.tieredRosterChoices },
         sportVocabulary(draft.sportDefinition).participant,
       );
       if (parsed.error !== null) {
         throw new Error(parsed.error);
       }
-      const scoring = scoringSettingsUiFor(submitted.selectionType, submitted.scoringDefinitionId).parse(submitted);
+      const scoring = scoringSettingsUiFor(submitted.contestType, submitted.scoringDefinitionId).parse(submitted);
       if (scoring.error !== null) {
         throw new Error(scoring.error);
       }
@@ -92,8 +92,8 @@ export function CreateContestPage() {
         name: submitted.contestName.trim(),
         // A contest starts on one event; the commissioner adds more from its Events page (#713).
         sportEventIds: [event.id],
-        selectionType: submitted.selectionType,
-        ...(submitted.selectionType === SelectionType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
+        contestType: submitted.contestType,
+        ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
         templateId: submitted.selectedTemplateId,
         // A definition that takes settings sends them; one that takes none leaves the template's
         // preset or the sport's default to apply.
@@ -178,7 +178,7 @@ export function CreateContestPage() {
           leagueId={league.id}
           participant={sportVocabulary(draft.sportDefinition).participant}
           rulesError={draft.rulesError}
-          selectionType={values.selectionType}
+          contestType={values.contestType}
           tierCount={draft.tierCount}
         />
       )}
@@ -189,7 +189,7 @@ export function CreateContestPage() {
         || draft.isSquaresGameMissing
         || draft.rulesError !== null
         || draft.parsedScoring.error !== null
-        || (values.selectionType === SelectionType.BUDGET_PICK && draft.isBudgetUnavailable)}
+        || (values.contestType === ContestType.BUDGET_PICK && draft.isBudgetUnavailable)}
       onSubmit={(submitEvent) => {
         createMutation.reset();
         void form.handleSubmit((submitted) => {
@@ -198,7 +198,7 @@ export function CreateContestPage() {
       }}
       pendingLabel="Creating..."
       preview={selectedEvent && draft.memberRules !== null ? (
-        <MemberPreview eventName={selectedEvent.name} name={values.contestName} rules={draft.memberRules} selectionType={values.selectionType} />
+        <MemberPreview eventName={selectedEvent.name} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
       ) : null}
       submitLabel="Create contest"
       submitTestId="create-contest-submit"
@@ -220,7 +220,7 @@ export function CreateContestPage() {
         onSquaresGameChange={(next) => draft.setFormValues({ sportEventRoundMatchGameId: next })}
         offeredSports={draft.offeredSports}
         selectedEvent={selectedEvent}
-        selectionType={values.selectionType}
+        contestType={values.contestType}
         sport={values.sport}
         sportDefinition={draft.sportDefinition}
         sportEventId={sportEventId}
@@ -235,7 +235,7 @@ export function CreateContestPage() {
         onSelectPreset={draft.selectPreset}
         presets={draft.presets}
         selectedTemplateId={values.selectedTemplateId}
-        selectionType={values.selectionType}
+        contestType={values.contestType}
         sportDefinition={draft.sportDefinition}
       />
       <CreateContestRulesSection
@@ -245,6 +245,7 @@ export function CreateContestPage() {
         salaryCap={draft.salaryCap}
         ScoringFields={draft.scoringSettingsUi.Fields}
         scoringError={draft.parsedScoring.error}
+        scoresPicks={draft.scoresPicks}
         sportDefinition={draft.sportDefinition}
         tierCount={draft.tierCount}
         values={values}

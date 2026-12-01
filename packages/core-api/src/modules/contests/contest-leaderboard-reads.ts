@@ -128,7 +128,7 @@ export function toLeaderboardEntryInput(
  */
 export async function loadContestLeaderboardEntries(
   deps: Pick<ContestLeaderboardReadDeps, 'entries' | 'picks'>,
-  contest: Pick<Contest, 'id' | 'selectionType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots'>,
   sportEventId: string,
 ): Promise<ContestLeaderboardEntryInput[]> {
   const entrySlotId = entrySlotOfEvent(contest, sportEventId);

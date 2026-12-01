@@ -8,19 +8,19 @@ import {
   TemplateCoverageMode,
   PARTICIPANT_SCORING_SETTINGS_SCHEMAS,
   SUPPORTED_SPORTS,
-  SelectionType,
+  ContestType,
   ScoringFamily,
   Sport,
   assertNever,
   getSportDefinition,
   getTieredRosterSize,
-  sportAllowsSelectionType,
+  sportAllowsContestType,
   sportLeagueDefinitionOf,
   placeInRanges,
   templateCoverageProblem,
   type ContestRoundCoverage,
   type SportEventRoundMatch,
-  isRosterSelectionType,
+  isRosterContestType,
 } from '@poolmaster/shared/domain';
 import {
   cleanupTestData,
@@ -30,8 +30,8 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 
-/** The selection types a roster contest is picked by, read from the one rule that says so. */
-const ROSTER_SELECTION_TYPES = Object.values(SelectionType).filter(isRosterSelectionType);
+/** The contest types a roster contest is picked by, read from the one rule that says so. */
+const ROSTER_CONTEST_TYPES = Object.values(ContestType).filter(isRosterContestType);
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -97,19 +97,19 @@ describe('Seeded contest templates and their sport leagues', () => {
     expect(templates.map((template) => [
       template.sportLeague.name,
       template.templateKey,
-      template.selectionType,
+      template.contestType,
       template.isDefault,
       template.active,
     ])).toEqual([
-      ['Formula 1', 'formula-1-budget-points', SelectionType.BUDGET_PICK, true, true],
-      ['Formula 1', 'formula-1-random-draw-points', SelectionType.RANDOM_DRAW, true, true],
-      ['Formula 1', 'formula-1-tiered-points', SelectionType.TIERED, true, true],
-      ['IndyCar', 'indycar-budget-points', SelectionType.BUDGET_PICK, true, true],
-      ['IndyCar', 'indycar-random-draw-points', SelectionType.RANDOM_DRAW, true, true],
-      ['IndyCar', 'indycar-tiered-points', SelectionType.TIERED, true, true],
-      ['NASCAR Cup Series', 'nascar-cup-budget-points', SelectionType.BUDGET_PICK, true, true],
-      ['NASCAR Cup Series', 'nascar-cup-random-draw-points', SelectionType.RANDOM_DRAW, true, true],
-      ['NASCAR Cup Series', 'nascar-cup-tiered-points', SelectionType.TIERED, true, true],
+      ['Formula 1', 'formula-1-budget-points', ContestType.BUDGET_PICK, true, true],
+      ['Formula 1', 'formula-1-random-draw-points', ContestType.RANDOM_DRAW, true, true],
+      ['Formula 1', 'formula-1-tiered-points', ContestType.TIERED, true, true],
+      ['IndyCar', 'indycar-budget-points', ContestType.BUDGET_PICK, true, true],
+      ['IndyCar', 'indycar-random-draw-points', ContestType.RANDOM_DRAW, true, true],
+      ['IndyCar', 'indycar-tiered-points', ContestType.TIERED, true, true],
+      ['NASCAR Cup Series', 'nascar-cup-budget-points', ContestType.BUDGET_PICK, true, true],
+      ['NASCAR Cup Series', 'nascar-cup-random-draw-points', ContestType.RANDOM_DRAW, true, true],
+      ['NASCAR Cup Series', 'nascar-cup-tiered-points', ContestType.TIERED, true, true],
     ]);
     expect(new Set(templates.map((template) => template.sportLeague.sport.sport))).toEqual(new Set([Sport.AUTO_RACING]));
   });
@@ -140,7 +140,7 @@ describe('Seeded contest templates and their sport leagues', () => {
       .toEqual(new Set(Object.keys(POINTS_BY_SERIES)));
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      expect(rules.selectionType).toBe(template.selectionType);
+      expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(rules.scoring).toEqual({
         participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
@@ -160,27 +160,27 @@ describe('Seeded contest templates and their sport leagues', () => {
 
     const shapes = templates.map((template) => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      switch (rules.selectionType) {
-        case SelectionType.TIERED:
+      switch (rules.contestType) {
+        case ContestType.TIERED:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
-        case SelectionType.BUDGET_PICK:
+        case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
-        case SelectionType.RANDOM_DRAW:
+        case ContestType.RANDOM_DRAW:
           return [template.templateKey, rules.picksPerEntry, rules.countedScores];
-        case SelectionType.PICK_EM:
+        case ContestType.PICK_EM:
           // A pick'em preset picks games, not a lineup, so it counts no scores.
           return [template.templateKey, rules.mode];
-        case SelectionType.BRACKET:
+        case ContestType.BRACKET:
           // A bracket preset picks every game to the final: no lineup, no counted scores.
-          return [template.templateKey, rules.selectionType];
-        case SelectionType.SURVIVOR:
+          return [template.templateKey, rules.contestType];
+        case ContestType.SURVIVOR:
           // A survivor preset picks one team a week: no lineup, no counted scores.
-          return [template.templateKey, rules.selectionType];
-        case SelectionType.SQUARES:
+          return [template.templateKey, rules.contestType];
+        case ContestType.SQUARES:
           // A squares preset claims boxes of a grid: no lineup, no counted scores.
           return [template.templateKey, rules.maxSquaresPerEntry];
         default:
-          return assertNever(rules, 'selection type');
+          return assertNever(rules, 'contest type');
       }
     });
 
@@ -236,15 +236,15 @@ describe('Golf and horse racing setups, one copy per sport league', () => {
 
   it('pairs each tour\'s tiered and budget setups, 6 golfers with all counting and with the best 4 counting, the best-4 pair the default, and no setup picking from only some tiers', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.GOLF } }, selectionType: { in: [SelectionType.TIERED, SelectionType.BUDGET_PICK] } },
+      where: { sportLeague: { sport: { sport: Sport.GOLF } }, contestType: { in: [ContestType.TIERED, ContestType.BUDGET_PICK] } },
       include: { sportLeague: true },
       orderBy: [{ sportLeague: { name: 'asc' } }, { sortOrder: 'asc' }],
     });
 
     const shapes = templates.map((template) => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      if (rules.selectionType === SelectionType.TIERED) return [template.sportLeague.name, template.templateKey, template.isDefault, rules.picksPerTier, rules.countedScores];
-      if (rules.selectionType === SelectionType.BUDGET_PICK) return [template.sportLeague.name, template.templateKey, template.isDefault, rules.rosterSize, rules.countedScores];
+      if (rules.contestType === ContestType.TIERED) return [template.sportLeague.name, template.templateKey, template.isDefault, rules.picksPerTier, rules.countedScores];
+      if (rules.contestType === ContestType.BUDGET_PICK) return [template.sportLeague.name, template.templateKey, template.isDefault, rules.rosterSize, rules.countedScores];
       throw new Error(`${template.templateKey} is not a roster template`);
     });
     const perTour = (name: string) => [
@@ -296,16 +296,16 @@ describe('Seeded cycling tours and their Top 10 templates', () => {
     expect(templates.map((template) => [
       template.sportLeague.name,
       template.templateKey,
-      template.selectionType,
+      template.contestType,
       template.isDefault,
       template.active,
     ])).toEqual([
-      ["UCI Women's WorldTour", 'uci-womens-worldtour-budget-top-10', SelectionType.BUDGET_PICK, true, true],
-      ["UCI Women's WorldTour", 'uci-womens-worldtour-random-draw-top-10', SelectionType.RANDOM_DRAW, true, true],
-      ["UCI Women's WorldTour", 'uci-womens-worldtour-tiered-top-10', SelectionType.TIERED, true, true],
-      ['UCI WorldTour', 'uci-worldtour-budget-top-10', SelectionType.BUDGET_PICK, true, true],
-      ['UCI WorldTour', 'uci-worldtour-random-draw-top-10', SelectionType.RANDOM_DRAW, true, true],
-      ['UCI WorldTour', 'uci-worldtour-tiered-top-10', SelectionType.TIERED, true, true],
+      ["UCI Women's WorldTour", 'uci-womens-worldtour-budget-top-10', ContestType.BUDGET_PICK, true, true],
+      ["UCI Women's WorldTour", 'uci-womens-worldtour-random-draw-top-10', ContestType.RANDOM_DRAW, true, true],
+      ["UCI Women's WorldTour", 'uci-womens-worldtour-tiered-top-10', ContestType.TIERED, true, true],
+      ['UCI WorldTour', 'uci-worldtour-budget-top-10', ContestType.BUDGET_PICK, true, true],
+      ['UCI WorldTour', 'uci-worldtour-random-draw-top-10', ContestType.RANDOM_DRAW, true, true],
+      ['UCI WorldTour', 'uci-worldtour-tiered-top-10', ContestType.TIERED, true, true],
     ]);
     expect(new Set(templates.map((template) => template.sportLeague.sport.sport))).toEqual(new Set([Sport.CYCLING]));
   });
@@ -316,7 +316,7 @@ describe('Seeded cycling tours and their Top 10 templates', () => {
     expect(templates).toHaveLength(6);
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      expect(rules.selectionType).toBe(template.selectionType);
+      expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(rules.scoring).toEqual({
         participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
@@ -333,27 +333,27 @@ describe('Seeded cycling tours and their Top 10 templates', () => {
 
     const shapes = templates.map((template) => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      switch (rules.selectionType) {
-        case SelectionType.TIERED:
+      switch (rules.contestType) {
+        case ContestType.TIERED:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
-        case SelectionType.BUDGET_PICK:
+        case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
-        case SelectionType.RANDOM_DRAW:
+        case ContestType.RANDOM_DRAW:
           return [template.templateKey, rules.picksPerEntry, rules.countedScores];
-        case SelectionType.PICK_EM:
+        case ContestType.PICK_EM:
           // A pick'em preset picks games, not a lineup, so it counts no scores.
           return [template.templateKey, rules.mode];
-        case SelectionType.BRACKET:
+        case ContestType.BRACKET:
           // A bracket preset picks every game to the final: no lineup, no counted scores.
-          return [template.templateKey, rules.selectionType];
-        case SelectionType.SURVIVOR:
+          return [template.templateKey, rules.contestType];
+        case ContestType.SURVIVOR:
           // A survivor preset picks one team a week: no lineup, no counted scores.
-          return [template.templateKey, rules.selectionType];
-        case SelectionType.SQUARES:
+          return [template.templateKey, rules.contestType];
+        case ContestType.SQUARES:
           // A squares preset claims boxes of a grid: no lineup, no counted scores.
           return [template.templateKey, rules.maxSquaresPerEntry];
         default:
-          return assertNever(rules, 'selection type');
+          return assertNever(rules, 'contest type');
       }
     });
 
@@ -382,17 +382,17 @@ describe('Seeded running series and their Top 10 templates', () => {
     expect(templates.map((template) => [
       template.sportLeague.name,
       template.templateKey,
-      template.selectionType,
+      template.contestType,
       template.isDefault,
       template.active,
       template.name,
     ])).toEqual([
-      ['World Marathon Majors (men)', 'wmm-men-budget-top-10', SelectionType.BUDGET_PICK, true, true, 'Budget: 4 runners under the cap, Top 10 points'],
-      ['World Marathon Majors (men)', 'wmm-men-random-draw-top-10', SelectionType.RANDOM_DRAW, true, true, 'Sweepstakes: 1 runner each, Top 10 points'],
-      ['World Marathon Majors (men)', 'wmm-men-tiered-top-10', SelectionType.TIERED, true, true, 'Tiered: 1 runner per tier, Top 10 points'],
-      ['World Marathon Majors (women)', 'wmm-women-budget-top-10', SelectionType.BUDGET_PICK, true, true, 'Budget: 4 runners under the cap, Top 10 points'],
-      ['World Marathon Majors (women)', 'wmm-women-random-draw-top-10', SelectionType.RANDOM_DRAW, true, true, 'Sweepstakes: 1 runner each, Top 10 points'],
-      ['World Marathon Majors (women)', 'wmm-women-tiered-top-10', SelectionType.TIERED, true, true, 'Tiered: 1 runner per tier, Top 10 points'],
+      ['World Marathon Majors (men)', 'wmm-men-budget-top-10', ContestType.BUDGET_PICK, true, true, 'Budget: 4 runners under the cap, Top 10 points'],
+      ['World Marathon Majors (men)', 'wmm-men-random-draw-top-10', ContestType.RANDOM_DRAW, true, true, 'Sweepstakes: 1 runner each, Top 10 points'],
+      ['World Marathon Majors (men)', 'wmm-men-tiered-top-10', ContestType.TIERED, true, true, 'Tiered: 1 runner per tier, Top 10 points'],
+      ['World Marathon Majors (women)', 'wmm-women-budget-top-10', ContestType.BUDGET_PICK, true, true, 'Budget: 4 runners under the cap, Top 10 points'],
+      ['World Marathon Majors (women)', 'wmm-women-random-draw-top-10', ContestType.RANDOM_DRAW, true, true, 'Sweepstakes: 1 runner each, Top 10 points'],
+      ['World Marathon Majors (women)', 'wmm-women-tiered-top-10', ContestType.TIERED, true, true, 'Tiered: 1 runner per tier, Top 10 points'],
     ]);
     expect(new Set(templates.map((template) => template.sportLeague.sport.sport))).toEqual(new Set([Sport.RUNNING]));
   });
@@ -403,7 +403,7 @@ describe('Seeded running series and their Top 10 templates', () => {
     expect(templates).toHaveLength(6);
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      expect(rules.selectionType).toBe(template.selectionType);
+      expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(rules.scoring).toEqual({
         participantScoringDefinitionId: 'FINISH_POSITION_POINTS',
@@ -420,27 +420,27 @@ describe('Seeded running series and their Top 10 templates', () => {
 
     const shapes = templates.map((template) => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      switch (rules.selectionType) {
-        case SelectionType.TIERED:
+      switch (rules.contestType) {
+        case ContestType.TIERED:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
-        case SelectionType.BUDGET_PICK:
+        case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
-        case SelectionType.RANDOM_DRAW:
+        case ContestType.RANDOM_DRAW:
           return [template.templateKey, rules.picksPerEntry, rules.countedScores];
-        case SelectionType.PICK_EM:
+        case ContestType.PICK_EM:
           // A pick'em preset picks games, not a lineup, so it counts no scores.
           return [template.templateKey, rules.mode];
-        case SelectionType.BRACKET:
+        case ContestType.BRACKET:
           // A bracket preset picks every game to the final: no lineup, no counted scores.
-          return [template.templateKey, rules.selectionType];
-        case SelectionType.SURVIVOR:
+          return [template.templateKey, rules.contestType];
+        case ContestType.SURVIVOR:
           // A survivor preset picks one team a week: no lineup, no counted scores.
-          return [template.templateKey, rules.selectionType];
-        case SelectionType.SQUARES:
+          return [template.templateKey, rules.contestType];
+        case ContestType.SQUARES:
           // A squares preset claims boxes of a grid: no lineup, no counted scores.
           return [template.templateKey, rules.maxSquaresPerEntry];
         default:
-          return assertNever(rules, 'selection type');
+          return assertNever(rules, 'contest type');
       }
     });
 
@@ -461,22 +461,22 @@ const DOUBLING_ROUND_VALUES = [1, 2, 4, 8, 16, 32];
 describe('Seeded NCAA basketball leagues and their knockout templates', () => {
   it('seeds both NCAA Division I leagues with one pick-4 tiered and one pick-4 budget template and three random draws, Straight up, Escalating and Full, the Full one the default (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' }, selectionType: { in: ROSTER_SELECTION_TYPES } },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' }, contestType: { in: ROSTER_CONTEST_TYPES } },
       include: { sportLeague: { include: { sport: true } } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
     const perLeague = (name: string, prefix: string) => [
-      [name, `${prefix}-budget-pick-4`, SelectionType.BUDGET_PICK, true, true],
-      [name, `${prefix}-random-draw-doubling`, SelectionType.RANDOM_DRAW, false, true],
-      [name, `${prefix}-random-draw-doubling-upset-bonus`, SelectionType.RANDOM_DRAW, true, true],
-      [name, `${prefix}-random-draw-straight-up`, SelectionType.RANDOM_DRAW, false, true],
-      [name, `${prefix}-tiered-pick-4`, SelectionType.TIERED, true, true],
+      [name, `${prefix}-budget-pick-4`, ContestType.BUDGET_PICK, true, true],
+      [name, `${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, false, true],
+      [name, `${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, true, true],
+      [name, `${prefix}-random-draw-straight-up`, ContestType.RANDOM_DRAW, false, true],
+      [name, `${prefix}-tiered-pick-4`, ContestType.TIERED, true, true],
     ];
     expect(templates.map((template) => [
       template.sportLeague.name,
       template.templateKey,
-      template.selectionType,
+      template.contestType,
       template.isDefault,
       template.active,
     ])).toEqual([...perLeague('NCAA Men\'s Basketball', 'ncaa-men'), ...perLeague('NCAA Women\'s Basketball', 'ncaa-women')]);
@@ -485,13 +485,13 @@ describe('Seeded NCAA basketball leagues and their knockout templates', () => {
 
   it('presets round values 1, 2, 4, 8, 16 and 32 on every roster and bracket template but Straight up\'s 1 a round, with no upset bonus but on Full\'s seed difference times 1', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' }, selectionType: { notIn: [SelectionType.SURVIVOR, SelectionType.SQUARES] } },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, templateKey: { startsWith: 'ncaa-' }, contestType: { notIn: [ContestType.SURVIVOR, ContestType.SQUARES] } },
     });
 
     expect(templates).toHaveLength(16);
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      expect(rules.selectionType).toBe(template.selectionType);
+      expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(rules.scoring).toEqual({
         participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
@@ -507,7 +507,7 @@ describe('Seeded NCAA basketball leagues and their knockout templates', () => {
 
   it('covers only the national championship game with each March Madness squares template, its tournament-wide squares deferred', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, selectionType: SelectionType.SQUARES },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL } }, contestType: ContestType.SQUARES },
       include: { slots: { include: { definition: { select: { slotKind: true } } } } },
       orderBy: { templateKey: 'asc' },
     });
@@ -576,26 +576,26 @@ describe('Seeded soccer competitions and their knockout templates', () => {
     const { ALL_LISTED, FROM_SLOT } = TemplateCoverageMode;
     const expected = oneEach
       ? [
-        [`${prefix}-random-draw-doubling-upset-bonus`, SelectionType.RANDOM_DRAW, ALL_LISTED, true],
-        [`${prefix}-bracket-doubling`, SelectionType.BRACKET, ALL_LISTED, true],
+        [`${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, ALL_LISTED, true],
+        [`${prefix}-bracket-doubling`, ContestType.BRACKET, ALL_LISTED, true],
       ]
       : [
         ...(rosterPicks === null ? [] : [
-          [`${prefix}-tiered-pick-${rosterPicks}`, SelectionType.TIERED, ALL_LISTED, true],
-          [`${prefix}-budget-pick-${rosterPicks}`, SelectionType.BUDGET_PICK, ALL_LISTED, true],
+          [`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, ALL_LISTED, true],
+          [`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, ALL_LISTED, true],
         ]),
-        [`${prefix}-random-draw-straight-up`, SelectionType.RANDOM_DRAW, ALL_LISTED, false],
-        [`${prefix}-random-draw-doubling`, SelectionType.RANDOM_DRAW, ALL_LISTED, !seeded],
-        ...(seeded ? [[`${prefix}-random-draw-doubling-upset-bonus`, SelectionType.RANDOM_DRAW, ALL_LISTED, true]] : []),
-        [`${prefix}-bracket-straight-up`, SelectionType.BRACKET, ALL_LISTED, false],
-        [`${prefix}-bracket-doubling`, SelectionType.BRACKET, ALL_LISTED, !seeded],
-        ...(seeded ? [[`${prefix}-bracket-doubling-upset-bonus`, SelectionType.BRACKET, ALL_LISTED, true]] : []),
-        [`${prefix}-knockout-survivor`, SelectionType.SURVIVOR, FROM_SLOT, true],
+        [`${prefix}-random-draw-straight-up`, ContestType.RANDOM_DRAW, ALL_LISTED, false],
+        [`${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, ALL_LISTED, !seeded],
+        ...(seeded ? [[`${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, ALL_LISTED, true]] : []),
+        [`${prefix}-bracket-straight-up`, ContestType.BRACKET, ALL_LISTED, false],
+        [`${prefix}-bracket-doubling`, ContestType.BRACKET, ALL_LISTED, !seeded],
+        ...(seeded ? [[`${prefix}-bracket-doubling-upset-bonus`, ContestType.BRACKET, ALL_LISTED, true]] : []),
+        [`${prefix}-knockout-survivor`, ContestType.SURVIVOR, FROM_SLOT, true],
       ];
-    expect(templates.map((template) => [template.templateKey, template.selectionType, template.coverageMode, template.isDefault])).toEqual(expected);
+    expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault])).toEqual(expected);
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      if (rules.selectionType === SelectionType.SURVIVOR) continue;
+      if (rules.contestType === ContestType.SURVIVOR) continue;
       expect(rules.scoring).toEqual({
         participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
         config: {
@@ -603,8 +603,8 @@ describe('Seeded soccer competitions and their knockout templates', () => {
           upsetBonus: template.templateKey.endsWith('-upset-bonus') ? { rule: 'SEED_DIFFERENCE', multiplier: 1 } : { rule: 'NONE' },
         },
       });
-      if (rules.selectionType === SelectionType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([rosterPicks, rosterPicks]);
-      if (rules.selectionType === SelectionType.TIERED) expect([rules.picksPerTier, rules.countedScores]).toEqual([1, rosterPicks]);
+      if (rules.contestType === ContestType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([rosterPicks, rosterPicks]);
+      if (rules.contestType === ContestType.TIERED) expect([rules.picksPerTier, rules.countedScores]).toEqual([1, rosterPicks]);
     }
   });
 });
@@ -617,10 +617,10 @@ describe('Seeded soccer week templates', () => {
       orderBy: [{ sortOrder: 'asc' }],
     });
 
-    expect(templates.map((template) => [template.templateKey, template.selectionType, template.coverageMode, template.isDefault, template.configJson])).toEqual([
-      ['premier-league-pick-em-straight-up', SelectionType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 }],
-      ['premier-league-pick-em-confidence', SelectionType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 }],
-      ['premier-league-survivor', SelectionType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { selectionType: 'SURVIVOR', reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
+    expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault, template.configJson])).toEqual([
+      ['premier-league-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 }],
+      ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 }],
+      ['premier-league-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
     ]);
     expect(templates.map((template) => template.description).join(' ')).toMatch(/or a draw/);
   });
@@ -641,9 +641,9 @@ describe('Seeded soccer week templates', () => {
         where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, slotKind: SlotKind.WEEK },
         select: { id: true, competition: { select: { slots: { select: { slotKind: true } } } } },
       });
-      expect(templates.map((template) => [template.templateKey, template.selectionType, template.isDefault, template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort()])).toEqual([
-        [`${prefix}-matchday-pick-em-straight-up`, SelectionType.PICK_EM, true, matchdays.map((matchday) => matchday.id).sort()],
-        [`${prefix}-matchday-pick-em-confidence`, SelectionType.PICK_EM, false, matchdays.map((matchday) => matchday.id).sort()],
+      expect(templates.map((template) => [template.templateKey, template.contestType, template.isDefault, template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort()])).toEqual([
+        [`${prefix}-matchday-pick-em-straight-up`, ContestType.PICK_EM, true, matchdays.map((matchday) => matchday.id).sort()],
+        [`${prefix}-matchday-pick-em-confidence`, ContestType.PICK_EM, false, matchdays.map((matchday) => matchday.id).sort()],
       ]);
       expect(matchdays.length).toBe(name === 'UEFA Champions League' ? 8 : 3);
       // A tournament's matchdays share its competition with its knockout rounds; the Champions
@@ -687,17 +687,17 @@ describe('Seeded tennis tours and their knockout templates', () => {
       orderBy: [{ sortOrder: 'asc' }],
     });
 
-    expect(templates.map((template) => [template.templateKey, template.selectionType, template.coverageMode, template.isDefault])).toEqual([
-      [`${prefix}-tiered-doubling-upset-bonus`, SelectionType.TIERED, coverage, true],
-      [`${prefix}-tiered-best-four-doubling-upset-bonus`, SelectionType.TIERED, coverage, false],
-      [`${prefix}-budget-doubling-upset-bonus`, SelectionType.BUDGET_PICK, coverage, true],
-      [`${prefix}-budget-best-four-doubling-upset-bonus`, SelectionType.BUDGET_PICK, coverage, false],
-      [`${prefix}-random-draw-straight-up`, SelectionType.RANDOM_DRAW, coverage, false],
-      [`${prefix}-random-draw-doubling`, SelectionType.RANDOM_DRAW, coverage, false],
-      [`${prefix}-random-draw-doubling-upset-bonus`, SelectionType.RANDOM_DRAW, coverage, true],
-      [`${prefix}-bracket-straight-up`, SelectionType.BRACKET, coverage, false],
-      [`${prefix}-bracket-doubling`, SelectionType.BRACKET, coverage, false],
-      [`${prefix}-bracket-doubling-upset-bonus`, SelectionType.BRACKET, coverage, true],
+    expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault])).toEqual([
+      [`${prefix}-tiered-doubling-upset-bonus`, ContestType.TIERED, coverage, true],
+      [`${prefix}-tiered-best-four-doubling-upset-bonus`, ContestType.TIERED, coverage, false],
+      [`${prefix}-budget-doubling-upset-bonus`, ContestType.BUDGET_PICK, coverage, true],
+      [`${prefix}-budget-best-four-doubling-upset-bonus`, ContestType.BUDGET_PICK, coverage, false],
+      [`${prefix}-random-draw-straight-up`, ContestType.RANDOM_DRAW, coverage, false],
+      [`${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, coverage, false],
+      [`${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, coverage, true],
+      [`${prefix}-bracket-straight-up`, ContestType.BRACKET, coverage, false],
+      [`${prefix}-bracket-doubling`, ContestType.BRACKET, coverage, false],
+      [`${prefix}-bracket-doubling-upset-bonus`, ContestType.BRACKET, coverage, true],
     ]);
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
@@ -709,8 +709,8 @@ describe('Seeded tennis tours and their knockout templates', () => {
         },
       });
       const counted = template.templateKey.includes('best-four') ? 4 : 6;
-      if (rules.selectionType === SelectionType.TIERED) expect([rules.picksPerTier, rules.countedScores]).toEqual([1, counted]);
-      if (rules.selectionType === SelectionType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([6, counted]);
+      if (rules.contestType === ContestType.TIERED) expect([rules.picksPerTier, rules.countedScores]).toEqual([1, counted]);
+      if (rules.contestType === ContestType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([6, counted]);
     }
   });
 });
@@ -719,7 +719,7 @@ describe('Seeded tennis tours and their knockout templates', () => {
 describe('The seeded NFL league and its knockout templates', () => {
   it('seeds the NFL, which reseeds, with Straight up, Escalating and Full random draws, Full the default (#2164), and one pick-3 tiered and one pick-3 budget template (#2160), all on round values 1, 2, 4, 8 but Straight up\'s 1 a round', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, selectionType: { in: ROSTER_SELECTION_TYPES } },
+      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestType: { in: ROSTER_CONTEST_TYPES } },
       include: { sportLeague: true },
       orderBy: [{ templateKey: 'asc' }],
     });
@@ -727,12 +727,12 @@ describe('The seeded NFL league and its knockout templates', () => {
     expect(new Set(templates.map((template) => template.sportLeague.name))).toEqual(new Set(['NFL']));
     // The NFL reseeds: every postseason slot it plays is RESEEDED (#2006).
     expect(new Set((await knockoutDefinitions('NFL')).map(([, , pairing]) => pairing))).toEqual(new Set(['RESEEDED']));
-    expect(templates.map((template) => [template.templateKey, template.selectionType, template.isDefault])).toEqual([
-      ['nfl-budget-pick-3', SelectionType.BUDGET_PICK, true],
-      ['nfl-random-draw-doubling', SelectionType.RANDOM_DRAW, false],
-      ['nfl-random-draw-doubling-upset-bonus', SelectionType.RANDOM_DRAW, true],
-      ['nfl-random-draw-straight-up', SelectionType.RANDOM_DRAW, false],
-      ['nfl-tiered-pick-3', SelectionType.TIERED, true],
+    expect(templates.map((template) => [template.templateKey, template.contestType, template.isDefault])).toEqual([
+      ['nfl-budget-pick-3', ContestType.BUDGET_PICK, true],
+      ['nfl-random-draw-doubling', ContestType.RANDOM_DRAW, false],
+      ['nfl-random-draw-doubling-upset-bonus', ContestType.RANDOM_DRAW, true],
+      ['nfl-random-draw-straight-up', ContestType.RANDOM_DRAW, false],
+      ['nfl-tiered-pick-3', ContestType.TIERED, true],
     ]);
     for (const template of templates) {
       expect(ContestRulesWithEntryLimitSchema.parse(template.configJson).scoring).toEqual({
@@ -748,22 +748,22 @@ describe('The seeded NFL league and its knockout templates', () => {
   // Squares (#711, #786, #2164): only on football and March Madness, each its league's default squares preset.
   it('seeds one squares template on the NFL and men\'s and women\'s March Madness and one on each of NCAA men\'s football\'s CFP, bowls and conference title games, the CFP\'s its default, and none on any hockey or soccer league, ten boxes per entry and one entry per squad', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { selectionType: SelectionType.SQUARES },
+      where: { contestType: ContestType.SQUARES },
       include: { sportLeague: { include: { sport: true } } },
       orderBy: { templateKey: 'asc' },
     });
 
-    expect(templates.map((template) => [template.templateKey, template.sportLeague.sport.sport, template.selectionType, template.isDefault, template.sportLeague.name])).toEqual([
-      ['bowls-squares', Sport.FOOTBALL, SelectionType.SQUARES, false, 'NCAA Men\'s Football'],
-      ['cfp-squares', Sport.FOOTBALL, SelectionType.SQUARES, true, 'NCAA Men\'s Football'],
-      ['conference-championships-squares', Sport.FOOTBALL, SelectionType.SQUARES, false, 'NCAA Men\'s Football'],
-      ['ncaa-men-squares', Sport.BASKETBALL, SelectionType.SQUARES, true, 'NCAA Men\'s Basketball'],
-      ['ncaa-women-squares', Sport.BASKETBALL, SelectionType.SQUARES, true, 'NCAA Women\'s Basketball'],
-      ['nfl-squares', Sport.FOOTBALL, SelectionType.SQUARES, true, 'NFL'],
+    expect(templates.map((template) => [template.templateKey, template.sportLeague.sport.sport, template.contestType, template.isDefault, template.sportLeague.name])).toEqual([
+      ['bowls-squares', Sport.FOOTBALL, ContestType.SQUARES, false, 'NCAA Men\'s Football'],
+      ['cfp-squares', Sport.FOOTBALL, ContestType.SQUARES, true, 'NCAA Men\'s Football'],
+      ['conference-championships-squares', Sport.FOOTBALL, ContestType.SQUARES, false, 'NCAA Men\'s Football'],
+      ['ncaa-men-squares', Sport.BASKETBALL, ContestType.SQUARES, true, 'NCAA Men\'s Basketball'],
+      ['ncaa-women-squares', Sport.BASKETBALL, ContestType.SQUARES, true, 'NCAA Women\'s Basketball'],
+      ['nfl-squares', Sport.FOOTBALL, ContestType.SQUARES, true, 'NFL'],
     ]);
     for (const template of templates) {
       expect(ContestRulesWithEntryLimitSchema.parse(template.configJson))
-        .toEqual({ selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 });
+        .toEqual({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 });
     }
   });
 
@@ -846,7 +846,7 @@ describe('Every seeded contest template, whatever its sport', () => {
     });
   }
 
-  it('parses as its own selection type\'s rules, one the sport offers, scored by a definition the sport offers or one that needs no settings', async () => {
+  it('parses as its own contest type\'s rules, one the sport offers, scored by a definition the sport offers or one that needs no settings', async () => {
     const templates = await activeTemplates();
 
     expect(new Set(templates.map((template) => template.sportLeague.sport.sport))).toEqual(new Set(SCORED_SPORTS));
@@ -858,11 +858,11 @@ describe('Every seeded contest template, whatever its sport', () => {
       }
       const rules = parsed.data;
       const found: string[] = [];
-      if (rules.selectionType !== template.selectionType) {
-        found.push(`${template.templateKey}: ${rules.selectionType} rules on a ${template.selectionType} template`);
+      if (rules.contestType !== template.contestType) {
+        found.push(`${template.templateKey}: ${rules.contestType} rules on a ${template.contestType} template`);
       }
-      if (!sportAllowsSelectionType(definition, rules.selectionType)) {
-        found.push(`${template.templateKey}: ${template.sportLeague.sport.sport} offers no ${rules.selectionType} selection`);
+      if (!sportAllowsContestType(definition, rules.contestType)) {
+        found.push(`${template.templateKey}: ${template.sportLeague.sport.sport} offers no ${rules.contestType} selection`);
       }
       if (rules.scoring && !definition.scoringDefinitions.includes(rules.scoring.participantScoringDefinitionId)) {
         found.push(`${template.templateKey}: ${template.sportLeague.sport.sport} offers no ${rules.scoring.participantScoringDefinitionId} scoring`);
@@ -872,9 +872,9 @@ describe('Every seeded contest template, whatever its sport', () => {
       const [defaultDefinitionId] = definition.scoringDefinitions;
       // A squares contest scores by the quarters its boxes win, and pick'em and survivor by their
       // own picks, not by a participant scoring definition.
-      const scoresByOwnRules = rules.selectionType === SelectionType.SQUARES
-        || rules.selectionType === SelectionType.PICK_EM
-        || rules.selectionType === SelectionType.SURVIVOR;
+      const scoresByOwnRules = rules.contestType === ContestType.SQUARES
+        || rules.contestType === ContestType.PICK_EM
+        || rules.contestType === ContestType.SURVIVOR;
       if (!scoresByOwnRules && !rules.scoring && !PARTICIPANT_SCORING_SETTINGS_SCHEMAS[defaultDefinitionId].safeParse({}).success) {
         found.push(`${template.templateKey}: no scoring preset, and ${defaultDefinitionId} needs settings`);
       }
@@ -890,33 +890,33 @@ describe('Every seeded contest template, whatever its sport', () => {
     const problems = templates.flatMap((template) => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       const held = (() => {
-        switch (rules.selectionType) {
-          case SelectionType.TIERED:
+        switch (rules.contestType) {
+          case ContestType.TIERED:
             return getTieredRosterSize(
               // A RANGES profile has one tier per range and no tier count (#2160).
               template.sportLeague.platformTierProfile.tierCount ?? template.sportLeague.platformTierProfile._count.ranges,
               rules.picksPerTier,
             );
-          case SelectionType.BUDGET_PICK:
+          case ContestType.BUDGET_PICK:
             return rules.rosterSize;
-          case SelectionType.RANDOM_DRAW:
+          case ContestType.RANDOM_DRAW:
             return rules.picksPerEntry;
-          case SelectionType.PICK_EM:
-          case SelectionType.BRACKET:
-          case SelectionType.SURVIVOR:
-          case SelectionType.SQUARES:
+          case ContestType.PICK_EM:
+          case ContestType.BRACKET:
+          case ContestType.SURVIVOR:
+          case ContestType.SQUARES:
             // A prediction or squares preset holds no lineup and counts no scores: nothing to compare.
             return null;
           default:
-            return assertNever(rules, 'selection type');
+            return assertNever(rules, 'contest type');
         }
       })();
       if (
         held === null
-        || rules.selectionType === SelectionType.PICK_EM
-        || rules.selectionType === SelectionType.BRACKET
-        || rules.selectionType === SelectionType.SURVIVOR
-        || rules.selectionType === SelectionType.SQUARES
+        || rules.contestType === ContestType.PICK_EM
+        || rules.contestType === ContestType.BRACKET
+        || rules.contestType === ContestType.SURVIVOR
+        || rules.contestType === ContestType.SQUARES
       ) return [];
       return rules.countedScores > held ? [`${template.templateKey}: counts ${rules.countedScores} of ${held}`] : [];
     });
@@ -931,13 +931,13 @@ describe('Every seeded contest template, whatever its sport', () => {
 
     const untwinned = templates.flatMap((template) => {
       const rules = rulesOf(template);
-      if (rules.selectionType !== SelectionType.TIERED) return [];
+      if (rules.contestType !== ContestType.TIERED) return [];
       const profile = template.sportLeague.platformTierProfile;
       const held = getTieredRosterSize(profile.tierCount ?? profile._count.ranges, rules.picksPerTier);
       const twinned = templates.some((other) => {
         if (other.sportLeagueId !== template.sportLeagueId || slotsOf(other) !== slotsOf(template)) return false;
         const budget = rulesOf(other);
-        return budget.selectionType === SelectionType.BUDGET_PICK
+        return budget.contestType === ContestType.BUDGET_PICK
           && budget.rosterSize === held
           && budget.countedScores === rules.countedScores
           && JSON.stringify(budget.scoring) === JSON.stringify(rules.scoring);
@@ -973,7 +973,7 @@ describe('Every seeded contest template, whatever its sport', () => {
   // Premier League, #787) hosts no roster contest, as roster formats are played on a knockout.
   it('gives each seeded sport league a roster default and a sweepstakes preset, every league keeping its random draw (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { active: true, selectionType: { in: ROSTER_SELECTION_TYPES } },
+      where: { active: true, contestType: { in: ROSTER_CONTEST_TYPES } },
     });
     const leagues = await getPrisma().sportLeague.findMany({ include: { sport: true }, orderBy: { name: 'asc' } });
 
@@ -987,8 +987,8 @@ describe('Every seeded contest template, whatever its sport', () => {
 
     const problems = scopes.flatMap(({ name, definition, offered }) => [
       ...(offered.some((template) => template.isDefault) ? [] : [`${name}: no default preset`]),
-      ...(sportAllowsSelectionType(definition, SelectionType.RANDOM_DRAW) && !offered.some((template) => template.selectionType === SelectionType.RANDOM_DRAW)
-        ? [`${name}: no ${SelectionType.RANDOM_DRAW} preset`]
+      ...(sportAllowsContestType(definition, ContestType.RANDOM_DRAW) && !offered.some((template) => template.contestType === ContestType.RANDOM_DRAW)
+        ? [`${name}: no ${ContestType.RANDOM_DRAW} preset`]
         : []),
     ]);
 
@@ -1029,16 +1029,16 @@ describe('The seeded NBA and WNBA leagues and their knockout templates', () => {
     { league: 'WNBA', prefix: 'wnba', roundValues: [1, 2, 4], rosterPicks: null },
   ])('gives the $league Straight up, Escalating and Full random draws, Full the default, and a pick-3 tiered and budget pair only on a playoff of more than eight teams (#2164)', async ({ league, prefix, roundValues, rosterPicks }) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league }, selectionType: { in: ROSTER_SELECTION_TYPES } },
+      where: { sportLeague: { sport: { sport: Sport.BASKETBALL }, name: league }, contestType: { in: ROSTER_CONTEST_TYPES } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
-    expect(templates.map((template) => [template.templateKey, template.selectionType, template.isDefault])).toEqual([
-      ...(rosterPicks === null ? [] : [[`${prefix}-budget-pick-${rosterPicks}`, SelectionType.BUDGET_PICK, true]]),
-      [`${prefix}-random-draw-doubling`, SelectionType.RANDOM_DRAW, false],
-      [`${prefix}-random-draw-doubling-upset-bonus`, SelectionType.RANDOM_DRAW, true],
-      [`${prefix}-random-draw-straight-up`, SelectionType.RANDOM_DRAW, false],
-      ...(rosterPicks === null ? [] : [[`${prefix}-tiered-pick-${rosterPicks}`, SelectionType.TIERED, true]]),
+    expect(templates.map((template) => [template.templateKey, template.contestType, template.isDefault])).toEqual([
+      ...(rosterPicks === null ? [] : [[`${prefix}-budget-pick-${rosterPicks}`, ContestType.BUDGET_PICK, true]]),
+      [`${prefix}-random-draw-doubling`, ContestType.RANDOM_DRAW, false],
+      [`${prefix}-random-draw-doubling-upset-bonus`, ContestType.RANDOM_DRAW, true],
+      [`${prefix}-random-draw-straight-up`, ContestType.RANDOM_DRAW, false],
+      ...(rosterPicks === null ? [] : [[`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, true]]),
     ]);
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
@@ -1049,7 +1049,7 @@ describe('The seeded NBA and WNBA leagues and their knockout templates', () => {
           upsetBonus: template.templateKey.endsWith('-upset-bonus') ? { rule: 'SEED_DIFFERENCE', multiplier: 1 } : { rule: 'NONE' },
         },
       });
-      if (rules.selectionType === SelectionType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([rosterPicks, rosterPicks]);
+      if (rules.contestType === ContestType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([rosterPicks, rosterPicks]);
     }
   });
 });
@@ -1074,16 +1074,16 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
 
   it('gives the College Football Playoff one pick-3 tiered and one pick-3 budget template and Straight up, Escalating and Full random draws, Full the default, on round values 1, 2, 4, 8 but Straight up\'s 1 a round (#2164)', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { urlSegment: 'ncaamf' }, selectionType: { in: ROSTER_SELECTION_TYPES }, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
+      where: { sportLeague: { urlSegment: 'ncaamf' }, contestType: { in: ROSTER_CONTEST_TYPES }, slots: { some: { definition: { competition: { code: 'CFP' } } } } },
       orderBy: [{ templateKey: 'asc' }],
     });
 
-    expect(templates.map((template) => [template.templateKey, template.selectionType, template.isDefault])).toEqual([
-      ['cfp-budget-pick-3', SelectionType.BUDGET_PICK, true],
-      ['cfp-random-draw-doubling', SelectionType.RANDOM_DRAW, false],
-      ['cfp-random-draw-doubling-upset-bonus', SelectionType.RANDOM_DRAW, true],
-      ['cfp-random-draw-straight-up', SelectionType.RANDOM_DRAW, false],
-      ['cfp-tiered-pick-3', SelectionType.TIERED, true],
+    expect(templates.map((template) => [template.templateKey, template.contestType, template.isDefault])).toEqual([
+      ['cfp-budget-pick-3', ContestType.BUDGET_PICK, true],
+      ['cfp-random-draw-doubling', ContestType.RANDOM_DRAW, false],
+      ['cfp-random-draw-doubling-upset-bonus', ContestType.RANDOM_DRAW, true],
+      ['cfp-random-draw-straight-up', ContestType.RANDOM_DRAW, false],
+      ['cfp-tiered-pick-3', ContestType.TIERED, true],
     ]);
     for (const template of templates) {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
@@ -1094,8 +1094,8 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
           upsetBonus: template.templateKey.endsWith('-upset-bonus') ? { rule: 'SEED_DIFFERENCE', multiplier: 1 } : { rule: 'NONE' },
         },
       });
-      if (rules.selectionType === SelectionType.TIERED) expect([rules.picksPerTier, rules.countedScores]).toEqual([1, 3]);
-      if (rules.selectionType === SelectionType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([3, 3]);
+      if (rules.contestType === ContestType.TIERED) expect([rules.picksPerTier, rules.countedScores]).toEqual([1, 3]);
+      if (rules.contestType === ContestType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([3, 3]);
     }
   });
 
@@ -1108,25 +1108,25 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
 
     expect(templates.map((template) => [
       template.templateKey,
-      template.selectionType,
+      template.contestType,
       template.isDefault,
       template.slots.map((slot) => `${slot.definition.competition.code} ${slot.definition.key}`),
     ])).toEqual([
-      ['bowls-pick-em-straight-up', SelectionType.PICK_EM, true, ['BOWLS BOWLS']],
-      ['bowls-pick-em-against-the-spread', SelectionType.PICK_EM, false, ['BOWLS BOWLS']],
-      ['bowls-squares', SelectionType.SQUARES, false, ['BOWLS BOWLS']],
-      ['conference-championships-pick-em-straight-up', SelectionType.PICK_EM, false, ['CONFERENCE_CHAMPIONSHIPS CONFERENCE_CHAMPIONSHIPS']],
-      ['conference-championships-pick-em-against-the-spread', SelectionType.PICK_EM, false, ['CONFERENCE_CHAMPIONSHIPS CONFERENCE_CHAMPIONSHIPS']],
-      ['conference-championships-squares', SelectionType.SQUARES, false, ['CONFERENCE_CHAMPIONSHIPS CONFERENCE_CHAMPIONSHIPS']],
-      ['bowls-random-draw-straight-up', SelectionType.RANDOM_DRAW, false, ['BOWLS BOWLS']],
+      ['bowls-pick-em-straight-up', ContestType.PICK_EM, true, ['BOWLS BOWLS']],
+      ['bowls-pick-em-against-the-spread', ContestType.PICK_EM, false, ['BOWLS BOWLS']],
+      ['bowls-squares', ContestType.SQUARES, false, ['BOWLS BOWLS']],
+      ['conference-championships-pick-em-straight-up', ContestType.PICK_EM, false, ['CONFERENCE_CHAMPIONSHIPS CONFERENCE_CHAMPIONSHIPS']],
+      ['conference-championships-pick-em-against-the-spread', ContestType.PICK_EM, false, ['CONFERENCE_CHAMPIONSHIPS CONFERENCE_CHAMPIONSHIPS']],
+      ['conference-championships-squares', ContestType.SQUARES, false, ['CONFERENCE_CHAMPIONSHIPS CONFERENCE_CHAMPIONSHIPS']],
+      ['bowls-random-draw-straight-up', ContestType.RANDOM_DRAW, false, ['BOWLS BOWLS']],
     ]);
     expect(templates.every((template) => template.coverageMode === TemplateCoverageMode.ONE_SLOT)).toBe(true);
-    const pickEm = templates.filter((template) => template.selectionType === SelectionType.PICK_EM).map((template) => ContestRulesWithEntryLimitSchema.parse(template.configJson));
-    expect(pickEm.map((rules) => rules.selectionType === SelectionType.PICK_EM && rules.againstTheSpread)).toEqual([false, true, false, true]);
+    const pickEm = templates.filter((template) => template.contestType === ContestType.PICK_EM).map((template) => ContestRulesWithEntryLimitSchema.parse(template.configJson));
+    expect(pickEm.map((rules) => rules.contestType === ContestType.PICK_EM && rules.againstTheSpread)).toEqual([false, true, false, true]);
     // The sweepstakes deals one bowl team each, and a bowl win scores its one round value.
-    const sweepstakes = ContestRulesWithEntryLimitSchema.parse(templates.find((template) => template.selectionType === SelectionType.RANDOM_DRAW)?.configJson);
+    const sweepstakes = ContestRulesWithEntryLimitSchema.parse(templates.find((template) => template.contestType === ContestType.RANDOM_DRAW)?.configJson);
     expect(sweepstakes).toMatchObject({
-      selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1,
+      contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1,
       scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1], upsetBonus: { rule: 'NONE' } } },
     });
   });
@@ -1140,8 +1140,8 @@ const LEAGUES_PLAYED_ONLY_IN_WEEKS: readonly string[] = ['Premier League'];
 
 /** What Create contest calls each format, which every template's name starts with. */
 const FORMAT_NAMES = Object.fromEntries(
-  Object.values(SelectionType).map((selectionType) => [selectionType, enumLabel('SelectionType', selectionType)]),
-) as Record<SelectionType, string>;
+  Object.values(ContestType).map((contestType) => [contestType, enumLabel('ContestType', contestType)]),
+) as Record<ContestType, string>;
 
 describe('Every seeded sport league\'s default templates and their names (#802)', () => {
   it('offers each sport league exactly one default for every format it has templates for, whatever kind of event it is played on (#2010)', async () => {
@@ -1149,7 +1149,7 @@ describe('Every seeded sport league\'s default templates and their names (#802)'
 
     const defaultsByFormat = new Map<string, number>();
     for (const template of templates) {
-      const key = `${template.sportLeague.urlSegment} ${template.selectionType}`;
+      const key = `${template.sportLeague.urlSegment} ${template.contestType}`;
       defaultsByFormat.set(key, (defaultsByFormat.get(key) ?? 0) + (template.isDefault ? 1 : 0));
     }
 
@@ -1161,7 +1161,7 @@ describe('Every seeded sport league\'s default templates and their names (#802)'
     const templates = await getPrisma().contestConfigTemplate.findMany({ where: { active: true }, orderBy: { templateKey: 'asc' } });
 
     const problems = templates.flatMap((template) => {
-      const format = FORMAT_NAMES[template.selectionType];
+      const format = FORMAT_NAMES[template.contestType];
       const found: string[] = [];
       if (!new RegExp(`^${format}( (majors|Slams) pool)?: \\S`).test(template.name)) found.push(`${template.templateKey}: "${template.name}" does not start "${format}: "`);
       if (template.name.length >= 60) found.push(`${template.templateKey}: name is ${template.name.length} characters`);
@@ -1216,7 +1216,7 @@ describe('Seeded template coverage (#2010)', () => {
   /** Every seeded template, switched off or in a switched-off league too: each is held to the same checks (#2153). */
   const everyTemplate = () => new PrismaContestConfigTemplateRepository(getAppPrisma()).list();
 
-  it('gives every seeded template, active or not and in an active or a switched-off league, slots its coverage mode and selection type allow: ALL_LISTED and FROM_SLOT within one competition, ALL_LISTED within one event, a bracket only on knockout slots', async () => {
+  it('gives every seeded template, active or not and in an active or a switched-off league, slots its coverage mode and contest type allow: ALL_LISTED and FROM_SLOT within one competition, ALL_LISTED within one event, a bracket only on knockout slots', async () => {
     const leagues = new Map((await getPrisma().sportLeague.findMany({ select: { id: true, isActive: true } })).map((league) => [league.id, league.isActive]));
     const all = await everyTemplate();
     const problems = all.flatMap((template) => {
@@ -1261,37 +1261,37 @@ describe('Seeded template coverage (#2010)', () => {
     const ours = (await templates()).filter((template) => leagues.some((league) => league.id === template.sportLeagueId));
 
     expect(ours.length).toBeGreaterThan(0);
-    expect(ours.filter((template) => template.coverageMode !== (template.selectionType === SelectionType.SURVIVOR ? TemplateCoverageMode.FROM_SLOT : TemplateCoverageMode.ONE_SLOT)).map((template) => template.templateKey)).toEqual([]);
+    expect(ours.filter((template) => template.coverageMode !== (template.contestType === ContestType.SURVIVOR ? TemplateCoverageMode.FROM_SLOT : TemplateCoverageMode.ONE_SLOT)).map((template) => template.templateKey)).toEqual([]);
     expect(ours.filter((template) => !template.slots.every((slot) => slot.slotKind === SlotKind.TOURNAMENT)).map((template) => template.templateKey)).toEqual([]);
   });
 
-  it('refuses a second default of one selection type in one sport league, so Create contest starts on one', async () => {
+  it('refuses a second default of one contest type in one sport league, so Create contest starts on one', async () => {
     const prisma = getPrisma();
     const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { isDefault: true, active: true } });
 
     await expect(prisma.contestConfigTemplate.create({
       data: {
-        sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, selectionType: seeded.selectionType,
+        sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType: seeded.contestType,
         templateKey: `second-default-${seeded.id}`, name: 'Second default', description: 'Refused', sortOrder: 99, isDefault: true, configJson: seeded.configJson ?? {},
       },
     })).rejects.toThrow();
   });
 
-  it('refuses a second template with the same key and selection type in one sport league, and takes that key for another selection type', async () => {
+  it('refuses a second template with the same key and contest type in one sport league, and takes that key for another contest type', async () => {
     const prisma = getPrisma();
     const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { active: true } });
-    const copyOf = (selectionType: typeof seeded.selectionType) => prisma.contestConfigTemplate.create({
+    const copyOf = (contestType: typeof seeded.contestType) => prisma.contestConfigTemplate.create({
       data: {
-        sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, selectionType, templateKey: seeded.templateKey,
+        sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType, templateKey: seeded.templateKey,
         name: 'Same key', description: 'Copy', sortOrder: 99, isDefault: false, configJson: seeded.configJson ?? {},
       },
     });
 
-    await expect(copyOf(seeded.selectionType)).rejects.toThrow();
-    const otherType = seeded.selectionType === SelectionType.TIERED ? SelectionType.PICK_EM : SelectionType.TIERED;
+    await expect(copyOf(seeded.contestType)).rejects.toThrow();
+    const otherType = seeded.contestType === ContestType.TIERED ? ContestType.PICK_EM : ContestType.TIERED;
     const other = await copyOf(otherType);
     try {
-      expect([other.templateKey, other.selectionType]).toEqual([seeded.templateKey, otherType]);
+      expect([other.templateKey, other.contestType]).toEqual([seeded.templateKey, otherType]);
     } finally {
       await prisma.contestConfigTemplate.delete({ where: { id: other.id } });
     }
@@ -1319,7 +1319,7 @@ type KnockoutVariant = 'STRAIGHT_UP' | 'ESCALATING' | 'FULL';
 describe('Seeded knockout templates follow the template review (#2164)', () => {
   async function knockoutTemplates() {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { selectionType: { in: [SelectionType.RANDOM_DRAW, SelectionType.BRACKET] } },
+      where: { contestType: { in: [ContestType.RANDOM_DRAW, ContestType.BRACKET] } },
       include: {
         sportLeague: { select: { urlSegment: true, platformTierProfile: { select: { sources: { select: { basis: true } } } } } },
         slots: { select: { definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } } },
@@ -1328,7 +1328,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
     });
     return templates.flatMap((template) => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
-      if (rules.selectionType !== SelectionType.RANDOM_DRAW && rules.selectionType !== SelectionType.BRACKET) return [];
+      if (rules.contestType !== ContestType.RANDOM_DRAW && rules.contestType !== ContestType.BRACKET) return [];
       if (rules.scoring?.participantScoringDefinitionId !== 'KNOCKOUT_ROUND_POINTS') return [];
       const { roundValues, upsetBonus } = rules.scoring.config;
       const variant: KnockoutVariant = roundValues.every((value) => value === 1)
@@ -1344,7 +1344,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
     const groups = new Map<string, typeof templates>();
     for (const entry of templates) {
       const competitions = [...new Set(entry.template.slots.map((slot) => slot.definition.sportLeagueCompetitionId))].sort((a, b) => a.localeCompare(b)).join('+');
-      const key = `${entry.template.sportLeague.urlSegment} ${competitions} ${entry.template.selectionType}`;
+      const key = `${entry.template.sportLeague.urlSegment} ${competitions} ${entry.template.contestType}`;
       groups.set(key, [...(groups.get(key) ?? []), entry]);
     }
 
@@ -1357,7 +1357,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       const slate = rules.scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS' && rules.scoring.config.roundValues.length === 1
         && template.slots.every((slot) => slot.definition.slotKind === SlotKind.TOURNAMENT);
       const expected: KnockoutVariant[] = slate ? ['STRAIGHT_UP'] : oneEach
-        ? [template.selectionType === SelectionType.RANDOM_DRAW ? 'FULL' : 'ESCALATING']
+        ? [template.contestType === ContestType.RANDOM_DRAW ? 'FULL' : 'ESCALATING']
         : seeded ? ['STRAIGHT_UP', 'ESCALATING', 'FULL'] : ['STRAIGHT_UP', 'ESCALATING'];
       const expectedDefaults: KnockoutVariant[] = slate ? [] : [oneEach ? expected[0] : seeded ? 'FULL' : 'ESCALATING'];
       const variants = group.map((entry) => entry.variant);
@@ -1380,7 +1380,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
   });
 
   it('offers tiered and budget on a knockout of more than eight teams, one that has a round of 16 or an earlier round, and on none smaller', async () => {
-    const draws = (await knockoutTemplates()).filter((entry) => entry.template.selectionType === SelectionType.RANDOM_DRAW
+    const draws = (await knockoutTemplates()).filter((entry) => entry.template.contestType === ContestType.RANDOM_DRAW
       // A knockout's draw: no tournament slot, and some knockout slot beside any group matchdays (#2241).
       && entry.template.slots.every((slot) => slot.definition.slotKind !== SlotKind.TOURNAMENT)
       && entry.template.slots.some((slot) => slot.definition.slotKind !== SlotKind.WEEK)
@@ -1391,16 +1391,16 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       select: { id: true, sportLeague: { select: { urlSegment: true } }, slots: { select: { slotKind: true } } },
     });
     const rosterTemplates = await getPrisma().contestConfigTemplate.findMany({
-      where: { selectionType: { in: [SelectionType.TIERED, SelectionType.BUDGET_PICK] } },
-      select: { selectionType: true, slots: { select: { definition: { select: { sportLeagueCompetitionId: true } } } } },
+      where: { contestType: { in: [ContestType.TIERED, ContestType.BUDGET_PICK] } },
+      select: { contestType: true, slots: { select: { definition: { select: { sportLeagueCompetitionId: true } } } } },
     });
 
     const problems = competitions.flatMap((competition) => {
       const overEight = competition.slots.some((slot) => ROUNDS_OF_A_FIELD_OVER_EIGHT.includes(slot.slotKind));
       const kinds = [...new Set(rosterTemplates
         .filter((template) => template.slots.some((slot) => slot.definition.sportLeagueCompetitionId === competition.id))
-        .map((template) => template.selectionType))].sort();
-      const expected = overEight ? [SelectionType.BUDGET_PICK, SelectionType.TIERED] : [];
+        .map((template) => template.contestType))].sort();
+      const expected = overEight ? [ContestType.BUDGET_PICK, ContestType.TIERED] : [];
       return JSON.stringify(kinds) === JSON.stringify(expected) ? [] : [`${competition.sportLeague.urlSegment}: ${kinds.join(', ') || 'none'}, not ${expected.join(', ') || 'none'}`];
     });
 
@@ -1456,7 +1456,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
     const names = (await getPrisma().contestConfigTemplate.findMany({ select: { name: true } })).map((template) => template.name);
 
     expect(names.filter((name) => name.startsWith('Quick pick'))).toEqual([]);
-    expect(names.filter((name) => name.startsWith(`${enumLabel('SelectionType', SelectionType.RANDOM_DRAW)}:`)).length).toBeGreaterThan(30);
+    expect(names.filter((name) => name.startsWith(`${enumLabel('ContestType', ContestType.RANDOM_DRAW)}:`)).length).toBeGreaterThan(30);
   });
 });
 
@@ -1577,7 +1577,7 @@ describe('Seeded knockout round points cover every round a template lists', () =
 
   it('covers every slot of a soccer tournament\'s competition, group matchdays and knockout, with its sweepstakes, so the draw is from the whole field (#2241)', async () => {
     const draws = await getPrisma().contestConfigTemplate.findMany({
-      where: { selectionType: SelectionType.RANDOM_DRAW, sportLeague: { urlSegment: { in: ['world-cup', 'womens-world-cup', 'euro', 'copa-america'] } } },
+      where: { contestType: ContestType.RANDOM_DRAW, sportLeague: { urlSegment: { in: ['world-cup', 'womens-world-cup', 'euro', 'copa-america'] } } },
       select: { templateKey: true, slots: { select: { sportLeagueCompetitionSlotId: true, definition: { select: { competition: { select: { slots: { select: { id: true } } } } } } } } },
     });
     const problems = draws.flatMap((draw) => {

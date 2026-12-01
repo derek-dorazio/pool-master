@@ -1062,7 +1062,7 @@ screen renders what it is sent.
   redesign (#1917): the web's golf winning-score tiebreaker options (the unplayed-round `'80'`
   became the contest setting `unplayedRoundToPar`, read off the leaderboard, in #2008),
   the limit and default constants in `packages/shared/domain` and `packages/shared/dto`
-  (events per selection type, survivor lives, roster, squares and tier-profile maximums, the
+  (events per contest type, survivor lives, roster, squares and tier-profile maximums, the
   game-picks tiebreaker, rounds par, auto-release days and stat value bounds) and the numeric
   bounds in their Zod schemas. Some of these are imported by the web app today; those imports
   are residue too. A change that touches one moves it to an API field, and no new import or

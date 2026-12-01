@@ -144,7 +144,7 @@ async function showOffer(
 ): Promise<EventPageOfferView | null> {
   for (const nextSlot of slots) {
     const setup: ContestOpeningSetup = {
-      selectionType: offer.template.selectionType,
+      contestType: offer.template.contestType,
       ...(slotDefinitionId !== undefined && { startSlot: { seasonSlotId: nextSlot.seasonSlotId, slotDefinitionId } }),
     };
     const { opening, reason, closesAt } = await askOpening(nextSlot.sportEventId, setup);

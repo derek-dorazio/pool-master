@@ -11,7 +11,7 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
     contestId: view.contestId,
     name: view.name,
     sportLeagueName: view.sportLeagueName,
-    selectionType: view.selectionType,
+    contestType: view.contestType,
     completedAt: view.completedAt.toISOString(),
     rankedEntryCount: view.rankedEntryCount,
     count: view.count,
@@ -118,7 +118,7 @@ export function toPerpetualTrophyDto(view: PerpetualTrophyView): PerpetualTrophy
     trophyId: view.trophyId,
     name: view.name,
     sportLeagueName: view.sportLeagueName,
-    selectionType: view.selectionType,
+    contestType: view.contestType,
     plates: view.plates.map((plate) => ({
       year: plate.year,
       contestId: plate.contestId,

@@ -11,7 +11,7 @@ import {
   listUserPayments,
   updateLeaguePlan,
 } from '@poolmaster/shared/generated/hey-api';
-import { LeaguePaymentKind, LeaguePlan, SelectionType } from '@poolmaster/shared/domain';
+import { LeaguePaymentKind, LeaguePlan, ContestType } from '@poolmaster/shared/domain';
 import { ContestExpansionResponseSchema, LeaguePaymentListResponseSchema, UserPaymentListResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture } from './builders';
 import { awaitSentMailTo, linksIn, sentMailWithSubject } from './mail';
@@ -35,7 +35,7 @@ async function freeContest(name: string, status: 'DRAFT' | 'OPEN' = 'OPEN') {
   await updateLeaguePlan({ client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.FREE } });
   const { contestId } = await seedContestFixture(league.id, {
     name: `${name} Picks`,
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
     status,
     configuration: { maxEntriesPerSquad: 60 },
   });

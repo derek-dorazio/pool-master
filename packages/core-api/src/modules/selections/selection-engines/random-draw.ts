@@ -9,7 +9,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import {
   completenessIssues,
   SelectionOutcomeKind,
@@ -20,13 +20,13 @@ import {
 
 /** How many members of the field the draw deals each entry; 0 without random-draw rules. */
 function picksPerEntryOf(configuration: EngineRules): number {
-  return configuration?.configJson?.selectionType === SelectionType.RANDOM_DRAW
+  return configuration?.configJson?.contestType === ContestType.RANDOM_DRAW
     ? configuration.configJson.picksPerEntry
     : 0;
 }
 
 export const randomDrawSelectionEngine: SelectionEngine = {
-  selectionType: SelectionType.RANDOM_DRAW,
+  contestType: ContestType.RANDOM_DRAW,
 
   rosterSize: ({ configuration }) => picksPerEntryOf(configuration),
 

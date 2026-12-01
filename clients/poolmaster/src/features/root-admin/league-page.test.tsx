@@ -192,7 +192,7 @@ function template(overrides: Partial<ContestConfigTemplateDto> = {}): ContestCon
     coverageMode: 'ALL_LISTED',
     slots: [],
     contestFormat: 'PREDICTION',
-    selectionType: 'BRACKET',
+    contestType: 'BRACKET',
     templateKey: 'nba-bracket',
     name: 'Playoff bracket',
     description: 'Pick every series.',

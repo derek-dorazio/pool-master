@@ -5,13 +5,13 @@
  * pick locks, and is revealed, when the event starts.
  */
 
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../contests/entry-window';
 import { bracketTiebreakerGame, resolveBracketPicks, scoreBracketPicks } from '../../scoring-families/head-to-head/bracket-picks';
 import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
 
 export const bracketPredictionEngine: PredictionEngine = {
-  selectionType: SelectionType.BRACKET,
+  contestType: ContestType.BRACKET,
   pickWindow: PickWindow.UNTIL_EVENT_START,
   onePickPerRound: false,
   readsEarlierWeeks: false,

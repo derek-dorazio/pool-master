@@ -11,7 +11,7 @@ import {
   EmailCategory,
   LeagueMembershipStatus,
   LeagueRole,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
   type SportEvent,
@@ -203,9 +203,9 @@ describe('ContestNotices', () => {
       salaryCap = cap;
       const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
       const masters = world.addSportEvent({ name: 'The Masters', startDate: STARTS_AT });
-      const contest = world.addContest(league.id, { name: 'Masters Budget', sportEventIds: [masters.id], selectionType: SelectionType.BUDGET_PICK });
+      const contest = world.addContest(league.id, { name: 'Masters Budget', sportEventIds: [masters.id], contestType: ContestType.BUDGET_PICK });
       world.addConfiguration(contest.id, {
-        configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
+        configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       });
       const nora = member(league.id, 'Nora');
 
@@ -267,9 +267,9 @@ describe('ContestNotices', () => {
     it('wishes every active member good luck with the event, the rules and the entry count, and tells members without an entry they can follow along', async () => {
       const league = world.addLeague({ leagueCode: 'OFFICE24' });
       const week = world.addSportEvent({ name: 'NFL Week 1', sport: Sport.FOOTBALL, startDate: STARTS_AT });
-      const contest = world.addContest(league.id, { name: 'Week 1 Pick\'em', selectionType: SelectionType.PICK_EM, sportEventIds: [week.id] });
+      const contest = world.addContest(league.id, { name: 'Week 1 Pick\'em', contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
       world.addConfiguration(contest.id, {
-        configJson: { selectionType: SelectionType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
       });
       matches = [1, 2].map((matchNumber) => legacyMatch({ id: `game-${String(matchNumber)}`, sportEventId: week.id, matchNumber }));
       const entrant = member(league.id, 'Sam');

@@ -20,7 +20,7 @@ import {
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -151,7 +151,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
       body: {
         name: `Harbour 400 Picks ${RUN}`,
         sportEventIds: [eventId],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         templateId: tieredTemplate.id,
       },
     });
@@ -291,7 +291,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
       body: {
         name: `Harbour Grand Prix Picks ${RUN}`,
         sportEventIds: [eventId],
-        selectionType: SelectionType.BUDGET_PICK,
+        contestType: ContestType.BUDGET_PICK,
         templateId: budgetTemplate.id,
       },
     });

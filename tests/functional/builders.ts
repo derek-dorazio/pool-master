@@ -5,7 +5,7 @@ import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRou
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
 import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
-import { entrySlotIdsOf, type SportEventStatus, TemplateCoverageMode, type ContestRules, type SelectionType, type Sport } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, type SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
 import {
   createAuthenticatedClient,
   createFunctionalEmail,
@@ -227,20 +227,20 @@ export async function buildLeagueWithCommissioner(overrides?: {
  */
 /**
  * The template a functional contest is created from (#2014: every contest is made from one and
- * covers a slot it lists): the first event's league's default of the selection type. A run's own
+ * covers a slot it lists): the first event's league's default of the contest type. A run's own
  * test league has none, so it gets a copy of a seeded league's, of its sport where one has the
  * type, as the migration that adds a league seeds them (`placeEventsForTemplate` then fits it).
  */
-export async function contestTemplateFor(sportEventIds: readonly string[], selectionType: SelectionType): Promise<string> {
+export async function contestTemplateFor(sportEventIds: readonly string[], contestType: ContestType): Promise<string> {
   const prisma = getFunctionalPrisma();
   // poolmaster-allow-position: the template is the first event's league's; the rest share it
   const firstId = sportEventIds.at(0);
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
   const order = [{ isDefault: 'desc' as const }, { sortOrder: 'asc' as const }, { id: 'asc' as const }];
-  const own = await prisma.contestConfigTemplate.findFirst({ where: { sportLeagueId: first.sportLeagueId, selectionType, active: true }, orderBy: order, select: { id: true } });
+  const own = await prisma.contestConfigTemplate.findFirst({ where: { sportLeagueId: first.sportLeagueId, contestType, active: true }, orderBy: order, select: { id: true } });
   if (own !== null) return placedTemplate(sportEventIds, own.id);
-  const seeded = { selectionType, active: true, sportLeague: { displayOrder: { not: null } } };
+  const seeded = { contestType, active: true, sportLeague: { displayOrder: { not: null } } };
   const { configJson, ...source } = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
     ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order });
   // The copy is a new row of the event's league: its own id and timestamps, and no slots yet. One
@@ -284,7 +284,7 @@ export async function placedTemplate<Id extends string | undefined>(sportEventId
 
 export async function seedContestFixture(leagueId: string, options: {
   name: string;
-  selectionType: SelectionType;
+  contestType: ContestType;
   status?: 'DRAFT' | 'OPEN';
   configuration?: {
     maxEntriesPerSquad?: number;
@@ -306,13 +306,13 @@ export async function seedContestFixture(leagueId: string, options: {
       championshipYear: season.championshipYear,
       name: options.name,
       status: options.status ?? 'OPEN',
-      selectionType: options.selectionType,
+      contestType: options.contestType,
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
-      templateId: await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, selectionType: options.selectionType }),
+      templateId: await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, contestType: options.contestType }),
       maxEntriesPerSquad: 1,
       ...options.configuration,
     },
@@ -339,9 +339,9 @@ export async function attachContestEvent(contestId: string, sportEventId: string
   // Each entry gets its rows on the contest's entry slots, as covering a slot gives them (#2016).
   const contest = await prisma.contest.findUniqueOrThrow({
     where: { id: contestId },
-    select: { selectionType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
+    select: { contestType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
   });
-  const rowSlotIds = entrySlotIdsOf({ selectionType: contest.selectionType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+  const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
   const entries = await prisma.contestEntry.findMany({ where: { contestId }, select: { id: true } });
   await prisma.contestEntrySlot.createMany({
     data: entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId, contestSeasonSlotId }))),

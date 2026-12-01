@@ -63,7 +63,7 @@ async function squaresContest(): Promise<{ contestId: string; matchId: string; g
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `MSQ${suffix.toUpperCase()}`, name: `Migrated Squares ${suffix}`, iconKey: 'TROPHY' } });
   const squaresGame = await squaresGameCreate(prisma, match.id);
   const contest = await prisma.contest.create({
-    data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), squaresGame, name: `Migrated Squares ${suffix}`, status: 'DRAFT', selectionType: 'SQUARES' },
+    data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), squaresGame, name: `Migrated Squares ${suffix}`, status: 'DRAFT', contestType: 'SQUARES' },
   });
   return { contestId: contest.id, matchId: match.id, gameOneId: squaresGame.create.sportEventRoundMatchGameId };
 }

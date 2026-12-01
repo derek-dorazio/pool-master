@@ -29,7 +29,7 @@ describe('LockedBudgetLineup', () => {
       <LockedBudgetLineup
         group={buildGroup([{ id: 'sep-1', name: 'Scottie Scheffler', price: 11200 }, { id: 'sep-2', name: 'Rory McIlroy', price: 9800 }])}
         noun={GOLFER}
-        summary={{ selectionType: 'BUDGET_PICK', salaryCap: 50000, spent: 21000, remaining: 29000, isOverBudget: false, openSlots: 0, cheapestFill: 0 }}
+        summary={{ contestType: 'BUDGET_PICK', salaryCap: 50000, spent: 21000, remaining: 29000, isOverBudget: false, openSlots: 0, cheapestFill: 0 }}
       />,
     );
 

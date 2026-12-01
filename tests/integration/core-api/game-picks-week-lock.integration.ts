@@ -10,7 +10,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   PickEmMode,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   contestEntrySlotStatus,
   entrySlotOfEvent,
@@ -112,14 +112,14 @@ async function seedPickedWeek() {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Week lock ${seeded.suffix}`,
       status: ContestStatus.OPEN,
-      selectionType: SelectionType.PICK_EM,
+      contestType: ContestType.PICK_EM,
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
     },
   });
   // The week's entry slot (#2016): its status and tiebreaker sit on the entry's row for it.

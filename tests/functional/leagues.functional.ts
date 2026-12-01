@@ -21,7 +21,7 @@ import {
   updateLeagueCupSettings,
   updateLeagueDetails,
 } from '@poolmaster/shared/generated/hey-api';
-import { CupPointsScale, SelectionType } from '@poolmaster/shared/domain';
+import { CupPointsScale, ContestType } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { buildRegisteredUser, promoteToRootAdmin, seedContestFixture } from './builders';
 import {
@@ -193,7 +193,7 @@ describe('SDK Functional: Leagues', () => {
     const leagueId = createResponse.data?.league.id as string;
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: invite.data?.invitation.inviteCode as string } });
-    await seedContestFixture(leagueId, { name: 'Counted Open Contest', selectionType: SelectionType.TIERED, status: 'OPEN' });
+    await seedContestFixture(leagueId, { name: 'Counted Open Contest', contestType: ContestType.TIERED, status: 'OPEN' });
     const context = await getLeague({ client: commissioner.client, path: { id: leagueId } });
     const counts = {
       memberCount: context.data?.league.memberCount,

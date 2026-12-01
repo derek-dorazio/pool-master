@@ -31,7 +31,7 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
   const isOpen = offer.state === EventPageOfferState.OPEN;
   return (
     <Tile className={cn('flex flex-col gap-3', offer.isPrimary ? 'border-primary' : null)} data-testid={testId} padding="md" radius="panel">
-      <Heading level={3} variant="card" size="xl">{offerCopy.contestType}</Heading>
+      <Heading level={3} variant="card" size="xl">{offerCopy.contestTypeName}</Heading>
       <p className="text-sm font-semibold text-foreground">{`Starts as: ${offer.template.name}`}</p>
       <p className="text-sm text-muted-foreground">{offerCopy.line}</p>
       {offerCopy.facts.length > 0 ? (
@@ -41,7 +41,7 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
       ) : null}
       <div className="mt-auto flex flex-col items-start gap-2 pt-2">
         {isOpen ? (
-          <StartButton request={request} testId={`${testId}-start`} variant="secondary">{`Start with ${offerCopy.contestType}`}</StartButton>
+          <StartButton request={request} testId={`${testId}-start`} variant="secondary">{`Start with ${offerCopy.contestTypeName}`}</StartButton>
         ) : (
           <>
             <Chip data-testid={`${testId}-opens`}>{`Opens ${offerCopy.opensWhen}`}</Chip>

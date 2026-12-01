@@ -1,4 +1,4 @@
-import type { SelectionType, Sport } from '@poolmaster/shared/domain';
+import type { ContestType, Sport } from '@poolmaster/shared/domain';
 import type { ContestConfigTemplateDto, SportLeagueDto } from '@/lib/api';
 
 /**
@@ -8,7 +8,7 @@ import type { ContestConfigTemplateDto, SportLeagueDto } from '@/lib/api';
  */
 export interface ContestTypeTile {
   key: string;
-  selectionType: SelectionType;
+  contestType: ContestType;
   featured: ContestConfigTemplateDto;
   variations: ContestConfigTemplateDto[];
 }
@@ -55,14 +55,14 @@ function groupBy<Item>(items: readonly Item[], keyOf: (item: Item) => string) {
 function toTiles(
   key: string,
   templates: readonly ContestConfigTemplateDto[],
-  selectionTypes: readonly SelectionType[],
+  contestTypes: readonly ContestType[],
 ): ContestTypeTile[] {
-  return groupBy(templates, (template) => template.selectionType)
+  return groupBy(templates, (template) => template.contestType)
     .map((group) => {
       const [featured, ...variations] = [...group].sort(byFeaturedOrder) as [ContestConfigTemplateDto, ...ContestConfigTemplateDto[]];
-      return { key: `${key}/${featured.selectionType}`, selectionType: featured.selectionType, featured, variations };
+      return { key: `${key}/${featured.contestType}`, contestType: featured.contestType, featured, variations };
     })
-    .sort((left, right) => selectionTypes.indexOf(left.selectionType) - selectionTypes.indexOf(right.selectionType));
+    .sort((left, right) => contestTypes.indexOf(left.contestType) - contestTypes.indexOf(right.contestType));
 }
 
 /** How many contest types sport league sections list together: the number beside a sport on Contest types. */
@@ -103,7 +103,7 @@ export function buildLeagueContestCatalog(
         sportLeagueId: sportLeague.id,
         name: sportLeague.name,
         urlSegment: sportLeague.urlSegment,
-        tiles: toTiles(sportLeague.id, offeredIn(sportLeague, templates), sportLeague.selectionTypes),
+        tiles: toTiles(sportLeague.id, offeredIn(sportLeague, templates), sportLeague.contestTypes),
       }))
       .filter((league) => league.tiles.length > 0);
     return groups.length ? [{ sport, urlSegment, name, groups }] : [];
@@ -128,14 +128,14 @@ export interface PublicCatalogSport extends ContestCatalogSport<ContestTypeTile>
 function toFormatTiles(
   key: string,
   templates: readonly ContestConfigTemplateDto[],
-  selectionTypes: readonly SelectionType[],
+  contestTypes: readonly ContestType[],
 ): ContestTypeTile[] {
-  return groupBy(templates, (template) => template.selectionType)
+  return groupBy(templates, (template) => template.contestType)
     .map((group) => {
       const [featured] = [...group].sort(byFeaturedOrder) as [ContestConfigTemplateDto, ...ContestConfigTemplateDto[]];
-      return { key: `${key}/${featured.selectionType}`, selectionType: featured.selectionType, featured, variations: [] };
+      return { key: `${key}/${featured.contestType}`, contestType: featured.contestType, featured, variations: [] };
     })
-    .sort((left, right) => selectionTypes.indexOf(left.selectionType) - selectionTypes.indexOf(right.selectionType));
+    .sort((left, right) => contestTypes.indexOf(left.contestType) - contestTypes.indexOf(right.contestType));
 }
 
 /** Sport leagues in their display order, the NFL before NCAA Men's Football; unordered ones after, by name. */
@@ -154,7 +154,7 @@ function activeSportLeaguesOf(sport: Sport, sportLeagues: readonly SportLeagueDt
 /** The templates a contest in a sport league can be created from: its own, in the formats it plays. */
 function offeredIn(sportLeague: SportLeagueDto, templates: readonly ContestConfigTemplateDto[]) {
   return templates.filter((template) => template.sportLeagueId === sportLeague.id
-    && sportLeague.selectionTypes.includes(template.selectionType));
+    && sportLeague.contestTypes.includes(template.contestType));
 }
 
 /**
@@ -168,19 +168,19 @@ export function buildPublicContestCatalog(
   templates: readonly ContestConfigTemplateDto[],
   sportLeagues: readonly SportLeagueDto[],
 ): PublicCatalogSport[] {
-  return sportsInDisplayOrder(sportLeagues).flatMap(({ sport, sportUrlSegment: urlSegment, sportName: name, selectionTypes }) => {
+  return sportsInDisplayOrder(sportLeagues).flatMap(({ sport, sportUrlSegment: urlSegment, sportName: name, contestTypes }) => {
     const activeLeagues = activeSportLeaguesOf(sport, sportLeagues);
     // A template is its league's sport's (#2010), and a switched-off league's own setups (#1812)
     // shape none of its sport's tiles.
     const activeLeagueIds = new Set(activeLeagues.map((sportLeague) => sportLeague.id));
     const sportTemplates = templates.filter((template) => activeLeagueIds.has(template.sportLeagueId));
-    const groups = toFormatTiles(sport, sportTemplates, selectionTypes);
+    const groups = toFormatTiles(sport, sportTemplates, contestTypes);
     const leagues = activeLeagues
       .map((sportLeague) => ({
         sportLeagueId: sportLeague.id,
         name: sportLeague.name,
         urlSegment: sportLeague.urlSegment,
-        groups: toFormatTiles(`${sport}/${sportLeague.id}`, offeredIn(sportLeague, sportTemplates), sportLeague.selectionTypes),
+        groups: toFormatTiles(`${sport}/${sportLeague.id}`, offeredIn(sportLeague, sportTemplates), sportLeague.contestTypes),
       }))
       .filter((league) => league.groups.length > 0);
     return groups.length && activeLeagues.length ? [{ sport, urlSegment, name, groups, leagues }] : [];

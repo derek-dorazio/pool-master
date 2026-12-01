@@ -33,7 +33,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { migrationStatements, uncachedStatement } from '../../support/put-back-sql';
+import { asBeforeContestTypeRename, migrationStatements, uncachedStatement } from '../../support/put-back-sql';
 
 // A pick'em entry's game picks against real Postgres (#716): the prediction port's read and its
 // one write (upsert, clear and the week's status, all or none), the database checks the migration
@@ -111,7 +111,7 @@ async function createWeek(label: string, startDate: Date) {
 }
 
 /** A league with a squad, a contest over `sportEventIds` (pick'em unless named), and one entry in it. */
-async function createPickEmEntry(sportEventIds: string[], selectionType: 'PICK_EM' | 'SURVIVOR' | 'TIERED' = 'PICK_EM') {
+async function createPickEmEntry(sportEventIds: string[], contestType: 'PICK_EM' | 'SURVIVOR' | 'TIERED' = 'PICK_EM') {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const owner = await createTestUser({ displayName: `Pickem Repo ${suffix}` });
@@ -127,7 +127,7 @@ async function createPickEmEntry(sportEventIds: string[], selectionType: 'PICK_E
     sportEventIds,
     name: `Confidence ${suffix}`,
     status: ContestStatus.OPEN,
-    selectionType,
+    contestType,
   });
   for (const sportEventId of sportEventIds) slotOfEvent.set(sportEventId, expectDefined(entrySlotOfEvent(contest, sportEventId) ?? undefined));
   const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });
@@ -768,7 +768,7 @@ describe('the contest entry slots migration (#2016)', () => {
         await tx.$executeRaw`${uncachedStatement()} INSERT INTO "contest_entry_events" ("contest_entry_id", "sport_event_id", "status", "submitted_at", "tiebreaker_value")
           VALUES (${row.entryId}::uuid, ${row.sportEventId}::uuid, ${row.status}::"PrismaContestEntryStatus", ${row.submittedAt}, ${row.tiebreakerValue})`;
       }
-      for (const statement of migrationStatements(MIGRATION)) {
+      for (const statement of asBeforeContestTypeRename(migrationStatements(MIGRATION))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }

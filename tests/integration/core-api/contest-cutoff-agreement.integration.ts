@@ -61,7 +61,7 @@ async function draftCovering(draft: DraftCase): Promise<string> {
   const league = await prisma.league.create({ data: { cupName: 'Cutoff Cup', leagueCode: `CUT${suffix.toUpperCase()}`, name: `Cutoff League ${suffix}` } });
   const contest = await prisma.contest.create({
     data: {
-      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2025, name: `Draft on ${draft.name}`, status: 'DRAFT', selectionType: 'TIERED',
+      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2025, name: `Draft on ${draft.name}`, status: 'DRAFT', contestType: 'TIERED',
       seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } },
     },
   });

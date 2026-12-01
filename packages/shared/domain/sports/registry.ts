@@ -1,4 +1,4 @@
-import { Sport, type SelectionType } from '../enums';
+import { Sport, type ContestType } from '../enums';
 import { americanFootballSportDefinition } from './american-football';
 import { autoRacingSportDefinition } from './auto-racing';
 import { baseballSportDefinition } from './baseball';
@@ -38,7 +38,7 @@ export function getSportDefinition(sport: Sport): SportDefinition {
   return SPORT_DEFINITIONS[sport];
 }
 
-/** Whether a commissioner may run a contest of this selection type in the definition's sport. */
-export function sportAllowsSelectionType(definition: SportDefinition, selectionType: SelectionType): boolean {
-  return definition.selectionTypes.includes(selectionType);
+/** Whether a commissioner may run a contest of this contest type in the definition's sport. */
+export function sportAllowsContestType(definition: SportDefinition, contestType: ContestType): boolean {
+  return definition.contestTypes.includes(contestType);
 }

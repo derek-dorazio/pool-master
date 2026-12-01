@@ -452,7 +452,7 @@ describe('Survivor contest entry page', () => {
 
   function primeSurvivor(week = survivorWeekFixture()) {
     primeMocks({ week });
-    getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ selectionType: 'SURVIVOR' }) } });
+    getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ contestType: 'SURVIVOR' }) } });
   }
 
   it('asks for one winner, marks a team used in another week with the week it was used in and refuses its tap, and shows no tiebreaker or points', async () => {

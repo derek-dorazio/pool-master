@@ -1,29 +1,29 @@
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 
 /**
- * Whether the web app has a screen an entry of each selection type makes its picks on. A
- * `Record` over the enum, so a new selection type has to say, and a commissioner cannot create a
+ * Whether the web app has a screen an entry of each contest type makes its picks on. A
+ * `Record` over the enum, so a new contest type has to say, and a commissioner cannot create a
  * contest nobody could pick in.
  */
 export const HAS_WEB_ENTRY_SCREEN = {
-  [SelectionType.TIERED]: true,
-  [SelectionType.BUDGET_PICK]: true,
-  [SelectionType.RANDOM_DRAW]: true,
+  [ContestType.TIERED]: true,
+  [ContestType.BUDGET_PICK]: true,
+  [ContestType.RANDOM_DRAW]: true,
   // A pick'em entry picks each week's games on its week screen (#718).
-  [SelectionType.PICK_EM]: true,
+  [ContestType.PICK_EM]: true,
   // A bracket entry fills in its bracket on the contest entry page (#721).
-  [SelectionType.BRACKET]: true,
+  [ContestType.BRACKET]: true,
   // A survivor entry picks one team a week on the pick'em week screen (#719).
-  [SelectionType.SURVIVOR]: true,
+  [ContestType.SURVIVOR]: true,
   // A squares entry claims boxes on the grid (#711).
-  [SelectionType.SQUARES]: true,
-} as const satisfies Record<SelectionType, boolean>;
+  [ContestType.SQUARES]: true,
+} as const satisfies Record<ContestType, boolean>;
 
-/** The selection types whose entries have a web screen to pick on. */
-export type WebEnterableSelectionType = {
-  [Type in SelectionType]: (typeof HAS_WEB_ENTRY_SCREEN)[Type] extends true ? Type : never
-}[SelectionType];
+/** The contest types whose entries have a web screen to pick on. */
+export type WebEnterableContestType = {
+  [Type in ContestType]: (typeof HAS_WEB_ENTRY_SCREEN)[Type] extends true ? Type : never
+}[ContestType];
 
-export function hasWebEntryScreen(selectionType: SelectionType): selectionType is WebEnterableSelectionType {
-  return HAS_WEB_ENTRY_SCREEN[selectionType];
+export function hasWebEntryScreen(contestType: ContestType): contestType is WebEnterableContestType {
+  return HAS_WEB_ENTRY_SCREEN[contestType];
 }

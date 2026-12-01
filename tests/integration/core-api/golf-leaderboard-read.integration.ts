@@ -148,7 +148,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Golf Leaderboard Contest ${suffix}`,
         status: 'ACTIVE',
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
       },
     });
     await prisma.contestConfiguration.create({
@@ -156,7 +156,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: {
-          selectionType: 'TIERED',
+          contestType: 'TIERED',
           picksPerTier: 1,
           countedScores: 2,
         },

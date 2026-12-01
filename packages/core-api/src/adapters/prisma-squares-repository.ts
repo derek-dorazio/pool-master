@@ -11,7 +11,7 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, ContestStatus, MatchStatus, SelectionType, SQUARES_GRID_SIZE, UNPLAYED_MATCH_STATUSES, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, MatchStatus, ContestType, SQUARES_GRID_SIZE, UNPLAYED_MATCH_STATUSES, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 
@@ -116,7 +116,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
 
   async findDueForAutoDraw(kickoffBy: Date): Promise<string[]> {
     const undrawn = {
-      selectionType: SelectionType.SQUARES,
+      contestType: ContestType.SQUARES,
       status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
       squaresDraw: { is: null },
     } satisfies Prisma.ContestWhereInput;

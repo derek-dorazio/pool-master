@@ -7,7 +7,7 @@
 import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
 import {
   MatchStatus,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   contestEntrySlotTiebreaker,
   entrySlotOfEvent,
@@ -56,7 +56,7 @@ export async function loadPickEmScoring(
   contestId: string,
 ): Promise<GamePickScoring> {
   const rules = (await deps.configurations.findByContest(contestId))?.configJson;
-  if (rules?.selectionType !== SelectionType.PICK_EM) {
+  if (rules?.contestType !== ContestType.PICK_EM) {
     throw new PickEmRulesMissingError(contestId);
   }
   return { mode: rules.mode, againstTheSpread: rules.againstTheSpread };
@@ -91,7 +91,7 @@ export function pickEmWeekGames(
  */
 export async function loadPickEmWeekStandings(
   deps: PickEmStandingsReadDeps,
-  contest: Pick<Contest, 'id' | 'selectionType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots'>,
   sportEvent: Pick<SportEvent, 'id' | 'status' | 'startDate'>,
   scoring: GamePickScoring,
   weekMatches?: readonly SportEventRoundMatch[],

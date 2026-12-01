@@ -1,4 +1,4 @@
-import type { SelectionType, Sport } from '@poolmaster/shared/domain';
+import type { ContestType, Sport } from '@poolmaster/shared/domain';
 import type { ReactNode } from 'react';
 import { cn } from '@/features/shared/ui';
 
@@ -236,7 +236,7 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
 const DIGITS = [3, 7, 0, 9, 4, 1, 8, 2, 6, 5];
 
 /** Each way to play drawn as the sheet a member fills in (#878). */
-const FORMAT_SCENES: Record<SelectionType, Scene> = {
+const FORMAT_SCENES: Record<ContestType, Scene> = {
   TIERED: {
     background: tint,
     art: (
@@ -445,8 +445,8 @@ export function SportIllustration({ sport, className, decorative = false }: { sp
 }
 
 /** A way to play's picture, always beside its name. */
-export function FormatIllustration({ selectionType, className, testId }: { selectionType: SelectionType; className?: string; testId?: string }) {
-  return <Illustration className={className} scene={FORMAT_SCENES[selectionType]} testId={testId} />;
+export function FormatIllustration({ contestType, className, testId }: { contestType: ContestType; className?: string; testId?: string }) {
+  return <Illustration className={className} scene={FORMAT_SCENES[contestType]} testId={testId} />;
 }
 
 /** A how-it-works step's picture, always beside the step's title. */

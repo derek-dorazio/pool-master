@@ -47,7 +47,7 @@ import {
   ContestStatus,
   MatchStatus,
   SQUARES_GRID_SIZE,
-  SelectionType,
+  ContestType,
   contestEntrySlotStatus,
   entrySlotOfEvent,
   getTieredRosterSize,
@@ -287,7 +287,7 @@ export class EntryReminders implements DueNotifications {
     const recipients = await this.recipients(deps, due, league, entries);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, summary.sportLeagueName);
-    const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.selectionType);
+    const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType);
     const entrySlotId = entrySlotOfEvent(contest, sportEvent.id);
     const entryCount = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED).length;
     for (const { user, standing } of recipients) {
@@ -329,15 +329,15 @@ export class EntryReminders implements DueNotifications {
     }
     const ownersOf = (entry: ContestEntry): string[] => ownersBySquad.get(entry.squadId) ?? [];
 
-    switch (due.contest.selectionType) {
-      case SelectionType.RANDOM_DRAW: {
+    switch (due.contest.contestType) {
+      case ContestType.RANDOM_DRAW: {
         if (!due.entriesOpen) return [];
         const joined = new Set(entries.flatMap(ownersOf));
         return members
           .filter((user) => !joined.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NOT_JOINED } }));
       }
-      case SelectionType.SQUARES: {
+      case ContestType.SQUARES: {
         if (!due.entriesOpen) return [];
         const boxes = await this.deps.squares.findSquares(due.contest.id);
         // A full grid has nothing left to claim.
@@ -348,11 +348,11 @@ export class EntryReminders implements DueNotifications {
           .filter((user) => !holding.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NO_BOX } }));
       }
-      case SelectionType.TIERED:
-      case SelectionType.BUDGET_PICK:
-      case SelectionType.PICK_EM:
-      case SelectionType.BRACKET:
-      case SelectionType.SURVIVOR:
+      case ContestType.TIERED:
+      case ContestType.BUDGET_PICK:
+      case ContestType.PICK_EM:
+      case ContestType.BRACKET:
+      case ContestType.SURVIVOR:
         return this.pickingRecipients(deps, due, members, entries, ownersOf);
     }
   }
@@ -368,7 +368,7 @@ export class EntryReminders implements DueNotifications {
     entries: ContestEntry[],
     ownersOf: (entry: ContestEntry) => string[],
   ): Promise<Recipient[]> {
-    const out = due.contest.selectionType === SelectionType.SURVIVOR
+    const out = due.contest.contestType === ContestType.SURVIVOR
       ? await this.survivorEntriesOut(deps, due, entries)
       : new Set<string>();
     const submitted = new Set<string>();
@@ -427,20 +427,20 @@ export class EntryReminders implements DueNotifications {
     const ids = drafts.map((entry) => entry.id);
     let made: Map<string, number>;
     let of: number;
-    switch (rules.selectionType) {
-      case SelectionType.TIERED:
-      case SelectionType.BUDGET_PICK: {
+    switch (rules.contestType) {
+      case ContestType.TIERED:
+      case ContestType.BUDGET_PICK: {
         const picks = await this.deps.picks.findByEntriesWithParticipant(ids, { sportEventId: sportEvent.id });
         made = countBy(picks.map((pick) => pick.entryId));
-        of = rules.selectionType === SelectionType.TIERED
+        of = rules.contestType === ContestType.TIERED
           ? getTieredRosterSize((await deps.tiers.getEffectiveTiersForSportEvent(sportEvent.id, { coveredSlotDefinitionIds: due.coverage.slotDefinitionIds })).length, rules.picksPerTier)
           : rules.rosterSize;
         break;
       }
-      case SelectionType.PICK_EM:
-      case SelectionType.BRACKET: {
+      case ContestType.PICK_EM:
+      case ContestType.BRACKET: {
         const allGames = await deps.matches.findBySportEvent(sportEvent.id);
-        const games = rules.selectionType === SelectionType.BRACKET
+        const games = rules.contestType === ContestType.BRACKET
           ? contestBracketGames(allGames, due.coverage)
           : allGames.filter((game) => game.status !== MatchStatus.CANCELLED);
         const gameIds = new Set(games.map((game) => game.id));
@@ -450,9 +450,9 @@ export class EntryReminders implements DueNotifications {
         of = games.length;
         break;
       }
-      case SelectionType.SURVIVOR:
-      case SelectionType.RANDOM_DRAW:
-      case SelectionType.SQUARES:
+      case ContestType.SURVIVOR:
+      case ContestType.RANDOM_DRAW:
+      case ContestType.SQUARES:
         return new Map();
     }
     if (of === 0) return new Map();

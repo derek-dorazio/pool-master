@@ -101,7 +101,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     name,
     status,
     contestFormat: 'ROSTER',
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     leagueId: 'league-1',
     sportEvents,
     sport: 'GOLF',
@@ -470,7 +470,7 @@ describe('League Home', () => {
   });
 
   it('shows a live hero\'s progress as the contest list counts it, reading no games for it', async () => {
-    const week = { ...contest('week-1', 'Week 12 Pick\'em', 'ACTIVE'), contestFormat: 'PREDICTION', selectionType: 'PICK_EM', progress: { played: 2, total: 3, unit: 'GAMES' } };
+    const week = { ...contest('week-1', 'Week 12 Pick\'em', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'PICK_EM', progress: { played: 2, total: 3, unit: 'GAMES' } };
     primeMocks({ contests: [week] });
     getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('week-1', [standing(1, 'team-a', 'Bogey Men', 3)])));
 

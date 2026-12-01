@@ -59,7 +59,7 @@ Two readings of this chain have both been held at once, so it is worth stating p
 - **A contest's format says what an entry picks** (#716). A `ROSTER` contest's entries pick a
   lineup of field members (`ContestEntryPick`); a `PREDICTION` contest's entries pick the winner
   of each game of an event (`ContestEntryMatchPrediction`), naming the team, never "home" or
-  "away". A `SQUARES` contest's entries claim boxes of a grid on one game (#711). The selection
+  "away". A `SQUARES` contest's entries claim boxes of a grid on one game (#711). The contest
   type decides the format: `PICK_EM`, `BRACKET` and `SURVIVOR` are `PREDICTION`, `SQUARES` is
   `SQUARES`, every other type `ROSTER`.
 - **A bracket is one knockout picked to its final** (`BRACKET`, #721). Its contest covers one
@@ -204,7 +204,7 @@ Rules that are not choices (the small-field even split) stay in code, not in a d
 
 | Model | On screen | What it is | Not to be confused with |
 |---|---|---|---|
-| `Contest` | contest | One league's game on the Season slots it covers: format, selection type and scoring | The `SportEvent`s that play those slots |
+| `Contest` | contest | One league's game on the Season slots it covers: format, contest type and scoring | The `SportEvent`s that play those slots |
 | `ContestSeasonSlot` | what a contest covers (a week, a round, a tournament) | One Season slot a contest covers, resolved from its template and event at creation and again when its event or starting slot changes in Set up, fixed once it opens; play order comes from the slot | The Season slot itself, which every contest on it shares |
 | `ContestConfiguration` | contest settings | The contest's rules: roster size, picks per tier, entries per member, counting picks, prizes, and its scoring (a scoring definition and its settings, such as a racing points table) | `ContestConfigTemplate`, a global starting point it may be created from: sport-wide, or one sport league's own preset (`sportLeagueId`) |
 | `ContestEntry` | entry | One lineup a squad submits to one contest. A squad may hold several (`entryNumber`) | The squad itself |
@@ -224,13 +224,17 @@ Rules that are not choices (the small-field even split) stay in code, not in a d
   sentence that could mean either. In code and contracts, the user's group is always a
   `Squad`, never a team.
 - **League**: the office pool is `League`; a real-world tour is `SportLeague`.
-- **Selection, pick, draft** (#544): **selection** is the process and its configuration
-  (`SelectionType`, `SelectionStatus`, the `selections` module and `/api/v1/selections`
-  routes); the **selection room** is the screen where an entry's picks are made. A **pick** is
+- **Selection, pick, draft** (#544): **selection** is the picking process (`SelectionStatus`,
+  the `selections` module and `/api/v1/selections` routes); the **selection room** is the screen where an entry's picks are made. A **pick** is
   one participant chosen, the `ContestEntryPick` record. **Draft** is not a process name: it
-  survives only as the snake draft selection type (unbuilt and not in the enum since #605;
+  survives only as the snake draft contest type (unbuilt and not in the enum since #605;
   `TIERED`, `BUDGET_PICK` and `RANDOM_DRAW` are the built types), and as `DRAFT`, the first status of a `SportEvent`, a `Contest` and a
   `ContestEntry` (not yet released, opened, or submitted).
+- **Contest type** (#2192): `ContestType`, one value per contest we offer (`TIERED`,
+  `BUDGET_PICK`, `RANDOM_DRAW`, `PICK_EM`, `BRACKET`, `SURVIVOR`, `SQUARES`), on a contest and its
+  template as `contestType`. It was `ContestType` until #2192; "selection" now names only the
+  picking process. The contest format (`ROSTER`, `PREDICTION`, `SQUARES`) is a grouping the type
+  decides, never stored.
 - **Round**: an event's scheduled round (`SportEventRound`) and one golfer's round (their side
   result in that round's FIELD Game, #2008). A pick's `lineupSlot` is its position in the lineup, not a round.
 - **Member**: a league member (`LeagueMembership`) or a squad member, which is the same as a

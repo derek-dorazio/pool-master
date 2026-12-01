@@ -6701,7 +6701,7 @@ export type SportLeagueDto = {
     /**
      * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
      */
-    selectionTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
+    contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
     /**
      * Sport league name, e.g. "PGA Tour".
      */
@@ -6873,7 +6873,7 @@ export type SportLeagueListResponse = {
         /**
          * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
          */
-        selectionTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
+        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
         /**
          * Sport league name, e.g. "PGA Tour".
          */
@@ -7022,7 +7022,7 @@ export type SportLeagueResponse = {
         /**
          * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
          */
-        selectionTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
+        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
         /**
          * Sport league name, e.g. "PGA Tour".
          */
@@ -10212,15 +10212,15 @@ export type ReleaseCheckDto = {
 };
 
 /**
- * Whether one selection type can start a contest on the event now, and why not.
+ * Whether one contest type can start a contest on the event now, and why not.
  */
 export type SportEventContestOpeningDto = {
     /**
      * A way to pick that the event's sport league offers.
      */
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
-     * OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
+     * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
      */
     opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
     /**
@@ -10525,15 +10525,15 @@ export type SportEventDto = {
      */
     contestEligible: boolean;
     /**
-     * One row per selection type the event's sport league offers, in the order it offers them: whether that selection type can start a contest on the event now. Contest setup lists an event under a selection type only when its row is OPEN.
+     * One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN.
      */
     contestOpenings: Array<{
         /**
          * A way to pick that the event's sport league offers.
          */
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         /**
-         * OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
+         * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
          */
         opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
         /**
@@ -11127,15 +11127,15 @@ export type SportEventListResponse = {
          */
         contestEligible: boolean;
         /**
-         * One row per selection type the event's sport league offers, in the order it offers them: whether that selection type can start a contest on the event now. Contest setup lists an event under a selection type only when its row is OPEN.
+         * One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN.
          */
         contestOpenings: Array<{
             /**
              * A way to pick that the event's sport league offers.
              */
-            selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
             /**
-             * OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
+             * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
              */
             opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
             /**
@@ -11704,15 +11704,15 @@ export type SportEventResponse = {
          */
         contestEligible: boolean;
         /**
-         * One row per selection type the event's sport league offers, in the order it offers them: whether that selection type can start a contest on the event now. Contest setup lists an event under a selection type only when its row is OPEN.
+         * One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN.
          */
         contestOpenings: Array<{
             /**
              * A way to pick that the event's sport league offers.
              */
-            selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
             /**
-             * OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
+             * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
              */
             opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
             /**
@@ -13523,10 +13523,10 @@ export type ContestRulesLimitsDto = {
 };
 
 /**
- * Contest rules and entries-per-team limit, one shape per selection type. `selectionType` must match the contest's.
+ * Contest rules and entries-per-team limit, one shape per contest type. `contestType` must match the contest's.
  */
 export type ContestConfigurationRequest = {
-    selectionType: 'TIERED';
+    contestType: 'TIERED';
     /**
      * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
      */
@@ -13593,7 +13593,7 @@ export type ContestConfigurationRequest = {
         };
     };
 } | {
-    selectionType: 'BUDGET_PICK';
+    contestType: 'BUDGET_PICK';
     /**
      * How many golfers an entry picks, from anywhere in the field.
      */
@@ -13660,7 +13660,7 @@ export type ContestConfigurationRequest = {
         };
     };
 } | {
-    selectionType: 'RANDOM_DRAW';
+    contestType: 'RANDOM_DRAW';
     /**
      * How many members of the field the draw deals each entry.
      */
@@ -13727,7 +13727,7 @@ export type ContestConfigurationRequest = {
         };
     };
 } | {
-    selectionType: 'PICK_EM';
+    contestType: 'PICK_EM';
     /**
      * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
      */
@@ -13794,7 +13794,7 @@ export type ContestConfigurationRequest = {
         };
     };
 } | {
-    selectionType: 'SQUARES';
+    contestType: 'SQUARES';
     /**
      * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
      */
@@ -13857,7 +13857,7 @@ export type ContestConfigurationRequest = {
         };
     };
 } | {
-    selectionType: 'SURVIVOR';
+    contestType: 'SURVIVOR';
     /**
      * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
      */
@@ -13924,7 +13924,7 @@ export type ContestConfigurationRequest = {
         };
     };
 } | {
-    selectionType: 'BRACKET';
+    contestType: 'BRACKET';
     /**
      * Maximum entries a Squad may create. Null means unlimited.
      */
@@ -14161,7 +14161,7 @@ export type ContestManagementDetailDto = {
      * Current commissioner-managed contest configuration.
      */
     configuration: {
-        selectionType: 'TIERED';
+        contestType: 'TIERED';
         /**
          * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
          */
@@ -14183,7 +14183,7 @@ export type ContestManagementDetailDto = {
          */
         maxEntriesPerSquad?: number | null;
     } | {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * How many golfers an entry picks, from anywhere in the field.
          */
@@ -14205,7 +14205,7 @@ export type ContestManagementDetailDto = {
          */
         maxEntriesPerSquad?: number | null;
     } | {
-        selectionType: 'RANDOM_DRAW';
+        contestType: 'RANDOM_DRAW';
         /**
          * How many members of the field the draw deals each entry.
          */
@@ -14227,7 +14227,7 @@ export type ContestManagementDetailDto = {
          */
         maxEntriesPerSquad?: number | null;
     } | {
-        selectionType: 'PICK_EM';
+        contestType: 'PICK_EM';
         /**
          * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
          */
@@ -14249,7 +14249,7 @@ export type ContestManagementDetailDto = {
          */
         maxEntriesPerSquad?: number | null;
     } | {
-        selectionType: 'SQUARES';
+        contestType: 'SQUARES';
         /**
          * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
          */
@@ -14267,7 +14267,7 @@ export type ContestManagementDetailDto = {
          */
         maxEntriesPerSquad?: number | null;
     } | {
-        selectionType: 'SURVIVOR';
+        contestType: 'SURVIVOR';
         /**
          * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
          */
@@ -14289,7 +14289,7 @@ export type ContestManagementDetailDto = {
          */
         maxEntriesPerSquad?: number | null;
     } | {
-        selectionType: 'BRACKET';
+        contestType: 'BRACKET';
         /**
          * Contest-configuration identifier.
          */
@@ -14462,13 +14462,13 @@ export type ContestConfigTemplateDto = {
         matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
     }>;
     /**
-     * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
+     * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
      */
     contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
     /**
      * How an entry picks in a contest created from this template.
      */
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
      * Stable machine key for the template.
      */
@@ -14497,7 +14497,7 @@ export type ContestConfigTemplateDto = {
      * Seeded configuration payload copied into a contest instance when the template is chosen.
      */
     configuration: {
-        selectionType: 'TIERED';
+        contestType: 'TIERED';
         /**
          * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
          */
@@ -14564,7 +14564,7 @@ export type ContestConfigTemplateDto = {
             };
         };
     } | {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * How many golfers an entry picks, from anywhere in the field.
          */
@@ -14631,7 +14631,7 @@ export type ContestConfigTemplateDto = {
             };
         };
     } | {
-        selectionType: 'RANDOM_DRAW';
+        contestType: 'RANDOM_DRAW';
         /**
          * How many members of the field the draw deals each entry.
          */
@@ -14698,7 +14698,7 @@ export type ContestConfigTemplateDto = {
             };
         };
     } | {
-        selectionType: 'PICK_EM';
+        contestType: 'PICK_EM';
         /**
          * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
          */
@@ -14765,7 +14765,7 @@ export type ContestConfigTemplateDto = {
             };
         };
     } | {
-        selectionType: 'SQUARES';
+        contestType: 'SQUARES';
         /**
          * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
          */
@@ -14828,7 +14828,7 @@ export type ContestConfigTemplateDto = {
             };
         };
     } | {
-        selectionType: 'SURVIVOR';
+        contestType: 'SURVIVOR';
         /**
          * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
          */
@@ -14895,7 +14895,7 @@ export type ContestConfigTemplateDto = {
             };
         };
     } | {
-        selectionType: 'BRACKET';
+        contestType: 'BRACKET';
         /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
@@ -15066,7 +15066,7 @@ export type ContestManagementResponse = {
          * Current commissioner-managed contest configuration.
          */
         configuration: {
-            selectionType: 'TIERED';
+            contestType: 'TIERED';
             /**
              * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
              */
@@ -15088,7 +15088,7 @@ export type ContestManagementResponse = {
              */
             maxEntriesPerSquad?: number | null;
         } | {
-            selectionType: 'BUDGET_PICK';
+            contestType: 'BUDGET_PICK';
             /**
              * How many golfers an entry picks, from anywhere in the field.
              */
@@ -15110,7 +15110,7 @@ export type ContestManagementResponse = {
              */
             maxEntriesPerSquad?: number | null;
         } | {
-            selectionType: 'RANDOM_DRAW';
+            contestType: 'RANDOM_DRAW';
             /**
              * How many members of the field the draw deals each entry.
              */
@@ -15132,7 +15132,7 @@ export type ContestManagementResponse = {
              */
             maxEntriesPerSquad?: number | null;
         } | {
-            selectionType: 'PICK_EM';
+            contestType: 'PICK_EM';
             /**
              * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
              */
@@ -15154,7 +15154,7 @@ export type ContestManagementResponse = {
              */
             maxEntriesPerSquad?: number | null;
         } | {
-            selectionType: 'SQUARES';
+            contestType: 'SQUARES';
             /**
              * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
              */
@@ -15172,7 +15172,7 @@ export type ContestManagementResponse = {
              */
             maxEntriesPerSquad?: number | null;
         } | {
-            selectionType: 'SURVIVOR';
+            contestType: 'SURVIVOR';
             /**
              * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
              */
@@ -15194,7 +15194,7 @@ export type ContestManagementResponse = {
              */
             maxEntriesPerSquad?: number | null;
         } | {
-            selectionType: 'BRACKET';
+            contestType: 'BRACKET';
             /**
              * Contest-configuration identifier.
              */
@@ -15341,13 +15341,13 @@ export type ContestConfigTemplateListResponse = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
+         * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
          * How an entry picks in a contest created from this template.
          */
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         /**
          * Stable machine key for the template.
          */
@@ -15376,7 +15376,7 @@ export type ContestConfigTemplateListResponse = {
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
         configuration: {
-            selectionType: 'TIERED';
+            contestType: 'TIERED';
             /**
              * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
              */
@@ -15443,7 +15443,7 @@ export type ContestConfigTemplateListResponse = {
                 };
             };
         } | {
-            selectionType: 'BUDGET_PICK';
+            contestType: 'BUDGET_PICK';
             /**
              * How many golfers an entry picks, from anywhere in the field.
              */
@@ -15510,7 +15510,7 @@ export type ContestConfigTemplateListResponse = {
                 };
             };
         } | {
-            selectionType: 'RANDOM_DRAW';
+            contestType: 'RANDOM_DRAW';
             /**
              * How many members of the field the draw deals each entry.
              */
@@ -15577,7 +15577,7 @@ export type ContestConfigTemplateListResponse = {
                 };
             };
         } | {
-            selectionType: 'PICK_EM';
+            contestType: 'PICK_EM';
             /**
              * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
              */
@@ -15644,7 +15644,7 @@ export type ContestConfigTemplateListResponse = {
                 };
             };
         } | {
-            selectionType: 'SQUARES';
+            contestType: 'SQUARES';
             /**
              * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
              */
@@ -15707,7 +15707,7 @@ export type ContestConfigTemplateListResponse = {
                 };
             };
         } | {
-            selectionType: 'SURVIVOR';
+            contestType: 'SURVIVOR';
             /**
              * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
              */
@@ -15774,7 +15774,7 @@ export type ContestConfigTemplateListResponse = {
                 };
             };
         } | {
-            selectionType: 'BRACKET';
+            contestType: 'BRACKET';
             /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
@@ -15878,7 +15878,7 @@ export type UpdateContestConfigTemplateRequest = {
      */
     sortOrder?: number;
     /**
-     * Whether this template should be the default choice for future create flows of its sport league and selection type. Setting it unsets the one that was the default.
+     * Whether this template should be the default choice for future create flows of its sport league and contest type. Setting it unsets the one that was the default.
      */
     isDefault?: boolean;
     /**
@@ -15889,7 +15889,7 @@ export type UpdateContestConfigTemplateRequest = {
      * Updated persisted configuration payload copied into future contests when this template is selected.
      */
     configuration?: {
-        selectionType: 'TIERED';
+        contestType: 'TIERED';
         /**
          * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
          */
@@ -15956,7 +15956,7 @@ export type UpdateContestConfigTemplateRequest = {
             };
         };
     } | {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * How many golfers an entry picks, from anywhere in the field.
          */
@@ -16023,7 +16023,7 @@ export type UpdateContestConfigTemplateRequest = {
             };
         };
     } | {
-        selectionType: 'RANDOM_DRAW';
+        contestType: 'RANDOM_DRAW';
         /**
          * How many members of the field the draw deals each entry.
          */
@@ -16090,7 +16090,7 @@ export type UpdateContestConfigTemplateRequest = {
             };
         };
     } | {
-        selectionType: 'PICK_EM';
+        contestType: 'PICK_EM';
         /**
          * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
          */
@@ -16157,7 +16157,7 @@ export type UpdateContestConfigTemplateRequest = {
             };
         };
     } | {
-        selectionType: 'SQUARES';
+        contestType: 'SQUARES';
         /**
          * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
          */
@@ -16220,7 +16220,7 @@ export type UpdateContestConfigTemplateRequest = {
             };
         };
     } | {
-        selectionType: 'SURVIVOR';
+        contestType: 'SURVIVOR';
         /**
          * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
          */
@@ -16287,7 +16287,7 @@ export type UpdateContestConfigTemplateRequest = {
             };
         };
     } | {
-        selectionType: 'BRACKET';
+        contestType: 'BRACKET';
         /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
@@ -16422,13 +16422,13 @@ export type ContestConfigTemplateResponse = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
+         * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
          * How an entry picks in a contest created from this template.
          */
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         /**
          * Stable machine key for the template.
          */
@@ -16457,7 +16457,7 @@ export type ContestConfigTemplateResponse = {
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
         configuration: {
-            selectionType: 'TIERED';
+            contestType: 'TIERED';
             /**
              * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
              */
@@ -16524,7 +16524,7 @@ export type ContestConfigTemplateResponse = {
                 };
             };
         } | {
-            selectionType: 'BUDGET_PICK';
+            contestType: 'BUDGET_PICK';
             /**
              * How many golfers an entry picks, from anywhere in the field.
              */
@@ -16591,7 +16591,7 @@ export type ContestConfigTemplateResponse = {
                 };
             };
         } | {
-            selectionType: 'RANDOM_DRAW';
+            contestType: 'RANDOM_DRAW';
             /**
              * How many members of the field the draw deals each entry.
              */
@@ -16658,7 +16658,7 @@ export type ContestConfigTemplateResponse = {
                 };
             };
         } | {
-            selectionType: 'PICK_EM';
+            contestType: 'PICK_EM';
             /**
              * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
              */
@@ -16725,7 +16725,7 @@ export type ContestConfigTemplateResponse = {
                 };
             };
         } | {
-            selectionType: 'SQUARES';
+            contestType: 'SQUARES';
             /**
              * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
              */
@@ -16788,7 +16788,7 @@ export type ContestConfigTemplateResponse = {
                 };
             };
         } | {
-            selectionType: 'SURVIVOR';
+            contestType: 'SURVIVOR';
             /**
              * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
              */
@@ -16855,7 +16855,7 @@ export type ContestConfigTemplateResponse = {
                 };
             };
         } | {
-            selectionType: 'BRACKET';
+            contestType: 'BRACKET';
             /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
@@ -16955,9 +16955,9 @@ export type CreateContestRequest = {
      */
     sportEventIds: Array<string>;
     /**
-     * How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
+     * How an entry picks: the contest types with typed rules. It must match the template's contest type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
      */
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
      * Template whose configuration seeds the contest. Optional: the first step of creation, not a second way to create.
      */
@@ -16966,7 +16966,7 @@ export type CreateContestRequest = {
      * The contest configuration. With a template, replaces the template's configuration; without one, is the configuration.
      */
     configuration?: {
-        selectionType: 'TIERED';
+        contestType: 'TIERED';
         /**
          * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
          */
@@ -17033,7 +17033,7 @@ export type CreateContestRequest = {
             };
         };
     } | {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * How many golfers an entry picks, from anywhere in the field.
          */
@@ -17100,7 +17100,7 @@ export type CreateContestRequest = {
             };
         };
     } | {
-        selectionType: 'RANDOM_DRAW';
+        contestType: 'RANDOM_DRAW';
         /**
          * How many members of the field the draw deals each entry.
          */
@@ -17167,7 +17167,7 @@ export type CreateContestRequest = {
             };
         };
     } | {
-        selectionType: 'PICK_EM';
+        contestType: 'PICK_EM';
         /**
          * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
          */
@@ -17234,7 +17234,7 @@ export type CreateContestRequest = {
             };
         };
     } | {
-        selectionType: 'SQUARES';
+        contestType: 'SQUARES';
         /**
          * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
          */
@@ -17297,7 +17297,7 @@ export type CreateContestRequest = {
             };
         };
     } | {
-        selectionType: 'SURVIVOR';
+        contestType: 'SURVIVOR';
         /**
          * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
          */
@@ -17364,7 +17364,7 @@ export type CreateContestRequest = {
             };
         };
     } | {
-        selectionType: 'BRACKET';
+        contestType: 'BRACKET';
         /**
          * Maximum entries a Squad may create. Null means unlimited.
          */
@@ -17428,7 +17428,7 @@ export type CreateContestRequest = {
      */
     startingSlotId?: string;
     /**
-     * A squares contest's Game (#711, #2050): one of the event's squares Game choices (GET /sport-events/{eventId}/squares-games), a Game of a slot that takes squares not yet kicked off. Required for SQUARES (422 CONTEST_SQUARES_GAME_REQUIRED) and refused for every other selection type; 422 CONTEST_SQUARES_GAME_INVALID for any other Game.
+     * A squares contest's Game (#711, #2050): one of the event's squares Game choices (GET /sport-events/{eventId}/squares-games), a Game of a slot that takes squares not yet kicked off. Required for SQUARES (422 CONTEST_SQUARES_GAME_REQUIRED) and refused for every other contest type; 422 CONTEST_SQUARES_GAME_INVALID for any other Game.
      */
     sportEventRoundMatchGameId?: string;
 };
@@ -17492,7 +17492,7 @@ export type ContestSportEventDto = {
      */
     entrySlotId: string | null;
     /**
-     * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
+     * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
      */
     tierSetSeasonSlotId?: string | null;
 };
@@ -17637,10 +17637,10 @@ export type ContestDto = {
     name: string;
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
     /**
-     * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+     * ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored.
      */
     contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     leagueId: string;
     /**
      * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
@@ -17683,7 +17683,7 @@ export type ContestDto = {
          */
         entrySlotId: string | null;
         /**
-         * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
+         * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
          */
         tierSetSeasonSlotId?: string | null;
     }>;
@@ -17796,7 +17796,7 @@ export type ContestDto = {
     startsAt?: string | null;
     endsAt?: string | null;
     /**
-     * When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other selection type.
+     * When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.
      */
     drawnAt?: string | null;
     createdAt?: string;
@@ -18605,10 +18605,10 @@ export type ContestResponse = {
         name: string;
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
         /**
-         * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+         * ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
         /**
          * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
@@ -18651,7 +18651,7 @@ export type ContestResponse = {
              */
             entrySlotId: string | null;
             /**
-             * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
+             * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
              */
             tierSetSeasonSlotId?: string | null;
         }>;
@@ -18764,7 +18764,7 @@ export type ContestResponse = {
         startsAt?: string | null;
         endsAt?: string | null;
         /**
-         * When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other selection type.
+         * When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.
          */
         drawnAt?: string | null;
         createdAt?: string;
@@ -18781,10 +18781,10 @@ export type ContestListResponse = {
         name: string;
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
         /**
-         * ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored.
+         * ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         leagueId: string;
         /**
          * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
@@ -18827,7 +18827,7 @@ export type ContestListResponse = {
              */
             entrySlotId: string | null;
             /**
-             * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.
+             * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
              */
             tierSetSeasonSlotId?: string | null;
         }>;
@@ -18940,7 +18940,7 @@ export type ContestListResponse = {
         startsAt?: string | null;
         endsAt?: string | null;
         /**
-         * When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other selection type.
+         * When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.
          */
         drawnAt?: string | null;
         createdAt?: string;
@@ -19331,7 +19331,7 @@ export type SelectionStateQuery = {
  * Budget contest: the viewed entry's spend against the salary cap (#93).
  */
 export type SelectionBudgetLineupSummaryDto = {
-    selectionType: 'BUDGET_PICK';
+    contestType: 'BUDGET_PICK';
     /**
      * Whole dollars the entry's picks may cost at most: its event's cap.
      */
@@ -19372,9 +19372,9 @@ export type SelectionStateResponse = {
      * Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started.
      */
     acceptsPicks: boolean;
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
-     * When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other selection types.
+     * When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
      */
     drawnAt: string | null;
     isCommissioner?: boolean;
@@ -19454,10 +19454,10 @@ export type SelectionStateResponse = {
     }>;
     isComplete: boolean;
     /**
-     * The viewed entry's lineup summary, tagged by selection type: only budget contests carry one today. Null when there is no viewed entry or the type has none.
+     * The viewed entry's lineup summary, tagged by contest type: only budget contests carry one today. Null when there is no viewed entry or the type has none.
      */
     lineupSummary?: {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * Whole dollars the entry's picks may cost at most: its event's cap.
          */
@@ -19527,7 +19527,7 @@ export type SelectionPickResponse = {
      * The entry's lineup summary after the change: only budget contests carry one, null otherwise.
      */
     lineupSummary: {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * Whole dollars the entry's picks may cost at most: its event's cap.
          */
@@ -19932,7 +19932,7 @@ export type GamePicksResponse = {
      * The entry slot the picks are saved and submitted on (#2016): the event's `entrySlotId`.
      */
     contestSeasonSlotId: string;
-    selectionType: 'PICK_EM' | 'BRACKET' | 'SURVIVOR';
+    contestType: 'PICK_EM' | 'BRACKET' | 'SURVIVOR';
     /**
      * A pick'em pool's mode; null in a bracket or survivor pool.
      */
@@ -20169,7 +20169,7 @@ export type RosterPickPreviewRequest = {
      * The setup's rules as the form holds them now, unsaved: a tiered or a budget setup.
      */
     rules: {
-        selectionType: 'TIERED';
+        contestType: 'TIERED';
         /**
          * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
          */
@@ -20179,7 +20179,7 @@ export type RosterPickPreviewRequest = {
          */
         countedScores: number;
     } | {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * How many golfers an entry picks, from anywhere in the field.
          */
@@ -20200,7 +20200,7 @@ export type RosterPickPreviewRequest = {
  */
 export type RosterPickPreviewResponse = {
     sportEventId: string;
-    selectionType: 'TIERED' | 'BUDGET_PICK';
+    contestType: 'TIERED' | 'BUDGET_PICK';
     /**
      * How many picks an entry makes under these rules: the tiers used times picks per tier, or the budget roster.
      */
@@ -20255,7 +20255,7 @@ export type RosterPickPreviewResponse = {
      * A budget setup's spend of the trial picks against the event's salary cap; null in a tiered setup.
      */
     lineupSummary: {
-        selectionType: 'BUDGET_PICK';
+        contestType: 'BUDGET_PICK';
         /**
          * Whole dollars the entry's picks may cost at most: its event's cap.
          */
@@ -20295,7 +20295,7 @@ export type GamePickPreviewRequest = {
      * The setup's rules as the form holds them now, unsaved: a pick'em, bracket or survivor setup.
      */
     rules: {
-        selectionType: 'PICK_EM';
+        contestType: 'PICK_EM';
         /**
          * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
          */
@@ -20305,7 +20305,7 @@ export type GamePickPreviewRequest = {
          */
         againstTheSpread: boolean;
     } | {
-        selectionType: 'SURVIVOR';
+        contestType: 'SURVIVOR';
         /**
          * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
          */
@@ -20315,7 +20315,7 @@ export type GamePickPreviewRequest = {
          */
         reuseTeamsOnceAllUsed?: boolean;
     } | {
-        selectionType: 'BRACKET';
+        contestType: 'BRACKET';
     };
     /**
      * The picks the commissioner has tapped so far, one per game, as an entry's would be. Empty for the screen as a member first sees it.
@@ -20341,7 +20341,7 @@ export type GamePickPreviewRequest = {
  */
 export type GamePickPreviewResponse = {
     sportEventId: string;
-    selectionType: 'PICK_EM' | 'BRACKET' | 'SURVIVOR';
+    contestType: 'PICK_EM' | 'BRACKET' | 'SURVIVOR';
     /**
      * A pick'em setup's mode; null in a bracket or survivor setup.
      */
@@ -27132,7 +27132,7 @@ export type CupContestRowDto = {
      * The contest's status; drafts are never listed.
      */
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
      * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
      */
@@ -27246,7 +27246,7 @@ export type CupDto = {
          * The contest's status; drafts are never listed.
          */
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         /**
          * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
          */
@@ -27365,7 +27365,7 @@ export type CupListResponse = {
              * The contest's status; drafts are never listed.
              */
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-            selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
             /**
              * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
              */
@@ -27485,7 +27485,7 @@ export type CupResponse = {
              * The contest's status; drafts are never listed.
              */
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-            selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
             /**
              * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
              */
@@ -28440,13 +28440,13 @@ export type EventPageOfferDto = {
             matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
         }>;
         /**
-         * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
+         * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
         /**
          * How an entry picks in a contest created from this template.
          */
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         /**
          * Stable machine key for the template.
          */
@@ -28475,7 +28475,7 @@ export type EventPageOfferDto = {
          * Seeded configuration payload copied into a contest instance when the template is chosen.
          */
         configuration: {
-            selectionType: 'TIERED';
+            contestType: 'TIERED';
             /**
              * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
              */
@@ -28542,7 +28542,7 @@ export type EventPageOfferDto = {
                 };
             };
         } | {
-            selectionType: 'BUDGET_PICK';
+            contestType: 'BUDGET_PICK';
             /**
              * How many golfers an entry picks, from anywhere in the field.
              */
@@ -28609,7 +28609,7 @@ export type EventPageOfferDto = {
                 };
             };
         } | {
-            selectionType: 'RANDOM_DRAW';
+            contestType: 'RANDOM_DRAW';
             /**
              * How many members of the field the draw deals each entry.
              */
@@ -28676,7 +28676,7 @@ export type EventPageOfferDto = {
                 };
             };
         } | {
-            selectionType: 'PICK_EM';
+            contestType: 'PICK_EM';
             /**
              * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
              */
@@ -28743,7 +28743,7 @@ export type EventPageOfferDto = {
                 };
             };
         } | {
-            selectionType: 'SQUARES';
+            contestType: 'SQUARES';
             /**
              * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
              */
@@ -28806,7 +28806,7 @@ export type EventPageOfferDto = {
                 };
             };
         } | {
-            selectionType: 'SURVIVOR';
+            contestType: 'SURVIVOR';
             /**
              * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
              */
@@ -28873,7 +28873,7 @@ export type EventPageOfferDto = {
                 };
             };
         } | {
-            selectionType: 'BRACKET';
+            contestType: 'BRACKET';
             /**
              * Maximum entries a Squad may create. Null means unlimited.
              */
@@ -29142,13 +29142,13 @@ export type EventPageDto = {
                 matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
             }>;
             /**
-             * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
+             * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
              */
             contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
             /**
              * How an entry picks in a contest created from this template.
              */
-            selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
             /**
              * Stable machine key for the template.
              */
@@ -29177,7 +29177,7 @@ export type EventPageDto = {
              * Seeded configuration payload copied into a contest instance when the template is chosen.
              */
             configuration: {
-                selectionType: 'TIERED';
+                contestType: 'TIERED';
                 /**
                  * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
                  */
@@ -29244,7 +29244,7 @@ export type EventPageDto = {
                     };
                 };
             } | {
-                selectionType: 'BUDGET_PICK';
+                contestType: 'BUDGET_PICK';
                 /**
                  * How many golfers an entry picks, from anywhere in the field.
                  */
@@ -29311,7 +29311,7 @@ export type EventPageDto = {
                     };
                 };
             } | {
-                selectionType: 'RANDOM_DRAW';
+                contestType: 'RANDOM_DRAW';
                 /**
                  * How many members of the field the draw deals each entry.
                  */
@@ -29378,7 +29378,7 @@ export type EventPageDto = {
                     };
                 };
             } | {
-                selectionType: 'PICK_EM';
+                contestType: 'PICK_EM';
                 /**
                  * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
                  */
@@ -29445,7 +29445,7 @@ export type EventPageDto = {
                     };
                 };
             } | {
-                selectionType: 'SQUARES';
+                contestType: 'SQUARES';
                 /**
                  * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
                  */
@@ -29508,7 +29508,7 @@ export type EventPageDto = {
                     };
                 };
             } | {
-                selectionType: 'SURVIVOR';
+                contestType: 'SURVIVOR';
                 /**
                  * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
                  */
@@ -29575,7 +29575,7 @@ export type EventPageDto = {
                     };
                 };
             } | {
-                selectionType: 'BRACKET';
+                contestType: 'BRACKET';
                 /**
                  * Maximum entries a Squad may create. Null means unlimited.
                  */
@@ -29849,13 +29849,13 @@ export type EventPageResponse = {
                     matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
                 }>;
                 /**
-                 * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
+                 * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
                  */
                 contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
                 /**
                  * How an entry picks in a contest created from this template.
                  */
-                selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
                 /**
                  * Stable machine key for the template.
                  */
@@ -29884,7 +29884,7 @@ export type EventPageResponse = {
                  * Seeded configuration payload copied into a contest instance when the template is chosen.
                  */
                 configuration: {
-                    selectionType: 'TIERED';
+                    contestType: 'TIERED';
                     /**
                      * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
                      */
@@ -29951,7 +29951,7 @@ export type EventPageResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'BUDGET_PICK';
+                    contestType: 'BUDGET_PICK';
                     /**
                      * How many golfers an entry picks, from anywhere in the field.
                      */
@@ -30018,7 +30018,7 @@ export type EventPageResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'RANDOM_DRAW';
+                    contestType: 'RANDOM_DRAW';
                     /**
                      * How many members of the field the draw deals each entry.
                      */
@@ -30085,7 +30085,7 @@ export type EventPageResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'PICK_EM';
+                    contestType: 'PICK_EM';
                     /**
                      * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
                      */
@@ -30152,7 +30152,7 @@ export type EventPageResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'SQUARES';
+                    contestType: 'SQUARES';
                     /**
                      * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
                      */
@@ -30215,7 +30215,7 @@ export type EventPageResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'SURVIVOR';
+                    contestType: 'SURVIVOR';
                     /**
                      * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
                      */
@@ -30282,7 +30282,7 @@ export type EventPageResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'BRACKET';
+                    contestType: 'BRACKET';
                     /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
@@ -30571,13 +30571,13 @@ export type EventPageListResponse = {
                     matchFormat: 'HEAD_TO_HEAD' | 'FIELD';
                 }>;
                 /**
-                 * The format a contest made from the template plays: follows from its selection type (#2051), never stored.
+                 * The format a contest made from the template plays: follows from its contest type (#2051), never stored.
                  */
                 contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
                 /**
                  * How an entry picks in a contest created from this template.
                  */
-                selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
                 /**
                  * Stable machine key for the template.
                  */
@@ -30606,7 +30606,7 @@ export type EventPageListResponse = {
                  * Seeded configuration payload copied into a contest instance when the template is chosen.
                  */
                 configuration: {
-                    selectionType: 'TIERED';
+                    contestType: 'TIERED';
                     /**
                      * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
                      */
@@ -30673,7 +30673,7 @@ export type EventPageListResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'BUDGET_PICK';
+                    contestType: 'BUDGET_PICK';
                     /**
                      * How many golfers an entry picks, from anywhere in the field.
                      */
@@ -30740,7 +30740,7 @@ export type EventPageListResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'RANDOM_DRAW';
+                    contestType: 'RANDOM_DRAW';
                     /**
                      * How many members of the field the draw deals each entry.
                      */
@@ -30807,7 +30807,7 @@ export type EventPageListResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'PICK_EM';
+                    contestType: 'PICK_EM';
                     /**
                      * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
                      */
@@ -30874,7 +30874,7 @@ export type EventPageListResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'SQUARES';
+                    contestType: 'SQUARES';
                     /**
                      * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
                      */
@@ -30937,7 +30937,7 @@ export type EventPageListResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'SURVIVOR';
+                    contestType: 'SURVIVOR';
                     /**
                      * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
                      */
@@ -31004,7 +31004,7 @@ export type EventPageListResponse = {
                         };
                     };
                 } | {
-                    selectionType: 'BRACKET';
+                    contestType: 'BRACKET';
                     /**
                      * Maximum entries a Squad may create. Null means unlimited.
                      */
@@ -31192,7 +31192,7 @@ export type ContestResultSummaryDto = {
      * The sports league its events are in, such as "PGA Tour".
      */
     sportLeagueName: string;
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
      * When it went final (instant).
      */
@@ -31252,7 +31252,7 @@ export type ContestResultListResponse = {
          * The sports league its events are in, such as "PGA Tour".
          */
         sportLeagueName: string;
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         /**
          * When it went final (instant).
          */
@@ -32970,7 +32970,7 @@ export type PerpetualTrophyPlateDto = {
  */
 export type PerpetualTrophyDto = {
     /**
-     * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by selectionType.
+     * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
      */
     trophyId: string;
     /**
@@ -32981,7 +32981,7 @@ export type PerpetualTrophyDto = {
     /**
      * How the contest is picked: the same slots run as two ways of picking is two trophies.
      */
-    selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
     /**
      * Newest year first; a year the league did not run it has no plate.
      */
@@ -33013,11 +33013,11 @@ export type PerpetualTrophyDto = {
  */
 export type PerpetualTrophyListResponse = {
     /**
-     * In sports league, name and selection type order.
+     * In sports league, name and contest type order.
      */
     trophies: Array<{
         /**
-         * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by selectionType.
+         * The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType.
          */
         trophyId: string;
         /**
@@ -33028,7 +33028,7 @@ export type PerpetualTrophyListResponse = {
         /**
          * How the contest is picked: the same slots run as two ways of picking is two trophies.
          */
-        selectionType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
         /**
          * Newest year first; a year the league did not run it has no plate.
          */
@@ -38317,7 +38317,7 @@ export type CreateContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the selection type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The selection type: CONTEST_SELECTION_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_SELECTION_TYPE_MISMATCH (rules of another selection type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another selection type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
+     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
 };
@@ -38542,7 +38542,7 @@ export type UpdateContestConfigurationErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * CONTEST_RULES_SELECTION_TYPE_MISMATCH — the rules are of another selection type than the contest's. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event's tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.
+     * CONTEST_RULES_CONTEST_TYPE_MISMATCH — the rules are of another contest type than the contest's. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event's tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.
      */
     422: ErrorEnvelope;
 };
@@ -38590,7 +38590,7 @@ export type OpenContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_SELECTION_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their selection type's checks. CONTEST_SELECTION_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's selection type.
+     * CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks. CONTEST_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's type.
      */
     422: ErrorEnvelope;
 };

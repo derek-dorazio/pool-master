@@ -1,4 +1,4 @@
-import { ContestEntryStatus, PickEmMode, SelectionType, formatSpread } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
@@ -26,7 +26,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'selectionType' | 'survivor' | 'tiebreakerMatchId' | 'tiebreakerMax' | 'tiebreakerValue'
+  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'survivor' | 'tiebreakerMatchId' | 'tiebreakerMax' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -94,7 +94,7 @@ export function tiebreakerGame(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreaker
  * that hasn't kicked off; a week still in draft at its first kickoff missed it, and is locked. A
  * survivor entry that is out changes nothing.
  */
-export function canChangeWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'selectionType' | 'status' | 'survivor'>): boolean {
+export function canChangeWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'contestType' | 'status' | 'survivor'>): boolean {
   if (!gamePicks.ownEntry || isEliminated(gamePicks) || !gamePicks.games.some((game) => !game.locked)) {
     return false;
   }
@@ -106,8 +106,8 @@ export function canChangeWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownE
 }
 
 /** Whether the week is a survivor week (#719): one pick, of a team not used before. */
-export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'selectionType'>): boolean {
-  return gamePicks.selectionType === SelectionType.SURVIVOR;
+export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>): boolean {
+  return gamePicks.contestType === ContestType.SURVIVOR;
 }
 
 /** A survivor entry that is out: it picks no later week. */
@@ -236,7 +236,7 @@ export function weekRounds(gamePicks: Pick<GamePicksResponse, 'games'>): number[
 }
 
 /** Whether the week is a survivor pool's playoff bracket (#785): several rounds, a pick in each. */
-export function isPlayoffSurvivor(gamePicks: Pick<GamePicksResponse, 'games' | 'selectionType'>): boolean {
+export function isPlayoffSurvivor(gamePicks: Pick<GamePicksResponse, 'games' | 'contestType'>): boolean {
   return isSurvivorWeek(gamePicks) && weekRounds(gamePicks).length > 1;
 }
 

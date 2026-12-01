@@ -1,6 +1,6 @@
 import { buildCoveredSlot } from '../../factories';
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, SelectionType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -125,13 +125,13 @@ function buildWorld(options: WorldOptions = {}) {
     coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: EVENT_ID })],
     name: 'Masters Pool',
     status: options.status ?? ContestStatus.OPEN,
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
     ...TIMESTAMPS,
   } as Contest;
   const configuration = {
     id: 'config-1',
     contestId: CONTEST_ID,
-    configJson: { selectionType: SelectionType.TIERED, picksPerTier: PICKS_PER_TIER, countedScores: 3 },
+    configJson: { contestType: ContestType.TIERED, picksPerTier: PICKS_PER_TIER, countedScores: 3 },
     ...TIMESTAMPS,
   } as ContestConfiguration;
   const entries = [entry(ENTRY_A, SQUAD_A, -8), entry(ENTRY_B, SQUAD_B, -12)];

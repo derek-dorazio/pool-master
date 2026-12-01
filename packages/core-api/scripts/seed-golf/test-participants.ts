@@ -260,7 +260,7 @@ class ParticipantLoader {
     const contestId = (await must(createContest({
       client,
       path: { id: leagueId },
-      body: { name: contestName, sportEventIds: [event.id], selectionType: template.selectionType, templateId: template.id },
+      body: { name: contestName, sportEventIds: [event.id], contestType: template.contestType, templateId: template.id },
     }), `Create ${contestName}`)).contest.id;
     return this.open(client, leagueId, contestId, contestName);
   }

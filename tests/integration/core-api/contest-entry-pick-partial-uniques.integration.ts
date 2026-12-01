@@ -122,7 +122,7 @@ async function seedContestFixture(): Promise<FixtureContext> {
       ...(await contestOnEvents(prisma, [sportEvent.id])),
       name: `Partial Uniques Contest ${suffix}`,
       status: 'OPEN',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
     },
   });
   const entry = await prisma.contestEntry.create({

@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, ProviderGameState, ProviderSyncKind, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, ProviderGameState, ProviderSyncKind, ContestType, Sport } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -194,11 +194,11 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
       squaresGame: await squaresGameCreate(prisma, sportEventRoundMatchId),
       name: `Squares ${suffix}`,
       status: ContestStatus.OPEN,
-      selectionType: SelectionType.SQUARES,
+      contestType: ContestType.SQUARES,
     },
   });
   await prisma.contestConfiguration.create({
-    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } },
+    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } },
   });
   return contest.id;
 }

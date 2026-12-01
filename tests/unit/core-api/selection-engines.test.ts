@@ -1,4 +1,4 @@
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import type { ContestConfiguration } from '@poolmaster/shared/domain';
 import { budgetPickSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/budget-pick';
 import { randomDrawSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
@@ -76,8 +76,8 @@ function request(overrides: Partial<SelectionRequest> = {}): SelectionRequest {
 
 describe('selection engine registry', () => {
   it('serves tiered and budget-pick contests with their own engines', () => {
-    expect(getSelectionEngine(SelectionType.TIERED)).toBe(tieredSelectionEngine);
-    expect(getSelectionEngine(SelectionType.BUDGET_PICK)).toBe(budgetPickSelectionEngine);
+    expect(getSelectionEngine(ContestType.TIERED)).toBe(tieredSelectionEngine);
+    expect(getSelectionEngine(ContestType.BUDGET_PICK)).toBe(budgetPickSelectionEngine);
   });
 });
 
@@ -252,12 +252,12 @@ describe('budget-pick selection engine', () => {
     request({ participant: pricedParticipant('a', 9_000), tiers: [], rosterSize: 2, ...overrides });
   // The rules carry no cap: it comes beside them, from the contest's first covered slot (#2050).
   const budgetConfiguration = configuration({
-    configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
+    configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
   });
 
   it('reads the roster size off the contest\'s budget rules, and 0 when it carries none', () => {
     expect(budgetPickSelectionEngine.rosterSize({
-      configuration: configuration({ configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } }),
+      configuration: configuration({ configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } }),
       tiers: [],
     })).toBe(6);
     expect(budgetPickSelectionEngine.rosterSize({ configuration: configuration(), tiers: [] })).toBe(0);
@@ -365,7 +365,7 @@ describe('budget-pick selection engine', () => {
 
     it('reports spend, what is left, and what the cheapest priced golfers the entry could add cost to fill its open places', () => {
       expect(summarize(100, 3, [50])).toEqual({
-        selectionType: SelectionType.BUDGET_PICK,
+        contestType: ContestType.BUDGET_PICK,
         salaryCap: 100,
         spent: 50,
         remaining: 50,
@@ -413,7 +413,7 @@ describe('budget-pick selection engine', () => {
 
 describe('the random-draw engine (#601)', () => {
   const drawConfiguration = configuration({
-    configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
+    configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
   });
 
   it('holds a roster of the draw\'s picks per entry, and none without random-draw rules', () => {
@@ -472,6 +472,6 @@ describe('the random-draw engine (#601)', () => {
   });
 
   it('is the engine the registry serves for a random-draw contest', () => {
-    expect(getSelectionEngine(SelectionType.RANDOM_DRAW)).toBe(randomDrawSelectionEngine);
+    expect(getSelectionEngine(ContestType.RANDOM_DRAW)).toBe(randomDrawSelectionEngine);
   });
 });

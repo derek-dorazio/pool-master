@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PickEmMode, SelectionType, Sport, sportVocabulary } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/shared/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { ContestRulesFields } from './contest-rules-fields';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
@@ -20,7 +20,7 @@ describe('contest rules fields for a pick\'em contest', () => {
         onChange={onChange}
         participant={TEAM}
         salaryCap={null}
-        selectionType={SelectionType.PICK_EM}
+        contestType={ContestType.PICK_EM}
         tierCount={0}
         values={DEFAULT_CONTEST_RULES}
       />,
@@ -43,7 +43,7 @@ describe('contest rules fields for a pick\'em contest', () => {
         onChange={onChange}
         participant={TEAM}
         salaryCap={null}
-        selectionType={SelectionType.PICK_EM}
+        contestType={ContestType.PICK_EM}
         tierCount={0}
         values={DEFAULT_CONTEST_RULES}
       />,
@@ -65,7 +65,7 @@ describe('contest rules fields for a survivor contest', () => {
         onChange={onChange}
         participant={TEAM}
         salaryCap={null}
-        selectionType={SelectionType.SURVIVOR}
+        contestType={ContestType.SURVIVOR}
         tierCount={0}
         values={DEFAULT_CONTEST_RULES}
       />,
@@ -80,7 +80,7 @@ describe('contest rules fields for a survivor contest', () => {
 
   it('offers Lives of 1 or 2, starting at 1, reports the choice, and names the second life in the rules only with 2', () => {
     const onChange = vi.fn();
-    const props = { bounds: NO_TIERS, onChange, participant: TEAM, salaryCap: null, selectionType: SelectionType.SURVIVOR, tierCount: 0 } as const;
+    const props = { bounds: NO_TIERS, onChange, participant: TEAM, salaryCap: null, contestType: ContestType.SURVIVOR, tierCount: 0 } as const;
     const { rerender } = render(<ContestRulesFields {...props} values={DEFAULT_CONTEST_RULES} />);
 
     expect(screen.getByTestId('contest-survivor-lives-1')).toBeChecked();
@@ -101,7 +101,7 @@ describe('contest rules fields for a tiered contest', () => {
         onChange={vi.fn()}
         participant={sportVocabulary(Sport.GOLF).participant}
         salaryCap={null}
-        selectionType={SelectionType.TIERED}
+        contestType={ContestType.TIERED}
         tierCount={6}
         values={DEFAULT_CONTEST_RULES}
       />,
@@ -120,7 +120,7 @@ describe('contest rules fields for a budget contest', () => {
         onChange={vi.fn()}
         participant={TEAM}
         salaryCap={null}
-        selectionType={SelectionType.BUDGET_PICK}
+        contestType={ContestType.BUDGET_PICK}
         tierCount={0}
         values={{ ...DEFAULT_CONTEST_RULES, countedScores: '', rosterSize: '' }}
       />,
@@ -138,7 +138,7 @@ describe('contest rules fields for a budget contest', () => {
         onChange={vi.fn()}
         participant={TEAM}
         salaryCap={50000}
-        selectionType={SelectionType.BUDGET_PICK}
+        contestType={ContestType.BUDGET_PICK}
         tierCount={0}
         values={{ ...DEFAULT_CONTEST_RULES, countedScores: '3', rosterSize: '4' }}
       />,

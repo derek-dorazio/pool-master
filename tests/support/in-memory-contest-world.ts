@@ -61,7 +61,7 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   SeasonSlotStatus,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
   SquadMembershipStatus,
@@ -278,7 +278,7 @@ export class InMemoryContestWorld {
       championshipYear: 2026,
       cupWeight: CupWeight.NORMAL,
       status: ContestStatus.OPEN,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       createdAt: T0,
       updatedAt: T0,
       ...overrides,
@@ -302,7 +302,7 @@ export class InMemoryContestWorld {
       contestId,
       templateId: 'template-tiered',
       // A managed tiered configuration stores picks per tier, never a roster size (#479).
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       maxEntriesPerSquad: null,
       createdAt: T0,
       updatedAt: T0,
@@ -530,7 +530,7 @@ export class InMemoryContestWorld {
           }
         }
         // The adapter keeps each entry's rows on the slots `entrySlotIdsOf` names, adding DRAFT rows.
-        const rowSlotIds = entrySlotIdsOf({ selectionType: existing.selectionType, coveredSlots: coverage.coveredSlots });
+        const rowSlotIds = entrySlotIdsOf({ contestType: existing.contestType, coveredSlots: coverage.coveredSlots });
         for (const entry of this.entries.values()) {
           if (entry.contestId !== id) continue;
           const kept = entry.slots.filter((slot) => rowSlotIds.includes(slot.contestSeasonSlotId));

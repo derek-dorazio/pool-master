@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, entrySlotOfEvent, eventOfEntrySlot, type ContestEntry, CupWeight, LeaguePaymentKind, SelectionType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, entrySlotOfEvent, eventOfEntrySlot, type ContestEntry, CupWeight, LeaguePaymentKind, ContestType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestCreate } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -140,14 +140,14 @@ async function createContest(
   name: string,
   status: ContestStatus = ContestStatus.ACTIVE,
   // A roster contest keeps one row per entry; a pick'em pool one per covered slot (#2016).
-  selectionType: SelectionType = SelectionType.TIERED,
+  contestType: ContestType = ContestType.TIERED,
 ) {
   return createContestRow(getPrisma(), repos().contests, {
     leagueId,
     sportEventIds: typeof sportEventId === 'string' ? [sportEventId] : [...sportEventId],
     name,
     status,
-    selectionType,
+    contestType,
   });
 }
 
@@ -207,7 +207,7 @@ describe('ContestRepository', () => {
       sportEventIds: [event.id],
       name: 'Created Contest',
       status: ContestStatus.DRAFT,
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       sport: Sport.GOLF,
     }));
     await expect(repos().contests.findById(created.id)).resolves.toEqual(created);
@@ -394,16 +394,16 @@ describe('ContestRepository', () => {
     const bracket = async (name: string) => {
       const contest = await createContestRow(getPrisma(), repos().contests, {
         leagueId, sportEventIds: [eventId], name,
-        status: ContestStatus.DRAFT, selectionType: SelectionType.BRACKET,
+        status: ContestStatus.DRAFT, contestType: ContestType.BRACKET,
       });
       await prisma.contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.BRACKET } },
+        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.BRACKET } },
       });
       return contest;
     };
     const squares = (name: string, squaresGameId?: string) => createContestRow(getPrisma(), repos().contests, {
       leagueId, sportEventIds: [eventId], name,
-      status: ContestStatus.DRAFT, selectionType: SelectionType.SQUARES,
+      status: ContestStatus.DRAFT, contestType: ContestType.SQUARES,
       ...(squaresGameId !== undefined && { squaresGameId }),
     });
     const round = await prisma.sportEventRound.create({ data: { sportEventId: eventId, sportEventSlotId: await oneEventSlotId(prisma, eventId), roundNumber: 1, scheduledDate: new Date('2026-06-04T12:00:00.000Z') } });
@@ -692,7 +692,7 @@ describe('ContestRepository', () => {
   it('adds an event\'s slot to a contest with a DRAFT status for it on every entry, reading its events back in play order', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, event.id, 'Growing', ContestStatus.OPEN, SelectionType.PICK_EM);
+    const contest = await createContest(league.id, event.id, 'Growing', ContestStatus.OPEN, ContestType.PICK_EM);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Grower');
     await submitEntryEvent(entry.id, event.id, new Date('2026-06-01T12:00:00.000Z'));
 
@@ -710,7 +710,7 @@ describe('ContestRepository', () => {
     const prisma = getPrisma();
     const { league, squads, event, field, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Shrinking', ContestStatus.OPEN, SelectionType.PICK_EM);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Shrinking', ContestStatus.OPEN, ContestType.PICK_EM);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Shrinker');
     await prisma.contestEntryPick.createMany({
       data: [
@@ -772,7 +772,7 @@ async function draftOn(leagueId: string, sportEventId: string, name: string): Pr
   const coverage = await coverageOfEvents(getPrisma(), [sportEventId]);
   return {
     leagueId, ...coverage, name,
-    status: ContestStatus.DRAFT, selectionType: SelectionType.TIERED,
+    status: ContestStatus.DRAFT, contestType: ContestType.TIERED,
   };
 }
 
@@ -790,7 +790,7 @@ describe('ContestRepository.findSportLeagueIdsByYear (#947)', () => {
       });
       await createContestRow(getPrisma(), repos().contests, {
         leagueId: league.id, sportEventIds: [lastYear.id], name: 'Last Year',
-        status: ContestStatus.COMPLETED, selectionType: 'TIERED',
+        status: ContestStatus.COMPLETED, contestType: 'TIERED',
       });
       await createContest(other.league.id, second.event.id, 'Another League');
 
@@ -851,7 +851,7 @@ describe('ContestRepository sports leagues a year (#947)', () => {
 });
 
 describe('ContestConfigurationRepository', () => {
-  it('reads stored rules back typed by selection type, dropping keys the rules do not define, a copied salary cap among them', async () => {
+  it('reads stored rules back typed by contest type, dropping keys the rules do not define, a copied salary cap among them', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Budget rules', ContestStatus.DRAFT);
     await getPrisma().contestConfiguration.create({
@@ -859,7 +859,7 @@ describe('ContestConfigurationRepository', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
         configJson: {
-          selectionType: SelectionType.BUDGET_PICK,
+          contestType: ContestType.BUDGET_PICK,
           rosterSize: 6,
           countedScores: 4,
           salaryCap: 50_000,
@@ -872,7 +872,7 @@ describe('ContestConfigurationRepository', () => {
     const configuration = await new PrismaContestConfigurationRepository(getAppPrisma()).findByContest(contest.id);
 
     expect(configuration?.configJson).toEqual({
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
       rosterSize: 6,
       countedScores: 4,
     });
@@ -885,9 +885,9 @@ describe('ContestConfigurationRepository', () => {
     const noRules = await createContest(league.id, event.id, 'No rules', ContestStatus.OPEN);
     const notAsked = await createContest(league.id, event.id, 'Not asked', ContestStatus.OPEN);
     for (const [contest, configJson] of [
-      [tiered, { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 }],
-      [pickEm, { selectionType: SelectionType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }],
-      [notAsked, { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 }],
+      [tiered, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
+      [pickEm, { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false }],
+      [notAsked, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
     ] as const) {
       await getPrisma().contestConfiguration.create({
         data: { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), configJson },
@@ -897,8 +897,8 @@ describe('ContestConfigurationRepository', () => {
 
     const found = await repository.findByContests([tiered.id, pickEm.id, noRules.id]);
 
-    expect(new Map(found.map((configuration) => [configuration.contestId, configuration.configJson?.selectionType])))
-      .toEqual(new Map([[pickEm.id, SelectionType.PICK_EM], [tiered.id, SelectionType.TIERED]]));
+    expect(new Map(found.map((configuration) => [configuration.contestId, configuration.configJson?.contestType])))
+      .toEqual(new Map([[pickEm.id, ContestType.PICK_EM], [tiered.id, ContestType.TIERED]]));
     await expect(repository.findByContests([])).resolves.toEqual([]);
   });
 });
@@ -1005,12 +1005,12 @@ describe('ContestConfigTemplateRepository', () => {
       data: {
         sportLeagueId: sportLeagueId ?? (await createGolfLeagues()).pga.id,
         coverageMode: TemplateCoverageMode.ONE_SLOT,
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateKey: `${prefix}${key}`,
         name: `Template ${key}`,
         description: 'Integration template',
         sortOrder,
-        configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 },
+        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
       },
     });
     await getPrisma().contestConfigTemplateSlot.createMany({
@@ -1099,13 +1099,13 @@ describe('ContestConfigTemplateRepository', () => {
       active: false,
       description: 'Integration template',
       sortOrder: 1,
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
     }));
     const active = await repo.list({ active: true });
     expect(ours(active).map((template) => template.id)).toEqual([kept.id]);
   });
 
-  it('makes a template its league\'s default for its selection type, taking the default from the one that had it, and replaces the slot definitions it covers', async () => {
+  it('makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers', async () => {
     const { pga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');
@@ -1120,7 +1120,7 @@ describe('ContestConfigTemplateRepository', () => {
       coverageMode: TemplateCoverageMode.ALL_LISTED,
       description: 'Every listed slot',
       sortOrder: 5,
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 2 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 2 },
     });
 
     expect(updated).toEqual(expect.objectContaining({
@@ -1128,7 +1128,7 @@ describe('ContestConfigTemplateRepository', () => {
       coverageMode: TemplateCoverageMode.ALL_LISTED,
       description: 'Every listed slot',
       sortOrder: 5,
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 2 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 2 },
     }));
     expect(updated.slots.map((slot) => slot.id)).toEqual([open]);
     expect((await getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: previous.id } })).isDefault).toBe(false);
@@ -1217,7 +1217,7 @@ describe('ContestEntryRepository', () => {
   it('creates an entry a DRAFT in each of its contest\'s events, with no submit time', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Born Drafts', ContestStatus.OPEN, SelectionType.PICK_EM);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Born Drafts', ContestStatus.OPEN, ContestType.PICK_EM);
 
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Newcomer');
 
@@ -1228,7 +1228,7 @@ describe('ContestEntryRepository', () => {
   it('lists a contest\'s entries by entry number with squad names, optionally only the ones that submitted one event', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Entries', ContestStatus.ACTIVE, SelectionType.PICK_EM);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Entries', ContestStatus.ACTIVE, ContestType.PICK_EM);
     // Created out of order, so the order below is the adapter's, not insertion order.
     const second = await createEntry(contest.id, squads[1].id, 2, 'Second');
     const first = await createEntry(contest.id, squads[0].id, 1, 'First');
@@ -1256,7 +1256,7 @@ describe('ContestEntryRepository', () => {
   it('counts each contest\'s entries that submitted at least one event in one read, with zero for a contest with none (#1161)', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Counted', ContestStatus.ACTIVE, SelectionType.PICK_EM);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Counted', ContestStatus.ACTIVE, ContestType.PICK_EM);
     const empty = await createContest(league.id, event.id, 'Nobody Submitted');
     const both = await createEntry(contest.id, squads[0].id, 1, 'Both Events');
     const one = await createEntry(contest.id, squads[1].id, 1, 'Later Event');
@@ -1296,7 +1296,7 @@ describe('ContestEntryRepository', () => {
   it("counts one contest's submitted entries, the squads that submitted one, and every entry with drafts (#1197)", async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Totals', ContestStatus.ACTIVE, SelectionType.PICK_EM);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Totals', ContestStatus.ACTIVE, ContestType.PICK_EM);
     const other = await createContest(league.id, event.id, 'Other Totals');
     const first = await createEntry(contest.id, squads[0].id, 1, 'First');
     const second = await createEntry(contest.id, squads[0].id, 2, 'Second');
@@ -1850,7 +1850,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
       data: {
         contestId: open.id,
         templateId: await contestTemplateId(prisma, open.id),
-        configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
     const draft = await createContest(league.id, event.id, 'Never Opened', ContestStatus.DRAFT);
@@ -2013,7 +2013,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       data: {
         contestId: open.id,
         templateId: await contestTemplateId(prisma, open.id),
-        configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
     const [drafting, submitted, removed] = await Promise.all([

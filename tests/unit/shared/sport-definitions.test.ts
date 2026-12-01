@@ -1,11 +1,11 @@
 import {
   getSportDefinition,
-  isPredictionSelectionType,
+  isPredictionContestType,
   PARTICIPANT_SCORING_DEFINITIONS,
-  SelectionType,
+  ContestType,
   Sport,
   SPORT_DEFINITIONS,
-  sportAllowsSelectionType,
+  sportAllowsContestType,
   type SportDefinition,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
@@ -23,15 +23,15 @@ describe.each(definitions.map((definition) => [definition.sport, definition] as 
     expect(getSportDefinition(sport)).toBe(definition);
   });
 
-  it('allows only selection types that have an engine, each listed once', () => {
-    expect(new Set(definition.selectionTypes).size).toBe(definition.selectionTypes.length);
-    for (const selectionType of definition.selectionTypes) {
+  it('allows only contest types that have an engine, each listed once', () => {
+    expect(new Set(definition.contestTypes).size).toBe(definition.contestTypes.length);
+    for (const contestType of definition.contestTypes) {
       // Squares (#711) has no engine: its own service claims boxes and draws the digits.
-      if (selectionType === SelectionType.SQUARES) continue;
-      const engine = isPredictionSelectionType(selectionType)
-        ? getPredictionEngine(selectionType)
-        : getSelectionEngine(selectionType);
-      expect(engine.selectionType).toBe(selectionType);
+      if (contestType === ContestType.SQUARES) continue;
+      const engine = isPredictionContestType(contestType)
+        ? getPredictionEngine(contestType)
+        : getSelectionEngine(contestType);
+      expect(engine.contestType).toBe(contestType);
     }
   });
 
@@ -42,7 +42,7 @@ describe.each(definitions.map((definition) => [definition.sport, definition] as 
   });
 
   it('says what its pick\'em pools can be exactly when it offers pick\'em (#792)', () => {
-    expect(definition.pickEm !== undefined).toBe(definition.selectionTypes.includes(SelectionType.PICK_EM));
+    expect(definition.pickEm !== undefined).toBe(definition.contestTypes.includes(ContestType.PICK_EM));
   });
 
   it('has a name and every sport word filled in, its own or the generic one', () => {
@@ -113,7 +113,7 @@ describe('sport registry', () => {
   it('gives a new auto race one round, and five tiers of eight so a 40-car field fills each exactly', () => {
     const autoRacing = getSportDefinition(Sport.AUTO_RACING);
 
-    expect(autoRacing.selectionTypes).toEqual([SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW]);
+    expect(autoRacing.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
   });
 
   it('scores cycling by final overall place in races of a tour, calls a rider a rider, and names no rider column or top places, and reads the generic Eliminated', () => {
@@ -136,7 +136,7 @@ describe('sport registry', () => {
   it('gives a new cycling race one round, not one per stage, and five tiers of ten with the last taking the rest', () => {
     const cycling = getSportDefinition(Sport.CYCLING);
 
-    expect(cycling.selectionTypes).toEqual([SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW]);
+    expect(cycling.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
   });
 
   it('scores running by finishing place in races of a series, calls a runner a runner, and names no rider column or top places, and reads the generic Eliminated', () => {
@@ -159,17 +159,17 @@ describe('sport registry', () => {
   it('gives a new running race one round, and four tiers of six with the last taking the rest of an elite field', () => {
     const running = getSportDefinition(Sport.RUNNING);
 
-    expect(running.selectionTypes).toEqual([SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW]);
+    expect(running.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
   });
 
 });
 
-describe('sportAllowsSelectionType', () => {
-  it('refuses a selection type the sport definition does not list, and allows one it does', () => {
-    const tieredOnly: SportDefinition = { ...getSportDefinition(Sport.GOLF), selectionTypes: [SelectionType.TIERED] };
+describe('sportAllowsContestType', () => {
+  it('refuses a contest type the sport definition does not list, and allows one it does', () => {
+    const tieredOnly: SportDefinition = { ...getSportDefinition(Sport.GOLF), contestTypes: [ContestType.TIERED] };
 
-    expect(sportAllowsSelectionType(tieredOnly, SelectionType.BUDGET_PICK)).toBe(false);
-    expect(sportAllowsSelectionType(tieredOnly, SelectionType.TIERED)).toBe(true);
+    expect(sportAllowsContestType(tieredOnly, ContestType.BUDGET_PICK)).toBe(false);
+    expect(sportAllowsContestType(tieredOnly, ContestType.TIERED)).toBe(true);
   });
 });
 
@@ -182,10 +182,10 @@ describe('basketball', () => {
   });
 
 
-  it('offers the three roster selection types, pick\'em, bracket, survivor and squares', () => {
-    expect(basketball.selectionTypes).toEqual([
-      SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET,
-      SelectionType.SURVIVOR, SelectionType.SQUARES,
+  it('offers the three roster contest types, pick\'em, bracket, survivor and squares', () => {
+    expect(basketball.contestTypes).toEqual([
+      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET,
+      ContestType.SURVIVOR, ContestType.SQUARES,
     ]);
   });
 
@@ -205,10 +205,10 @@ describe('American football', () => {
   });
 
 
-  it('offers the three roster selection types, pick\'em, bracket, survivor and squares', () => {
-    expect(americanFootball.selectionTypes).toEqual([
-      SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET,
-      SelectionType.SURVIVOR, SelectionType.SQUARES,
+  it('offers the three roster contest types, pick\'em, bracket, survivor and squares', () => {
+    expect(americanFootball.contestTypes).toEqual([
+      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET,
+      ContestType.SURVIVOR, ContestType.SQUARES,
     ]);
   });
 
@@ -231,9 +231,9 @@ describe('hockey', () => {
   });
 
 
-  it('offers the three roster selection types, bracket, survivor and squares, and no pick\'em, since it has no weeks of games', () => {
-    expect(hockey.selectionTypes).toEqual([
-      SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.BRACKET, SelectionType.SURVIVOR, SelectionType.SQUARES,
+  it('offers the three roster contest types, bracket, survivor and squares, and no pick\'em, since it has no weeks of games', () => {
+    expect(hockey.contestTypes).toEqual([
+      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES,
     ]);
   });
 
@@ -253,8 +253,8 @@ describe('baseball', () => {
   });
 
 
-  it('offers the three roster selection types, bracket and survivor, and no squares or pick\'em, since every round is a series', () => {
-    expect(baseball.selectionTypes).toEqual([SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.BRACKET, SelectionType.SURVIVOR]);
+  it('offers the three roster contest types, bracket and survivor, and no squares or pick\'em, since every round is a series', () => {
+    expect(baseball.contestTypes).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR]);
   });
 
   it('calls the event the postseason, a match a series, and the moment entries close the first pitch', () => {
@@ -278,9 +278,9 @@ describe('soccer', () => {
   });
 
 
-  it('offers the three roster selection types, pick\'em, bracket, survivor and squares, its pick\'em taking draw picks and no spread', () => {
-    expect(soccer.selectionTypes).toEqual([
-      SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR, SelectionType.SQUARES,
+  it('offers the three roster contest types, pick\'em, bracket, survivor and squares, its pick\'em taking draw picks and no spread', () => {
+    expect(soccer.contestTypes).toEqual([
+      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES,
     ]);
     expect(soccer.pickEm).toEqual({ againstTheSpread: false });
   });
@@ -303,9 +303,9 @@ describe('tennis', () => {
   });
 
 
-  it('offers the three roster selection types, bracket and survivor, and no pick\'em or squares', () => {
-    expect(tennis.selectionTypes).toEqual([
-      SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.BRACKET, SelectionType.SURVIVOR,
+  it('offers the three roster contest types, bracket and survivor, and no pick\'em or squares', () => {
+    expect(tennis.contestTypes).toEqual([
+      ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR,
     ]);
     expect(tennis.pickEm).toBeUndefined();
   });

@@ -16,7 +16,7 @@ import {
   ReleaseCheckKey,
   RoundStatus,
   ScoringFamily,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
   ValuationSource,
@@ -90,10 +90,10 @@ export const SportEventAutoReleaseCheckDtoSchema = z.object({
 export type SportEventAutoReleaseCheckDto = z.infer<typeof SportEventAutoReleaseCheckDtoSchema>;
 
 export const SportEventContestOpeningDtoSchema = z.object({
-  selectionType: z.enum(SelectionType).describe('A way to pick that the event\'s sport league offers.'),
-  opening: z.enum(ContestOpening).describe('OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game\'s kickoff; Create contest checks the chosen game itself.'),
+  contestType: z.enum(ContestType).describe('A way to pick that the event\'s sport league offers.'),
+  opening: z.enum(ContestOpening).describe('OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game\'s kickoff; Create contest checks the chosen game itself.'),
   reason: z.enum(ContestOpeningReason).nullable().describe('Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page\'s offer reads.'),
-}).describe('Whether one selection type can start a contest on the event now, and why not.');
+}).describe('Whether one contest type can start a contest on the event now, and why not.');
 export type SportEventContestOpeningDto = z.infer<typeof SportEventContestOpeningDtoSchema>;
 
 /**
@@ -147,7 +147,7 @@ export const SportEventDtoSchema = z.object({
   readinessStatus: EventReadinessStatusDtoSchema.describe('Contest-setup readiness right now.'),
   readinessReasons: z.array(EventReadinessReasonDtoSchema).describe('Why the event is or is not contest-eligible right now: not released yet (DRAFT), no field loaded, or already started.'),
   contestEligible: z.boolean().describe('Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.'),
-  contestOpenings: z.array(SportEventContestOpeningDtoSchema).describe('One row per selection type the event\'s sport league offers, in the order it offers them: whether that selection type can start a contest on the event now. Contest setup lists an event under a selection type only when its row is OPEN.'),
+  contestOpenings: z.array(SportEventContestOpeningDtoSchema).describe('One row per contest type the event\'s sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN.'),
   tiersLocked: z.boolean().describe('Whether the tiers and prices of the event\'s first slot are locked: true once the event is released (#431, #2044). A tier or price write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED.'),
   tierSets: z.array(SportEventTierSetDtoSchema).describe('Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot\'s tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot.'),
   slotDefinitionIds: z.array(z.uuid()).describe('The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots.'),

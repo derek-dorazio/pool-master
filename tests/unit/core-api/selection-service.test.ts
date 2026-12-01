@@ -1,5 +1,5 @@
 import { sportEventSlots } from '../../support/sport-play';
-import { ContestEntryStatus, ContestStatus, CupWeight, SelectionType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, CupWeight, ContestType, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -105,7 +105,7 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     championshipYear: 2026,
     cupWeight: CupWeight.NORMAL,
     status: ContestStatus.OPEN,
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
     ...TIMESTAMPS,
     ...overrides,
   };
@@ -117,7 +117,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     templateId: 'template-1',
     contestId: CONTEST_ID,
     // Every tier takes the contest's picksPerTier (#479): two tiers × 2 is a roster of 4.
-    configJson: { selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 3 },
+    configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 3 },
     ...TIMESTAMPS,
     ...overrides,
   };
@@ -499,8 +499,8 @@ describe('#324 SelectionService.getSelectionState', () => {
 
   it('builds a budget-pick room from the configuration\'s roster size', async () => {
     const { service } = setup({
-      contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
+      contest: { contestType: ContestType.BUDGET_PICK },
+      configuration: { configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
       salaryCap: 500,
     });
 
@@ -642,8 +642,8 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
 
   it('unselects a golfer a budget-pick entry already holds, deleting the pick and inserting nothing', async () => {
     const { service, addPick, removePick } = setup({
-      contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
+      contest: { contestType: ContestType.BUDGET_PICK },
+      configuration: { configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
       salaryCap: 500,
       picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 })],
     });
@@ -676,8 +676,8 @@ describe('#324 SelectionService.selectPick and unselectPick — the guards, in o
 
   it('answers 400 ENTRY_COMPLETE when a full budget-pick entry submits again', async () => {
     const { service, addPick } = setup({
-      contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
+      contest: { contestType: ContestType.BUDGET_PICK },
+      configuration: { configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
       salaryCap: 500,
       picks: [pick('pick-b', 'p-b', 'sep-b'), pick('pick-c', 'p-c', 'sep-c')],
     });
@@ -837,8 +837,8 @@ describe('#324 SelectionService.selectPick — placing, replacing, and nothing t
 describe('SelectionService — rooms with missing or partial data', () => {
   it('places a budget pick in the next free place when the entry still has room', async () => {
     const { service, addPick } = setup({
-      contest: { selectionType: SelectionType.BUDGET_PICK },
-      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
+      contest: { contestType: ContestType.BUDGET_PICK },
+      configuration: { configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
       salaryCap: 500,
       picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 })],
     });
@@ -926,8 +926,8 @@ describe('SelectionService — rooms with missing or partial data', () => {
 
   it('numbers a budget-pick history by each entry\'s own pick order, not by tier', async () => {
     const { service } = setup({
-      contest: { selectionType: SelectionType.BUDGET_PICK, status: ContestStatus.ACTIVE },
-      configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
+      contest: { contestType: ContestType.BUDGET_PICK, status: ContestStatus.ACTIVE },
+      configuration: { configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 3 } },
       salaryCap: 500,
       picks: [pick('pick-d', 'p-d', 'sep-d'), pick('pick-a', 'p-a', 'sep-a')],
     });
@@ -942,7 +942,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
 // entries count. These suites take one pick per tier, so a complete lineup is one from each.
 describe('SelectionService.submitEntry — an entry counts only once its owner submits a complete lineup', () => {
   const COMPLETE = [pick('pick-a', 'p-a', 'sep-a'), pick('pick-d', 'p-d', 'sep-d')];
-  const ONE_PER_TIER = { configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 } };
+  const ONE_PER_TIER = { configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } };
 
   function submitEntryInput(overrides: { entryId?: string; actorUserId?: string } = {}) {
     return {
@@ -1108,7 +1108,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
 describe('SelectionService pick changes on a submitted entry (#481)', () => {
   const COMPLETE = [pick('pick-a', 'p-a', 'sep-a'), pick('pick-d', 'p-d', 'sep-d')];
-  const ONE_PER_TIER = { configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 } };
+  const ONE_PER_TIER = { configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } };
 
   it('sends a submitted entry back to DRAFT when unselecting a golfer leaves its lineup short', async () => {
     const { service, deps, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
@@ -1156,9 +1156,9 @@ describe('SelectionService pick changes on a submitted entry (#481)', () => {
 describe('SelectionService budget rooms (#93): the cap blocks submitting, never a pick', () => {
   // Valuation prices: sep-a $100, sep-b $90, sep-c $80, sep-d $40. Two golfers under a $150 cap.
   const BUDGET = {
-    contest: { selectionType: SelectionType.BUDGET_PICK },
+    contest: { contestType: ContestType.BUDGET_PICK },
     configuration: {
-      configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
+      configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
     },
     salaryCap: 150,
   } satisfies SetupOptions;
@@ -1247,7 +1247,7 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
     expect(view.selectionGroups.map((group) => [group.groupName, group.participants.map((row) => [row.sportEventParticipantId, row.isSelected])]))
       .toEqual([['Field', [['sep-a', false], ['sep-b', true], ['sep-c', false], ['sep-d', false]]]]);
     expect(view.lineupSummary).toEqual({
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
       salaryCap: 150,
       spent: 90,
       remaining: 60,
@@ -1274,17 +1274,17 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
 
 // A golfer one entry holds stays in every room's available ids, whichever engine serves it.
 describe.each([
-  { selectionType: SelectionType.TIERED, configuration: {}, salaryCap: null },
+  { contestType: ContestType.TIERED, configuration: {}, salaryCap: null },
   {
-    selectionType: SelectionType.BUDGET_PICK,
-    configuration: { configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
+    contestType: ContestType.BUDGET_PICK,
+    configuration: { configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
     salaryCap: 500,
   },
-])('SelectionService in a $selectionType room', ({ selectionType, configuration: typeConfiguration, salaryCap }) => {
+])('SelectionService in a $contestType room', ({ contestType, configuration: typeConfiguration, salaryCap }) => {
   const takenByOtherEntry = [pick('pick-other', 'p-a', 'sep-a', { entryId: OTHER_ENTRY_ID })];
   const room = () =>
     setup({
-      contest: { selectionType },
+      contest: { contestType },
       configuration: typeConfiguration,
       salaryCap,
       picks: takenByOtherEntry,
@@ -1300,10 +1300,10 @@ describe.each([
 describe('SelectionService.runDraw — the random draw deals every entry its picks (#601)', () => {
   const DRAWN_AT = new Date('2026-04-01T12:00:00.000Z');
   const DRAW = {
-    contest: { selectionType: SelectionType.RANDOM_DRAW },
+    contest: { contestType: ContestType.RANDOM_DRAW },
     configuration: {
-      selectionType: SelectionType.RANDOM_DRAW,
-      configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 },
+      contestType: ContestType.RANDOM_DRAW,
+      configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 },
     },
     entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
   } as const;
@@ -1382,7 +1382,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
   });
 
   it.each([
-    ['CONTEST_NOT_RANDOM_DRAW for a contest of another selection type', { contest: { selectionType: SelectionType.TIERED }, configuration: {} }],
+    ['CONTEST_NOT_RANDOM_DRAW for a contest of another contest type', { contest: { contestType: ContestType.TIERED }, configuration: {} }],
     ['CONTEST_DRAW_ALREADY_RUN for a contest already drawn', { contest: { ...DRAW.contest, drawnAt: DRAWN_AT } }],
     ['CONTEST_DRAW_NOT_OPEN for a draft contest', { contest: { ...DRAW.contest, status: ContestStatus.DRAFT } }],
     ['CONTEST_DRAW_NO_ENTRIES for a contest nobody has entered', { entries: [] }],
@@ -1464,10 +1464,10 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
 describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a drawn contest\'s receipts (#1171)', () => {
   const DRAWN = {
-    contest: { selectionType: SelectionType.RANDOM_DRAW, drawnAt: RECORDED_DRAW_AT },
+    contest: { contestType: ContestType.RANDOM_DRAW, drawnAt: RECORDED_DRAW_AT },
     configuration: {
-      selectionType: SelectionType.RANDOM_DRAW,
-      configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
+      contestType: ContestType.RANDOM_DRAW,
+      configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
     },
     entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED'), entry(OTHER_ENTRY_ID, 'squad-2', 'Entry', 'SUBMITTED')],
     squadMemberships: [squadMembership(SQUAD_ID, OWNER_USER_ID), squadMembership('squad-2', 'user-2')],
@@ -1557,8 +1557,8 @@ describe('SelectionService — what one pick reads (#1196)', () => {
 });
 
 describe('SelectionService.previewLineup: a roster setup\'s pick screen before it is saved', () => {
-  const TIERED_ONE_EACH = { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 } as const;
-  const BUDGET_TWO = { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } as const;
+  const TIERED_ONE_EACH = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 } as const;
+  const BUDGET_TWO = { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } as const;
 
   /** The service, with the event priced against `salaryCap` (unpriced when null). */
   function previewSetup(salaryCap: number | null = 250) {

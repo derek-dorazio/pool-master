@@ -1,5 +1,5 @@
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, SelectionType, eventSportDefinition } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, eventSportDefinition } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -17,7 +17,7 @@ import type {
 export const FUTURE_START = '2099-04-09T12:40:00.000Z';
 
 /**
- * The API's contest openings for an event before it starts: every selection type its definition
+ * The API's contest openings for an event before it starts: every contest type its definition
  * offers, OPEN when it is contest-ready and NOT_YET otherwise. A test of a knockout under way
  * passes its own.
  */
@@ -27,20 +27,20 @@ export function openingsBeforeStart(
 ): SportEventDto['contestOpenings'] {
   // The reason the API gives each: none when OPEN, the release wait when NOT_YET.
   const reason = opening === ContestOpening.OPEN ? null : opening === ContestOpening.NOT_YET ? ContestOpeningReason.EVENT_NOT_RELEASED : ContestOpeningReason.EVENT_STARTED;
-  return eventSportDefinition(event).selectionTypes.map((selectionType) => ({ selectionType, opening, reason }));
+  return eventSportDefinition(event).contestTypes.map((contestType) => ({ contestType, opening, reason }));
 }
 
 /**
  * The API's contest openings for a knockout under way (#711): squares stay OPEN, every other
- * selection type is CLOSED.
+ * contest type is CLOSED.
  */
 export function openingsUnderWay(
   event: Pick<SportEventDto, 'sport' | 'participantType' | 'scoringFamily'>,
 ): SportEventDto['contestOpenings'] {
-  return eventSportDefinition(event).selectionTypes.map((selectionType) => ({
-    selectionType,
-    opening: selectionType === SelectionType.SQUARES ? ContestOpening.OPEN : ContestOpening.CLOSED,
-    reason: selectionType === SelectionType.SQUARES ? null : ContestOpeningReason.EVENT_STARTED,
+  return eventSportDefinition(event).contestTypes.map((contestType) => ({
+    contestType,
+    opening: contestType === ContestType.SQUARES ? ContestOpening.OPEN : ContestOpening.CLOSED,
+    reason: contestType === ContestType.SQUARES ? null : ContestOpeningReason.EVENT_STARTED,
   }));
 }
 
@@ -167,7 +167,7 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     name: 'Masters One-and-Done',
     status: 'DRAFT',
     contestFormat: 'ROSTER',
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
     leagueId: 'league-1',
     entriesPerContest: null,
     sportEvents,
@@ -216,7 +216,7 @@ export function buildManagedContest(
       id: `config-${id}`,
       contestId: id,
       maxEntriesPerSquad: 1,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       picksPerTier: 1,
       countedScores: 4,
     },
@@ -250,7 +250,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
     contestName: 'Masters Sweepstake',
     sportEventId: 'event-1',
     acceptsPicks: true,
-    selectionType: SelectionType.RANDOM_DRAW,
+    contestType: ContestType.RANDOM_DRAW,
     drawnAt: null,
     isCommissioner: true,
     rosterSize: 3,

@@ -11,7 +11,7 @@ import {
   CupStatus,
   CupTrophy,
   CupWeight,
-  SelectionType,
+  ContestType,
   TeamIconKey,
   type TeamIconKey as TeamIconKeyValue,
 } from '@poolmaster/shared/domain';
@@ -65,7 +65,7 @@ export const CupContestRowDtoSchema = z.object({
   contestId: z.uuid(),
   name: z.string(),
   status: z.enum(ContestStatus).describe('The contest\'s status; drafts are never listed.'),
-  selectionType: z.enum(SelectionType),
+  contestType: z.enum(ContestType),
   cupWeight: z.enum(CupWeight).describe('How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.'),
   count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NOT_COUNTED: its weight is not counted. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. AFTER_CROWNING: the cup was crowned before it went final, so it changes nothing.'),
   firstEventStartsAt: DateTimeSchema.describe('When its first event starts (instant).'),

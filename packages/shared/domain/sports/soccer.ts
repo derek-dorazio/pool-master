@@ -1,4 +1,4 @@
-import { SelectionType, Sport } from '../enums';
+import { ContestType, Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -17,8 +17,8 @@ import type { SportDefinition } from './sport-definition';
 export const soccerSportDefinition: SportDefinition = {
   sport: Sport.SOCCER,
   name: 'Soccer',
-  selectionTypes: [
-    SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR, SelectionType.SQUARES,
+  contestTypes: [
+    ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES,
   ],
   scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // Soccer has no spread to pick against.

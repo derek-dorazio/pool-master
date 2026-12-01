@@ -243,15 +243,15 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await page.getByTestId('contest-name').fill(run.contestName);
   });
 
-  await test.step('create the contest as a prediction contest with the pick\'em selection type', async () => {
-    const created = await submitAndRead<{ contest: { id: string; contestFormat: string; selectionType: string } }>(
+  await test.step('create the contest as a prediction contest with the pick\'em contest type', async () => {
+    const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
       'create-contest-submit',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
     expect(created.contest.contestFormat).toBe('PREDICTION');
-    expect(created.contest.selectionType).toBe('PICK_EM');
+    expect(created.contest.contestType).toBe('PICK_EM');
     state.contestId = created.contest.id;
     await expect(page.getByTestId('manage-contest-page')).toBeVisible();
     await expect(page.getByTestId('manage-contest-format')).toContainText('Pick’em');

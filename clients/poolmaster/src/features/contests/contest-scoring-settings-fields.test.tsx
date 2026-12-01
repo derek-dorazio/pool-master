@@ -15,7 +15,7 @@ describe('FinishPositionPointsFields', () => {
     render(
       <FinishPositionPointsFields
         onChange={vi.fn()}
-        selectionType="TIERED"
+        scoresPicks={false}
         values={values}
         vocabulary={sportVocabulary(Sport.HORSE_RACING)}
       />,
@@ -34,7 +34,7 @@ describe('FinishPositionPointsFields', () => {
     render(
       <FinishPositionPointsFields
         onChange={vi.fn()}
-        selectionType="TIERED"
+        scoresPicks={false}
         values={values}
         vocabulary={vocabulary}
       />,
@@ -51,29 +51,29 @@ describe('KnockoutRoundPointsFields', () => {
 
   it('asks for a win\'s points in each round and shows the multiplier only with the upset bonus on', () => {
     const { rerender } = render(
-      <KnockoutRoundPointsFields onChange={vi.fn()} selectionType="TIERED" values={{ ...EMPTY_SCORING_SETTINGS_VALUES, roundValues: '1, 2' }} vocabulary={vocabulary} />,
+      <KnockoutRoundPointsFields onChange={vi.fn()} scoresPicks={false} values={{ ...EMPTY_SCORING_SETTINGS_VALUES, roundValues: '1, 2' }} vocabulary={vocabulary} />,
     );
 
     expect(screen.getByTestId('contest-scoring-round-values')).toHaveValue('1, 2');
     expect(screen.queryByTestId('contest-scoring-upset-bonus-multiplier')).not.toBeInTheDocument();
 
     rerender(
-      <KnockoutRoundPointsFields onChange={vi.fn()} selectionType="TIERED" values={{ ...EMPTY_SCORING_SETTINGS_VALUES, upsetBonusRule: 'SEED_DIFFERENCE' }} vocabulary={vocabulary} />,
+      <KnockoutRoundPointsFields onChange={vi.fn()} scoresPicks={false} values={{ ...EMPTY_SCORING_SETTINGS_VALUES, upsetBonusRule: 'SEED_DIFFERENCE' }} vocabulary={vocabulary} />,
     );
     expect(screen.getByTestId('contest-scoring-upset-bonus-multiplier')).toHaveValue(1);
   });
 
   it('says a win\'s points go to the entry holding the picked team, so "team" cannot be read as the member\'s own team, and that a bye counts as a win', () => {
     render(
-      <KnockoutRoundPointsFields onChange={vi.fn()} selectionType="TIERED" values={EMPTY_SCORING_SETTINGS_VALUES} vocabulary={vocabulary} />,
+      <KnockoutRoundPointsFields onChange={vi.fn()} scoresPicks={false} values={EMPTY_SCORING_SETTINGS_VALUES} vocabulary={vocabulary} />,
     );
 
     expect(screen.getByText('What a picked team earns the entry for a win in each round, first round first: one value for every round of the bracket. A bye counts as a win.')).toBeInTheDocument();
   });
 
-  it('asks a bracket for the points of a correct pick in each round, since its picks score rather than its teams', () => {
+  it('asks for the points of a correct pick in each round when the API says the contest type scores its picks rather than its teams', () => {
     render(
-      <KnockoutRoundPointsFields onChange={vi.fn()} selectionType="BRACKET" values={EMPTY_SCORING_SETTINGS_VALUES} vocabulary={vocabulary} />,
+      <KnockoutRoundPointsFields onChange={vi.fn()} scoresPicks values={EMPTY_SCORING_SETTINGS_VALUES} vocabulary={vocabulary} />,
     );
 
     expect(screen.getByText('Points for a correct pick')).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe('KnockoutRoundPointsFields', () => {
     const [current, setCurrent] = useState(initial);
     return (
       <>
-        <KnockoutRoundPointsFields onChange={(patch) => setCurrent((previous) => ({ ...previous, ...patch }))} selectionType="TIERED" values={current} vocabulary={vocabulary} />
+        <KnockoutRoundPointsFields onChange={(patch) => setCurrent((previous) => ({ ...previous, ...patch }))} scoresPicks={false} values={current} vocabulary={vocabulary} />
         <output data-testid="saved-scoring">{JSON.stringify(SCORING_SETTINGS_UI.KNOCKOUT_ROUND_POINTS.parse(current).scoring ?? null)}</output>
       </>
     );

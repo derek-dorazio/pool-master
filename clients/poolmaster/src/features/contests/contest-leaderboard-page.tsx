@@ -27,7 +27,7 @@ import {
   type LeaderboardPickRow,
   type LeaderboardView,
 } from './contest-leaderboard';
-import { ContestStatus, eventSportDefinition, ScoringFamily, SelectionType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestStatus, eventSportDefinition, ScoringFamily, ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
 import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';
@@ -70,19 +70,19 @@ import { useLeaderboardEventGames } from './use-event-games';
  */
 
 /** The leaderboard read a contest's board shows: a bracket's, a pick'em's and a survivor's are their own. */
-function leaderboardKeyFor(contestId: string, selectionType: SelectionType) {
-  switch (selectionType) {
-    case SelectionType.BRACKET:
+function leaderboardKeyFor(contestId: string, contestType: ContestType) {
+  switch (contestType) {
+    case ContestType.BRACKET:
       return QueryKeys.contests.bracketLeaderboard(contestId);
-    case SelectionType.PICK_EM:
+    case ContestType.PICK_EM:
       return QueryKeys.contests.pickEmLeaderboard(contestId);
-    case SelectionType.SURVIVOR:
+    case ContestType.SURVIVOR:
       return QueryKeys.contests.survivorLeaderboard(contestId);
-    case SelectionType.SQUARES:
+    case ContestType.SQUARES:
       return QueryKeys.contests.squaresBoard(contestId);
-    case SelectionType.TIERED:
-    case SelectionType.BUDGET_PICK:
-    case SelectionType.RANDOM_DRAW:
+    case ContestType.TIERED:
+    case ContestType.BUDGET_PICK:
+    case ContestType.RANDOM_DRAW:
       return QueryKeys.contests.leaderboard(contestId);
   }
 }
@@ -336,7 +336,7 @@ export function ContestLeaderboardPage() {
   // Which event's picks the board shows (#713); null is the server's choice, its latest revealed.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
 
-  const contestQuery = useLiveContestQuery(contestId, (contest) => leaderboardKeyFor(contestId, contest.selectionType));
+  const contestQuery = useLiveContestQuery(contestId, (contest) => leaderboardKeyFor(contestId, contest.contestType));
 
   // #112 — the same cadence the contest board polls entries on, driven by the same predicate.
   // The contest read above refreshes until settlement (#362), so this starts when play starts and
@@ -344,11 +344,11 @@ export function ContestLeaderboardPage() {
   // more, which is how the final standings land.
   // A bracket (#721), a pick'em contest (#718) and a survivor contest (#719) have their own boards; the roster board waits
   // for the contest to say which it is, since it refuses a prediction contest.
-  const selectionType = contestQuery.data?.selectionType;
-  const isBracket = selectionType === SelectionType.BRACKET;
-  const isPickEm = selectionType === SelectionType.PICK_EM;
-  const isSurvivor = selectionType === SelectionType.SURVIVOR;
-  const isSquares = selectionType === SelectionType.SQUARES;
+  const contestType = contestQuery.data?.contestType;
+  const isBracket = contestType === ContestType.BRACKET;
+  const isPickEm = contestType === ContestType.PICK_EM;
+  const isSurvivor = contestType === ContestType.SURVIVOR;
+  const isSquares = contestType === ContestType.SQUARES;
   const leaderboardQuery = useContestLeaderboardQuery(contestId, contestQuery.data?.status, {
     enabled: contestQuery.data !== undefined && !isBracket && !isPickEm && !isSurvivor && !isSquares,
     sportEventId: requestedEventId,

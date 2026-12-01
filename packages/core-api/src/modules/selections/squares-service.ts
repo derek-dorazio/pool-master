@@ -35,7 +35,7 @@ import {
   ContestStatus,
   LeagueMembershipStatus,
   MatchStatus,
-  SelectionType,
+  ContestType,
   SQUARES_GRID_SIZE,
   squaresScoringMoments,
   squaresWinners,
@@ -325,7 +325,7 @@ export class SquaresService {
   private async loadContext(contestId: string, actor: SquaresReader): Promise<SquaresContext> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
-    if (contest.selectionType !== SelectionType.SQUARES) throw squaresErrors.notSquares(contestId);
+    if (contest.contestType !== ContestType.SQUARES) throw squaresErrors.notSquares(contestId);
     const isCommissioner = await this.isCommissioner(contest, actor);
     if (contest.status === ContestStatus.DRAFT && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
     const sportEventId = contest.sportEventIds.at(0);
@@ -342,8 +342,8 @@ export class SquaresService {
     const game = matched?.sportEventId === sportEvent.id ? matched : undefined;
     const rules = configuration?.configJson;
     const periods = game?.slot.periods ?? null;
-    if (!game || rules?.selectionType !== SelectionType.SQUARES || periods === null) {
-      this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: game !== undefined, hasRules: rules?.selectionType === SelectionType.SQUARES } }, 'A squares contest is missing its game, its rules or its slot\'s periods');
+    if (!game || rules?.contestType !== ContestType.SQUARES || periods === null) {
+      this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: game !== undefined, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its game, its rules or its slot\'s periods');
       throw selectionErrors.selectionConfigInvalid(contestId);
     }
     return { contest, maxSquaresPerEntry: rules.maxSquaresPerEntry, sportEvent, game, periods, entries, squares, draw, isCommissioner };

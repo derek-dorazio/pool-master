@@ -1,4 +1,4 @@
-import type { SelectionType } from '@poolmaster/shared/domain';
+import type { ContestType } from '@poolmaster/shared/domain';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
 import { SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 
@@ -14,7 +14,7 @@ export function MemberPreview({
   eventName,
   name,
   rules,
-  selectionType,
+  contestType,
 }: {
   eventName: string;
   /** The contest's name as typed; an empty one reads "Untitled contest". */
@@ -22,7 +22,7 @@ export function MemberPreview({
   /** The rules sentence members read. */
   rules: string;
   /** The contest's format, whose picture leads the row and follows a change of format. */
-  selectionType: SelectionType;
+  contestType: ContestType;
 }) {
   const shownName = name.trim() || 'Untitled contest';
   const namesEvent = shownName.toLowerCase().includes(eventName.trim().toLowerCase());
@@ -33,7 +33,7 @@ export function MemberPreview({
           facts={namesEvent ? undefined : <span data-testid="contest-members-will-see-event">{eventName}</span>}
           name={<span data-testid="contest-members-will-see-name">{shownName}</span>}
           note={<span data-testid="contest-members-will-see-rules">{rules}</span>}
-          picture={<FormatIllustration className="h-full w-full" selectionType={selectionType} testId="contest-members-will-see-picture" />}
+          picture={<FormatIllustration className="h-full w-full" contestType={contestType} testId="contest-members-will-see-picture" />}
         />
       </SectionRows>
     </SectionCard>

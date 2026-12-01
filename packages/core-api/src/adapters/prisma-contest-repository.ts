@@ -16,7 +16,7 @@ import type {
   PendingDrawReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type SelectionType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
@@ -169,7 +169,7 @@ export class PrismaContestRepository implements ContestRepository {
           leagueId: contest.leagueId,
           name: contest.name,
           status: contest.status,
-          selectionType: contest.selectionType,
+          contestType: contest.contestType,
           sportLeagueSeasonId: contest.sportLeagueSeasonId,
           championshipYear: contest.championshipYear,
           // The covered slots are written once, here (#2014): no later write adds one.
@@ -347,7 +347,7 @@ export class PrismaContestRepository implements ContestRepository {
     // status read under it is the one the change is made in.
     return forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
       await lockContestRow(tx, id);
-      const contest = await tx.contest.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, status: true, selectionType: true } });
+      const contest = await tx.contest.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, status: true, contestType: true } });
       if (!whileIn.includes(contest.status)) return false;
       const current = await tx.contestSeasonSlot.findMany({
         where: { contestId: id },
@@ -385,7 +385,7 @@ export class PrismaContestRepository implements ContestRepository {
       // Each entry gets a DRAFT row for every slot it should have one for now, and loses the
       // rows it should not: with one row per entry, that row follows the first covered slot.
       const covered = await tx.contestSeasonSlot.findMany({ where: { contestId: id }, select: { id: true }, orderBy: COVERED_SLOT_ORDER });
-      const rowSlotIds = entrySlotIdsOf({ selectionType: contest.selectionType, coveredSlots: covered.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+      const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: covered.map((slot) => ({ contestSeasonSlotId: slot.id })) });
       await tx.contestEntrySlot.deleteMany({ where: { contestId: id, contestSeasonSlotId: { notIn: rowSlotIds } } });
       const entries = await tx.contestEntry.findMany({ where: { contestId: id }, select: { id: true } });
       const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
@@ -501,7 +501,7 @@ function mapToContest(row: {
   seasonSlots: { id: string; sportLeagueSeasonCompetitionSlotId: string; seasonSlot: CoveredSeasonSlotRow }[];
   name: string;
   status: ContestStatus;
-  selectionType: SelectionType;
+  contestType: ContestType;
   draw?: { drawnAt: Date } | null;
   squaresGame?: { sportEventRoundMatchGameId: string; game: { sportEventRoundMatchId: string } } | null;
   squaresDraw?: { drawnAt: Date } | null;
@@ -522,7 +522,7 @@ function mapToContest(row: {
     coveredSlots: row.seasonSlots.map(({ id, sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(id, sportLeagueSeasonCompetitionSlotId, seasonSlot)),
     name: row.name,
     status: row.status,
-    selectionType: row.selectionType,
+    contestType: row.contestType,
     sport: sport.sport,
     sportUrlSegment: sport.urlSegment,
     openedAt: row.openedAt ?? undefined,

@@ -58,7 +58,7 @@ afterEach(() => {
 describe('An entry\'s pick screen once nothing is left to pick', () => {
   it('sends a lineup entry\'s pick screen to the entry opened on the contest page once the event is under way', async () => {
     renderPickScreen(bracketContestFixture({
-      status: 'ACTIVE', selectionType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [startedEvent('event-1')],
+      status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [startedEvent('event-1')],
     }));
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
@@ -83,7 +83,7 @@ describe('An entry\'s pick screen once nothing is left to pick', () => {
   });
 
   it('sends a final survivor entry\'s pick screen to the contest page', async () => {
-    renderPickScreen(pickEmContestFixture({ status: 'COMPLETED', selectionType: 'SURVIVOR', sportEvents: [startedEvent('week-1')] }));
+    renderPickScreen(pickEmContestFixture({ status: 'COMPLETED', contestType: 'SURVIVOR', sportEvents: [startedEvent('week-1')] }));
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
   });

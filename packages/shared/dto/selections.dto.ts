@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { ContestEntryStatus, SelectionStatus, SelectionType } from '../domain/enums';
+import { ContestEntryStatus, SelectionStatus, ContestType } from '../domain/enums';
 
 // --- Requests ---
 
@@ -72,7 +72,7 @@ export const SelectionGroupDtoSchema = z.object({
 export type SelectionGroupDto = z.infer<typeof SelectionGroupDtoSchema>;
 
 export const SelectionBudgetLineupSummaryDtoSchema = z.object({
-  selectionType: z.literal(SelectionType.BUDGET_PICK),
+  contestType: z.literal(ContestType.BUDGET_PICK),
   salaryCap: z.number().describe('Whole dollars the entry\'s picks may cost at most: its event\'s cap.'),
   spent: z.number().describe('What the entry\'s picks cost, in dollars, summed in cents.'),
   remaining: z.number().describe('Cap minus spent; negative while the entry is over budget.'),
@@ -89,8 +89,8 @@ export const SelectionStateResponseSchema = z.object({
   contestName: z.string(),
   sportEventId: z.string().describe('The contest event the room shows (#713): its field, its picks, and each entry\'s status in it.'),
   acceptsPicks: z.boolean().describe('Whether this event\'s picks can still change: the contest is open or live, it has not been drawn, and the event has not started.'),
-  selectionType: z.enum(SelectionType),
-  drawnAt: z.iso.datetime().nullable().describe('When a random-draw contest\'s draw dealt its picks, closing its entries and revealing every entry\'s picks. Null until then, and always for other selection types.'),
+  contestType: z.enum(ContestType),
+  drawnAt: z.iso.datetime().nullable().describe('When a random-draw contest\'s draw dealt its picks, closing its entries and revealing every entry\'s picks. Null until then, and always for other contest types.'),
   isCommissioner: z.boolean().optional(),
   rosterSize: z.number(),
   status: z.enum([
@@ -108,7 +108,7 @@ export const SelectionStateResponseSchema = z.object({
   tiebreakerValue: z.number().nullable().optional(),
   selectionGroups: z.array(SelectionGroupDtoSchema).optional(),
   isComplete: z.boolean(),
-  lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().optional().describe('The viewed entry\'s lineup summary, tagged by selection type: only budget contests carry one today. Null when there is no viewed entry or the type has none.'),
+  lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().optional().describe('The viewed entry\'s lineup summary, tagged by contest type: only budget contests carry one today. Null when there is no viewed entry or the type has none.'),
 }).describe('Selection-state response.');
 export type SelectionStateResponse = z.infer<typeof SelectionStateResponseSchema>;
 

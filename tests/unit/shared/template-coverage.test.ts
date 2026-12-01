@@ -6,7 +6,7 @@ import { expect } from '@jest/globals';
 import {
   LeaguePhase,
   MatchFormat,
-  SelectionType,
+  ContestType,
   SlotKind,
   TemplateCoverageMode,
   TemplateCoverageProblem,
@@ -46,9 +46,9 @@ const regular = (overrides: Partial<ContestTemplateSlot> = {}) =>
   slot({ phase: LeaguePhase.REGULAR, sportLeagueCompetitionId: 'regular', competitionCode: 'REGULAR', ...overrides });
 
 describe('templateCoverageProblem', () => {
-  const allListed = { coverageMode: TemplateCoverageMode.ALL_LISTED, selectionType: SelectionType.TIERED, configJson: {} };
-  const fromSlot = { coverageMode: TemplateCoverageMode.FROM_SLOT, selectionType: SelectionType.SURVIVOR, configJson: {} };
-  const oneSlot = { coverageMode: TemplateCoverageMode.ONE_SLOT, selectionType: SelectionType.PICK_EM, configJson: {} };
+  const allListed = { coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.TIERED, configJson: {} };
+  const fromSlot = { coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR, configJson: {} };
+  const oneSlot = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.PICK_EM, configJson: {} };
 
   it("accepts ALL_LISTED over one competition's knockout rounds, and a single tournament", () => {
     expect(templateCoverageProblem(allListed, [slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
@@ -80,7 +80,7 @@ describe('templateCoverageProblem', () => {
   });
 
   it('refuses a bracket listing a week of games or a field slot, and accepts one over knockout rounds of any phase', () => {
-    const bracket = { coverageMode: TemplateCoverageMode.ONE_SLOT, selectionType: SelectionType.BRACKET, configJson: {} };
+    const bracket = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.BRACKET, configJson: {} };
 
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.WEEK })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);
@@ -90,7 +90,7 @@ describe('templateCoverageProblem', () => {
   describe('knockout round values', () => {
     const knockout = (roundValues: number[], coverageMode: TemplateCoverageMode = TemplateCoverageMode.ALL_LISTED) => ({
       coverageMode,
-      selectionType: SelectionType.RANDOM_DRAW,
+      contestType: ContestType.RANDOM_DRAW,
       configJson: { scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues, upsetBonus: { rule: UpsetBonusRule.NONE } } } },
     });
     const ROUND_OF_32_TO_FINAL = [

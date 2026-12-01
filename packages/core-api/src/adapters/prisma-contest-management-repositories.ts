@@ -15,7 +15,7 @@ import type {
   MatchFormat,
   ParticipantContestScoringRule,
   ParticipantContestScoringRuleCreate,
-  SelectionType,
+  ContestType,
   SlotKind,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
@@ -130,12 +130,12 @@ export class PrismaContestConfigTemplateRepository
 
   async update(id: string, updates: ContestConfigTemplateUpdate): Promise<ContestConfigTemplate> {
     return this.prisma.$transaction(async (tx) => {
-      const { sportLeagueId, selectionType } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { sportLeagueId: true, selectionType: true } });
+      const { sportLeagueId, contestType } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { sportLeagueId: true, contestType: true } });
       if (updates.isDefault === true) {
-        // One default per sport league and selection type, which a partial unique index keeps
+        // One default per sport league and contest type, which a partial unique index keeps
         // (#2010): the one that was the default stops being it in the same transaction.
         await tx.contestConfigTemplate.updateMany({
-          where: { sportLeagueId, selectionType, isDefault: true, id: { not: id } },
+          where: { sportLeagueId, contestType, isDefault: true, id: { not: id } },
           data: { isDefault: false },
         });
       }
@@ -283,7 +283,7 @@ export function mapContestConfigTemplate(row: {
   sportLeagueId: string;
   coverageMode: TemplateCoverageMode;
   slots: readonly { definition: TemplateSlotDefinitionRow }[];
-  selectionType: SelectionType;
+  contestType: ContestType;
   templateKey: string;
   name: string;
   description: string;
@@ -299,7 +299,7 @@ export function mapContestConfigTemplate(row: {
     sportLeagueId: row.sportLeagueId,
     coverageMode: row.coverageMode,
     slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots),
-    selectionType: row.selectionType,
+    contestType: row.contestType,
     templateKey: row.templateKey,
     name: row.name,
     description: row.description,

@@ -445,7 +445,7 @@ enum PrismaTemplateCoverageMode {
   FROM_SLOT
 }
 
-enum PrismaSelectionType {
+enum PrismaContestType {
   TIERED
   BUDGET_PICK
   RANDOM_DRAW
@@ -1524,7 +1524,7 @@ model Contest {
   leagueId            String              @map("league_id") @db.Uuid
   name                String
   status              PrismaContestStatus @default(DRAFT)
-  selectionType       PrismaSelectionType @map("selection_type")
+  contestType         PrismaContestType   @map("contest_type")
   /// When the commissioner opened the contest to the league (#845); null for a draft, and for contests opened before it was kept.
   openedAt            DateTime?           @map("opened_at") @db.Timestamptz
   endsAt              DateTime?           @map("ends_at") @db.Timestamptz
@@ -1744,8 +1744,8 @@ model ContestConfigTemplate {
   /// league (#1825): golf's PGA TOUR and LPGA Tour each have their own copy of the same setups,
   /// seeded by migration, so a league's setups can change without touching another's.
   sportLeagueId String                     @map("sport_league_id") @db.Uuid
-  /// A `SelectionType` value: how an entry in a contest created from this template picks.
-  selectionType PrismaSelectionType        @map("selection_type")
+  /// A `ContestType` value: how an entry in a contest created from this template picks.
+  contestType   PrismaContestType          @map("contest_type")
   templateKey   String                     @map("template_key") @db.VarChar(100)
   name          String                     @db.VarChar(120)
   description   String                     @db.VarChar(500)
@@ -1764,9 +1764,9 @@ model ContestConfigTemplate {
   slots           ContestConfigTemplateSlot[]
 
   /// Two leagues' copies of one setup share its template key; a league has each key once per
-  /// selection type (#2051). One default per (sport league, selection type) is a partial unique
+  /// contest type (#2051). One default per (sport league, contest type) is a partial unique
   /// index the migration adds, which Prisma cannot declare.
-  @@unique([sportLeagueId, selectionType, templateKey])
+  @@unique([sportLeagueId, contestType, templateKey])
   /// The target of a template slot's composite key, which keeps the slot in the template's league.
   @@unique([sportLeagueId, id])
   @@map("contest_config_templates")

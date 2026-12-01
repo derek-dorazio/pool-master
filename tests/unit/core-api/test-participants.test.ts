@@ -1,5 +1,5 @@
 import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, SelectionType, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestType, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { formatLoadReport, LoadAction, LoadMode, LoadSubject } from '../../../packages/core-api/scripts/seed-golf/load-report';
 import type { SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { chooseContestTemplate, choosePicks, refuseUnlessTestTarget, testLeagueCode, testLeagueName } from '../../../packages/core-api/scripts/seed-golf/test-participants-data';
@@ -11,9 +11,9 @@ function row(id: string, price: number, extra: Partial<Group['participants'][num
   return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: id, seedNumber: null, isAvailable: true, price, ...extra };
 }
 
-function state(selectionType: SelectionStateResponse['selectionType'], groups: Group[], lineupSummary: SelectionStateResponse['lineupSummary'] = null): SelectionStateResponse {
+function state(contestType: SelectionStateResponse['contestType'], groups: Group[], lineupSummary: SelectionStateResponse['lineupSummary'] = null): SelectionStateResponse {
   return {
-    contestId: 'c', contestName: 'Contest', sportEventId: 'e', acceptsPicks: true, selectionType, drawnAt: null, rosterSize: 0, status: 'PENDING', myEntryId: null,
+    contestId: 'c', contestName: 'Contest', sportEventId: 'e', acceptsPicks: true, contestType, drawnAt: null, rosterSize: 0, status: 'PENDING', myEntryId: null,
     entries: [], pickHistories: [], availableParticipantIds: [], selectionGroups: groups, isComplete: false, lineupSummary,
   };
 }
@@ -24,7 +24,7 @@ function group(groupNumber: number, picksFromGroup: number, participants: Group[
 
 describe('test participants: picking a lineup', () => {
   it('fills each tier with its missing picks, skipping unavailable rows and the ones already picked', () => {
-    const tiered = state(SelectionType.TIERED, [
+    const tiered = state(ContestType.TIERED, [
       group(1, 2, [row('a', 0, { isSelected: true }), row('b', 0, { isAvailable: false }), row('c', 0), row('d', 0)]),
       group(2, 1, [row('e', 0), row('f', 0)]),
     ]);
@@ -33,23 +33,23 @@ describe('test participants: picking a lineup', () => {
   });
 
   it('gives each player a different lineup by starting each tier at a different row', () => {
-    const tiered = state(SelectionType.TIERED, [group(1, 1, [row('a', 0), row('b', 0), row('c', 0)])]);
+    const tiered = state(ContestType.TIERED, [group(1, 1, [row('a', 0), row('b', 0), row('c', 0)])]);
 
     expect([0, 1, 2, 3].map((index) => choosePicks(tiered, index))).toEqual([['a'], ['b'], ['c'], ['a']]);
   });
 
   it('fills a budget lineup from a varied window of the cheapest, and falls back to the cheapest when the window costs more than is left', () => {
     const field = group(1, 2, [row('w', 400), row('x', 100), row('y', 200), row('z', 300), row('v', 500), row('u', 600)]);
-    const summary = (remaining: number) => ({ selectionType: SelectionType.BUDGET_PICK, salaryCap: 1000, spent: 1000 - remaining, remaining, isOverBudget: false, openSlots: 2, cheapestFill: 300 });
+    const summary = (remaining: number) => ({ contestType: ContestType.BUDGET_PICK, salaryCap: 1000, spent: 1000 - remaining, remaining, isOverBudget: false, openSlots: 2, cheapestFill: 300 });
 
-    expect(choosePicks(state(SelectionType.BUDGET_PICK, [field], summary(1000)), 1)).toEqual(['z', 'w']);
-    expect(choosePicks(state(SelectionType.BUDGET_PICK, [field], summary(500)), 1)).toEqual(['x', 'y']);
+    expect(choosePicks(state(ContestType.BUDGET_PICK, [field], summary(1000)), 1)).toEqual(['z', 'w']);
+    expect(choosePicks(state(ContestType.BUDGET_PICK, [field], summary(500)), 1)).toEqual(['x', 'y']);
   });
 
   it('picks nothing for a complete budget lineup', () => {
-    const summary = { selectionType: SelectionType.BUDGET_PICK, salaryCap: 1000, spent: 300, remaining: 700, isOverBudget: false, openSlots: 0, cheapestFill: 0 };
+    const summary = { contestType: ContestType.BUDGET_PICK, salaryCap: 1000, spent: 300, remaining: 700, isOverBudget: false, openSlots: 0, cheapestFill: 0 };
 
-    expect(choosePicks(state(SelectionType.BUDGET_PICK, [group(1, 2, [row('x', 100)])], summary), 0)).toEqual([]);
+    expect(choosePicks(state(ContestType.BUDGET_PICK, [group(1, 2, [row('x', 100)])], summary), 0)).toEqual([]);
   });
 });
 
@@ -99,9 +99,9 @@ describe('test participants: which template a test contest is built from', () =>
   function template(templateKey: string, fields: Partial<Template>): Template {
     return {
       id: `tpl-${templateKey}`, sportLeagueId: NFL, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [],
-      contestFormat: ContestFormat.ROSTER, selectionType: SelectionType.TIERED, templateKey, name: templateKey, description: templateKey,
+      contestFormat: ContestFormat.ROSTER, contestType: ContestType.TIERED, templateKey, name: templateKey, description: templateKey,
       sortOrder: 1, isDefault: false, active: true,
-      configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, maxEntriesPerSquad: 1 },
+      configuration: { contestType: ContestType.TIERED, picksPerTier: 1, maxEntriesPerSquad: 1 },
       ...fields,
     } as Template;
   }
@@ -109,15 +109,15 @@ describe('test participants: which template a test contest is built from', () =>
   // The NFL's templates as the API lists them for an event (#2010): those covering one of its
   // slots. A week is offered pick'em, survivor and squares; the playoffs, the roster ones too.
   const weekTemplates = [
-    template('nfl-pick-em-straight-up', { coverageMode: TemplateCoverageMode.ONE_SLOT, contestFormat: ContestFormat.PREDICTION, selectionType: SelectionType.PICK_EM, isDefault: true }),
-    template('nfl-survivor', { coverageMode: TemplateCoverageMode.FROM_SLOT, contestFormat: ContestFormat.PREDICTION, selectionType: SelectionType.SURVIVOR, sortOrder: 4, isDefault: true }),
-    template('nfl-squares', { coverageMode: TemplateCoverageMode.ONE_SLOT, contestFormat: ContestFormat.SQUARES, selectionType: SelectionType.SQUARES, sortOrder: 10, isDefault: true }),
+    template('nfl-pick-em-straight-up', { coverageMode: TemplateCoverageMode.ONE_SLOT, contestFormat: ContestFormat.PREDICTION, contestType: ContestType.PICK_EM, isDefault: true }),
+    template('nfl-survivor', { coverageMode: TemplateCoverageMode.FROM_SLOT, contestFormat: ContestFormat.PREDICTION, contestType: ContestType.SURVIVOR, sortOrder: 4, isDefault: true }),
+    template('nfl-squares', { coverageMode: TemplateCoverageMode.ONE_SLOT, contestFormat: ContestFormat.SQUARES, contestType: ContestType.SQUARES, sortOrder: 10, isDefault: true }),
   ];
   const playoffTemplates = [
     template('nfl-tiered-pick-3', { sortOrder: 1 }),
-    template('nfl-budget-pick-3', { selectionType: SelectionType.BUDGET_PICK, sortOrder: 2, isDefault: true }),
-    template('nfl-random-draw-doubling', { selectionType: SelectionType.RANDOM_DRAW, sortOrder: 3, isDefault: true }),
-    template('nfl-squares', { coverageMode: TemplateCoverageMode.ONE_SLOT, contestFormat: ContestFormat.SQUARES, selectionType: SelectionType.SQUARES, sortOrder: 10, isDefault: true }),
+    template('nfl-budget-pick-3', { contestType: ContestType.BUDGET_PICK, sortOrder: 2, isDefault: true }),
+    template('nfl-random-draw-doubling', { contestType: ContestType.RANDOM_DRAW, sortOrder: 3, isDefault: true }),
+    template('nfl-squares', { coverageMode: TemplateCoverageMode.ONE_SLOT, contestFormat: ContestFormat.SQUARES, contestType: ContestType.SQUARES, sortOrder: 10, isDefault: true }),
   ];
 
   it('builds no test contest on an NFL week, whose offered templates hold no roster one, rather than borrowing a playoff template', () => {

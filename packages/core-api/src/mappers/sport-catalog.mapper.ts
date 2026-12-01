@@ -63,7 +63,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     sportUrlSegment: sportLeague.sportUrlSegment,
     sportDisplayOrder: sportLeague.sportDisplayOrder,
     sportName: getSportDefinition(sportLeague.sport).name,
-    selectionTypes: [...getSportDefinition(sportLeague.sport).selectionTypes],
+    contestTypes: [...getSportDefinition(sportLeague.sport).contestTypes],
     name: sportLeague.name,
     urlSegment: sportLeague.urlSegment,
     currentSeasonId: sportLeague.currentSeasonId,

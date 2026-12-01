@@ -1,4 +1,4 @@
-import { SelectionType, Sport } from '../enums';
+import { ContestType, Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -19,7 +19,7 @@ import type { SportDefinition } from './sport-definition';
 export const americanFootballSportDefinition: SportDefinition = {
   sport: Sport.FOOTBALL,
   name: 'Football',
-  selectionTypes: [SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR, SelectionType.SQUARES],
+  contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES],
   scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   pickEm: { againstTheSpread: true },
   // A four-round bracket reads Wild Card, Divisional, Conference Championship, Super Bowl; a

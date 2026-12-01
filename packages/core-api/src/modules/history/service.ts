@@ -15,7 +15,7 @@ import {
   TrophyKind,
   trophyForPlace,
   type RecordType,
-  type SelectionType,
+  type ContestType,
   type LeagueYearFinish,
   type Squad,
 } from '@poolmaster/shared/domain';
@@ -73,7 +73,7 @@ export interface ContestResultView {
   contestId: string;
   name: string;
   sportLeagueName: string;
-  selectionType: SelectionType;
+  contestType: ContestType;
   completedAt: Date;
   rankedEntryCount: number;
   count: ContestResultCount;
@@ -277,7 +277,7 @@ export class HistoryService {
 
   /**
    * The league's perpetual trophies (#874): every contest of one event it has run in two or more
-   * years, on the same slot definitions and selection type (#2010), with a plate per year naming its winners. A week of
+   * years, on the same slot definitions and contest type (#2010), with a plate per year naming its winners. A week of
    * games and a contest not counted earn none. A squad that has since gone inactive keeps its plates.
    */
   async getPerpetualTrophies(leagueId: string): Promise<PerpetualTrophyView[]> {
@@ -428,7 +428,7 @@ export class HistoryService {
         contestId: contest.id,
         name: contest.name,
         sportLeagueName: contest.sportLeagueName,
-        selectionType: contest.selectionType,
+        contestType: contest.contestType,
         completedAt,
         rankedEntryCount: rows.at(0)?.rankedEntryCount ?? 0,
         count: resultCount(rows),

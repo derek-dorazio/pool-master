@@ -13836,7 +13836,7 @@
             "type": "string",
             "description": "Its sport's name, such as \"Football\", as screens title the sport (#2107)."
           },
-          "selectionTypes": {
+          "contestTypes": {
             "type": "array",
             "items": {
               "type": "string",
@@ -14038,7 +14038,7 @@
           "sportUrlSegment",
           "sportDisplayOrder",
           "sportName",
-          "selectionTypes",
+          "contestTypes",
           "name",
           "urlSegment",
           "currentSeasonId",
@@ -14150,7 +14150,7 @@
                   "type": "string",
                   "description": "Its sport's name, such as \"Football\", as screens title the sport (#2107)."
                 },
-                "selectionTypes": {
+                "contestTypes": {
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -14352,7 +14352,7 @@
                 "sportUrlSegment",
                 "sportDisplayOrder",
                 "sportName",
-                "selectionTypes",
+                "contestTypes",
                 "name",
                 "urlSegment",
                 "currentSeasonId",
@@ -14432,7 +14432,7 @@
                 "type": "string",
                 "description": "Its sport's name, such as \"Football\", as screens title the sport (#2107)."
               },
-              "selectionTypes": {
+              "contestTypes": {
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -14634,7 +14634,7 @@
               "sportUrlSegment",
               "sportDisplayOrder",
               "sportName",
-              "selectionTypes",
+              "contestTypes",
               "name",
               "urlSegment",
               "currentSeasonId",
@@ -21859,7 +21859,7 @@
       "SportEventContestOpeningDto": {
         "type": "object",
         "properties": {
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -21879,7 +21879,7 @@
               "NOT_YET",
               "CLOSED"
             ],
-            "description": "OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
+            "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
           },
           "reason": {
             "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
@@ -21899,12 +21899,12 @@
           }
         },
         "required": [
-          "selectionType",
+          "contestType",
           "opening",
           "reason"
         ],
         "additionalProperties": false,
-        "description": "Whether one selection type can start a contest on the event now, and why not."
+        "description": "Whether one contest type can start a contest on the event now, and why not."
       },
       "SportEventAutoReleaseCheckDto": {
         "type": "object",
@@ -22519,7 +22519,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "selectionType": {
+                "contestType": {
                   "type": "string",
                   "enum": [
                     "TIERED",
@@ -22539,7 +22539,7 @@
                     "NOT_YET",
                     "CLOSED"
                   ],
-                  "description": "OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
+                  "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
                 },
                 "reason": {
                   "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
@@ -22559,14 +22559,14 @@
                 }
               },
               "required": [
-                "selectionType",
+                "contestType",
                 "opening",
                 "reason"
               ],
               "additionalProperties": false,
-              "description": "Whether one selection type can start a contest on the event now, and why not."
+              "description": "Whether one contest type can start a contest on the event now, and why not."
             },
-            "description": "One row per selection type the event's sport league offers, in the order it offers them: whether that selection type can start a contest on the event now. Contest setup lists an event under a selection type only when its row is OPEN."
+            "description": "One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN."
           },
           "tiersLocked": {
             "type": "boolean",
@@ -23924,7 +23924,7 @@
                   "items": {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "TIERED",
@@ -23944,7 +23944,7 @@
                           "NOT_YET",
                           "CLOSED"
                         ],
-                        "description": "OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
+                        "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
                       },
                       "reason": {
                         "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
@@ -23964,14 +23964,14 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "opening",
                       "reason"
                     ],
                     "additionalProperties": false,
-                    "description": "Whether one selection type can start a contest on the event now, and why not."
+                    "description": "Whether one contest type can start a contest on the event now, and why not."
                   },
-                  "description": "One row per selection type the event's sport league offers, in the order it offers them: whether that selection type can start a contest on the event now. Contest setup lists an event under a selection type only when its row is OPEN."
+                  "description": "One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN."
                 },
                 "tiersLocked": {
                   "type": "boolean",
@@ -25284,7 +25284,7 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "selectionType": {
+                    "contestType": {
                       "type": "string",
                       "enum": [
                         "TIERED",
@@ -25304,7 +25304,7 @@
                         "NOT_YET",
                         "CLOSED"
                       ],
-                      "description": "OPEN: Create contest would take a contest of this selection type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this selection type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
+                      "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
                     },
                     "reason": {
                       "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
@@ -25324,14 +25324,14 @@
                     }
                   },
                   "required": [
-                    "selectionType",
+                    "contestType",
                     "opening",
                     "reason"
                   ],
                   "additionalProperties": false,
-                  "description": "Whether one selection type can start a contest on the event now, and why not."
+                  "description": "Whether one contest type can start a contest on the event now, and why not."
                 },
-                "description": "One row per selection type the event's sport league offers, in the order it offers them: whether that selection type can start a contest on the event now. Contest setup lists an event under a selection type only when its row is OPEN."
+                "description": "One row per contest type the event's sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN."
               },
               "tiersLocked": {
                 "type": "boolean",
@@ -29428,12 +29428,12 @@
         "description": "The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against."
       },
       "ContestConfigurationRequest": {
-        "description": "Contest rules and entries-per-team limit, one shape per selection type. `selectionType` must match the contest's.",
+        "description": "Contest rules and entries-per-team limit, one shape per contest type. `contestType` must match the contest's.",
         "anyOf": [
           {
             "type": "object",
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "TIERED"
@@ -29623,7 +29623,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "picksPerTier",
               "countedScores"
             ],
@@ -29633,7 +29633,7 @@
           {
             "type": "object",
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "BUDGET_PICK"
@@ -29823,7 +29823,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "rosterSize",
               "countedScores"
             ],
@@ -29833,7 +29833,7 @@
           {
             "type": "object",
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "RANDOM_DRAW"
@@ -30023,7 +30023,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "picksPerEntry",
               "countedScores"
             ],
@@ -30033,7 +30033,7 @@
           {
             "type": "object",
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "PICK_EM"
@@ -30223,7 +30223,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "mode",
               "againstTheSpread"
             ],
@@ -30233,7 +30233,7 @@
           {
             "type": "object",
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "SQUARES"
@@ -30417,7 +30417,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "maxSquaresPerEntry"
             ],
             "additionalProperties": false,
@@ -30426,7 +30426,7 @@
           {
             "type": "object",
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "SURVIVOR"
@@ -30614,7 +30614,7 @@
               }
             },
             "required": [
-              "selectionType"
+              "contestType"
             ],
             "additionalProperties": false,
             "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -30622,7 +30622,7 @@
           {
             "type": "object",
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "BRACKET"
@@ -30800,7 +30800,7 @@
               }
             },
             "required": [
-              "selectionType"
+              "contestType"
             ],
             "additionalProperties": false,
             "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -31139,7 +31139,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "TIERED"
@@ -31176,7 +31176,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerTier",
                   "countedScores",
                   "id",
@@ -31188,7 +31188,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BUDGET_PICK"
@@ -31225,7 +31225,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "rosterSize",
                   "countedScores",
                   "id",
@@ -31237,7 +31237,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "RANDOM_DRAW"
@@ -31274,7 +31274,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerEntry",
                   "countedScores",
                   "id",
@@ -31286,7 +31286,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "PICK_EM"
@@ -31323,7 +31323,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "mode",
                   "againstTheSpread",
                   "id",
@@ -31335,7 +31335,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SQUARES"
@@ -31366,7 +31366,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "maxSquaresPerEntry",
                   "id",
                   "contestId"
@@ -31377,7 +31377,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SURVIVOR"
@@ -31412,7 +31412,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "id",
                   "contestId"
                 ],
@@ -31422,7 +31422,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BRACKET"
@@ -31447,7 +31447,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "id",
                   "contestId"
                 ],
@@ -31786,9 +31786,9 @@
               "PREDICTION",
               "SQUARES"
             ],
-            "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
+            "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -31833,7 +31833,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "TIERED"
@@ -32023,7 +32023,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerTier",
                   "countedScores"
                 ],
@@ -32033,7 +32033,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BUDGET_PICK"
@@ -32223,7 +32223,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "rosterSize",
                   "countedScores"
                 ],
@@ -32233,7 +32233,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "RANDOM_DRAW"
@@ -32423,7 +32423,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerEntry",
                   "countedScores"
                 ],
@@ -32433,7 +32433,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "PICK_EM"
@@ -32623,7 +32623,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "mode",
                   "againstTheSpread"
                 ],
@@ -32633,7 +32633,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SQUARES"
@@ -32817,7 +32817,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "maxSquaresPerEntry"
                 ],
                 "additionalProperties": false,
@@ -32826,7 +32826,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SURVIVOR"
@@ -33014,7 +33014,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -33022,7 +33022,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BRACKET"
@@ -33200,7 +33200,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -33258,7 +33258,7 @@
           "coverageMode",
           "slots",
           "contestFormat",
-          "selectionType",
+          "contestType",
           "templateKey",
           "name",
           "description",
@@ -33426,7 +33426,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "TIERED"
@@ -33463,7 +33463,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "picksPerTier",
                       "countedScores",
                       "id",
@@ -33475,7 +33475,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "BUDGET_PICK"
@@ -33512,7 +33512,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "rosterSize",
                       "countedScores",
                       "id",
@@ -33524,7 +33524,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "RANDOM_DRAW"
@@ -33561,7 +33561,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "picksPerEntry",
                       "countedScores",
                       "id",
@@ -33573,7 +33573,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "PICK_EM"
@@ -33610,7 +33610,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "mode",
                       "againstTheSpread",
                       "id",
@@ -33622,7 +33622,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "SQUARES"
@@ -33653,7 +33653,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "maxSquaresPerEntry",
                       "id",
                       "contestId"
@@ -33664,7 +33664,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "SURVIVOR"
@@ -33699,7 +33699,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "id",
                       "contestId"
                     ],
@@ -33709,7 +33709,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "BRACKET"
@@ -33734,7 +33734,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "id",
                       "contestId"
                     ],
@@ -34016,9 +34016,9 @@
                     "PREDICTION",
                     "SQUARES"
                   ],
-                  "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
+                  "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
                 },
-                "selectionType": {
+                "contestType": {
                   "type": "string",
                   "enum": [
                     "TIERED",
@@ -34063,7 +34063,7 @@
                     {
                       "type": "object",
                       "properties": {
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "TIERED"
@@ -34253,7 +34253,7 @@
                         }
                       },
                       "required": [
-                        "selectionType",
+                        "contestType",
                         "picksPerTier",
                         "countedScores"
                       ],
@@ -34263,7 +34263,7 @@
                     {
                       "type": "object",
                       "properties": {
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "BUDGET_PICK"
@@ -34453,7 +34453,7 @@
                         }
                       },
                       "required": [
-                        "selectionType",
+                        "contestType",
                         "rosterSize",
                         "countedScores"
                       ],
@@ -34463,7 +34463,7 @@
                     {
                       "type": "object",
                       "properties": {
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "RANDOM_DRAW"
@@ -34653,7 +34653,7 @@
                         }
                       },
                       "required": [
-                        "selectionType",
+                        "contestType",
                         "picksPerEntry",
                         "countedScores"
                       ],
@@ -34663,7 +34663,7 @@
                     {
                       "type": "object",
                       "properties": {
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "PICK_EM"
@@ -34853,7 +34853,7 @@
                         }
                       },
                       "required": [
-                        "selectionType",
+                        "contestType",
                         "mode",
                         "againstTheSpread"
                       ],
@@ -34863,7 +34863,7 @@
                     {
                       "type": "object",
                       "properties": {
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "SQUARES"
@@ -35047,7 +35047,7 @@
                         }
                       },
                       "required": [
-                        "selectionType",
+                        "contestType",
                         "maxSquaresPerEntry"
                       ],
                       "additionalProperties": false,
@@ -35056,7 +35056,7 @@
                     {
                       "type": "object",
                       "properties": {
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "SURVIVOR"
@@ -35244,7 +35244,7 @@
                         }
                       },
                       "required": [
-                        "selectionType"
+                        "contestType"
                       ],
                       "additionalProperties": false,
                       "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -35252,7 +35252,7 @@
                     {
                       "type": "object",
                       "properties": {
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "BRACKET"
@@ -35430,7 +35430,7 @@
                         }
                       },
                       "required": [
-                        "selectionType"
+                        "contestType"
                       ],
                       "additionalProperties": false,
                       "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -35488,7 +35488,7 @@
                 "coverageMode",
                 "slots",
                 "contestFormat",
-                "selectionType",
+                "contestType",
                 "templateKey",
                 "name",
                 "description",
@@ -35531,7 +35531,7 @@
             "maximum": 1000
           },
           "isDefault": {
-            "description": "Whether this template should be the default choice for future create flows of its sport league and selection type. Setting it unsets the one that was the default.",
+            "description": "Whether this template should be the default choice for future create flows of its sport league and contest type. Setting it unsets the one that was the default.",
             "type": "boolean"
           },
           "active": {
@@ -35544,7 +35544,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "TIERED"
@@ -35734,7 +35734,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerTier",
                   "countedScores"
                 ],
@@ -35744,7 +35744,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BUDGET_PICK"
@@ -35934,7 +35934,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "rosterSize",
                   "countedScores"
                 ],
@@ -35944,7 +35944,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "RANDOM_DRAW"
@@ -36134,7 +36134,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerEntry",
                   "countedScores"
                 ],
@@ -36144,7 +36144,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "PICK_EM"
@@ -36334,7 +36334,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "mode",
                   "againstTheSpread"
                 ],
@@ -36344,7 +36344,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SQUARES"
@@ -36528,7 +36528,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "maxSquaresPerEntry"
                 ],
                 "additionalProperties": false,
@@ -36537,7 +36537,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SURVIVOR"
@@ -36725,7 +36725,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -36733,7 +36733,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BRACKET"
@@ -36911,7 +36911,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -37069,9 +37069,9 @@
                   "PREDICTION",
                   "SQUARES"
                 ],
-                "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
+                "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
               },
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "TIERED",
@@ -37116,7 +37116,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "TIERED"
@@ -37306,7 +37306,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "picksPerTier",
                       "countedScores"
                     ],
@@ -37316,7 +37316,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "BUDGET_PICK"
@@ -37506,7 +37506,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "rosterSize",
                       "countedScores"
                     ],
@@ -37516,7 +37516,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "RANDOM_DRAW"
@@ -37706,7 +37706,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "picksPerEntry",
                       "countedScores"
                     ],
@@ -37716,7 +37716,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "PICK_EM"
@@ -37906,7 +37906,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "mode",
                       "againstTheSpread"
                     ],
@@ -37916,7 +37916,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "SQUARES"
@@ -38100,7 +38100,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "maxSquaresPerEntry"
                     ],
                     "additionalProperties": false,
@@ -38109,7 +38109,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "SURVIVOR"
@@ -38297,7 +38297,7 @@
                       }
                     },
                     "required": [
-                      "selectionType"
+                      "contestType"
                     ],
                     "additionalProperties": false,
                     "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -38305,7 +38305,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "BRACKET"
@@ -38483,7 +38483,7 @@
                       }
                     },
                     "required": [
-                      "selectionType"
+                      "contestType"
                     ],
                     "additionalProperties": false,
                     "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -38541,7 +38541,7 @@
               "coverageMode",
               "slots",
               "contestFormat",
-              "selectionType",
+              "contestType",
               "templateKey",
               "name",
               "description",
@@ -38579,7 +38579,7 @@
             },
             "description": "The events the contest covers (#713): one for a golf or race contest, several for a majors pool or a season. All from one sport league, each released, with its field loaded and not yet started. The contest keeps them in start-date order, whatever order they are sent in."
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -38590,7 +38590,7 @@
               "SURVIVOR",
               "SQUARES"
             ],
-            "description": "How an entry picks: the selection types with typed rules. It must match the template's selection type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise."
+            "description": "How an entry picks: the contest types with typed rules. It must match the template's contest type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise."
           },
           "templateId": {
             "description": "Template whose configuration seeds the contest. Optional: the first step of creation, not a second way to create.",
@@ -38603,7 +38603,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "TIERED"
@@ -38793,7 +38793,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerTier",
                   "countedScores"
                 ],
@@ -38803,7 +38803,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BUDGET_PICK"
@@ -38993,7 +38993,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "rosterSize",
                   "countedScores"
                 ],
@@ -39003,7 +39003,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "RANDOM_DRAW"
@@ -39193,7 +39193,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerEntry",
                   "countedScores"
                 ],
@@ -39203,7 +39203,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "PICK_EM"
@@ -39393,7 +39393,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "mode",
                   "againstTheSpread"
                 ],
@@ -39403,7 +39403,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SQUARES"
@@ -39587,7 +39587,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "maxSquaresPerEntry"
                 ],
                 "additionalProperties": false,
@@ -39596,7 +39596,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SURVIVOR"
@@ -39784,7 +39784,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -39792,7 +39792,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BRACKET"
@@ -39970,7 +39970,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -39983,7 +39983,7 @@
             "format": "uuid"
           },
           "sportEventRoundMatchGameId": {
-            "description": "A squares contest's Game (#711, #2050): one of the event's squares Game choices (GET /sport-events/{eventId}/squares-games), a Game of a slot that takes squares not yet kicked off. Required for SQUARES (422 CONTEST_SQUARES_GAME_REQUIRED) and refused for every other selection type; 422 CONTEST_SQUARES_GAME_INVALID for any other Game.",
+            "description": "A squares contest's Game (#711, #2050): one of the event's squares Game choices (GET /sport-events/{eventId}/squares-games), a Game of a slot that takes squares not yet kicked off. Required for SQUARES (422 CONTEST_SQUARES_GAME_REQUIRED) and refused for every other contest type; 422 CONTEST_SQUARES_GAME_INVALID for any other Game.",
             "type": "string",
             "format": "uuid"
           }
@@ -39991,7 +39991,7 @@
         "required": [
           "name",
           "sportEventIds",
-          "selectionType"
+          "contestType"
         ],
         "additionalProperties": false,
         "description": "Request payload for creating a contest."
@@ -40098,7 +40098,7 @@
             "format": "uuid"
           },
           "tierSetSeasonSlotId": {
-            "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
+            "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
             "type": [
               "string",
               "null"
@@ -40393,9 +40393,9 @@
               "PREDICTION",
               "SQUARES"
             ],
-            "description": "ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored."
+            "description": "ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored."
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -40479,7 +40479,7 @@
                   "format": "uuid"
                 },
                 "tierSetSeasonSlotId": {
-                  "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
+                  "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
                   "type": [
                     "string",
                     "null"
@@ -40743,7 +40743,7 @@
             "format": "date-time"
           },
           "drawnAt": {
-            "description": "When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other selection type.",
+            "description": "When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.",
             "type": [
               "string",
               "null"
@@ -40764,7 +40764,7 @@
           "name",
           "status",
           "contestFormat",
-          "selectionType",
+          "contestType",
           "leagueId",
           "championshipYear",
           "sportEvents",
@@ -42484,9 +42484,9 @@
                   "PREDICTION",
                   "SQUARES"
                 ],
-                "description": "ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored."
+                "description": "ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored."
               },
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "TIERED",
@@ -42570,7 +42570,7 @@
                       "format": "uuid"
                     },
                     "tierSetSeasonSlotId": {
-                      "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
+                      "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
                       "type": [
                         "string",
                         "null"
@@ -42834,7 +42834,7 @@
                 "format": "date-time"
               },
               "drawnAt": {
-                "description": "When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other selection type.",
+                "description": "When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.",
                 "type": [
                   "string",
                   "null"
@@ -42855,7 +42855,7 @@
               "name",
               "status",
               "contestFormat",
-              "selectionType",
+              "contestType",
               "leagueId",
               "championshipYear",
               "sportEvents",
@@ -42903,9 +42903,9 @@
                     "PREDICTION",
                     "SQUARES"
                   ],
-                  "description": "ROSTER, PREDICTION or SQUARES: follows from the selection type (#2051), never stored."
+                  "description": "ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored."
                 },
-                "selectionType": {
+                "contestType": {
                   "type": "string",
                   "enum": [
                     "TIERED",
@@ -42989,7 +42989,7 @@
                         "format": "uuid"
                       },
                       "tierSetSeasonSlotId": {
-                        "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another selection type, or an event covering no slot. Present on the one-contest read only.",
+                        "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
                         "type": [
                           "string",
                           "null"
@@ -43253,7 +43253,7 @@
                   "format": "date-time"
                 },
                 "drawnAt": {
-                  "description": "When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other selection type.",
+                  "description": "When a random-draw contest's draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.",
                   "type": [
                     "string",
                     "null"
@@ -43274,7 +43274,7 @@
                 "name",
                 "status",
                 "contestFormat",
-                "selectionType",
+                "contestType",
                 "leagueId",
                 "championshipYear",
                 "sportEvents",
@@ -44089,7 +44089,7 @@
       "SelectionBudgetLineupSummaryDto": {
         "type": "object",
         "properties": {
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "BUDGET_PICK"
@@ -44126,7 +44126,7 @@
           }
         },
         "required": [
-          "selectionType",
+          "contestType",
           "salaryCap",
           "spent",
           "remaining",
@@ -44154,7 +44154,7 @@
             "type": "boolean",
             "description": "Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started."
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -44167,7 +44167,7 @@
             ]
           },
           "drawnAt": {
-            "description": "When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other selection types.",
+            "description": "When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.",
             "type": [
               "string",
               "null"
@@ -44431,13 +44431,13 @@
             "type": "boolean"
           },
           "lineupSummary": {
-            "description": "The viewed entry's lineup summary, tagged by selection type: only budget contests carry one today. Null when there is no viewed entry or the type has none.",
+            "description": "The viewed entry's lineup summary, tagged by contest type: only budget contests carry one today. Null when there is no viewed entry or the type has none.",
             "type": [
               "object",
               "null"
             ],
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "BUDGET_PICK"
@@ -44474,7 +44474,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "salaryCap",
               "spent",
               "remaining",
@@ -44490,7 +44490,7 @@
           "contestName",
           "sportEventId",
           "acceptsPicks",
-          "selectionType",
+          "contestType",
           "drawnAt",
           "rosterSize",
           "status",
@@ -44601,7 +44601,7 @@
               "null"
             ],
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "BUDGET_PICK"
@@ -44638,7 +44638,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "salaryCap",
               "spent",
               "remaining",
@@ -45521,7 +45521,7 @@
             "format": "uuid",
             "description": "The entry slot the picks are saved and submitted on (#2016): the event's `entrySlotId`."
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "PICK_EM",
@@ -46062,7 +46062,7 @@
           "entryName",
           "sportEventId",
           "contestSeasonSlotId",
-          "selectionType",
+          "contestType",
           "mode",
           "againstTheSpread",
           "survivor",
@@ -46096,7 +46096,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "TIERED"
@@ -46116,7 +46116,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "picksPerTier",
                   "countedScores"
                 ],
@@ -46126,7 +46126,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BUDGET_PICK"
@@ -46146,7 +46146,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "rosterSize",
                   "countedScores"
                 ],
@@ -46180,7 +46180,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -46323,7 +46323,7 @@
               "null"
             ],
             "properties": {
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "BUDGET_PICK"
@@ -46360,7 +46360,7 @@
               }
             },
             "required": [
-              "selectionType",
+              "contestType",
               "salaryCap",
               "spent",
               "remaining",
@@ -46373,7 +46373,7 @@
         },
         "required": [
           "sportEventId",
-          "selectionType",
+          "contestType",
           "rosterSize",
           "selectionGroups",
           "availableParticipantIds",
@@ -46398,7 +46398,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "PICK_EM"
@@ -46418,7 +46418,7 @@
                   }
                 },
                 "required": [
-                  "selectionType",
+                  "contestType",
                   "mode",
                   "againstTheSpread"
                 ],
@@ -46428,7 +46428,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "SURVIVOR"
@@ -46446,7 +46446,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -46454,7 +46454,7 @@
               {
                 "type": "object",
                 "properties": {
-                  "selectionType": {
+                  "contestType": {
                     "type": "string",
                     "enum": [
                       "BRACKET"
@@ -46462,7 +46462,7 @@
                   }
                 },
                 "required": [
-                  "selectionType"
+                  "contestType"
                 ],
                 "additionalProperties": false,
                 "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -46520,7 +46520,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "PICK_EM",
@@ -46879,7 +46879,7 @@
         },
         "required": [
           "sportEventId",
-          "selectionType",
+          "contestType",
           "mode",
           "againstTheSpread",
           "pickedCount",
@@ -60389,7 +60389,7 @@
             ],
             "description": "The contest's status; drafts are never listed."
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -60462,7 +60462,7 @@
           "contestId",
           "name",
           "status",
-          "selectionType",
+          "contestType",
           "cupWeight",
           "count",
           "firstEventStartsAt",
@@ -60748,7 +60748,7 @@
                   ],
                   "description": "The contest's status; drafts are never listed."
                 },
-                "selectionType": {
+                "contestType": {
                   "type": "string",
                   "enum": [
                     "TIERED",
@@ -60821,7 +60821,7 @@
                 "contestId",
                 "name",
                 "status",
-                "selectionType",
+                "contestType",
                 "cupWeight",
                 "count",
                 "firstEventStartsAt",
@@ -61130,7 +61130,7 @@
                         ],
                         "description": "The contest's status; drafts are never listed."
                       },
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "TIERED",
@@ -61203,7 +61203,7 @@
                       "contestId",
                       "name",
                       "status",
-                      "selectionType",
+                      "contestType",
                       "cupWeight",
                       "count",
                       "firstEventStartsAt",
@@ -61519,7 +61519,7 @@
                       ],
                       "description": "The contest's status; drafts are never listed."
                     },
-                    "selectionType": {
+                    "contestType": {
                       "type": "string",
                       "enum": [
                         "TIERED",
@@ -61592,7 +61592,7 @@
                     "contestId",
                     "name",
                     "status",
-                    "selectionType",
+                    "contestType",
                     "cupWeight",
                     "count",
                     "firstEventStartsAt",
@@ -64396,9 +64396,9 @@
                   "PREDICTION",
                   "SQUARES"
                 ],
-                "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
+                "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
               },
-              "selectionType": {
+              "contestType": {
                 "type": "string",
                 "enum": [
                   "TIERED",
@@ -64443,7 +64443,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "TIERED"
@@ -64633,7 +64633,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "picksPerTier",
                       "countedScores"
                     ],
@@ -64643,7 +64643,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "BUDGET_PICK"
@@ -64833,7 +64833,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "rosterSize",
                       "countedScores"
                     ],
@@ -64843,7 +64843,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "RANDOM_DRAW"
@@ -65033,7 +65033,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "picksPerEntry",
                       "countedScores"
                     ],
@@ -65043,7 +65043,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "PICK_EM"
@@ -65233,7 +65233,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "mode",
                       "againstTheSpread"
                     ],
@@ -65243,7 +65243,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "SQUARES"
@@ -65427,7 +65427,7 @@
                       }
                     },
                     "required": [
-                      "selectionType",
+                      "contestType",
                       "maxSquaresPerEntry"
                     ],
                     "additionalProperties": false,
@@ -65436,7 +65436,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "SURVIVOR"
@@ -65624,7 +65624,7 @@
                       }
                     },
                     "required": [
-                      "selectionType"
+                      "contestType"
                     ],
                     "additionalProperties": false,
                     "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -65632,7 +65632,7 @@
                   {
                     "type": "object",
                     "properties": {
-                      "selectionType": {
+                      "contestType": {
                         "type": "string",
                         "enum": [
                           "BRACKET"
@@ -65810,7 +65810,7 @@
                       }
                     },
                     "required": [
-                      "selectionType"
+                      "contestType"
                     ],
                     "additionalProperties": false,
                     "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -65868,7 +65868,7 @@
               "coverageMode",
               "slots",
               "contestFormat",
-              "selectionType",
+              "contestType",
               "templateKey",
               "name",
               "description",
@@ -66229,9 +66229,9 @@
                         "PREDICTION",
                         "SQUARES"
                       ],
-                      "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
+                      "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
                     },
-                    "selectionType": {
+                    "contestType": {
                       "type": "string",
                       "enum": [
                         "TIERED",
@@ -66276,7 +66276,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "selectionType": {
+                            "contestType": {
                               "type": "string",
                               "enum": [
                                 "TIERED"
@@ -66466,7 +66466,7 @@
                             }
                           },
                           "required": [
-                            "selectionType",
+                            "contestType",
                             "picksPerTier",
                             "countedScores"
                           ],
@@ -66476,7 +66476,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "selectionType": {
+                            "contestType": {
                               "type": "string",
                               "enum": [
                                 "BUDGET_PICK"
@@ -66666,7 +66666,7 @@
                             }
                           },
                           "required": [
-                            "selectionType",
+                            "contestType",
                             "rosterSize",
                             "countedScores"
                           ],
@@ -66676,7 +66676,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "selectionType": {
+                            "contestType": {
                               "type": "string",
                               "enum": [
                                 "RANDOM_DRAW"
@@ -66866,7 +66866,7 @@
                             }
                           },
                           "required": [
-                            "selectionType",
+                            "contestType",
                             "picksPerEntry",
                             "countedScores"
                           ],
@@ -66876,7 +66876,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "selectionType": {
+                            "contestType": {
                               "type": "string",
                               "enum": [
                                 "PICK_EM"
@@ -67066,7 +67066,7 @@
                             }
                           },
                           "required": [
-                            "selectionType",
+                            "contestType",
                             "mode",
                             "againstTheSpread"
                           ],
@@ -67076,7 +67076,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "selectionType": {
+                            "contestType": {
                               "type": "string",
                               "enum": [
                                 "SQUARES"
@@ -67260,7 +67260,7 @@
                             }
                           },
                           "required": [
-                            "selectionType",
+                            "contestType",
                             "maxSquaresPerEntry"
                           ],
                           "additionalProperties": false,
@@ -67269,7 +67269,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "selectionType": {
+                            "contestType": {
                               "type": "string",
                               "enum": [
                                 "SURVIVOR"
@@ -67457,7 +67457,7 @@
                             }
                           },
                           "required": [
-                            "selectionType"
+                            "contestType"
                           ],
                           "additionalProperties": false,
                           "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -67465,7 +67465,7 @@
                         {
                           "type": "object",
                           "properties": {
-                            "selectionType": {
+                            "contestType": {
                               "type": "string",
                               "enum": [
                                 "BRACKET"
@@ -67643,7 +67643,7 @@
                             }
                           },
                           "required": [
-                            "selectionType"
+                            "contestType"
                           ],
                           "additionalProperties": false,
                           "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -67701,7 +67701,7 @@
                     "coverageMode",
                     "slots",
                     "contestFormat",
-                    "selectionType",
+                    "contestType",
                     "templateKey",
                     "name",
                     "description",
@@ -68086,9 +68086,9 @@
                             "PREDICTION",
                             "SQUARES"
                           ],
-                          "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
+                          "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
                         },
-                        "selectionType": {
+                        "contestType": {
                           "type": "string",
                           "enum": [
                             "TIERED",
@@ -68133,7 +68133,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "selectionType": {
+                                "contestType": {
                                   "type": "string",
                                   "enum": [
                                     "TIERED"
@@ -68323,7 +68323,7 @@
                                 }
                               },
                               "required": [
-                                "selectionType",
+                                "contestType",
                                 "picksPerTier",
                                 "countedScores"
                               ],
@@ -68333,7 +68333,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "selectionType": {
+                                "contestType": {
                                   "type": "string",
                                   "enum": [
                                     "BUDGET_PICK"
@@ -68523,7 +68523,7 @@
                                 }
                               },
                               "required": [
-                                "selectionType",
+                                "contestType",
                                 "rosterSize",
                                 "countedScores"
                               ],
@@ -68533,7 +68533,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "selectionType": {
+                                "contestType": {
                                   "type": "string",
                                   "enum": [
                                     "RANDOM_DRAW"
@@ -68723,7 +68723,7 @@
                                 }
                               },
                               "required": [
-                                "selectionType",
+                                "contestType",
                                 "picksPerEntry",
                                 "countedScores"
                               ],
@@ -68733,7 +68733,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "selectionType": {
+                                "contestType": {
                                   "type": "string",
                                   "enum": [
                                     "PICK_EM"
@@ -68923,7 +68923,7 @@
                                 }
                               },
                               "required": [
-                                "selectionType",
+                                "contestType",
                                 "mode",
                                 "againstTheSpread"
                               ],
@@ -68933,7 +68933,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "selectionType": {
+                                "contestType": {
                                   "type": "string",
                                   "enum": [
                                     "SQUARES"
@@ -69117,7 +69117,7 @@
                                 }
                               },
                               "required": [
-                                "selectionType",
+                                "contestType",
                                 "maxSquaresPerEntry"
                               ],
                               "additionalProperties": false,
@@ -69126,7 +69126,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "selectionType": {
+                                "contestType": {
                                   "type": "string",
                                   "enum": [
                                     "SURVIVOR"
@@ -69314,7 +69314,7 @@
                                 }
                               },
                               "required": [
-                                "selectionType"
+                                "contestType"
                               ],
                               "additionalProperties": false,
                               "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -69322,7 +69322,7 @@
                             {
                               "type": "object",
                               "properties": {
-                                "selectionType": {
+                                "contestType": {
                                   "type": "string",
                                   "enum": [
                                     "BRACKET"
@@ -69500,7 +69500,7 @@
                                 }
                               },
                               "required": [
-                                "selectionType"
+                                "contestType"
                               ],
                               "additionalProperties": false,
                               "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -69558,7 +69558,7 @@
                         "coverageMode",
                         "slots",
                         "contestFormat",
-                        "selectionType",
+                        "contestType",
                         "templateKey",
                         "name",
                         "description",
@@ -69980,9 +69980,9 @@
                               "PREDICTION",
                               "SQUARES"
                             ],
-                            "description": "The format a contest made from the template plays: follows from its selection type (#2051), never stored."
+                            "description": "The format a contest made from the template plays: follows from its contest type (#2051), never stored."
                           },
-                          "selectionType": {
+                          "contestType": {
                             "type": "string",
                             "enum": [
                               "TIERED",
@@ -70027,7 +70027,7 @@
                               {
                                 "type": "object",
                                 "properties": {
-                                  "selectionType": {
+                                  "contestType": {
                                     "type": "string",
                                     "enum": [
                                       "TIERED"
@@ -70217,7 +70217,7 @@
                                   }
                                 },
                                 "required": [
-                                  "selectionType",
+                                  "contestType",
                                   "picksPerTier",
                                   "countedScores"
                                 ],
@@ -70227,7 +70227,7 @@
                               {
                                 "type": "object",
                                 "properties": {
-                                  "selectionType": {
+                                  "contestType": {
                                     "type": "string",
                                     "enum": [
                                       "BUDGET_PICK"
@@ -70417,7 +70417,7 @@
                                   }
                                 },
                                 "required": [
-                                  "selectionType",
+                                  "contestType",
                                   "rosterSize",
                                   "countedScores"
                                 ],
@@ -70427,7 +70427,7 @@
                               {
                                 "type": "object",
                                 "properties": {
-                                  "selectionType": {
+                                  "contestType": {
                                     "type": "string",
                                     "enum": [
                                       "RANDOM_DRAW"
@@ -70617,7 +70617,7 @@
                                   }
                                 },
                                 "required": [
-                                  "selectionType",
+                                  "contestType",
                                   "picksPerEntry",
                                   "countedScores"
                                 ],
@@ -70627,7 +70627,7 @@
                               {
                                 "type": "object",
                                 "properties": {
-                                  "selectionType": {
+                                  "contestType": {
                                     "type": "string",
                                     "enum": [
                                       "PICK_EM"
@@ -70817,7 +70817,7 @@
                                   }
                                 },
                                 "required": [
-                                  "selectionType",
+                                  "contestType",
                                   "mode",
                                   "againstTheSpread"
                                 ],
@@ -70827,7 +70827,7 @@
                               {
                                 "type": "object",
                                 "properties": {
-                                  "selectionType": {
+                                  "contestType": {
                                     "type": "string",
                                     "enum": [
                                       "SQUARES"
@@ -71011,7 +71011,7 @@
                                   }
                                 },
                                 "required": [
-                                  "selectionType",
+                                  "contestType",
                                   "maxSquaresPerEntry"
                                 ],
                                 "additionalProperties": false,
@@ -71020,7 +71020,7 @@
                               {
                                 "type": "object",
                                 "properties": {
-                                  "selectionType": {
+                                  "contestType": {
                                     "type": "string",
                                     "enum": [
                                       "SURVIVOR"
@@ -71208,7 +71208,7 @@
                                   }
                                 },
                                 "required": [
-                                  "selectionType"
+                                  "contestType"
                                 ],
                                 "additionalProperties": false,
                                 "description": "Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win."
@@ -71216,7 +71216,7 @@
                               {
                                 "type": "object",
                                 "properties": {
-                                  "selectionType": {
+                                  "contestType": {
                                     "type": "string",
                                     "enum": [
                                       "BRACKET"
@@ -71394,7 +71394,7 @@
                                   }
                                 },
                                 "required": [
-                                  "selectionType"
+                                  "contestType"
                                 ],
                                 "additionalProperties": false,
                                 "description": "Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game."
@@ -71452,7 +71452,7 @@
                           "coverageMode",
                           "slots",
                           "contestFormat",
-                          "selectionType",
+                          "contestType",
                           "templateKey",
                           "name",
                           "description",
@@ -71669,7 +71669,7 @@
             "type": "string",
             "description": "The sports league its events are in, such as \"PGA Tour\"."
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -71867,7 +71867,7 @@
           "contestId",
           "name",
           "sportLeagueName",
-          "selectionType",
+          "contestType",
           "completedAt",
           "rankedEntryCount",
           "count",
@@ -71896,7 +71896,7 @@
                   "type": "string",
                   "description": "The sports league its events are in, such as \"PGA Tour\"."
                 },
-                "selectionType": {
+                "contestType": {
                   "type": "string",
                   "enum": [
                     "TIERED",
@@ -72094,7 +72094,7 @@
                 "contestId",
                 "name",
                 "sportLeagueName",
-                "selectionType",
+                "contestType",
                 "completedAt",
                 "rankedEntryCount",
                 "count",
@@ -78161,7 +78161,7 @@
           "trophyId": {
             "type": "string",
             "format": "uuid",
-            "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by selectionType."
+            "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
           },
           "name": {
             "type": "string",
@@ -78170,7 +78170,7 @@
           "sportLeagueName": {
             "type": "string"
           },
-          "selectionType": {
+          "contestType": {
             "type": "string",
             "enum": [
               "TIERED",
@@ -78344,7 +78344,7 @@
           "trophyId",
           "name",
           "sportLeagueName",
-          "selectionType",
+          "contestType",
           "plates"
         ],
         "additionalProperties": false,
@@ -78361,7 +78361,7 @@
                 "trophyId": {
                   "type": "string",
                   "format": "uuid",
-                  "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by selectionType."
+                  "description": "The trophy's id until perpetual trophies are kept by template (#2024): the first slot definition, in play order, of the slots its contests cover. Two trophies on the same slots differ by contestType."
                 },
                 "name": {
                   "type": "string",
@@ -78370,7 +78370,7 @@
                 "sportLeagueName": {
                   "type": "string"
                 },
-                "selectionType": {
+                "contestType": {
                   "type": "string",
                   "enum": [
                     "TIERED",
@@ -78544,13 +78544,13 @@
                 "trophyId",
                 "name",
                 "sportLeagueName",
-                "selectionType",
+                "contestType",
                 "plates"
               ],
               "additionalProperties": false,
               "description": "A perpetual trophy: a contest of one event the league has run in two or more years."
             },
-            "description": "In sports league, name and selection type order."
+            "description": "In sports league, name and contest type order."
           }
         },
         "required": [
@@ -89629,7 +89629,7 @@
             }
           },
           "422": {
-            "description": "The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the selection type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The selection type: CONTEST_SELECTION_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_SELECTION_TYPE_MISMATCH (rules of another selection type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another selection type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).",
+            "description": "The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).",
             "content": {
               "application/json": {
                 "schema": {
@@ -90062,7 +90062,7 @@
             }
           },
           "422": {
-            "description": "CONTEST_RULES_SELECTION_TYPE_MISMATCH — the rules are of another selection type than the contest's. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event's tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.",
+            "description": "CONTEST_RULES_CONTEST_TYPE_MISMATCH — the rules are of another contest type than the contest's. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event's tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.",
             "content": {
               "application/json": {
                 "schema": {
@@ -90162,7 +90162,7 @@
             }
           },
           "422": {
-            "description": "CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_SELECTION_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their selection type's checks. CONTEST_SELECTION_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's selection type.",
+            "description": "CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event's tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type's checks. CONTEST_TYPE_NOT_ALLOWED — the event's sport no longer offers the contest's type.",
             "content": {
               "application/json": {
                 "schema": {
@@ -92561,7 +92561,7 @@
         "tags": [
           "Contest Config Templates"
         ],
-        "description": "Updates a seeded template that future contests are created from. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise); contests already created from it keep their own configuration. A configuration must be the template's own selection type's rules (422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH otherwise). The slots it lists must be its own sport league's (422 CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT), all in one competition for ALL_LISTED and FROM_SLOT, since no contest crosses competitions (422 CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS), and fit its coverage: ALL_LISTED lists one event's slots (422 CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS), and a bracket only knockout slots (422 CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT). A template scored by knockout round points that covers all its listed slots gives one round value for each bracket round they list, the third-place play-off aside (422 CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH). Setting isDefault unsets the default its sport league and selection type had.",
+        "description": "Updates a seeded template that future contests are created from. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise); contests already created from it keep their own configuration. A configuration must be the template's own contest type's rules (422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH otherwise). The slots it lists must be its own sport league's (422 CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT), all in one competition for ALL_LISTED and FROM_SLOT, since no contest crosses competitions (422 CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS), and fit its coverage: ALL_LISTED lists one event's slots (422 CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS), and a bracket only knockout slots (422 CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT). A template scored by knockout round points that covers all its listed slots gives one round value for each bracket round they list, the third-place play-off aside (422 CONTEST_CONFIG_TEMPLATE_ROUND_VALUES_MISMATCH). Setting isDefault unsets the default its sport league and contest type had.",
         "requestBody": {
           "required": true,
           "content": {
@@ -101850,7 +101850,7 @@
         "tags": [
           "Selections"
         ],
-        "description": "Runs a random-draw contest's draw and returns the refreshed selection state. Commissioner of the contest's league only (root admins bypass): 403 otherwise. The draw shuffles the event's available field and deals it round-robin, so every entry gets the contest's picksPerEntry; field members left over are not dealt. Every entry is submitted, entries close (no entering, leaving or renaming), and every entry's picks are visible to the league from then on. Final: there is no undo or redraw. The seed and dealt order are kept so the draw can be replayed. 409 CONTEST_NOT_RANDOM_DRAW for another selection type, CONTEST_DRAW_ALREADY_RUN once drawn, CONTEST_DRAW_NOT_OPEN unless the contest is OPEN, CONTEST_EVENT_ALREADY_STARTED once its event's start time has passed, CONTEST_DRAW_NO_ENTRIES with no entries, CONTEST_DRAW_FIELD_TOO_SMALL when the available field cannot deal every entry its picks, CONTEST_DRAW_ENTRIES_CHANGED when an entry came or went while the draw ran (nothing is dealt; run it again).",
+        "description": "Runs a random-draw contest's draw and returns the refreshed selection state. Commissioner of the contest's league only (root admins bypass): 403 otherwise. The draw shuffles the event's available field and deals it round-robin, so every entry gets the contest's picksPerEntry; field members left over are not dealt. Every entry is submitted, entries close (no entering, leaving or renaming), and every entry's picks are visible to the league from then on. Final: there is no undo or redraw. The seed and dealt order are kept so the draw can be replayed. 409 CONTEST_NOT_RANDOM_DRAW for another contest type, CONTEST_DRAW_ALREADY_RUN once drawn, CONTEST_DRAW_NOT_OPEN unless the contest is OPEN, CONTEST_EVENT_ALREADY_STARTED once its event's start time has passed, CONTEST_DRAW_NO_ENTRIES with no entries, CONTEST_DRAW_FIELD_TOO_SMALL when the available field cannot deal every entry its picks, CONTEST_DRAW_ENTRIES_CHANGED when an entry came or went while the draw ran (nothing is dealt; run it again).",
         "parameters": [
           {
             "schema": {

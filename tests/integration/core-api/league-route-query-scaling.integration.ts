@@ -7,7 +7,7 @@
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { ContestStatus, LEAGUE_PLANS, OptionalEmailCategory, SelectionType } from '@poolmaster/shared/domain';
+import { ContestStatus, LEAGUE_PLANS, OptionalEmailCategory, ContestType } from '@poolmaster/shared/domain';
 import {
   EmailPreferencesResponseSchema,
   LeagueContextResponseSchema,
@@ -116,7 +116,7 @@ async function seedOwnerInvitations(invitations: number) {
 async function seedExpansionPayment(leagueId: string, payerId: string, name: string) {
   const prisma = getPrisma();
   const contest = await prisma.contest.create({
-    data: { leagueId, ...await anySeason(prisma, new Date().getUTCFullYear()), name, status: ContestStatus.OPEN, selectionType: SelectionType.TIERED },
+    data: { leagueId, ...await anySeason(prisma, new Date().getUTCFullYear()), name, status: ContestStatus.OPEN, contestType: ContestType.TIERED },
   });
   const payment = await prisma.leaguePayment.create({
     data: { leagueId, contestId: contest.id, payerId, kind: 'CONTEST_EXPANSION_PAYMENTS_OFF', amountCents: 0, description: `Expanded ${name}` },

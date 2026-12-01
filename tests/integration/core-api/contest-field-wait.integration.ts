@@ -10,7 +10,7 @@ import {
   ContestOpeningReason,
   ProviderSyncFindingKind,
   SeasonSlotStatus,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
 } from '@poolmaster/shared/domain';
@@ -94,17 +94,17 @@ describe('createContestOpeningReader.isSlotFieldDecided against Postgres (#2015)
     const { event, semifinalStart, finalStart } = await knockout();
     const reader = createContestOpeningReader(getAppPrisma());
     const now = new Date();
-    const open = (selectionType: SelectionType, startSlot: typeof finalStart) => contestOpening(reader, event.id, { selectionType, startSlot }, now);
+    const open = (contestType: ContestType, startSlot: typeof finalStart) => contestOpening(reader, event.id, { contestType, startSlot }, now);
 
-    expect(await open(SelectionType.TIERED, finalStart)).toMatchObject({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED });
-    expect(await open(SelectionType.PICK_EM, finalStart)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
-    expect(await open(SelectionType.BRACKET, finalStart)).not.toMatchObject({ reason: ContestOpeningReason.FIELD_NOT_DECIDED });
-    expect(await open(SelectionType.TIERED, semifinalStart)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
+    expect(await open(ContestType.TIERED, finalStart)).toMatchObject({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED });
+    expect(await open(ContestType.PICK_EM, finalStart)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
+    expect(await open(ContestType.BRACKET, finalStart)).not.toMatchObject({ reason: ContestOpeningReason.FIELD_NOT_DECIDED });
+    expect(await open(ContestType.TIERED, semifinalStart)).toMatchObject({ opening: ContestOpening.OPEN, reason: null });
   });
 });
 
 describe('the lifecycle\'s finding for a field contest that can never open, against Postgres (#2015)', () => {
-  async function draftAtFinal(selectionType: SelectionType) {
+  async function draftAtFinal(contestType: ContestType) {
     const prisma = getPrisma();
     const ready = await knockout();
     const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: ready.event.sportLeagueSeasonId }, select: { championshipYear: true } });
@@ -112,7 +112,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
     await prisma.contest.create({
       data: {
         leagueId: league.id, sportLeagueSeasonId: ready.event.sportLeagueSeasonId, championshipYear: season.championshipYear,
-        name: 'Final pool', status: 'DRAFT', selectionType,
+        name: 'Final pool', status: 'DRAFT', contestType,
         seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: ready.finalSlot } },
       },
     });
@@ -125,7 +125,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
   const findingsOf = (sportEventId: string) => getPrisma().providerSyncFinding.findMany({ where: { sportEventId, kind: ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN }, select: { severity: true, status: true } });
 
   it('raises one open FIELD_CONTEST_CANNOT_OPEN warning for the event when a draft tiered contest\'s first slot starts with a team undecided', async () => {
-    const { event } = await draftAtFinal(SelectionType.TIERED);
+    const { event } = await draftAtFinal(ContestType.TIERED);
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
     if (sportEvent === null) throw new Error('The event was not read back.');
 
@@ -136,7 +136,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
   });
 
   it('resolves the event\'s warning on the next sweep once the final\'s last team is placed, since the draft can open now', async () => {
-    const { event, decideFinal } = await draftAtFinal(SelectionType.TIERED);
+    const { event, decideFinal } = await draftAtFinal(ContestType.TIERED);
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
     if (sportEvent === null) throw new Error('The event was not read back.');
     await integrationEventLifecycle().activateContestsPastCutoff(sportEvent);
@@ -148,7 +148,7 @@ describe('the lifecycle\'s finding for a field contest that can never open, agai
   });
 
   it('raises nothing for a draft pick\'em contest on the same final, which picks sides', async () => {
-    const { event } = await draftAtFinal(SelectionType.PICK_EM);
+    const { event } = await draftAtFinal(ContestType.PICK_EM);
     const sportEvent = await new PrismaSportEventRepository(getAppPrisma()).findById(event.id);
     if (sportEvent === null) throw new Error('The event was not read back.');
 

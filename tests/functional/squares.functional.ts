@@ -19,7 +19,7 @@ import {
   recordEventMatchResult,
   listEventSquaresGames,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, isAtPlace, MatchSide, matchPlaceOf, PeriodUnit, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, isAtPlace, MatchSide, matchPlaceOf, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import { SquaresBoardResponseSchema, SquaresGameChoicesResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
@@ -136,14 +136,14 @@ describe('SDK Functional: Super Bowl squares', () => {
         name: `Super Bowl Squares ${RUN}`,
         sportEventIds: [event.id],
         sportEventRoundMatchGameId: superBowlGameId,
-        selectionType: SelectionType.SQUARES,
+        contestType: ContestType.SQUARES,
         templateId: preset.id,
       },
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;
     // Rules sent as the configuration, as Create contest sends them, are taken as they are: the
-    // request's rules union must not strip the box limit while it tries the other selection types.
+    // request's rules union must not strip the box limit while it tries the other contest types.
     const configured = await createContest({
       client: commissioner.client,
       path: { id: league.id },
@@ -151,9 +151,9 @@ describe('SDK Functional: Super Bowl squares', () => {
         name: `Configured Squares ${RUN}`,
         sportEventIds: [event.id],
         sportEventRoundMatchGameId: superBowlGameId,
-        selectionType: SelectionType.SQUARES,
+        contestType: ContestType.SQUARES,
         templateId: preset.id,
-        configuration: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 7, maxEntriesPerSquad: 1 },
+        configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 7, maxEntriesPerSquad: 1 },
       },
     });
     expect([configured.response?.status, configured.error?.error.message]).toEqual([201, undefined]);
@@ -212,14 +212,14 @@ describe('SDK Functional: Super Bowl squares', () => {
     expectFunctionalError(await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, selectionType: SelectionType.SQUARES, templateId: preset.id },
+      body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, contestType: ContestType.SQUARES, templateId: preset.id },
     }), { status: 422, code: 'CONTEST_SQUARES_GAME_STARTED' });
     const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId: nfl.id, active: true } })).data).templates
       .find((template) => template.contestFormat !== ContestFormat.SQUARES), 'an NFL preset other than squares');
     expectFunctionalError(await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Late ${otherPreset.templateKey} ${RUN}`, sportEventIds: [event.id], selectionType: otherPreset.selectionType, templateId: otherPreset.id },
+      body: { name: `Late ${otherPreset.templateKey} ${RUN}`, sportEventIds: [event.id], contestType: otherPreset.contestType, templateId: otherPreset.id },
     }), { status: 422, code: 'CONTEST_FIRST_GAME_STARTED' });
     const live = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: bob.client, path: { contestId } })).data);
     expect(live.contestStatus).toBe(ContestStatus.ACTIVE);
@@ -294,7 +294,7 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
           name: `College Squares ${tag}`,
           sportEventIds: [loaded.id],
           sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, loaded.id, final.id),
-          selectionType: SelectionType.SQUARES,
+          contestType: ContestType.SQUARES,
           templateId: preset.id,
         },
       });

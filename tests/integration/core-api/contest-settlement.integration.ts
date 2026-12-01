@@ -131,7 +131,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
           ...(await contestOnEvents(prisma, [event.id])),
           name: `Invalid Settlement ${suffix}`,
           status: 'ACTIVE',
-          selectionType: 'TIERED',
+          contestType: 'TIERED',
         },
       }),
       // #246: the golf fallback is gone, so a configuration without a scoring rule is
@@ -447,14 +447,14 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Unplayed Settlement ${suffix}`,
         status: 'ACTIVE',
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
       },
     });
     await prisma.contestConfiguration.create({
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        configJson: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 },
+        configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
         participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
@@ -549,14 +549,14 @@ async function createSettlementContest(input: {
       ...(await contestOnEvents(prisma, [input.sportEventId])),
       name: input.name,
       status: input.status ?? 'ACTIVE',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 },
+      configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
       ...(input.withScoringRule !== false && {
         participantScoringRules: {
           create: {

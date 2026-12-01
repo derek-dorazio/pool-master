@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isTierSetEditable, SeasonSlotStatus, SelectionType, SportEventStatus, TemplateCoverageMode, TIER_SET_SELECTION_TYPES, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TIER_SET_CONTEST_TYPES, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -77,9 +77,9 @@ describe('chooseTierSetSlots', () => {
   });
 });
 
-describe('TIER_SET_SELECTION_TYPES', () => {
-  it('names the tiered roster and the budget pick as the only selection types that pick from a tier set', () => {
-    expect([...TIER_SET_SELECTION_TYPES].sort()).toEqual([SelectionType.BUDGET_PICK, SelectionType.TIERED].sort());
+describe('TIER_SET_CONTEST_TYPES', () => {
+  it('names the tiered roster and the budget pick as the only contest types that pick from a tier set', () => {
+    expect([...TIER_SET_CONTEST_TYPES].sort()).toEqual([ContestType.BUDGET_PICK, ContestType.TIERED].sort());
   });
 });
 

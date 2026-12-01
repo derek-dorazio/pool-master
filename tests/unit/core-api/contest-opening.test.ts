@@ -4,7 +4,7 @@
  * cutoff).
  */
 import { sportEventSlots, sportPlay } from '../../support/sport-play';
-import { ContestOpening, ContestOpeningReason, SelectionType, SportEventStatus, Sport } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, SportEventStatus, Sport } from '@poolmaster/shared/domain';
 import {
   contestOpening,
   eventContestOpenings,
@@ -52,9 +52,9 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
   };
 }
 
-const TIERED = { selectionType: SelectionType.TIERED };
-const BRACKET = { selectionType: SelectionType.BRACKET };
-const SQUARES = { selectionType: SelectionType.SQUARES };
+const TIERED = { contestType: ContestType.TIERED };
+const BRACKET = { contestType: ContestType.BRACKET };
+const SQUARES = { contestType: ContestType.SQUARES };
 
 describe('contestOpening', () => {
   it('is OPEN for a released event with its field loaded that has not started', async () => {
@@ -105,7 +105,7 @@ describe('contestOpening', () => {
 });
 
 describe('contestOpening\'s reason for each wait and close (#2015)', () => {
-  const reasonOf = async (sportEvent: ContestCreateSportEventState | null, setup: { selectionType: SelectionType }, options: Parameters<typeof reader>[1] = {}) =>
+  const reasonOf = async (sportEvent: ContestCreateSportEventState | null, setup: { contestType: ContestType }, options: Parameters<typeof reader>[1] = {}) =>
     (await contestOpening(reader(sportEvent, options), 'event-1', setup, NOW)).reason;
 
   it('names the wait: release first, then the field, then a bracket\'s teams', async () => {
@@ -133,23 +133,23 @@ describe('contestOpening holds a field contest for the teams of the slot it star
   const playoffs = (overrides: Partial<ContestCreateSportEventState> = {}) => event({ slotDefinitionIds: ['wild-card', 'divisional', 'conference'], ...overrides });
 
   it('is NOT_YET for a tiered, budget or sweepstakes contest on a slot whose teams wait on earlier games', async () => {
-    for (const selectionType of [SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW]) {
-      const window = await contestOpening(reader(playoffs(), { slotFieldDecided: false }), 'event-1', { selectionType, ...AT_DIVISIONAL }, NOW);
-      expect([selectionType, window.opening, window.reason, window.closesAt]).toEqual([selectionType, ContestOpening.NOT_YET, ContestOpeningReason.FIELD_NOT_DECIDED, LATER]);
+    for (const contestType of [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]) {
+      const window = await contestOpening(reader(playoffs(), { slotFieldDecided: false }), 'event-1', { contestType, ...AT_DIVISIONAL }, NOW);
+      expect([contestType, window.opening, window.reason, window.closesAt]).toEqual([contestType, ContestOpening.NOT_YET, ContestOpeningReason.FIELD_NOT_DECIDED, LATER]);
     }
   });
 
   it('opens a bracket or pick\'em on that slot, whose picks can be "winner of", and asks nothing of its teams', async () => {
-    for (const selectionType of [SelectionType.BRACKET, SelectionType.PICK_EM]) {
+    for (const contestType of [ContestType.BRACKET, ContestType.PICK_EM]) {
       const ask = reader(playoffs(), { slotFieldDecided: false });
-      expect((await contestOpening(ask, 'event-1', { selectionType, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+      expect((await contestOpening(ask, 'event-1', { contestType, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
       expect(ask.isSlotFieldDecided).not.toHaveBeenCalled();
     }
   });
 
   it('opens a field contest once the slot\'s teams are decided, and asks about the slot it starts at', async () => {
     const ask = reader(playoffs(), { slotFieldDecided: true });
-    expect((await contestOpening(ask, 'event-1', { selectionType: SelectionType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(ask, 'event-1', { contestType: ContestType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
     expect(ask.isSlotFieldDecided).toHaveBeenCalledWith('event-1', 'divisional-2027');
   });
 
@@ -158,8 +158,8 @@ describe('contestOpening holds a field contest for the teams of the slot it star
     const atWildCard = { startSlot: { seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card' } };
     const asOneField = reader(playoffs({ playsMatches: false }), { slotFieldDecided: false });
 
-    expect((await contestOpening(atFirst, 'event-1', { selectionType: SelectionType.TIERED, ...atWildCard }, NOW)).opening).toBe(ContestOpening.OPEN);
-    expect((await contestOpening(asOneField, 'event-1', { selectionType: SelectionType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(atFirst, 'event-1', { contestType: ContestType.TIERED, ...atWildCard }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(asOneField, 'event-1', { contestType: ContestType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
     expect([atFirst.isSlotFieldDecided, asOneField.isSlotFieldDecided].map((ask) => jest.mocked(ask).mock.calls.length)).toEqual([0, 0]);
   });
 });
@@ -174,37 +174,37 @@ describe('contestOpening starts from the event-level rule (#1932)', () => {
     ['a draft past its start', event({ status: SportEventStatus.DRAFT, startDate: EARLIER })],
     ['over', event({ status: SportEventStatus.COMPLETED, startDate: EARLIER })],
   ];
-  const SETUPS = Object.values(SelectionType).map((selectionType) => ({ selectionType }));
+  const SETUPS = Object.values(ContestType).map((contestType) => ({ contestType }));
 
   it.each(EVENTS)('for an event %s, every setup is CLOSED or NOT_YET whenever the event-level row is, with its reason, and OPEN where it is and its own checks pass', async (_name, sportEvent) => {
     for (const setup of SETUPS) {
-      const row = eventOpening(sportEvent, setup.selectionType, NOW);
+      const row = eventOpening(sportEvent, setup.contestType, NOW);
       const window = await contestOpening(reader(sportEvent), 'event-1', setup, NOW);
       if (row.opening === ContestOpening.OPEN) {
         // With its own checks passing (a squares game ahead, the bracket set), an OPEN row stays OPEN.
-        expect([setup.selectionType, window.opening]).toEqual([setup.selectionType, ContestOpening.OPEN]);
+        expect([setup.contestType, window.opening]).toEqual([setup.contestType, ContestOpening.OPEN]);
       } else {
-        expect([setup.selectionType, window.opening, window.reason]).toEqual([setup.selectionType, row.opening, row.reason]);
+        expect([setup.contestType, window.opening, window.reason]).toEqual([setup.contestType, row.opening, row.reason]);
       }
     }
   });
 
   it('agrees with the event list\'s row for squares on a knockout with no game left only by narrowing it: OPEN in the list, CLOSED on create', async () => {
     const underWay = event({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER });
-    expect(eventOpening(underWay, SelectionType.SQUARES, NOW).opening).toBe(ContestOpening.OPEN);
+    expect(eventOpening(underWay, ContestType.SQUARES, NOW).opening).toBe(ContestOpening.OPEN);
     expect((await contestOpening(reader(underWay, { squaresKickoff: null }), 'event-1', SQUARES, NOW)).opening).toBe(ContestOpening.CLOSED);
   });
 });
 
-describe('eventContestOpenings, the event list\'s openings per selection type (#1929)', () => {
+describe('eventContestOpenings, the event list\'s openings per contest type (#1929)', () => {
   function facts(overrides: Partial<EventOpeningFacts> = {}): EventOpeningFacts {
     return { sport: Sport.BASKETBALL, status: SportEventStatus.SCHEDULED, startDate: LATER, participantCount: 64, ...sportPlay(overrides.sport ?? Sport.BASKETBALL), slotDefinitions: sportEventSlots(overrides.sport ?? Sport.BASKETBALL), ...overrides };
   }
-  const byType = (rows: EventContestOpening[]) => Object.fromEntries(rows.map((row) => [row.selectionType, row])) as Record<SelectionType, EventContestOpening>;
+  const byType = (rows: EventContestOpening[]) => Object.fromEntries(rows.map((row) => [row.contestType, row])) as Record<ContestType, EventContestOpening>;
 
   it('opens every format basketball offers on a contest-ready event', () => {
     const rows = eventContestOpenings(facts(), NOW);
-    expect(rows.map((row) => row.selectionType)).toEqual(['TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'PICK_EM', 'BRACKET', 'SURVIVOR', 'SQUARES']);
+    expect(rows.map((row) => row.contestType)).toEqual(['TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'PICK_EM', 'BRACKET', 'SURVIVOR', 'SQUARES']);
     expect(rows.every((row) => row.opening === ContestOpening.OPEN)).toBe(true);
   });
 
@@ -216,7 +216,7 @@ describe('eventContestOpenings, the event list\'s openings per selection type (#
 
   it('keeps a knockout under way open to squares alone, closing every other format, a bracket included', () => {
     const rows = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER }), NOW));
-    expect(rows.BRACKET).toEqual({ selectionType: 'BRACKET', opening: 'CLOSED', reason: 'EVENT_STARTED' });
+    expect(rows.BRACKET).toEqual({ contestType: 'BRACKET', opening: 'CLOSED', reason: 'EVENT_STARTED' });
     expect(rows.SQUARES.opening).toBe(ContestOpening.OPEN);
     expect(rows.TIERED.opening).toBe(ContestOpening.CLOSED);
     expect(rows.PICK_EM.opening).toBe(ContestOpening.CLOSED);

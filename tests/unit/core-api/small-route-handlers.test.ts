@@ -181,7 +181,7 @@ describe('contest config template handlers', () => {
 
   it.each<[string, Error, number, string]>([
     ['a missing template with 404 CONTEST_CONFIG_TEMPLATE_NOT_FOUND', new ContestConfigTemplateNotFoundError('t1'), 404, 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND'],
-    ['rules of another selection type with 422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH', new ContestConfigTemplateRulesMismatchError('TIERED', 'DRAFT'), 422, 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH'],
+    ['rules of another contest type with 422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH', new ContestConfigTemplateRulesMismatchError('TIERED', 'DRAFT'), 422, 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH'],
   ])('answers an update of %s', async (_label, error, status, code) => {
     const handlers = createContestConfigTemplateHandlers({ updateTemplate: () => Promise.reject(error) } as unknown as ContestConfigTemplateService, new ReadCache(60_000));
 
@@ -262,7 +262,7 @@ describe('squares handlers', () => {
 
 describe('selection handlers', () => {
   const view = {
-    contest: { id: 'c1', name: 'Pool', selectionType: 'TIERED', drawnAt: null },
+    contest: { id: 'c1', name: 'Pool', contestType: 'TIERED', drawnAt: null },
     entries: [],
     selectionGroups: [],
     picks: [],

@@ -14,7 +14,7 @@ import {
   ContestStatus,
   MatchSide,
   PickOutcome,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   UpsetBonusRule,
   contestEntrySlotTiebreaker,
@@ -76,11 +76,11 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
   const contest = world.addContest(league.id, {
     name: 'Bracket pool',
     status: options.contestStatus ?? ContestStatus.ACTIVE,
-    selectionType: SelectionType.BRACKET,
+    contestType: ContestType.BRACKET,
     sportEventIds: [sportEvent.id],
   });
   const configuration = world.addConfiguration(contest.id, {
-    configJson: { selectionType: SelectionType.BRACKET },
+    configJson: { contestType: ContestType.BRACKET },
   });
   const rules = options.rules?.(configuration.id)
     ?? [knockoutScoringRule(configuration.id, { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.NONE } })];
@@ -296,11 +296,11 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second bracket pool',
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.BRACKET,
+      contestType: ContestType.BRACKET,
       sportEventIds: [context.sportEvent.id],
     });
     context.world.addConfiguration(second.id, {
-      configJson: { selectionType: SelectionType.BRACKET },
+      configJson: { contestType: ContestType.BRACKET },
     });
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
@@ -378,7 +378,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
 
   it('leaves a pick\'em contest on the completed event unsettled and ACTIVE', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.PICK_EM });
+    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
     context.completeEvent();
 
     const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
@@ -405,7 +405,7 @@ describe('ContestService.getBracketLeaderboard', () => {
 
   it('refuses a contest that is not a bracket with CONTEST_FORMAT_MISMATCH', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.PICK_EM });
+    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
 
     const error = await refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id));
 
@@ -503,7 +503,7 @@ describe('Stored bracket leaderboards (#1435)', () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK);
     await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
-    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.SQUARES });
+    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.SQUARES });
 
     await expect(context.contestService.rebuildLeaderboardSnapshots({ sportEventIds: [], contestIds: [context.contest.id] })).resolves.toBe(0);
     expect(context.world.leaderboardSnapshots.rows.size).toBe(1);
@@ -655,7 +655,7 @@ describe('ContestService — roster reads and writes a prediction contest refuse
 
   it('refuses the roster leaderboard of a pick\'em contest with CONTEST_FORMAT_MISMATCH', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.PICK_EM });
+    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
 
     const error = await context.contestService.getLeaderboard(context.contest.id, context.viewer.id).then(() => undefined, (caught: unknown) => caught);
 
@@ -726,7 +726,7 @@ describe('ContestService.livePositionsOf', () => {
 
   it('ranks nobody in a squares contest, whose grid has no places until it settles', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.SQUARES });
+    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.SQUARES });
 
     expect(await context.contestService.livePositionsOf(context.contest.id)).toEqual([]);
   });

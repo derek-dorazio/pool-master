@@ -108,7 +108,7 @@ describe('LeagueService.countLeagueActivity', () => {
         championshipYear: 2026,
         name: `Contest ${status}`,
         status,
-        selectionType: 'TIERED' as const,
+        contestType: 'TIERED' as const,
       })),
     });
 

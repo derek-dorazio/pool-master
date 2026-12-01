@@ -5,7 +5,7 @@ import type {
   SlotKind,
   SportEventParticipantStatus,
   ParticipantType,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
 } from './enums';
@@ -120,7 +120,7 @@ export interface ContestConfiguration extends DomainEntity {
   contestId: string;
   /** The template the contest was made from (#2014): every contest has one. */
   templateId: string;
-  /** The contest's rules; its `selectionType` matches the contest's (#93). */
+  /** The contest's rules; its `contestType` matches the contest's (#93). */
   configJson?: ContestRules;
   minimumEntries?: number;
   maxEntriesPerSquad?: number | null;
@@ -142,7 +142,7 @@ export interface ContestConfigTemplate extends DomainEntity {
   /** The slot definitions the template covers, in play order: where it is offered (#2010). */
   slots: ContestTemplateSlot[];
   /** How an entry in a contest created from this template picks; its contest format follows (#2051). */
-  selectionType: SelectionType;
+  contestType: ContestType;
   templateKey: string;
   name: string;
   description: string;

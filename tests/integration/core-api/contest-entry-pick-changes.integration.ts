@@ -112,7 +112,7 @@ async function seedFixture(): Promise<FormatFixture> {
       ...(await contestOnEvents(prisma, [sportEvent.id])),
       name: `Invariant Contest ${suffix}`,
       status: 'OPEN',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
     },
   });
   // The event's one covered slot: a roster entry's one row sits on it.

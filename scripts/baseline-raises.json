@@ -1230,6 +1230,42 @@
       "key": "fakeContestEntryEventStandingRepo",
       "now": 0,
       "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SelectionType",
+      "now": 0,
+      "reason": "retired by #2192"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "selectionType",
+      "now": 0,
+      "reason": "retired by #2192"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "selection_type",
+      "now": 0,
+      "reason": "retired by #2192"
+    },
+    {
+      "file": "scripts/sport-registry-frozen.json",
+      "key": "export:registry.ts:sportAllowsContestType",
+      "now": 1,
+      "reason": "renamed by #2192 from its SelectionType name, which goes to 0"
+    },
+    {
+      "file": "scripts/sport-registry-frozen.json",
+      "key": "field:contestTypes",
+      "now": 1,
+      "reason": "renamed by #2192 from its SelectionType name, which goes to 0"
+    },
+    {
+      "file": "scripts/web-shared-imports-baseline.json",
+      "key": "sportAllowsContestType",
+      "now": 1,
+      "reason": "renamed by #2192 from its SelectionType name, which goes to 0"
     }
   ]
 }

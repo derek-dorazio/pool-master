@@ -13,7 +13,7 @@ import {
   HomeAway,
   MatchStatus,
   PickEmMode,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   contestEntrySlotStatus,
   entrySlotOfEvent,
@@ -37,7 +37,7 @@ const NOW = new Date('2026-09-10T20:00:00.000Z');
 const at = (offsetHours: number) => new Date(NOW.getTime() + offsetHours * HOUR);
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 
-function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; selectionType?: SelectionType } = {}) {
+function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; contestType?: ContestType } = {}) {
   const logger = fakeLogger();
   /** When set, the next write decides its change and then fails, as a write the database refuses after the check does. */
   let failNextWrite = false;
@@ -60,16 +60,16 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; sele
   const cancelled = week.addGame(sportEvent.id, 4, at(50), MatchStatus.CANCELLED);
   const otherWeekGame = week.addGame(otherEvent.id, 5, at(170));
 
-  const selectionType = options.selectionType ?? SelectionType.PICK_EM;
+  const contestType = options.contestType ?? ContestType.PICK_EM;
   const mode = options.mode ?? PickEmMode.CONFIDENCE;
   const contest = world.addContest(league.id, {
     name: 'Confidence pool',
     status: options.contestStatus ?? ContestStatus.OPEN,
-    selectionType,
+    contestType,
     sportEventIds: [sportEvent.id],
   });
-  world.addConfiguration(contest.id, selectionType === SelectionType.PICK_EM
-    ? { configJson: { selectionType: SelectionType.PICK_EM, mode, againstTheSpread: false } }
+  world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
+    ? { configJson: { contestType: ContestType.PICK_EM, mode, againstTheSpread: false } }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEvent(contest, sportEvent.id) ?? undefined);
@@ -188,7 +188,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
   });
 
   it('refuses game picks on a roster contest with 409 CONTEST_FORMAT_MISMATCH', async () => {
-    const context = setup({ selectionType: SelectionType.TIERED });
+    const context = setup({ contestType: ContestType.TIERED });
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
       'CONTEST_FORMAT_MISMATCH', 409,
@@ -672,7 +672,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
 
     const view = await context.service.getGamePicks(context.input);
 
-    expect(view).toMatchObject({ selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false, tiebreakerValue: 41, points: 0, maxPossiblePoints: 6 });
+    expect(view).toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false, tiebreakerValue: 41, points: 0, maxPossiblePoints: 6 });
     const thursday = expectDefined(view.games.find((game) => game.match.id === context.games.thursday.id));
     expect(thursday.sides.map((side) => side.predictedTeam)).toEqual(thursday.sides.map((side) => side.team));
     expect(thursday.pickScore).toEqual({ outcome: 'PENDING', points: null });
@@ -744,7 +744,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
 });
 
 describe('PredictionService.previewGames on a pick\'em setup, before it is saved', () => {
-  const CONFIDENCE = { selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
+  const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
 
   it('lists the week\'s games without the cancelled one, with the trial picks and the setup\'s mode', async () => {
     const context = setup();
@@ -768,7 +768,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
 
     const preview = await context.service.previewGames({
       sportEventId: context.sportEvent.id,
-      rules: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
       picks: [context.pick(context.games.thursday, 3)],
     });
 

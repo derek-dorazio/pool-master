@@ -15,7 +15,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardo
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
-import { uncachedStatement } from '../../support/put-back-sql';
+import { asBeforeContestTypeRename, uncachedStatement } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -143,7 +143,7 @@ describe('the tier set migration', () => {
       await tx.$executeRaw`${uncachedStatement()} INSERT INTO "sport_event_participant_valuations" ("id", "sport_event_participant_id", "sport_event_tier_id", "tier_order_index", "tier_assigned_source", "price", "price_assigned_source", "updated_at") VALUES
         (${bracketValuation}::uuid, ${bracketRow.id}::uuid, ${tierTwo}::uuid, 1, 'AUTO_ODDS', 9000, 'AUTO_ODDS', now()),
         (${unslottedValuation}::uuid, ${noSlotRow.id}::uuid, ${unslottedTier}::uuid, 1, 'MANUAL', NULL, NULL, now())`;
-      for (const statement of statementsOf(readFileSync(MIGRATION, 'utf8'))) {
+      for (const statement of asBeforeContestTypeRename(statementsOf(readFileSync(MIGRATION, 'utf8')))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }
@@ -203,12 +203,12 @@ describe('the tier set migration', () => {
       }
       await tx.contestConfigTemplate.create({
         data: {
-          sportLeagueId: tournament.sportLeagueId, coverageMode: 'FROM_SLOT', selectionType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
+          sportLeagueId: tournament.sportLeagueId, coverageMode: 'FROM_SLOT', contestType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
           sortOrder: 1, configJson: {}, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } },
         },
       });
       await tx.$executeRaw`${uncachedStatement()} INSERT INTO "sport_event_tiers" ("id", "sport_event_id", "tier_key", "tier_number", "updated_at") VALUES (${tierId}::uuid, ${tournament.id}::uuid, 'tier-1', 1, now())`;
-      for (const statement of statementsOf(readFileSync(MIGRATION, 'utf8'))) {
+      for (const statement of asBeforeContestTypeRename(statementsOf(readFileSync(MIGRATION, 'utf8')))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }

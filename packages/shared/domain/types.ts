@@ -34,7 +34,7 @@ import type {
   ParticipantStatus,
   ParticipantType,
   SeasonSlotStatus,
-  SelectionType,
+  ContestType,
   SlotKind,
   Sport,
   SquadMembershipStatus,
@@ -294,7 +294,7 @@ export interface Contest extends DomainEntity {
   sportEventIds: string[];
   name: string;
   status: ContestStatus;
-  selectionType: SelectionType;
+  contestType: ContestType;
   sport?: Sport;
   /** The URL segment of that sport, read with it (#2042). */
   sportUrlSegment?: string;

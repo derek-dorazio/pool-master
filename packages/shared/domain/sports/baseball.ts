@@ -1,4 +1,4 @@
-import { SelectionType, Sport } from '../enums';
+import { ContestType, Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -14,7 +14,7 @@ import type { SportDefinition } from './sport-definition';
 export const baseballSportDefinition: SportDefinition = {
   sport: Sport.BASEBALL,
   name: 'Baseball',
-  selectionTypes: [SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW, SelectionType.BRACKET, SelectionType.SURVIVOR],
+  contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR],
   scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // A four-round postseason reads Wild Card Series, Division Series, League Championship Series,
   // World Series; a shorter one keeps the names counted back from its final.

@@ -56,7 +56,7 @@ function previewGame(matchNumber: number, pick: PreviewGame['pick'] = null): Pre
 function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPreviewResponse {
   return {
     sportEventId: 'event-1',
-    selectionType: 'PICK_EM',
+    contestType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
     pickedCount: 0,
@@ -81,31 +81,31 @@ const previewPickOf = (team: typeof bills, confidence?: number | null) => ({
 
 describe('previewRulesFor', () => {
   it('sends a tiered setup\'s pick rules without its entry limit', () => {
-    expect(previewRulesFor({ selectionType: 'TIERED', picksPerTier: 2, countedScores: 4, maxEntriesPerSquad: 2 })).toEqual({
+    expect(previewRulesFor({ contestType: 'TIERED', picksPerTier: 2, countedScores: 4, maxEntriesPerSquad: 2 })).toEqual({
       kind: 'roster',
-      rules: { selectionType: 'TIERED', picksPerTier: 2, countedScores: 4 },
+      rules: { contestType: 'TIERED', picksPerTier: 2, countedScores: 4 },
     });
   });
 
   it('sends a budget setup as a roster preview and pick\'em, bracket and survivor as game previews', () => {
-    expect(previewRulesFor({ selectionType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 })?.kind).toBe('roster');
-    expect(previewRulesFor({ selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true })).toEqual({
+    expect(previewRulesFor({ contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 })?.kind).toBe('roster');
+    expect(previewRulesFor({ contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true })).toEqual({
       kind: 'games',
-      rules: { selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
+      rules: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
     });
-    expect(previewRulesFor({ selectionType: 'BRACKET' })).toEqual({
+    expect(previewRulesFor({ contestType: 'BRACKET' })).toEqual({
       kind: 'games',
-      rules: { selectionType: 'BRACKET' },
+      rules: { contestType: 'BRACKET' },
     });
-    expect(previewRulesFor({ selectionType: 'SURVIVOR', reuseTeamsOnceAllUsed: false })).toEqual({
+    expect(previewRulesFor({ contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: false })).toEqual({
       kind: 'games',
-      rules: { selectionType: 'SURVIVOR', reuseTeamsOnceAllUsed: false },
+      rules: { contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: false },
     });
   });
 
   it('has no preview for a random draw or squares, which have no picks page', () => {
-    expect(previewRulesFor({ selectionType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 })).toBeNull();
-    expect(previewRulesFor({ selectionType: 'SQUARES', maxSquaresPerEntry: 10 })).toBeNull();
+    expect(previewRulesFor({ contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 })).toBeNull();
+    expect(previewRulesFor({ contestType: 'SQUARES', maxSquaresPerEntry: 10 })).toBeNull();
   });
 });
 
@@ -115,7 +115,7 @@ describe('pickPreviewUnavailableReason', () => {
     event: ready,
     participant: golfer,
     rulesError: null,
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     tierCount: 6,
     ...overrides,
   });
@@ -125,8 +125,8 @@ describe('pickPreviewUnavailableReason', () => {
   });
 
   it('turns the preview off for a sweepstakes and squares, saying why', () => {
-    expect(reason({ selectionType: 'RANDOM_DRAW' })).toContain('sweepstakes');
-    expect(reason({ selectionType: 'SQUARES' })).toContain('no picks page');
+    expect(reason({ contestType: 'RANDOM_DRAW' })).toContain('sweepstakes');
+    expect(reason({ contestType: 'SQUARES' })).toContain('no picks page');
   });
 
   it('turns the preview off until an event is chosen and the rules read', () => {
@@ -137,7 +137,7 @@ describe('pickPreviewUnavailableReason', () => {
   it('turns the preview off while the field is not loaded, the tiers are not set, or a budget field is not priced', () => {
     expect(reason({ event: { participantCount: 0, pricing: null } })).toBe('This event\'s golfers aren\'t loaded yet, so there is nothing to pick from.');
     expect(reason({ tierCount: 0 })).toContain('tiers aren\'t set yet');
-    expect(reason({ selectionType: 'BUDGET_PICK' })).toBe('This event\'s golfers aren\'t priced yet.');
+    expect(reason({ contestType: 'BUDGET_PICK' })).toBe('This event\'s golfers aren\'t priced yet.');
   });
 });
 
@@ -166,7 +166,7 @@ describe('trial game picks', () => {
 
   it('builds on the picks that still stand, so a bracket pick the server dropped stays dropped', () => {
     // Game 2's earlier pick no longer stands: the answer shows it with none.
-    const week = toPreviewWeek(preview({ selectionType: 'BRACKET', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
+    const week = toPreviewWeek(preview({ contestType: 'BRACKET', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
 
     expect(previewTeamPick(week, week.games[0], chiefs)).toEqual([
       { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-chiefs' },
@@ -174,7 +174,7 @@ describe('trial game picks', () => {
   });
 
   it('keeps only the one new pick in a survivor week', () => {
-    const week = toPreviewWeek(preview({ selectionType: 'SURVIVOR', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
+    const week = toPreviewWeek(preview({ contestType: 'SURVIVOR', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
 
     expect(previewTeamPick(week, week.games[1], chiefs)).toEqual([
       { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' },
@@ -198,19 +198,19 @@ describe('nextTrialIds', () => {
   it('adds a tapped golfer and drops a held one, in tap order', () => {
     const tier = group('tier-1', ['a', 'b', 'c'], ['a'], 2);
 
-    expect(nextTrialIds({ selectionType: 'TIERED' }, tier, 'b', ['x', 'a'])).toEqual(['x', 'a', 'b']);
-    expect(nextTrialIds({ selectionType: 'TIERED' }, tier, 'a', ['x', 'a'])).toEqual(['x']);
+    expect(nextTrialIds({ contestType: 'TIERED' }, tier, 'b', ['x', 'a'])).toEqual(['x', 'a', 'b']);
+    expect(nextTrialIds({ contestType: 'TIERED' }, tier, 'a', ['x', 'a'])).toEqual(['x']);
   });
 
   it('swaps the newest pick out of a full tier, as an entry\'s tap does', () => {
     const tier = group('tier-1', ['a', 'b', 'c'], ['a', 'b'], 2);
 
-    expect(nextTrialIds({ selectionType: 'TIERED' }, tier, 'c', ['b', 'a'])).toEqual(['b', 'c']);
+    expect(nextTrialIds({ contestType: 'TIERED' }, tier, 'c', ['b', 'a'])).toEqual(['b', 'c']);
   });
 
   it('takes no one new onto a full budget roster', () => {
     const field = group('field', ['a', 'b', 'c'], ['a', 'b'], 2);
 
-    expect(nextTrialIds({ selectionType: 'BUDGET_PICK' }, field, 'c', ['a', 'b'])).toEqual(['a', 'b']);
+    expect(nextTrialIds({ contestType: 'BUDGET_PICK' }, field, 'c', ['a', 'b'])).toEqual(['a', 'b']);
   });
 });

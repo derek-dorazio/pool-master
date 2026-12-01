@@ -16,7 +16,7 @@ import {
   GameSideStatus,
   PickOutcome,
   ParticipantStandingStatus,
-  SelectionType,
+  ContestType,
   SlotKind,
   Sport,
   SportEventStatus,
@@ -499,7 +499,7 @@ describe('LiveStandings.queueDue', () => {
     const contest = world.addContest(league.id, {
       name: 'Majors Pool',
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       sportEventIds: [masters.id, pga.id],
     });
     const ana = member(league.id, 'Ana');
@@ -545,15 +545,15 @@ describe('LiveStandings.queueDue', () => {
   });
 
   /** A live prediction contest of three weeks whose first week settled at `settledAt`. */
-  async function liveWeeks(selectionType: typeof SelectionType.PICK_EM | typeof SelectionType.SURVIVOR, settledAt: Date) {
+  async function liveWeeks(contestType: typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR, settledAt: Date) {
     const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
     const week1 = world.addSportEvent({ name: 'Week 1', startDate: new Date('2026-09-11T00:20:00.000Z'), status: SportEventStatus.COMPLETED });
     const week2 = world.addSportEvent({ name: 'Week 2', startDate: new Date('2026-09-18T00:15:00.000Z'), status: SportEventStatus.SCHEDULED });
     const week3 = world.addSportEvent({ name: 'Week 3', startDate: new Date('2026-09-25T00:15:00.000Z'), status: SportEventStatus.SCHEDULED });
     const contest = world.addContest(league.id, {
-      name: selectionType === SelectionType.PICK_EM ? 'NFL Pick\'em' : 'Last One Standing',
+      name: contestType === ContestType.PICK_EM ? 'NFL Pick\'em' : 'Last One Standing',
       status: ContestStatus.ACTIVE,
-      selectionType,
+      contestType,
       sportEventIds: [week1.id, week2.id, week3.id],
     });
     await settle(contest.id, week1.id, 'e1', settledAt);
@@ -618,7 +618,7 @@ describe('LiveStandings.queueDue', () => {
 
   it('sends a settled pick\'em week\'s results once the buffer has passed: the week\'s winner and leaders, the season, next week and a picks link for readers with an entry, but not after the last week', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
-    const { league, contest, week1, week2, week3 } = await liveWeeks(SelectionType.PICK_EM, settledAt);
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.PICK_EM, settledAt);
     const ana = member(league.id, 'Ana');
     const ben = member(league.id, 'Ben');
     const casey = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
@@ -660,7 +660,7 @@ describe('LiveStandings.queueDue', () => {
 
   it('counts a week that finished with nothing to settle, as one no entry submitted, as played rather than still to come, so the last settled week sends nothing', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
-    const { league, contest, week1, week2, week3 } = await liveWeeks(SelectionType.PICK_EM, settledAt);
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.PICK_EM, settledAt);
     const ana = member(league.id, 'Ana');
     pickEmBoards.set(contest.id, pickEmBoard(contest.id, [week1.id, week2.id, week3.id], [
       { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
@@ -718,7 +718,7 @@ describe('LiveStandings.queueDue', () => {
 
   it('sends a settled survivor week\'s results with how many are still in, telling each reader whose entry went out how, and a picks link only to readers with an entry still in', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
-    const { league, contest, week1, week2, week3 } = await liveWeeks(SelectionType.SURVIVOR, settledAt);
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.SURVIVOR, settledAt);
     const ana = member(league.id, 'Ana');
     const ben = member(league.id, 'Ben');
     survivorBoards.set(contest.id, survivorBoard(contest.id, [week1.id, week2.id, week3.id], [
@@ -743,7 +743,7 @@ describe('LiveStandings.queueDue', () => {
 
   it('tells no reader an entry is out when it lost a life it stays in with, and counts it still in, in a two-life survivor contest', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
-    const { league, contest, week1, week2, week3 } = await liveWeeks(SelectionType.SURVIVOR, settledAt);
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.SURVIVOR, settledAt);
     const ana = member(league.id, 'Ana');
     const ben = member(league.id, 'Ben');
     survivorBoards.set(contest.id, survivorBoard(contest.id, [week1.id, week2.id, week3.id], [
@@ -767,7 +767,7 @@ describe('LiveStandings.queueDue', () => {
     const contest = world.addContest(league.id, {
       name: 'Majors Pool',
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       sportEventIds: [masters.id, pga.id, open.id],
     });
     const ana = member(league.id, 'Ana');
@@ -789,7 +789,7 @@ describe('LiveStandings.queueDue', () => {
     const contest = world.addContest(league.id, {
       name: 'March Madness',
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.BRACKET,
+      contestType: ContestType.BRACKET,
       sportEventIds: [tournament.id],
     });
     matches.set(tournament.id, [
@@ -859,7 +859,7 @@ describe('LiveStandings.queueDue', () => {
     const done = new Date('2026-04-30T04:30:00.000Z');
     const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
     const playoffs = world.addSportEvent({ name: 'NBA Playoffs', sport: 'BASKETBALL', startDate: new Date('2026-04-18T17:00:00.000Z'), status: SportEventStatus.IN_PROGRESS });
-    const contest = world.addContest(league.id, { name: 'Playoff Bracket', status: ContestStatus.ACTIVE, selectionType: SelectionType.BRACKET, sportEventIds: [playoffs.id] });
+    const contest = world.addContest(league.id, { name: 'Playoff Bracket', status: ContestStatus.ACTIVE, contestType: ContestType.BRACKET, sportEventIds: [playoffs.id] });
     slotNames = ['First Round', 'Conference Semifinals', 'Conference Finals', 'NBA Finals'];
     matches.set(playoffs.id, [
       game(1, MatchStatus.COMPLETED, after(done, -2880)),
@@ -1023,7 +1023,7 @@ describe('LiveStandings.queueDue', () => {
 
   it('shows no week score for an entry the week placed without points, and no season score for an entry the season has not placed', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
-    const { league, contest, week1, week2, week3 } = await liveWeeks(SelectionType.PICK_EM, settledAt);
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.PICK_EM, settledAt);
     const ana = member(league.id, 'Ana');
     const board = pickEmBoard(contest.id, [week1.id, week2.id, week3.id], [
       { entryId: 'e1', squad: ana.squad, position: 1, total: 0, week1: { position: 1, points: 0 } },
@@ -1040,7 +1040,7 @@ describe('LiveStandings.queueDue', () => {
 
   it('names the round a survivor entry went out in when its week has more than one, and counts entries still in when the board has no week for the event', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
-    const { league, contest, week1, week2, week3 } = await liveWeeks(SelectionType.SURVIVOR, settledAt);
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.SURVIVOR, settledAt);
     const ben = member(league.id, 'Ben');
     const board = survivorBoard(contest.id, [week1.id, week2.id, week3.id], [
       { entryId: 'e1', squad: ben.squad, position: 1, weeksSurvived: 1 },

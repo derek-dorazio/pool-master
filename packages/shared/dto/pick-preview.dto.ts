@@ -11,7 +11,7 @@ import {
   SurvivorContestRulesSchema,
   TieredContestRulesSchema,
 } from '../domain/contest-rules';
-import { PickEmMode, SelectionType } from '../domain/enums';
+import { PickEmMode, ContestType } from '../domain/enums';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
 import { GamePickDtoSchema, GamePickGameDtoSchema, GamePickWriteSchema } from './predictions.dto';
 
@@ -22,7 +22,7 @@ export const PICK_PREVIEW_PICKS_MAX = 200;
 
 export const RosterPickPreviewRequestSchema = z.object({
   sportEventId: z.uuid().describe('The event the setup is for: its field, tiers and prices are the ones shown.'),
-  rules: z.discriminatedUnion('selectionType', [TieredContestRulesSchema, BudgetContestRulesSchema])
+  rules: z.discriminatedUnion('contestType', [TieredContestRulesSchema, BudgetContestRulesSchema])
     .describe('The setup\'s rules as the form holds them now, unsaved: a tiered or a budget setup.'),
   sportEventParticipantIds: z.array(z.uuid()).max(PICK_PREVIEW_PICKS_MAX)
     .refine((ids) => new Set(ids).size === ids.length, { error: 'Each golfer is picked at most once.' })
@@ -32,7 +32,7 @@ export type RosterPickPreviewRequest = z.infer<typeof RosterPickPreviewRequestSc
 
 export const RosterPickPreviewResponseSchema = z.object({
   sportEventId: z.uuid(),
-  selectionType: z.enum([SelectionType.TIERED, SelectionType.BUDGET_PICK]),
+  contestType: z.enum([ContestType.TIERED, ContestType.BUDGET_PICK]),
   rosterSize: z.number().int().describe('How many picks an entry makes under these rules: the tiers used times picks per tier, or the budget roster.'),
   selectionGroups: z.array(SelectionGroupDtoSchema).describe('The field as members pick from it: one group per tier, or the whole field dearest first in a budget setup. The trial picks are marked selected.'),
   availableParticipantIds: z.array(z.uuid()).describe('The field rows that can be picked: every row not withdrawn.'),
@@ -46,7 +46,7 @@ export type RosterPickPreviewResponse = z.infer<typeof RosterPickPreviewResponse
 
 export const GamePickPreviewRequestSchema = z.object({
   sportEventId: z.uuid().describe('The event the setup is for: its games and lines are the ones shown.'),
-  rules: z.discriminatedUnion('selectionType', [
+  rules: z.discriminatedUnion('contestType', [
     PickEmContestRulesSchema,
     // Last, with bracket, as in every rules union: see the note above `ContestRulesSchema`.
     SurvivorContestRulesSchema,
@@ -75,7 +75,7 @@ export type GamePickPreviewGameDto = z.infer<typeof GamePickPreviewGameDtoSchema
 
 export const GamePickPreviewResponseSchema = z.object({
   sportEventId: z.uuid(),
-  selectionType: z.enum([SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR]),
+  contestType: z.enum([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em setup\'s mode; null in a bracket or survivor setup.'),
   againstTheSpread: z.boolean().describe('Whether picks would be scored against each game\'s spread. Only a pick\'em setup can be.'),
   pickedCount: z.number().int().describe('How many games hold a trial pick that stands.'),

@@ -174,8 +174,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
     sport,
     name: 'Bohler Masters Tiered',
     status: 'OPEN',
-    contestType: 'ROSTER',
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     myEntryIds: ['entry-1'],
     ...overrides,
     sportEvents: events,
@@ -253,7 +252,7 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     contestName: 'Bohler Masters Tiered',
     sportEventId: 'event-1',
     acceptsPicks: true,
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     isCommissioner: false,
     rosterSize: totalPicks,
     status: 'LIVE',
@@ -368,7 +367,7 @@ describe('ContestEntryPage', () => {
         contestName: 'Bohler Masters Tiered',
         sportEventId: 'event-1',
         acceptsPicks: true,
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         isCommissioner: false,
         rosterSize: 2,
         status: 'LIVE',
@@ -664,7 +663,7 @@ describe('ContestEntryPage', () => {
         sportEventId: 'event-1',
         // The event is under way, so the server takes no more pick changes.
         acceptsPicks: false,
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         isCommissioner: false,
         rosterSize: 1,
         status: 'COMPLETE',
@@ -1458,9 +1457,9 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     const spent = selectedParticipantIds.reduce((sum, id) => sum + (PRICES[id] ?? 0), 0);
     return {
       ...buildSelectionState([field]),
-      selectionType: 'BUDGET_PICK',
+      contestType: 'BUDGET_PICK',
       lineupSummary: {
-        selectionType: 'BUDGET_PICK',
+        contestType: 'BUDGET_PICK',
         salaryCap: 15000,
         spent,
         remaining: 15000 - spent,
@@ -1476,7 +1475,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
-        contest: contestFixture({ name: 'Bohler Masters Budget', selectionType: 'BUDGET_PICK' }),
+        contest: contestFixture({ name: 'Bohler Masters Budget', contestType: 'BUDGET_PICK' }),
       },
     });
     getSelectionStateMock.mockResolvedValue({ data: budgetState(selectedParticipantIds, summary) });
@@ -1649,7 +1648,7 @@ describe('ContestEntryPage — a random-draw entry', () => {
     };
     return {
       ...buildSelectionState([field]),
-      selectionType: 'RANDOM_DRAW',
+      contestType: 'RANDOM_DRAW',
       drawnAt,
       // A dealt contest takes no more pick changes.
       acceptsPicks: drawnAt === null,
@@ -1663,7 +1662,7 @@ describe('ContestEntryPage — a random-draw entry', () => {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
-        contest: contestFixture({ name: 'Masters Sweepstake', selectionType: 'RANDOM_DRAW' }),
+        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW' }),
       },
     });
     getSelectionStateMock.mockResolvedValue({ data: drawState(dealtIds, drawnAt) });

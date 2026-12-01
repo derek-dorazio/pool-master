@@ -12,7 +12,7 @@
   "export:registry.ts:SPORT_DEFINITIONS",
   "export:registry.ts:SUPPORTED_SPORTS",
   "export:registry.ts:getSportDefinition",
-  "export:registry.ts:sportAllowsSelectionType",
+  "export:registry.ts:sportAllowsContestType",
   "export:round-label.ts:seriesWinsNeeded",
   "export:running.ts:runningSportDefinition",
   "export:scoring-family.ts:ScoringFamily",
@@ -32,6 +32,6 @@
   "field:name",
   "field:pickEm",
   "field:scoringDefinitions",
-  "field:selectionTypes",
+  "field:contestTypes",
   "field:sport"
 ]

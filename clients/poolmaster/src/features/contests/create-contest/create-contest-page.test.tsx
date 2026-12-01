@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { SUPPORTED_SPORTS, SelectionType, SlotKind } from '@poolmaster/shared/domain';
+import { SUPPORTED_SPORTS, ContestType, SlotKind } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -28,9 +28,9 @@ function queriesSlot(options: TemplateQuery, slotDefinitionId: string): boolean 
 }
 
 /** The drawing How to Play shows for a format, to compare the preview's picture against. */
-function formatPictureMarkup(selectionType: SelectionType) {
+function formatPictureMarkup(contestType: ContestType) {
   const host = document.createElement('div');
-  host.innerHTML = renderToStaticMarkup(<FormatIllustration selectionType={selectionType} />);
+  host.innerHTML = renderToStaticMarkup(<FormatIllustration contestType={contestType} />);
   return host.firstElementChild?.innerHTML;
 }
 
@@ -254,7 +254,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           slots: [templateSlotFixture(sportSlotId('GOLF'))],
           sportLeagueId: 'GOLF-league',
           contestFormat: 'ROSTER',
-          selectionType: 'TIERED',
+          contestType: 'TIERED',
           templateKey: 'golf-tiered-pick-6',
           name: 'Select one from each tier, 4 count',
           description: 'Default golf tiered template',
@@ -264,7 +264,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           rulesLimits: RULES_LIMITS,
           configuration: {
             maxEntriesPerSquad: 1,
-            selectionType: 'TIERED',
+            contestType: 'TIERED',
             picksPerTier: 1,
             countedScores: 4,
           },
@@ -275,7 +275,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           slots: [templateSlotFixture(sportSlotId('GOLF'))],
           sportLeagueId: 'GOLF-league',
           contestFormat: 'ROSTER',
-          selectionType: 'TIERED',
+          contestType: 'TIERED',
           templateKey: 'golf-tiered-pick-12',
           name: 'Select two from each tier, 8 count',
           description: 'Pick two golfers from each seeded tier.',
@@ -285,7 +285,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           rulesLimits: RULES_LIMITS,
           configuration: {
             maxEntriesPerSquad: 1,
-            selectionType: 'TIERED',
+            contestType: 'TIERED',
             picksPerTier: 2,
             countedScores: 8,
           },
@@ -362,21 +362,21 @@ const BASKETBALL_BRACKET_TEMPLATE_ID = '80300000-0000-4000-8000-000000000002';
 
 /** Basketball's own setups, one a format, since every contest starts from one (#2014). */
 function basketballPresets(): Array<Record<string, unknown>> {
-  const preset = (id: string, selectionType: string, contestFormat: string, configuration: Record<string, unknown>) => ({
+  const preset = (id: string, contestType: string, contestFormat: string, configuration: Record<string, unknown>) => ({
     id,
     coverageMode: 'ONE_SLOT',
     slots: [templateSlotFixture(sportSlotId('BASKETBALL'))],
     sportLeagueId: 'ncaa-men',
     contestFormat,
-    selectionType,
-    templateKey: `ncaa-men-${selectionType.toLowerCase()}`,
-    name: `NCAA ${selectionType}`,
-    description: `NCAA ${selectionType}.`,
+    contestType,
+    templateKey: `ncaa-men-${contestType.toLowerCase()}`,
+    name: `NCAA ${contestType}`,
+    description: `NCAA ${contestType}.`,
     sortOrder: 1,
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
-    configuration: { selectionType, maxEntriesPerSquad: 1, ...configuration },
+    configuration: { contestType, maxEntriesPerSquad: 1, ...configuration },
   });
   return [
     preset(BASKETBALL_PICK_EM_TEMPLATE_ID, 'PICK_EM', 'PREDICTION', { mode: 'STRAIGHT_UP', againstTheSpread: false }),
@@ -488,9 +488,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'Masters Tournament Pick 6',
       sportEventIds: ['event-1'],
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       templateId: '11111111-1111-4111-8111-111111111111',
-      configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     });
   });
 
@@ -552,7 +552,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toEqual(expect.objectContaining({
       templateId: '33333333-3333-4333-8333-333333333333',
-      configuration: { selectionType: 'TIERED', picksPerTier: 2, countedScores: 8, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'TIERED', picksPerTier: 2, countedScores: 8, maxEntriesPerSquad: 1 },
     }));
   });
 
@@ -573,7 +573,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toHaveProperty('templateId', '11111111-1111-4111-8111-111111111111');
-    expect(submittedBody()).toEqual(expect.objectContaining({ configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 5 } }));
+    expect(submittedBody()).toEqual(expect.objectContaining({ configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 5 } }));
   });
 
   it('resets scores that count to all but two tiers\' worth when picks per tier changes', async () => {
@@ -610,7 +610,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
             slots: [templateSlotFixture(sportSlotId('GOLF'))],
             sportLeagueId: 'GOLF-league',
             contestFormat: 'ROSTER',
-            selectionType: 'TIERED',
+            contestType: 'TIERED',
             templateKey: 'golf-tiered-custom',
             name: 'Select two from each tier, 10 count',
             description: 'A root admin template that departs from the formula.',
@@ -618,7 +618,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
             isDefault: true,
             active: true,
             rulesLimits: RULES_LIMITS,
-            configuration: { maxEntriesPerSquad: 1, selectionType: 'TIERED', picksPerTier: 2, countedScores: 10 },
+            configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 10 },
           },
         ],
       },
@@ -738,8 +738,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
     const before = (await screen.findByTestId('contest-members-will-see-picture')).innerHTML;
     fireEvent.click(screen.getByTestId('contest-format-BRACKET'));
 
-    await waitFor(() => expect(screen.getByTestId('contest-members-will-see-picture').innerHTML).toBe(formatPictureMarkup(SelectionType.BRACKET)));
-    expect(before).not.toBe(formatPictureMarkup(SelectionType.BRACKET));
+    await waitFor(() => expect(screen.getByTestId('contest-members-will-see-picture').innerHTML).toBe(formatPictureMarkup(ContestType.BRACKET)));
+    expect(before).not.toBe(formatPictureMarkup(ContestType.BRACKET));
   });
 
   it('creates a confidence pick\'em on its first week as a prediction contest with the mode chosen and no scoring settings, since the mode alone scores it', async () => {
@@ -766,9 +766,9 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'Week 1 Pick’em',
       sportEventIds: ['week-1'],
-      selectionType: 'PICK_EM',
+      contestType: 'PICK_EM',
       templateId: BASKETBALL_PICK_EM_TEMPLATE_ID,
-      configuration: { selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: false, maxEntriesPerSquad: 1 },
     });
   });
 
@@ -799,10 +799,10 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(submittedBody()).toEqual({
       name: 'March Madness Bracket',
       sportEventIds: ['bb-1'],
-      selectionType: 'BRACKET',
+      contestType: 'BRACKET',
       templateId: BASKETBALL_BRACKET_TEMPLATE_ID,
       configuration: {
-        selectionType: 'BRACKET',
+        contestType: 'BRACKET',
         maxEntriesPerSquad: 1,
         scoring: {
           participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS',
@@ -831,7 +831,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       slots: [templateSlotFixture(sportSlotId('BASKETBALL'))],
       sportLeagueId: 'ncaa-men',
       contestFormat: 'PREDICTION',
-      selectionType: 'BRACKET',
+      contestType: 'BRACKET',
       templateKey,
       name,
       description: `${name}.`,
@@ -839,7 +839,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
-      configuration: { selectionType: 'BRACKET', maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'BRACKET', maxEntriesPerSquad: 1 },
       ...overrides,
     });
     const BRACKET_TEMPLATES = [
@@ -993,7 +993,7 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     slots: [templateSlotFixture(sportSlotId('GOLF'))],
     sportLeagueId: PGA_LEAGUE_ID,
     contestFormat: 'ROSTER',
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     templateKey: 'golf-tiered-pick-6',
     name: 'Select one from each tier, 4 count',
     description: 'The PGA TOUR\'s golf default',
@@ -1001,7 +1001,7 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
-    configuration: { maxEntriesPerSquad: 1, selectionType: 'TIERED', picksPerTier: 1, countedScores: 4 },
+    configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
   };
   // The LPGA Tour's own copy of the same setup, never its default here.
   const LPGA_PICK_6 = { ...PGA_DEFAULT, id: '62400000-0000-4000-8000-000000000004', sportLeagueId: LPGA_LEAGUE_ID, isDefault: false };
@@ -1015,7 +1015,7 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     // Listed after the league's pick 6, so which one starts checked is the default rule, not the list order.
     sortOrder: 2,
     isDefault,
-    configuration: { maxEntriesPerSquad: 1, selectionType: 'TIERED', picksPerTier: 2, countedScores: 8 },
+    configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 8 },
   });
 
   /** One LPGA-style event; the list answers that league's preset only when asked for the league. */
@@ -1071,7 +1071,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     slots: [templateSlotFixture(sportSlotId('GOLF'))],
     sportLeagueId: 'GOLF-league',
     contestFormat: 'ROSTER',
-    selectionType: 'BUDGET_PICK',
+    contestType: 'BUDGET_PICK',
     templateKey: 'golf-budget-pick-6',
     name: 'Pick 6 under the cap, 4 count',
     description: 'Default golf budget template',
@@ -1079,7 +1079,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
-    configuration: { maxEntriesPerSquad: 1, selectionType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 },
+    configuration: { maxEntriesPerSquad: 1, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 },
   };
 
   /** The common mocks with the budget preset added and the one event priced, or not. */
@@ -1138,9 +1138,9 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     expect(submittedBody()).toEqual({
       name: 'Masters Tournament Budget Pick 5',
       sportEventIds: ['event-1'],
-      selectionType: 'BUDGET_PICK',
+      contestType: 'BUDGET_PICK',
       templateId: BUDGET_TEMPLATE.id,
-      configuration: { selectionType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1 },
     });
   });
 
@@ -1170,7 +1170,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       slots: [templateSlotFixture(sportSlotId('GOLF'))],
       sportLeagueId: 'GOLF-league',
       contestFormat: 'ROSTER',
-      selectionType: 'RANDOM_DRAW',
+      contestType: 'RANDOM_DRAW',
       templateKey: 'golf-random-draw-1',
       name: 'Draw 1 golfer each',
       description: 'Golf sweepstake',
@@ -1178,7 +1178,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
-      configuration: { maxEntriesPerSquad: 1, selectionType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 },
+      configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 },
     },
     {
       id: '77777777-7777-4777-8777-777777777777',
@@ -1186,7 +1186,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       slots: [templateSlotFixture(sportSlotId('GOLF'))],
       sportLeagueId: 'GOLF-league',
       contestFormat: 'ROSTER',
-      selectionType: 'RANDOM_DRAW',
+      contestType: 'RANDOM_DRAW',
       templateKey: 'golf-random-draw-3-best-2',
       name: 'Draw 3 golfers each, 2 count',
       description: 'Golf sweepstake, best two of three',
@@ -1194,7 +1194,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
-      configuration: { maxEntriesPerSquad: 1, selectionType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2 },
+      configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2 },
     },
   ];
 
@@ -1220,7 +1220,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     await waitForStartingChoices();
     fireEvent.click(screen.getByTestId('contest-format-RANDOM_DRAW'));
 
-    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toHaveTextContent(enumLabel('SelectionType', SelectionType.RANDOM_DRAW));
+    expect(screen.getByTestId('contest-format-RANDOM_DRAW')).toHaveTextContent(enumLabel('ContestType', ContestType.RANDOM_DRAW));
     expect(screen.getByTestId('contest-template-golf-random-draw-1')).toBeChecked();
     expect(screen.getByTestId('contest-template-golf-random-draw-1')).toHaveTextContent('Draw 1 golfer each');
     expect(screen.getByTestId('contest-template-golf-random-draw-3-best-2')).toHaveTextContent('Draw 3 golfers each, 2 count');
@@ -1240,9 +1240,9 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     expect(submittedBody()).toEqual({
       name: 'Masters Tournament Sweepstake',
       sportEventIds: ['event-1'],
-      selectionType: 'RANDOM_DRAW',
+      contestType: 'RANDOM_DRAW',
       templateId: '77777777-7777-4777-8777-777777777777',
-      configuration: { selectionType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2, maxEntriesPerSquad: 1 },
     });
   });
 
@@ -1283,7 +1283,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
               slots: [templateSlotFixture(sportSlotId('HORSE_RACING'))],
               sportLeagueId: 'HORSE_RACING-league',
               contestFormat: 'ROSTER',
-              selectionType: 'TIERED',
+              contestType: 'TIERED',
               templateKey: 'horse-racing-tiered-pick-3',
               name: 'One horse from each tier, all count',
               description: 'Win / Place / Show',
@@ -1293,7 +1293,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
               rulesLimits: RULES_LIMITS,
               configuration: {
                 maxEntriesPerSquad: 1,
-                selectionType: 'TIERED',
+                contestType: 'TIERED',
                 picksPerTier: 1,
                 countedScores: 3,
                 scoring: {
@@ -1353,10 +1353,10 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     expect(submittedBody()).toEqual({
       name: 'Kentucky Derby Pick 3',
       sportEventIds: ['race-1'],
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       templateId: RACE_PRESET_ID,
       configuration: {
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         picksPerTier: 1,
         countedScores: 3,
         maxEntriesPerSquad: 1,
@@ -1402,14 +1402,14 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     templateKey: string,
     sortOrder: number,
     isDefault: boolean,
-    configuration: { selectionType: string; [setting: string]: unknown },
+    configuration: { contestType: string; [setting: string]: unknown },
   ) => ({
     id,
     coverageMode: 'ONE_SLOT',
     slots: [templateSlotFixture(sportSlotId('AUTO_RACING'))],
     sportLeagueId: FORMULA_1_LEAGUE_ID,
     contestFormat: 'ROSTER',
-    selectionType: configuration.selectionType,
+    contestType: configuration.contestType,
     templateKey,
     name: templateKey,
     description: 'Formula 1 points',
@@ -1422,11 +1422,11 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
   // The series' presets as the migration seeds them: budget is the default and sorts first.
   const FORMULA_1_PRESETS = [
     formula1Preset('62500000-0000-4000-8000-000000000011', 'formula-1-budget-points', 1, true,
-      { selectionType: 'BUDGET_PICK', rosterSize: 5, countedScores: 5 }),
+      { contestType: 'BUDGET_PICK', rosterSize: 5, countedScores: 5 }),
     formula1Preset('62500000-0000-4000-8000-000000000012', 'formula-1-tiered-points', 2, false,
-      { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4 }),
+      { contestType: 'TIERED', picksPerTier: 1, countedScores: 4 }),
     formula1Preset('62500000-0000-4000-8000-000000000013', 'formula-1-random-draw-points', 3, false,
-      { selectionType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 }),
+      { contestType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 }),
   ];
 
   /** Golf's catalog as before, and one released Formula 1 race, priced or not, set to 4 tiers. */
@@ -1484,7 +1484,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toMatchObject({
       sportEventIds: ['f1-race-1'],
-      selectionType: 'BUDGET_PICK',
+      contestType: 'BUDGET_PICK',
       templateId: '62500000-0000-4000-8000-000000000011',
     });
   });
@@ -1530,7 +1530,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     }).data.events);
     const nascarTiered = {
       ...formula1Preset('62400000-0000-4000-8000-000000000011', 'nascar-cup-tiered-points', 1, true,
-        { selectionType: 'TIERED', picksPerTier: 1, countedScores: 5 }),
+        { contestType: 'TIERED', picksPerTier: 1, countedScores: 5 }),
       sportLeagueId: NASCAR_LEAGUE_ID,
     };
     const golfEvents: ((options: unknown) => unknown) | undefined = listEventsMock.getMockImplementation();
@@ -1682,7 +1682,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     slots: [templateSlotFixture(sportSlotId('FOOTBALL'))],
     sportLeagueId: 'nfl',
     contestFormat: 'SQUARES',
-    selectionType: 'SQUARES',
+    contestType: 'SQUARES',
     templateKey: 'nfl-squares',
     name: 'Squares',
     description: 'Ten boxes an entry.',
@@ -1690,7 +1690,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
-    configuration: { selectionType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
+    configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
   };
 
   it('lists the playoffs under way for squares, offers its games still to kick off with the Super Bowl first, takes one entry per member, and creates the contest on the chosen game', async () => {
@@ -1720,10 +1720,10 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toMatchObject({
       sportEventIds: ['nfl-playoffs'],
-      selectionType: 'SQUARES',
+      contestType: 'SQUARES',
       sportEventRoundMatchGameId: 'game-afc-g1',
       templateId: NFL_SQUARES_TEMPLATE.id,
-      configuration: { selectionType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
     });
   });
 
@@ -1776,25 +1776,25 @@ describe('Commissioner tools › Contests › Create contest › templates by na
       id: '80200000-0000-4000-8000-000000000001',
       slots: [templateSlotFixture(WEEK_SLOT_ID)],
       contestFormat: 'PREDICTION',
-      selectionType: 'PICK_EM',
+      contestType: 'PICK_EM',
       templateKey: 'nfl-pick-em-straight-up',
       name: 'Pick’em: every game, straight up',
       description: 'Pick the winner of every game each week. Every right pick scores a point.',
       sortOrder: 1,
       isDefault: true,
-      configuration: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false, maxEntriesPerSquad: 1 },
     }),
     nflTemplate({
       id: '80200000-0000-4000-8000-000000000002',
       slots: [templateSlotFixture(WEEK_SLOT_ID)],
       contestFormat: 'PREDICTION',
-      selectionType: 'SURVIVOR',
+      contestType: 'SURVIVOR',
       templateKey: 'nfl-survivor',
       name: 'Survivor: 1 team a week, each team once',
       description: 'Pick one team to win each week, never the same team twice. A loss puts the entry out.',
       sortOrder: 4,
       isDefault: true,
-      configuration: { selectionType: 'SURVIVOR', maxEntriesPerSquad: 1 },
+      configuration: { contestType: 'SURVIVOR', maxEntriesPerSquad: 1 },
     }),
   ];
   const KNOCKOUT_TEMPLATES = [
@@ -1803,14 +1803,14 @@ describe('Commissioner tools › Contests › Create contest › templates by na
       slots: [templateSlotFixture(sportSlotId('FOOTBALL'))],
       sportLeagueId: 'FOOTBALL-league',
       contestFormat: 'ROSTER',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       templateKey: 'nfl-tiered-doubling',
       name: 'Tiered: 1 team per tier, doubling points',
       description: 'Pick one team from each tier. A win scores 1 point on Wild Card weekend, doubling each round to 8 for the Super Bowl.',
       sortOrder: 1,
       isDefault: true,
       configuration: {
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         picksPerTier: 1,
         countedScores: 7,
         maxEntriesPerSquad: 1,

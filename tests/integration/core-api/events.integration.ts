@@ -526,10 +526,10 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     // Tiered contests may start at the round of 64 or the round of 32; only a bracket lists the play-in.
     const template = { sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {} } as const;
     const templateIds: string[] = [];
-    for (const [selectionType, slot] of [['TIERED', roundOf64], ['BUDGET_PICK', roundOf32], ['BRACKET', playIn]] as const) {
+    for (const [contestType, slot] of [['TIERED', roundOf64], ['BUDGET_PICK', roundOf32], ['BRACKET', playIn]] as const) {
       // poolmaster-allow-query-in-loop: three templates, each with the slot it lists
       templateIds.push((await prisma.contestConfigTemplate.create({
-        data: { ...template, selectionType, active: true, templateKey: `slot-tiers-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId } } },
+        data: { ...template, contestType, active: true, templateKey: `slot-tiers-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId } } },
         select: { id: true },
       })).id);
     }
@@ -596,7 +596,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     const template = await prisma.contestConfigTemplate.create({
       data: {
         sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
-        selectionType: 'TIERED', active: true, templateKey: `still-in-${randomUUID()}`,
+        contestType: 'TIERED', active: true, templateKey: `still-in-${randomUUID()}`,
         slots: { create: slots.map((slot) => ({ sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId })) },
       },
       select: { id: true },
@@ -657,7 +657,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
           templateIds.push((await prisma.contestConfigTemplate.create({
             data: {
               sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
-              selectionType: 'TIERED', active: true, templateKey: `still-in-scaling-${randomUUID()}`,
+              contestType: 'TIERED', active: true, templateKey: `still-in-scaling-${randomUUID()}`,
               slots: { create: slots.map((slot) => ({ sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId })) },
             },
             select: { id: true },
@@ -707,7 +707,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     const created = await prisma.contestConfigTemplate.create({
       data: {
         sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {},
-        selectionType: 'TIERED', active: true, templateKey: `released-slot-tiers-${randomUUID()}`,
+        contestType: 'TIERED', active: true, templateKey: `released-slot-tiers-${randomUUID()}`,
         slots: { create: [first, later].map((slot) => ({ sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId })) },
       },
       select: { id: true },

@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import type { ContestDto } from '@/lib/api';
 import { Button, TeamLine } from '@/features/shared/ui';
@@ -8,7 +8,7 @@ import { formatPoints } from './bracket-layout';
 import { contestScoreUnit } from './contest-sport';
 import { SETTLED_NOTE, entryColumn, isMySquadsEntry, placeColumn, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, ScoreboardGrid, YourBestNote } from './leaderboard-kit';
-import { SELECTION_TYPE_ICONS } from './selection-type-icons';
+import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
 import { useContestLeague } from './use-contest-league';
 import { useBracketLeaderboardQuery } from './use-contest-leaderboard';
@@ -18,7 +18,7 @@ import { narrowToMyEntries, useMyEntriesFilter } from './use-my-entries-filter';
 /** The prefix of the board's test ids. */
 const TEST_ID = 'bracket-leaderboard';
 
-const BracketIcon = SELECTION_TYPE_ICONS[SelectionType.BRACKET];
+const BracketIcon = CONTEST_TYPE_ICONS[ContestType.BRACKET];
 
 /** A plain figure column: right picks, most possible. */
 function figureColumn(id: string, header: string, value: (row: BracketBoardRow) => number): ColumnDef<BracketBoardRow> {

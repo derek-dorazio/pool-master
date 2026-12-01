@@ -199,7 +199,7 @@ export const enUS = {
       UNCHANGED: 'Unchanged',
       SKIPPED: 'Not stored (no strokes)',
     },
-    SelectionType: {
+    ContestType: {
       TIERED: 'Tiered',
       BUDGET_PICK: 'Budget',
       RANDOM_DRAW: 'Sweepstakes',
@@ -1013,11 +1013,11 @@ export const enUS = {
     CONTEST_NOT_FOUND: 'Contest not found.',
     CONTEST_NOT_RANDOM_DRAW: 'This contest isn’t a sweepstakes, so there is no draw to run.',
     CONTEST_OPERATION_INVALID: 'This contest cannot be changed that way.',
-    CONTEST_RULES_SELECTION_TYPE_MISMATCH: 'These rules do not match the contest\'s pick type.',
+    CONTEST_RULES_CONTEST_TYPE_MISMATCH: 'These rules do not match the contest\'s pick type.',
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
     CONTEST_SCORING_ROUNDS_MISMATCH: 'The scoring does not match the event\'s rounds.',
     CONTEST_SCORING_SETTINGS_REQUIRED: 'This contest needs its scoring settings.',
-    CONTEST_SELECTION_TYPE_NOT_ALLOWED: 'That pick type is not offered for this event.',
+    CONTEST_TYPE_NOT_ALLOWED: 'That pick type is not offered for this event.',
     CONTEST_SPREAD_NOT_OFFERED: 'This contest cannot be scored against the spread.',
     CONTEST_SQUARES_GAME_INVALID: 'That game cannot be used for squares.',
     CONTEST_SQUARES_GAME_REQUIRED: 'Choose the game for squares.',

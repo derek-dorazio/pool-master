@@ -32,7 +32,7 @@ import {
   MatchSideOutcome,
   MatchSide,
   PickOutcome,
-  SelectionType,
+  ContestType,
   Sport,
   isAtPlace,
   matchPlaceOf,
@@ -247,14 +247,14 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // --- A bracket contest, opened and entered by three teams ----------------------------------
     const { commissioner, league, bob, cara } = await leagueOfThree('Sixteen');
     const alice = commissioner;
-    const templateId = await contestTemplateFor([eventId], SelectionType.BRACKET);
+    const templateId = await contestTemplateFor([eventId], ContestType.BRACKET);
     const contestBody = (overrides: Record<string, unknown> = {}) => ({
       name: `Bracket Pool ${RUN}`,
       sportEventIds: [eventId],
       templateId,
-      selectionType: SelectionType.BRACKET,
+      contestType: ContestType.BRACKET,
       configuration: {
-        selectionType: SelectionType.BRACKET,
+        contestType: ContestType.BRACKET,
         maxEntriesPerSquad: 1,
         scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues: [1, 2, 4, 8], upsetBonus: { rule: 'NONE' as const } } },
       },
@@ -266,8 +266,8 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
     const contestId = expectDefined(contest.data).contest.id;
     const stored = await getFunctionalPrisma().contestConfiguration.findUniqueOrThrow({ where: { contestId } });
-    expect(stored.configJson).toEqual({ selectionType: SelectionType.BRACKET });
-    expect(expectDefined(contest.data).contest).toMatchObject({ contestFormat: ContestFormat.PREDICTION, selectionType: SelectionType.BRACKET });
+    expect(stored.configJson).toEqual({ contestType: ContestType.BRACKET });
+    expect(expectDefined(contest.data).contest).toMatchObject({ contestFormat: ContestFormat.PREDICTION, contestType: ContestType.BRACKET });
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
 
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
@@ -290,7 +290,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const CARA = [1, 9, 12, 4, 11, 3, 10, 2, 1, 12, 3, 2, 12, 2, 2];
 
     const fresh = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(entries.alice) })).data);
-    expect(fresh).toMatchObject({ selectionType: SelectionType.BRACKET, mode: null, gameCount: 15, pickedCount: 0, tiebreakerValue: null, canSubmit: false });
+    expect(fresh).toMatchObject({ contestType: ContestType.BRACKET, mode: null, gameCount: 15, pickedCount: 0, tiebreakerValue: null, canSubmit: false });
     expect(predictedSeeds(fresh, at(1, 1))).toEqual([row(1), row(16)]);
     // Each team carries its seed, which the bracket shows beside its name.
     expect(pickSideOf(expectDefined(fresh.games.find((game) => isAtPlace(game, at(1, 1)))), HOME_SIDE).predictedTeam?.seedNumber).toBe(1);
@@ -479,10 +479,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       body: {
         name: `Playoff Bracket ${RUN}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], SelectionType.BRACKET),
-        selectionType: SelectionType.BRACKET,
+        templateId: await contestTemplateFor([eventId], ContestType.BRACKET),
+        contestType: ContestType.BRACKET,
         configuration: {
-          selectionType: SelectionType.BRACKET,
+          contestType: ContestType.BRACKET,
           maxEntriesPerSquad: 1,
           scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 2, 4], upsetBonus: { rule: 'NONE' } } },
         },
@@ -572,14 +572,14 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const template = await db.contestConfigTemplate.create({
       data: {
         sportLeagueId,
-        selectionType: SelectionType.BRACKET,
+        contestType: ContestType.BRACKET,
         templateKey: `play-in-bracket-${RUN}`,
         name: 'Bracket',
         description: 'Pick every game from the semi-finals on.',
         sortOrder: 1,
         coverageMode: 'ALL_LISTED',
         configJson: {
-          selectionType: SelectionType.BRACKET,
+          contestType: ContestType.BRACKET,
           maxEntriesPerSquad: 1,
           scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1, 4], upsetBonus: { rule: 'NONE' } } },
         },
@@ -597,7 +597,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const created = await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Play-in Bracket ${RUN}`, sportEventIds: [eventId], selectionType: SelectionType.BRACKET, templateId: template.id },
+      body: { name: `Play-in Bracket ${RUN}`, sportEventIds: [eventId], contestType: ContestType.BRACKET, templateId: template.id },
     });
     const contestId = expectDefined(created.data, JSON.stringify(created.error)).contest.id;
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);

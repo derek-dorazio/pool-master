@@ -4,7 +4,7 @@ import type {
   CupPointsTable,
   CupStanding,
   CupWeight,
-  SelectionType,
+  ContestType,
   SquadContestFinish,
 } from '../domain';
 
@@ -16,7 +16,7 @@ export interface CupContest {
   id: string;
   name: string;
   status: ContestStatus;
-  selectionType: SelectionType;
+  contestType: ContestType;
   cupWeight: CupWeight;
   /** When its first event starts. */
   firstEventStartsAt: Date;

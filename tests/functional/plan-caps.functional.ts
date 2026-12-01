@@ -17,7 +17,7 @@ import {
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/shared/generated/hey-api';
-import { LeaguePlan, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { LeaguePlan, ContestType, Sport } from '@poolmaster/shared/domain';
 import { LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema, SportLeaguesUsedResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, seedContestFixture, createTestEvent } from './builders';
@@ -141,7 +141,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       const create = (name: string, eventId: string, templateId: string) => createContest({
         client: commissioner.client,
         path: { id: league.id },
-        body: { name: `${name} ${RUN}`, sportEventIds: [eventId], selectionType: SelectionType.TIERED, templateId },
+        body: { name: `${name} ${RUN}`, sportEventIds: [eventId], contestType: ContestType.TIERED, templateId },
       });
       // Create contest offers both sports leagues; the API says which a new contest would put over the cap.
       const used = async () => SportLeaguesUsedResponseSchema.parse(expectDefined((await listSportLeaguesUsed({
@@ -191,7 +191,7 @@ describe('SDK Functional: plan caps (#947)', () => {
     await updateLeaguePlan({ client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.FREE } });
     const { contestId } = await seedContestFixture(league.id, {
       name: `Full House Picks ${RUN}`,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       configuration: { maxEntriesPerSquad: 25 },
     });
     const enter = () => enterContest({ client: commissioner.client, path: { contestId } });
@@ -211,10 +211,10 @@ describe('SDK Functional: plan caps (#947)', () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Usage Reader', leagueName: `Usage Club ${RUN}` });
     const { contestId } = await seedContestFixture(league.id, {
       name: `Usage Picks ${RUN}`,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       configuration: { maxEntriesPerSquad: 3 },
     });
-    await seedContestFixture(league.id, { name: `Usage Draft ${RUN}`, selectionType: SelectionType.TIERED, status: 'DRAFT' });
+    await seedContestFixture(league.id, { name: `Usage Draft ${RUN}`, contestType: ContestType.TIERED, status: 'DRAFT' });
     for (let entry = 1; entry <= 2; entry += 1) {
       expect((await enterContest({ client: commissioner.client, path: { contestId } })).response?.status).toBe(201);
     }

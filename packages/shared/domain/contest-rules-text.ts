@@ -6,8 +6,8 @@
 import { enumLabel } from '../display-strings/display-strings';
 import { SURVIVOR_LIVES_DEFAULT, type ContestRules } from './contest-rules';
 import { UpsetBonusRule, type KnockoutRoundPointsSettings } from './contest-scoring';
-import { isPredictionSelectionType } from './contest-validity';
-import { PickEmMode, SelectionType } from './enums';
+import { isPredictionContestType } from './contest-validity';
+import { PickEmMode, ContestType } from './enums';
 import type { SportNoun } from './sports';
 import { getTieredRosterSize } from './tiered-roster';
 
@@ -27,8 +27,8 @@ export function formatDollars(value: number) {
 }
 
 /** The name a commissioner and a member read for each way of picking: its display string. */
-export function formatSelectionTypeName(selectionType: SelectionType) {
-  return enumLabel('SelectionType', selectionType);
+export function formatContestTypeName(contestType: ContestType) {
+  return enumLabel('ContestType', contestType);
 }
 
 /** What each pick'em mode is called: whether an entry also ranks its picks by confidence. */
@@ -56,9 +56,9 @@ export function countParticipants(count: number, participant: SportNoun) {
   return pluralize(count, participant.one, participant.many);
 }
 
-type TieredRules = Extract<ContestRules, { selectionType: typeof SelectionType.TIERED }>;
-type BudgetRules = Extract<ContestRules, { selectionType: typeof SelectionType.BUDGET_PICK }>;
-type RandomDrawRules = Extract<ContestRules, { selectionType: typeof SelectionType.RANDOM_DRAW }>;
+type TieredRules = Extract<ContestRules, { contestType: typeof ContestType.TIERED }>;
+type BudgetRules = Extract<ContestRules, { contestType: typeof ContestType.BUDGET_PICK }>;
+type RandomDrawRules = Extract<ContestRules, { contestType: typeof ContestType.RANDOM_DRAW }>;
 
 /** "Every score counts.", "The best score counts." or "The best 4 scores count." */
 function formatCountedScores(countedScores: number, rosterSize: number | null) {
@@ -138,7 +138,7 @@ export function describeBracketRules() {
 
 /**
  * A contest's rules as one plain sentence, such as "Pick 1 golfer from each of 6 tiers. The best
- * 4 scores count." Keyed by selection type, so each new way of picking adds its own arm here.
+ * 4 scores count." Keyed by contest type, so each new way of picking adds its own arm here.
  * `tierCount` is the event's; an event with no tiers yet still reads sensibly. `participant` is
  * what the event's sport calls a competitor. `salaryCap` is the event's too, named in a budget
  * sentence when it is known.
@@ -149,20 +149,20 @@ export function formatContestRules(
   participant: SportNoun,
   salaryCap: number | null = null,
 ) {
-  switch (configuration.selectionType) {
-    case SelectionType.TIERED:
+  switch (configuration.contestType) {
+    case ContestType.TIERED:
       return formatTieredRules(configuration, tierCount, participant);
-    case SelectionType.BUDGET_PICK:
+    case ContestType.BUDGET_PICK:
       return formatBudgetRules(configuration, salaryCap, participant);
-    case SelectionType.RANDOM_DRAW:
+    case ContestType.RANDOM_DRAW:
       return formatRandomDrawRules(configuration, participant);
-    case SelectionType.PICK_EM:
+    case ContestType.PICK_EM:
       return describePickEmRules(configuration);
-    case SelectionType.BRACKET:
+    case ContestType.BRACKET:
       return describeBracketRules();
-    case SelectionType.SURVIVOR:
+    case ContestType.SURVIVOR:
       return describeSurvivorRules(configuration.reuseTeamsOnceAllUsed ?? true, configuration.lives ?? SURVIVOR_LIVES_DEFAULT);
-    case SelectionType.SQUARES:
+    case ContestType.SQUARES:
       return describeSquaresRules(configuration.maxSquaresPerEntry);
   }
 }
@@ -173,9 +173,9 @@ export function formatContestRules(
  * holds, and the upset bonus. A bracket scores the entry's picks, and a bye is never a pick, so
  * its sentence leaves the bye out.
  */
-export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, selectionType: SelectionType) {
+export function describeKnockoutRoundPoints(settings: KnockoutRoundPointsSettings, contestType: ContestType) {
   const perRound = `Points for a win in each round: ${settings.roundValues.join(', ')}.`;
-  const scoring = isPredictionSelectionType(selectionType) ? perRound : `${perRound} A bye counts as a win.`;
+  const scoring = isPredictionContestType(contestType) ? perRound : `${perRound} A bye counts as a win.`;
   switch (settings.upsetBonus.rule) {
     case UpsetBonusRule.NONE:
       return scoring;
@@ -207,28 +207,28 @@ export function formatEntriesPerTeamSentence(maxEntriesPerSquad: number | null |
  */
 export function suggestContestName(
   eventName: string,
-  selectionType: SelectionType,
+  contestType: ContestType,
   configuration: ContestRules | null,
   tierCount: number,
 ) {
-  switch (selectionType) {
-    case SelectionType.TIERED:
-      return configuration?.selectionType === SelectionType.TIERED && tierCount > 0
+  switch (contestType) {
+    case ContestType.TIERED:
+      return configuration?.contestType === ContestType.TIERED && tierCount > 0
         ? `${eventName} Pick ${getTieredRosterSize(tierCount, configuration.picksPerTier)}`
         : `${eventName} Tiered`;
-    case SelectionType.BUDGET_PICK:
-      return configuration?.selectionType === SelectionType.BUDGET_PICK
+    case ContestType.BUDGET_PICK:
+      return configuration?.contestType === ContestType.BUDGET_PICK
         ? `${eventName} Budget Pick ${configuration.rosterSize}`
         : `${eventName} Budget`;
-    case SelectionType.RANDOM_DRAW:
+    case ContestType.RANDOM_DRAW:
       return `${eventName} Sweepstake`;
-    case SelectionType.PICK_EM:
+    case ContestType.PICK_EM:
       return `${eventName} Pick’em`;
-    case SelectionType.BRACKET:
+    case ContestType.BRACKET:
       return `${eventName} Bracket`;
-    case SelectionType.SURVIVOR:
+    case ContestType.SURVIVOR:
       return `${eventName} Survivor`;
-    case SelectionType.SQUARES:
+    case ContestType.SQUARES:
       return `${eventName} Squares`;
   }
 }

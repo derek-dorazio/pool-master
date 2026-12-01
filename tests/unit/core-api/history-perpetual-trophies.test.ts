@@ -1,15 +1,15 @@
 /**
  * Perpetual trophies (#874): one per contest of one event the league runs again every year, the
- * same slot definitions and selection type (#2010), with a plate per year's winners.
+ * same slot definitions and contest type (#2010), with a plate per year's winners.
  */
 import type { SeriesContest } from '@poolmaster/shared/db';
-import { CupWeight, SelectionType, type LeagueYearFinish } from '@poolmaster/shared/domain';
+import { CupWeight, ContestType, type LeagueYearFinish } from '@poolmaster/shared/domain';
 import { buildPerpetualTrophies, isWeekOfGames } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 
 function contest(id: string, championshipYear: number, overrides: Partial<SeriesContest> = {}): SeriesContest {
   return {
     id,
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
     cupWeight: CupWeight.NORMAL,
     slotDefinitionIds: ['masters'],
     eventName: 'Masters Tournament',
@@ -37,9 +37,9 @@ function win(contestId: string, squadId: string, place = 1): LeagueYearFinish {
   };
 }
 
-/** A trophy as `[name, selectionType, [year, contestId, winners][]]`. */
+/** A trophy as `[name, contestType, [year, contestId, winners][]]`. */
 function shape(trophies: ReturnType<typeof buildPerpetualTrophies>) {
-  return trophies.map((trophy) => [trophy.name, trophy.selectionType, trophy.plates.map((plate) => [plate.year, plate.contestId, plate.winnerSquadIds])]);
+  return trophies.map((trophy) => [trophy.name, trophy.contestType, trophy.plates.map((plate) => [plate.year, plate.contestId, plate.winnerSquadIds])]);
 }
 
 describe('perpetual trophies', () => {
@@ -50,7 +50,7 @@ describe('perpetual trophies', () => {
     );
 
     expect(shape(trophies)).toEqual([
-      ['Masters Tournament', SelectionType.TIERED, [[2025, 'masters-2025', ['bogeys']], [2024, 'masters-2024', ['eagles', 'birdies']]]],
+      ['Masters Tournament', ContestType.TIERED, [[2025, 'masters-2025', ['bogeys']], [2024, 'masters-2024', ['eagles', 'birdies']]]],
     ]);
   });
 
@@ -62,13 +62,13 @@ describe('perpetual trophies', () => {
     const trophies = buildPerpetualTrophies([
       contest('tiered-2022', 2022),
       contest('tiered-2025', 2025),
-      contest('budget-2024', 2024, { selectionType: SelectionType.BUDGET_PICK }),
-      contest('budget-2025', 2025, { selectionType: SelectionType.BUDGET_PICK }),
+      contest('budget-2024', 2024, { contestType: ContestType.BUDGET_PICK }),
+      contest('budget-2025', 2025, { contestType: ContestType.BUDGET_PICK }),
     ], []);
 
     expect(shape(trophies)).toEqual([
-      ['Masters Tournament', SelectionType.BUDGET_PICK, [[2025, 'budget-2025', []], [2024, 'budget-2024', []]]],
-      ['Masters Tournament', SelectionType.TIERED, [[2025, 'tiered-2025', []], [2022, 'tiered-2022', []]]],
+      ['Masters Tournament', ContestType.BUDGET_PICK, [[2025, 'budget-2025', []], [2024, 'budget-2024', []]]],
+      ['Masters Tournament', ContestType.TIERED, [[2025, 'tiered-2025', []], [2022, 'tiered-2022', []]]],
     ]);
   });
 
@@ -90,14 +90,14 @@ describe('perpetual trophies', () => {
     const bracket = { count: 3, roundCount: 2, sendingWinnerOn: 2 };
     const bowl = { count: 1, roundCount: 1, sendingWinnerOn: 0 };
     const noGames = { count: 0, roundCount: 0, sendingWinnerOn: 0 };
-    const nfl = { sportLeagueName: 'NFL', selectionType: SelectionType.PICK_EM };
+    const nfl = { sportLeagueName: 'NFL', contestType: ContestType.PICK_EM };
     const trophies = buildPerpetualTrophies([
       contest('week-1-2024', 2024, { ...nfl, slotDefinitionIds: ['week-1'], eventName: 'NFL Week 1', slotName: null, games: week }),
       contest('week-1-2025', 2025, { ...nfl, slotDefinitionIds: ['week-1'], eventName: 'NFL Week 1', slotName: null, games: week }),
-      contest('bowl-2024', 2024, { ...nfl, selectionType: SelectionType.SQUARES, slotDefinitionIds: ['bowl'], eventName: 'Super Bowl', slotName: null, games: bowl }),
-      contest('bowl-2025', 2025, { ...nfl, selectionType: SelectionType.SQUARES, slotDefinitionIds: ['bowl'], eventName: 'Super Bowl', slotName: null, games: bowl }),
-      contest('playoffs-2024', 2024, { ...nfl, selectionType: SelectionType.BRACKET, slotDefinitionIds: ['playoffs'], eventName: 'NFL Playoffs', slotName: null, games: bracket }),
-      contest('playoffs-2025', 2025, { ...nfl, selectionType: SelectionType.BRACKET, slotDefinitionIds: ['playoffs'], eventName: 'NFL Playoffs', slotName: null, games: bracket }),
+      contest('bowl-2024', 2024, { ...nfl, contestType: ContestType.SQUARES, slotDefinitionIds: ['bowl'], eventName: 'Super Bowl', slotName: null, games: bowl }),
+      contest('bowl-2025', 2025, { ...nfl, contestType: ContestType.SQUARES, slotDefinitionIds: ['bowl'], eventName: 'Super Bowl', slotName: null, games: bowl }),
+      contest('playoffs-2024', 2024, { ...nfl, contestType: ContestType.BRACKET, slotDefinitionIds: ['playoffs'], eventName: 'NFL Playoffs', slotName: null, games: bracket }),
+      contest('playoffs-2025', 2025, { ...nfl, contestType: ContestType.BRACKET, slotDefinitionIds: ['playoffs'], eventName: 'NFL Playoffs', slotName: null, games: bracket }),
     ], []);
 
     expect(trophies.map((trophy) => trophy.name)).toEqual(['NFL Playoffs', 'Super Bowl']);
@@ -136,7 +136,7 @@ describe('perpetual trophy plates in one year', () => {
   });
 
   it('keeps one trophy for an event covering several slots whichever order they are read in, and none for an event in no slot', () => {
-    const championship = { sportLeagueName: 'NFL', selectionType: SelectionType.TIERED, eventName: 'Championship Weekend' };
+    const championship = { sportLeagueName: 'NFL', contestType: ContestType.TIERED, eventName: 'Championship Weekend' };
     const trophies = buildPerpetualTrophies([
       contest('cw-2024', 2024, { ...championship, slotDefinitionIds: ['afc', 'nfc'] }),
       contest('cw-2025', 2025, { ...championship, slotDefinitionIds: ['nfc', 'afc'] }),
@@ -144,6 +144,6 @@ describe('perpetual trophy plates in one year', () => {
       contest('unslotted-2025', 2025, { slotDefinitionIds: [], eventName: 'Unslotted' }),
     ], []);
 
-    expect(shape(trophies)).toEqual([['Championship Weekend', SelectionType.TIERED, [[2025, 'cw-2025', []], [2024, 'cw-2024', []]]]]);
+    expect(shape(trophies)).toEqual([['Championship Weekend', ContestType.TIERED, [[2025, 'cw-2025', []], [2024, 'cw-2024', []]]]]);
   });
 });

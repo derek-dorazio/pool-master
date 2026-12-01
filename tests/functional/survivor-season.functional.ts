@@ -27,7 +27,7 @@ import {
 
   ContestStatus,
   MatchSide,
-  SelectionType,
+  ContestType,
   Sport,
   SurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
@@ -217,9 +217,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
       body: {
         name: `Survivor ${RUN}`,
         sportEventIds: [week1.eventId, week2.eventId],
-        templateId: await contestTemplateFor([week1.eventId, week2.eventId], SelectionType.SURVIVOR),
-        selectionType: SelectionType.SURVIVOR,
-        configuration: { selectionType: SelectionType.SURVIVOR, maxEntriesPerSquad: 1 },
+        templateId: await contestTemplateFor([week1.eventId, week2.eventId], ContestType.SURVIVOR),
+        contestType: ContestType.SURVIVOR,
+        configuration: { contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1 },
       },
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
@@ -251,7 +251,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
       client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(1, 'home')] },
     })).data);
     expect(aliceWeek1).toMatchObject({
-      selectionType: SelectionType.SURVIVOR, mode: null, pickedCount: 1, tiebreakerMatchId: null, canSubmit: true,
+      contestType: ContestType.SURVIVOR, mode: null, pickedCount: 1, tiebreakerMatchId: null, canSubmit: true,
       survivor: { eliminatedInWeek: null, usedTeams: [] },
     });
     expect(aliceWeek1.games.flatMap((game) => (game.pick ? [game.sportEventRoundMatchId] : []))).toEqual([week1.gameId(1)]);
@@ -361,9 +361,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
       body: {
         name: `Survivor Cancel ${run}`,
         sportEventIds: [week.eventId],
-        templateId: await contestTemplateFor([week.eventId], SelectionType.SURVIVOR),
-        selectionType: SelectionType.SURVIVOR,
-        configuration: { selectionType: SelectionType.SURVIVOR, maxEntriesPerSquad: 1 },
+        templateId: await contestTemplateFor([week.eventId], ContestType.SURVIVOR),
+        contestType: ContestType.SURVIVOR,
+        configuration: { contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1 },
       },
     });
     const contestId = expectDefined(contest.data, JSON.stringify(contest.error)).contest.id;

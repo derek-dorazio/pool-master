@@ -1,4 +1,4 @@
-import { ContestStatus, SelectionType, formatSelectionTypeName } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, formatContestTypeName } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep } from '@/features/contests/my-contest-entry';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
@@ -108,7 +108,7 @@ function LiveHero({
   const { locale } = useDisplayPreferences();
   const testId = `league-home-hero-${contest.id}`;
   // A bracket contest's standings are their own read (#721).
-  const isBracket = contest.selectionType === SelectionType.BRACKET;
+  const isBracket = contest.contestType === ContestType.BRACKET;
   const rosterQuery = useContestLeaderboardQuery(contest.id, contest.status, { enabled: !isBracket });
   const bracketQuery = useBracketLeaderboardQuery(contest.id, contest.status, { enabled: isBracket });
   const standings = isBracket
@@ -247,7 +247,7 @@ function OpenHero({
         </>
       )}
       edge="open"
-      eyebrow={<Eyebrow tone="inverse">{`Open for entries · ${formatSelectionTypeName(contest.selectionType)}`}</Eyebrow>}
+      eyebrow={<Eyebrow tone="inverse">{`Open for entries · ${formatContestTypeName(contest.contestType)}`}</Eyebrow>}
       isHighlighted={isHighlighted}
       testId={testId}
       title={contest.name}

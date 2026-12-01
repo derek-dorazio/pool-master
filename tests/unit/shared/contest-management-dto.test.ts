@@ -13,26 +13,26 @@ describe('contest-management dto schemas', () => {
     const parsed = CreateContestRequestSchema.parse({
       name: 'Masters Pick 6',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       configuration: {
         maxEntriesPerSquad: 3,
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         picksPerTier: 1,
         countedScores: 4,
       },
     });
 
-    expect(parsed.configuration).toMatchObject({ selectionType: 'TIERED', picksPerTier: 1 });
+    expect(parsed.configuration).toMatchObject({ contestType: 'TIERED', picksPerTier: 1 });
     expect(parsed.templateId).toBeUndefined();
   });
 
   it('refuses pick\'em rules that name no mode, and rules whose mode is not STRAIGHT_UP or CONFIDENCE', () => {
-    expect(ContestConfigurationRequestSchema.safeParse({ selectionType: 'PICK_EM' }).success).toBe(false);
-    expect(ContestConfigurationRequestSchema.safeParse({ selectionType: 'PICK_EM', mode: 'SPREAD' }).success).toBe(false);
+    expect(ContestConfigurationRequestSchema.safeParse({ contestType: 'PICK_EM' }).success).toBe(false);
+    expect(ContestConfigurationRequestSchema.safeParse({ contestType: 'PICK_EM', mode: 'SPREAD' }).success).toBe(false);
   });
 
   it('accepts survivor rules of 1 or 2 lives, or none named, and refuses 0, 3 or a fraction', () => {
-    const lives = (value: unknown) => ContestConfigurationRequestSchema.safeParse({ selectionType: 'SURVIVOR', lives: value }).success;
+    const lives = (value: unknown) => ContestConfigurationRequestSchema.safeParse({ contestType: 'SURVIVOR', lives: value }).success;
     expect(lives(1)).toBe(true);
     expect(lives(2)).toBe(true);
     expect(lives(undefined)).toBe(true);
@@ -45,19 +45,19 @@ describe('contest-management dto schemas', () => {
     const parsed = CreateContestRequestSchema.parse({
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      selectionType: 'PICK_EM',
-      configuration: { selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
+      contestType: 'PICK_EM',
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true },
     });
 
-    expect(parsed.configuration).toEqual({ selectionType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true });
+    expect(parsed.configuration).toEqual({ contestType: 'PICK_EM', mode: 'CONFIDENCE', againstTheSpread: true });
   });
 
   it('refuses pick\'em rules that do not say whether the pool scores against the spread', () => {
     expect(CreateContestRequestSchema.safeParse({
       name: 'Week 1 confidence',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      selectionType: 'PICK_EM',
-      configuration: { selectionType: 'PICK_EM', mode: 'CONFIDENCE' },
+      contestType: 'PICK_EM',
+      configuration: { contestType: 'PICK_EM', mode: 'CONFIDENCE' },
     }).success).toBe(false);
   });
 
@@ -65,7 +65,7 @@ describe('contest-management dto schemas', () => {
     const parsed = CreateContestRequestSchema.parse({
       name: 'Masters Template Contest',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       templateId: '11111111-1111-4111-8111-111111111111',
     });
 
@@ -77,7 +77,7 @@ describe('contest-management dto schemas', () => {
     const result = CreateContestRequestSchema.safeParse({
       name: 'Empty',
       sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
     });
 
     expect(result.success).toBe(false);
@@ -89,12 +89,12 @@ describe('contest-management dto schemas', () => {
     ]);
   });
 
-  it('refuses a create whose selection type is not one of the enum\'s values', () => {
+  it('refuses a create whose contest type is not one of the enum\'s values', () => {
     expect(
       CreateContestRequestSchema.safeParse({
         name: 'Last man standing',
         sportEventIds: ['11111111-1111-4111-8111-111111111111'],
-        selectionType: 'LAST_MAN_STANDING',
+        contestType: 'LAST_MAN_STANDING',
         templateId: '11111111-1111-4111-8111-111111111111',
       }).success,
     ).toBe(false);
@@ -102,17 +102,17 @@ describe('contest-management dto schemas', () => {
 
   it('accepts budget rules of a roster size and counted scores, dropping a salary cap the commissioner may not set', () => {
     const parsed = ContestConfigurationRequestSchema.parse({
-      selectionType: 'BUDGET_PICK',
+      contestType: 'BUDGET_PICK',
       rosterSize: 6,
       countedScores: 4,
       salaryCap: 1_000_000,
     });
 
-    expect(parsed).toEqual({ selectionType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 });
+    expect(parsed).toEqual({ contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 });
   });
 
   it('refuses a budget roster above twelve golfers', () => {
-    expect(ContestConfigurationRequestSchema.safeParse({ selectionType: 'BUDGET_PICK', rosterSize: 13, countedScores: 4 }).success)
+    expect(ContestConfigurationRequestSchema.safeParse({ contestType: 'BUDGET_PICK', rosterSize: 13, countedScores: 4 }).success)
       .toBe(false);
   });
 
@@ -133,7 +133,7 @@ describe('contest-management dto schemas', () => {
         sportLeagueCompetitionId: '44444444-4444-4444-8444-444444444444', competitionCode: 'REGULAR', competitionOrderIndex: 1, phase: 'REGULAR', matchFormat: 'FIELD',
       }],
       contestFormat: 'ROSTER',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
       templateKey: 'golf-tiered-pick-6',
       name: 'Select one from each tier, 4 count',
       description: 'Default golf tiered template',
@@ -143,7 +143,7 @@ describe('contest-management dto schemas', () => {
       rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1 },
       configuration: {
         maxEntriesPerSquad: 1,
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         picksPerTier: 1,
         countedScores: 4,
         tierSource: 'ODDS',
@@ -192,7 +192,7 @@ describe('contest-management dto schemas', () => {
           id: 'config-1',
           contestId: 'contest-1',
           maxEntriesPerSquad: 1,
-          selectionType: 'TIERED',
+          contestType: 'TIERED',
           picksPerTier: 1,
           countedScores: 4,
         },
@@ -236,7 +236,7 @@ describe('contest-management dto schemas', () => {
             id: 'config-1',
             contestId: 'contest-1',
             maxEntriesPerSquad: 1,
-            selectionType: 'TIERED',
+            contestType: 'TIERED',
             picksPerTier: 1,
             countedScores: 4,
           },

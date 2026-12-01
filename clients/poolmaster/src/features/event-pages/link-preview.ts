@@ -34,7 +34,7 @@ function linkPreview(sportUrlSegment: string, urlSegment: string, copy: EventPag
     description: copy.hook,
     imageFile: linkPreviewImageFile(path),
     eyebrow: copy.eyebrow,
-    contestTypes: Object.values(copy.offers).map((offer) => offer.contestType),
+    contestTypes: Object.values(copy.offers).map((offer) => offer.contestTypeName),
   };
 }
 

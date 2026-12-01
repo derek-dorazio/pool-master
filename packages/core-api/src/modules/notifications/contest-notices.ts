@@ -145,7 +145,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         contestName: contest.name,
         event: buildEmailEventHeader(this.deps.appBaseUrl, summary.firstEvent, summary.sportLeagueName),
         events: summary.sportEvents.map(toEmailEvent),
-        format: buildEmailContestFormat(this.deps.appBaseUrl, contest.selectionType),
+        format: buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType),
         rules: summary.rules,
         entriesPerMember: summary.entriesPerMember,
         closesAt: summary.closesAt,
@@ -187,7 +187,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         contestName: contest.name,
         // A season contest's events are all in one sport league, the first event's.
         event: buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, summary.sportLeagueName),
-        format: buildEmailContestFormat(this.deps.appBaseUrl, contest.selectionType),
+        format: buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType),
         ...(eventFormat !== null && { eventFormat }),
         rules: summary.rules,
         entryCount: submitted.length,

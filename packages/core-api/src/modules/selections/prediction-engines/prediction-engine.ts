@@ -1,5 +1,5 @@
 /**
- * The prediction-engine seam (#716): what differs between the selection types of a PREDICTION
+ * The prediction-engine seam (#716): what differs between the contest types of a PREDICTION
  * contest, whose entries pick the winners of an event's games instead of a lineup.
  *
  * `PredictionService` is the one shared handler. It owns what every prediction type does the same
@@ -12,7 +12,7 @@
 import type {
   ContestScoringSettings,
   ContestRules,
-  PredictionSelectionType,
+  PredictionContestType,
   SportEventRoundMatch,
   SurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
@@ -91,7 +91,7 @@ export interface ResolvedPicks<Pick extends WeekPrediction> {
 export type PicksScore = BracketScore;
 
 export interface PredictionEngine {
-  readonly selectionType: PredictionSelectionType;
+  readonly contestType: PredictionContestType;
   /** When a pick closes and is revealed to the league: at its game's kickoff, or at the event's start. */
   readonly pickWindow: PickWindow;
   /** One pick per round of the event (survivor: a week, or a playoff round) rather than one per game: a new pick replaces the entry's other one in its round. */

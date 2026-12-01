@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { formatSelectionTypeName } from '@poolmaster/shared/domain';
+import { formatContestTypeName } from '@poolmaster/shared/domain';
 import { useForm } from 'react-hook-form';
 import { DetailEditModal, FormField, Select, showToast, type Fact } from '@/features/shared/ui';
 import { updateContestConfigTemplate, type ContestConfigTemplateDto } from '@/lib/api';
@@ -42,7 +42,7 @@ export function LeagueContestTemplateDialog({ onClose, template }: { onClose: ()
   const facts: Fact[] = [
     { id: 'description', label: 'Description', value: template.description },
     { id: 'contestType', label: 'Contest type', value: enumLabel('ContestFormat', template.contestFormat) },
-    { id: 'selectionType', label: 'Selection type', value: formatSelectionTypeName(template.selectionType) },
+    { id: 'contestType', label: 'Contest type', value: formatContestTypeName(template.contestType) },
     { id: 'covers', label: 'Covers', value: templateCoversLabel(template), testId: 'root-admin-league-contest-template-covers' },
     { id: 'default', label: 'Default', value: template.isDefault ? 'Yes' : 'No', testId: 'root-admin-league-contest-template-default' },
     { id: 'status', label: 'Status', value: template.active ? 'On' : 'Off', testId: 'root-admin-league-contest-template-status' },

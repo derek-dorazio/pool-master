@@ -4,7 +4,7 @@ import {
   ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
-  SelectionType,
+  ContestType,
   SquadMembershipStatus,
 } from '@poolmaster/shared/domain';
 import {
@@ -72,7 +72,7 @@ async function seed() {
   });
   const contest = await createContestRow(getPrisma(), repos().contests, {
     leagueId: league.id, sportEventIds: [event.id], name: `Memo Contest ${suffix}`,
-    status: ContestStatus.DRAFT, selectionType: SelectionType.TIERED,
+    status: ContestStatus.DRAFT, contestType: ContestType.TIERED,
   });
   return { user, league, squad, event, contest };
 }

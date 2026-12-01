@@ -45,11 +45,11 @@ import {
   CONTEST_EVENT_HAS_NO_GAMES,
   CONTEST_EVENT_SPREAD_MISSING,
   CONTEST_NOT_DRAFT,
-  CONTEST_RULES_SELECTION_TYPE_MISMATCH,
+  CONTEST_RULES_CONTEST_TYPE_MISMATCH,
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
   CONTEST_SCORING_ROUNDS_MISMATCH,
   CONTEST_SCORING_SETTINGS_REQUIRED,
-  CONTEST_SELECTION_TYPE_NOT_ALLOWED,
+  CONTEST_TYPE_NOT_ALLOWED,
   CONTEST_SPREAD_NOT_OFFERED,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
@@ -72,7 +72,7 @@ import type {
   TieredContestRules,
   Sport,
   CupWeight,
-  OneEventSelectionType,
+  OneEventContestType,
   CoverableSeasonSlot,
   SquaresGameChoice,
 } from '@poolmaster/shared/domain';
@@ -81,17 +81,17 @@ import {
   contestRoundCoverage,
   ContestCoverageProblem,
   ContestOpeningReason,
-  isRosterSelectionType,
+  isRosterContestType,
   resolveCoveredSeasonSlots,
   ContestStatus,
-  SelectionType,
+  ContestType,
   canFillBudgetRoster,
   coversOneEvent,
   eventSportDefinition,
-  sportAllowsSelectionType,
+  sportAllowsContestType,
   getTieredRosterSize,
   tieredRosterChoices,
-  contestFormatForSelectionType,
+  contestFormatForContestType,
   isContestFormatValidForEvent,
   UpsetBonusRule,
   isOverSportLeagueCap,
@@ -276,16 +276,16 @@ const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code
 };
 
 /** What the server says when a one-event contest is given more events, one line per such type. */
-const ONE_EVENT_REFUSALS: Readonly<Record<OneEventSelectionType, { message: string; code: ApiErrorCode }>> = {
-  [SelectionType.RANDOM_DRAW]: {
+const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string; code: ApiErrorCode }>> = {
+  [ContestType.RANDOM_DRAW]: {
     message: 'A random-draw contest covers one event: the draw deals that event\'s field.',
     code: CONTEST_DRAW_SINGLE_EVENT,
   },
-  [SelectionType.BRACKET]: {
+  [ContestType.BRACKET]: {
     message: 'A bracket contest covers one event: its knockout, picked to the final.',
     code: CONTEST_BRACKET_SINGLE_EVENT,
   },
-  [SelectionType.SQUARES]: {
+  [ContestType.SQUARES]: {
     message: 'A squares contest covers one event: it is played on one of its games.',
     code: CONTEST_SQUARES_SINGLE_EVENT,
   },
@@ -337,7 +337,7 @@ export class ContestManagementService {
     this.logger.debug({
       leagueId: context.leagueId,
       sportEventIds: input.sportEventIds,
-      selectionType: input.selectionType,
+      contestType: input.contestType,
       hasTemplate: input.templateId !== undefined,
       hasConfiguration: input.configuration !== undefined,
     }, 'contest create start');
@@ -347,7 +347,7 @@ export class ContestManagementService {
     );
     const sportEvents = await this.assertSportEventsContestEligible(
       input.sportEventIds,
-      input.selectionType,
+      input.contestType,
       contestCutoff(
         resolvedConfiguration.configuration,
         input.sportEventRoundMatchGameId === undefined ? {} : { squaresGame: { sportEventRoundMatchGameId: input.sportEventRoundMatchGameId } },
@@ -369,8 +369,8 @@ export class ContestManagementService {
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
     }
-    // A selection type plays one contest format (#716, #2051): pick'em is a prediction contest.
-    const contestFormat = contestFormatForSelectionType(input.selectionType);
+    // A contest type plays one contest format (#716, #2051): pick'em is a prediction contest.
+    const contestFormat = contestFormatForContestType(input.contestType);
     if (!isContestFormatValidForEvent(sportEvent.playsMatches, contestFormat)) {
       this.logger.warn({
         sportEventId: sportEvent.id,
@@ -379,14 +379,14 @@ export class ContestManagementService {
         contestFormat,
       }, 'contest management create contest rejected for invalid sport contest format');
       throw new ContestManagementError(
-        `Selected sporting event does not support a ${contestFormat} contest picked by ${input.selectionType}.`,
+        `Selected sporting event does not support a ${contestFormat} contest picked by ${input.contestType}.`,
         'CONTEST_FORMAT_NOT_ALLOWED',
       );
     }
-    const { selectionType } = input;
-    assertRulesMatchSelectionType(resolvedConfiguration.configuration, selectionType);
-    this.assertOneEntryPerSquadForSquares(selectionType, resolvedConfiguration.configuration.maxEntriesPerSquad);
-    this.assertEventCountFitsSelectionType(selectionType, sportEvents.length);
+    const { contestType } = input;
+    assertRulesMatchContestType(resolvedConfiguration.configuration, contestType);
+    this.assertOneEntryPerSquadForSquares(contestType, resolvedConfiguration.configuration.maxEntriesPerSquad);
+    this.assertEventCountFitsContestType(contestType, sportEvents.length);
     const { configJson, scoring } = await this.resolveContestRules(
       sportEvents,
       resolvedConfiguration.configuration,
@@ -421,7 +421,7 @@ export class ContestManagementService {
       // A new contest is the commissioner's draft (#117): only they see it, nobody can enter,
       // and its settings stay editable until they open it to the league.
       status: ContestStatus.DRAFT,
-      selectionType,
+      contestType,
       squaresGameId: input.sportEventRoundMatchGameId,
     }, limits);
     if (created.status === 'sportsLeagueLimitReached') {
@@ -447,7 +447,7 @@ export class ContestManagementService {
     this.logger.info({
       contestId: contest.id,
       leagueId: context.leagueId,
-      selectionType,
+      contestType,
       templateId: template.id,
       coveredSlotCount: seasonSlotIds.length,
     }, 'contest create completed');
@@ -466,7 +466,7 @@ export class ContestManagementService {
    */
   private async resolveContestSportEvents(contest: Contest): Promise<ContestManagementSportEventDto[]> {
     // The set the contest picks from: the first slot it covers holding one (#2044).
-    const tiersByEvent = contest.selectionType === SelectionType.TIERED
+    const tiersByEvent = contest.contestType === ContestType.TIERED
       ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds })
       : new Map<string, SportEventTierGroup[]>();
     return contest.sportEventIds.map((sportEventId) => ({
@@ -482,7 +482,7 @@ export class ContestManagementService {
    */
   private async contestSalaryCap(contest: Contest): Promise<number | null> {
     const first = contest.sportEventIds.at(0);
-    if (contest.selectionType !== SelectionType.BUDGET_PICK || first === undefined) return null;
+    if (contest.contestType !== ContestType.BUDGET_PICK || first === undefined) return null;
     const caps = await this.sportEventTierService.salaryCaps([first], { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds });
     return caps.get(first) ?? null;
   }
@@ -505,7 +505,7 @@ export class ContestManagementService {
 
     this.logger.info({
       contestId,
-      selectionType: contest.selectionType,
+      contestType: contest.contestType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
     return buildContestManagementDetail(
@@ -539,7 +539,7 @@ export class ContestManagementService {
     // members enter against these rules, so they are locked for good: nothing returns a contest
     // to DRAFT. The one exception is squares' box limit, which changes until the digits are drawn
     // (#711, design Q3.3): it limits claims still to come, and takes no box away.
-    const squaresBoxLimitOnly = contest.selectionType === SelectionType.SQUARES
+    const squaresBoxLimitOnly = contest.contestType === ContestType.SQUARES
       && contest.status === ContestStatus.OPEN
       && contest.drawnAt === undefined;
     if (squaresBoxLimitOnly && (input.maxEntriesPerSquad ?? null) !== (configuration.maxEntriesPerSquad ?? null)) {
@@ -558,8 +558,8 @@ export class ContestManagementService {
         409,
       );
     }
-    assertRulesMatchSelectionType(input, contest.selectionType);
-    this.assertOneEntryPerSquadForSquares(contest.selectionType, input.maxEntriesPerSquad);
+    assertRulesMatchContestType(input, contest.contestType);
+    this.assertOneEntryPerSquadForSquares(contest.contestType, input.maxEntriesPerSquad);
     // A rules change that does not send scoring keeps the contest's (its points table, say).
     const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, {
       requested: input.scoring,
@@ -586,7 +586,7 @@ export class ContestManagementService {
 
     this.logger.info({
       contestId,
-      selectionType: contest.selectionType,
+      contestType: contest.contestType,
     }, 'contest management update configuration completed');
     return buildContestManagementDetail(
       contest,
@@ -712,7 +712,7 @@ export class ContestManagementService {
     }
     // A squares contest covers its game's slot, chosen with its game at create (#711): moving it
     // would leave that game on an event it no longer covers, so its event stays.
-    if (contest.selectionType === SelectionType.SQUARES) {
+    if (contest.contestType === ContestType.SQUARES) {
       this.logger.warn({ contestId }, 'contest management set coverage refused for a squares contest');
       throw new ContestManagementError(
         'A squares contest is built on one game, so its event cannot change. Delete it and create another on the right game.',
@@ -734,7 +734,7 @@ export class ContestManagementService {
     const requestedIds = [...new Set(input.sportEventIds)];
     const sportEvents = await this.assertSportEventsContestEligible(
       requestedIds,
-      contest.selectionType,
+      contest.contestType,
       contestCutoff(configuration.configJson, contest),
     );
     // Every template is one sport league's (#1825), so the contest's league is its template's:
@@ -744,7 +744,7 @@ export class ContestManagementService {
       this.logger.warn({ contestId, sportEventId: sportEvent.id, eventSportLeagueId: sportEvent.sportLeagueId, templateSportLeagueId: template.sportLeagueId }, 'contest management set coverage refused another league\'s event');
       throw new ContestManagementError('Every event in a contest comes from the same sport league.', CONTEST_EVENTS_LEAGUE_MISMATCH);
     }
-    this.assertEventCountFitsSelectionType(contest.selectionType, sportEvents.length);
+    this.assertEventCountFitsContestType(contest.contestType, sportEvents.length);
     // A contest's Season is fixed at creation (#2014): its events change only inside it.
     const otherSeason = sportEvents.find((sportEvent) => sportEvent.sportLeagueSeasonId !== contest.sportLeagueSeasonId);
     if (otherSeason) {
@@ -869,7 +869,7 @@ export class ContestManagementService {
    * order, so the first is where it starts.
    */
   private async openingRefusal(
-    contest: Pick<Contest, 'id' | 'selectionType' | 'coveredSlots'>,
+    contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots'>,
     sportEvents: readonly ContestCreateSportEventState[],
     cutoff: ContestCutoff,
   ): Promise<ContestOpenRefusal | null> {
@@ -879,7 +879,7 @@ export class ContestManagementService {
     // start slot on that event is the one the event plays first.
     const sportEvent = sportEvents.find((each) => each.id === contest.coveredSlots.at(0)?.sportEventId);
     const firstSlot = sportEvent === undefined ? undefined : contestStartSlot(contest.coveredSlots, sportEvent);
-    if (!isRosterSelectionType(contest.selectionType) || firstSlot === undefined || sportEvent === undefined
+    if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined
       || !slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)) return null;
     return await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId) ? null : ContestOpeningReason.FIELD_NOT_DECIDED;
   }
@@ -933,9 +933,9 @@ export class ContestManagementService {
    */
   private async assertSquaresGame(input: CreateContestRequest, sportEvents: readonly ContestCreateSportEventState[]): Promise<string | undefined> {
     const gameId = input.sportEventRoundMatchGameId;
-    if (input.selectionType !== SelectionType.SQUARES) {
+    if (input.contestType !== ContestType.SQUARES) {
       if (gameId !== undefined) {
-        this.logger.warn({ selectionType: input.selectionType, sportEventRoundMatchGameId: gameId }, 'contest management create refused a game for a contest that is not squares');
+        this.logger.warn({ contestType: input.contestType, sportEventRoundMatchGameId: gameId }, 'contest management create refused a game for a contest that is not squares');
         throw new ContestManagementError('Only a squares contest is played on one game.', CONTEST_SQUARES_GAME_INVALID);
       }
       return undefined;
@@ -1008,9 +1008,9 @@ export class ContestManagementService {
    * A squares contest takes one entry per squad (#711, design Q3.3): the box limit is per entry, so
    * a second entry would double a squad's boxes. Any other entry limit, or none, is refused.
    */
-  private assertOneEntryPerSquadForSquares(selectionType: SelectionType, maxEntriesPerSquad: number | null | undefined): void {
-    if (selectionType !== SelectionType.SQUARES || maxEntriesPerSquad === 1) return;
-    this.logger.warn({ selectionType, maxEntriesPerSquad }, 'contest management refused a squares contest that allows more than one entry per squad');
+  private assertOneEntryPerSquadForSquares(contestType: ContestType, maxEntriesPerSquad: number | null | undefined): void {
+    if (contestType !== ContestType.SQUARES || maxEntriesPerSquad === 1) return;
+    this.logger.warn({ contestType, maxEntriesPerSquad }, 'contest management refused a squares contest that allows more than one entry per squad');
     throw new ContestManagementError(
       'A squares contest takes one entry per squad.',
       CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
@@ -1022,36 +1022,36 @@ export class ContestManagementService {
    * a bracket, which is one knockout picked to its final (#721), and squares, played on one of its
    * event's games (#711).
    */
-  private assertEventCountFitsSelectionType(selectionType: SelectionType, eventCount: number): void {
-    if (!coversOneEvent(selectionType) || eventCount <= 1) {
+  private assertEventCountFitsContestType(contestType: ContestType, eventCount: number): void {
+    if (!coversOneEvent(contestType) || eventCount <= 1) {
       return;
     }
-    const refusal = ONE_EVENT_REFUSALS[selectionType];
-    this.logger.warn({ selectionType, eventCount }, 'contest management events refused: this selection type covers one event');
+    const refusal = ONE_EVENT_REFUSALS[contestType];
+    this.logger.warn({ contestType, eventCount }, 'contest management events refused: this contest type covers one event');
     throw new ContestManagementError(refusal.message, refusal.code);
   }
 
   private async assertSportEventsContestEligible(
     sportEventIds: readonly string[],
-    selectionType: SelectionType,
+    contestType: ContestType,
     cutoff: ContestCutoff,
   ): Promise<ContestCreateSportEventState[]> {
     const eligible: ContestCreateSportEventState[] = [];
     for (const sportEventId of new Set(sportEventIds)) {
-      eligible.push(await this.assertSportEventContestEligible(sportEventId, selectionType, cutoff));
+      eligible.push(await this.assertSportEventContestEligible(sportEventId, contestType, cutoff));
     }
     return eligible;
   }
 
   /**
-   * Whether a contest of this selection type can be built on the event, by the one opening rule
+   * Whether a contest of this contest type can be built on the event, by the one opening rule
    * (`eventOpening`, #1932) that the event list and event pages read: a reason it does not open is
    * refused with that reason's code (`NOT_OPEN_REFUSALS`). Then its own cutoff must still be ahead:
    * the event's start, or a squares contest's game's kickoff, which closes later than the event's.
    */
   private async assertSportEventContestEligible(
     sportEventId: string,
-    selectionType: SelectionType,
+    contestType: ContestType,
     cutoff: ContestCutoff,
   ): Promise<ContestCreateSportEventState> {
     const sportEvent = await this.sportEventReader.findById(sportEventId);
@@ -1064,13 +1064,13 @@ export class ContestManagementService {
       );
     }
 
-    const { reason } = eventOpening(sportEvent, selectionType, this.now());
+    const { reason } = eventOpening(sportEvent, contestType, this.now());
     if (reason !== null) {
       this.logger.warn({
         sportEventId,
         status: sportEvent.status,
         participantCount: sportEvent.participantCount,
-        selectionType,
+        contestType,
         reason,
       }, 'contest management create contest rejected: the event does not open to it');
       // The event under way is past every cutoff but squares', which a knockout under way still opens to.
@@ -1094,7 +1094,7 @@ export class ContestManagementService {
 
   /**
    * The rules a contest stores, checked against its event (#93) and its sport's definition
-   * (#602): one arm per selection type. Create, rules changes and opening all come through
+   * (#602): one arm per contest type. Create, rules changes and opening all come through
    * here, so each holds the same rules. Also answers how the contest is scored
    * (`resolveContestScoring`).
    */
@@ -1108,18 +1108,18 @@ export class ContestManagementService {
     // event is checked where the events can differ (tiers, prices, rounds).
     const sportEvent = this.assertOneSportLeague(sportEvents);
     const definition = eventSportDefinition(sportEvent);
-    if (!sportAllowsSelectionType(definition, rules.selectionType)) {
+    if (!sportAllowsContestType(definition, rules.contestType)) {
       this.logger.warn({
         sportEventId: sportEvent.id,
         sport: sportEvent.sport,
-        selectionType: rules.selectionType,
-      }, 'contest management rules refused for a selection type the sport does not offer');
+        contestType: rules.contestType,
+      }, 'contest management rules refused for a contest type the sport does not offer');
       throw new ContestManagementError(
-        `A ${sportEvent.sport} contest can't use ${rules.selectionType} selection.`,
-        CONTEST_SELECTION_TYPE_NOT_ALLOWED,
+        `A ${sportEvent.sport} contest can't use ${rules.contestType} selection.`,
+        CONTEST_TYPE_NOT_ALLOWED,
       );
     }
-    if (rules.selectionType === SelectionType.PICK_EM) {
+    if (rules.contestType === ContestType.PICK_EM) {
       // A sport's pools are scored against the spread only where its games have one (#792): not soccer.
       if (rules.againstTheSpread && definition.pickEm?.againstTheSpread !== true) {
         this.logger.warn({ sportEventId: sportEvent.id, sport: sportEvent.sport }, 'contest management rules refused against-the-spread picks in a sport without spreads');
@@ -1138,11 +1138,11 @@ export class ContestManagementService {
         }
       }
       return {
-        configJson: { selectionType: rules.selectionType, mode: rules.mode, againstTheSpread: rules.againstTheSpread },
+        configJson: { contestType: rules.contestType, mode: rules.mode, againstTheSpread: rules.againstTheSpread },
         scoring: this.resolvePickEmScoring(sportEvent, scoringInput),
       };
     }
-    if (rules.selectionType === SelectionType.SURVIVOR) {
+    if (rules.contestType === ContestType.SURVIVOR) {
       // A survivor entry picks one team a week to win its game (#719): every week needs its games,
       // with both teams known. A playoff's rounds are each a week (#785), so only its first round's
       // teams must be known: the later rounds' come from the results. No pick earns points: the
@@ -1154,15 +1154,15 @@ export class ContestManagementService {
         await this.assertEventGamesDecided(each.id, { openingRoundOnly: true });
       }
       return {
-        configJson: { selectionType: rules.selectionType, reuseTeamsOnceAllUsed: rules.reuseTeamsOnceAllUsed ?? true, lives: survivorLivesOf(rules) },
+        configJson: { contestType: rules.contestType, reuseTeamsOnceAllUsed: rules.reuseTeamsOnceAllUsed ?? true, lives: survivorLivesOf(rules) },
         scoring: this.resolvePickEmScoring(sportEvent, scoringInput),
       };
     }
-    if (rules.selectionType === SelectionType.SQUARES) {
+    if (rules.contestType === ContestType.SQUARES) {
       // A squares box wins by the game's score, not by a pick (#711): no scoring definition applies.
       // Every contest still stores a rule, so squares keeps pick'em's one-point default, as survivor does.
       return {
-        configJson: { selectionType: rules.selectionType, maxSquaresPerEntry: rules.maxSquaresPerEntry },
+        configJson: { contestType: rules.contestType, maxSquaresPerEntry: rules.maxSquaresPerEntry },
         scoring: this.resolvePickEmScoring(sportEvent, scoringInput),
       };
     }
@@ -1172,28 +1172,28 @@ export class ContestManagementService {
       // knockout round, so there is no round to reach. Checked before the round values, which a
       // week, with no knockout round to give one to, could never match. A bracket makes the same
       // check below, in its own words, since its entry picks every game.
-      if (scoring.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS' && rules.selectionType !== SelectionType.BRACKET) {
+      if (scoring.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS' && rules.contestType !== ContestType.BRACKET) {
         await this.assertEventIsKnockout(each.id);
       }
       await this.assertScoringFitsEvent(each, scoring, coverage);
     }
-    switch (rules.selectionType) {
-      case SelectionType.TIERED:
+    switch (rules.contestType) {
+      case ContestType.TIERED:
         await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage);
         return {
           configJson: {
-            selectionType: rules.selectionType,
+            contestType: rules.contestType,
             picksPerTier: rules.picksPerTier,
             countedScores: rules.countedScores,
           },
           scoring,
         };
-      case SelectionType.BUDGET_PICK:
+      case ContestType.BUDGET_PICK:
         return {
           configJson: await this.resolveBudgetRulesForEvents(sportEvents, rules, coverage),
           scoring,
         };
-      case SelectionType.RANDOM_DRAW:
+      case ContestType.RANDOM_DRAW:
         // The field is checked against the entries when the draw runs (#601): until then nobody
         // knows how many entries it must deal to.
         if (rules.countedScores > rules.picksPerEntry) {
@@ -1204,19 +1204,19 @@ export class ContestManagementService {
         }
         return {
           configJson: {
-            selectionType: rules.selectionType,
+            contestType: rules.contestType,
             picksPerEntry: rules.picksPerEntry,
             countedScores: rules.countedScores,
           },
           scoring,
         };
-      case SelectionType.BRACKET:
+      case ContestType.BRACKET:
         // A bracket entry picks every game to the final, so the games must fill in as a bracket (#721).
         for (const each of sportEvents) {
           await this.assertEventIsBracket(each.id);
         }
         return {
-          configJson: { selectionType: rules.selectionType },
+          configJson: { contestType: rules.contestType },
           scoring,
         };
     }
@@ -1404,7 +1404,7 @@ export class ContestManagementService {
         409,
       );
     }
-    return { selectionType: rules.selectionType, rosterSize: rules.rosterSize, countedScores: rules.countedScores };
+    return { contestType: rules.contestType, rosterSize: rules.rosterSize, countedScores: rules.countedScores };
   }
 
   /**
@@ -1544,14 +1544,14 @@ function assertCountedScoresFitRoster(
 }
 
 /**
- * A contest's rules are its own selection type's shape: tiered rules on a budget contest would
+ * A contest's rules are its own contest type's shape: tiered rules on a budget contest would
  * be read as nonsense by every engine downstream.
  */
-function assertRulesMatchSelectionType(rules: ContestRules, selectionType: SelectionType): void {
-  if (rules.selectionType !== selectionType) {
+function assertRulesMatchContestType(rules: ContestRules, contestType: ContestType): void {
+  if (rules.contestType !== contestType) {
     throw new ContestManagementError(
-      `This contest is ${selectionType}, so its rules must be ${selectionType} rules, not ${rules.selectionType}.`,
-      CONTEST_RULES_SELECTION_TYPE_MISMATCH,
+      `This contest is ${contestType}, so its rules must be ${contestType} rules, not ${rules.contestType}.`,
+      CONTEST_RULES_CONTEST_TYPE_MISMATCH,
     );
   }
 }
@@ -1681,9 +1681,9 @@ async function resolveCreateConfiguration(
     throw new ContestManagementError('Contest configuration template not found');
   }
 
-  if (template.selectionType !== input.selectionType) {
+  if (template.contestType !== input.contestType) {
     throw new ContestManagementError(
-      'Contest configuration template does not match the requested selection type',
+      'Contest configuration template does not match the requested contest type',
     );
   }
 

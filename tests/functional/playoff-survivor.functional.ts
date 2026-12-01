@@ -14,7 +14,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestEntryStatus, ContestStatus, SelectionType, Sport, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, Sport, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema, SurvivorLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
@@ -113,9 +113,9 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
       body: {
         name: `Playoff Survivor ${RUN}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], SelectionType.SURVIVOR),
-        selectionType: SelectionType.SURVIVOR,
-        configuration: { selectionType: SelectionType.SURVIVOR, maxEntriesPerSquad: 1 },
+        templateId: await contestTemplateFor([eventId], ContestType.SURVIVOR),
+        contestType: ContestType.SURVIVOR,
+        configuration: { contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1 },
       },
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);

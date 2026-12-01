@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, SelectionType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
+import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
 import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
 
 // --- Requests ---
@@ -99,7 +99,7 @@ export const GamePicksResponseSchema = z.object({
   entryName: z.string(),
   sportEventId: z.uuid().describe('The event whose games these are.'),
   contestSeasonSlotId: z.uuid().describe('The entry slot the picks are saved and submitted on (#2016): the event\'s `entrySlotId`.'),
-  selectionType: z.enum([SelectionType.PICK_EM, SelectionType.BRACKET, SelectionType.SURVIVOR]),
+  contestType: z.enum([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em pool\'s mode; null in a bracket or survivor pool.'),
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread: a pick names the team that covers. Only a pick\'em pool can be.'),
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),

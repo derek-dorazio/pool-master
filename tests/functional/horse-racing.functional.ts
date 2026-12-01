@@ -20,7 +20,7 @@ import {
   runContestDraw,
   updateEventParticipants,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, placedTemplate, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -152,8 +152,8 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
       body: {
         name: `No Points ${RUN}`,
         sportEventIds: [eventId],
-        selectionType: SelectionType.RANDOM_DRAW,
-        configuration: { selectionType: SelectionType.RANDOM_DRAW, maxEntriesPerSquad: 1, picksPerEntry: 1, countedScores: 1 },
+        contestType: ContestType.RANDOM_DRAW,
+        configuration: { contestType: ContestType.RANDOM_DRAW, maxEntriesPerSquad: 1, picksPerEntry: 1, countedScores: 1 },
       },
     }), { status: 400, code: 'CONTEST_CONFIGURATION_REQUIRED' });
 
@@ -162,14 +162,14 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
       query: { sportLeagueId, active: true },
     })).data).templates
       .filter((template) => template.contestFormat === ContestFormat.ROSTER);
-    const drawTemplate = expectDefined(templates.find((template) => template.selectionType === SelectionType.RANDOM_DRAW), 'the random-draw template');
+    const drawTemplate = expectDefined(templates.find((template) => template.contestType === ContestType.RANDOM_DRAW), 'the random-draw template');
     const contest = await createContest({
       client: commissioner.client,
       path: { id: league.id },
       body: {
         name: `Win Place Show ${RUN}`,
         sportEventIds: [eventId],
-        selectionType: SelectionType.RANDOM_DRAW,
+        contestType: ContestType.RANDOM_DRAW,
         templateId: await placedTemplate([eventId], drawTemplate.id),
       },
     });

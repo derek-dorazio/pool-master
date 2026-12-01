@@ -56,7 +56,7 @@ async function seedLeague() {
         ...(await contestOnEvents(prisma, [event.id])),
         name,
         status,
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         endsAt: status === 'COMPLETED' ? new Date('2026-04-12T23:00:00.000Z') : null,
       },
     });

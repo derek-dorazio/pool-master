@@ -4,7 +4,7 @@
  * event's or Season's slots, as the mode allows (resolved when a contest copies its slots, #2014).
  * Every rule here reads slot facts (competition, phase kind, slot kind, match format), never a name.
  */
-import { MatchFormat, SelectionType, SlotKind, TemplateCoverageMode } from './enums';
+import { MatchFormat, ContestType, SlotKind, TemplateCoverageMode } from './enums';
 import type { ContestTemplateSlot } from './contest-management-types';
 import type { Contest } from './types';
 import type { ContestScoringSettings } from './contest-scoring';
@@ -82,7 +82,7 @@ function templateBracketRounds<Slot extends Pick<ContestTemplateSlot, 'slotKind'
  * (`templateBracketRounds`).
  */
 export function templateCoverageProblem(
-  template: { coverageMode: TemplateCoverageMode; selectionType: SelectionType; configJson: { scoring?: ContestScoringSettings } },
+  template: { coverageMode: TemplateCoverageMode; contestType: ContestType; configJson: { scoring?: ContestScoringSettings } },
   slots: readonly Pick<ContestTemplateSlot, 'sportLeagueCompetitionId' | 'slotKind' | 'matchFormat'>[],
 ): TemplateCoverageProblem | null {
   if (template.coverageMode !== TemplateCoverageMode.ONE_SLOT && new Set(slots.map((slot) => slot.sportLeagueCompetitionId)).size > 1) {
@@ -94,7 +94,7 @@ export function templateCoverageProblem(
       return TemplateCoverageProblem.ALL_LISTED_SPANS_EVENTS;
     }
   }
-  if (template.selectionType === SelectionType.BRACKET && !slots.every(isBracketSlot)) {
+  if (template.contestType === ContestType.BRACKET && !slots.every(isBracketSlot)) {
     return TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT;
   }
   const scoring = template.configJson.scoring;

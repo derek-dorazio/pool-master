@@ -94,7 +94,7 @@ export function survivorWeekKey(week: { sportEventId: string; roundNumber: numbe
  */
 export async function loadSurvivorWeeks(
   deps: Pick<SurvivorStandingsReadDeps, 'sportEvents' | 'matches'>,
-  contest: Pick<Contest, 'sportEventIds' | 'selectionType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
   now: Date,
   loaded?: { sportEvent: SportEvent; matches: readonly SportEventRoundMatch[] },
 ): Promise<SurvivorSeasonWeek[]> {
@@ -182,7 +182,7 @@ export function survivorPicksByEntry(
  */
 export async function loadSurvivorSeason(
   deps: SurvivorStandingsReadDeps,
-  contest: Pick<Contest, 'id' | 'sportEventIds' | 'selectionType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>,
   now: Date,
   lives: number,
 ): Promise<SurvivorSeasonStandings> {

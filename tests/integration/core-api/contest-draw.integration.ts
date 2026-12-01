@@ -12,7 +12,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import { ParticipantType, SelectionType } from '@poolmaster/shared/domain';
+import { ParticipantType, ContestType } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
   ContestDrawEntriesChangedError,
@@ -96,7 +96,7 @@ async function seedRandomDrawContest(): Promise<DrawFixture> {
       ...(await contestOnEvents(prisma, [sportEvent.id])),
       name: `Draw Contest ${suffix}`,
       status: 'OPEN',
-      selectionType: 'RANDOM_DRAW',
+      contestType: 'RANDOM_DRAW',
     },
   });
   // A random draw keeps one row per entry (#2016), on the event's covered slot.
@@ -283,7 +283,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
       data: {
         contestId: fixture.contestId,
         templateId: await contestTemplateId(prisma, fixture.contestId),
-        configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
+        configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
       },
     });
     const entries = await prisma.contestEntry.findMany({ where: { contestId: fixture.contestId }, select: { squadId: true } });
