@@ -10,6 +10,7 @@ import type {
   VoidedGamePick,
 } from '@poolmaster/shared/db';
 import {
+  type BackgroundJobRequest,
   ContestEntryStatus,
   compareMatchPlaces,
   type ContestType,
@@ -101,23 +102,31 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     return row !== null;
   }
 
-  async voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date): Promise<VoidedGamePick[]> {
-    const voided: VoidedGamePick[] = [];
-    // One update per reason, whatever the number of games.
-    for (const reason of new Set(voids.map((each) => each.reason))) {
-      // poolmaster-allow-query-in-loop: one update per void reason, two at most
-      const rows = await this.prisma.contestEntryRoundMatchPrediction.updateManyAndReturn({
-        where: {
-          sportEventRoundMatchId: { in: voids.filter((each) => each.reason === reason).map((each) => each.sportEventRoundMatchId) },
-          voidedAt: null,
-          contestEntry: { contest: { contestType: { in: [...contestTypes] } } },
-        },
-        data: { voidedAt: at, voidReason: reason },
-        select: { contestEntryId: true, sportEventRoundMatchId: true },
-      });
-      voided.push(...rows);
-    }
-    return voided;
+  async voidOnMatches(
+    voids: readonly GamePickVoid[],
+    contestTypes: readonly ContestType[],
+    at: Date,
+    jobs: readonly BackgroundJobRequest[],
+  ): Promise<VoidedGamePick[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const voided: VoidedGamePick[] = [];
+      // One update per reason, whatever the number of games.
+      for (const reason of new Set(voids.map((each) => each.reason))) {
+        // poolmaster-allow-query-in-loop: one update per void reason, two at most
+        const rows = await tx.contestEntryRoundMatchPrediction.updateManyAndReturn({
+          where: {
+            sportEventRoundMatchId: { in: voids.filter((each) => each.reason === reason).map((each) => each.sportEventRoundMatchId) },
+            voidedAt: null,
+            contestEntry: { contest: { contestType: { in: [...contestTypes] } } },
+          },
+          data: { voidedAt: at, voidReason: reason },
+          select: { contestEntryId: true, sportEventRoundMatchId: true },
+        });
+        voided.push(...rows);
+      }
+      if (voided.length > 0) await insertBackgroundJobs(tx, jobs);
+      return voided;
+    });
   }
 
   async save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {

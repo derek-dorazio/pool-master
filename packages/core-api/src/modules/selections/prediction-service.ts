@@ -548,7 +548,10 @@ export class PredictionService {
       return reason === null ? [] : [{ sportEventRoundMatchId: match.id, reason }];
     });
     if (voids.length === 0) return { voidedCount: 0, reopenedCount: 0 };
-    const voided = await this.deps.predictions.voidOnMatches(voids, VOIDING_CONTEST_TYPES, this.now());
+    // A void changes what the event's boards count, whether or not a week moves (#2016).
+    const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
+    const voided = await this.deps.predictions.voidOnMatches(voids, VOIDING_CONTEST_TYPES, this.now(), rebuild.jobs);
+    if (voided.length > 0) rebuild.queued();
     let reopenedCount = 0;
     for (const contestEntryId of new Set(voided.map((pick) => pick.contestEntryId))) {
       if (await this.reopenVoidedWeek(contestEntryId, sportEventId)) reopenedCount += 1;

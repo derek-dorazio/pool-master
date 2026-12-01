@@ -215,14 +215,18 @@ export class InMemoryGamePicks {
         }),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
       // Mirrors the adapter: standing picks only, of entries in contests of the given types.
-      voidOnMatches: async (voids, contestTypes, at) => [...this.predictions.entries()].flatMap(([rowKey, row]) => {
-        const reason = voids.find((each) => each.sportEventRoundMatchId === row.sportEventRoundMatchId)?.reason;
-        const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
-        const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
-        if (reason === undefined || row.void !== null || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
-        this.predictions.set(rowKey, { ...row, void: { at, reason } });
-        return [{ contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
-      }),
+      voidOnMatches: async (voids, contestTypes, at, jobs) => {
+        const voided = [...this.predictions.entries()].flatMap(([rowKey, row]) => {
+          const reason = voids.find((each) => each.sportEventRoundMatchId === row.sportEventRoundMatchId)?.reason;
+          const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
+          const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
+          if (reason === undefined || row.void !== null || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
+          this.predictions.set(rowKey, { ...row, void: { at, reason } });
+          return [{ contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
+        });
+        if (voided.length > 0) this.writtenJobs.push(...jobs);
+        return voided;
+      },
       save: async ({ contestEntryId, sportEventId, contestSeasonSlotId, at: when, decide }) => {
         const week = (): LockedPredictionWeek => ({
           predictions: [...this.predictions.values()]

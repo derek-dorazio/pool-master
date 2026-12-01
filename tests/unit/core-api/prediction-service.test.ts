@@ -537,6 +537,22 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     expect((await service.getGamePicks({ ...input, actorUserId: bob.id })).voidedPicks).toEqual([]);
   });
 
+  it('writes the event\'s board rebuild with a void that moves no week, and none with a run that voids nothing', async () => {
+    const context = setup({ mode: PickEmMode.STRAIGHT_UP });
+    const { service, input, games, sportEvent, pick } = context;
+    await service.saveGamePicks({ ...input, picks: [pick(games.thursday, null), pick(games.sunday, null), pick(games.monday, null)], tiebreakerValue: 41 });
+    await service.submitGamePicks(input);
+    const beforeVoid = context.week.writtenJobs.length;
+    const wakesBeforeVoid = context.wakes.mock.calls.length;
+
+    context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.sunday.id)), status: MatchStatus.POSTPONED }]);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+
+    expect(context.week.writtenJobs.slice(beforeVoid)).toEqual([eventRebuildJob(sportEvent.id)]);
+    expect(context.wakes.mock.calls.length - wakesBeforeVoid).toBe(1);
+  });
+
   it('voids no bracket pick: a bracket\'s postponed game is still played', async () => {
     const context = setup({ contestType: ContestType.BRACKET });
     const { service, games, sportEvent } = context;
@@ -544,6 +560,15 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
 
     expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 0, reopenedCount: 0 });
   });
+});
+
+const eventRebuildJob = (sportEventId: string) => ({
+  type: BackgroundJobType.REBUILD_LEADERBOARDS,
+  payload: { subject: 'EVENT', id: sportEventId },
+  dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:EVENT:${sportEventId}`,
+  sportEventId,
+  runAt: undefined,
+  start: TEST_JOB_START,
 });
 
 const contestRebuildJob = (contestId: string) => ({

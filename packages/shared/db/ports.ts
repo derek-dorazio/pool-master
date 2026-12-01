@@ -888,9 +888,10 @@ export interface ContestEntryRoundMatchPredictionRepository {
   /**
    * Voids the standing picks on the games, each with its reason, of entries in contests of the
    * given types (#2016), all stamped `at`. A pick already voided keeps its first void. Answers
-   * each pick voided now.
+   * each pick voided now. `jobs` (the boards to rebuild) are written in the same transaction,
+   * and only when a pick was voided.
    */
-  voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date): Promise<VoidedGamePick[]>;
+  voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date, jobs: readonly BackgroundJobRequest[]): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;
