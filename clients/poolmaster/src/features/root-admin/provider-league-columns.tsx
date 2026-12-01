@@ -46,4 +46,8 @@ export const providerLeagueColumns = (sportOrder: ExplicitEnumOrder<string>) => 
     header: 'Webhook quiet (min)',
     meta: { info: 'How long a game may go between two webhook notifications in normal play before the live-score sweep warns.', type: { kind: 'number' } },
   }),
+  columnHelper.accessor('statCorrectionHours', {
+    header: 'Stat corrections (h)',
+    meta: { info: 'How long after a contest that picks players settles its box scores are still read, so a late stat correction is seen.', type: { kind: 'number' } },
+  }),
 ];

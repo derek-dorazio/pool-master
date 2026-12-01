@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
@@ -50,7 +50,13 @@ async function slotsFor(tour: { id: string; sportLeagueProviderMappingId: string
   for (const play of slate.flatMap((event) => event.providerSlots)) {
     ids.push(...await syncSlotsFor(getPrisma(), { sportLeagueId: tour.id, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, code: play.code, seasonIds: [sportLeagueSeasonId] }));
   }
+  await tournamentsEventEach(tour.id);
   return ids;
+}
+
+/** The tour's tournaments each make an event of their own, as a tour's regular season groups them (#2182). */
+async function tournamentsEventEach(sportLeagueId: string): Promise<void> {
+  await getPrisma().sportLeagueCompetition.updateMany({ where: { sportLeagueId }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
 }
 
 /** `count` provider events a week apart in `year`, each played Thursday to Sunday. */
@@ -109,6 +115,7 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
           sportLeagueId: tour.id, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, pattern: event.name.replace(/ presented by Sponsor$/u, '').toLowerCase(), seasonIds: [sportLeagueSeasonId],
         });
       }
+      await tournamentsEventEach(tour.id);
       const { result: { created, unplacedNames }, statements } = await recordStatements(() => sportEvents.importProviderSeason({
         sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate,
       }));

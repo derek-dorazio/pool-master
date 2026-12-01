@@ -8,8 +8,8 @@
  * refuses the league's stats reads anyway, nothing is written. Either raises one
  * PROVIDER_PLAN_HAS_NO_STATS error for the league, which the next read that succeeds resolves.
  *
- * Which Games are read, and when, is the caller's: the box score fetch that reads only the slots a
- * Clutch Card covers or a rating window needs comes with the Clutch Card template's predicate.
+ * Which Games are read, and when, is the caller's: the BOX_SCORES sync (`EventBoxScoreSync`) reads
+ * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
 import type { GamePlayerStatRepository, SportLeagueRepository } from '@poolmaster/shared/db';
@@ -42,7 +42,6 @@ class GameBoxScoreSyncError extends Error {
   }
 }
 
-// poolmaster-allow-test-export: its caller, the gated box score fetch job, is #2026 part B, which waits on the Clutch Card template's predicate (#2025 part C, #2192)
 export class GameBoxScoreSync {
   private readonly writer: GamePlayerStatWriter;
 

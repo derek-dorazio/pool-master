@@ -261,7 +261,7 @@ describe('sport league handlers', () => {
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
   const page = new SportLeaguePageService({
     reader: {
-      readSyncFacts: (sportLeagueId) => known(sportLeagueId, { league: pageLeague, latestRuns: [], syncsRoster: false }),
+      readSyncFacts: (sportLeagueId) => known(sportLeagueId, { league: pageLeague, latestRuns: [], syncsRoster: false, readsBoxScores: false }),
       readEventPageFacts: () => Promise.resolve(null),
       readEventPlayerField: () => Promise.resolve(null),
       readPositions: (sportLeagueId) => known(sportLeagueId, [{

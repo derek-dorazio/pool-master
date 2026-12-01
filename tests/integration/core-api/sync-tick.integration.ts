@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -35,6 +35,9 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { uncachedStatement } from '../../support/put-back-sql';
+import { createContestRow } from '../../support/contest-rows';
+import { playerPickTemplate } from '../../support/player-pick-template';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -234,6 +237,76 @@ describe("each subject's latest job", () => {
   });
 });
 
+/** A Clutch Card contest, a contest type picking players, covering the event's slot, in its own league. */
+async function playerPickContestOn(sportEventId: string, status: ContestStatus) {
+  const prisma = getPrisma();
+  const suffix = randomUUID().slice(0, 8);
+  const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `BOX${suffix.toUpperCase()}`, name: `Box ${suffix}` } });
+  return createContestRow(prisma, new PrismaContestRepository(prisma), {
+    leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
+  });
+}
+
+describe('the Games whose box scores the tick reads (#2026)', () => {
+  it('names only the synced leagues with an active template picking players', async () => {
+    const offering = await syncedLeague();
+    await playerPickTemplate(getPrisma(), offering.sportLeagueId);
+    const switchedOff = await syncedLeague();
+    await playerPickTemplate(getPrisma(), switchedOff.sportLeagueId, false);
+    const none = await syncedLeague();
+
+    const ids = await new PrismaSyncDueWorkReader(getAppPrisma()).findPlayerPickLeagueIds({ leagues: [offering, switchedOff, none] });
+
+    expect([...ids]).toEqual([offering.sportLeagueId]);
+  });
+
+  it('reads a Game in play or final of a slot an open or live player-pick contest covers, and none due later, of a contest\'s slot settled before the correction window, of an uncovered slot or of a league with no such template', async () => {
+    const league = await syncedLeague();
+    await playerPickTemplate(getPrisma(), league.sportLeagueId);
+    const covered = await linkedEventStarting(league, at(-2 * HOUR));
+    const inPlay = await gameOf(covered, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-2 * HOUR) });
+    const final = await gameOf(covered, { status: MatchStatus.COMPLETED, scheduledDate: at(-3 * HOUR) });
+    await gameOf(covered, { status: MatchStatus.SCHEDULED, scheduledDate: at(5 * HOUR) });
+    await playerPickContestOn(covered.id, ContestStatus.ACTIVE);
+    const settled = await linkedEventStarting(league, at(-26 * HOUR));
+    await gameOf(settled, { status: MatchStatus.COMPLETED, scheduledDate: at(-26 * HOUR) });
+    const settledContest = await playerPickContestOn(settled.id, ContestStatus.COMPLETED);
+    await getPrisma().contest.update({ where: { id: settledContest.id }, data: { endsAt: at(-25 * HOUR) } });
+    const uncovered = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(uncovered, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+    const other = await syncedLeague();
+    const otherEvent = await linkedEventStarting(other, at(-HOUR));
+    await gameOf(otherEvent, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+
+    const games = await new PrismaSyncDueWorkReader(getAppPrisma()).findBoxScoreGames({ leagues: [league, other].map((each) => ({ ...each, correctionsSince: at(-24 * HOUR) })), now: NOW });
+
+    expect(games).toEqual([inPlay.id, final.id].sort().map((sportEventRoundMatchGameId) => ({ sportLeagueId: league.sportLeagueId, sportEventId: covered.id, sportEventRoundMatchGameId })));
+  });
+
+  it("reads a final Game of a slot whose only covering player-pick contest settled inside its league's correction window, and not once the window has passed", async () => {
+    const league = await syncedLeague();
+    await playerPickTemplate(getPrisma(), league.sportLeagueId);
+    const event = await linkedEventStarting(league, at(-30 * HOUR));
+    const final = await gameOf(event, { status: MatchStatus.COMPLETED, scheduledDate: at(-30 * HOUR) });
+    const contest = await playerPickContestOn(event.id, ContestStatus.COMPLETED);
+    await getPrisma().contest.update({ where: { id: contest.id }, data: { endsAt: at(-20 * HOUR) } });
+    const reader = new PrismaSyncDueWorkReader(getAppPrisma());
+
+    const inside = await reader.findBoxScoreGames({ leagues: [{ ...league, correctionsSince: at(-24 * HOUR) }], now: NOW });
+    const past = await reader.findBoxScoreGames({ leagues: [{ ...league, correctionsSince: at(-12 * HOUR) }], now: NOW });
+
+    expect(inside).toEqual([{ sportLeagueId: league.sportLeagueId, sportEventId: event.id, sportEventRoundMatchGameId: final.id }]);
+    expect(past).toEqual([]);
+  });
+
+  it('reads nothing, sending no statement, when the tick names no league', async () => {
+    const reader = new PrismaSyncDueWorkReader(getAppPrisma());
+
+    await expect(reader.findPlayerPickLeagueIds({ leagues: [] })).resolves.toEqual(new Set());
+    await expect(reader.findBoxScoreGames({ leagues: [], now: NOW })).resolves.toEqual([]);
+  });
+});
+
 describe('one sync tick', () => {
   function tick() {
     const jobs = new PrismaBackgroundJobRepository(getAppPrisma());
@@ -249,6 +322,8 @@ describe('one sync tick', () => {
       quietAfterMs: () => 0,
       leagueSendsNotifications: () => true,
       typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
+      statCorrectionHours: () => undefined,
+      providerHasPlayerStats: () => true,
       findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0) },
       jobLock: heldHere(),
       now: () => NOW,
@@ -272,6 +347,49 @@ describe('one sync tick', () => {
     expect(queued).toHaveLength(3);
     // The jobs just queued pace the next tick: none is due again yet.
     await expect(tick().tick()).resolves.toBe(0);
+  });
+
+  it("queues one box score job per event naming its player-pick contest's Games in play, and none for a league offering no player-pick contest", async () => {
+    const league = await syncedLeague();
+    await playerPickTemplate(getPrisma(), league.sportLeagueId);
+    const live = await linkedEventStarting(league, at(-HOUR));
+    const game = await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+    await playerPickContestOn(live.id, ContestStatus.ACTIVE);
+    const plain = await syncedLeague();
+    const plainLive = await linkedEventStarting(plain, at(-HOUR));
+    await gameOf(plainLive, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+
+    await tick().tick();
+
+    const boxScoreJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES }, select: { sportLeagueId: true, sportEventId: true, payload: true } });
+    expect(boxScoreJobs).toEqual([{
+      sportLeagueId: league.sportLeagueId, sportEventId: live.id,
+      payload: { sportLeagueId: league.sportLeagueId, sportEventId: live.id, sportEventRoundMatchGameIds: [game.id] },
+    }]);
+    await tick().tick();
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES } })).resolves.toBe(1);
+  });
+
+  it('reads and writes in the same statements however many player-pick leagues and covered events are due', async () => {
+    await expectSameStatementCount({
+      seed: async (leagues) => {
+        for (let index = 0; index < leagues; index += 1) {
+          // poolmaster-allow-query-in-loop: test setup, one player-pick league with a covered live event per row
+          const league = await syncedLeague();
+          // poolmaster-allow-query-in-loop: test setup
+          await playerPickTemplate(getPrisma(), league.sportLeagueId);
+          // poolmaster-allow-query-in-loop: test setup
+          const live = await linkedEventStarting(league, at(-HOUR));
+          // poolmaster-allow-query-in-loop: test setup
+          await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+          // poolmaster-allow-query-in-loop: test setup
+          await playerPickContestOn(live.id, ContestStatus.ACTIVE);
+        }
+        return tick();
+      },
+      call: (syncTick) => syncTick.tick(),
+      rowsShown: (queued) => queued,
+    });
   });
 
   it('reads and writes in the same statements however many synced leagues and events are due', async () => {
@@ -359,6 +477,8 @@ describe('the Games that may be overdue (#2013)', () => {
       quietAfterMs: () => 0,
       leagueSendsNotifications: () => true,
       typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
+      statCorrectionHours: () => undefined,
+      providerHasPlayerStats: () => true,
       findings,
       jobLock: heldHere(),
       now: () => now,

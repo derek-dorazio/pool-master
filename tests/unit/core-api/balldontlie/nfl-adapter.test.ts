@@ -77,6 +77,8 @@ const requestLine = (api: FakeBalldontlie) => api.requests.filter((request) => r
 
 /** Week 12's feed scope: the NFL's 2026 Season and the week's slot code, a competition of an event per slot. */
 const WEEK_12 = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['REG:12'], eventGrouping: EventGrouping.EVENT_PER_SLOT };
+/** The 2026 postseason's feed scope: its four slots' codes, a competition that is one event. */
+const POSTSEASON = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['POST:1', 'POST:2', 'POST:3', 'POST:5'], eventGrouping: EventGrouping.ONE_EVENT };
 
 describe('BalldontlieAdapter (NFL)', () => {
   let restore: (() => void) | undefined;
@@ -86,15 +88,15 @@ describe('BalldontlieAdapter (NFL)', () => {
   });
 
   describe('getUpcomingEvents', () => {
-    it('lists each season\'s regular season under its provider season id and each postseason with a game in the range, reading the seasons it can fall in', async () => {
+    it('lists each season with a game in the range as one event under its provider season id, its postseason in it, reading the seasons it can fall in', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nfl' });
 
       expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['nfl-2025-postseason', 'NFL Playoffs', 'COMPLETED'],
-        ['2026', 'NFL 2026 Regular Season', 'IN_PROGRESS'],
+        ['2025', 'NFL 2025 Season', 'COMPLETED'],
+        ['2026', 'NFL 2026 Season', 'IN_PROGRESS'],
       ]);
       expect(requestLine(harness.api)).toEqual([
         '/nfl/v1/games?seasons[]=2025&season_types[]=2&season_types[]=3&per_page=100',
@@ -141,19 +143,27 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(requestLine(harness.api)).toEqual([]);
     });
 
-    it('gives a postseason with each conference\'s seven seeds as its field and its games in their rounds, and no bracket: the bracket is the Season\'s seats', async () => {
+    it('reads nothing for the postseason by its old id: it is read by its slots\' codes', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('nfl-2026-postseason', null);
+      await expect(harness.adapter.getEventDetails('nfl-2026-postseason', null)).resolves.toBeNull();
+      expect(requestLine(harness.api)).toEqual([]);
+    });
 
-      expect(detail).toMatchObject({ name: 'NFL Playoffs', status: 'IN_PROGRESS', rounds: 4 });
+    it('gives a postseason read by its slots\' codes each conference\'s seven seeds as its field, its games in their rounds and a round per slot, and no bracket: the bracket is the Season\'s seats', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      const detail = await harness.adapter.getEventDetails('postseason-event', POSTSEASON);
+
+      expect(detail).toMatchObject({ externalId: 'postseason-event', status: 'IN_PROGRESS', rounds: 4 });
       expect(detail?.participants).toHaveLength(14);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', 1], ['3', 2]]);
       expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.roundNumber])).toEqual([['403601', 1], ['403602', 1], ['403603', 2]]);
       expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api)).toEqual([
-        '/nfl/v1/games?seasons[]=2026&season_types[]=3&per_page=100',
+        '/nfl/v1/games?season_types[]=2&season_types[]=3&seasons[]=2026&per_page=100',
         '/nfl/v1/standings?season=2026',
       ]);
     });
@@ -165,7 +175,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       const harness = setup({ ...defaultRoutes, '/nfl/v1/games': withAllStar, '/nfl/v1/standings': () => ({ body: { data: [] } }) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('nfl-2026-postseason', null);
+      const detail = await harness.adapter.getEventDetails('postseason-event', { ...POSTSEASON, providerSlotCodes: [...POSTSEASON.providerSlotCodes, 'POST:4'] });
 
       expect(detail?.participants).toHaveLength(5);
       expect(detail?.participants.map((team) => team.externalId)).not.toContain('901');
@@ -220,17 +230,6 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['401201', '401202', '401203']);
       expect(none.category === 'GAME' ? none.games : null).toEqual([]);
-    });
-
-    it('reads a postseason, one event over its rounds, by its id with its seeds, sending no bracket of its own', async () => {
-      const harness = setup();
-      restore = harness.restore;
-
-      const detail = await harness.adapter.getEventDetails('nfl-2026-postseason', { ...WEEK_12, providerSlotCodes: ['POST:1'], eventGrouping: EventGrouping.ONE_EVENT });
-
-      expect(detail?.participants.slice(0, 2).map((team) => team.seed)).toEqual([1, 2]);
-      expect(detail?.bracket).toBeUndefined();
-      expect(requestLine(harness.api).at(0)).toBe('/nfl/v1/games?seasons[]=2026&season_types[]=3&per_page=100');
     });
   });
 

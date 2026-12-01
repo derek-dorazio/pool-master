@@ -26,7 +26,7 @@ import type {
   SportLeagueSeasonDetail,
   SportLeagueSlotDefinition,
 } from '@poolmaster/shared/domain';
-import { buildEventPagePath, ProviderSyncRunStatus, seasonsToSync } from '@poolmaster/shared/domain';
+import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, seasonsToSync } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 
@@ -57,7 +57,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
   async readSyncFacts(sportLeagueId: string): Promise<SportLeagueSyncFacts | null> {
     const league = await this.league(sportLeagueId);
     if (league === null) return null;
-    const [latest, positionCode] = await Promise.all([
+    const [latest, positionCode, playerPickTemplate] = await Promise.all([
       this.prisma.providerSyncRun.groupBy({
         by: ['kind'],
         where: { sportLeagueId },
@@ -66,6 +66,11 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       // The roster sync runs where the selected mapping names a position code (#2025).
       this.prisma.sportLeaguePositionProviderMapping.findFirst({
         where: { sportLeagueId, sportLeagueProviderMapping: { selectedBy: { isNot: null } } },
+        select: { id: true },
+      }),
+      // The box score sync runs where the league offers a contest picking players (#2026).
+      this.prisma.contestConfigTemplate.findFirst({
+        where: { sportLeagueId, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
         select: { id: true },
       }),
     ]);
@@ -77,7 +82,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       select: RUN_SELECT,
       orderBy: { id: 'asc' },
     });
-    return { league, latestRuns: oneRunPerKind(rows.map(toRun)), syncsRoster: positionCode !== null };
+    return { league, latestRuns: oneRunPerKind(rows.map(toRun)), syncsRoster: positionCode !== null, readsBoxScores: playerPickTemplate !== null };
   }
 
   async readEventFacts(sportLeagueId: string): Promise<SportLeagueEventFacts | null> {

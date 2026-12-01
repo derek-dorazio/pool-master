@@ -17,6 +17,7 @@ import {
   PROVIDER_LEAGUE_MINUTES_RANGE,
   PROVIDER_POLL_MINUTES_RANGE,
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
+  PROVIDER_STAT_CORRECTION_HOURS_RANGE,
   type ProviderLeagueSettings,
   type ProviderSettings,
   type ProviderSyncRun,
@@ -35,6 +36,7 @@ export function toProviderListResponse(providers: readonly ProviderSummary[]): P
       requestsPerMinute: { ...PROVIDER_REQUESTS_PER_MINUTE_RANGE },
       pollMinutes: { ...PROVIDER_POLL_MINUTES_RANGE },
       leagueMinutes: { ...PROVIDER_LEAGUE_MINUTES_RANGE },
+      statCorrectionHours: { ...PROVIDER_STAT_CORRECTION_HOURS_RANGE },
     },
   };
 }
@@ -81,6 +83,7 @@ export function toProviderLeagueDto(league: ProviderLeagueSettings): ProviderLea
     webhookEventSet: league.webhookEventSet,
     quietAfterMinutes: league.quietAfterMinutes,
     typicalGameMinutes: league.typicalGameMinutes,
+    statCorrectionHours: league.statCorrectionHours,
     isEnabled: league.isEnabled,
   };
 }

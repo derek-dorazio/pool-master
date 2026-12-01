@@ -1,26 +1,23 @@
 /**
- * The BALLDONTLIE NFL reads behind the adapter (#1496): a season's games as its events (the
- * regular season under the provider's season id, and the postseason), the postseason's teams, every NFL team, and a scope's
- * game scores, a season's standings for the postseason's seeds, and the active players' roster
- * (#2025). The games, teams, standings and active players endpoints name no paid tier in the
- * vendor's document.
+ * The BALLDONTLIE NFL reads behind the adapter (#1496): a season's games as its one event (under
+ * the provider's season id, #2182), an event's games and field by its slots' codes (a postseason's
+ * field from the season's standings, for its seeds), every NFL team, and the active players'
+ * roster (#2025). The games, teams, standings and active players endpoints name no paid tier in
+ * the vendor's document.
  */
 
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { DateRange, ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { NflSeasonType, nflGameListSchema, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
-  nflScopeId,
-  toGameScoreUpdates,
+  allPostseason,
   toNflFieldParticipants,
   toNflPlayoffField,
-  toNflPostseasonGames,
+  toNflPostseasonDetail,
   toNflRosterPlayer,
-  toNflSportEvent,
+  toNflSlotDetail,
   toNflSportEvents,
   toNflTeamParticipant,
-  type NflScope,
 } from './nfl-mapping';
 import { participantFeedId } from './participant-feed-id';
 
@@ -61,21 +58,18 @@ export class NflReader {
   }
 
   /**
-   * The postseason with its teams and games; null when the vendor has no game in it yet. Its teams
-   * are each conference's seeds 1 to 7 from the season's standings, with their seeds, so the 1
-   * seeds are in its field before they play (until the standings seed anyone, the NFL teams its
-   * games have so far). The bracket is the Season's seats, which those seeds fill (#2182); the
-   * feed sends no bracket of its own.
+   * An event read by its slots' codes (#2182), from its games. A postseason event's teams are each
+   * conference's seeds 1 to 7 from the season's standings, with their seeds, so the 1 seeds are in
+   * its field before they play (until the standings seed anyone, the NFL teams its games have so
+   * far); its bracket is the Season's seats, which those seeds fill. A week's teams are its games'.
    */
-  async eventDetails(scope: NflScope): Promise<SportEventDetail | null> {
-    const games = await this.gamesOf(scope);
-    if (games.length === 0) return null;
-    const standings = await this.client.get(STANDINGS_PATH, { season: scope.season }, nflStandingListSchema);
+  async slotDetails(eventId: string, season: number, games: readonly NflGame[], codes: ReadonlySet<string>): Promise<SportEventDetail> {
+    if (!allPostseason(games)) return toNflSlotDetail(eventId, games);
+    const standings = await this.client.get(STANDINGS_PATH, { season }, nflStandingListSchema);
     const seeded = toNflPlayoffField(standings.data);
     // Before the standings seed anyone, the field is the NFL teams the games have so far.
     const participants = seeded.length > 0 ? seeded : await this.nflTeamsPlaying(games);
-    const scheduled = toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId)));
-    return { ...toNflSportEvent(scope, games), participants, games: scheduled };
+    return toNflPostseasonDetail(eventId, games, codes, participants);
   }
 
   /**
@@ -102,23 +96,6 @@ export class NflReader {
   async roster(): Promise<ProviderRosterPlayer[]> {
     const players = await this.client.getAllPages(ACTIVE_PLAYERS_PATH, {}, nflPlayerListSchema);
     return players.map((player) => toNflRosterPlayer(player, ACTIVE_PLAYERS_PATH));
-  }
-
-  /** Every game of the postseason, with its teams, state and score. */
-  async liveScores(scope: NflScope): Promise<LiveScoreResult> {
-    const games = await this.gamesOf(scope);
-    return { category: 'GAME', externalEventId: nflScopeId(scope), games: toGameScoreUpdates(games) };
-  }
-
-  private gamesOf(scope: NflScope): Promise<NflGame[]> {
-    return this.client.getAllPages(
-      GAMES_PATH,
-      {
-        'seasons[]': [scope.season],
-        'season_types[]': [NflSeasonType.POSTSEASON],
-      },
-      nflGameListSchema,
-    );
   }
 
   private seasonsFor(dateRange?: DateRange): number[] {

@@ -399,13 +399,11 @@ export class SportEventService {
       if (slot.sportEventId !== null) groupsByEvent.set(slot.sportEventId, (groupsByEvent.get(slot.sportEventId) ?? new Set()).add(eventGroupOf(slot)));
     }
     /**
-     * An event-per-slot slot's event, by its group (#2182): the slot is its group, so the event on
-     * it is the group's whatever provider id it was linked by. A Season's one provider event finds
-     * its weeks' events this way, and each is linked to it (`relinks`).
+     * The event on a group's slots, by its group (#2182): one event per group, whatever provider id
+     * it was linked by. A Season's one provider event finds its weeks' events and its postseason's
+     * event this way, and each is linked to it (`relinks`).
      */
-    const slotEventOf = new Map(slots.flatMap((slot) => (
-      slot.sportEventId !== null && slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? [[eventGroupOf(slot), slot.sportEventId] as const] : []
-    )));
+    const slotEventOf = new Map(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [[eventGroupOf(slot), slot.sportEventId] as const])));
     /** Events found by their slot that their provider event's id does not link yet, by that id. */
     const relinks = new Map<string, Set<string>>();
     /** The name each event a play reached takes from the play (`syncedEventName`), by event id. */
@@ -508,6 +506,10 @@ export class SportEventService {
       }
       for (const plays of playable) {
         for (const { slot } of plays) taken.add(slot.seasonSlotId);
+        // A competition that is one event is made over all its free slots at once (#2182), so its
+        // rounds are all there before its later rounds have games: a postseason's bracket.
+        const unplayed = oneEventSlotsBeside(plays.map(({ slot }) => slot), slots, taken);
+        for (const slot of unplayed) taken.add(slot.seasonSlotId);
         // The model names its event where it can; the provider's name is the slate's or the Season's (#2154, #2182).
         const competitionName = plays.map(({ slot, play }) => syncedEventName(slot, play)).find((each) => each !== null) ?? null;
         editionNames.push(competitionName);
@@ -518,6 +520,7 @@ export class SportEventService {
           sportLeagueSeasonId: input.sportLeagueSeasonId,
           providerId: input.providerId,
           plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt })),
+          unplayedSeasonSlotIds: unplayed.map((slot) => slot.seasonSlotId),
           sessionRounds: rounds,
         }));
       }
@@ -1159,6 +1162,8 @@ function providerEdition(
     rounds?: number;
     /** The free slots its games matched, at least one, each with its games' span. */
     plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
+    /** The other free slots of a one-event competition, which no game has reached yet; they date nothing. */
+    unplayedSeasonSlotIds?: readonly string[];
     /** The sessions it plays as Rounds, numbered, for an event that lists sessions (#2045); at least one. */
     sessionRounds?: ReadonlyArray<SessionRound<ProviderSession>>;
   },
@@ -1181,7 +1186,7 @@ function providerEdition(
       sportLeagueId: input.sportLeagueId,
       sportLeagueSeasonId: input.sportLeagueSeasonId,
       autoLifecycleEnabled: true,
-      seasonSlotIds: input.plays.map((play) => play.seasonSlotId),
+      seasonSlotIds: [...input.plays.map((play) => play.seasonSlotId), ...(input.unplayedSeasonSlotIds ?? [])],
     },
     rounds: schedule,
   };
@@ -1190,11 +1195,21 @@ function providerEdition(
 /**
  * The name the sync gives the event a slot's group makes (#2154, #2182): for an event-per-slot
  * slot, the provider's own name for the games it played there (NFL Week 5), since its provider
- * event is the whole Season's; else its competition's proper name; null where the provider event's
- * name stands. The one rule, for a new event and an existing one alike.
+ * event is the whole Season's; else its competition's proper name, or failing one the provider's
+ * name for the games there (NFL Playoffs); null where the provider event's name stands. The one
+ * rule, for a new event and an existing one alike.
  */
 function syncedEventName(slot: SyncSeasonSlot, play: Pick<ProviderSlotPlay, 'name'>): string | null {
-  return slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? play.name ?? null : slot.competitionName;
+  return slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? play.name ?? null : slot.competitionName ?? play.name ?? null;
+}
+
+/**
+ * The free slots of a one-event competition beside the matched ones (#2182): every slot of its
+ * group that no event plays and this import has not taken. None for an event-per-slot group.
+ */
+function oneEventSlotsBeside(matched: readonly SyncSeasonSlot[], slots: readonly SyncSeasonSlot[], taken: ReadonlySet<string>): SyncSeasonSlot[] {
+  const groups = new Set(matched.filter((slot) => slot.eventGrouping === EventGrouping.ONE_EVENT).map(eventGroupOf));
+  return slots.filter((slot) => groups.has(eventGroupOf(slot)) && slot.sportEventId === null && !taken.has(slot.seasonSlotId));
 }
 
 /**

@@ -4,12 +4,14 @@
  * feed ids name with their Season roster row's team.
  */
 
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
-import { ParticipantType, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
+import { ContestStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
-// poolmaster-allow-test-export: wired with GameBoxScoreSync by the box score fetch job, #2026 part B
+/** A settled contest picking players: a change to the stats of a Game it covers is raised, not scored. */
+const SETTLED_PLAYER_PICK_CONTEST: Prisma.ContestWhereInput = { contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, status: ContestStatus.COMPLETED };
+
 export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -28,6 +30,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
             sides: { select: { id: true, sportEventParticipant: { select: { participantId: true } } } },
           },
         },
+        eventSlot: { select: { seasonSlot: { select: { contestSlots: { where: { contest: SETTLED_PLAYER_PICK_CONTEST }, select: { id: true }, take: 1 } } } } },
       },
     });
     return games.map((game) => ({
@@ -38,6 +41,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       sportLeagueSeasonId: game.match.sportEvent.sportLeagueSeasonId,
       providerGameId: game.providerMappings[0]?.externalId ?? null,
       sides: game.match.sides.map((side) => ({ sportEventRoundMatchSideId: side.id, participantId: side.sportEventParticipant?.participantId ?? null })),
+      coveredBySettledPlayerPickContest: game.eventSlot.seasonSlot.contestSlots.length > 0,
     }));
   }
 

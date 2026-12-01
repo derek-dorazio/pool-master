@@ -23,6 +23,7 @@ function toProviderLeague(row: ProviderLeagueRow): ProviderLeagueSettings {
     webhookEventSet: row.webhookEventSet,
     quietAfterMinutes: row.quietAfterMinutes,
     typicalGameMinutes: row.typicalGameMinutes,
+    statCorrectionHours: row.statCorrectionHours,
     isEnabled: row.isEnabled,
   };
 }

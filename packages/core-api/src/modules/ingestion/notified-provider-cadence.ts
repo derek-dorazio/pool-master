@@ -57,3 +57,11 @@ export function providerLeagueSendsNotifications(store: Pick<ProviderSettingsSto
     return set !== undefined && set !== ProviderWebhookEventSet.NONE;
   };
 }
+
+/**
+ * How long after a contest picking players settles each provider league's box scores are still
+ * read, in hours (#2026): its row's `statCorrectionHours`; undefined for a league no Provider row has.
+ */
+export function providerLeagueStatCorrectionHours(store: Pick<ProviderSettingsStore, 'findLeague'>): (providerLeagueId: string) => number | undefined {
+  return (providerLeagueId) => store.findLeague(providerLeagueId)?.league.statCorrectionHours;
+}

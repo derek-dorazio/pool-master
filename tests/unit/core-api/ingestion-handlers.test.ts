@@ -6,6 +6,7 @@
 import { expect } from '@jest/globals';
 import {
   PROVIDER_LEAGUE_MINUTES_RANGE,
+  PROVIDER_STAT_CORRECTION_HOURS_RANGE,
   PROVIDER_POLL_MINUTES_RANGE,
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
 } from '../../../packages/shared/domain';
@@ -59,6 +60,7 @@ describe('ingestion provider and run handlers', () => {
         requestsPerMinute: PROVIDER_REQUESTS_PER_MINUTE_RANGE,
         pollMinutes: PROVIDER_POLL_MINUTES_RANGE,
         leagueMinutes: PROVIDER_LEAGUE_MINUTES_RANGE,
+        statCorrectionHours: PROVIDER_STAT_CORRECTION_HOURS_RANGE,
       },
     });
   });

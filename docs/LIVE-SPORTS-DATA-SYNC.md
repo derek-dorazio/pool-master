@@ -22,21 +22,22 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   provider, its id for the event (`external_id`, unique per provider) and the league's provider
   mapping the event came under. Only the sync writes it; a test event has none. For BALLDONTLIE, which has
   games but no events, a league read by its slots' codes answers its season as **one provider
-  event under the provider's own season id** (`2026`: the NFL's regular season, a Premier League
-  season), every game coded by its slot, so no id is built (#2311). Every other league's
-  external id is still a *scope id* the adapter invents (`nfl-2026-postseason`,
-  `nba-2025-postseason`), on its way out (#2182). A field or scores job for a game
+  event under the provider's own season id** (`2026`: the NFL's regular season and postseason, a
+  Premier League season), every game coded by its slot, so no id is built (#2311, #2182). Every
+  other league's external id is still a *scope id* the adapter invents (`nba-2025-postseason`),
+  on its way out (#2182). A field or scores job for a game
   league's event now asks by where the event is in the schedule, its **feed scope**
   (`findFeedScope`): the provider league's code, the Season's provider id, and the provider codes
   of the event's Season slots (`REG:12`), with how its competition groups its slots. An event of
-  an `EVENT_PER_SLOT` competition whose league has a row in the **games endpoint table** (the NFL's
+  a league with a row in the **games endpoint table** (the NFL's
   and the Premier League's: `NFL_GAMES_ENDPOINT`, `EPL_MATCHES_ENDPOINT`) is read by one generic
   read (`readSlotGames`). It reads the Season's games from the row's path and keeps those whose
   code is one asked for. `gameSlotCodeOf`, the one builder of a code from a game, builds that code
   from the row's season-type field and spelling and its place field, and compares it whole,
   never taking it apart. The import codes its plays with the same builder. A league adds a row,
-  not a reader. Every other event, a postseason included, is still read by its id until its
-  bracket moves into the model (10h-2). The import links an id only to the league's own events
+  not a reader. The row's mapping reads an event of postseason games (the vendor's own flag) as a
+  postseason: the NFL's takes its field from the standings' seeds, a round per slot. Every other
+  league's event is still read by its id until it moves onto its Season's slate (10h.2c, 10h.2d). The import links an id only to the league's own events
   (`findByProviderRefs` takes the sport league).
 - **An event covers Season slots by `sport_event_slots` rows** (#2004): each slot at most one
   event's, in the event's own Season, and an event with slots takes its dates from them. Only a
@@ -85,7 +86,7 @@ flowchart LR
 Each provider is a `Provider` row with its `ProviderLeague` rows (#1997), seeded by migration and
 edited on the root admin's Providers page: base URL, request rate, webhook switch, safety-net
 poll minutes, and per league its webhook event set, `quietAfterMinutes`,
-`typicalGameMinutes` and whether it is read. Each environment's database holds its own values; the
+`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values; the
 running tasks read the rows again every minute, so an edit needs no restart.
 `registerConfiguredProviders` (`ingestion/core/provider-bindings.ts`) registers each enabled row's
 adapter at startup, and reads only its enabled leagues. A sport league syncs from the provider
@@ -128,6 +129,7 @@ the league's Seasons on every tick).
 | `FIELD.intervals` | 6 h | 24 h | the Field sync of each event in the league's next slot (§3); it has no `enabled` switch and always runs (#2086) |
 | `SCORES.intervals` | 300 s | 300 s | the Scores sync of each event with a Game due or in play (§5); webhooks arrive between runs |
 | `ROSTER.intervals` | 24 h | 24 h | the Roster sync of each synced league whose provider mapping names position codes (*Rosters* below); no `enabled` switch, it always runs |
+| `BOX_SCORES.intervals` | 600 s | 600 s | the Box scores sync of each event with a Game a player-pick contest covers, in play, or final until that contest settles and through its stat correction window (*Box scores* below); `enabled` switches it off |
 
 The sync tick reads the schedule every minute, so a saved change applies without a restart.
 The schedule read (`GET /api/v1/platform/ingestion-schedule`) answers each kind's policy with
@@ -283,20 +285,24 @@ window, as a date-window slot's do. One provider event's games can reach several
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its
 own competition's slots. A competition's `eventGrouping` (#2182) says how its slots form events:
-`ONE_EVENT` makes one event over every slot the provider event reaches in it (a postseason, the
-CFP, a soccer tournament's matchdays and knockout), and `EVENT_PER_SLOT` makes one event per slot
+`ONE_EVENT` makes one event over every free slot of the competition once the provider event
+reaches any of them (a postseason, the CFP, a soccer tournament's matchdays and knockout), so its
+later rounds are its rounds before their games are known and a bracket has every round (#2182);
+and `EVENT_PER_SLOT` makes one event per slot
 (a regular season's weeks, a postseason made only of tournaments). It is seeded by migration, so a
 league's grouping changes by migration, never in adapter code. Those events all carry the provider
 event's one id, so that id is not unique per provider. Each event has its own field and scores
 jobs, and a job writes only into the event it is about, named by our id (#2182), never into another
 event that shares the provider's id. An event made for a competition with a name (`SportLeagueCompetition.name`, such
 as "Bowl Games") takes that name, and the sync that keeps events current keeps it, rather than the
-provider's slate name. An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
+provider's slate name; a `ONE_EVENT` competition with no name takes the provider's name for its
+games ("NFL Playoffs"). An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
 games (a play's `name`, "NFL Week 5"), never the provider event's name for the whole Season; the
-one rule is `syncedEventName`. The event an `EVENT_PER_SLOT` slot already has is its group's,
-whatever provider id it was linked by: an import finds it by the slot and links it to the
-provider event that reached it (`relinkProviderRefs`), so week events made under the old week ids
-answer to their Season's id after one sync (#2311).
+one rule is `syncedEventName`. The event a group's slots already have is the group's, whatever
+provider id it was linked by: an import finds it by its slots and links it to the provider event
+that reached it (`relinkProviderRefs`), so week events made under the old week ids, and an NFL
+postseason made under `nfl-<season>-postseason`, answer to their Season's id after one sync
+(#2311, #2182).
 
 **A rest-of-phase event's games and field (#2154).** Where the feed names its games (`gameIds` on
 each play), the sync records the games each rest-of-phase slot holds
@@ -444,6 +450,7 @@ never replace a multi-round event's bracket; a draft only takes their kickoffs.
 | Root admin event sync or field refresh | Field or scores for one event, one job per kind | `SYNC_EVENT_FIELD`, `SYNC_EVENT_SCORES` |
 | BALLDONTLIE webhook | Scores for the notified events | `SYNC_EVENT_SCORES` |
 | Schedule, roster policy | Roster sync of each synced league whose provider mapping names position codes | `SYNC_LEAGUE_ROSTER` |
+| Schedule, box scores policy | Box scores of each event's Games a player-pick contest covers, in play, or final until it settles and through its stat correction window | `SYNC_EVENT_BOX_SCORES` |
 | Hourly release sweep | Auto-release check | `RELEASE_SPORT_EVENT` |
 
 ### Rosters
@@ -506,11 +513,26 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   Cup's goals, assists and shots on target. A stat sent as null has no row. PGA TOUR and Formula 1
   have none.
 
-Which Games are read, and when, arrives with the Clutch Card (#2026 part B): a `ProviderSyncKind`
-on the sync tick that reads only the slots a Clutch Card covers or a rating window needs, in
-leagues whose templates include one. Until then nothing calls the read.
+- **Correction after settlement.** A change to a Game a settled (`COMPLETED`) player-pick contest
+  covers is still written, the feed being the truth, and raises one `STATS_CHANGED_AFTER_SETTLEMENT`
+  WARNING per Game, under its provider id, for a root admin to look at. Nothing re-scores a settled
+  contest.
 
-Every sync writes a `provider_sync_runs` row with its **kind** (`EVENTS`, `FIELD`, `SCORES`, `ROSTER`),
+**Which Games are read, and when** (#2026 part B, `ProviderSyncKind.BOX_SCORES`). The sync tick
+reads box scores only for leagues with an active template of a contest type that picks players
+(`PLAYER_PICK_CONTEST_TYPES`, the Clutch Card today), and in them only the Games in play or final
+of a slot such a contest covers (`SyncDueWorkReader.findBoxScoreGames`) while it is open or live,
+or settled within its provider league's **stat correction window** (`ProviderLeague.statCorrectionHours`,
+five days to start, edited on the Providers page; a contest's `endsAt` is when it settled). A final
+Game is read again on each interval through that window, so a late stat correction is seen, and
+one that lands after settlement raises `STATS_CHANGED_AFTER_SETTLEMENT`. It queues one `SYNC_EVENT_BOX_SCORES` job per event naming those
+Games, paced by the `BOX_SCORES` interval since the event's latest one; the job
+(`event-box-score-sync.ts`) records one `BOX_SCORES` sync run. A league whose provider's plan has
+no player stats queues nothing and raises `PROVIDER_PLAN_HAS_NO_STATS` on each tick, which its
+first read that succeeds resolves. A league offering no player-pick contest makes no stats call,
+and its League page lists no Box scores sync.
+
+Every sync writes a `provider_sync_runs` row with its **kind** (`EVENTS`, `FIELD`, `SCORES`, `ROSTER`, `BOX_SCORES`),
 its **trigger** (`SCHEDULE`, `WEBHOOK`, `ADMIN`, `COMMISSIONER`, `SYSTEM`; a job's own when a job
 ran it), its sport league and event (every event sync job names its event by our own id), and the
 job that ran it. Its outcome is in columns (#1999): a one-line `summary`, its
@@ -727,7 +749,7 @@ nothing (#2005).
 | League | Vendor code | External id | Participants | Category | Files |
 |---|---|---|---|---|---|
 | PGA TOUR | `pga` | vendor tournament id | bare player id | `GOLF` | `pga-*` |
-| NFL | `nfl` | `<season>` (regular season, weeks by slot code), `nfl-<season>-postseason` | raw team id | `GAME` | `nfl-*` |
+| NFL | `nfl` | `<season>` (regular season and postseason, each event read by its slots' codes) | raw team id | `GAME` | `nfl-*` |
 | College Football Playoff | `ncaaf` | `ncaaf-<season>-cfp` | raw team id | `GAME` | `ncaaf-*` |
 | NCAA men / women | `ncaab` / `ncaaw` | `ncaab-<season>-tournament`, `ncaaw-…` | raw team id | `GAME` | `ncaa-tournament-*` |
 | NBA / NHL / MLB / WNBA playoffs | `nba` / `nhl` / `mlb` / `wnba` | `<league>-<season>-postseason` | raw team id | `GAME`, as series | `<league>-*`, `series-playoffs*.ts` |

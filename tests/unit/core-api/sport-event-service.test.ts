@@ -416,19 +416,37 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.skipped).toEqual([{ externalId: 'pga-2026-a-twin', name: 'Alpha Open', reason: 'SLOT_TAKEN' }]);
   });
 
-  it('gives an event already linked the slots its games reach since, such as a playoff\'s later rounds', async () => {
+  it('makes a one-event competition\'s event over all its free slots at once, so a playoff\'s later rounds are its rounds before any game reaches them, and dates a later round once its games do (#2182)', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, 'POST:1'), store.addSyncSlot(sportLeague, 'POST:2')];
+    for (const id of [firstRound, secondRound]) store.slotCompetitions.set(id, 'playoffs');
+    store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
     const roundOne = playOf('POST:1', slate[0].startDate, slate[0].startDate);
     const playoffs = { ...providerEvent('nba-2026-postseason', 'NBA Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [roundOne] };
     const { created } = await service.importProviderSeason(importOf(sportLeague, [playoffs]));
     const eventId = created[0].event.id;
 
+    expect(created[0].event.roundCount).toBe(2);
+    expect(expectDefined((await sportEvents.findSlots([eventId])).get(eventId)).map((slot) => slot.id)).toEqual([firstRound, secondRound]);
+
     const again = await service.importProviderSeason(importOf(sportLeague, [{ ...playoffs, providerSlots: [roundOne, playOf('POST:2', slate[1].startDate, slate[1].endDate)] }]));
 
     expect(again.skipped.map((row) => row.reason)).toEqual(['ALREADY_LINKED']);
-    expect(expectDefined((await sportEvents.findSlots([eventId])).get(eventId)).map((slot) => slot.id)).toEqual([firstRound, secondRound]);
     expect(store.seasonSlots.find((slot) => slot.id === secondRound)).toEqual(expect.objectContaining({ startsAt: slate[1].startDate, endsAt: slate[1].endDate }));
+  });
+
+  it('finds a one-event competition\'s event by its slots under the Season\'s provider event, and links it there (#2182)', async () => {
+    const { store, service, sportLeague, sportEvents } = setup();
+    const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, 'POST:1'), store.addSyncSlot(sportLeague, 'POST:2')];
+    for (const id of [firstRound, secondRound]) store.slotCompetitions.set(id, 'playoffs');
+    store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
+    const roundOne = playOf('POST:1', slate[0].startDate, slate[0].startDate);
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('nfl-2026-postseason', 'NFL Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [roundOne] }]));
+
+    const season = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('2026', 'NFL 2026 Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [roundOne, playOf('POST:2', slate[1].startDate, slate[1].endDate)] }]));
+
+    expect(season.created).toEqual([]);
+    expect((await sportEvents.findByProviderRefs(FEED, sportLeague.id, ['2026'])).map((event) => event.id)).toEqual([created[0].event.id]);
   });
 
   it('makes one event per slot when the competition groups an event per slot, such as a regular season\'s weeks, and one event over both slots when it groups one event (#2182)', async () => {
@@ -578,6 +596,8 @@ describe('SportEventService.importProviderSeason', () => {
     store.restOfPhaseSlotIds.add(bowls);
     store.slotCompetitions.set(bowls, 'bowls-competition');
     store.competitionNames.set('bowls-competition', 'Bowl Games');
+    store.slotCompetitions.set(firstRound, 'cfp-competition');
+    for (const competition of ['bowls-competition', 'cfp-competition']) store.competitionGroupings.set(competition, EventGrouping.ONE_EVENT);
     store.templateCoveredSlotIds.delete(bowls);
     const seasonOf = (...teams: string[][]) => ({
       ...providerEvent('ncaaf-2026', 'College Football Playoff', null, kickoff, kickoff),

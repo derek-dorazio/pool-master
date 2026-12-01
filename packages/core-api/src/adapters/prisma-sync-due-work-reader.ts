@@ -5,8 +5,8 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
-import { MatchFormat, MatchStatus, overdueStartCutoff, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
+import type { BoxScoreGameView, BoxScoreLeagueRef, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
+import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 
 /** An event of one of the leagues, linked under the league's provider mapping. */
@@ -19,8 +19,62 @@ function linkedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWh
   };
 }
 
+/** An active template of a contest type that picks players. */
+const PLAYER_PICK_TEMPLATE: Prisma.ContestConfigTemplateWhereInput = { contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true };
+
+/**
+ * A contest picking players whose slots' box scores are still read: open or live, or settled
+ * (`endsAt` is when it settled) at or after the league's correction window opened.
+ */
+function boxScoreReadingContest(correctionsSince: Date): Prisma.ContestWhereInput {
+  return {
+    contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
+    OR: [
+      { status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] } },
+      { status: ContestStatus.COMPLETED, endsAt: { gte: correctionsSince } },
+    ],
+  };
+}
+
 export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
-  constructor(private readonly prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeagueSeasonCompetitionSlot' | 'sportEventRoundMatchGame' | 'providerSyncRun' | 'sportLeaguePositionProviderMapping'>) {}
+  constructor(private readonly prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeagueSeasonCompetitionSlot' | 'sportEventRoundMatchGame' | 'providerSyncRun' | 'sportLeaguePositionProviderMapping' | 'contestConfigTemplate'>) {}
+
+  async findPlayerPickLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>> {
+    if (input.leagues.length === 0) return new Set();
+    const rows = await this.prisma.contestConfigTemplate.findMany({
+      where: { ...PLAYER_PICK_TEMPLATE, sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) } },
+      select: { sportLeagueId: true },
+      distinct: ['sportLeagueId'],
+    });
+    return new Set(rows.map((row) => row.sportLeagueId));
+  }
+
+  async findBoxScoreGames(input: { leagues: readonly BoxScoreLeagueRef[]; now: Date }): Promise<BoxScoreGameView[]> {
+    if (input.leagues.length === 0) return [];
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: {
+        AND: [
+          { OR: [gameInPlayWhere(input.now), { status: MatchStatus.COMPLETED }] },
+          {
+            // Each league with its own correction window.
+            OR: input.leagues.map((league) => ({
+              eventSlot: {
+                sportEvent: {
+                  sportLeagueId: league.sportLeagueId,
+                  providerMappings: { some: { sportLeagueProviderMappingId: league.sportLeagueProviderMappingId } },
+                  sportLeague: { contestConfigTemplates: { some: PLAYER_PICK_TEMPLATE } },
+                },
+                seasonSlot: { contestSlots: { some: { contest: boxScoreReadingContest(league.correctionsSince) } } },
+              },
+            })),
+          },
+        ],
+      },
+      select: { id: true, sportEventId: true, eventSlot: { select: { sportEvent: { select: { sportLeagueId: true } } } } },
+      orderBy: [{ sportEventId: 'asc' }, { id: 'asc' }],
+    });
+    return games.map((game) => ({ sportLeagueId: game.eventSlot.sportEvent.sportLeagueId, sportEventId: game.sportEventId, sportEventRoundMatchGameId: game.id }));
+  }
 
   async findSeasonSpans(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SeasonSpanView[]> {
     if (input.leagues.length === 0) return [];
