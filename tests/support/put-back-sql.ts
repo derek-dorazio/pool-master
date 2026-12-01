@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Prisma } from '@prisma/client';
 
 /**
@@ -9,4 +10,24 @@ import { Prisma } from '@prisma/client';
  */
 export function uncachedStatement(): Prisma.Sql {
   return Prisma.raw(`/* ${randomUUID()} */`);
+}
+
+/**
+ * A migration file's statements in order, its comments left out, so a migration test can run them
+ * one by one on put-back tables: a DO block's own semicolons stay inside it.
+ */
+export function migrationStatements(file: string): string[] {
+  const text = readFileSync(file, 'utf8').replace(/^\s*--.*$/gm, '');
+  const statements: string[] = [];
+  let current = '';
+  let inBlock = false;
+  for (const line of text.split('\n')) {
+    current += `${line}\n`;
+    if ((line.match(/\$\$/g) ?? []).length % 2 === 1) inBlock = !inBlock;
+    if (!inBlock && /;\s*$/.test(line)) {
+      statements.push(current.trim().replace(/;$/, ''));
+      current = '';
+    }
+  }
+  return statements.filter((statement) => statement.length > 0);
 }

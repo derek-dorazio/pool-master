@@ -13,8 +13,8 @@ import type {
   ContestEntryMatchPredictionRepository,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
-  ContestEntryEventStandingRepository,
-  ContestEntryEventStandingResult,
+  ContestEntrySlotStandingRepository,
+  ContestEntrySlotStandingResult,
   ContestEntryStandingRepository,
   ContestRepository,
   ContestEntryRepository,
@@ -61,6 +61,8 @@ import {
   entryOnlySlotOf,
   entrySlotIdsOf,
   entrySlotOfEvent,
+  eventOfCoveredSlot,
+  firstCoveredSlotOfEvent,
   hasSubmittedAnySlot,
   LeagueMembershipStatus,
   LeagueRole,
@@ -102,7 +104,7 @@ import { toBracketLeaderboardResponse, type BracketLeaderboardEntryRow, type Bra
 import { toPickEmLeaderboardResponse, type PickEmLeaderboardEntryPickRow, type PickEmLeaderboardEntryRow, type PickEmLeaderboardMissedPickRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
 import { BracketScoringUnavailableError, loadBracketStandings } from './bracket-standings';
 import {
-  DEFAULT_SHOWN_EVENT,
+  DEFAULT_BOARD,
   LEADERBOARD_SNAPSHOT_MAX_AGE_MS,
   LeaderboardKind,
   isSnapshotCurrent,
@@ -230,7 +232,7 @@ export interface ContestServiceDeps {
   /** A survivor leaderboard's opponents' field rows, for their teams (#1757). */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   standings: ContestEntryStandingRepository;
-  eventStandings: ContestEntryEventStandingRepository;
+  slotStandings: ContestEntrySlotStandingRepository;
   memberships: LeagueMembershipRepository;
   squads: SquadRepository;
   squadMemberships: SquadMembershipRepository;
@@ -277,6 +279,11 @@ interface StoredBoards {
 export type StoredBoardOf<Kind extends LeaderboardKind> = StoredBoards[Kind];
 
 export type StoredLeaderboard = { [Kind in LeaderboardKind]: { kind: Kind; board: StoredBoards[Kind] } }[LeaderboardKind];
+
+/** The refusal of a board for an event, or a slot, the contest does not cover. */
+function eventNotInContest(): ContestOperationError {
+  return new ContestOperationError('That event is not one this contest covers.', CONTEST_EVENT_NOT_IN_CONTEST);
+}
 
 /** A stored leaderboard as the snapshot table holds it. */
 export type ContestLeaderboardSnapshotRead = ContestLeaderboardSnapshot<StoredLeaderboard>;
@@ -690,10 +697,10 @@ export class ContestService {
   private async liveBoardOf(contest: Contest): Promise<LiveBoard> {
     const kind = leaderboardKindOf(contest);
     if (!kind) return { contestId: contest.id, rows: [], staleStored: false };
-    const stored = await this.deps.leaderboardSnapshots.find(contest.id, DEFAULT_SHOWN_EVENT);
+    const stored = await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: DEFAULT_BOARD });
     const board = stored && isSnapshotCurrent(stored, contest, this.now(), this.snapshotMaxAgeMs) ? boardOfKind(stored.board, kind) : null;
     if (board) return { contestId: contest.id, rows: board.entries, staleStored: false };
-    const { board: computed } = await this.computeStoredLeaderboard(contest, kind, DEFAULT_SHOWN_EVENT);
+    const { board: computed } = await this.computeStoredLeaderboard(contest, kind, DEFAULT_BOARD);
     return { contestId: contest.id, rows: computed.board.entries, staleStored: stored !== null };
   }
 
@@ -770,7 +777,11 @@ export class ContestService {
     requestedSportEventId?: string,
   ): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
     const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.ROSTER, requestedSportEventId ?? DEFAULT_SHOWN_EVENT);
+    if (requestedSportEventId === undefined) return this.leaderboardSnapshotOf(contest, LeaderboardKind.ROSTER, DEFAULT_BOARD);
+    // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
+    const shownSlot = firstCoveredSlotOfEvent(contest, requestedSportEventId);
+    if (shownSlot === null) throw eventNotInContest();
+    return this.leaderboardSnapshotOf(contest, LeaderboardKind.ROSTER, shownSlot);
   }
 
   /**
@@ -779,13 +790,13 @@ export class ContestService {
    * does not show has started since, or the contest changed since. A contest whose board is not of
    * `kind` computes, which refuses it as that leaderboard's read does.
    */
-  private async leaderboardSnapshotOf<Kind extends LeaderboardKind>(contest: Contest, kind: Kind, shownEvent: string): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
-    const stored = await this.deps.leaderboardSnapshots.find(contest.id, shownEvent);
+  private async leaderboardSnapshotOf<Kind extends LeaderboardKind>(contest: Contest, kind: Kind, shownSlot: string | null): Promise<LeaderboardRead<StoredBoardOf<Kind>>> {
+    const stored = await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: shownSlot });
     if (stored && isSnapshotCurrent(stored, contest, this.now(), this.snapshotMaxAgeMs)) {
       const board = boardOfKind(stored.board, kind);
       if (board) return { version: stored.version, computedFrom: stored.computedFrom, board };
     }
-    const rebuilt = await this.rebuildLeaderboardSnapshot(contest, kind, shownEvent);
+    const rebuilt = await this.rebuildLeaderboardSnapshot(contest, kind, shownSlot);
     const board = boardOfKind(rebuilt.board, kind);
     if (!board) throw new Error(`Contest ${contest.id} stored a ${rebuilt.board.kind} board for a ${kind} read`);
     return { version: rebuilt.version, computedFrom: rebuilt.computedFrom, board };
@@ -797,16 +808,16 @@ export class ContestService {
    * once share one computation. A board that cannot be shown throws as the read would, and stores
    * nothing.
    */
-  private rebuildLeaderboardSnapshot(contest: Contest, kind: LeaderboardKind, shownEvent: string): Promise<ContestLeaderboardSnapshotRead> {
-    const key = `${contest.id}:${kind}:${shownEvent}`;
+  private rebuildLeaderboardSnapshot(contest: Contest, kind: LeaderboardKind, shownSlot: string | null): Promise<ContestLeaderboardSnapshotRead> {
+    const key = `${contest.id}:${kind}:${shownSlot ?? 'default'}`;
     const inFlight = this.snapshotsInFlight.get(key);
     if (inFlight) return inFlight;
     const rebuild = (async () => {
       const computedFrom = this.now();
-      const { board, validUntil } = await this.computeStoredLeaderboard(contest, kind, shownEvent);
+      const { board, validUntil } = await this.computeStoredLeaderboard(contest, kind, shownSlot);
       const write = {
         contestId: contest.id,
-        shownEvent,
+        contestSeasonSlotId: shownSlot,
         boardFormat: LEADERBOARD_BOARD_FORMAT,
         computedFrom,
         contestUpdatedAt: contest.updatedAt,
@@ -815,7 +826,7 @@ export class ContestService {
       };
       // A newer board stored meanwhile answers instead of this one.
       return (await this.deps.leaderboardSnapshots.save(write))
-        ?? (await this.deps.leaderboardSnapshots.find(contest.id, shownEvent))
+        ?? (await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: shownSlot }))
         ?? { ...write, version: 1 };
     })();
     this.snapshotsInFlight.set(key, rebuild);
@@ -833,12 +844,15 @@ export class ContestService {
    * survivor board's next event or game to start, whose picks it reveals. A bracket reveals every
    * pick when it starts, so only a result changes its board after.
    */
-  private async computeStoredLeaderboard(contest: Contest, kind: LeaderboardKind, shownEvent: string): Promise<{ board: StoredLeaderboard; validUntil: Date | null }> {
+  private async computeStoredLeaderboard(contest: Contest, kind: LeaderboardKind, shownSlot: string | null): Promise<{ board: StoredLeaderboard; validUntil: Date | null }> {
     switch (kind) {
       case LeaderboardKind.ROSTER: {
+        const shownEvent = shownSlot === DEFAULT_BOARD ? undefined : eventOfCoveredSlot(contest, shownSlot);
+        // A slot no longer covered has no board: its stored one is dropped on rebuild.
+        if (shownEvent === null) throw eventNotInContest();
         const { leaderboard, validUntil } = await this.boardOf(
           contest,
-          shownEvent === DEFAULT_SHOWN_EVENT ? undefined : shownEvent,
+          shownEvent,
           (sportEventId) => loadEventField(this.deps, sportEventId),
         );
         return { board: { kind, board: toContestLeaderboardResponse(leaderboard) }, validUntil };
@@ -877,18 +891,18 @@ export class ContestService {
       const kind = contest ? leaderboardKindOf(contest) : null;
       if (!contest || !kind) return 0;
       try {
-        await batched.rebuildLeaderboardSnapshot(contest, kind, key.shownEvent);
+        await batched.rebuildLeaderboardSnapshot(contest, kind, key.contestSeasonSlotId);
         return 1;
       } catch (error) {
         if (error instanceof ContestOperationError) {
-          this.logger.info({ contestId: key.contestId, shownEvent: key.shownEvent, code: error.code }, 'leaderboard snapshot dropped: the board can no longer be shown');
+          this.logger.info({ contestId: key.contestId, contestSeasonSlotId: key.contestSeasonSlotId, code: error.code }, 'leaderboard snapshot dropped: the board can no longer be shown');
           // poolmaster-allow-query-in-loop: only a board that can no longer be shown, rare; each its own row
           await this.deps.leaderboardSnapshots.delete(key);
           return 1;
         }
         this.logger.error({
           contestId: key.contestId,
-          shownEvent: key.shownEvent,
+          contestSeasonSlotId: key.contestSeasonSlotId,
           error: errorMessage(error),
         }, 'leaderboard snapshot rebuild failed; the stored board stands until its next rebuild');
         return 0;
@@ -928,10 +942,7 @@ export class ContestService {
       );
     }
     if (requestedSportEventId !== undefined && !events.some((event) => event.id === requestedSportEventId)) {
-      throw new ContestOperationError(
-        'That event is not one this contest covers.',
-        CONTEST_EVENT_NOT_IN_CONTEST,
-      );
+      throw eventNotInContest();
     }
     const revealed = events.filter((event) => areEventPicksRevealed(contest, event, now));
     const shownEvent = requestedSportEventId === undefined
@@ -968,11 +979,14 @@ export class ContestService {
     }
     const { id: scoringDefinitionId, definition: scoringDefinition } = scoring;
     const { direction } = scoringDefinition;
-    const settledByEvent = new Map<string, ContestEntryEventStandingResult[]>();
-    for (const standing of await this.deps.eventStandings.findByContest(contestId)) {
-      const settled = settledByEvent.get(standing.sportEventId) ?? [];
+    // Each event's standings are kept on its first covered slot (#2016) until slice 18.
+    const settledByEvent = new Map<string, ContestEntrySlotStandingResult[]>();
+    for (const standing of await this.deps.slotStandings.findByContest(contestId)) {
+      const sportEventId = eventOfCoveredSlot(contest, standing.contestSeasonSlotId);
+      if (sportEventId === null) continue;
+      const settled = settledByEvent.get(sportEventId) ?? [];
       settled.push(standing);
-      settledByEvent.set(standing.sportEventId, settled);
+      settledByEvent.set(sportEventId, settled);
     }
 
     // The contest's entries and their picks are read once for every event (#1162), and picks
@@ -1022,7 +1036,7 @@ export class ContestService {
           scoredPickCount: standing.scoredPickCount,
         }));
       for (const result of results) {
-        eventScores.push({ entryId: result.entryId, sportEventId: event.id, score: result.score, scoredPickCount: result.scoredPickCount });
+        eventScores.push({ entryId: result.entryId, score: result.score, scoredPickCount: result.scoredPickCount });
         // Pushed in the contest's event order, so each entry's results read in that order.
         const entryResults = resultsByEntry.get(result.entryId) ?? [];
         entryResults.push({ sportEventId: event.id, score: result.score, position: result.position, displayPosition: result.displayPosition });
@@ -1039,19 +1053,12 @@ export class ContestService {
     const shownRows = new Map(shown.rows.map((row) => [row.entryId, row]));
 
     let totals = rankContestTotals([...entriesById.values()], eventScores, direction);
-    // A settled contest answers from its frozen totals and the counting rule it settled under
-    // (#246); a live one sums its events under the live configuration.
-    let shownCountingRule = countingRule;
-    const frozenCountingPickLimits = new Map<string, number>();
+    // A settled contest answers from its frozen totals (#246); a live one sums its events. Both
+    // count picks under the contest's counting rule as configured (#2016).
     if (contest.status === ContestStatus.COMPLETED) {
       const standings = await this.deps.standings.findByContest(contestId);
-      const firstStanding = standings.at(0);
-      if (firstStanding) {
+      if (standings.length > 0) {
         totals = applySettledContestTotals(totals, standings.map(toSettledStanding));
-        shownCountingRule = { type: 'BEST_N', count: firstStanding.countingPickLimit };
-        for (const standing of standings) {
-          frozenCountingPickLimits.set(standing.contestEntryId, standing.countingPickLimit);
-        }
       } else if (events.every((event) => event.status === SportEventStatus.CANCELLED)) {
         // Every event was cancelled (#743): the contest completed with no standings by design.
         this.logger.debug({ contestId }, 'completed contest had every event cancelled; leaderboard lists entries unscored');
@@ -1071,7 +1078,7 @@ export class ContestService {
         score: total.score,
         position: total.position,
         displayPosition: total.displayPosition,
-        countingPickLimit: frozenCountingPickLimits.get(total.entryId) ?? shownRow?.countingPickLimit ?? shownCountingRule.count,
+        countingPickLimit: shownRow?.countingPickLimit ?? countingRule.count,
         scoredPickCount: shownRow?.scoredPickCount ?? 0,
         picks: shownRow?.picks ?? [],
         events: resultsByEntry.get(total.entryId) ?? [],
@@ -1090,7 +1097,7 @@ export class ContestService {
       scoringFamily: shownEvent.scoringFamily,
       scoringDefinitionId,
       // #1740 — M of "best N of M": the picks a full entry holds, said once in the header.
-      countingRule: { ...shownCountingRule, pickCount: resolveLineupSize(configuration?.configJson, shown.field) },
+      countingRule: { ...countingRule, pickCount: resolveLineupSize(configuration?.configJson, shown.field) },
       // #1748 — whether the board has an Upset column, which members cannot read from the settings.
       upsetBonus: hasUpsetBonus(scoring.scoring),
       unplayedRoundToPar: unplayedRoundToParOf(scoring.scoring),
@@ -1110,7 +1117,7 @@ export class ContestService {
    */
   async getBracketLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<BracketLeaderboardResponse>> {
     const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.BRACKET, DEFAULT_SHOWN_EVENT);
+    return this.leaderboardSnapshotOf(contest, LeaderboardKind.BRACKET, DEFAULT_BOARD);
   }
 
   /**
@@ -1225,7 +1232,7 @@ export class ContestService {
    */
   async getPickEmLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<PickEmLeaderboardResponse>> {
     const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.PICK_EM, DEFAULT_SHOWN_EVENT);
+    return this.leaderboardSnapshotOf(contest, LeaderboardKind.PICK_EM, DEFAULT_BOARD);
   }
 
   /** The same pick'em leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -1247,7 +1254,7 @@ export class ContestService {
     const [events, entries, frozenWeeks] = await Promise.all([
       this.findContestEvents(contest),
       this.deps.entries.findByContestWithSquad(contestId),
-      this.deps.eventStandings.findByContest(contestId),
+      this.deps.slotStandings.findByContest(contestId),
     ]);
     const counted = entries.filter(hasSubmittedAnySlot);
     // Every week's games in one read (#762): a week's game count and tiebreaker total need no more.
@@ -1277,7 +1284,7 @@ export class ContestService {
     const weeks = await Promise.all(events.map(async (event) => {
       const weekMatches = matchesByEvent.get(event.id) ?? [];
       const games = pickEmWeekGames(event, weekMatches);
-      const frozen = frozenWeeks.filter((standing) => standing.sportEventId === event.id);
+      const frozen = frozenWeeks.filter((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(contest, event.id));
       const started = areEventPicksRevealed(contest, event, now);
       // A week settles by freezing its submitted entries; a cancelled week, or a completed one no
       // entry submitted, has none to freeze and counts as settled as it stands.
@@ -1414,7 +1421,7 @@ export class ContestService {
    */
   async getSurvivorLeaderboard(contestId: string, requesterUserId: string): Promise<LeaderboardRead<SurvivorLeaderboardResponse>> {
     const { contest } = await this.getEntryContext(contestId, requesterUserId, 'read');
-    return this.leaderboardSnapshotOf(contest, LeaderboardKind.SURVIVOR, DEFAULT_SHOWN_EVENT);
+    return this.leaderboardSnapshotOf(contest, LeaderboardKind.SURVIVOR, DEFAULT_BOARD);
   }
 
   /** The same survivor leaderboard for a contest already in hand, with no reader to check: what the week results emails read (#877). */
@@ -2277,7 +2284,6 @@ function toSettledStanding(standing: {
   contestEntryId: string;
   position: number | null;
   displayPosition: string | null;
-  countingPickLimit: number;
   scoredPickCount: number;
   totalScore: number | null;
 }) {
@@ -2285,7 +2291,6 @@ function toSettledStanding(standing: {
     contestEntryId: standing.contestEntryId,
     position: standing.position,
     displayPosition: standing.displayPosition,
-    countingPickLimit: standing.countingPickLimit,
     scoredPickCount: standing.scoredPickCount,
     score: standing.totalScore,
   };

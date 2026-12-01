@@ -5,8 +5,8 @@
  */
 import { sportPlay } from '../../support/sport-play';
 import type {
-  ContestEntryEventStandingRepository,
-  ContestEntryEventStandingResult,
+  ContestEntrySlotStandingRepository,
+  ContestEntrySlotStandingResult,
   ContestEntryRepository,
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
@@ -48,6 +48,8 @@ const PGA = 'event-pga';
 /** Each major's one covered slot; a roster entry's row sits on the first (#2016). */
 const COVERED_SLOTS = [MASTERS, PGA].map((sportEventId) => buildCoveredSlot({ seasonSlotId: `season-slot-${sportEventId}`, sportEventId }));
 const MASTERS_ENTRY_SLOT = `contest-slot-season-slot-${MASTERS}`;
+/** Each event's one covered slot, where its standings are kept. */
+const slotOfEvent = (sportEventId: string) => `contest-slot-season-slot-${sportEventId}`;
 const T = new Date('2026-05-31T22:00:00.000Z');
 
 /** One golfer's completed event, as the field read publishes it; only the to-par total is scored. */
@@ -95,12 +97,14 @@ function world({
   contestCount = 1,
   selectionType,
   configurationReadFails = false,
+  coveredSlots = COVERED_SLOTS,
 }: {
   configJson?: Record<string, unknown>;
   scoringRules?: ReturnType<typeof parseContestScoringSettings>[];
   contestCount?: number;
   selectionType?: SelectionType;
   configurationReadFails?: boolean;
+  coveredSlots?: typeof COVERED_SLOTS;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
   const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
@@ -111,7 +115,7 @@ function world({
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], coveredSlots: COVERED_SLOTS, status: ContestStatus.ACTIVE, ...(selectionType && { selectionType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], coveredSlots, status: ContestStatus.ACTIVE, ...(selectionType && { selectionType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);
@@ -129,7 +133,7 @@ function world({
     pick('pick-b-m', 'entry-b', MASTERS, 'sep-m2'),
     pick('pick-b-p', 'entry-b', PGA, 'sep-p2'),
   ];
-  const eventStandings: ContestEntryEventStandingResult[] = [];
+  const slotStandings: ContestEntrySlotStandingResult[] = [];
   const standings: ContestEntryStandingResult[] = [];
   // What the championship was handed at each recording, with the places frozen by then.
   const recorded: Array<{ contestId: string; settledAt: Date; positions: Array<number | null | undefined>; statusThen: ContestStatus; ranked: ReadonlyArray<{ squadId: string; position: number }> }> = [];
@@ -147,18 +151,18 @@ function world({
     },
   };
 
-  const settledReads = mockFn<ContestEntryEventStandingRepository['findContestsSettledFor']>(async (sportEventId, contestIds) =>
-    new Set(eventStandings
-      .filter((row) => row.sportEventId === sportEventId && contestIds.includes(row.contestId))
-      .map((row) => row.contestId)));
+  const settledReads = mockFn<ContestEntrySlotStandingRepository['findSlotsSettled']>(async (slots) =>
+    new Set(slotStandings
+      .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
+      .map((row) => row.contestSeasonSlotId)));
 
-  const eventStandingWrites = mockFn<ContestEntryEventStandingRepository['upsertMany']>(async (_contestId, writes) => {
+  const eventStandingWrites = mockFn<ContestEntrySlotStandingRepository['upsertMany']>(async (_contestId, writes) => {
     for (const write of writes) {
-      const at = eventStandings.findIndex((row) =>
-        row.contestEntryId === write.contestEntryId && row.sportEventId === write.sportEventId);
-      const row = { id: `event-standing-${write.contestEntryId}-${write.sportEventId}`, ...write };
-      if (at >= 0) eventStandings[at] = row;
-      else eventStandings.push(row);
+      const at = slotStandings.findIndex((row) =>
+        row.contestEntryId === write.contestEntryId && row.contestSeasonSlotId === write.contestSeasonSlotId);
+      const row = { id: `slot-standing-${write.contestEntryId}-${write.contestSeasonSlotId}`, ...write };
+      if (at >= 0) slotStandings[at] = row;
+      else slotStandings.push(row);
     }
   });
   const standingWrites = mockFn<ContestEntryStandingRepository['upsertMany']>(async (_contestId, writes) => {
@@ -229,10 +233,10 @@ function world({
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
     predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]) },
     matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]) },
-    eventStandings: {
-      findByContest: async (contestId) => eventStandings.filter((row) => row.contestId === contestId),
-      findByContests: async (contestIds) => eventStandings.filter((row) => contestIds.includes(row.contestId)),
-      findContestsSettledFor: settledReads,
+    slotStandings: {
+      findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),
+      findByContests: async (contestIds) => slotStandings.filter((row) => contestIds.includes(row.contestId)),
+      findSlotsSettled: settledReads,
       upsertMany: eventStandingWrites,
     },
     standings: fakeContestEntryStandingRepo({
@@ -252,7 +256,7 @@ function world({
     eventStandingWrites,
     standingWrites,
     fields,
-    eventStandings,
+    slotStandings,
     standings,
     entries,
     recorded,
@@ -269,8 +273,8 @@ function world({
   };
 }
 
-const eventRows = (rows: readonly ContestEntryEventStandingResult[], sportEventId: string) =>
-  rows.filter((row) => row.sportEventId === sportEventId)
+const eventRows = (rows: readonly ContestEntrySlotStandingResult[], sportEventId: string) =>
+  rows.filter((row) => row.contestSeasonSlotId === slotOfEvent(sportEventId))
     .map((row) => [row.contestEntryId, row.totalScore, row.position]);
 
 describe('ContestSettlementService — a contest of two events (#713)', () => {
@@ -280,8 +284,8 @@ describe('ContestSettlementService — a contest of two events (#713)', () => {
 
     const summary = await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
 
-    expect(eventRows(w.eventStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
-    expect(eventRows(w.eventStandings, PGA)).toEqual([]);
+    expect(eventRows(w.slotStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(eventRows(w.slotStandings, PGA)).toEqual([]);
     expect(w.standings).toEqual([]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
     expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0, standingsUpserted: 0 });
@@ -295,7 +299,7 @@ describe('ContestSettlementService — a contest of two events (#713)', () => {
 
     const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
 
-    expect(eventRows(w.eventStandings, PGA)).toEqual([['entry-b', -8, 1], ['entry-a', 2, 2]]);
+    expect(eventRows(w.slotStandings, PGA)).toEqual([['entry-b', -8, 1], ['entry-a', 2, 2]]);
     expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position, row.scoredPickCount]))
       .toEqual([['entry-b', -9, 1, 2], ['entry-a', -4, 2, 2]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
@@ -365,7 +369,7 @@ describe('ContestSettlementService — a contest of two events (#713)', () => {
 
     await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
 
-    expect(w.settledReads.mock.calls).toEqual([[PGA, ['majors']]]);
+    expect(w.settledReads.mock.calls).toEqual([[[{ contestId: 'majors', contestSeasonSlotId: slotOfEvent(PGA) }]]]);
     expect(w.eventStandingWrites.mock.calls.map(([contestId, writes]) => [contestId, writes.length])).toEqual([['majors', 2]]);
     expect(w.standingWrites.mock.calls.map(([contestId, writes]) => [contestId, writes.map((write) => write.contestEntryId)]))
       .toEqual([['majors', ['entry-b', 'entry-a']]]);
@@ -380,7 +384,7 @@ describe('ContestSettlementService — a contest of two events (#713)', () => {
 
     await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
 
-    expect(eventRows(w.eventStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(eventRows(w.slotStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
 
@@ -390,7 +394,19 @@ describe('ContestSettlementService — a contest of two events (#713)', () => {
     const summary = await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
 
     expect(summary).toMatchObject({ contestsSettled: 0, contestsCompleted: 0 });
-    expect(w.eventStandings).toEqual([]);
+    expect(w.slotStandings).toEqual([]);
+  });
+});
+
+describe('ContestSettlementService — a contest that covers no slot of the event (#2016)', () => {
+  it('refuses to settle, writing no standings, when a contest on the event covers none of its slots, since its standings there would have no slot to sit on', async () => {
+    const subject = world({ coveredSlots: COVERED_SLOTS.filter((slot) => slot.sportEventId === MASTERS) });
+    subject.complete(PGA);
+
+    await expect(subject.service.settleFinishedSportEvent(PGA)).rejects.toThrow('covers no slot of event');
+
+    expect([subject.slotStandings, subject.standings]).toEqual([[], []]);
+    expect(subject.contest().status).toBe(ContestStatus.ACTIVE);
   });
 });
 
@@ -409,7 +425,7 @@ describe('ContestSettlementService — a contest it cannot score', () => {
     const summary = await subject.service.settleFinishedSportEvent(PGA);
 
     expect(summary).toEqual({ sportEventId: PGA, contestsSettled: 0, contestsCompleted: 0, standingsUpserted: 0 });
-    expect([subject.eventStandings, subject.standings]).toEqual([[], []]);
+    expect([subject.slotStandings, subject.standings]).toEqual([[], []]);
     expect(subject.contest().status).toBe(ContestStatus.ACTIVE);
   });
 });
@@ -423,7 +439,7 @@ describe('ContestSettlementService — a cancelled event counts for nothing (#74
 
     const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
 
-    expect(eventRows(w.eventStandings, PGA)).toEqual([]);
+    expect(eventRows(w.slotStandings, PGA)).toEqual([]);
     expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position]))
       .toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
@@ -436,7 +452,7 @@ describe('ContestSettlementService — a cancelled event counts for nothing (#74
 
     await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
 
-    expect(w.eventStandings).toEqual([]);
+    expect(w.slotStandings).toEqual([]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
 
     w.complete(PGA);
@@ -454,7 +470,7 @@ describe('ContestSettlementService — a cancelled event counts for nothing (#74
 
     const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
 
-    expect(w.eventStandings).toEqual([]);
+    expect(w.slotStandings).toEqual([]);
     expect(w.standings).toEqual([]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
     expect(summary).toMatchObject({ contestsCompleted: 1, standingsUpserted: 0 });
@@ -481,7 +497,7 @@ describe('ContestSettlementService — edge cases', () => {
     const summary = await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T, sportEvent: written });
 
     expect(summary.contestsSettled).toBe(1);
-    expect(eventRows(w.eventStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(eventRows(w.slotStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
   });
 
   it('counts no completion when another settle completed the contest first, though it writes the totals', async () => {
@@ -506,7 +522,7 @@ describe('ContestSettlementService — edge cases', () => {
 
     await w.service.settleFinishedSportEvent(MASTERS, { completedAt: settleAt });
 
-    expect(w.eventStandings.map((row) => row.asOf)).toEqual([settleAt, settleAt]);
+    expect(w.slotStandings.map((row) => row.asOf)).toEqual([settleAt, settleAt]);
   });
 
   it('settles nothing for a game whose event is not found, or a game it cannot find on the event', async () => {
@@ -537,8 +553,8 @@ describe('ContestSettlementService — edge cases', () => {
   it('hands the championship only the entries the final standings place', async () => {
     const w = world({ selectionType: SelectionType.BRACKET });
     w.standings.push(
-      { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', countingPickLimit: 1, scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T },
-      { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, countingPickLimit: 1, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T },
+      { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T },
+      { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T },
     );
     w.cancel(PGA);
 

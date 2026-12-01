@@ -25,6 +25,7 @@ import {
   type SportLeague,
   type SportEvent,
   type SportEventRoundMatch,
+  firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
 import type { BracketLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import type { ContestLeaderboardEntryRow, ContestLeaderboardModel } from '../../../packages/core-api/src/mappers/contests.mapper';
@@ -41,6 +42,13 @@ import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-se
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { roundSlot } from '../../support/round-slots';
 import { golfRound } from '../../support/golf-rounds';
+import { expectDefined } from '../../support/expect-defined';
+import { buildCoveredSlot } from '../../factories';
+
+/** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
+function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
+  return expectDefined(firstCoveredSlotOfEvent(expectDefined(world.contests.get(contestId)), sportEventId), 'the event\'s covered slot');
+}
 
 const MINUTE = 60_000;
 const ROUND_1_DONE = new Date('2026-04-09T23:10:00.000Z');
@@ -213,7 +221,7 @@ describe('LiveStandings.queueDue', () => {
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
       eventParticipants: { listEventParticipants: async (sportEventId) => fields.get(sportEventId) ?? [] },
-      eventStandings: world.eventStandingRepo(),
+      slotStandings: world.slotStandingRepo(),
       leaderboards: {
         leaderboardOf: async (contest: Contest, sportEventId?: string): Promise<ContestLeaderboardModel> => {
           if (contest.id === failingContestId) throw failure;
@@ -496,13 +504,12 @@ describe('LiveStandings.queueDue', () => {
     });
     const ana = member(league.id, 'Ana');
     const settledAt = new Date('2026-04-13T00:00:00.000Z');
-    await world.eventStandingRepo().upsertMany(contest.id, [{
+    await world.slotStandingRepo().upsertMany(contest.id, [{
       contestId: contest.id,
       contestEntryId: 'e1',
-      sportEventId: masters.id,
+      contestSeasonSlotId: slotOf(world, contest.id, masters.id),
       position: 2,
       displayPosition: 'T2',
-      countingPickLimit: 4,
       scoredPickCount: 4,
       totalScore: -9,
       asOf: settledAt,
@@ -522,13 +529,12 @@ describe('LiveStandings.queueDue', () => {
     outbox.rows.length = 0;
     world.sportEvents.set(pga.id, { ...pga, status: SportEventStatus.COMPLETED });
     const pgaSettledAt = new Date('2026-05-18T00:00:00.000Z');
-    await world.eventStandingRepo().upsertMany(contest.id, [{
+    await world.slotStandingRepo().upsertMany(contest.id, [{
       contestId: contest.id,
       contestEntryId: 'e1',
-      sportEventId: pga.id,
+      contestSeasonSlotId: slotOf(world, contest.id, pga.id),
       position: 1,
       displayPosition: '1',
-      countingPickLimit: 4,
       scoredPickCount: 4,
       totalScore: -5,
       asOf: pgaSettledAt,
@@ -555,13 +561,12 @@ describe('LiveStandings.queueDue', () => {
   }
 
   async function settle(contestId: string, sportEventId: string, contestEntryId: string, settledAt: Date) {
-    await world.eventStandingRepo().upsertMany(contestId, [{
+    await world.slotStandingRepo().upsertMany(contestId, [{
       contestId,
       contestEntryId,
-      sportEventId,
+      contestSeasonSlotId: slotOf(world, contestId, sportEventId),
       position: 1,
       displayPosition: '1',
-      countingPickLimit: 1,
       scoredPickCount: 1,
       totalScore: 1,
       asOf: settledAt,
@@ -964,13 +969,34 @@ describe('LiveStandings.queueDue', () => {
     const ana = member(league.id, 'Ana');
     const firstAt = new Date('2026-04-13T00:00:00.000Z');
     await settle(contest.id, masters.id, 'e1', firstAt);
-    await world.eventStandingRepo().upsertMany(contest.id, [{
-      contestId: contest.id, contestEntryId: 'e2', sportEventId: masters.id, position: 2, displayPosition: '2',
-      countingPickLimit: 4, scoredPickCount: 4, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),
+    await world.slotStandingRepo().upsertMany(contest.id, [{
+      contestId: contest.id, contestEntryId: 'e2', contestSeasonSlotId: slotOf(world, contest.id, masters.id), position: 2, displayPosition: '2',
+      scoredPickCount: 4, totalScore: -3, asOf: after(firstAt, 90), settledAt: after(firstAt, 90),
     }], []);
     boards.set(contest.id, [row('e1', ana.squad, 1, -9)]);
 
     await standings().queueDue(after(firstAt, 31));
+
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After The Masters: Majors Pool']);
+  });
+
+  it('passes over a standing kept on a covered slot no event is linked to, and still sends the settled event\'s result', async () => {
+    const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+    const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
+    const pga = world.addSportEvent({ name: 'PGA Championship', startDate: new Date('2026-05-14T11:00:00.000Z'), status: SportEventStatus.SCHEDULED, roundCount: 4 });
+    const added = world.addContest(league.id, { name: 'Majors Pool', status: ContestStatus.ACTIVE, sportEventIds: [masters.id, pga.id] });
+    const unlinked = buildCoveredSlot({ seasonSlotId: 'season-slot-unlinked', sportEventId: null });
+    world.contests.set(added.id, { ...added, coveredSlots: [...added.coveredSlots, unlinked] });
+    const ana = member(league.id, 'Ana');
+    const settledAt = new Date('2026-04-13T00:00:00.000Z');
+    await settle(added.id, masters.id, 'e1', settledAt);
+    await world.slotStandingRepo().upsertMany(added.id, [{
+      contestId: added.id, contestEntryId: 'e1', contestSeasonSlotId: unlinked.contestSeasonSlotId, position: 1, displayPosition: '1',
+      scoredPickCount: 1, totalScore: 1, asOf: after(settledAt, 10), settledAt: after(settledAt, 10),
+    }], []);
+    boards.set(added.id, [row('e1', ana.squad, 1, -9)]);
+
+    await standings().queueDue(after(settledAt, 31));
 
     expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After The Masters: Majors Pool']);
   });
@@ -1032,7 +1058,7 @@ describe('LiveStandings.queueDue', () => {
     positions.clear();
     survivorBoards.set(contest.id, { ...board, weeks: board.weeks.slice(1) });
     const again = new Date('2026-09-15T05:00:00.000Z');
-    world.eventStandings.clear();
+    world.slotStandings.clear();
     await settle(contest.id, week1.id, 'e1', again);
     await standings().queueDue(after(again, 31));
     expect(emailsTo(ben.user.id)[0].textBody).toContain('1 of 2 entries is still in Last One Standing.');

@@ -20,7 +20,7 @@ export { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository } 
 export { PrismaContestEntryPickRepository } from './prisma-contest-entry-pick-repository';
 export { PrismaContestEntryMatchPredictionRepository } from './prisma-contest-entry-match-prediction-repository';
 export {
-  PrismaContestEntryEventStandingRepository,
+  PrismaContestEntrySlotStandingRepository,
   PrismaContestEntryStandingRepository,
 } from './prisma-contest-entry-standing-repository';
 export { PrismaContestLeaderboardSnapshotRepository } from './prisma-contest-leaderboard-snapshot-repository';

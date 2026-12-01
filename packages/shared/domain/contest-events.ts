@@ -48,7 +48,21 @@ export function entrySlotIdsOf(contest: EntrySlotContest): string[] {
 export function entrySlotOfEvent(contest: Pick<Contest, 'selectionType' | 'coveredSlots'>, sportEventId: string): string | null {
   if (!contest.coveredSlots.some((slot) => slot.sportEventId === sportEventId)) return null;
   if (ENTRY_SLOT_ROWS_BY_SELECTION_TYPE[contest.selectionType] === 'FIRST_SLOT') return entryOnlySlotOf(contest);
+  return firstCoveredSlotOfEvent(contest, sportEventId);
+}
+
+/**
+ * The event's first covered slot in play order (#2016); null when the contest covers none of it.
+ * Until settlement and the leaderboard work slot by slot (#2016 part C, slice 18), an event's
+ * settled standings and its shown board are kept on this one slot.
+ */
+export function firstCoveredSlotOfEvent(contest: Pick<Contest, 'coveredSlots'>, sportEventId: string): string | null {
   return contest.coveredSlots.find((slot) => slot.sportEventId === sportEventId)?.contestSeasonSlotId ?? null;
+}
+
+/** The event a covered slot of the contest sits in; null for a slot the contest does not cover. */
+export function eventOfCoveredSlot(contest: Pick<Contest, 'coveredSlots'>, contestSeasonSlotId: string): string | null {
+  return contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.sportEventId ?? null;
 }
 
 /**
@@ -56,7 +70,7 @@ export function entrySlotOfEvent(contest: Pick<Contest, 'selectionType' | 'cover
  * the one its event's entry rows are kept on (`entrySlotOfEvent`); null for any other slot.
  */
 export function eventOfEntrySlot(contest: Pick<Contest, 'selectionType' | 'coveredSlots'>, contestSeasonSlotId: string): string | null {
-  const sportEventId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.sportEventId ?? null;
+  const sportEventId = eventOfCoveredSlot(contest, contestSeasonSlotId);
   return sportEventId !== null && entrySlotOfEvent(contest, sportEventId) === contestSeasonSlotId ? sportEventId : null;
 }
 

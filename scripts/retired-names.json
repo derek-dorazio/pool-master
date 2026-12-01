@@ -212,7 +212,16 @@
     "contestEntryEventStatus": "#2016 (17.B1): read by slot, contestEntrySlotStatus",
     "contestEntryEventTiebreaker": "#2016 (17.B1): read by slot, contestEntrySlotTiebreaker",
     "hasSubmittedAnyEvent": "#2016 (17.B1): hasSubmittedAnySlot",
-    "toEntryEventStatus": "#2016 (17.B1): toEntrySlotStatus"
+    "toEntryEventStatus": "#2016 (17.B1): toEntrySlotStatus",
+    "ContestEntryEventStanding": "#2016 (17.B2): ContestEntrySlotStanding, keyed by covered slot",
+    "ContestEntryEventStandingRepository": "#2016 (17.B2): ContestEntrySlotStandingRepository",
+    "ContestEntryEventStandingResult": "#2016 (17.B2): ContestEntrySlotStandingResult",
+    "ContestEntryEventStandingWrite": "#2016 (17.B2): ContestEntrySlotStandingWrite",
+    "PrismaContestEntryEventStandingRepository": "#2016 (17.B2): PrismaContestEntrySlotStandingRepository",
+    "contestEntryEventStanding": "#2016 (17.B2): contestEntrySlotStanding",
+    "findContestsSettledFor": "#2016 (17.B2): findSlotsSettled",
+    "DEFAULT_SHOWN_EVENT": "#2016 (17.B2): DEFAULT_BOARD, a null shown slot",
+    "fakeContestEntryEventStandingRepo": "#2016 (17.B2): fakeContestEntrySlotStandingRepo"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -425,5 +434,14 @@
   "contestEntryEventStatus": 0,
   "contestEntryEventTiebreaker": 0,
   "hasSubmittedAnyEvent": 0,
-  "toEntryEventStatus": 0
+  "toEntryEventStatus": 0,
+  "ContestEntryEventStanding": 0,
+  "ContestEntryEventStandingRepository": 0,
+  "ContestEntryEventStandingResult": 0,
+  "ContestEntryEventStandingWrite": 0,
+  "PrismaContestEntryEventStandingRepository": 0,
+  "contestEntryEventStanding": 0,
+  "findContestsSettledFor": 0,
+  "DEFAULT_SHOWN_EVENT": 0,
+  "fakeContestEntryEventStandingRepo": 0
 }

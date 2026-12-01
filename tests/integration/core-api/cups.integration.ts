@@ -63,7 +63,7 @@ async function seedLeague() {
     for (const [index, [squadId, position]] of (options.places ?? []).entries()) {
       const entry = await prisma.contestEntry.create({ data: { contestId: row.id, squadId, entryNumber: index + 1, name: `Entry ${index + 1}` } });
       await prisma.contestEntryStanding.create({
-        data: { contestId: row.id, contestEntryId: entry.id, position, countingPickLimit: 4, scoredPickCount: 4, settledAt: new Date() },
+        data: { contestId: row.id, contestEntryId: entry.id, position, scoredPickCount: 4, settledAt: new Date() },
       });
     }
     // A cup is a Season's (#2014): each year these tests name a cup for has one.

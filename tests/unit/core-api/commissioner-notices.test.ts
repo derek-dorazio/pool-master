@@ -644,7 +644,7 @@ describe('CommissionerNotices', () => {
         contestEntryId: id,
         position,
         displayPosition: String(position),
-        countingPickLimit: 0,
+       
         scoredPickCount: 0,
         asOf: null,
         settledAt: NOW,

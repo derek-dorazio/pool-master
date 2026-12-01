@@ -111,7 +111,6 @@ async function seedLeagueWithContestHistory() {
         contestId: contest.id,
         contestEntryId: entry.id,
         position: 1,
-        countingPickLimit: 1,
         scoredPickCount: 1,
         settledAt: new Date(),
       },

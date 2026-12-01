@@ -108,7 +108,6 @@ export interface ContestEntryStandingResult {
   contestEntryId: string;
   position: number | null;
   displayPosition: string | null;
-  countingPickLimit: number;
   scoredPickCount: number;
   asOf: Date | null;
   settledAt: Date;
@@ -141,13 +140,16 @@ export interface ContestEntryStandingRepository {
 }
 
 /**
- * A contest's leaderboard as last computed (#1435): one per contest and shown event, overwritten
+ * A contest's leaderboard as last computed (#1435): one per contest and shown slot, overwritten
  * in place. `Board` is the board as the API answers it.
  */
 export interface ContestLeaderboardSnapshot<Board> {
   contestId: string;
-  /** The shown event's id, or '' for the board of a read naming none (the latest event whose picks are revealed). */
-  shownEvent: string;
+  /**
+   * The covered slot whose picks it shows (#2016), or null for the board of a read naming none
+   * (the latest slot whose picks are revealed).
+   */
+  contestSeasonSlotId: string | null;
   /** Up by one on every write. */
   version: number;
   /**
@@ -168,14 +170,14 @@ export type ContestLeaderboardSnapshotWrite<Board> = Omit<ContestLeaderboardSnap
 
 export interface ContestLeaderboardSnapshotKey {
   contestId: string;
-  shownEvent: string;
+  contestSeasonSlotId: string | null;
 }
 
 export interface ContestLeaderboardSnapshotRepository<Board> {
-  /** The snapshot of this contest and shown event, by its primary key; null when none is stored. */
-  find(contestId: string, shownEvent: string): Promise<ContestLeaderboardSnapshot<Board> | null>;
-  /** Several contests' snapshots of one shown event in one read (#1315), in no set order. */
-  findByContests(contestIds: readonly string[], shownEvent: string): Promise<ContestLeaderboardSnapshot<Board>[]>;
+  /** The snapshot of this contest and shown slot (null: the default board); null when none is stored. */
+  find(key: ContestLeaderboardSnapshotKey): Promise<ContestLeaderboardSnapshot<Board> | null>;
+  /** Several contests' default boards in one read (#1315), in no set order. */
+  findDefaultsByContests(contestIds: readonly string[]): Promise<ContestLeaderboardSnapshot<Board>[]>;
   /**
    * Which snapshots are stored, without their boards, of these contests and of every contest on
    * these events: one read, so a write whose contests no one has viewed costs nothing more.
@@ -191,27 +193,30 @@ export interface ContestLeaderboardSnapshotRepository<Board> {
   delete(key: ContestLeaderboardSnapshotKey): Promise<void>;
 }
 
-/** An entry's settled result in one event of its contest (#713): the contest standing, narrowed to the event. */
-export interface ContestEntryEventStandingResult extends ContestEntryStandingResult {
-  sportEventId: string;
+/**
+ * An entry's settled result in one covered slot of its contest (#713, #2016): the contest standing,
+ * narrowed to the slot.
+ */
+export interface ContestEntrySlotStandingResult extends ContestEntryStandingResult {
+  contestSeasonSlotId: string;
 }
 
-export type ContestEntryEventStandingWrite = Omit<ContestEntryEventStandingResult, 'id'>;
+export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'>;
 
-/** The frozen per-event entry standing (#713): written by settlement when the event completes. */
-export interface ContestEntryEventStandingRepository {
-  /** Every event's standings of the contest, best first within each event. */
-  findByContest(contestId: string): Promise<ContestEntryEventStandingResult[]>;
+/** The frozen per-slot entry standing (#713, #2016): written by settlement when the slot's play completes. */
+export interface ContestEntrySlotStandingRepository {
+  /** Every slot's standings of the contest, best first within each slot. */
+  findByContest(contestId: string): Promise<ContestEntrySlotStandingResult[]>;
   /** `findByContest` for several contests in one read (#1315): by contest, then in its order. */
-  findByContests(contestIds: readonly string[]): Promise<ContestEntryEventStandingResult[]>;
-  /** Which of the contests already hold standings for the event, in one read (#1172): their event settled. */
-  findContestsSettledFor(sportEventId: string, contestIds: readonly string[]): Promise<Set<string>>;
+  findByContests(contestIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
+  /** Which of these contests' covered slots already hold standings, in one read (#1172): their play settled. */
+  findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>>;
   /**
-   * The contest's event standings, one per entry and event, written all or none (#1172), as
+   * The contest's slot standings, one per entry and slot, written all or none (#1172), as
    * `ContestEntryStandingRepository.upsertMany` writes. Settlement is their one writer, and `jobs`
    * (the event's leaderboard rebuild, #1973) are written in the same transaction, rows changed or not.
    */
-  upsertMany(contestId: string, writes: readonly ContestEntryEventStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */

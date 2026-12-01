@@ -53,7 +53,7 @@ import { recordStatements, statementsOn, StatementVerb } from '../statement-log'
 import { oneEventSlotId } from '../../support/test-slots';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam } from '../../support/match-rows';
-import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
+import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 
 // No mocks.
@@ -121,11 +121,11 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
         entryId: entry.id, sportEventParticipantId: row.id, pickedAt: settledAt,
       }))),
     });
-    await prisma.contestEntryEventStanding.createMany({
-      data: majors.slice(0, -1).map(({ event }) => ({
-        contestId: contest.id, contestEntryId: entry.id, sportEventId: event.id, position: index + 1, displayPosition: String(index + 1),
-        countingPickLimit: 2, scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: index,
-      })),
+    await prisma.contestEntrySlotStanding.createMany({
+      data: await Promise.all(majors.slice(0, -1).map(async ({ event }) => ({
+        contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id), position: index + 1, displayPosition: String(index + 1),
+        scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: index,
+      }))),
     });
     contestEntries.push(entry);
   }
@@ -214,10 +214,10 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
           entryId: entry.id, sportEventParticipantId: row.id, pickedAt: settledAt,
         }))),
       });
-      await prisma.contestEntryEventStanding.create({
+      await prisma.contestEntrySlotStanding.create({
         data: {
-          contestId: contest.id, contestEntryId: entry.id, sportEventId: played.event.id, position: place + 1, displayPosition: String(place + 1),
-          countingPickLimit: 2, scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: place,
+          contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, played.event.id), position: place + 1, displayPosition: String(place + 1),
+          scoredPickCount: 2, asOf: settledAt, settledAt, totalScore: place,
         },
       });
     }
@@ -377,11 +377,11 @@ async function seedPredictionContest(selectionType: PredictionType, { entries, w
       });
     }
     if (selectionType === SelectionType.PICK_EM) {
-      await prisma.contestEntryEventStanding.createMany({
-        data: season.slice(0, -1).map(({ event }) => ({
-          contestId: contest.id, contestEntryId: entry.id, sportEventId: event.id, position: 1, displayPosition: 'T1',
-          countingPickLimit: games, scoredPickCount: games, asOf: settledAt, settledAt, totalScore: games,
-        })),
+      await prisma.contestEntrySlotStanding.createMany({
+        data: await Promise.all(season.slice(0, -1).map(async ({ event }) => ({
+          contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id), position: 1, displayPosition: 'T1',
+          scoredPickCount: games, asOf: settledAt, settledAt, totalScore: games,
+        }))),
       });
     }
     contestEntries.push(entry);

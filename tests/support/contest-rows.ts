@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
-import { entrySlotIdsOf, entrySlotOfEvent, type Contest, type ContestEntryStatus, type SelectionType } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, type Contest, type ContestEntryStatus, type SelectionType } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER, PrismaContestRepository } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
@@ -147,6 +147,17 @@ export async function entrySlotOfEventRow(prisma: PrismaClient, contestId: strin
   const contest = await new PrismaContestRepository(prisma).findById(contestId);
   const contestSeasonSlotId = contest === null ? null : entrySlotOfEvent(contest, sportEventId);
   if (contestSeasonSlotId === null) throw new Error(`fixture: contest ${contestId} has no entry slot for event ${sportEventId}`);
+  return contestSeasonSlotId;
+}
+
+/**
+ * The covered slot a contest keeps an event's settled standings and shown board on (#2016): the
+ * event's first covered slot, as settlement writes them.
+ */
+export async function standingSlotOfEventRow(prisma: PrismaClient, contestId: string, sportEventId: string): Promise<string> {
+  const contest = await new PrismaContestRepository(prisma).findById(contestId);
+  const contestSeasonSlotId = contest === null ? null : firstCoveredSlotOfEvent(contest, sportEventId);
+  if (contestSeasonSlotId === null) throw new Error(`fixture: contest ${contestId} covers no slot of event ${sportEventId}`);
   return contestSeasonSlotId;
 }
 

@@ -6,9 +6,9 @@
 import type { PrismaClient } from '@prisma/client';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type {
-  ContestEntryEventStandingRepository,
-  ContestEntryEventStandingResult,
-  ContestEntryEventStandingWrite,
+  ContestEntrySlotStandingRepository,
+  ContestEntrySlotStandingResult,
+  ContestEntrySlotStandingWrite,
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
   ContestEntryStandingWrite,
@@ -30,7 +30,6 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       contestEntryId: row.contestEntryId,
       position: row.position,
       displayPosition: row.displayPosition,
-      countingPickLimit: row.countingPickLimit,
       scoredPickCount: row.scoredPickCount,
       asOf: row.asOf,
       settledAt: row.settledAt,
@@ -66,28 +65,27 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
   }
 }
 
-/** Prisma adapter for the per-event entry standing (#713), the same columns narrowed to an event. */
-export class PrismaContestEntryEventStandingRepository implements ContestEntryEventStandingRepository {
+/** Prisma adapter for the per-slot entry standing (#713, #2016), the same columns narrowed to a covered slot. */
+export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlotStandingRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  findByContest(contestId: string): Promise<ContestEntryEventStandingResult[]> {
+  findByContest(contestId: string): Promise<ContestEntrySlotStandingResult[]> {
     return this.findByContests([contestId]);
   }
 
-  async findByContests(contestIds: readonly string[]): Promise<ContestEntryEventStandingResult[]> {
+  async findByContests(contestIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]> {
     if (contestIds.length === 0) return [];
-    const rows = await this.prisma.contestEntryEventStanding.findMany({
+    const rows = await this.prisma.contestEntrySlotStanding.findMany({
       where: { contestId: { in: [...contestIds] } },
-      orderBy: [{ contestId: 'asc' }, { sportEventId: 'asc' }, { position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
+      orderBy: [{ contestId: 'asc' }, { contestSeasonSlotId: 'asc' }, { position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
     });
     return rows.map((row) => ({
       id: row.id,
       contestId: row.contestId,
       contestEntryId: row.contestEntryId,
-      sportEventId: row.sportEventId,
+      contestSeasonSlotId: row.contestSeasonSlotId,
       position: row.position,
       displayPosition: row.displayPosition,
-      countingPickLimit: row.countingPickLimit,
       scoredPickCount: row.scoredPickCount,
       asOf: row.asOf,
       settledAt: row.settledAt,
@@ -95,26 +93,29 @@ export class PrismaContestEntryEventStandingRepository implements ContestEntryEv
     }));
   }
 
-  async findContestsSettledFor(sportEventId: string, contestIds: readonly string[]): Promise<Set<string>> {
-    if (contestIds.length === 0) return new Set();
-    const rows = await this.prisma.contestEntryEventStanding.findMany({
-      where: { sportEventId, contestId: { in: [...contestIds] } },
-      distinct: ['contestId'],
-      select: { contestId: true },
+  async findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>> {
+    if (slots.length === 0) return new Set();
+    const rows = await this.prisma.contestEntrySlotStanding.findMany({
+      where: {
+        contestId: { in: [...new Set(slots.map((slot) => slot.contestId))] },
+        contestSeasonSlotId: { in: [...new Set(slots.map((slot) => slot.contestSeasonSlotId))] },
+      },
+      distinct: ['contestSeasonSlotId'],
+      select: { contestSeasonSlotId: true },
     });
-    return new Set(rows.map((row) => row.contestId));
+    return new Set(rows.map((row) => row.contestSeasonSlotId));
   }
 
-  async upsertMany(contestId: string, writes: readonly ContestEntryEventStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
+  async upsertMany(contestId: string, writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
     assertOfContest(contestId, writes);
     // With no row to write, the jobs are the only write: one insert needs no transaction.
     if (writes.length === 0) {
       await insertBackgroundJobs(this.prisma, jobs);
       return;
     }
-    const keyOf = (standing: { contestEntryId: string; sportEventId: string }) => `${standing.contestEntryId}:${standing.sportEventId}`;
-    const stored = new Map((await this.prisma.contestEntryEventStanding.findMany({
-      where: { contestId, sportEventId: { in: [...new Set(writes.map((write) => write.sportEventId))] } },
+    const keyOf = (standing: { contestEntryId: string; contestSeasonSlotId: string }) => `${standing.contestEntryId}:${standing.contestSeasonSlotId}`;
+    const stored = new Map((await this.prisma.contestEntrySlotStanding.findMany({
+      where: { contestId, contestSeasonSlotId: { in: [...new Set(writes.map((write) => write.contestSeasonSlotId))] } },
     })).map((row) => [keyOf(row), row]));
     const { creates, updates } = planStandingWrites(writes, (write) => stored.get(keyOf(write)));
     if (creates.length === 0 && updates.length === 0) {
@@ -122,10 +123,10 @@ export class PrismaContestEntryEventStandingRepository implements ContestEntryEv
       return;
     }
     await this.prisma.$transaction([
-      ...updates.map(({ id, write: { contestEntryId: _entry, sportEventId: _event, ...standing } }) =>
+      ...updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, ...standing } }) =>
         // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172); a batch of different values per row needs raw SQL, which Derek ruled out
-        this.prisma.contestEntryEventStanding.update({ where: { id }, data: standing })),
-      ...(creates.length > 0 ? [this.prisma.contestEntryEventStanding.createMany({ data: creates, skipDuplicates: true })] : []),
+        this.prisma.contestEntrySlotStanding.update({ where: { id }, data: standing })),
+      ...(creates.length > 0 ? [this.prisma.contestEntrySlotStanding.createMany({ data: creates, skipDuplicates: true })] : []),
       ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
     ]);
   }
@@ -135,7 +136,6 @@ export class PrismaContestEntryEventStandingRepository implements ContestEntryEv
 const SETTLED_FIELDS = [
   'position',
   'displayPosition',
-  'countingPickLimit',
   'scoredPickCount',
   'asOf',
   'settledAt',

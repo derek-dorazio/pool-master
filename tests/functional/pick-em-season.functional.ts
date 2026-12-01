@@ -49,6 +49,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
+import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
@@ -357,7 +358,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       [entries.bob]: ['T1', 7, [[7, '2', false], [null, null, false]]],
       [entries.cara]: ['3', 6, [[6, '3', false], [null, null, false]]],
     });
-    const frozenWeek1 = await db.contestEntryEventStanding.findMany({ where: { contestId, sportEventId: week1.eventId }, orderBy: { position: 'asc' } });
+    const frozenWeek1 = await db.contestEntrySlotStanding.findMany({ where: { contestId, contestSeasonSlotId: await standingSlotOfEventRow(db, contestId, week1.eventId) }, orderBy: { position: 'asc' } });
     expect(frozenWeek1.map((standing) => [standing.contestEntryId, standing.totalScore, standing.position, standing.displayPosition])).toEqual([
       [entries.alice, 7, 1, '1'],
       [entries.bob, 7, 2, '2'],
@@ -456,7 +457,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     await week1.result(3, 'home');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(await board()).toEqual(finalBoard);
-    const frozenWeek1After = await db.contestEntryEventStanding.findMany({ where: { contestId, sportEventId: week1.eventId }, orderBy: { position: 'asc' } });
+    const frozenWeek1After = await db.contestEntrySlotStanding.findMany({ where: { contestId, contestSeasonSlotId: await standingSlotOfEventRow(db, contestId, week1.eventId) }, orderBy: { position: 'asc' } });
     expect(frozenWeek1After.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])).toEqual([
       [entries.alice, 7, '1'],
       [entries.bob, 7, '2'],
