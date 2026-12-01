@@ -3,11 +3,12 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { usePlatformPricingProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
+import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 
 const listPlatformTierProfilesMock = vi.fn();
 const listPlatformPricingProfilesMock = vi.fn();
-bindApiMocks({ listPlatformTierProfiles: listPlatformTierProfilesMock, listPlatformPricingProfiles: listPlatformPricingProfilesMock });
+const listPlatformRatingProfilesMock = vi.fn();
+bindApiMocks({ listPlatformTierProfiles: listPlatformTierProfilesMock, listPlatformPricingProfiles: listPlatformPricingProfilesMock, listPlatformRatingProfiles: listPlatformRatingProfilesMock });
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
@@ -28,6 +29,14 @@ describe('the platform profile reads', () => {
     listPlatformPricingProfilesMock.mockResolvedValue(refusal);
 
     const { result } = renderHook(() => usePlatformPricingProfilesQuery(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+
+  it('fails the rating profiles read when the API refuses it', async () => {
+    listPlatformRatingProfilesMock.mockResolvedValue(refusal);
+
+    const { result } = renderHook(() => usePlatformRatingProfilesQuery(), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
   });

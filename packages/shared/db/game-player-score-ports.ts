@@ -4,7 +4,7 @@
  * (`SportEventRoundMatchGamePlayerScore`).
  */
 
-import type { SportStat } from '../domain';
+import type { BackgroundJobRequest, SportStat } from '../domain';
 
 /** A Game to score, with every profile it is scored under. */
 export interface ScoringGame {
@@ -16,6 +16,11 @@ export interface ScoringGame {
    * Game's slot names; each once.
    */
   platformScoringProfileIds: readonly string[];
+  /**
+   * Whether its Season slot is COMPLETED and not test data (#2028): a rating window may hold it,
+   * so its new scores rate the league again.
+   */
+  inRatingWindow: boolean;
 }
 
 /** One stat a profile counts: `points` for every `perUnits` of it. */
@@ -44,11 +49,13 @@ export interface GamePlayerScoreRepository {
    * transaction; its rows under any other profile are kept. Answers false, having written
    * nothing, when a scoring of the same Games running alongside wrote a row first (the unique
    * key refused one of these), so the caller scores again from the stats as they now stand.
+   * `jobs` (the write's follow-ups) commit with the rows.
    */
   replaceGameScores(input: {
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
+    jobs?: readonly BackgroundJobRequest[];
   }): Promise<boolean>;
 }
 

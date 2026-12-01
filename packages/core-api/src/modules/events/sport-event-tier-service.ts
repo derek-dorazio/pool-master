@@ -31,6 +31,7 @@ import type {
   SportEventSlotTierRepository,
   TierAssignment,
   PlatformTierProfileRepository,
+  PlayerRatingRepository,
 } from '@poolmaster/shared/db';
 import {
   findBudgetPricingProblem,
@@ -162,6 +163,8 @@ export interface SportEventTierServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The field's names, the order's last tie-break (#1807). */
   participants: Pick<ParticipantRepository, 'findByIds'>;
+  /** The players' stored ratings (#2028), read only for a profile that orders by RATING. */
+  ratings: Pick<PlayerRatingRepository, 'findFieldRatings'>;
   /** The event's sport league's tier profile (#1844), the layout auto-tiering fills. */
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   /** The event's sport league's pricing profile (#1844), which prices a synced field never priced before. */
@@ -699,14 +702,20 @@ export class SportEventTierService {
   /** The slot's field still in (`activeField`), in its one order. */
   private async orderedActiveField(sportEventId: string, sources: readonly FieldOrderBasis[], knockedOut: ReadonlySet<string>): Promise<FieldOrder | 'NO_FIELD' | 'NO_ORDER'> {
     const active = await this.activeField(sportEventId, knockedOut);
-    const nameOf = new Map((active.length === 0 ? [] : await this.deps.participants.findByIds(active.map((entry) => entry.participantId)))
-      .map((participant) => [participant.id, participant.name]));
     if (active.length === 0) return 'NO_FIELD';
+    const participantIds = active.map((entry) => entry.participantId);
+    const [participants, ratingOf] = await Promise.all([
+      this.deps.participants.findByIds(participantIds),
+      sources.includes(FieldOrderBasis.RATING) ? this.deps.ratings.findFieldRatings(sportEventId, participantIds) : new Map<string, number>(),
+    ]);
+    const nameOf = new Map(participants.map((participant) => [participant.id, participant.name]));
     const order = orderField(active.map((entry) => ({
       entry,
       oddsToWin: entry.oddsToWin,
       seedNumber: entry.seedNumber,
       ranking: entry.ranking,
+      // The roster row's stored rating (#2028); nothing here derives it.
+      rating: ratingOf.get(entry.participantId) ?? null,
       // Every field row names a participant (a foreign key), so a missing name only ties.
       name: nameOf.get(entry.participantId) ?? '',
     })), sources);
@@ -770,6 +779,7 @@ const SOURCE_BY_BASIS: Record<FieldOrderBasis, ValuationSource> = {
   [FieldOrderBasis.ODDS]: ValuationSource.AUTO_ODDS,
   [FieldOrderBasis.SEED]: ValuationSource.AUTO_SEED,
   [FieldOrderBasis.RANKING]: ValuationSource.AUTO_RANKING,
+  [FieldOrderBasis.RATING]: ValuationSource.AUTO_RATING,
 };
 
 /** An event's active field in its one order, and the value that decided it. */

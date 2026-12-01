@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, PickOutcome } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import type { ContestDto } from '@/lib/api';
 import { Button, TeamLine } from '@/features/shared/ui';
@@ -86,7 +86,7 @@ function bracketColumns({
         return champion ? (
           <span className="block w-36">
             <TeamLine
-              mark={champion.outcome === 'BUSTED' ? 'wrong' : 'none'}
+              mark={champion.outcome === PickOutcome.BUSTED ? 'wrong' : 'none'}
               name={champion.name}
               seed={champion.seedNumber}
               testId={`${TEST_ID}-champion-${entryId}`}

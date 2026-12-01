@@ -16,7 +16,7 @@ import {
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import {
-  contestBracketGames,
+  contestCoveredGames,
   finalTotalPoints,
   findBracketProblem,
   findKnockoutProblem,
@@ -498,12 +498,12 @@ describe('rankPredictionStandings', () => {
 /** A contest covering every round: every slot definition the bracket's games play. */
 const everySlotOf = (bracket: ReadonlyArray<{ slot: { slotDefinitionId: string } }>) => ({ slotDefinitionIds: [...new Set(bracket.map((match) => match.slot.slotDefinitionId))] });
 
-describe('contestBracketGames', () => {
+describe('contestCoveredGames', () => {
   it('picks every game of the event but a cancelled one, for a contest covering every round', () => {
     const gameIds = (games: ReadonlyArray<{ id: string }>) => games.map((each) => each.id);
-    expect(gameIds(contestBracketGames(eightTeamBracket(), everySlotOf(eightTeamBracket())))).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']);
+    expect(gameIds(contestCoveredGames(eightTeamBracket(), everySlotOf(eightTeamBracket())))).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']);
     const cancelled = eightTeamBracket().map((match) => (match.matchNumber === 6 ? { ...match, status: MatchStatus.CANCELLED } : match));
-    expect(gameIds(contestBracketGames(cancelled, everySlotOf(cancelled)))).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm7']);
+    expect(gameIds(contestCoveredGames(cancelled, everySlotOf(cancelled)))).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm7']);
   });
 });
 
@@ -523,7 +523,7 @@ describe('a bracket over the rounds its contest covers, the play-in left out (#2
   it('asks no pick of a play-in game the contest does not cover', () => {
     const bracket = playInBracket();
 
-    expect(contestBracketGames(bracket, coveringRoundsFrom(bracket, 2)).map((game) => game.id)).toEqual(['m2', 'm3', 'm4']);
+    expect(contestCoveredGames(bracket, coveringRoundsFrom(bracket, 2)).map((game) => game.id)).toEqual(['m2', 'm3', 'm4']);
   });
 
   it('scores a pick in the first covered round at the first round value, and the final at the second', () => {
@@ -533,7 +533,7 @@ describe('a bracket over the rounds its contest covers, the play-in left out (#2
       [3, { winner: HOME }],
       [4, { home: 'T1', away: 'T2', winner: HOME }],
     ]));
-    const games = contestBracketGames(results, coveringRoundsFrom(results, 2));
+    const games = contestCoveredGames(results, coveringRoundsFrom(results, 2));
     const settings: KnockoutRoundPointsSettings = { roundValues: [1, 4], upsetBonus: { rule: UpsetBonusRule.NONE } };
 
     const score = scoreBracketPicks(games, [pick(2, 'T1'), pick(3, 'T2'), pick(4, 'T1')], new Map(), settings);

@@ -14174,6 +14174,14 @@
             ],
             "format": "uuid"
           },
+          "platformRatingProfileId": {
+            "description": "The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "noun": {
             "description": "What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.",
             "type": [
@@ -14253,6 +14261,7 @@
           "platformTierProfileId",
           "platformPricingProfileId",
           "platformScoringProfileId",
+          "platformRatingProfileId",
           "noun",
           "participantType",
           "scoringFamily",
@@ -14498,6 +14507,14 @@
                   ],
                   "format": "uuid"
                 },
+                "platformRatingProfileId": {
+                  "description": "The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
                 "noun": {
                   "description": "What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.",
                   "type": [
@@ -14577,6 +14594,7 @@
                 "platformTierProfileId",
                 "platformPricingProfileId",
                 "platformScoringProfileId",
+                "platformRatingProfileId",
                 "noun",
                 "participantType",
                 "scoringFamily",
@@ -14790,6 +14808,14 @@
                 ],
                 "format": "uuid"
               },
+              "platformRatingProfileId": {
+                "description": "The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
               "noun": {
                 "description": "What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.",
                 "type": [
@@ -14869,6 +14895,7 @@
               "platformTierProfileId",
               "platformPricingProfileId",
               "platformScoringProfileId",
+              "platformRatingProfileId",
               "noun",
               "participantType",
               "scoringFamily",
@@ -14922,6 +14949,14 @@
           },
           "platformScoringProfileId": {
             "description": "Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "platformRatingProfileId": {
+            "description": "Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.",
             "type": [
               "string",
               "null"
@@ -17119,6 +17154,7 @@
               "ODDS",
               "SEED",
               "RANKING",
+              "RATING",
               null
             ]
           },
@@ -17133,7 +17169,8 @@
               "enum": [
                 "ODDS",
                 "SEED",
-                "RANKING"
+                "RANKING",
+                "RATING"
               ]
             },
             "description": "The sources its sport league's tier profile orders a field by, in order (#2160); its pricing profile starts with the same one. Names what a field with no order lacks."
@@ -17601,6 +17638,7 @@
                   "ODDS",
                   "SEED",
                   "RANKING",
+                  "RATING",
                   null
                 ]
               },
@@ -17615,7 +17653,8 @@
                   "enum": [
                     "ODDS",
                     "SEED",
-                    "RANKING"
+                    "RANKING",
+                    "RATING"
                   ]
                 },
                 "description": "The sources its sport league's tier profile orders a field by, in order (#2160); its pricing profile starts with the same one. Names what a field with no order lacks."
@@ -17910,13 +17949,74 @@
                 "type": "string",
                 "format": "date-time",
                 "description": "When the roster sync last saw the player on the roster."
+              },
+              "rating": {
+                "description": "The player's rating (#2028), in their league's composite points per Game: what player tiers and prices order by. Null until the rating job has rated them.",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ratingAsOf": {
+                "description": "The latest completed Season slot the rating counts; null before any slot completed, or until rated.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "slotKind": {
+                    "type": "string",
+                    "enum": [
+                      "WEEK",
+                      "PLAY_IN",
+                      "ROUND_OF_64",
+                      "ROUND_OF_32",
+                      "ROUND_OF_16",
+                      "QUARTERFINAL",
+                      "SEMIFINAL",
+                      "THIRD_PLACE",
+                      "FINAL",
+                      "TOURNAMENT"
+                    ],
+                    "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                  },
+                  "weekNumber": {
+                    "description": "For a WEEK slot, its week; null otherwise.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "name",
+                  "slotKind",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
               "teamParticipantId",
               "teamName",
               "positionCode",
-              "lastSeenAt"
+              "lastSeenAt",
+              "rating",
+              "ratingAsOf"
             ],
             "additionalProperties": false
           }
@@ -18040,13 +18140,74 @@
                       "type": "string",
                       "format": "date-time",
                       "description": "When the roster sync last saw the player on the roster."
+                    },
+                    "rating": {
+                      "description": "The player's rating (#2028), in their league's composite points per Game: what player tiers and prices order by. Null until the rating job has rated them.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "ratingAsOf": {
+                      "description": "The latest completed Season slot the rating counts; null before any slot completed, or until rated.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seasonSlotId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "slotKind": {
+                          "type": "string",
+                          "enum": [
+                            "WEEK",
+                            "PLAY_IN",
+                            "ROUND_OF_64",
+                            "ROUND_OF_32",
+                            "ROUND_OF_16",
+                            "QUARTERFINAL",
+                            "SEMIFINAL",
+                            "THIRD_PLACE",
+                            "FINAL",
+                            "TOURNAMENT"
+                          ],
+                          "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                        },
+                        "weekNumber": {
+                          "description": "For a WEEK slot, its week; null otherwise.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "seasonSlotId",
+                        "name",
+                        "slotKind",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "teamParticipantId",
                     "teamName",
                     "positionCode",
-                    "lastSeenAt"
+                    "lastSeenAt",
+                    "rating",
+                    "ratingAsOf"
                   ],
                   "additionalProperties": false
                 }
@@ -27946,6 +28107,7 @@
               "AUTO_ODDS",
               "AUTO_SEED",
               "AUTO_RANKING",
+              "AUTO_RATING",
               "MANUAL",
               null
             ]
@@ -27966,6 +28128,7 @@
               "AUTO_ODDS",
               "AUTO_SEED",
               "AUTO_RANKING",
+              "AUTO_RATING",
               "MANUAL",
               null
             ]
@@ -28396,6 +28559,7 @@
                   "AUTO_ODDS",
                   "AUTO_SEED",
                   "AUTO_RANKING",
+                  "AUTO_RATING",
                   "MANUAL",
                   null
                 ]
@@ -28416,6 +28580,7 @@
                   "AUTO_ODDS",
                   "AUTO_SEED",
                   "AUTO_RANKING",
+                  "AUTO_RATING",
                   "MANUAL",
                   null
                 ]
@@ -28940,6 +29105,7 @@
                         "AUTO_ODDS",
                         "AUTO_SEED",
                         "AUTO_RANKING",
+                        "AUTO_RATING",
                         "MANUAL",
                         null
                       ]
@@ -28960,6 +29126,7 @@
                         "AUTO_ODDS",
                         "AUTO_SEED",
                         "AUTO_RANKING",
+                        "AUTO_RATING",
                         "MANUAL",
                         null
                       ]
@@ -29611,6 +29778,7 @@
                       "AUTO_ODDS",
                       "AUTO_SEED",
                       "AUTO_RANKING",
+                      "AUTO_RATING",
                       "MANUAL",
                       null
                     ]
@@ -29631,6 +29799,7 @@
                       "AUTO_ODDS",
                       "AUTO_SEED",
                       "AUTO_RANKING",
+                      "AUTO_RATING",
                       "MANUAL",
                       null
                     ]
@@ -42426,6 +42595,7 @@
                         "AUTO_ODDS",
                         "AUTO_SEED",
                         "AUTO_RANKING",
+                        "AUTO_RATING",
                         "MANUAL",
                         null
                       ]
@@ -42446,6 +42616,7 @@
                         "AUTO_ODDS",
                         "AUTO_SEED",
                         "AUTO_RANKING",
+                        "AUTO_RATING",
                         "MANUAL",
                         null
                       ]
@@ -82567,7 +82738,8 @@
               "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
               "REOPEN_EVENT_CONTESTS",
               "SCORE_GAME_PLAYERS",
-              "SYNC_EVENT_BOX_SCORES"
+              "SYNC_EVENT_BOX_SCORES",
+              "RATE_LEAGUE_PLAYERS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -82883,7 +83055,8 @@
                     "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
                     "REOPEN_EVENT_CONTESTS",
                     "SCORE_GAME_PLAYERS",
-                    "SYNC_EVENT_BOX_SCORES"
+                    "SYNC_EVENT_BOX_SCORES",
+                    "RATE_LEAGUE_PLAYERS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -83158,7 +83331,8 @@
                   "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
                   "REOPEN_EVENT_CONTESTS",
                   "SCORE_GAME_PLAYERS",
-                  "SYNC_EVENT_BOX_SCORES"
+                  "SYNC_EVENT_BOX_SCORES",
+                  "RATE_LEAGUE_PLAYERS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
@@ -83440,7 +83614,8 @@
               "SLOT_CHANGED_AFTER_COMPLETED",
               "STATS_CHANGED_AFTER_SETTLEMENT",
               "BRACKET_SEATS_EMPTY",
-              "BRACKET_SEATS_UNREADABLE"
+              "BRACKET_SEATS_UNREADABLE",
+              "PLAYER_RATING_HISTORY_MISSING"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -83631,6 +83806,7 @@
                 "MAP_PARTICIPANT",
                 "LINK_SLOT",
                 "COMPLETE_SLOT",
+                "RERUN_RATINGS",
                 "RESOLVE",
                 "WAIVE",
                 "REOPEN"
@@ -83863,7 +84039,8 @@
                     "SLOT_CHANGED_AFTER_COMPLETED",
                     "STATS_CHANGED_AFTER_SETTLEMENT",
                     "BRACKET_SEATS_EMPTY",
-                    "BRACKET_SEATS_UNREADABLE"
+                    "BRACKET_SEATS_UNREADABLE",
+                    "PLAYER_RATING_HISTORY_MISSING"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -84054,6 +84231,7 @@
                       "MAP_PARTICIPANT",
                       "LINK_SLOT",
                       "COMPLETE_SLOT",
+                      "RERUN_RATINGS",
                       "RESOLVE",
                       "WAIVE",
                       "REOPEN"
@@ -84139,7 +84317,8 @@
                   "SLOT_CHANGED_AFTER_COMPLETED",
                   "STATS_CHANGED_AFTER_SETTLEMENT",
                   "BRACKET_SEATS_EMPTY",
-                  "BRACKET_SEATS_UNREADABLE"
+                  "BRACKET_SEATS_UNREADABLE",
+                  "PLAYER_RATING_HISTORY_MISSING"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },
@@ -84330,6 +84509,7 @@
                     "MAP_PARTICIPANT",
                     "LINK_SLOT",
                     "COMPLETE_SLOT",
+                    "RERUN_RATINGS",
                     "RESOLVE",
                     "WAIVE",
                     "REOPEN"
@@ -84902,17 +85082,18 @@
               },
               "sources": {
                 "minItems": 1,
-                "maxItems": 3,
+                "maxItems": 4,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ODDS",
                     "SEED",
-                    "RANKING"
+                    "RANKING",
+                    "RATING"
                   ]
                 },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
               }
             },
             "required": [
@@ -85006,17 +85187,18 @@
               },
               "sources": {
                 "minItems": 1,
-                "maxItems": 3,
+                "maxItems": 4,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ODDS",
                     "SEED",
-                    "RANKING"
+                    "RANKING",
+                    "RATING"
                   ]
                 },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
               }
             },
             "required": [
@@ -85102,17 +85284,18 @@
               },
               "sources": {
                 "minItems": 1,
-                "maxItems": 3,
+                "maxItems": 4,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ODDS",
                     "SEED",
-                    "RANKING"
+                    "RANKING",
+                    "RATING"
                   ]
                 },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
               },
               "id": {
                 "type": "string",
@@ -85230,17 +85413,18 @@
               },
               "sources": {
                 "minItems": 1,
-                "maxItems": 3,
+                "maxItems": 4,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ODDS",
                     "SEED",
-                    "RANKING"
+                    "RANKING",
+                    "RATING"
                   ]
                 },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
               },
               "id": {
                 "type": "string",
@@ -85355,17 +85539,18 @@
                     },
                     "sources": {
                       "minItems": 1,
-                      "maxItems": 3,
+                      "maxItems": 4,
                       "type": "array",
                       "items": {
                         "type": "string",
                         "enum": [
                           "ODDS",
                           "SEED",
-                          "RANKING"
+                          "RANKING",
+                          "RATING"
                         ]
                       },
-                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
                     },
                     "id": {
                       "type": "string",
@@ -85483,17 +85668,18 @@
                     },
                     "sources": {
                       "minItems": 1,
-                      "maxItems": 3,
+                      "maxItems": 4,
                       "type": "array",
                       "items": {
                         "type": "string",
                         "enum": [
                           "ODDS",
                           "SEED",
-                          "RANKING"
+                          "RANKING",
+                          "RATING"
                         ]
                       },
-                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                      "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
                     },
                     "id": {
                       "type": "string",
@@ -85615,17 +85801,18 @@
                   },
                   "sources": {
                     "minItems": 1,
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "ODDS",
                         "SEED",
-                        "RANKING"
+                        "RANKING",
+                        "RATING"
                       ]
                     },
-                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
                   },
                   "id": {
                     "type": "string",
@@ -85743,17 +85930,18 @@
                   },
                   "sources": {
                     "minItems": 1,
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "ODDS",
                         "SEED",
-                        "RANKING"
+                        "RANKING",
+                        "RATING"
                       ]
                     },
-                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                    "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
                   },
                   "id": {
                     "type": "string",
@@ -85862,17 +86050,18 @@
           },
           "sources": {
             "minItems": 1,
-            "maxItems": 3,
+            "maxItems": 4,
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
                 "ODDS",
                 "SEED",
-                "RANKING"
+                "RANKING",
+                "RATING"
               ]
             },
-            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
           }
         },
         "required": [
@@ -85952,17 +86141,18 @@
           },
           "sources": {
             "minItems": 1,
-            "maxItems": 3,
+            "maxItems": 4,
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
                 "ODDS",
                 "SEED",
-                "RANKING"
+                "RANKING",
+                "RATING"
               ]
             },
-            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+            "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
           },
           "id": {
             "type": "string",
@@ -86071,17 +86261,18 @@
                 },
                 "sources": {
                   "minItems": 1,
-                  "maxItems": 3,
+                  "maxItems": 4,
                   "type": "array",
                   "items": {
                     "type": "string",
                     "enum": [
                       "ODDS",
                       "SEED",
-                      "RANKING"
+                      "RANKING",
+                      "RATING"
                     ]
                   },
-                  "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                  "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
                 },
                 "id": {
                   "type": "string",
@@ -86197,17 +86388,18 @@
               },
               "sources": {
                 "minItems": 1,
-                "maxItems": 3,
+                "maxItems": 4,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "enum": [
                     "ODDS",
                     "SEED",
-                    "RANKING"
+                    "RANKING",
+                    "RATING"
                   ]
                 },
-                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once."
+                "description": "The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once."
               },
               "id": {
                 "type": "string",
@@ -86550,6 +86742,379 @@
         ],
         "additionalProperties": false,
         "description": "Every scoring profile."
+      },
+      "PlatformRatingProfileNumberRangesDto": {
+        "type": "object",
+        "properties": {
+          "gamesCounted": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
+          "lowestDropped": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
+          "baselineFillPercent": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "gamesCounted",
+          "lowestDropped",
+          "baselineFillPercent"
+        ],
+        "additionalProperties": false,
+        "description": "The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted."
+      },
+      "UpdatePlatformRatingProfileRequest": {
+        "type": "object",
+        "properties": {
+          "gamesCounted": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
+          },
+          "lowestDropped": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 19,
+            "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
+          },
+          "baselineFillPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
+          }
+        },
+        "required": [
+          "gamesCounted",
+          "lowestDropped",
+          "baselineFillPercent"
+        ],
+        "additionalProperties": false,
+        "description": "A rating profile's three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted."
+      },
+      "PlatformRatingProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
+          },
+          "gamesCounted": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
+          },
+          "lowestDropped": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 19,
+            "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
+          },
+          "baselineFillPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
+          },
+          "sportLeagueCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many sport leagues rate their players by it."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "description",
+          "gamesCounted",
+          "lowestDropped",
+          "baselineFillPercent",
+          "sportLeagueCount"
+        ],
+        "additionalProperties": false,
+        "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
+      },
+      "PlatformRatingProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformRatingProfiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                  "x-transform": [
+                    "trim"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
+                },
+                "gamesCounted": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
+                },
+                "lowestDropped": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 19,
+                  "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
+                },
+                "baselineFillPercent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
+                },
+                "sportLeagueCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many sport leagues rate their players by it."
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "description",
+                "gamesCounted",
+                "lowestDropped",
+                "baselineFillPercent",
+                "sportLeagueCount"
+              ],
+              "additionalProperties": false,
+              "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
+            },
+            "description": "Every rating profile, by code."
+          },
+          "numberRanges": {
+            "type": "object",
+            "properties": {
+              "gamesCounted": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "lowestDropped": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "baselineFillPercent": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "gamesCounted",
+              "lowestDropped",
+              "baselineFillPercent"
+            ],
+            "additionalProperties": false,
+            "description": "The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted."
+          }
+        },
+        "required": [
+          "platformRatingProfiles",
+          "numberRanges"
+        ],
+        "additionalProperties": false,
+        "description": "Every rating profile, and the ranges their numbers are held to."
+      },
+      "PlatformRatingProfileResponse": {
+        "type": "object",
+        "properties": {
+          "platformRatingProfile": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                "x-transform": [
+                  "trim"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
+              },
+              "gamesCounted": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20,
+                "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
+              },
+              "lowestDropped": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 19,
+                "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
+              },
+              "baselineFillPercent": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
+              },
+              "sportLeagueCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many sport leagues rate their players by it."
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "description",
+              "gamesCounted",
+              "lowestDropped",
+              "baselineFillPercent",
+              "sportLeagueCount"
+            ],
+            "additionalProperties": false,
+            "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
+          }
+        },
+        "required": [
+          "platformRatingProfile"
+        ],
+        "additionalProperties": false,
+        "description": "One rating profile."
       },
       "ClientLogLevel": {
         "type": "string",
@@ -91574,7 +92139,7 @@
             }
           },
           "422": {
-            "description": "The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).",
+            "description": "The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).",
             "content": {
               "application/json": {
                 "schema": {
@@ -100321,6 +100886,161 @@
         }
       }
     },
+    "/api/v1/rating-profiles/": {
+      "get": {
+        "operationId": "listPlatformRatingProfiles",
+        "summary": "List rating profiles",
+        "tags": [
+          "Rating profiles"
+        ],
+        "description": "Every rating profile, by code, each with its numbers and how many sport leagues name it, and the range each number is held to. A migration seeds them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
+        "responses": {
+          "200": {
+            "description": "Every rating profile, and the ranges their numbers are held to.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformRatingProfileListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rating-profiles/{profileId}": {
+      "patch": {
+        "operationId": "updatePlatformRatingProfile",
+        "summary": "Update a rating profile",
+        "tags": [
+          "Rating profiles"
+        ],
+        "description": "Sets a rating profile's three numbers, each held to its range. The next rating run of each league naming it reads them; ratings stored already stay until then. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlatformRatingProfileRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "profileId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One rating profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformRatingProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/event-pages/": {
       "get": {
         "operationId": "listEventPages",
@@ -102679,6 +103399,90 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProviderSyncFindingSlotChoiceListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingestion/sync-findings/{findingId}/rerun-ratings": {
+      "post": {
+        "operationId": "rerunProviderSyncFindingRatings",
+        "summary": "Re-run a sport league's player ratings from a finding",
+        "tags": [
+          "Ingestion"
+        ],
+        "description": "An OPEN PLAYER_RATING_HISTORY_MISSING finding's fix (#2028): queues its sport league's rating job, one waiting at a time, and answers the finding as it is. The finding stays OPEN until a rating run finds the team's history. 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer RERUN_RATINGS now. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "findingId",
+            "required": true,
+            "description": "The finding (ProviderSyncFindingDto.id)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One sync finding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSyncFindingResponse"
                 }
               }
             }

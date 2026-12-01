@@ -45,7 +45,6 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   ContestEntryStatus,
   ContestStatus,
-  MatchStatus,
   SQUARES_GRID_SIZE,
   ContestType,
   contestEntrySlotStatus,
@@ -83,7 +82,7 @@ import {
 } from '../email';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
-import { contestBracketGames } from '../scoring-families/head-to-head/bracket-picks';
+import { contestCoveredGames } from '../scoring-families/head-to-head/bracket-picks';
 import { survivorRun } from '../scoring-families/head-to-head/survivor';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import { summarizeContest } from './contest-summary';
@@ -441,9 +440,8 @@ export class EntryReminders implements DueNotifications {
       case ContestType.PICK_EM:
       case ContestType.BRACKET: {
         const allGames = await deps.matches.findBySportEvent(sportEvent.id);
-        const games = rules.contestType === ContestType.BRACKET
-          ? contestBracketGames(allGames, due.coverage)
-          : allGames.filter((game) => game.status !== MatchStatus.CANCELLED);
+        // The games the entry picks: its covered slots' (#2014, #2016), whatever the contest type.
+        const games = contestCoveredGames(allGames, due.coverage);
         const gameIds = new Set(games.map((game) => game.id));
         const predictions = (await this.deps.predictions.findByEntriesAndEvent(ids, sportEvent.id))
           .filter((prediction) => gameIds.has(prediction.sportEventRoundMatchId));

@@ -33,7 +33,7 @@ function slotStore(slots: SlotStatusState[]) {
   return { repo, written, movedElsewhere };
 }
 
-const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, status, matchStatuses, feedFinal });
+const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ seasonSlotId, sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
 
 function eventOf(overrides: Partial<SportEvent> = {}) {
   return { id: EVENT_ID, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...overrides } as SportEvent;

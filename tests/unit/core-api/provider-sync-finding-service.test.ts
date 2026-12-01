@@ -7,8 +7,12 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
  * tests/integration/core-api/sync-findings.integration.ts.
  */
 import { expect } from '@jest/globals';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { testJobQueue } from '../../support/domain-events';
+import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import type { ProviderSyncFindingRepository, ProviderSyncFindingResolveFilter, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
+  BackgroundJobType,
   ParticipantStatus,
   ParticipantType,
   ProviderSyncFindingAction,
@@ -126,6 +130,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
         return { id: 'mapping-1', participantId, sportLeagueId: LEAGUE.id, providerId, externalId, createdAt: NOW, updatedAt: NOW } as never;
       },
     },
+    jobs: testJobQueue(),
     slotNamePatterns: patterns.repository,
     now: () => NOW,
     logger,
@@ -154,6 +159,13 @@ describe('providerSyncFindingActions', () => {
     for (const status of [ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.WAIVED]) {
       expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status })).toEqual([ProviderSyncFindingAction.REOPEN]);
     }
+  });
+});
+
+describe('providerSyncFindingActions for missing rating history', () => {
+  it('offers an OPEN rating history finding its re-run action first, then resolve and waive', () => {
+    expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN }))
+      .toEqual([ProviderSyncFindingAction.RERUN_RATINGS, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 });
 
@@ -611,6 +623,35 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
 
     await expect(findings.mapParticipant('finding-1', { participantId: 'participant-1', userId: 'admin-1' }))
       .rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('ProviderSyncFindingService.rerunRatings', () => {
+  const historyMissing = (overrides: Partial<ProviderSyncFinding> = {}) => finding({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, provider: null, providerValue: 'team-1', providerValueName: 'Team One', ...overrides });
+
+  it('queues one rating of the finding\'s league, held to one waiting per league, and leaves the finding for the run to resolve', async () => {
+    const jobs = inMemoryBackgroundJobs();
+    const table = inMemoryFindings([historyMissing()]);
+    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart }) });
+
+    const saved = await findings.rerunRatings('finding-1', { userId: 'admin-1' });
+    await findings.rerunRatings('finding-1', { userId: 'admin-1' });
+
+    expect(saved).toMatchObject({ status: ProviderSyncFindingStatus.OPEN });
+    expect(jobs.rows.map((row) => [row.type, row.payload, row.dedupeKey])).toEqual([
+      [BackgroundJobType.RATE_LEAGUE_PLAYERS, { sportLeagueId: LEAGUE.id }, `RATE_LEAGUE_PLAYERS:${LEAGUE.id}`],
+    ]);
+  });
+
+  it('refuses a re-run on a finding of another kind, or one already resolved, as 409, and queues nothing', async () => {
+    const jobs = inMemoryBackgroundJobs();
+    const table = inMemoryFindings([finding({ id: 'unmapped' }), historyMissing({ id: 'resolved', status: ProviderSyncFindingStatus.RESOLVED })]);
+    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart }) });
+
+    for (const id of ['unmapped', 'resolved']) {
+      await expect(findings.rerunRatings(id, { userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
+    }
+    expect(jobs.rows).toEqual([]);
   });
 });
 

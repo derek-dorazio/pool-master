@@ -1270,8 +1270,8 @@
     {
       "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/profiles.dto.ts",
-      "now": 7,
-      "reason": "#2027: PlatformScoringProfileListResponseSchema is exported for the scoring profile contract verification, as the file's tier and pricing list schemas are"
+      "now": 9,
+      "reason": "#2028: PlatformRatingProfileListResponseSchema and PlatformRatingProfileResponseSchema are exported for the rating profile contract verification, as the file's tier, pricing and scoring list schemas are"
     },
     {
       "file": "scripts/dead-exports.json",
@@ -1396,6 +1396,18 @@
     {
       "file": "scripts/retired-names.json",
       "key": "outcomeOfRound",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestBracketGames",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportPickEm",
       "now": 0,
       "reason": "retired by #2016"
     }

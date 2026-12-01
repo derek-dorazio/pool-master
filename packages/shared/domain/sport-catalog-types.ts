@@ -68,6 +68,11 @@ export interface SportLeague extends DomainEntity {
    */
   platformScoringProfileId: string | null;
   /**
+   * The rating profile its players are rated by (#2028), which player tiers and prices order by.
+   * Null for a league whose players are never rated.
+   */
+  platformRatingProfileId: string | null;
+  /**
    * What screens call it, when not what its sport calls a sport league (#834: the NCAA's tennis
    * championships are leagues, not tours); null takes the sport's. Read through
    * `sportLeagueNounOf`. Reference data, set where the league is seeded.

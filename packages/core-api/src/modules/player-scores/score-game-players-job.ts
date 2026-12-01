@@ -16,6 +16,21 @@ export const ScoreGamePlayersJobPayloadSchema = z.object({
   sportEventRoundMatchGameIds: z.array(z.string().min(1)).min(1),
 });
 
+/**
+ * A rating run found window Games with stats but no scores under the league's composite (#2028:
+ * the composite changed since they were scored), so they are scored under it now.
+ */
+export const scoreUnscoredRatingGamesHandler: DomainEventHandler<typeof DomainEventType.PLAYER_RATINGS_WRITTEN> = {
+  key: 'score-unscored-rating-games',
+  queues: [BackgroundJobType.SCORE_GAME_PLAYERS],
+  when: (event) => event.unscoredGames.length > 0,
+  jobs: (event, { queue }) => event.unscoredGames.map(({ sportEventId, sportEventRoundMatchGameIds }) => queue.request(BackgroundJobType.SCORE_GAME_PLAYERS, {
+    sportLeagueId: event.sportLeagueId,
+    sportEventId,
+    sportEventRoundMatchGameIds: [...sportEventRoundMatchGameIds].sort(),
+  })),
+};
+
 /** A Game's box score changed, so its players' composite scores are written again. */
 export const scoreChangedGamePlayersHandler: DomainEventHandler<typeof DomainEventType.GAME_PLAYER_STATS_CHANGED> = {
   key: 'score-changed-game-players',

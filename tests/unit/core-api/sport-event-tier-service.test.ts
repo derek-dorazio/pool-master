@@ -39,6 +39,7 @@ function setup(status: SportEventStatus = SportEventStatus.DRAFT) {
     participants: store.participantRepo(),
     platformTierProfiles: store.platformTierProfileRepo(),
     platformPricingProfiles: store.platformPricingProfileRepo(),
+    ratings: store.ratingRepo(),
   });
   return { store, event, service };
 }
@@ -327,7 +328,7 @@ describe('SportEventTierService — assignment', () => {
     const [raceSlot, unplacedSlot] = [store.tierSetSlotOf(race.id), store.tierSetSlotOf(unplaced.id)];
     const tiers = store.tierRepo();
     const findBySlots = jest.spyOn(tiers, 'findBySlots');
-    const counted = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo() });
+    const counted = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const sizes = await counted.tierSizesOfSlots([raceSlot, unplacedSlot], new Map([[raceSlot.id, 3], [unplacedSlot.id, 2]]));
 
@@ -420,6 +421,39 @@ describe('SportEventTierService — assignment', () => {
 
     expect(groups.map((group) => group.participants.length)).toEqual([1, 4]);
     expect(store.tierSetSlotOf(event.id).tierLayout?.platformTierProfileId).toBe(league.platformTierProfileId);
+  });
+
+  it('tiers a player field by stored rating, highest first, when the league\'s profile lists rating first, and records rating as the source', async () => {
+    const { store, service } = setup();
+    const league = store.addLeagueWithPlatformTierProfile({ tierCount: 2, tierSize: 1 }, [FieldOrderBasis.RATING, FieldOrderBasis.ODDS]);
+    const event = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    await store.addTiers(event.id, TWO_TIERS);
+    // The odds run against the ratings, so an order by odds would put the backup first.
+    store.addToField(event.id, 'backup', { oddsToWin: 2 });
+    store.addToField(event.id, 'starter', { oddsToWin: 9 });
+    store.addToField(event.id, 'rotation', { oddsToWin: 5 });
+    store.playerRatings.set('backup', 4).set('starter', 21.5).set('rotation', 12);
+
+    const groups = await service.autoAssignTiers({ sportEventId: event.id });
+
+    expect(groups.flatMap((group) => group.participants.map((placement) => placement.participantId))).toEqual(['starter', 'rotation', 'backup']);
+    expect(store.valuationRows[0].tierAssignedSource).toBe('AUTO_RATING');
+  });
+
+  it('reads no ratings for a field whose profile does not list rating', async () => {
+    const { store, event } = setup();
+    const asked: string[] = [];
+    const service = new SportEventTierService({
+      sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(),
+      participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(),
+      ratings: { findFieldRatings: async (sportEventId) => { asked.push(sportEventId); return new Map(); } },
+    });
+    await store.addTiers(event.id, [TWO_TIERS[0]]);
+    addFieldByOdds(store, event.id, 3);
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+
+    expect(asked).toEqual([]);
   });
 
   it('records the tier size an admin sent on the event\'s layout, with the league\'s profile', async () => {
@@ -627,7 +661,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const findBySportEvent = jest.spyOn(field, 'findBySportEvent');
     const tiers = store.tierRepo();
     const findTiers = jest.spyOn(tiers, 'findBySlot');
-    const service = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations: store.valuationRepo(), field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo() });
+    const service = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations: store.valuationRepo(), field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const heldField = await store.fieldRepo().findBySportEvent(event.id);
 
     const both = await service.getEffectiveTiersAndValuations(event.id, heldField);
@@ -663,7 +697,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
       jest.spyOn(valuations, 'findBySlots'),
       jest.spyOn(field, 'findBySportEvents'),
     ];
-    const service = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo() });
+    const service = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const byEvent = await service.getEffectiveTiersForSportEvents([event.id, second.id, untiered.id]);
 
@@ -798,6 +832,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
       participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(),
       platformPricingProfiles: store.platformPricingProfileRepo(),
+      ratings: store.ratingRepo(),
     });
     await service.createDefaultTiers({ id: event.sportLeagueId, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID }, [event.id]);
     addFieldByOdds(store, event.id, 12);

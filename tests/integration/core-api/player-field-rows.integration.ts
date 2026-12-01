@@ -80,7 +80,7 @@ async function eventWithRosters(sportLeagueId: string, positions: { qb: string; 
 }
 
 const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) =>
-  writePlayerFieldRows(getAppPrisma(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId });
+  writePlayerFieldRows(getAppPrisma(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents());
 
 const playerRowsOf = (sportEventId: string) => getPrisma().sportEventParticipant.findMany({
   where: { sportEventId, teamSportEventParticipantId: { not: null } },

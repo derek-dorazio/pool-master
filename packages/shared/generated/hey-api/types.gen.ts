@@ -6910,6 +6910,10 @@ export type SportLeagueDto = {
      */
     platformScoringProfileId: string | null;
     /**
+     * The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
+     */
+    platformRatingProfileId: string | null;
+    /**
      * What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.
      */
     noun: 'LEAGUE' | null;
@@ -7086,6 +7090,10 @@ export type SportLeagueListResponse = {
          */
         platformScoringProfileId: string | null;
         /**
+         * The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
+         */
+        platformRatingProfileId: string | null;
+        /**
          * What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.
          */
         noun: 'LEAGUE' | null;
@@ -7239,6 +7247,10 @@ export type SportLeagueResponse = {
          */
         platformScoringProfileId: string | null;
         /**
+         * The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
+         */
+        platformRatingProfileId: string | null;
+        /**
          * What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.
          */
         noun: 'LEAGUE' | null;
@@ -7295,6 +7307,10 @@ export type UpdateSportLeagueRequest = {
      * Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.
      */
     platformScoringProfileId?: string | null;
+    /**
+     * Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.
+     */
+    platformRatingProfileId?: string | null;
     /**
      * Names another pricing profile. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist. A field already priced keeps its values; a field never priced is priced with the new profile.
      */
@@ -8181,7 +8197,7 @@ export type SportEventOverviewDto = {
     /**
      * The value that orders its active field for automatic tiers and prices: the first of tierOrderSources every participant has, else the first anyone has. Null while it has no active field, or no participant has any of them, so nothing is tiered or priced automatically.
      */
-    tierOrderBasis: 'ODDS' | 'SEED' | 'RANKING' | null;
+    tierOrderBasis: 'ODDS' | 'SEED' | 'RANKING' | 'RATING' | null;
     /**
      * False when no value covers the whole active field, so tierOrderBasis is the first value anyone has and those without it go last.
      */
@@ -8189,7 +8205,7 @@ export type SportEventOverviewDto = {
     /**
      * The sources its sport league's tier profile orders a field by, in order (#2160); its pricing profile starts with the same one. Names what a field with no order lacks.
      */
-    tierOrderSources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+    tierOrderSources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
     /**
      * One per field row, active or withdrawn, never paged.
      */
@@ -8378,7 +8394,7 @@ export type SportEventOverviewResponse = {
         /**
          * The value that orders its active field for automatic tiers and prices: the first of tierOrderSources every participant has, else the first anyone has. Null while it has no active field, or no participant has any of them, so nothing is tiered or priced automatically.
          */
-        tierOrderBasis: 'ODDS' | 'SEED' | 'RANKING' | null;
+        tierOrderBasis: 'ODDS' | 'SEED' | 'RANKING' | 'RATING' | null;
         /**
          * False when no value covers the whole active field, so tierOrderBasis is the first value anyone has and those without it go last.
          */
@@ -8386,7 +8402,7 @@ export type SportEventOverviewResponse = {
         /**
          * The sources its sport league's tier profile orders a field by, in order (#2160); its pricing profile starts with the same one. Names what a field with no order lacks.
          */
-        tierOrderSources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+        tierOrderSources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
         /**
          * One per field row, active or withdrawn, never paged.
          */
@@ -8537,6 +8553,28 @@ export type SportLeagueParticipantOverviewDto = {
          * When the roster sync last saw the player on the roster.
          */
         lastSeenAt: string;
+        /**
+         * The player's rating (#2028), in their league's composite points per Game: what player tiers and prices order by. Null until the rating job has rated them.
+         */
+        rating: number | null;
+        /**
+         * The latest completed Season slot the rating counts; null before any slot completed, or until rated.
+         */
+        ratingAsOf: {
+            seasonSlotId: string;
+            /**
+             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+             */
+            name: string | null;
+            /**
+             * What kind of slot it is, for the word a screen shows when it has no name.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * For a WEEK slot, its week; null otherwise.
+             */
+            weekNumber: number | null;
+        } | null;
     } | null;
 };
 
@@ -8597,6 +8635,28 @@ export type SportLeagueParticipantOverviewListResponse = {
              * When the roster sync last saw the player on the roster.
              */
             lastSeenAt: string;
+            /**
+             * The player's rating (#2028), in their league's composite points per Game: what player tiers and prices order by. Null until the rating job has rated them.
+             */
+            rating: number | null;
+            /**
+             * The latest completed Season slot the rating counts; null before any slot completed, or until rated.
+             */
+            ratingAsOf: {
+                seasonSlotId: string;
+                /**
+                 * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+                 */
+                name: string | null;
+                /**
+                 * What kind of slot it is, for the word a screen shows when it has no name.
+                 */
+                slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+                /**
+                 * For a WEEK slot, its week; null otherwise.
+                 */
+                weekNumber: number | null;
+            } | null;
         } | null;
     }>;
 };
@@ -12929,12 +12989,12 @@ export type SportEventParticipantValuationDto = {
      * Order within the tier.
      */
     tierOrderIndex: number | null;
-    tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+    tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
     /**
      * Price in a budget contest; null when unpriced.
      */
     price: number | null;
-    priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+    priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
 };
 
 /**
@@ -13132,12 +13192,12 @@ export type SportEventParticipantDto = {
          * Order within the tier.
          */
         tierOrderIndex: number | null;
-        tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+        tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
         /**
          * Price in a budget contest; null when unpriced.
          */
         price: number | null;
-        priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+        priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
     } | null;
     /**
      * Null until the participant has a scored round, or a race result.
@@ -13371,12 +13431,12 @@ export type SportEventParticipantListResponse = {
              * Order within the tier.
              */
             tierOrderIndex: number | null;
-            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
             /**
              * Price in a budget contest; null when unpriced.
              */
             price: number | null;
-            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
         } | null;
         /**
          * Null until the participant has a scored round, or a race result.
@@ -13663,12 +13723,12 @@ export type SportEventParticipantResponse = {
              * Order within the tier.
              */
             tierOrderIndex: number | null;
-            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
             /**
              * Price in a budget contest; null when unpriced.
              */
             price: number | null;
-            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
         } | null;
         /**
          * Null until the participant has a scored round, or a race result.
@@ -18646,12 +18706,12 @@ export type ContestLeaderboardResponse = {
              * Order within the tier.
              */
             tierOrderIndex: number | null;
-            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
             /**
              * Price in a budget contest; null when unpriced.
              */
             price: number | null;
-            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'MANUAL' | null;
+            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
         } | null;
         /**
          * Null until the participant has a scored round, or a race result.
@@ -35160,7 +35220,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -35289,7 +35349,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -35395,7 +35455,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -35497,7 +35557,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
-    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE';
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING';
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -35577,7 +35637,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
 };
 
 /**
@@ -35658,7 +35718,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -35738,7 +35798,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -35754,7 +35814,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
-        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE';
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE' | 'PLAYER_RATING_HISTORY_MISSING';
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -35834,7 +35894,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     };
 };
 
@@ -36082,9 +36142,9 @@ export type PlatformTierProfileWriteRequest = {
      */
     description: string;
     /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
      */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
 } | {
     type: 'RANGES';
     /**
@@ -36117,9 +36177,9 @@ export type PlatformTierProfileWriteRequest = {
      */
     description: string;
     /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
      */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
 };
 
 /**
@@ -36156,9 +36216,9 @@ export type PlatformTierProfileDto = {
      */
     description: string;
     /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
      */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
     id: string;
     /**
      * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36204,9 +36264,9 @@ export type PlatformTierProfileDto = {
      */
     description: string;
     /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
      */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
     id: string;
     /**
      * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36260,9 +36320,9 @@ export type PlatformTierProfileListResponse = {
          */
         description: string;
         /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
          */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
         id: string;
         /**
          * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36308,9 +36368,9 @@ export type PlatformTierProfileListResponse = {
          */
         description: string;
         /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
          */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
         id: string;
         /**
          * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36365,9 +36425,9 @@ export type PlatformTierProfileResponse = {
          */
         description: string;
         /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
          */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
         id: string;
         /**
          * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36413,9 +36473,9 @@ export type PlatformTierProfileResponse = {
          */
         description: string;
         /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
          */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
         id: string;
         /**
          * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36469,9 +36529,9 @@ export type PlatformPricingProfileWriteRequest = {
      */
     description: string;
     /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
      */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
 };
 
 /**
@@ -36511,9 +36571,9 @@ export type PlatformPricingProfileDto = {
      */
     description: string;
     /**
-     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+     * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
      */
-    sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+    sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
     id: string;
     /**
      * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36570,9 +36630,9 @@ export type PlatformPricingProfileListResponse = {
          */
         description: string;
         /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
          */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
         id: string;
         /**
          * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36630,9 +36690,9 @@ export type PlatformPricingProfileResponse = {
          */
         description: string;
         /**
-         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.
+         * The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.
          */
-        sources: Array<'ODDS' | 'SEED' | 'RANKING'>;
+        sources: Array<'ODDS' | 'SEED' | 'RANKING' | 'RATING'>;
         id: string;
         /**
          * How many sport leagues name the profile. One any league names can't be deleted.
@@ -36772,6 +36832,162 @@ export type PlatformScoringProfileListResponse = {
          */
         sportLeagueCount: number;
     }>;
+};
+
+/**
+ * The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.
+ */
+export type PlatformRatingProfileNumberRangesDto = {
+    gamesCounted: {
+        min: number;
+        max: number;
+    };
+    lowestDropped: {
+        min: number;
+        max: number;
+    };
+    baselineFillPercent: {
+        min: number;
+        max: number;
+    };
+};
+
+/**
+ * A rating profile's three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted.
+ */
+export type UpdatePlatformRatingProfileRequest = {
+    /**
+     * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
+     */
+    gamesCounted: number;
+    /**
+     * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
+     */
+    lowestDropped: number;
+    /**
+     * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
+     */
+    baselineFillPercent: number;
+};
+
+/**
+ * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.
+ */
+export type PlatformRatingProfileDto = {
+    id: string;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
+     */
+    description: string;
+    /**
+     * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
+     */
+    gamesCounted: number;
+    /**
+     * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
+     */
+    lowestDropped: number;
+    /**
+     * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
+     */
+    baselineFillPercent: number;
+    /**
+     * How many sport leagues rate their players by it.
+     */
+    sportLeagueCount: number;
+};
+
+/**
+ * Every rating profile, and the ranges their numbers are held to.
+ */
+export type PlatformRatingProfileListResponse = {
+    /**
+     * Every rating profile, by code.
+     */
+    platformRatingProfiles: Array<{
+        id: string;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
+         */
+        gamesCounted: number;
+        /**
+         * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
+         */
+        lowestDropped: number;
+        /**
+         * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
+         */
+        baselineFillPercent: number;
+        /**
+         * How many sport leagues rate their players by it.
+         */
+        sportLeagueCount: number;
+    }>;
+    /**
+     * The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.
+     */
+    numberRanges: {
+        gamesCounted: {
+            min: number;
+            max: number;
+        };
+        lowestDropped: {
+            min: number;
+            max: number;
+        };
+        baselineFillPercent: {
+            min: number;
+            max: number;
+        };
+    };
+};
+
+/**
+ * One rating profile.
+ */
+export type PlatformRatingProfileResponse = {
+    /**
+     * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.
+     */
+    platformRatingProfile: {
+        id: string;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
+         */
+        description: string;
+        /**
+         * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
+         */
+        gamesCounted: number;
+        /**
+         * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
+         */
+        lowestDropped: number;
+        /**
+         * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
+         */
+        baselineFillPercent: number;
+        /**
+         * How many sport leagues rate their players by it.
+         */
+        sportLeagueCount: number;
+    };
 };
 
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -39358,7 +39574,7 @@ export type CreateContestErrors = {
      */
     409: ErrorEnvelope;
     /**
-     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread in a sport whose pools have no spread (#792). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
+     * The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of a pick'em or survivor contest: CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED, or CONTEST_EVENT_SPREAD_MISSING (a pick'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick'em pool against the spread from a template whose setup offers no spread (#792, #2016). The contest type: CONTEST_TYPE_NOT_ALLOWED (the event's sport does not offer it). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest's), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league's own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).
      */
     422: ErrorEnvelope;
 };
@@ -43776,6 +43992,86 @@ export type ListPlatformScoringProfilesResponses = {
 
 export type ListPlatformScoringProfilesResponse = ListPlatformScoringProfilesResponses[keyof ListPlatformScoringProfilesResponses];
 
+export type ListPlatformRatingProfilesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/rating-profiles/';
+};
+
+export type ListPlatformRatingProfilesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListPlatformRatingProfilesError = ListPlatformRatingProfilesErrors[keyof ListPlatformRatingProfilesErrors];
+
+export type ListPlatformRatingProfilesResponses = {
+    /**
+     * Every rating profile, and the ranges their numbers are held to.
+     */
+    200: PlatformRatingProfileListResponse;
+};
+
+export type ListPlatformRatingProfilesResponse = ListPlatformRatingProfilesResponses[keyof ListPlatformRatingProfilesResponses];
+
+export type UpdatePlatformRatingProfileData = {
+    body: UpdatePlatformRatingProfileRequest;
+    path: {
+        profileId: string;
+    };
+    query?: never;
+    url: '/api/v1/rating-profiles/{profileId}';
+};
+
+export type UpdatePlatformRatingProfileErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type UpdatePlatformRatingProfileError = UpdatePlatformRatingProfileErrors[keyof UpdatePlatformRatingProfileErrors];
+
+export type UpdatePlatformRatingProfileResponses = {
+    /**
+     * One rating profile.
+     */
+    200: PlatformRatingProfileResponse;
+};
+
+export type UpdatePlatformRatingProfileResponse = UpdatePlatformRatingProfileResponses[keyof UpdatePlatformRatingProfileResponses];
+
 export type ListEventPagesData = {
     body?: never;
     path?: never;
@@ -45056,6 +45352,52 @@ export type ListProviderSyncFindingSlotChoicesResponses = {
 };
 
 export type ListProviderSyncFindingSlotChoicesResponse = ListProviderSyncFindingSlotChoicesResponses[keyof ListProviderSyncFindingSlotChoicesResponses];
+
+export type RerunProviderSyncFindingRatingsData = {
+    body?: never;
+    path: {
+        /**
+         * The finding (ProviderSyncFindingDto.id).
+         */
+        findingId: string;
+    };
+    query?: never;
+    url: '/api/v1/ingestion/sync-findings/{findingId}/rerun-ratings';
+};
+
+export type RerunProviderSyncFindingRatingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type RerunProviderSyncFindingRatingsError = RerunProviderSyncFindingRatingsErrors[keyof RerunProviderSyncFindingRatingsErrors];
+
+export type RerunProviderSyncFindingRatingsResponses = {
+    /**
+     * One sync finding.
+     */
+    200: ProviderSyncFindingResponse;
+};
+
+export type RerunProviderSyncFindingRatingsResponse = RerunProviderSyncFindingRatingsResponses[keyof RerunProviderSyncFindingRatingsResponses];
 
 export type LinkProviderSyncFindingSlotData = {
     body: LinkProviderSyncFindingSlotRequest;

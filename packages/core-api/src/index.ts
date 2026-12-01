@@ -47,7 +47,7 @@ import { ChampionshipYearCloseService } from './modules/championship/year-close-
 import { PrismaLeagueChampionshipYearRepository } from './adapters/prisma-league-championship-year-repository';
 import { sportsModule } from './modules/sports/routes';
 import { sportLeaguesModule } from './modules/sport-leagues/routes';
-import { platformPricingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from './modules/profiles/routes';
+import { platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from './modules/profiles/routes';
 import { createProfileServices } from './modules/profiles/wiring';
 import { eventPagesModule } from './modules/event-pages/routes';
 import { participantsModule } from './modules/participants/routes';
@@ -61,8 +61,10 @@ import { ingestionModule } from './modules/ingestion/routes';
 import { providerWebhooksModule, readBalldontlieWebhookSecret } from './modules/ingestion/provider-webhook-routes';
 import { ProviderNotificationService } from './modules/ingestion/provider-notifications';
 import { PrismaGamePlayerScoreRepository } from './adapters/prisma-game-player-score-repository';
+import { PrismaPlayerRatingRepository } from './adapters/prisma-player-rating-repository';
 import { PrismaGamePlayerStatRepository } from './adapters/prisma-game-player-stat-repository';
 import { GamePlayerScoreService } from './modules/player-scores/game-player-score-service';
+import { PlayerRatingService } from './modules/player-ratings/player-rating-service';
 import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from './modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from './modules/ingestion/provider-settings-store';
@@ -245,6 +247,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     providers: providerSettings,
     participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), domainEvents, app.log),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
+    jobs: backgroundJobs,
     logger: app.log,
   });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
@@ -495,6 +498,13 @@ export function buildApp(options: BuildAppOptions = {}) {
   const gamePlayerScores = new GamePlayerScoreService({
     scores: new PrismaGamePlayerScoreRepository(prisma),
     stats: new PrismaGamePlayerStatRepository(prisma),
+    domainEvents,
+  });
+  const playerRatings = new PlayerRatingService({
+    ratings: new PrismaPlayerRatingRepository(prisma),
+    domainEvents,
+    findings: syncFindings,
+    logger: app.log,
   });
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
@@ -524,6 +534,10 @@ export function buildApp(options: BuildAppOptions = {}) {
       SCORE_GAME_PLAYERS: async (payload) => {
         const counts = await gamePlayerScores.scoreGames(payload);
         return { changedCount: counts.rowsWritten, result: { ...counts } };
+      },
+      RATE_LEAGUE_PLAYERS: async (payload) => {
+        const result = await playerRatings.rateLeague(payload.sportLeagueId);
+        return { changedCount: result.ratingsChanged, result: { ...result } };
       },
     },
     pollMs: readBackgroundJobPollMs(process.env),
@@ -588,6 +602,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
   app.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
+  app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages' });
   app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });

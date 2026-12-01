@@ -7,12 +7,6 @@ export interface SportNoun {
   many: string;
 }
 
-/** What a sport's pick'em pools can be (#792): whether a pool may be scored against the spread. */
-export interface SportPickEm {
-  /** Whether a pick'em pool may be scored against each game's spread (#720): not in soccer. */
-  againstTheSpread: boolean;
-}
-
 /**
  * Everything that differs between sports and is data rather than behaviour. Behaviour that
  * differs (storing and scoring results) belongs to the sport's scoring family, never to a
@@ -26,9 +20,4 @@ export interface SportDefinition {
   contestTypes: readonly [ContestType, ...ContestType[]];
   /** Scoring definitions a contest in this sport may rank by; the first is the default. */
   scoringDefinitions: readonly [ParticipantScoringDefinitionId, ...ParticipantScoringDefinitionId[]];
-  /**
-   * What the sport's pick'em pools can be (#792). Present exactly when `contestTypes` offers
-   * PICK_EM: contest setup refuses a spread pool where it says no.
-   */
-  pickEm?: SportPickEm;
 }

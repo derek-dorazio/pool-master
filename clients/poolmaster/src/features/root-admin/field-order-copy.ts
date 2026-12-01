@@ -10,6 +10,7 @@ const SOURCE_WORDS = {
   ODDS: { source: 'word.fieldOrderSourceODDS', missing: 'word.fieldOrderMissingODDS', orderedBy: 'word.fieldOrderedByODDS' },
   SEED: { source: 'word.fieldOrderSourceSEED', missing: 'word.fieldOrderMissingSEED', orderedBy: 'word.fieldOrderedBySEED' },
   RANKING: { source: 'word.fieldOrderSourceRANKING', missing: 'word.fieldOrderMissingRANKING', orderedBy: 'word.fieldOrderedByRANKING' },
+  RATING: { source: 'word.fieldOrderSourceRATING', missing: 'word.fieldOrderMissingRATING', orderedBy: 'word.fieldOrderedByRATING' },
 } as const satisfies Record<FieldOrderBasis, { source: string; missing: string; orderedBy: string }>;
 
 /** "odds or a seed": the sources a participant can lack, joined as the reader's language joins a choice. */

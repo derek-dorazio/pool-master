@@ -108,6 +108,18 @@ describe('orderField — one order for tiers and prices', () => {
     expect(names(field, SEED_FIRST)).toEqual(['NFC 1 seed', 'AFC 1 seed', 'AFC 2 seed']);
   });
 
+  it('orders a player field by rating, highest first, when the profile lists rating first, with name breaking a tie', () => {
+    const field = [
+      entry('Backup', { rating: 4.5 }),
+      entry('Starter B', { rating: 18 }),
+      entry('Starter A', { rating: 18 }),
+      entry('Unrated'),
+    ];
+
+    expect(names(field, [FieldOrderBasis.RATING])).toEqual(['Starter A', 'Starter B', 'Backup', 'Unrated']);
+    expect(fieldOrderDecision(field, [FieldOrderBasis.RATING])).toEqual({ basis: FieldOrderBasis.RATING, coversField: false });
+  });
+
   it('ignores a source the profile does not list: a field with only odds has no order under a seed-and-rank profile', () => {
     const field = [entry('A', { oddsToWin: 3 }), entry('B', { oddsToWin: 5 })];
 
