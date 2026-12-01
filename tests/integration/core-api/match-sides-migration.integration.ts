@@ -53,6 +53,8 @@ const PUT_BACK = [
   'DROP TABLE "sport_event_round_match_game_side_result_period_scores"',
   'DROP TABLE "sport_event_round_match_game_side_results"',
   // A Game's box score stores the side each line was played for (#2026), a later migration's.
+  // A Game's player scores (#2027) hang on its Game, a later migration's.
+  'DROP TABLE "sport_event_round_match_game_player_scores"',
   'DROP TABLE "sport_event_round_match_game_player_stats"',
   'DROP TABLE "sport_event_round_match_sides"',
   // A slot's valuations name their field row by this key (#2044), a later migration's.
