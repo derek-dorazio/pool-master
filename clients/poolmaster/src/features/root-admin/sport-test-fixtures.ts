@@ -211,6 +211,7 @@ export function providerLeagueFixture(overrides: Partial<ProviderLeagueDto> = {}
     webhookEventSet: 'GOLF_ROUNDS',
     quietAfterMinutes: 360,
     typicalGameMinutes: 360,
+    statCorrectionHours: 120,
     isEnabled: true,
     ...overrides,
   };

@@ -14,6 +14,11 @@
  * - ROSTER (#2025): each active synced league with a roster, one whose provider mapping names the
  *   provider's codes for its positions, its current Season's roster (`SYNC_LEAGUE_ROSTER`), on the
  *   ROSTER interval. It has no switch.
+ * - BOX_SCORES (#2026): in each league offering a contest that picks players, the box scores of
+ *   each event with a Game in a slot such a contest covers, in play, or final until it settles and
+ *   for its provider league's `statCorrectionHours` after (`findBoxScoreGames`), on the BOX_SCORES interval while that schedule is on. A league offering
+ *   one on a provider plan with no player stats queues nothing and raises PROVIDER_PLAN_HAS_NO_STATS
+ *   each tick, which its first box score read that succeeds resolves.
  * - NO_PROVIDER_LIVE_SCORES (#2094): an event in play whose scores have not changed, nor its
  *   provider sent a notification, for its provider league's quiet window raises the finding, once
  *   per quiet stretch. An empty poll inside the window raises nothing: a game between scoring
@@ -65,6 +70,7 @@ import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { syncLeagueEventsJob } from '../events/league-events-sync-job';
 import { syncLeagueRosterJob } from './roster/league-roster-sync-job';
+import { syncEventBoxScoresJob } from './stats/event-box-score-sync-job';
 import { EVENT_SYNC_JOB_TYPES, eventSyncJob } from './event-sync-job-requests';
 import type { EventSyncKind } from './core/sync-orchestrator';
 import type { ProviderRegistry } from './core/provider-registry';
@@ -84,6 +90,8 @@ export interface NotifiedProviderCadence {
 }
 
 const LOCK_KEY = 'sync-tick';
+/** One hour, for the stat correction window's hours. */
+const HOUR_MS = 60 * 60_000;
 
 export interface SyncTickOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
@@ -112,6 +120,14 @@ export interface SyncTickOptions {
    * has, whose Games are never judged overdue.
    */
   typicalGameMinutes: (providerLeagueId: string) => number | undefined;
+  /**
+   * How long after a contest picking players settles a provider league's (`providerLeagues.id`)
+   * box scores are still read, in hours: its Provider row's `statCorrectionHours`, read each tick
+   * (#2026). Undefined for a league no Provider row has, whose box scores stop at settlement.
+   */
+  statCorrectionHours: (providerLeagueId: string) => number | undefined;
+  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`, read each tick (#2026). */
+  providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
   /** The quiet live scores finding (#2094) and the two Game findings (#2013) are raised and resolved here. */
   findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'resolveGameFindingsNoLongerHeld'>;
   jobLock: JobLock;
@@ -129,6 +145,8 @@ interface TickLeague extends SyncedLeagueRef {
   sendsNotifications: boolean;
   /** The provider league's typical game length, read once per tick; undefined when no Provider row has the league. */
   typicalGameMinutes: number | undefined;
+  /** The provider league's stat correction window in hours, read once per tick; undefined when no Provider row has the league. */
+  statCorrectionHours: number | undefined;
   /** Which of its kind's intervals each sync takes. */
   seasonState: SyncSeasonState;
 }
@@ -176,18 +194,19 @@ export class SyncTick {
     const synced = this.syncedLeagues(await this.options.sportLeagues.findEventSynced());
     if (synced.length === 0) return 0;
     const leagues = await this.withSeasonStates(synced, now);
-    const [events, field, scores, rosters] = await Promise.all([
+    const [events, field, scores, rosters, boxScores] = await Promise.all([
       config.EVENTS.enabled ? this.eventsJobs(leagues, intervalFor(config.EVENTS), now) : [],
       this.fieldJobs(leagues, intervalFor(config.FIELD), now),
       config.SCORES.enabled ? this.scoresJobs(leagues, intervalFor(config.SCORES), now) : [],
       this.rosterJobs(leagues, intervalFor(config.ROSTER), now),
+      config.BOX_SCORES.enabled ? this.boxScoreJobs(leagues, intervalFor(config.BOX_SCORES), now) : [],
       this.checkOverdueGames(leagues, now),
     ]);
     // poolmaster-allow-direct-job: the sync tick queues every due provider sync
-    const queued = await this.options.jobs.enqueueAll([...events, ...field, ...scores, ...rosters]);
+    const queued = await this.options.jobs.enqueueAll([...events, ...field, ...scores, ...rosters, ...boxScores]);
     this.options.logger?.info({
       action: 'ingestion.syncTick.queued',
-      data: { leagues: leagues.length, events: events.length, field: field.length, scores: scores.length, rosters: rosters.length, queued },
+      data: { leagues: leagues.length, events: events.length, field: field.length, scores: scores.length, rosters: rosters.length, boxScores: boxScores.length, queued },
     }, 'Queued the provider syncs due this tick');
     return queued;
   }
@@ -215,6 +234,7 @@ export class SyncTick {
         quietAfterMs: this.options.quietAfterMs(mapping.providerLeagueId),
         sendsNotifications: this.options.leagueSendsNotifications(mapping.providerLeagueId),
         typicalGameMinutes: this.options.typicalGameMinutes(mapping.providerLeagueId),
+        statCorrectionHours: this.options.statCorrectionHours(mapping.providerLeagueId),
       }];
     });
   }
@@ -245,6 +265,56 @@ export class SyncTick {
     return withRosters
       .filter((league) => isSyncDue(lastRunAt.get(league.sportLeagueId), intervalMs(league), now))
       .map((league) => syncLeagueRosterJob(this.options.jobs, { sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START, providerCode: league.providerCode }));
+  }
+
+  /**
+   * Each event with a Game whose box score is due, in the leagues offering a contest that picks
+   * players whose provider's plan has stats; the others raise PROVIDER_PLAN_HAS_NO_STATS instead.
+   * The leagues are read for such templates once and the due Games once, however many there are.
+   */
+  private async boxScoreJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
+    const offering = await this.options.dueWork.findPlayerPickLeagueIds({ leagues });
+    if (offering.size === 0) return [];
+    const [withStats, withoutStats] = partition(leagues.filter((league) => offering.has(league.sportLeagueId)), (league) => this.options.providerHasPlayerStats(league.providerCode));
+    await this.raisePlansWithoutStats(withoutStats);
+    if (withStats.length === 0) return [];
+    const games = await this.options.dueWork.findBoxScoreGames({
+      leagues: withStats.map((league) => ({
+        sportLeagueId: league.sportLeagueId,
+        sportLeagueProviderMappingId: league.sportLeagueProviderMappingId,
+        correctionsSince: new Date(now.getTime() - (league.statCorrectionHours ?? 0) * HOUR_MS),
+      })),
+      now,
+    });
+    const gameIdsByEvent = new Map<string, { sportLeagueId: string; gameIds: string[] }>();
+    for (const game of games) {
+      const event = gameIdsByEvent.get(game.sportEventId) ?? { sportLeagueId: game.sportLeagueId, gameIds: [] };
+      event.gameIds.push(game.sportEventRoundMatchGameId);
+      gameIdsByEvent.set(game.sportEventId, event);
+    }
+    const lastRunAt = await this.options.jobHistory.findLatestRunAt({ type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, by: 'sportEventId', ids: [...gameIdsByEvent.keys()], dueBy: now });
+    const leaguesById = new Map(withStats.map((league) => [league.sportLeagueId, league]));
+    return [...gameIdsByEvent].flatMap(([sportEventId, event]) => {
+      const league = leaguesById.get(event.sportLeagueId);
+      if (league === undefined || !isSyncDue(lastRunAt.get(sportEventId), intervalMs(league), now)) return [];
+      return [syncEventBoxScoresJob(this.options.jobs, { sportLeagueId: league.sportLeagueId, sportEventId, sportEventRoundMatchGameIds: event.gameIds }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+    });
+  }
+
+  /** A league offering a contest that picks players must be on a plan with player stats (#2026): each that is not raises the finding, by Provider. */
+  private async raisePlansWithoutStats(leagues: readonly TickLeague[]): Promise<void> {
+    const byProvider = new Map<string, TickLeague[]>();
+    for (const league of leagues) byProvider.set(league.providerId, [...(byProvider.get(league.providerId) ?? []), league]);
+    for (const [providerId, providerLeagues] of byProvider) {
+      await this.options.findings.raiseOfSource(providerId, providerLeagues.map((league) => ({
+        kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS,
+        severity: ProviderSyncFindingSeverity.ERROR,
+        sportLeagueId: league.sportLeagueId,
+        sportEventId: null,
+        providerValue: null,
+        providerValueName: null,
+      })));
+    }
   }
 
   private async fieldJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
@@ -434,4 +504,9 @@ function latestOf(left: Date | null, right: Date | null): Date | null {
   if (left === null) return right;
   if (right === null) return left;
   return left > right ? left : right;
+}
+
+/** The items a test holds for, then the rest, each in their order. */
+function partition<T>(items: readonly T[], holds: (item: T) => boolean): [T[], T[]] {
+  return [items.filter(holds), items.filter((item) => !holds(item))];
 }

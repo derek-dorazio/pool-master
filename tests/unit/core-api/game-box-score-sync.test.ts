@@ -19,6 +19,7 @@ const GAME: StatGame = {
   sportLeagueId: 'league-nfl',
   sportLeagueSeasonId: 'season-2026',
   providerGameId: '7001',
+  coveredBySettledPlayerPickContest: false,
   sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-chiefs' }, { sportEventRoundMatchSideId: 'side-2', participantId: 'team-bills' }],
 };
 
@@ -72,7 +73,7 @@ describe('GameBoxScoreSync', () => {
 
     const result = await sync.syncGames('league-nfl', ['game-1', 'game-unmapped']);
 
-    expect(result).toEqual({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 1, playersNotInGame: 0, playersUnmapped: 0 });
+    expect(result).toEqual({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 1, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
     expect(asked).toEqual([['7001']]);
     expect(rows().map((row) => `${row.participantId}:${row.sportEventRoundMatchSideId}:${row.stat}=${String(row.value)}`)).toEqual(['mahomes:side-1:PASSING_YARDS=291']);
     expect(resolved).toEqual([ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]);

@@ -268,6 +268,7 @@ export const enUS = {
       FIELD: 'Field',
       SCORES: 'Live scores and results',
       ROSTER: 'Rosters',
+      BOX_SCORES: 'Box scores',
     },
     SyncSeasonState: {
       IN_SEASON: 'In season',
@@ -346,6 +347,7 @@ export const enUS = {
       FIELD_CONTEST_CANNOT_OPEN: 'Field contest can never open',
       GAME_POSTPONED_NO_DATE: 'Postponed game has no new date',
       SLOT_CHANGED_AFTER_COMPLETED: 'Completed slot changed',
+      STATS_CHANGED_AFTER_SETTLEMENT: 'Stats changed after settlement',
       BRACKET_SEATS_EMPTY: 'Bracket seats empty',
       BRACKET_SEATS_UNREADABLE: 'Bracket seats unreadable',
     },
@@ -792,6 +794,7 @@ export const enUS = {
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'Season championship year close',
       REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',
       SCORE_GAME_PLAYERS: 'Players scored from box scores',
+      SYNC_EVENT_BOX_SCORES: 'Box scores',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

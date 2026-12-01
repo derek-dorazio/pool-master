@@ -1131,6 +1131,43 @@ export type IngestionScheduleConfigPatch = {
             };
         };
     };
+    /**
+     * Partial scheduling update for a sync kind with a switch.
+     */
+    BOX_SCORES?: {
+        enabled?: boolean;
+        /**
+         * The Season states whose interval changes.
+         */
+        intervals?: {
+            /**
+             * How often a sync runs in one Season state: in minutes or in seconds, at least one.
+             */
+            IN_SEASON?: {
+                /**
+                 * How often the sync runs, in minutes.
+                 */
+                intervalMinutes?: number;
+                /**
+                 * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                 */
+                intervalSeconds?: number;
+            };
+            /**
+             * How often a sync runs in one Season state: in minutes or in seconds, at least one.
+             */
+            OFFSEASON?: {
+                /**
+                 * How often the sync runs, in minutes.
+                 */
+                intervalMinutes?: number;
+                /**
+                 * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                 */
+                intervalSeconds?: number;
+            };
+        };
+    };
 };
 
 /**
@@ -1257,6 +1294,46 @@ export type IngestionScheduleConfig = {
      * The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch.
      */
     ROSTER: {
+        /**
+         * A sync kind's interval for each Season state.
+         */
+        intervals: {
+            /**
+             * How often the sync runs for a league in season.
+             */
+            IN_SEASON: {
+                /**
+                 * How often the sync runs, in minutes.
+                 */
+                intervalMinutes?: number;
+                /**
+                 * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                 */
+                intervalSeconds?: number;
+            };
+            /**
+             * How often the sync runs for a league off season.
+             */
+            OFFSEASON: {
+                /**
+                 * How often the sync runs, in minutes.
+                 */
+                intervalMinutes?: number;
+                /**
+                 * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                 */
+                intervalSeconds?: number;
+            };
+        };
+    };
+    /**
+     * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+     */
+    BOX_SCORES: {
+        /**
+         * Whether the sync is scheduled automatically.
+         */
+        enabled: boolean;
         /**
          * A sync kind's interval for each Season state.
          */
@@ -1492,6 +1569,54 @@ export type IngestionSchedule = {
      * One sync kind's schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch.
      */
     ROSTER: {
+        /**
+         * The sync's switch; absent for a sync with none.
+         */
+        enabled?: boolean;
+        /**
+         * A sync kind's interval for each Season state.
+         */
+        intervals: {
+            /**
+             * How often the sync runs for a league in season.
+             */
+            IN_SEASON: {
+                /**
+                 * How often the sync runs, in minutes.
+                 */
+                intervalMinutes?: number;
+                /**
+                 * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                 */
+                intervalSeconds?: number;
+            };
+            /**
+             * How often the sync runs for a league off season.
+             */
+            OFFSEASON: {
+                /**
+                 * How often the sync runs, in minutes.
+                 */
+                intervalMinutes?: number;
+                /**
+                 * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                 */
+                intervalSeconds?: number;
+            };
+        };
+        /**
+         * Whether the sync runs on its interval now.
+         */
+        runs: boolean;
+        /**
+         * Whether the sync has a switch an admin can turn off; a sync with none always runs.
+         */
+        switchable: boolean;
+    };
+    /**
+     * One sync kind's schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch.
+     */
+    BOX_SCORES: {
         /**
          * The sync's switch; absent for a sync with none.
          */
@@ -7263,7 +7388,7 @@ export type SportLeagueOverviewDto = {
             /**
              * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
              */
-            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
         }>;
     } | {
         type: 'RELEASE';
@@ -7416,7 +7541,7 @@ export type SportLeagueOverviewListResponse = {
                 /**
                  * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                  */
-                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
             }>;
         } | {
             type: 'RELEASE';
@@ -7486,7 +7611,7 @@ export type SportLeagueSyncDto = {
     /**
      * The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES).
      */
-    kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+    kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
     /**
      * By the Sports page's rule, from this sync's latest run alone: OFF while the league is off or no provider syncs it, ERROR when that run failed, NOT_RUN_YET before any run, OK otherwise.
      */
@@ -7534,7 +7659,7 @@ export type SportLeagueSyncListResponse = {
         /**
          * The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES).
          */
-        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
         /**
          * By the Sports page's rule, from this sync's latest run alone: OFF while the league is off or no provider syncs it, ERROR when that run failed, NOT_RUN_YET before any run, OK otherwise.
          */
@@ -7677,7 +7802,7 @@ export type SportLeagueEventOverviewDto = {
             /**
              * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
              */
-            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
         }>;
     } | {
         type: 'RELEASE';
@@ -7831,7 +7956,7 @@ export type SportLeagueEventOverviewListResponse = {
                 /**
                  * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                  */
-                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
             }>;
         } | {
             type: 'RELEASE';
@@ -7910,7 +8035,7 @@ export type SportEventOverviewDto = {
         /**
          * The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES).
          */
-        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
         /**
          * By the Sports page's rule, from this sync's latest run alone: OFF while the league is off or no provider syncs it, ERROR when that run failed, NOT_RUN_YET before any run, OK otherwise.
          */
@@ -8002,7 +8127,7 @@ export type SportEventOverviewDto = {
             /**
              * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
              */
-            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+            syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
         }>;
     } | {
         type: 'RELEASE';
@@ -8107,7 +8232,7 @@ export type SportEventOverviewResponse = {
             /**
              * The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES).
              */
-            kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+            kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
             /**
              * By the Sports page's rule, from this sync's latest run alone: OFF while the league is off or no provider syncs it, ERROR when that run failed, NOT_RUN_YET before any run, OK otherwise.
              */
@@ -8199,7 +8324,7 @@ export type SportEventOverviewResponse = {
                 /**
                  * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                  */
-                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+                syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
             }>;
         } | {
             type: 'RELEASE';
@@ -21149,6 +21274,46 @@ export type SettingsGroup = {
                 };
             };
         };
+        /**
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+         */
+        BOX_SCORES: {
+            /**
+             * Whether the sync is scheduled automatically.
+             */
+            enabled: boolean;
+            /**
+             * A sync kind's interval for each Season state.
+             */
+            intervals: {
+                /**
+                 * How often the sync runs for a league in season.
+                 */
+                IN_SEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+                /**
+                 * How often the sync runs for a league off season.
+                 */
+                OFFSEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+            };
+        };
     };
     /**
      * The value a reset would store.
@@ -21274,6 +21439,46 @@ export type SettingsGroup = {
          * The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch.
          */
         ROSTER: {
+            /**
+             * A sync kind's interval for each Season state.
+             */
+            intervals: {
+                /**
+                 * How often the sync runs for a league in season.
+                 */
+                IN_SEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+                /**
+                 * How often the sync runs for a league off season.
+                 */
+                OFFSEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+            };
+        };
+        /**
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+         */
+        BOX_SCORES: {
+            /**
+             * Whether the sync is scheduled automatically.
+             */
+            enabled: boolean;
             /**
              * A sync kind's interval for each Season state.
              */
@@ -22352,6 +22557,46 @@ export type SettingsGroupList = {
                     };
                 };
             };
+            /**
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+             */
+            BOX_SCORES: {
+                /**
+                 * Whether the sync is scheduled automatically.
+                 */
+                enabled: boolean;
+                /**
+                 * A sync kind's interval for each Season state.
+                 */
+                intervals: {
+                    /**
+                     * How often the sync runs for a league in season.
+                     */
+                    IN_SEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                    /**
+                     * How often the sync runs for a league off season.
+                     */
+                    OFFSEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                };
+            };
         };
         /**
          * The value a reset would store.
@@ -22477,6 +22722,46 @@ export type SettingsGroupList = {
              * The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch.
              */
             ROSTER: {
+                /**
+                 * A sync kind's interval for each Season state.
+                 */
+                intervals: {
+                    /**
+                     * How often the sync runs for a league in season.
+                     */
+                    IN_SEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                    /**
+                     * How often the sync runs for a league off season.
+                     */
+                    OFFSEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                };
+            };
+            /**
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+             */
+            BOX_SCORES: {
+                /**
+                 * Whether the sync is scheduled automatically.
+                 */
+                enabled: boolean;
                 /**
                  * A sync kind's interval for each Season state.
                  */
@@ -23523,6 +23808,46 @@ export type SettingsGroupUpdateRequest = {
                 };
             };
         };
+        /**
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+         */
+        BOX_SCORES: {
+            /**
+             * Whether the sync is scheduled automatically.
+             */
+            enabled: boolean;
+            /**
+             * A sync kind's interval for each Season state.
+             */
+            intervals: {
+                /**
+                 * How often the sync runs for a league in season.
+                 */
+                IN_SEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+                /**
+                 * How often the sync runs for a league off season.
+                 */
+                OFFSEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+            };
+        };
     };
     /**
      * The `updatedAt` the admin last read (null when nothing was stored). If another save has landed since, the update is refused with 409 SETTINGS_CONFLICT.
@@ -24105,6 +24430,46 @@ export type SettingsChange = {
                 };
             };
         };
+        /**
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+         */
+        BOX_SCORES: {
+            /**
+             * Whether the sync is scheduled automatically.
+             */
+            enabled: boolean;
+            /**
+             * A sync kind's interval for each Season state.
+             */
+            intervals: {
+                /**
+                 * How often the sync runs for a league in season.
+                 */
+                IN_SEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+                /**
+                 * How often the sync runs for a league off season.
+                 */
+                OFFSEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+            };
+        };
     } | null;
     /**
      * The value the save stored.
@@ -24230,6 +24595,46 @@ export type SettingsChange = {
          * The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch.
          */
         ROSTER: {
+            /**
+             * A sync kind's interval for each Season state.
+             */
+            intervals: {
+                /**
+                 * How often the sync runs for a league in season.
+                 */
+                IN_SEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+                /**
+                 * How often the sync runs for a league off season.
+                 */
+                OFFSEASON: {
+                    /**
+                     * How often the sync runs, in minutes.
+                     */
+                    intervalMinutes?: number;
+                    /**
+                     * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                     */
+                    intervalSeconds?: number;
+                };
+            };
+        };
+        /**
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+         */
+        BOX_SCORES: {
+            /**
+             * Whether the sync is scheduled automatically.
+             */
+            enabled: boolean;
             /**
              * A sync kind's interval for each Season state.
              */
@@ -25264,6 +25669,46 @@ export type SettingsChangeList = {
                     };
                 };
             };
+            /**
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+             */
+            BOX_SCORES: {
+                /**
+                 * Whether the sync is scheduled automatically.
+                 */
+                enabled: boolean;
+                /**
+                 * A sync kind's interval for each Season state.
+                 */
+                intervals: {
+                    /**
+                     * How often the sync runs for a league in season.
+                     */
+                    IN_SEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                    /**
+                     * How often the sync runs for a league off season.
+                     */
+                    OFFSEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                };
+            };
         } | null;
         /**
          * The value the save stored.
@@ -25389,6 +25834,46 @@ export type SettingsChangeList = {
              * The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch.
              */
             ROSTER: {
+                /**
+                 * A sync kind's interval for each Season state.
+                 */
+                intervals: {
+                    /**
+                     * How often the sync runs for a league in season.
+                     */
+                    IN_SEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                    /**
+                     * How often the sync runs for a league off season.
+                     */
+                    OFFSEASON: {
+                        /**
+                         * How often the sync runs, in minutes.
+                         */
+                        intervalMinutes?: number;
+                        /**
+                         * How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.
+                         */
+                        intervalSeconds?: number;
+                    };
+                };
+            };
+            /**
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
+             */
+            BOX_SCORES: {
+                /**
+                 * Whether the sync is scheduled automatically.
+                 */
+                enabled: boolean;
                 /**
                  * A sync kind's interval for each Season state.
                  */
@@ -33430,6 +33915,10 @@ export type ProviderLeagueDto = {
      */
     typicalGameMinutes: number;
     /**
+     * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+     */
+    statCorrectionHours: number;
+    /**
      * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
      */
     isEnabled: boolean;
@@ -33515,6 +34004,10 @@ export type ProviderSettingsDto = {
          * How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE).
          */
         typicalGameMinutes: number;
+        /**
+         * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+         */
+        statCorrectionHours: number;
         /**
          * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
          */
@@ -33647,6 +34140,10 @@ export type ProviderSummaryDto = {
              */
             typicalGameMinutes: number;
             /**
+             * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+             */
+            statCorrectionHours: number;
+            /**
              * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
              */
             isEnabled: boolean;
@@ -33758,6 +34255,10 @@ export type ProviderSettingsResponse = {
              */
             typicalGameMinutes: number;
             /**
+             * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+             */
+            statCorrectionHours: number;
+            /**
              * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
              */
             isEnabled: boolean;
@@ -33771,6 +34272,7 @@ export type ProviderSettingsResponse = {
 export type UpdateProviderLeagueRequest = {
     quietAfterMinutes?: number;
     typicalGameMinutes?: number;
+    statCorrectionHours?: number;
     isEnabled?: boolean;
 };
 
@@ -33810,6 +34312,10 @@ export type ProviderLeagueResponse = {
          * How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE).
          */
         typicalGameMinutes: number;
+        /**
+         * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+         */
+        statCorrectionHours: number;
         /**
          * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
          */
@@ -33851,6 +34357,19 @@ export type ProviderSettingRangesDto = {
      * A provider league's quietAfterMinutes and typicalGameMinutes.
      */
     leagueMinutes: {
+        /**
+         * The smallest value the API takes.
+         */
+        min: number;
+        /**
+         * The largest value the API takes.
+         */
+        max: number;
+    };
+    /**
+     * A provider league's statCorrectionHours.
+     */
+    statCorrectionHours: {
         /**
          * The smallest value the API takes.
          */
@@ -33988,6 +34507,10 @@ export type ProviderListResponse = {
                  */
                 typicalGameMinutes: number;
                 /**
+                 * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+                 */
+                statCorrectionHours: number;
+                /**
                  * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
                  */
                 isEnabled: boolean;
@@ -34037,6 +34560,19 @@ export type ProviderListResponse = {
              */
             max: number;
         };
+        /**
+         * A provider league's statCorrectionHours.
+         */
+        statCorrectionHours: {
+            /**
+             * The smallest value the API takes.
+             */
+            min: number;
+            /**
+             * The largest value the API takes.
+             */
+            max: number;
+        };
     };
 };
 
@@ -34064,7 +34600,7 @@ export type ProviderSyncRunDto = {
     /**
      * What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
      */
-    kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+    kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
     /**
      * What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
      */
@@ -34138,7 +34674,7 @@ export type ProviderSyncRunDetailDto = {
     /**
      * What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
      */
-    kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+    kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
     /**
      * What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
      */
@@ -34387,7 +34923,7 @@ export type ProviderSyncRunListResponse = {
         /**
          * What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
          */
-        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
         /**
          * What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
          */
@@ -34476,7 +35012,7 @@ export type ProviderManualSyncSubmissionResponse = {
         /**
          * What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
          */
-        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER';
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
         /**
          * What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
          */
@@ -34545,7 +35081,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -34674,7 +35210,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -34780,7 +35316,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -34882,7 +35418,11 @@ export type ProviderSyncFindingDto = {
     /**
      * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
      */
+<<<<<<< HEAD
     kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE';
+=======
+    kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT';
+>>>>>>> origin/main
     /**
      * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
      */
@@ -34928,7 +35468,7 @@ export type ProviderSyncFindingDto = {
     /**
      * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
      */
-    syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | null;
+    syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
     /**
      * Why it was waived; set only while WAIVED.
      */
@@ -35043,7 +35583,11 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
+<<<<<<< HEAD
         kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE';
+=======
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT';
+>>>>>>> origin/main
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -35089,7 +35633,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */
-        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | null;
+        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
         /**
          * Why it was waived; set only while WAIVED.
          */
@@ -35139,7 +35683,11 @@ export type ProviderSyncFindingResponse = {
         /**
          * What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
          */
+<<<<<<< HEAD
         kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'BRACKET_SEATS_EMPTY' | 'BRACKET_SEATS_UNREADABLE';
+=======
+        kind: 'PROVIDER_RATE_LIMITED' | 'UNMAPPED_PARTICIPANT' | 'WEBHOOK_SECRET_MISSING' | 'SEASON_MISSING' | 'NO_PROVIDER_PARTICIPANTS' | 'NO_PROVIDER_LIVE_SCORES' | 'GAMES_NOT_SYNCED' | 'SLOT_VALUE_UNMAPPED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'SLOT_NAME_UNMATCHED' | 'SLOT_NAME_AMBIGUOUS' | 'SLOT_SEASON_COMPETITION_MISSING' | 'SLOT_OUTSIDE_SEASON' | 'GAMES_UNPLACED' | 'SLOT_DATES_NEEDED' | 'FIELD_HAS_NO_ORDER' | 'GAME_UNKNOWN' | 'GAME_ID_REISSUED' | 'GAME_MOVED' | 'TIEBREAKER_GAME_REPLACED' | 'FIELD_TEAM_WITHOUT_GAME' | 'SYNC_FAILED' | 'CONFERENCE_UNMAPPED' | 'DIVISION_UNMAPPED' | 'CONFERENCE_TEAMS_MISSING' | 'PROVIDER_PLAN_HAS_NO_STATS' | 'BOX_SCORE_PLAYER_NOT_IN_GAME' | 'GAME_OVERDUE' | 'FIELD_CONTEST_CANNOT_OPEN' | 'GAME_POSTPONED_NO_DATE' | 'SLOT_CHANGED_AFTER_COMPLETED' | 'STATS_CHANGED_AFTER_SETTLEMENT';
+>>>>>>> origin/main
         /**
          * ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
          */
@@ -35185,7 +35733,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */
-        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | null;
+        syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
         /**
          * Why it was waived; set only while WAIVED.
          */

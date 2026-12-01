@@ -896,6 +896,12 @@ export const ProviderSyncKind = {
   SCORES: 'SCORES',
   /** A sport league's roster for its current Season: each player's team and position (#2025). */
   ROSTER: 'ROSTER',
+  /**
+   * One event's box scores (#2026): its Games in a slot a contest that picks players covers, while
+   * in play, and final until the covering contests settle and for the provider league's stat
+   * correction window after, in a league offering such a contest (`PLAYER_PICK_CONTEST_TYPES`).
+   */
+  BOX_SCORES: 'BOX_SCORES',
 } as const;
 export type ProviderSyncKind = (typeof ProviderSyncKind)[keyof typeof ProviderSyncKind];
 /** The order the values are declared in. */
@@ -904,6 +910,7 @@ export const ProviderSyncKindOrder = explicitOrder<ProviderSyncKind>({
   [ProviderSyncKind.FIELD]: 1,
   [ProviderSyncKind.SCORES]: 2,
   [ProviderSyncKind.ROSTER]: 3,
+  [ProviderSyncKind.BOX_SCORES]: 4,
 });
 
 /**
@@ -1301,6 +1308,13 @@ export const ProviderSyncFindingKind = {
    * Nothing resolves it on its own, Re-settle included: the root admin resolves it once corrected.
    */
   SLOT_CHANGED_AFTER_COMPLETED: 'SLOT_CHANGED_AFTER_COMPLETED',
+  /**
+   * A box score changed a Game whose contest picking players has already settled (#2026): a stat
+   * correction after settlement. Nothing re-scores the contest: a root admin corrects it through
+   * Re-settle (ADR 0013). WARNING. Raised by the box score writer, once per Game and correction.
+   * Subject: league, event, Provider and the provider's game id. A root admin resolves it.
+   */
+  STATS_CHANGED_AFTER_SETTLEMENT: 'STATS_CHANGED_AFTER_SETTLEMENT',
   /**
    * A draft postseason event's field is loaded while seats of its Season's bracket hold no team
    * (#2182): the feed sends no seed for them, so a root admin sets them from the published bracket
@@ -2373,6 +2387,8 @@ export const BackgroundJobType = {
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
   REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
+  /** Reads one event's box scores from its provider for the Games a contest that picks players covers: queued by the sync tick (#2026). */
+  SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

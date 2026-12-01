@@ -2030,6 +2030,61 @@
             ],
             "additionalProperties": false,
             "description": "Partial scheduling update for a sync kind with no switch."
+          },
+          "BOX_SCORES": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "intervals": {
+                "type": "object",
+                "properties": {
+                  "IN_SEASON": {
+                    "type": "object",
+                    "properties": {
+                      "intervalMinutes": {
+                        "description": "How often the sync runs, in minutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "intervalSeconds": {
+                        "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "How often a sync runs in one Season state: in minutes or in seconds, at least one."
+                  },
+                  "OFFSEASON": {
+                    "type": "object",
+                    "properties": {
+                      "intervalMinutes": {
+                        "description": "How often the sync runs, in minutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "intervalSeconds": {
+                        "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "How often a sync runs in one Season state: in minutes or in seconds, at least one."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "The Season states whose interval changes."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Partial scheduling update for a sync kind with a switch."
           }
         },
         "additionalProperties": false,
@@ -2283,13 +2338,78 @@
             ],
             "additionalProperties": false,
             "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+          },
+          "BOX_SCORES": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether the sync is scheduled automatically."
+              },
+              "intervals": {
+                "type": "object",
+                "properties": {
+                  "IN_SEASON": {
+                    "type": "object",
+                    "properties": {
+                      "intervalMinutes": {
+                        "description": "How often the sync runs, in minutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "intervalSeconds": {
+                        "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "How often the sync runs for a league in season."
+                  },
+                  "OFFSEASON": {
+                    "type": "object",
+                    "properties": {
+                      "intervalMinutes": {
+                        "description": "How often the sync runs, in minutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "intervalSeconds": {
+                        "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "How often the sync runs for a league off season."
+                  }
+                },
+                "required": [
+                  "IN_SEASON",
+                  "OFFSEASON"
+                ],
+                "additionalProperties": false,
+                "description": "A sync kind's interval for each Season state."
+              }
+            },
+            "required": [
+              "enabled",
+              "intervals"
+            ],
+            "additionalProperties": false,
+            "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
           }
         },
         "required": [
           "EVENTS",
           "FIELD",
           "SCORES",
-          "ROSTER"
+          "ROSTER",
+          "BOX_SCORES"
         ],
         "additionalProperties": false,
         "description": "Feed-aware ingestion scheduling configuration, one schedule for every sport league, keyed by sync kind."
@@ -2661,13 +2781,87 @@
             ],
             "additionalProperties": false,
             "description": "One sync kind's schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch."
+          },
+          "BOX_SCORES": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "description": "The sync's switch; absent for a sync with none.",
+                "type": "boolean"
+              },
+              "intervals": {
+                "type": "object",
+                "properties": {
+                  "IN_SEASON": {
+                    "type": "object",
+                    "properties": {
+                      "intervalMinutes": {
+                        "description": "How often the sync runs, in minutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "intervalSeconds": {
+                        "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "How often the sync runs for a league in season."
+                  },
+                  "OFFSEASON": {
+                    "type": "object",
+                    "properties": {
+                      "intervalMinutes": {
+                        "description": "How often the sync runs, in minutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "intervalSeconds": {
+                        "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "How often the sync runs for a league off season."
+                  }
+                },
+                "required": [
+                  "IN_SEASON",
+                  "OFFSEASON"
+                ],
+                "additionalProperties": false,
+                "description": "A sync kind's interval for each Season state."
+              },
+              "runs": {
+                "type": "boolean",
+                "description": "Whether the sync runs on its interval now."
+              },
+              "switchable": {
+                "type": "boolean",
+                "description": "Whether the sync has a switch an admin can turn off; a sync with none always runs."
+              }
+            },
+            "required": [
+              "intervals",
+              "runs",
+              "switchable"
+            ],
+            "additionalProperties": false,
+            "description": "One sync kind's schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch."
           }
         },
         "required": [
           "EVENTS",
           "FIELD",
           "SCORES",
-          "ROSTER"
+          "ROSTER",
+          "BOX_SCORES"
         ],
         "additionalProperties": false,
         "description": "The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch."
@@ -14925,7 +15119,8 @@
                               "EVENTS",
                               "FIELD",
                               "SCORES",
-                              "ROSTER"
+                              "ROSTER",
+                              "BOX_SCORES"
                             ],
                             "description": "Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES)."
                           }
@@ -15016,7 +15211,6 @@
                                 "PRICES_ASSIGNED",
                                 "BRACKET_COMPLETE",
                                 "SEEDS_PRESENT",
-                                "SEATS_FILLED",
                                 "CONTEST_SETUPS_ON"
                               ]
                             },
@@ -15291,7 +15485,8 @@
                                     "EVENTS",
                                     "FIELD",
                                     "SCORES",
-                                    "ROSTER"
+                                    "ROSTER",
+                                    "BOX_SCORES"
                                   ],
                                   "description": "Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES)."
                                 }
@@ -15382,7 +15577,6 @@
                                       "PRICES_ASSIGNED",
                                       "BRACKET_COMPLETE",
                                       "SEEDS_PRESENT",
-                                      "SEATS_FILLED",
                                       "CONTEST_SETUPS_ON"
                                     ]
                                   },
@@ -15488,7 +15682,8 @@
               "EVENTS",
               "FIELD",
               "SCORES",
-              "ROSTER"
+              "ROSTER",
+              "BOX_SCORES"
             ],
             "description": "The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES)."
           },
@@ -15596,7 +15791,8 @@
                     "EVENTS",
                     "FIELD",
                     "SCORES",
-                    "ROSTER"
+                    "ROSTER",
+                    "BOX_SCORES"
                   ],
                   "description": "The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES)."
                 },
@@ -15796,7 +15992,6 @@
                     "PRICES_ASSIGNED",
                     "BRACKET_COMPLETE",
                     "SEEDS_PRESENT",
-                    "SEATS_FILLED",
                     "CONTEST_SETUPS_ON"
                   ]
                 },
@@ -15937,7 +16132,8 @@
                               "EVENTS",
                               "FIELD",
                               "SCORES",
-                              "ROSTER"
+                              "ROSTER",
+                              "BOX_SCORES"
                             ],
                             "description": "Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES)."
                           }
@@ -16028,7 +16224,6 @@
                                 "PRICES_ASSIGNED",
                                 "BRACKET_COMPLETE",
                                 "SEEDS_PRESENT",
-                                "SEATS_FILLED",
                                 "CONTEST_SETUPS_ON"
                               ]
                             },
@@ -16188,7 +16383,6 @@
                           "PRICES_ASSIGNED",
                           "BRACKET_COMPLETE",
                           "SEEDS_PRESENT",
-                          "SEATS_FILLED",
                           "CONTEST_SETUPS_ON"
                         ]
                       },
@@ -16329,7 +16523,8 @@
                                     "EVENTS",
                                     "FIELD",
                                     "SCORES",
-                                    "ROSTER"
+                                    "ROSTER",
+                                    "BOX_SCORES"
                                   ],
                                   "description": "Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES)."
                                 }
@@ -16420,7 +16615,6 @@
                                       "PRICES_ASSIGNED",
                                       "BRACKET_COMPLETE",
                                       "SEEDS_PRESENT",
-                                      "SEATS_FILLED",
                                       "CONTEST_SETUPS_ON"
                                     ]
                                   },
@@ -16543,7 +16737,8 @@
                     "EVENTS",
                     "FIELD",
                     "SCORES",
-                    "ROSTER"
+                    "ROSTER",
+                    "BOX_SCORES"
                   ],
                   "description": "The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES)."
                 },
@@ -16757,7 +16952,8 @@
                               "EVENTS",
                               "FIELD",
                               "SCORES",
-                              "ROSTER"
+                              "ROSTER",
+                              "BOX_SCORES"
                             ],
                             "description": "Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES)."
                           }
@@ -16848,7 +17044,6 @@
                                 "PRICES_ASSIGNED",
                                 "BRACKET_COMPLETE",
                                 "SEEDS_PRESENT",
-                                "SEATS_FILLED",
                                 "CONTEST_SETUPS_ON"
                               ]
                             },
@@ -17023,7 +17218,8 @@
                         "EVENTS",
                         "FIELD",
                         "SCORES",
-                        "ROSTER"
+                        "ROSTER",
+                        "BOX_SCORES"
                       ],
                       "description": "The event list (EVENTS, which creates its events), the fields (FIELD) or live scores and results (SCORES)."
                     },
@@ -17237,7 +17433,8 @@
                                   "EVENTS",
                                   "FIELD",
                                   "SCORES",
-                                  "ROSTER"
+                                  "ROSTER",
+                                  "BOX_SCORES"
                                 ],
                                 "description": "Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES)."
                               }
@@ -17328,7 +17525,6 @@
                                     "PRICES_ASSIGNED",
                                     "BRACKET_COMPLETE",
                                     "SEEDS_PRESENT",
-                                    "SEATS_FILLED",
                                     "CONTEST_SETUPS_ON"
                                   ]
                                 },
@@ -21995,43 +22191,6 @@
               "key": {
                 "type": "string",
                 "enum": [
-                  "SEATS_FILLED"
-                ]
-              },
-              "passed": {
-                "type": "boolean",
-                "description": "Whether the check passed."
-              },
-              "holds": {
-                "type": "string",
-                "enum": [
-                  "EVERY_RELEASE",
-                  "AUTOMATIC_RELEASE",
-                  "NOTHING"
-                ],
-                "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
-              },
-              "value": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
-              }
-            },
-            "required": [
-              "key",
-              "passed",
-              "holds",
-              "value"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "enum": [
                   "CONTEST_SETUPS_ON"
                 ]
               },
@@ -22144,7 +22303,6 @@
                 "PRICES_ASSIGNED",
                 "BRACKET_COMPLETE",
                 "SEEDS_PRESENT",
-                "SEATS_FILLED",
                 "CONTEST_SETUPS_ON"
               ]
             },
@@ -23559,43 +23717,6 @@
                     "key": {
                       "type": "string",
                       "enum": [
-                        "SEATS_FILLED"
-                      ]
-                    },
-                    "passed": {
-                      "type": "boolean",
-                      "description": "Whether the check passed."
-                    },
-                    "holds": {
-                      "type": "string",
-                      "enum": [
-                        "EVERY_RELEASE",
-                        "AUTOMATIC_RELEASE",
-                        "NOTHING"
-                      ],
-                      "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
-                    },
-                    "value": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
-                    }
-                  },
-                  "required": [
-                    "key",
-                    "passed",
-                    "holds",
-                    "value"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "key": {
-                      "type": "string",
-                      "enum": [
                         "CONTEST_SETUPS_ON"
                       ]
                     },
@@ -23662,7 +23783,6 @@
                     "PRICES_ASSIGNED",
                     "BRACKET_COMPLETE",
                     "SEEDS_PRESENT",
-                    "SEATS_FILLED",
                     "CONTEST_SETUPS_ON"
                   ]
                 },
@@ -25003,43 +25123,6 @@
                           "key": {
                             "type": "string",
                             "enum": [
-                              "SEATS_FILLED"
-                            ]
-                          },
-                          "passed": {
-                            "type": "boolean",
-                            "description": "Whether the check passed."
-                          },
-                          "holds": {
-                            "type": "string",
-                            "enum": [
-                              "EVERY_RELEASE",
-                              "AUTOMATIC_RELEASE",
-                              "NOTHING"
-                            ],
-                            "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
-                          },
-                          "value": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991,
-                            "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
-                          }
-                        },
-                        "required": [
-                          "key",
-                          "passed",
-                          "holds",
-                          "value"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "key": {
-                            "type": "string",
-                            "enum": [
                               "CONTEST_SETUPS_ON"
                             ]
                           },
@@ -25106,7 +25189,6 @@
                           "PRICES_ASSIGNED",
                           "BRACKET_COMPLETE",
                           "SEEDS_PRESENT",
-                          "SEATS_FILLED",
                           "CONTEST_SETUPS_ON"
                         ]
                       },
@@ -26402,43 +26484,6 @@
                         "key": {
                           "type": "string",
                           "enum": [
-                            "SEATS_FILLED"
-                          ]
-                        },
-                        "passed": {
-                          "type": "boolean",
-                          "description": "Whether the check passed."
-                        },
-                        "holds": {
-                          "type": "string",
-                          "enum": [
-                            "EVERY_RELEASE",
-                            "AUTOMATIC_RELEASE",
-                            "NOTHING"
-                          ],
-                          "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
-                        },
-                        "value": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
-                        }
-                      },
-                      "required": [
-                        "key",
-                        "passed",
-                        "holds",
-                        "value"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string",
-                          "enum": [
                             "CONTEST_SETUPS_ON"
                           ]
                         },
@@ -26505,7 +26550,6 @@
                         "PRICES_ASSIGNED",
                         "BRACKET_COMPLETE",
                         "SEEDS_PRESENT",
-                        "SEATS_FILLED",
                         "CONTEST_SETUPS_ON"
                       ]
                     },
@@ -48274,13 +48318,78 @@
                     ],
                     "additionalProperties": false,
                     "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                  },
+                  "BOX_SCORES": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Whether the sync is scheduled automatically."
+                      },
+                      "intervals": {
+                        "type": "object",
+                        "properties": {
+                          "IN_SEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league in season."
+                          },
+                          "OFFSEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league off season."
+                          }
+                        },
+                        "required": [
+                          "IN_SEASON",
+                          "OFFSEASON"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A sync kind's interval for each Season state."
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "intervals"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
                   "EVENTS",
                   "FIELD",
                   "SCORES",
-                  "ROSTER"
+                  "ROSTER",
+                  "BOX_SCORES"
                 ],
                 "additionalProperties": false,
                 "description": "The value in use."
@@ -48533,13 +48642,78 @@
                     ],
                     "additionalProperties": false,
                     "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                  },
+                  "BOX_SCORES": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Whether the sync is scheduled automatically."
+                      },
+                      "intervals": {
+                        "type": "object",
+                        "properties": {
+                          "IN_SEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league in season."
+                          },
+                          "OFFSEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league off season."
+                          }
+                        },
+                        "required": [
+                          "IN_SEASON",
+                          "OFFSEASON"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A sync kind's interval for each Season state."
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "intervals"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
                   "EVENTS",
                   "FIELD",
                   "SCORES",
-                  "ROSTER"
+                  "ROSTER",
+                  "BOX_SCORES"
                 ],
                 "additionalProperties": false,
                 "description": "The value a reset would store."
@@ -50624,13 +50798,78 @@
                           ],
                           "additionalProperties": false,
                           "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                        },
+                        "BOX_SCORES": {
+                          "type": "object",
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "description": "Whether the sync is scheduled automatically."
+                            },
+                            "intervals": {
+                              "type": "object",
+                              "properties": {
+                                "IN_SEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league in season."
+                                },
+                                "OFFSEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league off season."
+                                }
+                              },
+                              "required": [
+                                "IN_SEASON",
+                                "OFFSEASON"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A sync kind's interval for each Season state."
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "intervals"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
                         "EVENTS",
                         "FIELD",
                         "SCORES",
-                        "ROSTER"
+                        "ROSTER",
+                        "BOX_SCORES"
                       ],
                       "additionalProperties": false,
                       "description": "The value in use."
@@ -50883,13 +51122,78 @@
                           ],
                           "additionalProperties": false,
                           "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                        },
+                        "BOX_SCORES": {
+                          "type": "object",
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "description": "Whether the sync is scheduled automatically."
+                            },
+                            "intervals": {
+                              "type": "object",
+                              "properties": {
+                                "IN_SEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league in season."
+                                },
+                                "OFFSEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league off season."
+                                }
+                              },
+                              "required": [
+                                "IN_SEASON",
+                                "OFFSEASON"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A sync kind's interval for each Season state."
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "intervals"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
                         "EVENTS",
                         "FIELD",
                         "SCORES",
-                        "ROSTER"
+                        "ROSTER",
+                        "BOX_SCORES"
                       ],
                       "additionalProperties": false,
                       "description": "The value a reset would store."
@@ -52931,13 +53235,78 @@
                     ],
                     "additionalProperties": false,
                     "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                  },
+                  "BOX_SCORES": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Whether the sync is scheduled automatically."
+                      },
+                      "intervals": {
+                        "type": "object",
+                        "properties": {
+                          "IN_SEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league in season."
+                          },
+                          "OFFSEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league off season."
+                          }
+                        },
+                        "required": [
+                          "IN_SEASON",
+                          "OFFSEASON"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A sync kind's interval for each Season state."
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "intervals"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
                   "EVENTS",
                   "FIELD",
                   "SCORES",
-                  "ROSTER"
+                  "ROSTER",
+                  "BOX_SCORES"
                 ],
                 "additionalProperties": false,
                 "description": "The whole new value."
@@ -54104,13 +54473,78 @@
                     ],
                     "additionalProperties": false,
                     "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                  },
+                  "BOX_SCORES": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Whether the sync is scheduled automatically."
+                      },
+                      "intervals": {
+                        "type": "object",
+                        "properties": {
+                          "IN_SEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league in season."
+                          },
+                          "OFFSEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league off season."
+                          }
+                        },
+                        "required": [
+                          "IN_SEASON",
+                          "OFFSEASON"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A sync kind's interval for each Season state."
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "intervals"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
                   "EVENTS",
                   "FIELD",
                   "SCORES",
-                  "ROSTER"
+                  "ROSTER",
+                  "BOX_SCORES"
                 ],
                 "additionalProperties": false
               },
@@ -54362,13 +54796,78 @@
                     ],
                     "additionalProperties": false,
                     "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                  },
+                  "BOX_SCORES": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Whether the sync is scheduled automatically."
+                      },
+                      "intervals": {
+                        "type": "object",
+                        "properties": {
+                          "IN_SEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league in season."
+                          },
+                          "OFFSEASON": {
+                            "type": "object",
+                            "properties": {
+                              "intervalMinutes": {
+                                "description": "How often the sync runs, in minutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "intervalSeconds": {
+                                "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "How often the sync runs for a league off season."
+                          }
+                        },
+                        "required": [
+                          "IN_SEASON",
+                          "OFFSEASON"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A sync kind's interval for each Season state."
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "intervals"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
                   "EVENTS",
                   "FIELD",
                   "SCORES",
-                  "ROSTER"
+                  "ROSTER",
+                  "BOX_SCORES"
                 ],
                 "additionalProperties": false,
                 "description": "The value the save stored."
@@ -56398,13 +56897,78 @@
                           ],
                           "additionalProperties": false,
                           "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                        },
+                        "BOX_SCORES": {
+                          "type": "object",
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "description": "Whether the sync is scheduled automatically."
+                            },
+                            "intervals": {
+                              "type": "object",
+                              "properties": {
+                                "IN_SEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league in season."
+                                },
+                                "OFFSEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league off season."
+                                }
+                              },
+                              "required": [
+                                "IN_SEASON",
+                                "OFFSEASON"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A sync kind's interval for each Season state."
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "intervals"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
                         "EVENTS",
                         "FIELD",
                         "SCORES",
-                        "ROSTER"
+                        "ROSTER",
+                        "BOX_SCORES"
                       ],
                       "additionalProperties": false
                     },
@@ -56656,13 +57220,78 @@
                           ],
                           "additionalProperties": false,
                           "description": "The ROSTER sync: each synced sport league's roster for its current Season, in a league whose provider names its positions. It has no switch."
+                        },
+                        "BOX_SCORES": {
+                          "type": "object",
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean",
+                              "description": "Whether the sync is scheduled automatically."
+                            },
+                            "intervals": {
+                              "type": "object",
+                              "properties": {
+                                "IN_SEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league in season."
+                                },
+                                "OFFSEASON": {
+                                  "type": "object",
+                                  "properties": {
+                                    "intervalMinutes": {
+                                      "description": "How often the sync runs, in minutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "intervalSeconds": {
+                                      "description": "How often the sync runs, in seconds, for a high-frequency sync such as live scores. Wins over intervalMinutes.",
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "additionalProperties": false,
+                                  "description": "How often the sync runs for a league off season."
+                                }
+                              },
+                              "required": [
+                                "IN_SEASON",
+                                "OFFSEASON"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A sync kind's interval for each Season state."
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "intervals"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
                         "EVENTS",
                         "FIELD",
                         "SCORES",
-                        "ROSTER"
+                        "ROSTER",
+                        "BOX_SCORES"
                       ],
                       "additionalProperties": false,
                       "description": "The value the save stored."
@@ -59539,355 +60168,6 @@
         },
         "required": [
           "slot"
-        ],
-        "additionalProperties": false
-      },
-      "SlotSeatGroupDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The seed group: a conference of the competition, or the whole league."
-          },
-          "name": {
-            "type": "string",
-            "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
-          },
-          "choices": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order."
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "choices"
-        ],
-        "additionalProperties": false,
-        "description": "One seed group of a slot's seats."
-      },
-      "SlotSeatDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The Season seat: what a root admin sets."
-          },
-          "seedGroupId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Its seed group, one of the slot's `groups`."
-          },
-          "seed": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "The seed it holds in its group."
-          },
-          "matchNumber": {
-            "description": "The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds).",
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "filled": {
-            "type": "boolean",
-            "description": "Whether a team holds it."
-          },
-          "sportEventParticipantId": {
-            "description": "The field row of the team that holds it; null while it is empty, or while its team is not in the field.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "id",
-          "seedGroupId",
-          "seed",
-          "matchNumber",
-          "filled",
-          "sportEventParticipantId"
-        ],
-        "additionalProperties": false,
-        "description": "One seat of a slot."
-      },
-      "SlotBracketSeatsDto": {
-        "type": "object",
-        "properties": {
-          "seasonSlotId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id)."
-          },
-          "editable": {
-            "type": "boolean",
-            "description": "Whether a root admin can set its seats now: only while the event is a draft."
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The seed group: a conference of the competition, or the whole league."
-                },
-                "name": {
-                  "type": "string",
-                  "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
-                },
-                "choices": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "description": "The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order."
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "choices"
-              ],
-              "additionalProperties": false,
-              "description": "One seed group of a slot's seats."
-            },
-            "description": "The seed groups of its seats, in bracket order."
-          },
-          "seats": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The Season seat: what a root admin sets."
-                },
-                "seedGroupId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "Its seed group, one of the slot's `groups`."
-                },
-                "seed": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 9007199254740991,
-                  "description": "The seed it holds in its group."
-                },
-                "matchNumber": {
-                  "description": "The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds).",
-                  "type": [
-                    "integer",
-                    "null"
-                  ],
-                  "minimum": 1,
-                  "maximum": 9007199254740991
-                },
-                "filled": {
-                  "type": "boolean",
-                  "description": "Whether a team holds it."
-                },
-                "sportEventParticipantId": {
-                  "description": "The field row of the team that holds it; null while it is empty, or while its team is not in the field.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "uuid"
-                }
-              },
-              "required": [
-                "id",
-                "seedGroupId",
-                "seed",
-                "matchNumber",
-                "filled",
-                "sportEventParticipantId"
-              ],
-              "additionalProperties": false,
-              "description": "One seat of a slot."
-            },
-            "description": "Its seats, by group and seed."
-          }
-        },
-        "required": [
-          "seasonSlotId",
-          "editable",
-          "groups",
-          "seats"
-        ],
-        "additionalProperties": false,
-        "description": "A slot's bracket seats."
-      },
-      "SlotBracketSeatsResponse": {
-        "type": "object",
-        "properties": {
-          "slot": {
-            "type": "object",
-            "properties": {
-              "seasonSlotId": {
-                "type": "string",
-                "format": "uuid",
-                "description": "The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id)."
-              },
-              "editable": {
-                "type": "boolean",
-                "description": "Whether a root admin can set its seats now: only while the event is a draft."
-              },
-              "groups": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The seed group: a conference of the competition, or the whole league."
-                    },
-                    "name": {
-                      "type": "string",
-                      "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
-                    },
-                    "choices": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "description": "The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order."
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name",
-                    "choices"
-                  ],
-                  "additionalProperties": false,
-                  "description": "One seed group of a slot's seats."
-                },
-                "description": "The seed groups of its seats, in bracket order."
-              },
-              "seats": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "The Season seat: what a root admin sets."
-                    },
-                    "seedGroupId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "description": "Its seed group, one of the slot's `groups`."
-                    },
-                    "seed": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 9007199254740991,
-                      "description": "The seed it holds in its group."
-                    },
-                    "matchNumber": {
-                      "description": "The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds).",
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "minimum": 1,
-                      "maximum": 9007199254740991
-                    },
-                    "filled": {
-                      "type": "boolean",
-                      "description": "Whether a team holds it."
-                    },
-                    "sportEventParticipantId": {
-                      "description": "The field row of the team that holds it; null while it is empty, or while its team is not in the field.",
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "uuid"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "seedGroupId",
-                    "seed",
-                    "matchNumber",
-                    "filled",
-                    "sportEventParticipantId"
-                  ],
-                  "additionalProperties": false,
-                  "description": "One seat of a slot."
-                },
-                "description": "Its seats, by group and seed."
-              }
-            },
-            "required": [
-              "seasonSlotId",
-              "editable",
-              "groups",
-              "seats"
-            ],
-            "additionalProperties": false,
-            "description": "A slot's bracket seats."
-          }
-        },
-        "required": [
-          "slot"
-        ],
-        "additionalProperties": false
-      },
-      "SetSlotBracketSeatsRequest": {
-        "type": "object",
-        "properties": {
-          "seats": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "seatId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "One of the slot's seats (SlotSeatDto.id)."
-                },
-                "sportEventParticipantId": {
-                  "description": "One of the seat's group `choices`, or null to empty the seat.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "uuid"
-                }
-              },
-              "required": [
-                "seatId",
-                "sportEventParticipantId"
-              ],
-              "additionalProperties": false
-            },
-            "description": "The seats to set, each once; seats left out keep their team."
-          }
-        },
-        "required": [
-          "seats"
         ],
         "additionalProperties": false
       },
@@ -79334,6 +79614,12 @@
             "maximum": 1440,
             "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
           },
+          "statCorrectionHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720,
+            "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+          },
           "isEnabled": {
             "type": "boolean",
             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -79347,6 +79633,7 @@
           "webhookEventSet",
           "quietAfterMinutes",
           "typicalGameMinutes",
+          "statCorrectionHours",
           "isEnabled"
         ],
         "additionalProperties": false,
@@ -79467,6 +79754,12 @@
                   "maximum": 1440,
                   "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                 },
+                "statCorrectionHours": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 720,
+                  "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                },
                 "isEnabled": {
                   "type": "boolean",
                   "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -79480,6 +79773,7 @@
                 "webhookEventSet",
                 "quietAfterMinutes",
                 "typicalGameMinutes",
+                "statCorrectionHours",
                 "isEnabled"
               ],
               "additionalProperties": false,
@@ -79694,6 +79988,12 @@
                       "maximum": 1440,
                       "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                     },
+                    "statCorrectionHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 720,
+                      "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -79707,6 +80007,7 @@
                     "webhookEventSet",
                     "quietAfterMinutes",
                     "typicalGameMinutes",
+                    "statCorrectionHours",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -79903,6 +80204,12 @@
                       "maximum": 1440,
                       "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                     },
+                    "statCorrectionHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 720,
+                      "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -79916,6 +80223,7 @@
                     "webhookEventSet",
                     "quietAfterMinutes",
                     "typicalGameMinutes",
+                    "statCorrectionHours",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -79960,6 +80268,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1440
+          },
+          "statCorrectionHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720
           },
           "isEnabled": {
             "type": "boolean"
@@ -80026,6 +80339,12 @@
                 "maximum": 1440,
                 "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
               },
+              "statCorrectionHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 720,
+                "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+              },
               "isEnabled": {
                 "type": "boolean",
                 "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -80039,6 +80358,7 @@
               "webhookEventSet",
               "quietAfterMinutes",
               "typicalGameMinutes",
+              "statCorrectionHours",
               "isEnabled"
             ],
             "additionalProperties": false,
@@ -80122,12 +80442,36 @@
             ],
             "additionalProperties": false,
             "description": "A provider league's quietAfterMinutes and typicalGameMinutes."
+          },
+          "statCorrectionHours": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The smallest value the API takes."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The largest value the API takes."
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "A provider league's statCorrectionHours."
           }
         },
         "required": [
           "requestsPerMinute",
           "pollMinutes",
-          "leagueMinutes"
+          "leagueMinutes",
+          "statCorrectionHours"
         ],
         "additionalProperties": false,
         "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."
@@ -80326,6 +80670,12 @@
                             "maximum": 1440,
                             "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                           },
+                          "statCorrectionHours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720,
+                            "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                          },
                           "isEnabled": {
                             "type": "boolean",
                             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -80339,6 +80689,7 @@
                           "webhookEventSet",
                           "quietAfterMinutes",
                           "typicalGameMinutes",
+                          "statCorrectionHours",
                           "isEnabled"
                         ],
                         "additionalProperties": false,
@@ -80452,12 +80803,36 @@
                 ],
                 "additionalProperties": false,
                 "description": "A provider league's quietAfterMinutes and typicalGameMinutes."
+              },
+              "statCorrectionHours": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The smallest value the API takes."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The largest value the API takes."
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "A provider league's statCorrectionHours."
               }
             },
             "required": [
               "requestsPerMinute",
               "pollMinutes",
-              "leagueMinutes"
+              "leagueMinutes",
+              "statCorrectionHours"
             ],
             "additionalProperties": false,
             "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."
@@ -80519,7 +80894,8 @@
               "EVENTS",
               "FIELD",
               "SCORES",
-              "ROSTER"
+              "ROSTER",
+              "BOX_SCORES"
             ],
             "description": "What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES."
           },
@@ -80688,7 +81064,8 @@
               "EVENTS",
               "FIELD",
               "SCORES",
-              "ROSTER"
+              "ROSTER",
+              "BOX_SCORES"
             ],
             "description": "What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES."
           },
@@ -81184,7 +81561,8 @@
                     "EVENTS",
                     "FIELD",
                     "SCORES",
-                    "ROSTER"
+                    "ROSTER",
+                    "BOX_SCORES"
                   ],
                   "description": "What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES."
                 },
@@ -81403,7 +81781,8 @@
                     "EVENTS",
                     "FIELD",
                     "SCORES",
-                    "ROSTER"
+                    "ROSTER",
+                    "BOX_SCORES"
                   ],
                   "description": "What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES."
                 },
@@ -81578,7 +81957,8 @@
               "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
               "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
               "REOPEN_EVENT_CONTESTS",
-              "SCORE_GAME_PLAYERS"
+              "SCORE_GAME_PLAYERS",
+              "SYNC_EVENT_BOX_SCORES"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -81893,7 +82273,8 @@
                     "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
                     "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
                     "REOPEN_EVENT_CONTESTS",
-                    "SCORE_GAME_PLAYERS"
+                    "SCORE_GAME_PLAYERS",
+                    "SYNC_EVENT_BOX_SCORES"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -82167,7 +82548,8 @@
                   "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
                   "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
                   "REOPEN_EVENT_CONTESTS",
-                  "SCORE_GAME_PLAYERS"
+                  "SCORE_GAME_PLAYERS",
+                  "SYNC_EVENT_BOX_SCORES"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
@@ -82447,8 +82829,7 @@
               "FIELD_CONTEST_CANNOT_OPEN",
               "GAME_POSTPONED_NO_DATE",
               "SLOT_CHANGED_AFTER_COMPLETED",
-              "BRACKET_SEATS_EMPTY",
-              "BRACKET_SEATS_UNREADABLE"
+              "STATS_CHANGED_AFTER_SETTLEMENT"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -82577,6 +82958,7 @@
               "FIELD",
               "SCORES",
               "ROSTER",
+              "BOX_SCORES",
               null
             ]
           },
@@ -82868,8 +83250,7 @@
                     "FIELD_CONTEST_CANNOT_OPEN",
                     "GAME_POSTPONED_NO_DATE",
                     "SLOT_CHANGED_AFTER_COMPLETED",
-                    "BRACKET_SEATS_EMPTY",
-                    "BRACKET_SEATS_UNREADABLE"
+                    "STATS_CHANGED_AFTER_SETTLEMENT"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -82998,6 +83379,7 @@
                     "FIELD",
                     "SCORES",
                     "ROSTER",
+                    "BOX_SCORES",
                     null
                   ]
                 },
@@ -83142,8 +83524,7 @@
                   "FIELD_CONTEST_CANNOT_OPEN",
                   "GAME_POSTPONED_NO_DATE",
                   "SLOT_CHANGED_AFTER_COMPLETED",
-                  "BRACKET_SEATS_EMPTY",
-                  "BRACKET_SEATS_UNREADABLE"
+                  "STATS_CHANGED_AFTER_SETTLEMENT"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },
@@ -83272,6 +83653,7 @@
                   "FIELD",
                   "SCORES",
                   "ROSTER",
+                  "BOX_SCORES",
                   null
                 ]
               },
@@ -94571,7 +94953,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.",
+        "description": "Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.",
         "requestBody": {
           "required": true,
           "content": {
@@ -96414,188 +96796,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SportEventSlotTiebreakerResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/events/{eventId}/slots/{seasonSlotId}/bracket-seats": {
-      "get": {
-        "operationId": "getEventSlotBracketSeats",
-        "summary": "Get a slot's bracket seats",
-        "tags": [
-          "Events"
-        ],
-        "description": "The Season bracket seats on one of a postseason event's slots (#2182): each seat's seed group, seed, match and team, and the field rows each group's seats can take. The feed fills a seat where it sends seeds; a root admin sets the rest from the published bracket. Seeds are never worked out. Empty for an event whose slots have no seats, and for a slot of a seated event that has none (a later round). A fixed number of reads however many seats. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot that is none of a seated event's rounds. Root admin only.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "seasonSlotId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlotBracketSeatsResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "setEventSlotBracketSeats",
-        "summary": "Set a slot's bracket seats",
-        "tags": [
-          "Events"
-        ],
-        "description": "A root admin sets seats on one of a draft postseason event's slots from the published bracket (#2182), all or none: each to a team of its seed group's `choices`, or empty. Seats left out keep their team, and a seat the feed seeds later takes the feed's team. The event's bracket is built from its seats on its next field sync (Sync now runs it at once). Its BRACKET_SEATS_EMPTY finding resolves once no seat is empty, and the SEATS_FILLED ready check passes. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot or an event with no seats, BRACKET_SEAT_TEAM_NOT_IN_FIELD for a row that is not an active team of the field, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the event's seats. Root admin only.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetSlotBracketSeatsRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "seasonSlotId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlotBracketSeatsResponse"
                 }
               }
             }

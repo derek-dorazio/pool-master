@@ -17,8 +17,9 @@ const CHIEFS = 'team-chiefs';
 const BILLS = 'team-bills';
 const RAVENS = 'team-ravens';
 
-function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS, away = BILLS): StatGame {
+function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS, away = BILLS, coveredBySettledPlayerPickContest = false): StatGame {
   return {
+    coveredBySettledPlayerPickContest,
     sportEventRoundMatchGameId: id,
     sportEventRoundMatchId: `match-${id}`,
     sportEventId: 'event-week-12',
@@ -109,7 +110,7 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write(week, box);
 
-    expect(counts).toEqual({ gamesRead: 2, gamesChanged: 2, rowsWritten: 4, playersNotInGame: 0, playersUnmapped: 0 });
+    expect(counts).toEqual({ gamesRead: 2, gamesChanged: 2, rowsWritten: 4, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
     expect(stats.rows.map((row) => `${row.sportEventRoundMatchGameId}:${row.participantId}:${row.stat}=${String(row.value)}`)).toEqual([
       'game-1:mahomes:PASSING_TOUCHDOWNS=3', 'game-1:mahomes:PASSING_YARDS=291', 'game-1:allen:RUSHING_TOUCHDOWNS=1', 'game-2:lamar:RUSHING_YARDS=120',
     ]);
@@ -233,6 +234,39 @@ describe('GamePlayerStatWriter', () => {
     await write(week, [box[2]]);
 
     expect(stats.rows.filter((row) => row.sportEventRoundMatchGameId === 'game-1')).toHaveLength(3);
+  });
+
+  it('still writes a changed box score of a Game a settled player-pick contest covers, raising one STATS_CHANGED_AFTER_SETTLEMENT warning for that Game', async () => {
+    const { stats, raised, write, collected } = harness();
+    const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, true), week[1]];
+    await write(settled, box);
+    raised.length = 0;
+    collected.length = 0;
+
+    const counts = await write(settled, [line('7001', '33', [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }, { stat: SportStat.PASSING_YARDS, value: 291 }]), box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
+
+    expect(counts).toMatchObject({ gamesChanged: 2, gamesChangedAfterSettlement: 1 });
+    expect(stats.rows.find((row) => row.participantId === 'mahomes' && row.stat === SportStat.PASSING_TOUCHDOWNS)?.value).toBe(4);
+    expect(raised).toEqual([{
+      kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: 'league-nfl',
+      sportEventId: 'event-week-12',
+      providerValue: '7001',
+      providerValueName: null,
+    }]);
+  });
+
+  it('raises nothing for a Game a settled player-pick contest covers when the feed sends its box score unchanged', async () => {
+    const { raised, write } = harness();
+    const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, true)];
+    await write(settled, [box[0]]);
+    raised.length = 0;
+
+    const counts = await write(settled, [box[0]]);
+
+    expect(counts).toMatchObject({ gamesChanged: 0, gamesChangedAfterSettlement: 0 });
+    expect(raised).toEqual([]);
   });
 
   it('ignores a line for a game it was not asked to write, and a Game with no provider id', async () => {

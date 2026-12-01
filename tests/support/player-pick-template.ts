@@ -1,0 +1,18 @@
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { ContestType } from '@poolmaster/shared/domain';
+import { COVERING_TEMPLATE_KEY } from './sync-slots';
+
+/**
+ * A league's own Clutch Card template, a contest type picking players (`PLAYER_PICK_CONTEST_TYPES`),
+ * active unless told not to. It carries the covering key, so it goes with its league at cleanup.
+ */
+export async function playerPickTemplate(prisma: PrismaClient | Prisma.TransactionClient, sportLeagueId: string, active = true): Promise<string> {
+  const template = await prisma.contestConfigTemplate.create({
+    data: {
+      sportLeagueId, contestType: ContestType.CLUTCH_CARD, templateKey: COVERING_TEMPLATE_KEY, name: 'Clutch Card',
+      description: 'A test Clutch Card setup.', sortOrder: 1, configJson: {}, coverageMode: 'ONE_SLOT', active,
+    },
+    select: { id: true },
+  });
+  return template.id;
+}
