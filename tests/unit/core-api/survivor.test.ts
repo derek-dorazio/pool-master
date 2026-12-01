@@ -177,6 +177,10 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   const cancel = (game: SportEventRoundMatch) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
   };
+  // The feed postpones a game with no new date (#2013): it keeps its old kickoff, now passed.
+  const postpone = (game: SportEventRoundMatch) => {
+    games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.POSTPONED }]);
+  };
   const setEventStatus = (sportEventId: string, status: SportEventStatus) => {
     world.sportEvents.set(sportEventId, { ...expectDefined(world.sportEvents.get(sportEventId)), status });
   };
@@ -184,7 +188,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   return {
     world, games, contest, week1, week2, week3, team, deps, contestService, settlement, predictions, seasonReads,
     gamesByNumber: { g1, g2, g3, g4, g5, g6 },
-    sideOf, slotOf, play, cancel, setEventStatus,
+    sideOf, slotOf, play, cancel, postpone, setEventStatus,
     userOf: (name: string) => expectDefined(users.get(name)),
     setNow: (when: Date) => { now = when; },
     /** Each week's results as the file comment tells them. */
@@ -542,6 +546,19 @@ describe('PredictionService — a survivor week', () => {
 
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] });
     expect(context.storedPicks('entry-alice')).toEqual(['game-1', 'game-4', g6.id]);
+  });
+
+  it('lets a pick on a game postponed past its kickoff be replaced by a pick on a game still to kick off, rather than keeping it locked', async () => {
+    const context = beforeWeek3();
+    const { g5, g6 } = context.gamesByNumber;
+    await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
+    await context.predictions.submitGamePicks(context.input('Alice'));
+    // Bills v Raiders is postponed with no new date once its kickoff has passed; Chiefs v Jets is still to kick off.
+    context.setNow(later(WEEK_3, 1));
+    context.postpone(g5);
+
+    await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] });
+    expect(context.storedPicks('entry-alice')).toContain(g6.id);
   });
 
   it('hides the teams an entry has used from another team\'s members, as they could show picks not yet revealed', async () => {
