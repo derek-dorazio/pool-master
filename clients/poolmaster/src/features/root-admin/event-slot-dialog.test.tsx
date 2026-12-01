@@ -209,6 +209,41 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { eventId: 'evt-1', seasonSlotId: 'sf' }, body: { seats: [{ seatId: 'seat-2', sportEventParticipantId: 'hawks' }] } });
   });
 
+  it('shows the API\'s refusal of the seeds and keeps the seats dialog open, and closes it on Cancel without saving', async () => {
+    getSeatsMock.mockImplementation(() => ({ data: { slot: seats(true) } }));
+    listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
+    setSeatsMock.mockImplementation(() => ({ error: { error: { code: 'BRACKET_SEAT_TEAM_TAKEN', message: 'That team already holds a seat.' } }, response: { status: 422 } }));
+    renderDialog(SEMIFINAL);
+
+    await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
+    const seatsDialog = await screen.findByTestId('root-admin-event-slot-seats-dialog');
+    await userEvent.selectOptions(within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-2'), 'owls');
+    await userEvent.click(within(seatsDialog).getByRole('button', { name: 'Save seeds' }));
+
+    expect(await screen.findByTestId('root-admin-event-slot-seats-dialog')).toHaveTextContent('That team already holds another seat.');
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'event.slot.seats.set.failed' }), expect.any(String));
+    await userEvent.click(within(screen.getByTestId('root-admin-event-slot-seats-dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-event-slot-seats-dialog')).not.toBeInTheDocument());
+    expect(setSeatsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers only Empty for a seat whose group the API did not list, and names a choice outside the field by its row', async () => {
+    const slot = seats(true);
+    getSeatsMock.mockImplementation(() => ({ data: { slot: {
+      ...slot,
+      groups: [{ id: 'west', name: 'West', choices: ['owls', 'gone'] }],
+      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', seed: 1, matchNumber: 2, filled: false, sportEventParticipantId: null }],
+    } } }));
+    listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
+    renderDialog(SEMIFINAL);
+
+    await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
+    const seatsDialog = await screen.findByTestId('root-admin-event-slot-seats-dialog');
+    expect(within(within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-3')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty']);
+    expect(within(within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-2')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'gone']);
+    expect(seatsDialog).toHaveTextContent('Seed 1');
+  });
+
   it('offers no Set seeds once the event is released', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: seats(false) } }));
     listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
