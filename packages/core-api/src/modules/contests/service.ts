@@ -1317,7 +1317,7 @@ export class ContestService {
 
     const weeks = await Promise.all(events.map(async (event) => {
       const weekMatches = matchesByEvent.get(event.id) ?? [];
-      const games = pickEmWeekGames(event, weekMatches);
+      const games = pickEmWeekGames(contest, event, weekMatches);
       const frozen = frozenWeeks.filter((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(contest, event.id));
       const started = areEventPicksRevealed(contest, event, now);
       // A week settles by freezing its submitted entries; a cancelled week, or a completed one no
