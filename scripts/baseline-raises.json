@@ -1404,6 +1404,12 @@
       "key": "contestBracketGames",
       "now": 0,
       "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportPickEm",
+      "now": 0,
+      "reason": "retired by #2016"
     }
   ]
 }
