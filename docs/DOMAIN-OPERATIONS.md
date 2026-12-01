@@ -670,6 +670,30 @@ those rows. The sum is taken in whole numbers and rounded down once per Game; sc
 player and Game, so a card over several slots of one event sums by player
 (`docs/BACKGROUND-JOBS.md`).
 
+### PlatformRatingProfile — `profiles`
+
+How a player is rated (#2028): the average of their scores under the league's composite in their
+team's latest `gamesCounted` completed Games (a Game they missed counts 0), the lowest
+`lowestDropped` dropped, and a team's short history filled with `baselineFillPercent` of the
+position's `baselineRating`. A migration seeds STANDARD (4 Games, 1 dropped, 100%); the root admin
+edits a profile's three numbers, never its code. Each sport league names one or none
+(`platformRatingProfileId`, through `updateSportLeague`; 404 `PLATFORM_RATING_PROFILE_NOT_FOUND`
+for an unknown one). Mounted at `/api/v1/rating-profiles`, root admin only, with the profile
+routes' rate limit. Manage › Sports › Profiles lists them, each row opening its view and Edit.
+
+| Operation | Role | Notes |
+|---|---|---|
+| List | `rootAdmin` | `listPlatformRatingProfiles`: by code, each with its `sportLeagueCount` (two reads however many profiles), and `numberRanges`, the range each number is held to |
+| Update | `rootAdmin` | `updatePlatformRatingProfile`: the three numbers, the whole of them. 400 for a number out of its range; 422 `PLATFORM_RATING_PROFILE_INVALID` when `lowestDropped` is not below `gamesCounted`. The next rating run reads them |
+
+A player's rating is stored on their roster row with the Season slot it is as of, written by one
+writer, the `RATE_LEAGUE_PLAYERS` job (`docs/BACKGROUND-JOBS.md`). Every reader takes the stored
+value: the League page's Participants grid, and a field ordered by `RATING` (a tier or pricing
+profile's source), whose row takes the price source `AUTO_RATING`. A team with a completed Game
+that has no box score raises a `PLAYER_RATING_HISTORY_MISSING` warning keyed by the team, whose
+Re-run (`rerunProviderSyncFindingRatings`) queues the league's rating again; the run resolves it
+once the Game has stats.
+
 ### A sport league's participants and their ranks
 
 A participant belongs to one sport league (#1853), its `sportLeagueId`; the sport is the league's.
