@@ -2,9 +2,10 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { LeaguePhaseOrder, SeasonSlotStatusOrder, SlotKindOrder, SlotWindowStatusOrder, type LeaguePhase, type SeasonSlotStatus, type SlotKind, type SlotWindowStatus } from '@poolmaster/shared/domain';
 import { useState } from 'react';
-import { DataGrid, DetailEditModal, FactList, SectionCard, StatusBadge, Text, type Fact } from '@/features/shared/ui';
+import { Button, DataGrid, DetailEditModal, FactList, SectionCard, StatusBadge, Text, type Fact } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { seasonCompetitionsOf, seasonSlotRowsOf, seasonMappingText, type SeasonSlotRow } from './league-structure-rows';
+import { SeasonSlotSeedsDialog } from './season-slot-seeds-dialog';
 
 const seasonColumnHelper = createColumnHelper<SportLeagueSeasonDto>();
 
@@ -209,6 +210,7 @@ function seasonSlotColumns(seasons: readonly SportLeagueSeasonDto[]) {
  * by date window shows its window, and a badge while the API says it needs dates (#1924).
  */
 export function LeagueStructureSeasonSlotsSection({ seasons }: { seasons: readonly SportLeagueSeasonDto[] }) {
+  const [seeding, setSeeding] = useState<SeasonSlotRow | null>(null);
   return (
     <SectionCard padded testId="root-admin-league-structure-season-slots" title="Season slots">
       <DataGrid
@@ -217,10 +219,17 @@ export function LeagueStructureSeasonSlotsSection({ seasons }: { seasons: readon
         emptyMessage="No Season slots for this league."
         filterTestIdPrefix="root-admin-league-structure-season-slots-filter"
         getRowId={(slot) => slot.id}
+        // A slot with bracket seats (#2053) sets them here, before or after its event exists.
+        rowActions={(slot) => (slot.bracketSeatCount === 0 ? null : (
+          <Button data-testid={`root-admin-league-structure-season-slot-${slot.id}-seeds`} onClick={() => setSeeding(slot)} size="sm" variant="secondary">
+            Seeds
+          </Button>
+        ))}
         rowTestId={(slot) => `root-admin-league-structure-season-slot-${slot.id}`}
         tableTestId="root-admin-league-structure-season-slots-table"
         urlKey="season-slots"
       />
+      {seeding === null ? null : <SeasonSlotSeedsDialog onClose={() => setSeeding(null)} slot={seeding} />}
     </SectionCard>
   );
 }

@@ -1,28 +1,24 @@
 /**
- * The slot bracket seats mapper (#2182): a slot's seats and seed groups reach the slot dialog as
- * the service read them, an empty seat as unfilled with no field row.
+ * The Season slot bracket seats mapper (#2182, #2053): a Season slot's seats and seed groups reach
+ * the seats dialog as the service read them, each choice a Season team, an empty seat with no team.
  */
 import { expect } from '@jest/globals';
-import { toSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
+import { toSeasonSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
 
-describe('toSlotBracketSeatsDto', () => {
-  it('maps a slot\'s groups with their choices and its seats, a filled seat with its field row and an empty one with none', () => {
-    expect(toSlotBracketSeatsDto({
+describe('toSeasonSlotBracketSeatsDto', () => {
+  it('maps a slot\'s groups with their Season team choices and its seats, a filled seat with its team and an empty one with none', () => {
+    const dto = {
       seasonSlotId: 'sf',
       editable: true,
-      groups: [{ id: 'west', name: 'West', choices: ['row-a', 'row-b'] }],
+      groups: [{ id: 'west', name: 'West' }],
+      teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
-        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, filled: true, sportEventParticipantId: 'row-a' },
-        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, filled: false, sportEventParticipantId: null },
+        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'team-a' },
+        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, participantId: null },
       ],
-    })).toEqual({
-      seasonSlotId: 'sf',
-      editable: true,
-      groups: [{ id: 'west', name: 'West', choices: ['row-a', 'row-b'] }],
-      seats: [
-        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, filled: true, sportEventParticipantId: 'row-a' },
-        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, filled: false, sportEventParticipantId: null },
-      ],
-    });
+    };
+
+    // The event playing the slot is the server's own: the dialog reads the seats, not the event.
+    expect(toSeasonSlotBracketSeatsDto({ ...dto, sportEventId: 'event-1' })).toEqual(dto);
   });
 });

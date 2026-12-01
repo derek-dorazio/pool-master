@@ -686,9 +686,9 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ? this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, ...FIELD_ROWS } })
         : Promise.resolve(0),
       // The Season seats on the event's slots (#2182): a postseason has a few dozen at most.
-      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { seasonSlot: { eventSlot: { sportEventId: event.id } } }, select: { participantId: true } }),
+      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { seasonSlot: { eventSlot: { sportEventId: event.id } } }, select: { seasonTeamId: true } }),
     ]);
-    const emptySeatCount = seats.length === 0 ? null : seats.filter((seat) => seat.participantId === null).length;
+    const emptySeatCount = seats.length === 0 ? null : seats.filter((seat) => seat.seasonTeamId === null).length;
     return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount, emptySeatCount };
   }
 

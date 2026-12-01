@@ -141,7 +141,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(detail?.participants).toHaveLength(4);
     });
 
-    it('gives a playoffs under way each series as a game, Game 1\'s home team at home, with no bracket and no standings read', async () => {
+    it('gives a playoffs under way each series as a game with no round, Game 1\'s home team at home, with no bracket and no standings read', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -149,8 +149,8 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       expect(detail?.bracket).toBeUndefined();
       expect(detail?.games?.map((game) => [game.roundNumber, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
-        [1, '20', '6'],
-        [1, '8', '10'],
+        [undefined, '20', '6'],
+        [undefined, '8', '10'],
       ]);
       expect(requestLine(harness.api).filter((line) => line.startsWith('/nba/v1/standings'))).toEqual([]);
     });

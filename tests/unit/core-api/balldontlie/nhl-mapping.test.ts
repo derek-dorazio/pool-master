@@ -33,9 +33,8 @@ describe('NHL playoffs league', () => {
     expect(NHL_PLAYOFFS.rounds.every((round) => round.seriesLength === 7)).toBe(true);
   });
 
-  it('names its four rounds with the series each holds, which a real bracket fills exactly', () => {
-    const games = postseason2024.map(toNhlPlayoffGame);
-    const seriesByRound = NHL_PLAYOFFS.rounds.map((_, index) => toPlayoffSeriesGames(games).filter((each) => each.roundNumber === index + 1).length);
+  it('names its four rounds with the series each holds, which a real postseason\'s series fill exactly', () => {
+    const series = toPlayoffSeriesGames(postseason2024.map(toNhlPlayoffGame));
 
     expect(NHL_PLAYOFFS.rounds.map((round) => [round.name, round.seriesCount])).toEqual([
       ['NHL First Round', 8],
@@ -43,7 +42,7 @@ describe('NHL playoffs league', () => {
       ['NHL Conference Finals', 2],
       ['Stanley Cup Final', 1],
     ]);
-    expect(seriesByRound).toEqual([8, 4, 2, 1]);
+    expect(series).toHaveLength(NHL_PLAYOFFS.rounds.reduce((total, round) => total + round.seriesCount, 0));
   });
 });
 
@@ -101,9 +100,11 @@ describe('toNhlPlayoffGame', () => {
       .toThrow(new BalldontlieContractError('/nhl/v1/games', ['a team has no id']));
   });
 
-  it('reduces each postseason game to its series\' round as POST codes, the first round POST:1 to the Stanley Cup Final POST:4 (#2005)', () => {
+  it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
     const event = toPlayoffsEvent(NHL_PLAYOFFS, 2024, postseason2024.map(toNhlPlayoffGame));
-    expect(event.providerSlots.map((play) => play.code)).toEqual(['POST:1', 'POST:2', 'POST:3', 'POST:4']);
+    expect(event.providerSlots).toHaveLength(15);
+    expect(event.providerSlots.every((play) => play.code === null && play.teams?.length === 2)).toBe(true);
+    expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.endDate);
   });
 
   it('makes a full postseason, sixteen teams to a Stanley Cup Final won four games to two, a completed event of 2025', () => {

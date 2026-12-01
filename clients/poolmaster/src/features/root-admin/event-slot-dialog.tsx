@@ -29,11 +29,11 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { eventMatchRows } from './event-match-rows';
-import { EventSlotSeatsDialog } from './event-slot-seats-dialog';
-import { seatsFilledText } from './event-slot-seats-form';
+import { SeasonSlotSeatsDialog } from './season-slot-seats-dialog';
+import { seatsFilledText } from './season-slot-seats-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import {
-  useSlotBracketSeatsQuery,
+  useSeasonSlotBracketSeatsQuery,
   useSportEventBracketQuery,
   useSportEventFieldQuery,
   useSportEventSlotTiebreakersQuery,
@@ -57,7 +57,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
   const tiebreakers = useSportEventSlotTiebreakersQuery(eventId);
   const bracket = useSportEventBracketQuery(eventId);
   const field = useSportEventFieldQuery(eventId);
-  const seats = useSlotBracketSeatsQuery(eventId, slot.id);
+  const seats = useSeasonSlotBracketSeatsQuery(slot.id);
   const [seatsOpen, setSeatsOpen] = useState(false);
   // poolmaster-allow-list-lookup: the event's slots' tiebreaker games come in one read, with no read of one slot's
   const tiebreaker = tiebreakers.data?.find((each) => each.seasonSlotId === slot.id);
@@ -161,7 +161,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
       </FormField>
     </DetailEditModal>
     {seatsOpen && seats.data !== undefined ? (
-      <EventSlotSeatsDialog eventId={eventId} field={field.data ?? []} onClose={() => setSeatsOpen(false)} seats={seats.data} slotName={slotLabel(slot)} />
+      <SeasonSlotSeatsDialog invalidates={[QueryKeys.rootAdmin.manageSport.event(eventId)]} onClose={() => setSeatsOpen(false)} seats={seats.data} slotName={slotLabel(slot)} />
     ) : null}
     <ConfirmDialog
       confirmLabel={statusTarget ? `Set to ${enumLabel('SeasonSlotStatus', statusTarget)}` : 'Confirm'}

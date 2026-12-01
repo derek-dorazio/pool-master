@@ -2583,7 +2583,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/events/{eventId}/slots/{seasonSlotId}/bracket-seats": {
+    "/api/v1/events/season-slots/{seasonSlotId}/bracket-seats": {
         parameters: {
             query?: never;
             header?: never;
@@ -2591,15 +2591,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a slot's bracket seats
-         * @description The Season bracket seats on one of a postseason event's slots (#2182): each seat's seed group, seed, match and team, and the field rows each group's seats can take. The feed fills a seat where it sends seeds; a root admin sets the rest from the published bracket. Seeds are never worked out. Empty for an event whose slots have no seats, and for a slot of a seated event that has none (a later round). A fixed number of reads however many seats. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot that is none of a seated event's rounds. Root admin only.
+         * Get a Season slot's bracket seats
+         * @description The bracket seats on one Season slot (#2053), whether or not an event plays it yet: each seat's seed group, seed, match and team, and every team of the Season, which the seats are set from. A league whose feed sends no seeds has its seats set here before its postseason event exists, and a bye seat can take a team before the team plays. Empty for a slot with no seats. A fixed number of reads however many seats and teams. 404 SEASON_SLOT_NOT_FOUND. Root admin only.
          */
-        get: operations["getEventSlotBracketSeats"];
+        get: operations["getSeasonSlotBracketSeats"];
         /**
-         * Set a slot's bracket seats
-         * @description A root admin sets seats on one of a draft postseason event's slots from the published bracket (#2182), all or none: each to a team of its seed group's `choices`, or empty. Seats left out keep their team, and a seat the feed seeds later takes the feed's team. The event's bracket is built from its seats on its next field sync (Sync now runs it at once). Its BRACKET_SEATS_EMPTY finding resolves once no seat is empty, and the SEATS_FILLED ready check passes. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot or an event with no seats, BRACKET_SEAT_TEAM_NOT_IN_FIELD for a row that is not an active team of the field, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the event's seats. Root admin only.
+         * Set a Season slot's bracket seats
+         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team, and a seat the feed seeds later takes the feed's team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, each seated team's field row takes its seat's seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.
          */
-        put: operations["setEventSlotBracketSeats"];
+        put: operations["setSeasonSlotBracketSeats"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11460,6 +11460,8 @@ export interface components {
             placedByWindow: boolean;
             /** @description Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one). */
             needsDates: boolean;
+            /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
+            bracketSeatCount: number;
         };
         /** @description A labelled test slot for the league's current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season. */
         CreateTestSlotRequest: {
@@ -11657,6 +11659,8 @@ export interface components {
                 placedByWindow: boolean;
                 /** @description Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one). */
                 needsDates: boolean;
+                /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
+                bracketSeatCount: number;
             }[];
             /** @description How many of its slots need dates (needsDates). */
             slotsNeedingDates: number;
@@ -11773,6 +11777,8 @@ export interface components {
                     placedByWindow: boolean;
                     /** @description Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one). */
                     needsDates: boolean;
+                    /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
+                    bracketSeatCount: number;
                 }[];
                 /** @description How many of its slots need dates (needsDates). */
                 slotsNeedingDates: number;
@@ -11922,6 +11928,8 @@ export interface components {
                         placedByWindow: boolean;
                         /** @description Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one). */
                         needsDates: boolean;
+                        /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
+                        bracketSeatCount: number;
                     }[];
                     /** @description How many of its slots need dates (needsDates). */
                     slotsNeedingDates: number;
@@ -12076,6 +12084,8 @@ export interface components {
                             placedByWindow: boolean;
                             /** @description Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one). */
                             needsDates: boolean;
+                            /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
+                            bracketSeatCount: number;
                         }[];
                         /** @description How many of its slots need dates (needsDates). */
                         slotsNeedingDates: number;
@@ -24434,8 +24444,18 @@ export interface components {
                 }[];
             };
         };
-        /** @description One seed group of a slot's seats. */
-        SlotSeatGroupDto: {
+        /** @description One of the Season's teams, which a seat can take. */
+        SeasonSlotSeatTeamDto: {
+            /**
+             * Format: uuid
+             * @description The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /** @description The team's name. */
+            name: string;
+        };
+        /** @description One seed group of a Season slot's seats. */
+        SeasonSlotSeatGroupDto: {
             /**
              * Format: uuid
              * @description The seed group: a conference of the competition, or the whole league.
@@ -24443,11 +24463,9 @@ export interface components {
             id: string;
             /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
             name: string;
-            /** @description The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order. */
-            choices: string[];
         };
-        /** @description One seat of a slot. */
-        SlotSeatDto: {
+        /** @description One seat of a Season slot. */
+        SeasonSlotSeatDto: {
             /**
              * Format: uuid
              * @description The Season seat: what a root admin sets.
@@ -24462,22 +24480,20 @@ export interface components {
             seed: number;
             /** @description The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds). */
             matchNumber: number | null;
-            /** @description Whether a team holds it. */
-            filled: boolean;
             /**
              * Format: uuid
-             * @description The field row of the team that holds it; null while it is empty, or while its team is not in the field.
+             * @description The team that holds it; null while it is empty.
              */
-            sportEventParticipantId: string | null;
+            participantId: string | null;
         };
-        /** @description A slot's bracket seats. */
-        SlotBracketSeatsDto: {
+        /** @description A Season slot's bracket seats, set before or after its event exists. */
+        SeasonSlotBracketSeatsDto: {
             /**
              * Format: uuid
-             * @description The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id).
+             * @description The Season slot (SportLeagueSeasonSlotDto.id).
              */
             seasonSlotId: string;
-            /** @description Whether a root admin can set its seats now: only while the event is a draft. */
+            /** @description Whether a root admin can set its seats now: until the event playing the slot is released. */
             editable: boolean;
             /** @description The seed groups of its seats, in bracket order. */
             groups: {
@@ -24488,8 +24504,16 @@ export interface components {
                 id: string;
                 /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
                 name: string;
-                /** @description The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order. */
-                choices: string[];
+            }[];
+            /** @description Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise). */
+            teams: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description The team's name. */
+                name: string;
             }[];
             /** @description Its seats, by group and seed. */
             seats: {
@@ -24507,24 +24531,22 @@ export interface components {
                 seed: number;
                 /** @description The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds). */
                 matchNumber: number | null;
-                /** @description Whether a team holds it. */
-                filled: boolean;
                 /**
                  * Format: uuid
-                 * @description The field row of the team that holds it; null while it is empty, or while its team is not in the field.
+                 * @description The team that holds it; null while it is empty.
                  */
-                sportEventParticipantId: string | null;
+                participantId: string | null;
             }[];
         };
-        SlotBracketSeatsResponse: {
-            /** @description A slot's bracket seats. */
+        SeasonSlotBracketSeatsResponse: {
+            /** @description A Season slot's bracket seats, set before or after its event exists. */
             slot: {
                 /**
                  * Format: uuid
-                 * @description The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id).
+                 * @description The Season slot (SportLeagueSeasonSlotDto.id).
                  */
                 seasonSlotId: string;
-                /** @description Whether a root admin can set its seats now: only while the event is a draft. */
+                /** @description Whether a root admin can set its seats now: until the event playing the slot is released. */
                 editable: boolean;
                 /** @description The seed groups of its seats, in bracket order. */
                 groups: {
@@ -24535,8 +24557,16 @@ export interface components {
                     id: string;
                     /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
                     name: string;
-                    /** @description The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order. */
-                    choices: string[];
+                }[];
+                /** @description Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise). */
+                teams: {
+                    /**
+                     * Format: uuid
+                     * @description The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /** @description The team's name. */
+                    name: string;
                 }[];
                 /** @description Its seats, by group and seed. */
                 seats: {
@@ -24554,29 +24584,27 @@ export interface components {
                     seed: number;
                     /** @description The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds). */
                     matchNumber: number | null;
-                    /** @description Whether a team holds it. */
-                    filled: boolean;
                     /**
                      * Format: uuid
-                     * @description The field row of the team that holds it; null while it is empty, or while its team is not in the field.
+                     * @description The team that holds it; null while it is empty.
                      */
-                    sportEventParticipantId: string | null;
+                    participantId: string | null;
                 }[];
             };
         };
-        SetSlotBracketSeatsRequest: {
+        SetSeasonSlotBracketSeatsRequest: {
             /** @description The seats to set, each once; seats left out keep their team. */
             seats: {
                 /**
                  * Format: uuid
-                 * @description One of the slot's seats (SlotSeatDto.id).
+                 * @description One of the slot's seats (SeasonSlotSeatDto.id).
                  */
                 seatId: string;
                 /**
                  * Format: uuid
-                 * @description One of the seat's group `choices`, or null to empty the seat.
+                 * @description One of the slot's `teams`, or null to empty the seat.
                  */
-                sportEventParticipantId: string | null;
+                participantId: string | null;
             }[];
         };
         /** @description A claimed box of the grid. A box not listed is empty. */
@@ -39507,12 +39535,11 @@ export interface operations {
             };
         };
     };
-    getEventSlotBracketSeats: {
+    getSeasonSlotBracketSeats: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
                 seasonSlotId: string;
             };
             cookie?: never;
@@ -39525,7 +39552,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlotBracketSeatsResponse"];
+                    "application/json": components["schemas"]["SeasonSlotBracketSeatsResponse"];
                 };
             };
             /** @description Standard API error envelope. */
@@ -39557,19 +39584,18 @@ export interface operations {
             };
         };
     };
-    setEventSlotBracketSeats: {
+    setSeasonSlotBracketSeats: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                eventId: string;
                 seasonSlotId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetSlotBracketSeatsRequest"];
+                "application/json": components["schemas"]["SetSeasonSlotBracketSeatsRequest"];
             };
         };
         responses: {
@@ -39579,7 +39605,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlotBracketSeatsResponse"];
+                    "application/json": components["schemas"]["SeasonSlotBracketSeatsResponse"];
                 };
             };
             /** @description Standard API error envelope. */

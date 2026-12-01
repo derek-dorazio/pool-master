@@ -401,6 +401,23 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   }
 
   /**
+   * One league's participants (#2053): the league the code names, of the sport. A code that names
+   * no enabled league of the sport throws `ProviderLeagueUnknownError` and reads nothing; a refusal
+   * by the plan throws `ProviderLeagueRefusedError`.
+   */
+  async getLeagueParticipants(sport: Sport, options: Pick<ProviderEventListOptions, 'providerLeagueCode'>): Promise<ProviderParticipant[]> {
+    const code = options.providerLeagueCode;
+    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
+    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
+    try {
+      return await league.reader.participants();
+    } catch (error) {
+      if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
+      throw error;
+    }
+  }
+
+  /**
    * One league's roster for a season (#2025): the league the code names, of the sport; none for a
    * league whose roster the adapter does not read. A code that names no enabled league of the sport
    * throws `ProviderLeagueUnknownError` and reads nothing; a refusal by the plan throws

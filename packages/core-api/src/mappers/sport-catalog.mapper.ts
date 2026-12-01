@@ -314,6 +314,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail): Spor
         placedByWindow: slot.placedByWindow,
         // The one rule (#1924), for the Seasons the sync reads.
         needsDates: season.readBySync && slotNeedsDates(slot),
+        bracketSeatCount: slot.bracketSeatCount,
       }));
       return {
         id: competition.id,

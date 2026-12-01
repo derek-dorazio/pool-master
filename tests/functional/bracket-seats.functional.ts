@@ -3,12 +3,12 @@ import {
   addEventParticipants,
   createParticipant,
   getEvent,
-  getEventSlotBracketSeats,
+  getSeasonSlotBracketSeats,
   listEventParticipants,
-  setEventSlotBracketSeats,
+  setSeasonSlotBracketSeats,
 } from '@poolmaster/shared/generated/hey-api';
 import { ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
-import { SlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
+import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, createTestEvent, promoteToRootAdmin, roundSlotDefinitionIds } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -17,10 +17,11 @@ import { sportRowKeys } from '../support/sport-rows';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { deleteTestSportLeagues } from '../support/test-slots';
 
-// A root admin sets a postseason slot's bracket seats over HTTP (#2182) where the feed sends no
-// seed: the slot dialog's read names each seat with the field rows its group allows, a save writes
-// the chosen teams, an empty seat keeps a warning open until every seat holds a team, and a team in
-// two seats, a team outside the field and a released event are refused.
+// A root admin sets a postseason's Season slot bracket seats over HTTP (#2182, #2053) where the feed
+// sends no seed: the seats dialog's read names each seat with the Season teams its group allows, a
+// save writes the chosen teams, the event playing the slot gives each seated team its seat's seed
+// and keeps a warning open until every seat holds a team, and a team in two seats, a team outside
+// the Season and a released event are refused.
 
 const RUN = `bracket-seats-${Date.now()}`;
 const TEAMS = ['Owls', 'Hawks', 'Crows', 'Doves'];
@@ -38,7 +39,7 @@ afterAll(async () => {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   if (created.sportLeagueIds.size) {
-    await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } }, data: { participantId: null } });
+    await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } }, data: { seasonTeamId: null } });
   }
   if (created.participantIds.size) await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
   if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
@@ -64,8 +65,8 @@ async function seatedLeague(): Promise<string> {
   return sportLeagueId;
 }
 
-describe('SDK Functional: a slot\'s bracket seats', () => {
-  it('lets a root admin fill a draft\'s empty seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a row outside the field and a released event', async () => {
+describe('SDK Functional: a Season slot\'s bracket seats', () => {
+  it('lets a root admin fill a draft\'s empty Season seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a team outside the Season and a released event', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Seats Admin' });
     await promoteToRootAdmin(admin);
@@ -77,6 +78,7 @@ describe('SDK Functional: a slot\'s bracket seats', () => {
       created.participantIds.add(id);
       teamIds.push(id);
     }
+    const teamOf = (team: string) => expectDefined(teamIds[TEAMS.indexOf(team)], team);
     const event = await createTestEvent({
       client: a,
       body: { sportLeagueId, championshipYear: 2099, name: `Playoffs ${RUN}`, startDate: '2099-04-18T17:00:00.000Z', roundSlots: ROUND_SLOTS, autoLifecycleEnabled: false },
@@ -84,28 +86,32 @@ describe('SDK Functional: a slot\'s bracket seats', () => {
     const eventId = expectDefined(event.data, JSON.stringify(event.error)).event.id;
     created.sportEventIds.add(eventId);
     const [semifinal, final] = expectDefined(event.data).event.slots;
+    // The Season's teams, each in its conference: the teams a root admin can seat.
+    const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
+    const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
+    await db.sportLeagueSeasonTeam.createMany({ data: teamIds.map((participantId) => ({ sportLeagueId, sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season'), participantId, conferenceId: conference.id })) });
     await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds.slice(0, 3) } });
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
 
-    const read = await getEventSlotBracketSeats({ client: a, path: { eventId, seasonSlotId: semifinal.id } });
-    const seats = expectMatchesSchema(SlotBracketSeatsResponseSchema, read.data).slot;
+    const read = await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } });
+    const seats = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, read.data).slot;
     expect(seats.editable).toBe(true);
     expect(seats.groups.map((group) => group.name)).toEqual(['League']);
-    // A league-wide group's seats can take every active team of the field, in field order.
-    expect([...expectDefined(seats.groups[0], 'the group').choices].sort()).toEqual([rowOf('Owls'), rowOf('Hawks'), rowOf('Crows')].sort());
-    expect(seats.seats.map((seat) => [seat.seed, seat.matchNumber, seat.filled])).toEqual([[1, 1, false], [2, 2, false], [3, 2, false], [4, 1, false]]);
+    // Every Season team is offered, field or not, by name.
+    expect(seats.teams.map((team) => team.participantId).sort()).toEqual([...teamIds].sort());
+    expect(seats.seats.map((seat) => [seat.seed, seat.matchNumber, seat.participantId])).toEqual([[1, 1, null], [2, 2, null], [3, 2, null], [4, 1, null]]);
     // The final has no seats: its sides are the semifinal's winners.
-    expect(expectDefined((await getEventSlotBracketSeats({ client: a, path: { eventId, seasonSlotId: final.id } })).data).slot.seats).toEqual([]);
+    expect(expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: final.id } })).data).slot.seats).toEqual([]);
     const seatOf = (seed: number) => expectDefined(seats.seats.find((seat) => seat.seed === seed), `seed ${String(seed)}`).id;
 
-    const saved = await setEventSlotBracketSeats({
+    const saved = await setSeasonSlotBracketSeats({
       client: a,
-      path: { eventId, seasonSlotId: semifinal.id },
-      body: { seats: [{ seatId: seatOf(1), sportEventParticipantId: rowOf('Owls') }, { seatId: seatOf(2), sportEventParticipantId: rowOf('Hawks') }] },
+      path: { seasonSlotId: semifinal.id },
+      body: { seats: [{ seatId: seatOf(1), participantId: teamOf('Owls') }, { seatId: seatOf(2), participantId: teamOf('Hawks') }] },
     });
-    const afterSave = expectMatchesSchema(SlotBracketSeatsResponseSchema, saved.data).slot;
-    expect(afterSave.seats.filter((seat) => seat.filled).map((seat) => [seat.seed, seat.sportEventParticipantId])).toEqual([[1, rowOf('Owls')], [2, rowOf('Hawks')]]);
+    const afterSave = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, saved.data).slot;
+    expect(afterSave.seats.filter((seat) => seat.participantId !== null).map((seat) => [seat.seed, seat.participantId])).toEqual([[1, teamOf('Owls')], [2, teamOf('Hawks')]]);
     // A seated team's field row takes its seat's seed, which seed tiers and SEEDS_PRESENT read.
     const seedsOfField = async () => new Map(expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants.map((row) => [row.id, row.seedNumber]));
     expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), null]]));
@@ -115,30 +121,29 @@ describe('SDK Functional: a slot\'s bracket seats', () => {
     expect(checks.find((check) => check.key === 'SEATS_FILLED')).toMatchObject({ passed: false, value: 2 });
 
     expectFunctionalError(
-      await setEventSlotBracketSeats({ client: a, path: { eventId, seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(3), sportEventParticipantId: rowOf('Owls') }] } }),
+      await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(3), participantId: teamOf('Owls') }] } }),
       { status: 422, code: 'BRACKET_SEAT_TEAM_TAKEN' },
     );
     expectFunctionalError(
-      await setEventSlotBracketSeats({ client: a, path: { eventId, seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(3), sportEventParticipantId: randomUUID() }] } }),
-      { status: 422, code: 'BRACKET_SEAT_TEAM_NOT_IN_FIELD' },
+      await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(3), participantId: randomUUID() }] } }),
+      { status: 422, code: 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' },
     );
 
-    await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: [teamIds[3]] } });
-    const fullField = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
-    const dovesRow = expectDefined(fullField.find((row) => row.participant.name === `Doves ${RUN}`), 'Doves').id;
-    await setEventSlotBracketSeats({
+    // Doves is a Season team not yet in the field: its seat stands, and its seed reaches its field row once it joins.
+    await setSeasonSlotBracketSeats({
       client: a,
-      path: { eventId, seasonSlotId: semifinal.id },
-      body: { seats: [{ seatId: seatOf(3), sportEventParticipantId: rowOf('Crows') }, { seatId: seatOf(4), sportEventParticipantId: dovesRow }] },
+      path: { seasonSlotId: semifinal.id },
+      body: { seats: [{ seatId: seatOf(3), participantId: teamOf('Crows') }, { seatId: seatOf(4), participantId: teamOf('Doves') }] },
     });
     expect(await openWarning()).toEqual([]);
-    expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), 3], [dovesRow, 4]]));
+    expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), 3]]));
     const filled = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];
     expect(filled.find((check) => check.key === 'SEATS_FILLED')).toMatchObject({ passed: true, value: 0 });
 
     await db.sportEvent.update({ where: { id: eventId }, data: { status: 'SCHEDULED' } });
+    expect(expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot.editable).toBe(false);
     expectFunctionalError(
-      await setEventSlotBracketSeats({ client: a, path: { eventId, seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(4), sportEventParticipantId: null }] } }),
+      await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(4), participantId: null }] } }),
       { status: 409, code: 'SPORT_EVENT_BRACKET_LOCKED' },
     );
   });

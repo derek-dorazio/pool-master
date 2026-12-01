@@ -675,46 +675,45 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     handler: handler.chooseEventSlotTiebreakerGame,
   });
 
-  fastify.get('/:eventId/slots/:seasonSlotId/bracket-seats', {
+  fastify.get('/season-slots/:seasonSlotId/bracket-seats', {
     ...write,
     schema: {
       tags: TAGS,
-      summary: 'Get a slot\'s bracket seats',
-      description: 'The Season bracket seats on one of a postseason event\'s slots (#2182): each seat\'s seed group, seed, match and team, and the field rows each group\'s seats can take. '
-        + 'The feed fills a seat where it sends seeds; a root admin sets the rest from the published bracket. Seeds are never worked out. '
-        + 'Empty for an event whose slots have no seats, and for a slot of a seated event that has none (a later round). '
-        + 'A fixed number of reads however many seats. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot that is none of a seated event\'s rounds. Root admin only.',
-      operationId: 'getEventSlotBracketSeats',
+      summary: 'Get a Season slot\'s bracket seats',
+      description: 'The bracket seats on one Season slot (#2053), whether or not an event plays it yet: each seat\'s seed group, seed, match and team, and every team of the Season, which the seats are set from. '
+        + 'A league whose feed sends no seeds has its seats set here before its postseason event exists, '
+        + 'and a bye seat can take a team before the team plays. Empty for a slot with no seats. A fixed number of reads however many seats and teams. 404 SEASON_SLOT_NOT_FOUND. Root admin only.',
+      operationId: 'getSeasonSlotBracketSeats',
       params: {
         type: 'object',
-        required: ['eventId', 'seasonSlotId'],
-        properties: { eventId: uuid, seasonSlotId: uuid },
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
       },
-      response: { 200: schemaRef('SlotBracketSeatsResponse'), ...errors(401, 403, 404) },
+      response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(401, 403, 404) },
     },
-    handler: handler.getEventSlotBracketSeats,
+    handler: handler.getSeasonSlotBracketSeats,
   });
 
-  fastify.put('/:eventId/slots/:seasonSlotId/bracket-seats', {
+  fastify.put('/season-slots/:seasonSlotId/bracket-seats', {
     ...write,
     schema: {
       tags: TAGS,
-      summary: 'Set a slot\'s bracket seats',
-      description: 'A root admin sets seats on one of a draft postseason event\'s slots from the published bracket (#2182), all or none: each to a team of its seed group\'s `choices`, or empty. '
-        + 'Seats left out keep their team, and a seat the feed seeds later takes the feed\'s team. The event\'s bracket is built from its seats on its next field sync (Sync now runs it at once). '
-        + 'Its BRACKET_SEATS_EMPTY finding resolves once no seat is empty, and the SEATS_FILLED ready check passes. The change and who made it are logged. '
-        + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot or an event with no seats, BRACKET_SEAT_TEAM_NOT_IN_FIELD for a row that is not an active team of the field, '
-        + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the event\'s seats. Root admin only.',
-      operationId: 'setEventSlotBracketSeats',
+      summary: 'Set a Season slot\'s bracket seats',
+      description: 'A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season\'s `teams`, or empty. '
+        + 'Seats left out keep their team, and a seat the feed seeds later takes the feed\'s team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
+        + 'Where an event plays the slot, each seated team\'s field row takes its seat\'s seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
+        + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
+        + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats. Root admin only.',
+      operationId: 'setSeasonSlotBracketSeats',
       params: {
         type: 'object',
-        required: ['eventId', 'seasonSlotId'],
-        properties: { eventId: uuid, seasonSlotId: uuid },
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
       },
-      body: schemaRef('SetSlotBracketSeatsRequest'),
-      response: { 200: schemaRef('SlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+      body: schemaRef('SetSeasonSlotBracketSeatsRequest'),
+      response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
-    handler: handler.setEventSlotBracketSeats,
+    handler: handler.setSeasonSlotBracketSeats,
   });
 
   fastify.post('/:eventId/slots/:seasonSlotId/status', {
