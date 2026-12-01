@@ -43,6 +43,8 @@ export interface BackgroundJobRepository {
    * are passed over, so two tasks never claim one job.
    */
   claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
+  /** Whether a queued job of one of these types, reading this Provider, is due by `now` (#2029): one read. */
+  hasDueJob(input: { providerId: string; types: readonly BackgroundJobType[]; now: Date }): Promise<boolean>;
   /*
    * Each mark is fenced to the claim that ran the try: it writes only while the job is still
    * RUNNING on that attempt, and resolves to whether it did. A try that outran its lease was

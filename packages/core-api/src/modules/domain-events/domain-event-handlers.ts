@@ -42,6 +42,7 @@ import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job'
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { closeLeagueChampionshipYearHandler, closeSeasonChampionshipYearsHandler } from '../championship/year-close-job-requests';
 import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
+import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -84,5 +85,5 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler],
   [DomainEventType.PLAYER_FIELD_ROWS_WRITTEN]: [rateLeagueOnPlayerFieldRowsHandler],
   // A rating run that found Games unscored under the league's composite has them scored (#2028).
-  [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler],
+  [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler, backfillRatingBoxScoresHandler],
 } as const satisfies DomainEventHandlerMap;

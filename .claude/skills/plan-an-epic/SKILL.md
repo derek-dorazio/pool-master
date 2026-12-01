@@ -68,7 +68,8 @@ a gap in a settled plan or model*); an untraced one is
 traced or withdrawn before anyone weighs its fix. Every question for the owner names its
 kind (Model, Logic/API, Feed or Timing), holds one issue, and is fixed within its kind
 (`rules/workflow-rules.md` §1 *Name the kind of every question*). Check each new
-Season-scoped table's references and each admin entry's choice list against
+Season-scoped table's references, each new composite key's missing-level line, and each
+admin entry's choice list against
 `rules/review-triggers.md` §9 items 11 and 12. Reviewers write their
 findings as proposed edits to the ticket bodies.
 

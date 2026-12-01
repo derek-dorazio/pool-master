@@ -2421,6 +2421,8 @@ export const BackgroundJobType = {
   RATE_LEAGUE_PLAYERS: 'RATE_LEAGUE_PLAYERS',
   /** Voids the picks on one event's games the feed postponed or moved to another slot, after a write to its games or their status (#2016). */
   VOID_UNPLAYED_GAME_PICKS: 'VOID_UNPLAYED_GAME_PICKS',
+  /** Reads the box scores a sport league's rating windows are missing, one event at a time, giving way to its provider's due syncs (#2029). */
+  BACKFILL_RATING_BOX_SCORES: 'BACKFILL_RATING_BOX_SCORES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

@@ -203,14 +203,17 @@ test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight team
     return id;
   });
 
-  await test.step('the league scores its players by no composite until one is picked, and the Profiles page lists its sport\'s read only', async () => {
-    // A migration names a composite only for a league that takes players (one with playing positions, #2027); this one has none.
+  await test.step('the league scores and rates its players by no profile until one is picked, and the Profiles page lists the scoring and rating profiles read only', async () => {
+    // A migration names a composite and a rating profile only for a league that takes players (one
+    // with playing positions, #2027, #2028); this one has none, so both pickers offer None.
     await page.getByTestId(`root-admin-sports-settings-${leagueId}`).click();
     await expect(page.getByTestId('root-admin-sport-league-settings-scoring-profile')).toContainText('None');
+    await expect(page.getByTestId('root-admin-sport-league-settings-rating-profile')).toContainText('None');
     await page.getByTestId('root-admin-sport-league-settings').getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByTestId('root-admin-sports-tab-profiles').click();
     const scoringProfiles = page.getByTestId('root-admin-scoring-profiles');
     await expect(scoringProfiles.getByRole('row', { name: /Triple Threat/ })).toContainText('1 per Points');
+    await expect(page.getByTestId('root-admin-rating-profiles').getByRole('row', { name: /STANDARD/ })).toBeVisible();
     await page.goto('/manage/sports');
   });
 
