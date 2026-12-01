@@ -310,3 +310,17 @@ describe('a Game\'s player scores', () => {
   });
 });
 
+
+describe('the player score reads and writes with nothing to do', () => {
+  it('reads no Game and no weights for no ids or an unknown Game, and writes nothing for a Game no composite scores', async () => {
+    const repository = new PrismaGamePlayerScoreRepository(getPrisma());
+    const unknownGameId = randomUUID();
+
+    await expect(repository.findScoringGames([])).resolves.toEqual([]);
+    await expect(repository.findScoringGames([unknownGameId])).resolves.toEqual([]);
+    await expect(repository.findProfileWeights([])).resolves.toEqual(new Map());
+    await repository.replaceGameScores({ sportLeagueId: randomUUID(), games: [{ sportEventRoundMatchGameId: unknownGameId, platformScoringProfileIds: [] }], rows: [] });
+
+    await expect(getPrisma().sportEventRoundMatchGamePlayerScore.count({ where: { sportEventRoundMatchGameId: unknownGameId } })).resolves.toBe(0);
+  });
+});
