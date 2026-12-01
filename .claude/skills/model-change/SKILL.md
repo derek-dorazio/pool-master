@@ -38,7 +38,9 @@ it is easily confused with — is `rules/domain-model-concepts.md` §2 *Vocabula
 Two checks catch the most common miss: a new Season-scoped row points at the Season's own
 rows, and every foreign key points at its target's `id` (`rules/domain-model-conventions-rules.md`
 §9 *Season-scoped rows point at Season-scoped rows* and *A foreign key points at one table's
-own id*). And a model change proposed to answer a timing or feed problem is checked first:
+own id*). Each new composite unique constraint, index or foreign key gets a line saying
+whether the combination is a missing level (same §9, *A composite key may be a missing
+level*). And a model change proposed to answer a timing or feed problem is checked first:
 `rules/workflow-rules.md` §1 *Name the kind of every question*.
 
 When you present the change, say:

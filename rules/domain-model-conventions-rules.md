@@ -443,11 +443,34 @@ into a plain column with nothing to keep the two in step.
 - **Instead:** point at the `id`, and read the team, conference or name through it. If the
   thing has no table with its own `id`, that is a model gap: raise it, and do not stand in a
   natural key for it.
-- **Allowed: a scoped key.** A composite foreign key made of the target's `id` and the scope
-  columns both rows share (the sport league, the Season, the contest, the event, the match,
-  a Season's year), such as `[sportLeagueId, id]`, `[contestId, id]` or `[id,
-  championshipYear]`. It still references the target's `id`; the scope column is there so the
-  database refuses a row whose parts belong to different parents.
+- **Never bypass a table that already holds the pair.** When a table already exists for a
+  combination (a Season's team, a contest's slot), a row that means that combination points
+  at that table's `id`. It never carries the pair's columns itself and goes past it. A Season
+  seat that names its team by (season, team) bypasses the Season's team row; it points at
+  that row instead.
+- **Allowed: a scoped key**, only where the point above does not apply. A composite foreign
+  key made of the target's `id` and the scope columns both rows share (the sport league, the
+  Season, the contest, the event, the match, a Season's year), such as `[sportLeagueId, id]`,
+  `[contestId, id]` or `[id, championshipYear]`. It still references the target's `id`; the
+  scope column is there so the database refuses a row whose parts belong to different
+  parents.
+
+### A composite key may be a missing level
+
+A new composite unique constraint, composite index or composite foreign key says two or more
+things are related: one row per (contest, slot), one row per (season, team). That
+relationship may be a level the model is missing. It does not always need a table, but when
+the relationship holds data or configuration of its own (a team's conference that Season, a
+slot's tiebreaker game in one contest), it is its own table with its own `id`, and other rows
+point at it.
+
+- **Check each one.** For every new composite unique constraint, index or foreign key, ask
+  what the combination is and whether anything is, or is planned to be, recorded about it.
+  If so, add the table; if not, the constraint stays.
+- **Record the check.** A plan or PR that adds one says, in a line, what the combination is
+  and why it is or is not its own table, and a review checks that line
+  (`review-triggers.md` §9 item 11). An index only for a read's speed, on columns that mean
+  nothing together, needs no line.
 
 ### Season-scoped rows point at Season-scoped rows
 
