@@ -587,7 +587,7 @@ describe('ContestService', () => {
         ['event-14', eventOf('event-14', week14Start, 'def-14', SharedDomainEnums.SportEventStatus.COMPLETED)],
         ['event-15', eventOf('event-15', week15Start, 'def-15', SharedDomainEnums.SportEventStatus.SCHEDULED)],
       ]) as Parameters<typeof service.findSlotPickWindows>[1];
-      const contest = buildContest({ id: 'pickem', status: ContestStatus.ACTIVE, sportEventIds: ['event-14', 'event-15'], coveredSlots: weeks });
+      const contest = buildContest({ id: 'pickem', contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, sportEventIds: ['event-14', 'event-15'], coveredSlots: weeks });
 
       const { pickWindows, isPickingOver } = await service.findSlotPickWindows(contest, eventsById);
 
@@ -597,6 +597,59 @@ describe('ContestService', () => {
         [weeks[1].contestSeasonSlotId, { closesAt: week15Start, isOpen: true, isRevealed: false, hasClosed: false }],
       ]));
       expect(isPickingOver).toBe(false);
+    });
+
+    it('gives every round of a four-round bracket the contest\'s one window: open on the first round\'s matchups at Open, closed everywhere once the first game kicks off', async () => {
+      const firstKickoff = new Date('2027-01-10T18:00:00.000Z');
+      const definitions = ['def-wc', 'def-div', 'def-conf', 'def-sb'];
+      const rounds = definitions.map((slotDefinitionId, index) => buildCoveredSlot({
+        seasonSlotId: `round-${index + 1}`, slotDefinitionId, sportEventId: 'playoffs', startsAt: new Date(firstKickoff.getTime() + index * 7 * 24 * 60 * 60_000),
+      }));
+      const wildCard = {
+        sportEventId: 'playoffs', status: MatchStatus.SCHEDULED, games: [], slot: { seasonSlotId: 'round-1' },
+        sides: [{ sideNumber: 1, sportEventParticipantId: 'bills' }, { sideNumber: 2, sportEventParticipantId: 'chiefs' }],
+      };
+      const divisional = { ...wildCard, slot: { seasonSlotId: 'round-2' }, sides: [{ sideNumber: 1, sportEventParticipantId: 'ravens' }, { sideNumber: 2, sportEventParticipantId: null }] };
+      const playoffs = {
+        id: 'playoffs', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstKickoff,
+        slotDefinitions: definitions.map((id) => ({ id, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
+      };
+      const bracket = buildContest({ id: 'bracket', contestType: ContestType.BRACKET, status: ContestStatus.OPEN, sportEventIds: ['playoffs'], coveredSlots: rounds });
+      const windowsAt = async (now: Date) => buildService({
+        matches: { findBySportEvent: jest.fn(), findBySportEvents: jest.fn().mockResolvedValue([wildCard, divisional]) },
+        now: () => now,
+      }).findSlotPickWindows(bracket, new Map([['playoffs', playoffs]]) as unknown as Parameters<ContestService['findSlotPickWindows']>[1]);
+
+      const atOpen = await windowsAt(new Date(firstKickoff.getTime() - 60 * 60_000));
+      expect([...atOpen.pickWindows.values()]).toEqual(rounds.map(() => ({ closesAt: firstKickoff, isOpen: true, isRevealed: false, hasClosed: false })));
+      expect(atOpen.isPickingOver).toBe(false);
+
+      const afterKickoff = await windowsAt(new Date(firstKickoff.getTime() + 60_000));
+      expect([...afterKickoff.pickWindows.values()].map((window) => window.isOpen)).toEqual([false, false, false, false]);
+      expect(afterKickoff.isPickingOver).toBe(true);
+    });
+
+    it('gives a two-slot tiered contest one window, closing at its first slot\'s start', async () => {
+      const firstStart = new Date('2027-04-08T12:00:00.000Z');
+      const slots = [
+        buildCoveredSlot({ seasonSlotId: 'round-1', slotDefinitionId: 'def-r1', sportEventId: 'masters', startsAt: firstStart }),
+        buildCoveredSlot({ seasonSlotId: 'round-2', slotDefinitionId: 'def-r2', sportEventId: 'masters', startsAt: new Date(firstStart.getTime() + 24 * 60 * 60_000) }),
+      ];
+      const masters = {
+        id: 'masters', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstStart,
+        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
+      };
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents: jest.fn().mockResolvedValue([]) }, now: () => new Date(firstStart.getTime() - 60_000) });
+
+      const { pickWindows } = await service.findSlotPickWindows(
+        buildContest({ id: 'tiered', contestType: ContestType.TIERED, status: ContestStatus.OPEN, sportEventIds: ['masters'], coveredSlots: slots }),
+        new Map([['masters', masters]]) as unknown as Parameters<ContestService['findSlotPickWindows']>[1],
+      );
+
+      expect([...pickWindows.values()]).toEqual([
+        { closesAt: firstStart, isOpen: true, isRevealed: false, hasClosed: false },
+        { closesAt: firstStart, isOpen: true, isRevealed: false, hasClosed: false },
+      ]);
     });
 
     it('reads no games for a contest no event plays yet, and gives its slot no window', async () => {

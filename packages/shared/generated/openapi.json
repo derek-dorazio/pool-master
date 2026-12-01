@@ -40415,7 +40415,7 @@
             ]
           },
           "closesAt": {
-            "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+            "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
             "type": [
               "string",
               "null"
@@ -40793,7 +40793,7 @@
                   ]
                 },
                 "closesAt": {
-                  "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+                  "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
                   "type": [
                     "string",
                     "null"
@@ -42905,7 +42905,7 @@
                       ]
                     },
                     "closesAt": {
-                      "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+                      "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
                       "type": [
                         "string",
                         "null"
@@ -43345,7 +43345,7 @@
                         ]
                       },
                       "closesAt": {
-                        "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+                        "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
                         "type": [
                           "string",
                           "null"

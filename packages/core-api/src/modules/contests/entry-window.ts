@@ -320,9 +320,18 @@ export type SlotPickWindow = { closesAt: Date | null; isOpen: boolean; isReveale
 type SlotWindowMatch = Pick<SportEventRoundMatch, 'status' | 'sides'> & { slot: Pick<SportEventRoundMatch['slot'], 'seasonSlotId'>; games: readonly GameTiming[] };
 
 /**
- * The pick window of one covered slot of a contest, at `now`: the contest's cutoff taken on that
- * slot alone (`cutoffTiming`), opened by `areEventPicksOpen` once the slot's matchups are known
- * and revealed by `areEventPicksRevealed`. `matches` are the slot's event's games.
+ * Whose window a slot's picks follow (#2016): `SLOT`, its own, for a contest picked slot by slot
+ * (pick'em and survivor weeks); `CONTEST`, the contest's one window, closing at its first covered
+ * Game, for a contest picked once (a bracket over four rounds, a field contest).
+ */
+export const PickWindowScope = { SLOT: 'SLOT', CONTEST: 'CONTEST' } as const;
+export type PickWindowScope = (typeof PickWindowScope)[keyof typeof PickWindowScope];
+
+/**
+ * The pick window of one covered slot of a contest, at `now`: the contest's cutoff (`cutoffTiming`),
+ * taken on that slot alone for `SLOT` scope, opened by `areEventPicksOpen` once the slot's matchups
+ * are known and revealed by `areEventPicksRevealed`. `matches` are the slot's event's games. For
+ * `CONTEST` scope the caller passes the contest's first covered slot, whose window every slot shares.
  */
 export function slotPickWindow(
   contest: Pick<Contest, 'status' | 'drawnAt'>,
@@ -331,9 +340,10 @@ export function slotPickWindow(
   sportEvent: (EventTiming & { id: string; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>[] }) | undefined,
   matches: readonly SlotWindowMatch[],
   now: Date,
+  scope: PickWindowScope,
 ): SlotPickWindow {
   if (sportEvent === undefined) return { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false };
-  const ofSlot = cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME ? { ...cutoff, coveredSlots: [slot] } : cutoff;
+  const ofSlot = cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && scope === PickWindowScope.SLOT ? { ...cutoff, coveredSlots: [slot] } : cutoff;
   const timing = cutoffTiming(ofSlot, sportEvent, matches);
   // A slot played as a field (a golf round, a race) has no matchups to wait for.
   const playsMatches = sportEvent.slotDefinitions.some((definition) => definition.id === slot.slotDefinitionId && definition.matchFormat === MatchFormat.HEAD_TO_HEAD);

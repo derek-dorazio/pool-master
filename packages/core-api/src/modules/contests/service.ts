@@ -47,6 +47,7 @@ import type {
   SportEvent,
   SportEventRoundMatch,
   SquadMembership,
+  ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
 import {
   contestRoundCoverage,
@@ -63,6 +64,7 @@ import {
   entrySlotOfEvent,
   eventOfCoveredSlot,
   firstCoveredSlotOfEvent,
+  picksSlotBySlot,
   hasSubmittedAnySlot,
   LeagueMembershipStatus,
   LeagueRole,
@@ -154,6 +156,7 @@ import {
   type ContestCutoff,
   type EventTiming,
   isContestPickingOver,
+  PickWindowScope,
   slotPickWindow,
   type SlotPickWindow,
 } from './entry-window';
@@ -531,11 +534,16 @@ export class ContestService {
       contest.sportEventIds.length === 0 ? Promise.resolve([]) : this.deps.matches.findBySportEvents(contest.sportEventIds),
     ]);
     const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
-    const pickWindows = new Map(contest.coveredSlots.map((slot) => {
+    const windowOf = (slot: ContestCoveredSlot, scope: PickWindowScope) => {
       const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
       const ofEvent = sportEvent === undefined ? [] : matches.filter((match) => match.sportEventId === sportEvent.id);
-      return [slot.contestSeasonSlotId, slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now)] as const;
-    }));
+      return slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now, scope);
+    };
+    // A contest picked once (a bracket, a field contest) has one window, its first slot's under the
+    // whole contest's cutoff, which every slot shares; a weekly one gives each slot its own.
+    const first = contest.coveredSlots.at(0);
+    const contestWindow = picksSlotBySlot(contest) || first === undefined ? null : windowOf(first, PickWindowScope.CONTEST);
+    const pickWindows = new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, contestWindow ?? windowOf(slot, PickWindowScope.SLOT)] as const));
     return { pickWindows, isPickingOver: isContestPickingOver(contest, [...pickWindows.values()]) };
   }
 
