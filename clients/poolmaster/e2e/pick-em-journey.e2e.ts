@@ -3,6 +3,7 @@ import { adminApiHeaders, expectOk, type AuthHeaders } from './helpers/admin-api
 import { standardPricingRequest } from './helpers/standard-pricing';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
+import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { createTestEventThroughApi, findSeededSportLeagueThroughApi } from './helpers/test-event';
 import { registerFreshUser } from './helpers/user-session';
@@ -290,7 +291,7 @@ test('act 3: a new member joins, picks week 1\'s game, saves the tiebreaker on i
   const state = requireJourney();
   const { run, week1FieldRowIds } = state;
   const [week1Id] = state.eventIds;
-  const gamePicksPath = () => `/api/v1/selections/${state.contestId}/entries/${state.entryId}/events/${week1Id}/game-picks`;
+  const gamePicksPath = async () => `${await entrySlotRoute(page.request, state.contestId, state.entryId, week1Id)}/game-picks`;
 
   await test.step('register through the join link and accept', async () => {
     await page.goto(state.joinUrl);
@@ -319,7 +320,7 @@ test('act 3: a new member joins, picks week 1\'s game, saves the tiebreaker on i
 
   await test.step('pick the Bills', async () => {
     const billsTestId = `pick-em-game-1-1-team-${week1FieldRowIds['Bills']}`;
-    await submitAndRead(page, billsTestId, 'PUT', gamePicksPath());
+    await submitAndRead(page, billsTestId, 'PUT', await gamePicksPath());
     await expect(page.getByTestId(billsTestId)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('pick-em-picked-count')).toHaveText('1 of 1');
   });
@@ -328,8 +329,9 @@ test('act 3: a new member joins, picks week 1\'s game, saves the tiebreaker on i
     await expect(page.getByTestId('pick-em-submit')).toBeDisabled();
     await page.getByTestId('pick-em-tiebreaker-input').fill(String(TIEBREAKER));
     await expect(page.getByTestId('pick-em-submit')).toBeEnabled();
-    const savedResponse = page.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === gamePicksPath());
-    const submitted = await submitAndRead<{ status: string }>(page, 'pick-em-submit', 'POST', `${gamePicksPath()}/submit`);
+    const picksPath = await gamePicksPath();
+    const savedResponse = page.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === picksPath);
+    const submitted = await submitAndRead<{ status: string }>(page, 'pick-em-submit', 'POST', `${picksPath}/submit`);
     expect(submitted.status).toBe('SUBMITTED');
     expect(await (await savedResponse).json()).toMatchObject({ tiebreakerValue: TIEBREAKER });
   });
