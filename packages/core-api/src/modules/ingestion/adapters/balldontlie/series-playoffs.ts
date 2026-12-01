@@ -14,7 +14,7 @@
 
 import { seriesWinsNeeded, type Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, isDone, PROGRESS_BY_STATE } from './competition-status';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
@@ -38,39 +38,7 @@ export interface PlayoffsLeague {
    * where they fall in the same year (MLB's, the WNBA's).
    */
   playoffYearOffset: 0 | 1;
-  /**
-   * How the league's bracket is seeded, which the provider's slate loads whole (#1728); left out
-   * where the bracket is not built from the feed yet. See `series-playoff-bracket.ts`.
-   */
-  bracket?: PlayoffsBracketShape;
 }
-
-export const BracketShapeKind = {
-  /** Seeded 1 to n within each group: the NBA's conferences, or the WNBA as one. */
-  SEEDED: 'SEEDED',
-  /** Seeded by division within each conference, a division's winner meeting a wild card: the NHL's. */
-  DIVISIONS: 'DIVISIONS',
-  /** Six seeds a league, the top two waiting out the first round: MLB's. */
-  BYES: 'BYES',
-} as const;
-export type BracketShapeKind = (typeof BracketShapeKind)[keyof typeof BracketShapeKind];
-
-/** One conference of a division-seeded bracket: its name on a team, its region label, and its divisions in bracket order. */
-export interface DivisionBracketConference {
-  name: string;
-  label: string;
-  divisions: readonly string[];
-}
-
-/**
- * A bracket fixed by seed. `groups` seed their own half each, in bracket order, by a team's
- * conference code (null for a league seeded as one); `conferences` order a division bracket;
- * `leagues` order a bye bracket by a team's conference code (MLB's league).
- */
-export type PlayoffsBracketShape =
-  | { kind: typeof BracketShapeKind.SEEDED; groups: readonly string[] | null }
-  | { kind: typeof BracketShapeKind.DIVISIONS; conferences: DivisionBracketConference[] }
-  | { kind: typeof BracketShapeKind.BYES; leagues: ReadonlyArray<{ name: string; label: string }> };
 
 /** A team as a league's normalizer reads it. */
 export interface PlayoffTeam {
@@ -127,7 +95,7 @@ export interface PlayoffSeries {
 }
 
 /** A series' Game 1: the game numbered 1, which every series has. */
-export function seriesGameOne(series: Pick<PlayoffSeries, 'games'>): PlayoffGame {
+function seriesGameOne(series: Pick<PlayoffSeries, 'games'>): PlayoffGame {
   const first = series.games.find((each) => each.gameNumber === 1);
   if (first === undefined) throw new Error('A series has no Game 1.');
   return first.game;
@@ -140,7 +108,7 @@ export function seriesGameOne(series: Pick<PlayoffSeries, 'games'>): PlayoffGame
  * previous series. A team with a bye into round 2 (MLB's top seeds) meets a
  * round 1 winner, so its series is still round 2. Two teams meet in one series a postseason.
  */
-export function playoffSeries(games: readonly PlayoffGame[]): PlayoffSeries[] {
+function playoffSeries(games: readonly PlayoffGame[]): PlayoffSeries[] {
   const byPair = new Map<string, PlayoffGame[]>();
   for (const game of games) byPair.set(pairOf(game), [...(byPair.get(pairOf(game)) ?? []), game]);
   const series = [...byPair.values()]
@@ -155,6 +123,24 @@ export function playoffSeries(games: readonly PlayoffGame[]): PlayoffSeries[] {
     lastRoundOf.set(home.id, round);
     lastRoundOf.set(away.id, round);
     return { round, games };
+  });
+}
+
+/**
+ * Each series as one game of the slate (ADR 0011, #1728), at its Game 1 start, with each of its
+ * games by number, Game 1's home team at home. The bracket it lands in is the Season's seats
+ * (#2182): the slate finds a series' match by its two teams, never by the feed.
+ */
+export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderScheduledGame[] {
+  return playoffSeries(games).map((series) => {
+    const first = seriesGameOne(series);
+    return {
+      games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber })),
+      roundNumber: series.round,
+      homeTeamExternalId: participantFeedId(first.home.id),
+      awayTeamExternalId: participantFeedId(first.away.id),
+      scheduledAt: new Date(first.start),
+    };
   });
 }
 

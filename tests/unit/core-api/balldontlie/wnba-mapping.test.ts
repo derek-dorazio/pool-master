@@ -2,7 +2,7 @@ import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { wnbaGameListSchema, wnbaTeamListSchema, type WnbaGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-contract';
 import { isWnbaFranchise, toWnbaPlayoffGame, toWnbaPlayoffTeam, WNBA_PLAYOFFS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/wnba-mapping';
-import { playoffSeries } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 
@@ -35,7 +35,7 @@ describe('WNBA playoffs league', () => {
 
   it('names its three rounds with each one\'s series length and count, which a real bracket fills exactly', () => {
     const games = season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason);
-    const seriesByRound = WNBA_PLAYOFFS.rounds.map((_, index) => playoffSeries(games).filter((each) => each.round === index + 1).length);
+    const seriesByRound = WNBA_PLAYOFFS.rounds.map((_, index) => toPlayoffSeriesGames(games).filter((each) => each.roundNumber === index + 1).length);
 
     expect(WNBA_PLAYOFFS.rounds.map((round) => [round.name, round.seriesLength, round.seriesCount])).toEqual([
       ['WNBA First Round', 3, 4],

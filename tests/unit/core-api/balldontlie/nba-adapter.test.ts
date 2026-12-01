@@ -141,7 +141,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(detail?.participants).toHaveLength(4);
     });
 
-    it('gives a playoffs under way no bracket and reads no standings while its first round is not all out', async () => {
+    it('gives a playoffs under way each series as a game, Game 1\'s home team at home, with no bracket and no standings read', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -155,30 +155,17 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(requestLine(harness.api).filter((line) => line.startsWith('/nba/v1/standings'))).toEqual([]);
     });
 
-    it('seeds the bracket by conference, West first, the play-in\'s 7 and 8 seeds placed by whom they meet, not by their standings rank', async () => {
+    it('gives a whole playoffs no bracket or seed of its own and reads no standings: the Season\'s seats are the bracket, and a root admin sets its seeds', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('nba-2023-postseason', null);
 
-      const team = (id: number) => String(id);
-      // New Orleans ranked 7th in the West but lost the play-in to the Lakers, so meets Oklahoma City as the 8 seed.
-      expect(detail?.bracket?.filter((match) => match.roundNumber === 1).map((match) => [match.matchNumber, match.regionLabel, match.homeTeamExternalId, match.awayTeamExternalId])).toEqual([
-        [1, 'West', team(21), team(19)],
-        [2, 'West', team(13), team(7)],
-        [3, 'West', team(18), team(24)],
-        [4, 'West', team(8), team(14)],
-        [5, 'East', team(2), team(16)],
-        [6, 'East', team(6), team(22)],
-        [7, 'East', team(17), team(12)],
-        [8, 'East', team(20), team(23)],
-      ]);
-      expect(detail?.bracket?.filter((match) => match.roundNumber > 1).map((match) => [match.matchNumber, match.roundNumber, match.regionLabel, match.advancesTo?.roundNumber ?? null, match.advancesTo?.matchNumber ?? null])).toEqual([
-        [1, 2, 'West', 3, 1], [2, 2, 'West', 3, 1], [3, 2, 'East', 3, 2], [4, 2, 'East', 3, 2], [1, 3, 'West', 4, 1], [2, 3, 'East', 4, 1], [1, 4, null, null, null],
-      ]);
+      expect(detail?.bracket).toBeUndefined();
+      expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail?.rounds).toBe(4);
       expect(detail?.games).toHaveLength(15);
-      expect(requestLine(harness.api)).toContain('/nba/v1/standings?season=2023');
+      expect(requestLine(harness.api).filter((line) => line.startsWith('/nba/v1/standings'))).toEqual([]);
     });
 
     it('gives nothing for a season whose playoffs have no game yet', async () => {
