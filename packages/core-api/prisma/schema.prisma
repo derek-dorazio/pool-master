@@ -1865,31 +1865,45 @@ model ParticipantProviderMapping {
 // Contest
 // =============================================================================
 
+/// A league's contest on one Season of one sport league: how its entries pick, what it covers, and how
+/// far it has got (Set up, Open, Live, Final on screen).
+/// Definitive for: a contest, its type, its status and its cup weight.
 model Contest {
   id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId                 String              @map("league_id") @db.Uuid
+  /// Source: MEMBER (commissioner). Write: UPDATED.
   name                     String
+  /// Source: MEMBER (commissioner opens it) | SYSTEM (the contest lifecycle moves it to Live and Final, or back to Open). Write: UPDATED.
   status                   PrismaContestStatus @default(DRAFT)
+  /// Source: COPY (ContestConfigTemplate.contestType). Write: ONCE.
   contestType              PrismaContestType   @map("contest_type")
   /// The composite its picks are scored by (#2027): the sport league's profile when the contest
   /// was made, kept so a league picking another profile later does not change a running
   /// contest's scores. Null for a contest type that scores no composite.
+  /// Source: COPY (SportLeague.platformScoringProfileId). Write: ONCE.
   platformScoringProfileId String?             @map("platform_scoring_profile_id") @db.Uuid
   /// When the commissioner opened the contest to the league (#845); null for a draft, and for contests opened before it was kept.
+  /// Source: SYSTEM (the move to Open). Write: ONCE.
   openedAt                 DateTime?           @map("opened_at") @db.Timestamptz
+  /// Source: SYSTEM (the contest lifecycle's status moves). Write: UPDATED.
   endsAt                   DateTime?           @map("ends_at") @db.Timestamptz
   /// When the entry reminder sweep next looks at the contest (#1170): its next reminder's moment,
   /// the end of the quiet hours after it opened, or once its events or their times change. Null
   /// when no reminder is left; the sweep reads only contests whose moment has come.
+  /// Source: SYSTEM (the entry reminder sweep). Write: UPDATED.
   nextReminderAt           DateTime?           @map("next_reminder_at") @db.Timestamptz
   /// The sport league Season the contest is in (#2014): fixed at creation, and every slot it covers
   /// is one of this Season's (composite key on `ContestSeasonSlot`). Its cup is this Season's.
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId      String              @map("sport_league_season_id") @db.Uuid
   /// Its Season's championship year (#2021), copied at creation and held to the Season by the
   /// composite key below, so the two can never disagree: the year its cup, championship and
   /// history count it in, never the year it happened to settle.
+  /// Source: COPY (SportLeagueSeason.championshipYear). Write: ONCE.
   championshipYear         Int                 @map("championship_year")
   /// How much it counts toward its cup and the championship (#841); fixed once COMPLETED.
+  /// Source: MEMBER (commissioner, until Final). Write: UPDATED.
   cupWeight                PrismaCupWeight     @default(NORMAL) @map("cup_weight")
   createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
@@ -1926,16 +1940,24 @@ model Contest {
 /// the league's first contest of that season and sports league is created, and never deleted. Which
 /// contests count is worked out on read: the league's contests of the season and sports league,
 /// not NOT_COUNTED. Its name is built from the season and the sports league; there is no column.
+/// Definitive for: a league's cup for one sport league Season, and its crowning.
 model Cup {
   id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId            String                @map("league_id") @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId       String                @map("sport_league_id") @db.Uuid
   /// The sport league Season it adds up (#2014); the composite key keeps it the sport league's own.
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId String                @map("sport_league_season_id") @db.Uuid
+  /// Source: SYSTEM (OPEN at creation) | MEMBER (commissioner crowns it). Write: UPDATED.
   status              PrismaCupStatus       @default(OPEN)
   /// Set with CROWNED (database check), like the points table frozen with it.
+  /// Source: SYSTEM (the crowning). Write: ONCE.
   crownedAt           DateTime?             @map("crowned_at") @db.Timestamptz
+  /// Source: COPY (League.cupPointsScale, at crowning). Write: ONCE.
   crownedPointsScale  PrismaCupPointsScale? @map("crowned_points_scale")
+  /// Source: COPY (League.cupCustomPoints, at crowning). Write: ONCE.
   crownedCustomPoints Int[]                 @default([]) @map("crowned_custom_points")
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz
 
@@ -1951,18 +1973,28 @@ model Cup {
 }
 
 /// One squad's frozen place in a crowned cup (#841), written once at crowning.
+/// Definitive for: a squad's frozen place in a crowned cup.
 model CupStanding {
   id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Cup). Write: ONCE.
   cupId           String           @map("cup_id") @db.Uuid
+  /// Source: FK (Squad). Write: ONCE.
   squadId         String           @map("squad_id") @db.Uuid
+  /// Source: COMPUTED (`CupService.crown`, from the cup's contests' settled standings). Write: ONCE.
   position        Int
   /// "T2" for a shared 2nd.
+  /// Source: COMPUTED (`CupService.crown`, from the cup's contests' settled standings). Write: ONCE.
   displayPosition String           @map("display_position")
   /// Tenths of a point.
+  /// Source: COMPUTED (`CupService.crown`, from the cup's contests' settled standings). Write: ONCE.
   points          Int
+  /// Source: COMPUTED (`CupService.crown`, from the cup's contests' settled standings). Write: ONCE.
   wins            Int
+  /// Source: COMPUTED (`CupService.crown`, from the cup's contests' settled standings). Write: ONCE.
   podiums         Int
+  /// Source: COMPUTED (`CupService.crown`, from the cup's contests' settled standings). Write: ONCE.
   contestsCounted Int              @map("contests_counted")
+  /// Source: COMPUTED (`CupService.crown`, from the cup's contests' settled standings). Write: ONCE.
   trophy          PrismaCupTrophy?
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
 
@@ -1979,21 +2011,32 @@ model CupStanding {
 /// when the contest goes final, from its best entry's frozen place and the league's points table
 /// at that moment, so a later table or weight change never shifts a past year. A contest counts in
 /// the calendar year it went final, in US Eastern.
+/// Definitive for: a squad's championship points from one settled contest.
 model LeagueYearFinish {
   id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId         String          @map("league_id") @db.Uuid
+  /// Source: COPY (Contest.championshipYear). Write: ONCE.
   year             Int
+  /// Source: FK (Squad). Write: ONCE.
   squadId          String          @map("squad_id") @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId        String          @map("contest_id") @db.Uuid
   /// The squad's best entry's place, 1 best.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
   place            Int
   /// Entries sharing the place, the squad's own included, for the point split.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
   tiedCount        Int             @map("tied_count")
   /// Entries ranked in the contest.
+  /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: ONCE.
   rankedEntryCount Int             @map("ranked_entry_count")
+  /// Source: COPY (Contest.cupWeight, at settlement). Write: ONCE.
   weight           PrismaCupWeight
   /// Tenths of a point, from the points table and weight at settlement.
+  /// Source: COMPUTED (settlement, from the league's points table and the weight). Write: ONCE.
   points           Int
+  /// Source: SYSTEM. Write: ONCE.
   settledAt        DateTime        @map("settled_at") @db.Timestamptz
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
@@ -2011,12 +2054,17 @@ model LeagueYearFinish {
 /// A league's year in review (#872): its commissioner sent every squad its year's email. One per
 /// league and year; the unique key is what stops two presses sending twice, and its existence
 /// clears the "ready to send" banner.
+/// Definitive for: that a league's year in review was sent.
 model LeagueYearReview {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId         String   @map("league_id") @db.Uuid
   /// The championship year reviewed (#2021): one the league has closed.
+  /// Source: MEMBER (commissioner sends the review). Write: ONCE.
   championshipYear Int      @map("championship_year")
+  /// Source: FK (User). Write: ONCE.
   sentByUserId     String?  @map("sent_by_user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   sentAt           DateTime @default(now()) @map("sent_at") @db.Timestamptz
 
   league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
@@ -2031,10 +2079,14 @@ model LeagueYearReview {
 /// year in the sport leagues the league ran contests in has finished its last slot and every
 /// contest in the year is final (drafts that can never open aside). A year with no row is open; a
 /// row is never deleted, so a year never reopens, and no contest is created into it.
+/// Definitive for: that a league's championship year is closed.
 model LeagueChampionshipYear {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId         String   @map("league_id") @db.Uuid
+  /// Source: COMPUTED (the year close, once its Seasons and contests are over). Write: ONCE.
   championshipYear Int      @map("championship_year")
+  /// Source: SYSTEM. Write: ONCE.
   closedAt         DateTime @map("closed_at") @db.Timestamptz
 
   league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
@@ -2043,16 +2095,19 @@ model LeagueChampionshipYear {
   @@map("league_championship_years")
 }
 
-// One event a contest covers (#713). Every contest has at least one: a golf or race contest has
-// one row, a majors pool or a pick'em season one per event. `sequence` is the events' order by
-// start, which the server keeps when the commissioner adds or removes events.
 /// A Season slot a contest covers (#2014, plan §7): the template's listed slots ∩ the chosen event's
-/// or Season's slots, as its coverage mode allows, copied once at creation (no later slot joins).
+/// or Season's slots, as its coverage mode allows, written at creation and replaced whole only while
+/// the contest is Set up (`setContestCoverage`).
 /// The slot's event is the one covering it (`SportEventSlot`); play order is the slots' own.
+/// Definitive for: which Season slots a contest covers.
 model ContestSeasonSlot {
   id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId                          String   @map("contest_id") @db.Uuid
+  /// Source: COPY (Contest.sportLeagueSeasonId). Write: ONCE.
   sportLeagueSeasonId                String   @map("sport_league_season_id") @db.Uuid
+  /// Rows are written at creation and replaced whole when a commissioner changes the event while the contest is Set up (`setContestCoverage`).
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
@@ -2071,13 +2126,21 @@ model ContestSeasonSlot {
   @@map("contest_season_slots")
 }
 
+/// A contest's settings, taken from its template at creation and editable while Set up.
+/// Definitive for: a contest's rules (its configuration).
 model ContestConfiguration {
   id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId            String   @unique @map("contest_id") @db.Uuid
+  /// Source: FK (ContestConfigTemplate). Write: ONCE.
   templateId           String   @map("template_id") @db.Uuid
+  /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   configJson           Json?    @map("config_json")
+  /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   minimumEntries       Int?     @map("minimum_entries")
+  /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   maxEntriesPerSquad   Int?     @map("max_entries_per_squad")
+  /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   totalPrizePoolAmount Float?   @map("total_prize_pool_amount")
   createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2090,22 +2153,34 @@ model ContestConfiguration {
   @@map("contest_configurations")
 }
 
+/// A contest setup a commissioner starts from, one sport league's.
+/// Definitive for: a contest setup (template) and the rules it starts a contest with.
 model ContestConfigTemplate {
   id            String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The sport league whose events this template is offered for. Every setup belongs to one
   /// league (#1825): golf's PGA TOUR and LPGA Tour each have their own copy of the same setups,
   /// seeded by migration, so a league's setups can change without touching another's.
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId String                     @map("sport_league_id") @db.Uuid
   /// A `ContestType` value: how an entry in a contest created from this template picks.
+  /// Source: MIGRATION. Write: ONCE.
   contestType   PrismaContestType          @map("contest_type")
+  /// Source: MIGRATION. Write: ONCE.
   templateKey   String                     @map("template_key") @db.VarChar(100)
+  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   name          String                     @db.VarChar(120)
+  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   description   String                     @db.VarChar(500)
+  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   sortOrder     Int                        @map("sort_order")
+  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   isDefault     Boolean                    @default(false) @map("is_default")
+  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   active        Boolean                    @default(true)
+  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   configJson    Json                       @map("config_json")
   /// How a contest made from the template covers its slot definitions (#2010).
+  /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   coverageMode  PrismaTemplateCoverageMode @map("coverage_mode")
   createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
@@ -2128,10 +2203,14 @@ model ContestConfigTemplate {
 /// says how a contest takes them. The composite keys keep the definition in the template's own
 /// sport league, and a definition is listed once per template. A definition with a template
 /// pointing at it cannot be deleted.
+/// Definitive for: which slot definitions a contest setup covers.
 model ContestConfigTemplateSlot {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (ContestConfigTemplate). Write: ONCE.
   templateId                   String   @map("template_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot; MIGRATION | ADMIN, rows replaced on save). Write: ONCE.
   sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
 
@@ -2147,24 +2226,32 @@ model ContestConfigTemplateSlot {
 /// "Championship Weekend", at /play/<sport>/<slug>. A curated grouping, not a series: its offers
 /// name the contest setups it starts, each on its own sport league's series. Reference data,
 /// seeded by migrations like contest templates, so every environment has the same pages.
+/// Definitive for: a public event page and the slot it shows.
 model EventPage {
   id                           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
   sport                        PrismaSport
   /// The page's URL name within its sport: lower case letters and digits in words joined by
   /// single dashes (`isUrlSegment`, checked by the table too). Stored, never derived, and
   /// evergreen: it names the page, not a year.
+  /// Source: MIGRATION. Write: ONCE.
   urlSegment                   String      @map("url_segment") @db.VarChar(100)
   /// Where the page sits among its sport's pages wherever they are listed together (How to
   /// Play's Coming up row). Lower comes first.
+  /// Source: MIGRATION. Write: ONCE.
   displayOrder                 Int         @map("display_order")
   /// False retires the page: its URL redirects to `redirectToPageId`, or says it has moved.
+  /// Source: MIGRATION. Write: ONCE.
   isActive                     Boolean     @default(true) @map("is_active")
   /// The page a retired page's URL now goes to; null when it has no successor.
+  /// Source: FK (EventPage; MIGRATION). Write: ONCE.
   redirectToPageId             String?     @map("redirect_to_page_id") @db.Uuid
   /// The sport league whose slot the page shows (#2050).
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String      @map("sport_league_id") @db.Uuid
   /// The slot definition the page shows (#2010, #2050): every offer on it is shown with the next
   /// Season slot of it not yet over. One of the page's sport league's definitions.
+  /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId String      @map("sport_league_competition_slot_id") @db.Uuid
   createdAt                    DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
@@ -2186,18 +2273,23 @@ model EventPage {
 
 /// One way to play on an event page (#1007): a contest setup on one sport league's series. The
 /// page shows it with the series' next edition, the one under way or else the soonest upcoming.
+/// Definitive for: a contest setup offered on an event page.
 model EventPageOffer {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The page it is offered on, which names the slot definition every offer on it is shown with
   /// (#2050): an offer carries only its page and its setup.
+  /// Source: FK (EventPage). Write: ONCE.
   eventPageId String   @map("event_page_id") @db.Uuid
   /// The contest setup the offer starts as (a template key alone is not unique), one of the
   /// page's sport league's: the setup holds the coverage.
+  /// Source: FK (ContestConfigTemplate). Write: ONCE.
   templateId  String   @map("template_id") @db.Uuid
   /// Where the offer sits on its page, first first.
+  /// Source: MIGRATION. Write: ONCE.
   sortOrder   Int      @map("sort_order")
   /// The offer whose edition heads the page: its dates are the page's. One per page at most (a
   /// partial unique index the migration adds, which Prisma cannot declare).
+  /// Source: MIGRATION. Write: ONCE.
   isPrimary   Boolean  @default(false) @map("is_primary")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2210,12 +2302,21 @@ model EventPageOffer {
   @@map("event_page_offers")
 }
 
+/// One scoring rule a contest's configuration applies to its picks, by a scoring definition
+/// key from code.
+/// Definitive for: a contest's participant scoring rules.
 model ParticipantContestScoringRule {
   id                             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ContestConfiguration). Write: ONCE.
   contestConfigurationId         String   @map("contest_configuration_id") @db.Uuid
+  /// A scoring definition's key in code, not a foreign key.
+  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
   participantScoringDefinitionId String   @map("participant_scoring_definition_id") @db.VarChar(100)
+  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
   sortOrder                      Int      @map("sort_order")
+  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
   config                         Json     @default("{}")
+  /// Source: COPY (the template's scoring) | MEMBER (commissioner, while Set up). Write: ONCE.
   active                         Boolean  @default(true)
   createdAt                      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                      DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2230,14 +2331,21 @@ model ParticipantContestScoringRule {
 // Entry & Picks
 // =============================================================================
 
+/// One entry of a squad in a contest.
+/// Definitive for: a contest entry and its name.
 model ContestEntry {
   id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId                  String   @map("contest_id") @db.Uuid
+  /// Source: FK (Squad). Write: ONCE.
   squadId                    String   @map("squad_id") @db.Uuid
+  /// Source: SYSTEM (the squad's next number in the contest). Write: ONCE.
   entryNumber                Int      @default(1) @map("entry_number")
+  /// Source: MEMBER (at entry and rename). Write: UPDATED.
   name                       String
   /// The entry's place in the last live standings email of its contest (#877), which the next
   /// one's movement is measured from. Null until a standings email has gone out.
+  /// Source: COMPUTED (the live standings email, from the board it sent). Write: UPDATED.
   lastStandingsEmailPosition Int?     @map("last_standings_email_position")
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2266,16 +2374,23 @@ model ContestEntry {
 /// contest type one, for its first covered slot (a bracket is submitted once, a field contest
 /// never spans events). Only a slot the entry submitted counts. The composite key keeps the slot
 /// one of the entry's own contest.
+/// Definitive for: an entry's submit status and tiebreaker guess for one covered slot.
 model ContestEntrySlot {
   id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
   contestEntryId      String                   @map("contest_entry_id") @db.Uuid
+  /// Source: COPY (ContestEntry.contestId). Write: ONCE.
   contestId           String                   @map("contest_id") @db.Uuid
+  /// Source: FK (ContestSeasonSlot). Write: ONCE.
   contestSeasonSlotId String                   @map("contest_season_slot_id") @db.Uuid
+  /// Source: MEMBER (submit) | SYSTEM (a random draw submits). Write: UPDATED.
   status              PrismaContestEntryStatus @default(DRAFT)
+  /// Source: SYSTEM (when submitted). Write: UPDATED.
   submittedAt         DateTime?                @map("submitted_at") @db.Timestamptz
   /// The entry's tiebreaker guess (#717, #2016), stored once: the total points of the slot's
   /// tiebreaker game in a prediction contest, the entry's tiebreaker in a roster contest. Null
   /// until given.
+  /// Source: MEMBER. Write: UPDATED.
   tiebreakerValue     Int?                     @map("tiebreaker_value")
   createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
@@ -2296,20 +2411,29 @@ model ContestEntrySlot {
 /// open are the prediction service's checks. A pick on a game the feed postpones, or moves to
 /// another slot, is voided (#2016): it stays, with when and why, and counts for nothing. A new pick
 /// on the game replaces it. Database check: `voidedAt` and `voidReason` are set together.
+/// Definitive for: an entry's pick of one game, and its voiding.
 model ContestEntryRoundMatchPrediction {
   id                         String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
   contestEntryId             String                      @map("contest_entry_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatch). Write: ONCE.
   sportEventRoundMatchId     String                      @map("sport_event_round_match_id") @db.Uuid
   /// The team picked to win. In a bracket a later game's side means "the winner of the game
   /// before", which can win while the team picked is out, so the team is kept with its side.
+  /// Source: MEMBER (the team picked). Write: UPDATED.
   sportEventParticipantId    String                      @map("sport_event_participant_id") @db.Uuid
   /// The match side picked to win (#2046). There are no tie picks (#2016).
+  /// Source: MEMBER (the side picked). Write: UPDATED.
   sportEventRoundMatchSideId String                      @map("sport_event_round_match_side_id") @db.Uuid
+  /// Source: MEMBER. Write: UPDATED.
   confidence                 Int?
+  /// Source: SYSTEM. Write: UPDATED.
   pickedAt                   DateTime                    @map("picked_at") @db.Timestamptz
   /// When the pick was voided; null for a pick that stands.
+  /// Source: SYSTEM (the sync postpones or moves the game). Write: ONCE.
   voidedAt                   DateTime?                   @map("voided_at") @db.Timestamptz
   /// Why the pick was voided; null for a pick that stands.
+  /// Source: SYSTEM (the sync postpones or moves the game). Write: ONCE.
   voidReason                 PrismaPredictionVoidReason? @map("void_reason")
   createdAt                  DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
@@ -2340,15 +2464,24 @@ model ContestEntryRoundMatchPrediction {
 /// `contestEntry.contestId`: the leaderboard read is per contest and this table's primary
 /// access path, so it gets a covering index instead of a join. Settlement's upsert is its
 /// single writer.
+/// Definitive for: an entry's settled place and total in its contest.
 model ContestEntryStanding {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (ContestEntry.contestId). Write: ONCE.
   contestId       String    @map("contest_id") @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
   contestEntryId  String    @unique @map("contest_entry_id") @db.Uuid
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   position        Int?
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   displayPosition String?   @map("display_position") @db.VarChar(20)
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   scoredPickCount Int       @map("scored_pick_count")
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   totalScore      Int?      @map("total_score")
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   asOf            DateTime? @map("as_of") @db.Timestamptz
+  /// Source: SYSTEM (settlement). Write: ONCE.
   settledAt       DateTime  @map("settled_at") @db.Timestamptz
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -2360,19 +2493,29 @@ model ContestEntryStanding {
   @@map("contest_entry_standings")
 }
 
-// An entry's settled result in one covered slot of its contest (#713, #2016): the weekly winner
-// in pick'em, one major's result in a majors pool. The contest total stays on
-// ContestEntryStanding; the columns mirror it, narrowed to the slot. Written only by settlement.
+/// An entry's settled result in one covered slot of its contest (#713, #2016): the weekly winner
+/// in pick'em, one major's result in a majors pool. The contest total stays on
+/// ContestEntryStanding; the columns mirror it, narrowed to the slot. Written only by settlement.
+/// Definitive for: an entry's settled place and total in one covered slot.
 model ContestEntrySlotStanding {
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (ContestEntry.contestId). Write: ONCE.
   contestId           String    @map("contest_id") @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
   contestEntryId      String    @map("contest_entry_id") @db.Uuid
+  /// Source: FK (ContestSeasonSlot). Write: ONCE.
   contestSeasonSlotId String    @map("contest_season_slot_id") @db.Uuid
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   position            Int?
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   displayPosition     String?   @map("display_position") @db.VarChar(20)
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   scoredPickCount     Int       @map("scored_pick_count")
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   totalScore          Int?      @map("total_score")
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
   asOf                DateTime? @map("as_of") @db.Timestamptz
+  /// Source: SYSTEM (settlement). Write: ONCE.
   settledAt           DateTime  @map("settled_at") @db.Timestamptz
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -2391,31 +2534,40 @@ model ContestEntrySlotStanding {
 /// (a score save, a sync, a settlement), so every viewer's poll is one read of this row instead of
 /// a computation from every entry, pick and field row. No history is kept: the row goes with its
 /// contest.
+/// Definitive for: none, a cache of the computed leaderboard.
 model ContestLeaderboardSnapshot {
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId           String    @map("contest_id") @db.Uuid
   /// The covered slot whose picks it shows (#2016), or null for the board a viewer gets when
   /// naming none (the latest slot whose picks are revealed). The (contest, slot) unique key is
   /// NULLS NOT DISTINCT (set in the migration), so a contest has one default board. Prisma cannot
   /// say NULLS NOT DISTINCT: if a generated migration ever recreates this index, add the clause
   /// back to it by hand.
+  /// Source: FK (ContestSeasonSlot). Write: ONCE.
   contestSeasonSlotId String?   @map("contest_season_slot_id") @db.Uuid
   /// Goes up by one on every write: what a poll's ETag is built from (#1436).
+  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
   version             Int       @default(1)
   /// The board format it was written under (#1761): one older than the code's
   /// `LEADERBOARD_BOARD_FORMAT` is never served, but computed again. 0 is a row written by a task
   /// still running code from before formats were counted, during the deploy that adds this.
+  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
   boardFormat         Int       @default(0) @map("board_format")
   /// When the rebuild that wrote it began reading. A rebuild that began earlier never overwrites
   /// it, so a slow rebuild of older scores cannot replace a newer board.
+  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
   computedFrom        DateTime  @map("computed_from") @db.Timestamptz
   /// The contest's own `updatedAt` it was computed under: a contest changed since (its status,
   /// its name) is computed again on the next read.
+  /// Source: COPY (Contest.updatedAt, when computed). Write: UPDATED.
   contestUpdatedAt    DateTime  @map("contest_updated_at") @db.Timestamptz
   /// When the next of the contest's events not yet revealed in it starts, after which the board
   /// must be computed again to show it; null when every event is revealed.
+  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
   validUntil          DateTime? @map("valid_until") @db.Timestamptz
   /// The board as the API answers it.
+  /// Source: COMPUTED (the leaderboard rebuild job). Write: UPDATED.
   board               Json      @db.JsonB
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -2433,16 +2585,24 @@ model ContestLeaderboardSnapshot {
 /// the field (`sport_event_participants` ids) and the entries in. Dealing round-robin from
 /// those two orders reproduces every pick. One per contest; the unique key is what stops two
 /// presses racing from dealing twice.
+/// Definitive for: a random-draw contest's draw.
 model ContestDraw {
   id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId                          String   @unique @map("contest_id") @db.Uuid
+  /// Source: SYSTEM (random, at the draw). Write: ONCE.
   seed                               String   @db.VarChar(64)
+  /// Source: COMPUTED (the seeded shuffle of the field). Write: ONCE.
   fieldOrder                         String[] @map("field_order") @db.Uuid
+  /// Source: COMPUTED (the seeded shuffle of the entries). Write: ONCE.
   entryOrder                         String[] @map("entry_order") @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   drawnByUserId                      String?  @map("drawn_by_user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   drawnAt                            DateTime @default(now()) @map("drawn_at") @db.Timestamptz
   /// The covered slot whose dealt picks the entries' sweepstakes receipts are still to list (#1171,
   /// #2014): the draw sets it, and the next lifecycle sweep sends them and clears it. Null once sent.
+  /// Source: FK (ContestSeasonSlot; set by the draw, cleared by the lifecycle sweep). Write: UPDATED.
   receiptsPendingContestSeasonSlotId String?  @map("receipts_pending_contest_season_slot_id") @db.Uuid
 
   contest                          Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -2457,9 +2617,12 @@ model ContestDraw {
 /// The one Game a squares contest is played on (#711, #2050): a Game of a covered slot's match,
 /// chosen at setup (a best-of series has several; the choice defaults to Game 1). Its kickoff
 /// closes the contest. The service keeps it inside the contest's covered slots.
+/// Definitive for: which Game a squares contest is played on.
 model ContestSquaresGame {
   id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId                  String   @unique @map("contest_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatchGame; the commissioner's choice at setup). Write: UPDATED.
   sportEventRoundMatchGameId String   @map("sport_event_round_match_game_id") @db.Uuid
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2475,13 +2638,20 @@ model ContestSquaresGame {
 /// claimed before the digits are drawn. Only claimed boxes have a row; the reader draws the other
 /// boxes of the 10x10 grid empty. The unique key on (contest, row, column) is what stops two
 /// people taking one box at once; `contestId` is the entry's, kept in step by the composite key.
+/// Definitive for: a claimed squares box.
 model ContestEntrySquare {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (ContestEntry.contestId). Write: ONCE.
   contestId       String   @map("contest_id") @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
   contestEntryId  String   @map("contest_entry_id") @db.Uuid
+  /// Source: MEMBER (the box claimed). Write: ONCE.
   rowIndex        Int      @map("row_index")
+  /// Source: MEMBER (the box claimed). Write: ONCE.
   columnIndex     Int      @map("column_index")
+  /// Source: FK (User). Write: ONCE.
   claimedByUserId String?  @map("claimed_by_user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   claimedAt       DateTime @default(now()) @map("claimed_at") @db.Timestamptz
 
   contest      Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -2497,13 +2667,20 @@ model ContestEntrySquare {
 /// A squares contest's digits (#711): 0 to 9 shuffled once for the rows (the away team) and once
 /// for the columns (the home team), replayable from the seed. Its existence closes claiming, as a
 /// random draw's closes entries; the unique key stops two presses drawing twice.
+/// Definitive for: a squares contest's digits.
 model ContestSquaresDraw {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId     String   @unique @map("contest_id") @db.Uuid
+  /// Source: SYSTEM (random, at the draw). Write: ONCE.
   seed          String   @db.VarChar(64)
+  /// Source: COMPUTED (the seeded shuffle). Write: ONCE.
   rowDigits     Int[]    @map("row_digits")
+  /// Source: COMPUTED (the seeded shuffle). Write: ONCE.
   columnDigits  Int[]    @map("column_digits")
+  /// Source: FK (User). Write: ONCE.
   drawnByUserId String?  @map("drawn_by_user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   drawnAt       DateTime @default(now()) @map("drawn_at") @db.Timestamptz
 
   contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -2516,15 +2693,24 @@ model ContestSquaresDraw {
 /// Each scoring moment's winning box, frozen when a squares contest settles (#711, design Q3.7),
 /// so a score correction after Final cannot move it. `periodNumber` runs 1 to the game's period
 /// count, the last being the final score, overtime included. No entry when nobody held the box.
+/// Definitive for: a squares contest's settled winning box per scoring moment.
 model ContestSquaresWinner {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId      String   @map("contest_id") @db.Uuid
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
   periodNumber   Int      @map("period_number")
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
   homeScore      Int      @map("home_score")
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
   awayScore      Int      @map("away_score")
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
   rowIndex       Int      @map("row_index")
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
   columnIndex    Int      @map("column_index")
+  /// Source: FK (ContestEntry). Write: ONCE.
   contestEntryId String?  @map("contest_entry_id") @db.Uuid
+  /// Source: SYSTEM (settlement). Write: ONCE.
   settledAt      DateTime @map("settled_at") @db.Timestamptz
 
   contest      Contest       @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -2538,15 +2724,27 @@ model ContestSquaresWinner {
 /// A pick on a contest entry — references a SportEventParticipant.
 /// One participant an entry picked: a roster pick, the only kind of contest that picks
 /// participants. An entry picks a participant at most once (`uq_pick_entry_participant`, #2042).
+/// Definitive for: a roster pick of one field row by an entry.
 model ContestEntryPick {
   id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
   entryId                 String   @map("entry_id") @db.Uuid
+  /// Source: FK (SportEventParticipant; the member's pick, or the random draw's). Write: ONCE.
   sportEventParticipantId String   @map("sport_event_participant_id") @db.Uuid
+  /// No code writes it: a pick's tier is read from the field row's valuation (see the findings).
+  /// Source: UNKNOWN. Write: UNKNOWN.
   tier                    String?  @db.VarChar(50)
+  /// No code writes it: a pick's price is read from the field row's valuation (see the findings).
+  /// Source: UNKNOWN. Write: UNKNOWN.
   cost                    Decimal? @db.Decimal(12, 2)
+  /// True for a random draw's picks.
+  /// Source: SYSTEM. Write: ONCE.
   isAutoPicked            Boolean  @default(false) @map("is_auto_picked")
+  /// Source: COMPUTED (the contest type's selection engine) | SYSTEM (the random draw). Write: ONCE.
   lineupSlot              Int?     @map("lineup_slot")
+  /// Source: SYSTEM (the contest's pick count, or the draw's order). Write: ONCE.
   pickSequence            Int?     @map("pick_sequence")
+  /// Source: SYSTEM. Write: ONCE.
   pickedAt                DateTime @default(now()) @map("picked_at") @db.Timestamptz
   createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz
