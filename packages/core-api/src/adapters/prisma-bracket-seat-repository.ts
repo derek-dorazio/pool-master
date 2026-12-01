@@ -6,7 +6,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { BracketSeatRepository, BracketSeatTeam, EventBracketSeats } from '@poolmaster/shared/db';
+import type { BracketSeatRepository, BracketSeatTeam, FieldSeed, EventBracketSeats } from '@poolmaster/shared/db';
 
 export class PrismaBracketSeatRepository implements BracketSeatRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -59,13 +59,18 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     };
   }
 
-  async setTeams(teams: readonly BracketSeatTeam[]): Promise<void> {
-    if (teams.length === 0) return;
+  async setTeams(teams: readonly BracketSeatTeam[], seeds: readonly FieldSeed[] = []): Promise<void> {
+    if (teams.length === 0 && seeds.length === 0) return;
     // A seat's team is unique on its Season slot, so a swap of two teams clears both before setting either.
     await this.prisma.$transaction([
-      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { participantId: null } }),
+      ...(teams.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { participantId: null } })]),
       // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync
       ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { participantId: team.participantId } })])),
+      // poolmaster-allow-query-in-loop: one update per distinct seed, a bracket's seeds at most
+      ...[...new Set(seeds.map((seed) => seed.seedNumber))].map((seedNumber) => this.prisma.sportEventParticipant.updateMany({
+        where: { id: { in: seeds.filter((seed) => seed.seedNumber === seedNumber).map((seed) => seed.sportEventParticipantId) } },
+        data: { seedNumber },
+      })),
     ]);
   }
 }

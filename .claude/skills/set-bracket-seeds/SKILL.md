@@ -41,7 +41,8 @@ inferred*).
 
 - **Never type a seed onto a synced event's field row.** The field grid refuses it
   (`SPORT_EVENT_SEEDS_FROM_FEED`): a synced event's field seeds are the feed's. A missing seed is
-  a seat.
+  a seat, and setting the seat gives the team's field row that seed, which seed tiers, prices,
+  the upset bonus and the `SEEDS_PRESENT` ready check read.
 - **A seat the feed seeds later takes the feed's team.** If the feed seeds a team elsewhere, its
   old seat lets it go. Re-read the seats after a sync before setting them again.
 - **Test data goes in through the API or a migration**, never by hand in the database

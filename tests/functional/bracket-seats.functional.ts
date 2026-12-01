@@ -65,7 +65,7 @@ async function seatedLeague(): Promise<string> {
 }
 
 describe('SDK Functional: a slot\'s bracket seats', () => {
-  it('lets a root admin fill a draft\'s empty seats from the bracket, keeping a warning open until every seat holds a team, and refuses a team twice, a row outside the field and a released event', async () => {
+  it('lets a root admin fill a draft\'s empty seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a row outside the field and a released event', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Seats Admin' });
     await promoteToRootAdmin(admin);
@@ -106,6 +106,9 @@ describe('SDK Functional: a slot\'s bracket seats', () => {
     });
     const afterSave = expectMatchesSchema(SlotBracketSeatsResponseSchema, saved.data).slot;
     expect(afterSave.seats.filter((seat) => seat.filled).map((seat) => [seat.seed, seat.sportEventParticipantId])).toEqual([[1, rowOf('Owls')], [2, rowOf('Hawks')]]);
+    // A seated team's field row takes its seat's seed, which seed tiers and SEEDS_PRESENT read.
+    const seedsOfField = async () => new Map(expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants.map((row) => [row.id, row.seedNumber]));
+    expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), null]]));
     const openWarning = () => db.providerSyncFinding.findMany({ where: { sportEventId: eventId, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } });
     expect(await openWarning()).toHaveLength(1);
     const checks = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];
@@ -129,6 +132,7 @@ describe('SDK Functional: a slot\'s bracket seats', () => {
       body: { seats: [{ seatId: seatOf(3), sportEventParticipantId: rowOf('Crows') }, { seatId: seatOf(4), sportEventParticipantId: dovesRow }] },
     });
     expect(await openWarning()).toEqual([]);
+    expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), 3], [dovesRow, 4]]));
     const filled = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];
     expect(filled.find((check) => check.key === 'SEATS_FILLED')).toMatchObject({ passed: true, value: 0 });
 

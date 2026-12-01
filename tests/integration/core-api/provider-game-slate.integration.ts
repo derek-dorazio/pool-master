@@ -324,7 +324,7 @@ describe('Provider game slate (#1728)', () => {
     expect(seats.map((seat) => seat.participantId)).toEqual([1, 2, 3, 4].map((seed) => participantOfRow.get(seedRow(seed) ?? '')));
   });
 
-  it('keeps a BRACKET_SEATS_EMPTY warning open while seats the feed sends no seed for are empty, and loads the teams a root admin sets there on the next sync', async () => {
+  it('keeps a BRACKET_SEATS_EMPTY warning open while seats the feed sends no seed for are empty, and loads the teams a root admin sets there, with their seats\' seeds on the field, on the next sync', async () => {
     const prisma = getPrisma();
     const { event, externalId, semifinal, team, row } = await seatedPlayoff(new Set([1, 2]));
     const games: ProviderScheduledGame[] = [[2, 1], [4, 3]].map(([home, away], index) => ({
@@ -352,6 +352,11 @@ describe('Provider game slate (#1728)', () => {
     expect(second.sides.map((side) => side.sportEventParticipantId)).toEqual([row.get(3), row.get(4)]);
     // A seat the admin set stands: the feed gives its team no seed, so the sync keeps it.
     expect(await openWarnings()).toBe(0);
+    // Each seated team's field row carries its seat's seed, so seed tiers, the upset bonus and
+    // SEEDS_PRESENT (which counts the rows with none) see the admin's seeds, and the sync keeps them.
+    const fieldSeeds = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, seedNumber: true } });
+    expect(new Map(fieldSeeds.map((each) => [each.id, each.seedNumber]))).toEqual(new Map([1, 2, 3, 4].map((seed) => [row.get(seed), seed])));
+    expect(await prisma.sportEventParticipant.count({ where: { sportEventId: event.id, seedNumber: null } })).toBe(0);
   });
 
   it('reads a slot\'s seats in the same number of statements for 2 seats as for 20: the event, its seats and its field each one read', async () => {
