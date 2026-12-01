@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
 
@@ -16,6 +16,7 @@ const LEAGUE: RatingLeague = {
   currentSeasonId: 'season-1',
   ratingProfile: { gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 },
   platformScoringProfileId: 'composite-1',
+  providerCode: ProviderCode.BALLDONTLIE,
 };
 
 const rosterRow = (participantId: string, teamParticipantId: string, overrides: Partial<RatingRosterRow> = {}): RatingRosterRow => ({
@@ -158,6 +159,30 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
     })]);
   });
 
+  it('writes a backfill of the missing box scores from the league\'s provider with the ratings when a window Game has no stats', async () => {
+    const store = ratingStore({ roster: [rosterRow('p1', 'team-a')], games: [game('g2', ['team-a', 'team-x']), game('g1', ['team-a', 'team-x'])], scored: { g1: { p1: 8 } } });
+
+    await store.service.rateLeague('league-1');
+
+    expect(store.written[0]?.jobs).toEqual([expect.objectContaining({
+      type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES,
+      payload: { sportLeagueId: 'league-1', askedGameIds: [], rowsWritten: 0 },
+      dedupeKey: `${BackgroundJobType.BACKFILL_RATING_BOX_SCORES}:league-1`,
+    })]);
+  });
+
+  it('writes no backfill when nothing is missing, or when no provider syncs the league', async () => {
+    const complete = ratingStore({ roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])], scored: { g1: { p1: 8 } } });
+    const unsynced = ratingStore({ league: { ...LEAGUE, providerCode: null }, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
+
+    await complete.service.rateLeague('league-1');
+    await unsynced.service.rateLeague('league-1');
+
+    expect(complete.written[0]?.jobs).toEqual([]);
+    expect(unsynced.written[0]?.jobs).toEqual([]);
+    expect(unsynced.raised).toHaveLength(1);
+  });
+
   it('reads no scores when no rostered team has a Game in the window', async () => {
     const store = ratingStore({ roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-x', 'team-y'])] });
 
@@ -165,5 +190,29 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
 
     expect(store.scoresAsked).toEqual([]);
     expect(store.written[0]?.writes).toEqual([{ rosterRowId: 'row-p1', rating: 10 }]);
+  });
+});
+
+describe('PlayerRatingService.findMissingWindowGames', () => {
+  it('answers each window Game with no stats once, newest first, leaving out Games with stats and Games outside every window', async () => {
+    const store = ratingStore({
+      league: { ...LEAGUE, ratingProfile: { gamesCounted: 2, lowestDropped: 0, baselineFillPercent: 100 } },
+      roster: [rosterRow('p1', 'team-a'), rosterRow('p2', 'team-b')],
+      games: [game('g4', ['team-a', 'team-b'], 'event-4'), game('g3', ['team-a', 'team-x'], 'event-3'), game('g2', ['team-b', 'team-x'], 'event-2'), game('g1', ['team-a', 'team-b'], 'event-1')],
+      statsOnly: ['g3'],
+    });
+
+    await expect(store.service.findMissingWindowGames('league-1')).resolves.toEqual([game('g4', ['team-a', 'team-b'], 'event-4'), game('g2', ['team-b', 'team-x'], 'event-2')]);
+  });
+
+  it.each([
+    ['no such league', null],
+    ['a league with no rating profile', { ...LEAGUE, ratingProfile: null }],
+    ['a league with no current Season', { ...LEAGUE, currentSeasonId: null }],
+    ['a league with no scoring profile', { ...LEAGUE, platformScoringProfileId: null }],
+  ] as const)('answers nothing for %s', async (_case, league) => {
+    const store = ratingStore({ league, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
+
+    await expect(store.service.findMissingWindowGames('league-1')).resolves.toEqual([]);
   });
 });

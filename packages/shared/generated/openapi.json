@@ -82807,7 +82807,8 @@
               "SCORE_GAME_PLAYERS",
               "SYNC_EVENT_BOX_SCORES",
               "RATE_LEAGUE_PLAYERS",
-              "VOID_UNPLAYED_GAME_PICKS"
+              "VOID_UNPLAYED_GAME_PICKS",
+              "BACKFILL_RATING_BOX_SCORES"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -83125,7 +83126,8 @@
                     "SCORE_GAME_PLAYERS",
                     "SYNC_EVENT_BOX_SCORES",
                     "RATE_LEAGUE_PLAYERS",
-                    "VOID_UNPLAYED_GAME_PICKS"
+                    "VOID_UNPLAYED_GAME_PICKS",
+                    "BACKFILL_RATING_BOX_SCORES"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -83402,7 +83404,8 @@
                   "SCORE_GAME_PLAYERS",
                   "SYNC_EVENT_BOX_SCORES",
                   "RATE_LEAGUE_PLAYERS",
-                  "VOID_UNPLAYED_GAME_PICKS"
+                  "VOID_UNPLAYED_GAME_PICKS",
+                  "BACKFILL_RATING_BOX_SCORES"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

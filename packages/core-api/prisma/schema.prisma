@@ -244,6 +244,7 @@ enum PrismaBackgroundJobType {
   SYNC_EVENT_BOX_SCORES
   RATE_LEAGUE_PLAYERS
   VOID_UNPLAYED_GAME_PICKS
+  BACKFILL_RATING_BOX_SCORES
 }
 
 enum PrismaBackgroundJobStatus {

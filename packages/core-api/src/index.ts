@@ -64,6 +64,7 @@ import { PrismaGamePlayerScoreRepository } from './adapters/prisma-game-player-s
 import { PrismaPlayerRatingRepository } from './adapters/prisma-player-rating-repository';
 import { PrismaGamePlayerStatRepository } from './adapters/prisma-game-player-stat-repository';
 import { GamePlayerScoreService } from './modules/player-scores/game-player-score-service';
+import { RatingBoxScoreBackfill } from './modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from './modules/player-ratings/player-rating-service';
 import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from './modules/ingestion/notified-provider-cadence';
@@ -442,17 +443,19 @@ export function buildApp(options: BuildAppOptions = {}) {
     domainEvents,
     logger: app.log,
   });
+  // A league's box score read for some of its Games: the BOX_SCORES sync's and the rating backfill's (#2026, #2029).
+  const gameBoxScoreSync = new GameBoxScoreSync({
+    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    providers: providerSettings,
+    boxScoreSource: new ProviderSeasonScheduleReader(prisma, registry),
+    stats: new PrismaGamePlayerStatRepository(prisma),
+    findings: syncFindings,
+    domainEvents,
+  });
   // An event's box scores for the Games a contest picking players covers (#2026), queued by the sync tick.
   const eventBoxScoreSync = new EventBoxScoreSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
-    boxScores: new GameBoxScoreSync({
-      sportLeagues: new PrismaSportLeagueRepository(prisma),
-      providers: providerSettings,
-      boxScoreSource: new ProviderSeasonScheduleReader(prisma, registry),
-      stats: new PrismaGamePlayerStatRepository(prisma),
-      findings: syncFindings,
-      domainEvents,
-    }),
+    boxScores: gameBoxScoreSync,
     syncRuns: providerSyncRuns,
     findings: syncFindings,
   });
@@ -509,6 +512,17 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
     logger: app.log,
   });
+  // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
+  const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({
+    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    ratings: playerRatings,
+    dueWork: new PrismaSyncDueWorkReader(prisma),
+    schedule: ingestionConfigService,
+    jobHistory: backgroundJobRepository,
+    providerIdOf: (code) => providerSettings.byCode(code)?.id,
+    boxScores: gameBoxScoreSync,
+    jobs: backgroundJobs,
+  });
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
     handlers: {
@@ -543,6 +557,7 @@ export function buildApp(options: BuildAppOptions = {}) {
         const result = await playerRatings.rateLeague(payload.sportLeagueId);
         return { changedCount: result.ratingsChanged, result: { ...result } };
       },
+      BACKFILL_RATING_BOX_SCORES: (payload, context) => ratingBoxScoreBackfill.run(payload, context),
     },
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,

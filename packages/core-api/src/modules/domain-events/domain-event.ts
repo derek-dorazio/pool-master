@@ -9,7 +9,7 @@
  * published unchanged if the delivery ever moves out of process.
  */
 
-import type { ContestEntryStatus, ContestStatus, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryStatus, ContestStatus, ProviderCode, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
 import type { ProviderBracketMatch, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 
 export const DomainEventType = {
@@ -252,6 +252,11 @@ export interface PlayerRatingsWritten {
   sportLeagueId: string;
   /** Each event with the window Games of it that have stat rows but no scores under the composite. */
   unscoredGames: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[] }[];
+  /**
+   * The league's provider, when a window Game has no stat rows at all and a provider syncs the
+   * league: its box scores are read again from that provider (#2029). Null when nothing is missing.
+   */
+  missingHistoryProviderCode: ProviderCode | null;
 }
 
 export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten;

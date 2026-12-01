@@ -11,7 +11,7 @@ import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/
 
 export interface InMemoryBackgroundJobs extends BackgroundJobRepository {
   /** Every job, in the order queued, with the starter's id as queued (the adapter reads the person). */
-  rows: (BackgroundJob & { dedupeKey?: string; startedByUserId?: string })[];
+  rows: (BackgroundJob & { dedupeKey?: string; startedByUserId?: string; providerId?: string })[];
   /** The `limit` of every claim, in order. */
   claimLimits: number[];
 }
@@ -50,6 +50,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       ...('startedByUserId' in request.start && { startedByUserId: request.start.startedByUserId }),
       ...(request.sportLeagueId !== undefined && { sportLeagueId: request.sportLeagueId }),
       ...(request.sportEventId !== undefined && { sportEventId: request.sportEventId }),
+      ...(request.providerId !== undefined && { providerId: request.providerId }),
       createdAt,
     };
     rows.push(job);
@@ -62,6 +63,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     enqueue: (request) => Promise.resolve(enqueueOne(request)),
     enqueueAll: (requests) => Promise.resolve(requests.filter((request) => enqueueOne(request)).length),
     enqueueReturning: (request) => Promise.resolve({ ...enqueueReturningOne(request).job }),
+    hasDueJob: ({ providerId, types, now: at }) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && row.providerId === providerId && types.includes(row.type))),
     claimDue: ({ now: at, limit, leaseUntil }) => {
       claimLimits.push(limit);
       const due = rows
