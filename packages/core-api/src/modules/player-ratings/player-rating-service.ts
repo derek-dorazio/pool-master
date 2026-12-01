@@ -20,7 +20,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { PlayerRatingRepository, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
+import type { PlayerRatingRepository, RatingGameScores, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -66,16 +66,10 @@ export class PlayerRatingService {
       return { ...NOTHING, skipped: 'NO_SCORING_PROFILE' };
     }
 
-    const [asOfSeasonSlotId, rosterRows, games] = await Promise.all([
+    const [asOfSeasonSlotId, { rosterRows, windowByTeam, scores }] = await Promise.all([
       this.deps.ratings.findAsOfSeasonSlotId(sportLeagueId),
-      this.deps.ratings.findRosterRows(currentSeasonId),
-      this.deps.ratings.findWindowGames(sportLeagueId, currentSeasonId),
+      this.readWindows({ sportLeagueId, currentSeasonId, platformScoringProfileId, gamesCounted: ratingProfile.gamesCounted }),
     ]);
-    const windowByTeam = teamWindows(games, new Set(rosterRows.map((row) => row.teamParticipantId)), ratingProfile.gamesCounted);
-    const windowGameIds = [...new Set([...windowByTeam.values()].flatMap((window) => window.map((game) => game.sportEventRoundMatchGameId)))];
-    const scores = windowGameIds.length === 0
-      ? { gameIdsWithStats: new Set<string>(), gameIdsScored: new Set<string>(), scoreByGameAndPlayer: new Map<string, Map<string, number>>() }
-      : await this.deps.ratings.findGameScores(windowGameIds, platformScoringProfileId);
 
     // Games with stats but no scores under the composite: scored again, by event.
     const unscoredByEvent = new Map<string, Set<string>>();
@@ -105,6 +99,7 @@ export class PlayerRatingService {
       type: DomainEventType.PLAYER_RATINGS_WRITTEN,
       sportLeagueId,
       unscoredGames: [...unscoredByEvent].map(([sportEventId, gameIds]) => ({ sportEventId, sportEventRoundMatchGameIds: [...gameIds] })),
+      missingHistoryProviderCode: missingTeams.size === 0 ? null : league.providerCode,
     });
     await this.deps.ratings.writeRatings({ writes, ratingAsOfSeasonSlotId: asOfSeasonSlotId, ratedAt: this.now(), jobs: followUps.jobs });
     followUps.queued();
@@ -132,6 +127,43 @@ export class PlayerRatingService {
     };
     this.deps.logger?.info({ sportLeagueId, asOfSeasonSlotId, ...result }, 'Rated a sport league\'s players');
     return result;
+  }
+
+  /**
+   * The Games of the league's rating windows with no stat rows at all, newest first (#2029): what
+   * its box score backfill reads. The windows are the ones `rateLeague` rates by; empty for a league
+   * it would skip.
+   */
+  async findMissingWindowGames(sportLeagueId: string): Promise<RatingWindowGame[]> {
+    const league = await this.deps.ratings.findLeague(sportLeagueId);
+    if (league?.ratingProfile == null || league.currentSeasonId === null || league.platformScoringProfileId === null) return [];
+    const { windowByTeam, scores } = await this.readWindows({
+      sportLeagueId,
+      currentSeasonId: league.currentSeasonId,
+      platformScoringProfileId: league.platformScoringProfileId,
+      gamesCounted: league.ratingProfile.gamesCounted,
+    });
+    const missing = new Map<string, RatingWindowGame>();
+    for (const window of windowByTeam.values()) {
+      for (const game of window) {
+        if (!scores.gameIdsWithStats.has(game.sportEventRoundMatchGameId)) missing.set(game.sportEventRoundMatchGameId, game);
+      }
+    }
+    return [...missing.values()];
+  }
+
+  /** Each rostered team's window of the current Season and the one before, and the box score state of their Games. */
+  private async readWindows(input: { sportLeagueId: string; currentSeasonId: string; platformScoringProfileId: string; gamesCounted: number }) {
+    const [rosterRows, games] = await Promise.all([
+      this.deps.ratings.findRosterRows(input.currentSeasonId),
+      this.deps.ratings.findWindowGames(input.sportLeagueId, input.currentSeasonId),
+    ]);
+    const windowByTeam = teamWindows(games, new Set(rosterRows.map((row) => row.teamParticipantId)), input.gamesCounted);
+    const windowGameIds = [...new Set([...windowByTeam.values()].flatMap((window) => window.map((game) => game.sportEventRoundMatchGameId)))];
+    const scores: RatingGameScores = windowGameIds.length === 0
+      ? { gameIdsWithStats: new Set<string>(), gameIdsScored: new Set<string>(), scoreByGameAndPlayer: new Map<string, Map<string, number>>() }
+      : await this.deps.ratings.findGameScores(windowGameIds, input.platformScoringProfileId);
+    return { rosterRows, windowByTeam, scores };
   }
 
   private now(): Date {

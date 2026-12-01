@@ -799,6 +799,7 @@ export const enUS = {
       SCORE_GAME_PLAYERS: 'Players scored from box scores',
       SYNC_EVENT_BOX_SCORES: 'Box scores',
       RATE_LEAGUE_PLAYERS: 'Player ratings',
+      BACKFILL_RATING_BOX_SCORES: 'Box scores for player ratings',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

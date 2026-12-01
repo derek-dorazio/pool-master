@@ -2404,6 +2404,8 @@ export const BackgroundJobType = {
   SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',
   /** Rates every roster player of one sport league's current Season (#2028): queued when a slot completes, a player field is built, or from Re-run. */
   RATE_LEAGUE_PLAYERS: 'RATE_LEAGUE_PLAYERS',
+  /** Reads the box scores a sport league's rating windows are missing, one event at a time, giving way to its provider's due syncs (#2029). */
+  BACKFILL_RATING_BOX_SCORES: 'BACKFILL_RATING_BOX_SCORES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

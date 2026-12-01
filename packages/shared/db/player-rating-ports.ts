@@ -5,7 +5,7 @@
  * profiles the root admin reads and edits.
  */
 
-import type { BackgroundJobRequest, PlatformRatingProfile, RatingProfileNumbers } from '../domain';
+import type { BackgroundJobRequest, PlatformRatingProfile, ProviderCode, RatingProfileNumbers } from '../domain';
 
 /** A league as the rating job reads it. */
 export interface RatingLeague {
@@ -16,6 +16,8 @@ export interface RatingLeague {
   ratingProfile: RatingProfileNumbers | null;
   /** The composite a player's Game is valued by; null for a league with no player stats. */
   platformScoringProfileId: string | null;
+  /** The provider its sync reads, whose box scores a missing history is read from (#2029); null for a league no provider syncs. */
+  providerCode: ProviderCode | null;
 }
 
 /** One roster row of the current Season, with its position's baseline. */
