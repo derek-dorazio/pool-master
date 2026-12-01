@@ -22,7 +22,7 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { uncachedStatement } from '../../support/put-back-sql';
+import { GAME_PICKS_TABLE_AS_BEFORE_RENAME, uncachedStatement } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -97,6 +97,11 @@ describe('the play-in place migration', () => {
     const prisma = getPrisma();
 
     const migrated = await prisma.$transaction(async (tx) => {
+      // The game picks table under its name before the voided picks migration (#2016), which this migration clears by.
+      for (const statement of GAME_PICKS_TABLE_AS_BEFORE_RENAME) {
+        // poolmaster-allow-query-in-loop: the table's renames put back, in order
+        await tx.$executeRawUnsafe(statement);
+      }
       await tx.$executeRawUnsafe('ALTER TABLE "sport_event_participants" ADD COLUMN "is_play_in_place" BOOLEAN NOT NULL DEFAULT false');
       // The event-level valuations table this migration cleared, which a later migration (#2044) replaced with each slot's.
       await tx.$executeRawUnsafe('CREATE TABLE "sport_event_participant_valuations" ("sport_event_participant_id" UUID NOT NULL)');
