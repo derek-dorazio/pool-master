@@ -74,6 +74,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,
     platformPricingProfileId: sportLeague.platformPricingProfileId,
+    platformScoringProfileId: sportLeague.platformScoringProfileId,
     noun: sportLeague.noun,
     participantType: sportLeague.participantType,
     scoringFamily: sportLeague.scoringFamily,

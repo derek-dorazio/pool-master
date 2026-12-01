@@ -1,0 +1,71 @@
+/**
+ * What the composite score writer reads and writes (#2027, plan §5): the Games to score with the
+ * profiles each is scored under, the profiles' weights, and a Game's player score rows
+ * (`SportEventRoundMatchGamePlayerScore`).
+ */
+
+import type { SportStat } from '../domain';
+
+/** A Game to score, with every profile it is scored under. */
+export interface ScoringGame {
+  sportEventRoundMatchGameId: string;
+  sportEventRoundMatchId: string;
+  sportLeagueId: string;
+  /**
+   * The league's profile, if it has one, and each profile a contest not yet final covering the
+   * Game's slot names; each once.
+   */
+  platformScoringProfileIds: readonly string[];
+}
+
+/** One stat a profile counts: `points` for every `perUnits` of it. */
+export interface ScoringProfileWeight {
+  stat: SportStat;
+  points: number;
+  perUnits: number;
+}
+
+/** One player's composite score in one Game under one profile. */
+export interface GamePlayerScoreRow {
+  sportEventRoundMatchId: string;
+  sportEventRoundMatchGameId: string;
+  participantId: string;
+  platformScoringProfileId: string;
+  value: number;
+}
+
+export interface GamePlayerScoreRepository {
+  /** The Games, each with the profiles it is scored under. Two reads, however many Games. */
+  findScoringGames(sportEventRoundMatchGameIds: readonly string[]): Promise<ScoringGame[]>;
+  /** The profiles' weights, by profile id. One read. */
+  findProfileWeights(platformScoringProfileIds: readonly string[]): Promise<Map<string, ScoringProfileWeight[]>>;
+  /**
+   * Replaces each Game's score rows under the profiles named for it with these, in one
+   * transaction; its rows under any other profile are kept. Answers false, having written
+   * nothing, when a scoring of the same Games running alongside wrote a row first (the unique
+   * key refused one of these), so the caller scores again from the stats as they now stand.
+   */
+  replaceGameScores(input: {
+    sportLeagueId: string;
+    games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
+    rows: readonly GamePlayerScoreRow[];
+  }): Promise<boolean>;
+}
+
+/** A scoring profile as the root admin's list shows it, with how many sport leagues name it. */
+export interface PlatformScoringProfileSummary {
+  id: string;
+  code: string;
+  description: string;
+  /** In the profile's order. */
+  weights: ScoringProfileWeight[];
+  sportLeagueCount: number;
+}
+
+/** The scoring profiles, which a migration seeds and nothing in the app edits. */
+export interface PlatformScoringProfileRepository {
+  /** Every profile, by code, each with its weights and its sport league count. Two reads, however many. */
+  findAll(): Promise<PlatformScoringProfileSummary[]>;
+  /** Whether a profile with this id exists. */
+  exists(id: string): Promise<boolean>;
+}

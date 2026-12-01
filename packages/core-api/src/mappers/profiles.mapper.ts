@@ -1,7 +1,8 @@
 /**
- * Tier and pricing profile mapper (#1844): a profile, with how many sport leagues name it.
+ * Tier, pricing (#1844) and scoring (#2027) profile mapper: a profile, with how many sport leagues name it.
  */
-import type { PlatformPricingProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
+import type { PlatformScoringProfileSummary } from '@poolmaster/shared/db';
+import type { PlatformPricingProfileDto, PlatformScoringProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
 import { TierProfileType, type PlatformPricingProfile, type PlatformTierProfile } from '@poolmaster/shared/domain';
 
 export function toPlatformTierProfileDto(profile: PlatformTierProfile, sportLeagueCount: number): PlatformTierProfileDto {
@@ -42,5 +43,15 @@ export function toPlatformPricingProfileDto(profile: PlatformPricingProfile, spo
     sportLeagueCount,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
+  };
+}
+
+export function toPlatformScoringProfileDto(profile: PlatformScoringProfileSummary): PlatformScoringProfileDto {
+  return {
+    id: profile.id,
+    code: profile.code,
+    description: profile.description,
+    weights: profile.weights.map(({ stat, points, perUnits }) => ({ stat, points, perUnits })),
+    sportLeagueCount: profile.sportLeagueCount,
   };
 }

@@ -1,6 +1,7 @@
 /**
  * Tier and pricing profiles (#1844): the platform-level definitions each sport league names one
- * of. Mounted at /api/v1/tier-profiles and /api/v1/pricing-profiles. Root admin only.
+ * of. Mounted at /api/v1/tier-profiles and /api/v1/pricing-profiles, and the scoring profiles
+ * (#2027) at /api/v1/scoring-profiles. Root admin only.
  */
 
 import rateLimit from '@fastify/rate-limit';
@@ -10,6 +11,7 @@ import type {
   PlatformPricingProfileListResponse,
   PlatformPricingProfileResponse,
   PlatformPricingProfileWriteRequest,
+  PlatformScoringProfileListResponse,
   PlatformTierProfileListResponse,
   PlatformTierProfileResponse,
   PlatformTierProfileWriteRequest,
@@ -21,7 +23,8 @@ import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { requireRootAdmin } from '../../core/root-admin-guard';
-import { toPlatformPricingProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import { toPlatformPricingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import type { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
 import type { PlatformPricingProfileService, PlatformTierProfileService } from './profile-service';
 
 const PROFILE_PARAMS = {
@@ -244,5 +247,31 @@ export async function platformPricingProfilesModule(fastify: FastifyInstance, op
       await platformPricingProfiles.delete(request.params.profileId);
       return reply.status(204).send();
     },
+  });
+}
+
+export interface PlatformScoringProfilesModuleOptions {
+  platformScoringProfiles: PlatformScoringProfileService;
+}
+
+/** Scoring profiles (#2027): read only, since a migration seeds them. */
+export async function platformScoringProfilesModule(fastify: FastifyInstance, opts: PlatformScoringProfilesModuleOptions): Promise<void> {
+  void fastify.register(schemaComponentsPlugin);
+  await registerProfileRateLimit(fastify);
+  fastify.addHook('onRequest', requireRootAdmin);
+  const { platformScoringProfiles } = opts;
+
+  fastify.get('/', {
+    schema: {
+      tags: ['Scoring profiles'],
+      summary: 'List scoring profiles',
+      description: 'Every scoring profile, by code, each with the stats it weighs and how many sport leagues name it. A migration seeds them; the app does not edit them. Root admin only.' + RATE_LIMITED,
+      operationId: 'listPlatformScoringProfiles',
+      response: { 200: schemaRef('PlatformScoringProfileListResponse'), ...errors(401, 403) },
+    },
+    config: RATE_LIMIT_CONFIG,
+    handler: async (): Promise<PlatformScoringProfileListResponse> => ({
+      platformScoringProfiles: (await platformScoringProfiles.list()).map(toPlatformScoringProfileDto),
+    }),
   });
 }

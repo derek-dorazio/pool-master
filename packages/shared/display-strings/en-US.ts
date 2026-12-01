@@ -787,6 +787,7 @@ export const enUS = {
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'Season championship year close',
       REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',
+      SCORE_GAME_PLAYERS: 'Players scored from box scores',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
@@ -1130,6 +1131,7 @@ export const enUS = {
     PLATFORM_PRICING_PROFILE_IN_USE: 'This pricing profile is in use, so it cannot be deleted.',
     PLATFORM_PRICING_PROFILE_NAME_TAKEN: 'A pricing profile already uses that name.',
     PLATFORM_PRICING_PROFILE_NOT_FOUND: 'Pricing profile not found.',
+    PLATFORM_SCORING_PROFILE_NOT_FOUND: 'Scoring profile not found.',
     PLATFORM_TIER_PROFILE_CODE_TAKEN: 'A tier profile already uses that code.',
     PLATFORM_TIER_PROFILE_INVALID: 'A capped last tier needs the most it takes, and one that takes everyone left has no cap.',
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',
@@ -1743,6 +1745,33 @@ export const enUS = {
     STANDARD_BY_SEED: {
       name: 'Standard, by seed',
       description: 'Every entry spends from the same budget. The top seeds cost the most, and the lowest seeds cost the least.',
+    },
+  },
+  scoringProfile: {
+    REDZONE: {
+      name: 'Redzone',
+      description: 'Touchdowns, catches and yards: what a football player puts up in a game.',
+      help: 'Each game, a player earns points for every touchdown, catch and run of yards, as the profile\'s list of stats says. A game\'s total is rounded down to a whole number.',
+    },
+    TRIPLE_THREAT: {
+      name: 'Triple Threat',
+      description: 'Points, rebounds and assists: a basketball player\'s whole line.',
+      help: 'Each game, a player earns points for their points, rebounds and assists, as the profile\'s list of stats says.',
+    },
+    POWER_PLAY: {
+      name: 'Power Play',
+      description: 'Goals, assists and shots: what a hockey skater makes happen.',
+      help: 'Each game, a skater earns points for their goals, assists and shots on goal, as the profile\'s list of stats says.',
+    },
+    BOX_SCORE: {
+      name: 'Box Score',
+      description: 'Everything a hitter does to get on base and drive in runs.',
+      help: 'Each game, a hitter earns points for their total bases, runs, runs batted in, walks and stolen bases, as the profile\'s list of stats says.',
+    },
+    HAT_TRICK: {
+      name: 'Hat Trick',
+      description: 'Goals, assists and shots on target: a soccer player\'s attack.',
+      help: 'Each game, a player earns points for their goals, assists and shots on target, as the profile\'s list of stats says.',
     },
   },
 } as const satisfies DisplayStringsModule;

@@ -240,6 +240,7 @@ enum PrismaBackgroundJobType {
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
   CLOSE_SEASON_CHAMPIONSHIP_YEARS
   REOPEN_EVENT_CONTESTS
+  SCORE_GAME_PLAYERS
 }
 
 enum PrismaBackgroundJobStatus {
@@ -1157,6 +1158,10 @@ model SportLeague {
   /// The pricing profile an event of the sport league is priced with after a field sync (#1844),
   /// until an admin prices it with other values. Every league names one.
   platformPricingProfileId   String                 @map("platform_pricing_profile_id") @db.Uuid
+  /// The composite its players' Games are scored by (#2027, plan §5): a platform scoring profile
+  /// of weights per stat. Null: the league scores no composite (no player stats in its sport).
+  /// Set by the migration that seeds the league; a root admin may pick another.
+  platformScoringProfileId   String?                @map("platform_scoring_profile_id") @db.Uuid
   /// What screens call the sport league, when not what its sport calls one (#834: the NCAA's
   /// tennis championships are leagues, not tours). Null: the sport's noun. Reference data, set by
   /// the migration that seeds the league.
@@ -1187,6 +1192,7 @@ model SportLeague {
   sport                       Sport                        @relation(fields: [sportId], references: [id])
   platformTierProfile         PlatformTierProfile          @relation(fields: [platformTierProfileId], references: [id], onDelete: Restrict)
   platformPricingProfile      PlatformPricingProfile       @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
+  platformScoringProfile      PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
   participants                Participant[]
   providerMappings            ParticipantProviderMapping[]
   sportEvents                 SportEvent[]
@@ -1214,6 +1220,7 @@ model SportLeague {
   @@unique([id, currentSeasonId])
   @@index([platformTierProfileId])
   @@index([platformPricingProfileId])
+  @@index([platformScoringProfileId])
   @@map("sport_leagues")
 }
 
@@ -1342,6 +1349,48 @@ model PlatformPricingProfile {
 
 /// One value a pricing profile orders the field by before pricing it (#2160), at its place in the
 /// profile's list: the first every participant has orders the field, and the later ones break ties.
+/// A composite: how a player's Game is scored from their box score (#2027, plan §5), as weights
+/// per stat. Platform-level definition rows, seeded by migration and never edited in the app:
+/// a weight change would change what every past score means. Each sport league picks one.
+model PlatformScoringProfile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The profile's key: migrations, test data and display strings (`scoringProfile.<CODE>`) find
+  /// it by this, never by a name. Upper case letters, digits and underscores.
+  code        String   @unique @db.VarChar(50)
+  /// Plain English for agents and root admins: what the composite counts and why. Not
+  /// translated and not shown to commissioners or members.
+  description String   @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  weights      PlatformScoringProfileWeight[]
+  sportLeagues SportLeague[]
+  contests     Contest[]
+  gameScores   SportEventRoundMatchGamePlayerScore[]
+
+  @@map("platform_scoring_profiles")
+}
+
+/// One stat a composite counts: `points` for every `perUnits` of the stat ("6 points per
+/// touchdown", "1 point per 10 yards"). A Game's score is the sum over its weights, rounded down
+/// to a whole number.
+model PlatformScoringProfileWeight {
+  id                       String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  platformScoringProfileId String          @map("platform_scoring_profile_id") @db.Uuid
+  stat                     PrismaSportStat
+  points                   Int
+  /// How many of the stat earn `points`; at least 1.
+  perUnits                 Int             @default(1) @map("per_units")
+  /// Where the stat is listed in the profile, from 1: the order a box score lists them.
+  orderIndex               Int             @map("order_index")
+
+  platformScoringProfile PlatformScoringProfile @relation(fields: [platformScoringProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([platformScoringProfileId, stat], map: "platform_scoring_profile_weights_stat_key")
+  @@unique([platformScoringProfileId, orderIndex], map: "platform_scoring_profile_weights_order_key")
+  @@map("platform_scoring_profile_weights")
+}
+
 model PlatformPricingProfileSource {
   id                       String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   platformPricingProfileId String                @map("platform_pricing_profile_id") @db.Uuid
@@ -1403,6 +1452,7 @@ model Participant {
   bracketSeats           SportLeagueSeasonCompetitionSlotBracketSeat[]
   /// A player's stats, one row per Game and stat (#2026).
   gameStats              SportEventRoundMatchGamePlayerStat[]
+  gameScores             SportEventRoundMatchGamePlayerScore[]
 
   /// The target of the composite keys that keep a participant's rows in its own league.
   @@unique([sportLeagueId, id])
@@ -1520,46 +1570,51 @@ model ParticipantProviderMapping {
 // =============================================================================
 
 model Contest {
-  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  leagueId            String              @map("league_id") @db.Uuid
-  name                String
-  status              PrismaContestStatus @default(DRAFT)
-  contestType         PrismaContestType   @map("contest_type")
+  id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leagueId                 String              @map("league_id") @db.Uuid
+  name                     String
+  status                   PrismaContestStatus @default(DRAFT)
+  contestType              PrismaContestType   @map("contest_type")
+  /// The composite its picks are scored by (#2027): the sport league's profile when the contest
+  /// was made, kept so a league picking another profile later does not change a running
+  /// contest's scores. Null for a contest type that scores no composite.
+  platformScoringProfileId String?             @map("platform_scoring_profile_id") @db.Uuid
   /// When the commissioner opened the contest to the league (#845); null for a draft, and for contests opened before it was kept.
-  openedAt            DateTime?           @map("opened_at") @db.Timestamptz
-  endsAt              DateTime?           @map("ends_at") @db.Timestamptz
+  openedAt                 DateTime?           @map("opened_at") @db.Timestamptz
+  endsAt                   DateTime?           @map("ends_at") @db.Timestamptz
   /// When the entry reminder sweep next looks at the contest (#1170): its next reminder's moment,
   /// the end of the quiet hours after it opened, or once its events or their times change. Null
   /// when no reminder is left; the sweep reads only contests whose moment has come.
-  nextReminderAt      DateTime?           @map("next_reminder_at") @db.Timestamptz
+  nextReminderAt           DateTime?           @map("next_reminder_at") @db.Timestamptz
   /// The sport league Season the contest is in (#2014): fixed at creation, and every slot it covers
   /// is one of this Season's (composite key on `ContestSeasonSlot`). Its cup is this Season's.
-  sportLeagueSeasonId String              @map("sport_league_season_id") @db.Uuid
+  sportLeagueSeasonId      String              @map("sport_league_season_id") @db.Uuid
   /// Its Season's championship year (#2021), copied at creation and held to the Season by the
   /// composite key below, so the two can never disagree: the year its cup, championship and
   /// history count it in, never the year it happened to settle.
-  championshipYear    Int                 @map("championship_year")
+  championshipYear         Int                 @map("championship_year")
   /// How much it counts toward its cup and the championship (#841); fixed once COMPLETED.
-  cupWeight           PrismaCupWeight     @default(NORMAL) @map("cup_weight")
-  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  cupWeight                PrismaCupWeight     @default(NORMAL) @map("cup_weight")
+  createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  league               League                       @relation(fields: [leagueId], references: [id])
-  sportLeagueSeason    SportLeagueSeason            @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
-  seasonSlots          ContestSeasonSlot[]
-  configuration        ContestConfiguration?
-  entries              ContestEntry[]
-  entryStandings       ContestEntryStanding[]
-  draw                 ContestDraw?
-  squaresGame          ContestSquaresGame?
-  squares              ContestEntrySquare[]
-  squaresDraw          ContestSquaresDraw?
-  squaresWinners       ContestSquaresWinner[]
-  emailMessages        EmailMessage[]
-  yearFinishes         LeagueYearFinish[]
-  expansions           ContestExpansion[]
-  payments             LeaguePayment[]
-  leaderboardSnapshots ContestLeaderboardSnapshot[]
+  league                 League                       @relation(fields: [leagueId], references: [id])
+  sportLeagueSeason      SportLeagueSeason            @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
+  platformScoringProfile PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
+  seasonSlots            ContestSeasonSlot[]
+  configuration          ContestConfiguration?
+  entries                ContestEntry[]
+  entryStandings         ContestEntryStanding[]
+  draw                   ContestDraw?
+  squaresGame            ContestSquaresGame?
+  squares                ContestEntrySquare[]
+  squaresDraw            ContestSquaresDraw?
+  squaresWinners         ContestSquaresWinner[]
+  emailMessages          EmailMessage[]
+  yearFinishes           LeagueYearFinish[]
+  expansions             ContestExpansion[]
+  payments               LeaguePayment[]
+  leaderboardSnapshots   ContestLeaderboardSnapshot[]
 
   /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
   @@unique([id, sportLeagueSeasonId])
@@ -1567,6 +1622,7 @@ model Contest {
   @@index([sportLeagueSeasonId])
   @@index([status])
   @@index([nextReminderAt])
+  @@index([platformScoringProfileId])
   @@map("contests")
 }
 
@@ -2530,6 +2586,7 @@ model SportEventRoundMatchGame {
   squaresGames     ContestSquaresGame[]
   /// The Game's box score (#2026).
   playerStats      SportEventRoundMatchGamePlayerStat[]
+  playerScores     SportEventRoundMatchGamePlayerScore[]
 
   @@unique([sportEventRoundMatchId, gameNumber])
   /// The target of a side result's composite key, which keeps the result in its Game's match.
@@ -2593,6 +2650,32 @@ model SportEventRoundMatchGamePlayerStat {
   @@index([sportEventRoundMatchId, sportEventRoundMatchGameId], map: "sport_event_round_match_game_player_stats_game_idx")
   @@index([sportEventRoundMatchId, sportEventRoundMatchSideId], map: "sport_event_round_match_game_player_stats_side_idx")
   @@map("sport_event_round_match_game_player_stats")
+}
+
+/// A player's composite score in one Game (#2027, plan §5): the weighted sum of their stat rows
+/// under one scoring profile, rounded down. Keyed by Participant, not field row, so a card over
+/// several slots of one event sums by player. Written by one writer when the Game's stat rows
+/// change, for the league's profile and each profile an open contest on the Game still names.
+model SportEventRoundMatchGamePlayerScore {
+  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportLeagueId              String   @map("sport_league_id") @db.Uuid
+  sportEventRoundMatchId     String   @map("sport_event_round_match_id") @db.Uuid
+  sportEventRoundMatchGameId String   @map("sport_event_round_match_game_id") @db.Uuid
+  participantId              String   @map("participant_id") @db.Uuid
+  platformScoringProfileId   String   @map("platform_scoring_profile_id") @db.Uuid
+  value                      Int
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  game    SportEventRoundMatchGame @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchGameId], references: [sportEventRoundMatchId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_scores_game_fkey")
+  player  Participant              @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_event_round_match_game_player_scores_player_fkey")
+  profile PlatformScoringProfile   @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
+
+  @@unique([sportEventRoundMatchGameId, participantId, platformScoringProfileId], map: "sport_event_round_match_game_player_scores_key")
+  @@index([sportLeagueId, participantId], map: "sport_event_round_match_game_player_scores_player_idx")
+  @@index([sportEventRoundMatchId, sportEventRoundMatchGameId], map: "sport_event_round_match_game_player_scores_game_idx")
+  @@index([platformScoringProfileId], map: "sport_event_round_match_game_player_scores_profile_idx")
+  @@map("sport_event_round_match_game_player_scores")
 }
 
 /// One side's result in one Game (#2046): its score (null until the game starts; the final score,

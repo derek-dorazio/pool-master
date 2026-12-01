@@ -128,6 +128,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.SCORE_GAME_PLAYERS]: BackgroundJobKind.OTHER,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /** The job types of one Activity kind. */

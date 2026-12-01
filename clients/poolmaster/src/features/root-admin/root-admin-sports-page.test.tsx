@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SportLeagueOverviewDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminSportsPage } from './root-admin-sports-page';
@@ -16,6 +16,7 @@ const {
   getProviderSyncRunMock,
   getSportLeagueMock,
   listPlatformPricingProfilesMock,
+  listPlatformScoringProfilesMock,
   listProvidersMock,
   listSportLeagueOverviewsMock,
   listPlatformTierProfilesMock,
@@ -28,6 +29,7 @@ const {
     getProviderSyncRunMock: vi.fn(),
     getSportLeagueMock: vi.fn(),
     listPlatformPricingProfilesMock: vi.fn(),
+    listPlatformScoringProfilesMock: vi.fn(),
     listProvidersMock: vi.fn(),
     listSportLeagueOverviewsMock: vi.fn(),
     listPlatformTierProfilesMock: vi.fn(),
@@ -40,6 +42,7 @@ bindApiMocks({
   getProviderSyncRun: getProviderSyncRunMock,
   getSportLeague: getSportLeagueMock,
   listPlatformPricingProfiles: listPlatformPricingProfilesMock,
+  listPlatformScoringProfiles: listPlatformScoringProfilesMock,
   listProviders: listProvidersMock,
   listSportLeagueOverviews: listSportLeagueOverviewsMock,
   listPlatformTierProfiles: listPlatformTierProfilesMock,
@@ -54,6 +57,7 @@ vi.mock('@/lib/logger', () => ({
 
 const PLATFORM_TIER_PROFILE_ID = '00000000-0000-4000-8000-0000000000a1';
 const OTHER_PLATFORM_TIER_PROFILE_ID = '00000000-0000-4000-8000-0000000000a2';
+const BOX_SCORE_ID = '00000000-0000-4000-8000-0000000000c4';
 
 function overview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueOverviewDto {
   const sportRow = SPORTS_FIXTURE.find((row) => row.sport === (overrides.sport ?? 'BASEBALL'));
@@ -137,6 +141,10 @@ function rowNames(): string[] {
 }
 
 describe('RootAdminSportsPage', () => {
+  beforeEach(() => {
+    listPlatformScoringProfilesMock.mockResolvedValue({ data: { platformScoringProfiles: [] } });
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
     mockLogger.child.mockReturnValue(mockLogger);
@@ -322,6 +330,30 @@ describe('RootAdminSportsPage', () => {
       body: { autoReleaseDaysBeforeStart: null, platformTierProfileId: OTHER_PLATFORM_TIER_PROFILE_ID },
     })));
     expect(await screen.findByTestId('root-admin-sport-league-settings-edit')).toBeInTheDocument();
+  });
+
+  it('shows the league\'s scoring profile by its seeded name, and None clears it, sending null and nothing else', async () => {
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', platformScoringProfileId: BOX_SCORE_ID });
+    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: mlb } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
+    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPlatformScoringProfilesMock.mockResolvedValue({
+      data: { platformScoringProfiles: [{ id: BOX_SCORE_ID, code: 'BOX_SCORE', description: 'Bases, runs, RBIs, walks and steals.', weights: [{ stat: 'RUNS', points: 1, perUnits: 1 }], sportLeagueCount: 1 }] },
+    });
+    updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { ...mlb, platformScoringProfileId: null } } });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
+    expect(await screen.findByText('Box Score')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-edit'));
+    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-scoring-profile-input'), 'None');
+    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
+
+    await waitFor(() => expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { sportLeagueId: 'mlb' },
+      body: { platformScoringProfileId: null },
+    })));
   });
 
   it('keeps Save off on a second Edit right after a save, so nothing unchanged is sent', async () => {

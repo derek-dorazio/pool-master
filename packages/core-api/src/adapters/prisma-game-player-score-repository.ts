@@ -1,0 +1,92 @@
+/**
+ * Prisma adapter for the composite score writer's port (#2027): the Games to score with their
+ * profiles, the profiles' weights, and a Game's player score rows
+ * (`sport_event_round_match_game_player_scores`).
+ */
+
+import { Prisma, type PrismaClient } from '@prisma/client';
+import type { GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
+import { ContestStatus } from '@poolmaster/shared/domain';
+
+/** A contest still running names its composite: it has not gone final. */
+const SCORING_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE];
+
+export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async findScoringGames(sportEventRoundMatchGameIds: readonly string[]): Promise<ScoringGame[]> {
+    if (sportEventRoundMatchGameIds.length === 0) return [];
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: { id: { in: [...sportEventRoundMatchGameIds] } },
+      select: {
+        id: true,
+        sportEventRoundMatchId: true,
+        eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } },
+        match: { select: { sportEvent: { select: { sportLeague: { select: { id: true, platformScoringProfileId: true } } } } } },
+      },
+    });
+    const seasonSlotIds = [...new Set(games.map((game) => game.eventSlot.sportLeagueSeasonCompetitionSlotId))];
+    const covering = seasonSlotIds.length === 0 ? [] : await this.prisma.contestSeasonSlot.findMany({
+      where: {
+        sportLeagueSeasonCompetitionSlotId: { in: seasonSlotIds },
+        contest: { status: { in: SCORING_CONTEST_STATUSES }, platformScoringProfileId: { not: null } },
+      },
+      select: { sportLeagueSeasonCompetitionSlotId: true, contest: { select: { platformScoringProfileId: true } } },
+    });
+    const profilesBySlot = new Map<string, Set<string>>();
+    for (const row of covering) {
+      const profileId = row.contest.platformScoringProfileId;
+      if (profileId === null) continue;
+      const profiles = profilesBySlot.get(row.sportLeagueSeasonCompetitionSlotId) ?? new Set<string>();
+      profiles.add(profileId);
+      profilesBySlot.set(row.sportLeagueSeasonCompetitionSlotId, profiles);
+    }
+    return games.map((game) => {
+      const league = game.match.sportEvent.sportLeague;
+      const profiles = new Set(profilesBySlot.get(game.eventSlot.sportLeagueSeasonCompetitionSlotId) ?? []);
+      if (league.platformScoringProfileId !== null) profiles.add(league.platformScoringProfileId);
+      return {
+        sportEventRoundMatchGameId: game.id,
+        sportEventRoundMatchId: game.sportEventRoundMatchId,
+        sportLeagueId: league.id,
+        platformScoringProfileIds: [...profiles].sort(),
+      };
+    });
+  }
+
+  async findProfileWeights(platformScoringProfileIds: readonly string[]): Promise<Map<string, ScoringProfileWeight[]>> {
+    if (platformScoringProfileIds.length === 0) return new Map();
+    const rows = await this.prisma.platformScoringProfileWeight.findMany({
+      where: { platformScoringProfileId: { in: [...platformScoringProfileIds] } },
+      select: { platformScoringProfileId: true, stat: true, points: true, perUnits: true },
+      orderBy: [{ platformScoringProfileId: 'asc' }, { orderIndex: 'asc' }],
+    });
+    const byProfile = new Map<string, ScoringProfileWeight[]>();
+    for (const row of rows) {
+      byProfile.set(row.platformScoringProfileId, [...(byProfile.get(row.platformScoringProfileId) ?? []), { stat: row.stat, points: row.points, perUnits: row.perUnits }]);
+    }
+    return byProfile;
+  }
+
+  async replaceGameScores(input: {
+    sportLeagueId: string;
+    games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
+    rows: readonly GamePlayerScoreRow[];
+  }): Promise<boolean> {
+    const games = input.games.filter((game) => game.platformScoringProfileIds.length > 0);
+    if (games.length === 0) return true;
+    try {
+      await this.prisma.$transaction([
+        this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
+          where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
+        }),
+        this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
+      ]);
+      return true;
+    } catch (error) {
+      // P2002: a scoring of the same Games alongside this one committed its rows after this delete read.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return false;
+      throw error;
+    }
+  }
+}

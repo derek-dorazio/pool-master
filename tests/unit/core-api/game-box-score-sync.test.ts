@@ -39,6 +39,8 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
   const sync = new GameBoxScoreSync({
     sportLeagues: { findById: () => Promise.resolve(league) },
     providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: options.hasPlayerStats ?? true })] },
+    // The jobs a change queues are the writer's own test's subject.
+    domainEvents: { collect: () => Promise.resolve({ jobs: [], queued: () => undefined }) },
     boxScoreSource: {
       listBoxScores: (sportLeagueId, ids) => {
         asked.push(ids);

@@ -645,6 +645,31 @@ names the profile.
 | Create, update | `rootAdmin` | `createPlatformTierProfile`, `updatePlatformTierProfile`, `createPlatformPricingProfile`, `updatePlatformPricingProfile` take the whole profile. 409 `…_NAME_TAKEN` for another profile's name; 422 `PLATFORM_TIER_PROFILE_INVALID` when `lastTierMax` is not set exactly for a `CAPPED` last tier, `PLATFORM_PRICING_PROFILE_INVALID` when the floor share is above the top share or the unit above the worst price. An edit applies to every league naming the profile from then on; an event keeps the layout and values it was tiered and priced with |
 | Delete | `rootAdmin` | `deletePlatformTierProfile`, `deletePlatformPricingProfile`. 409 `…_IN_USE` while any sport league names it |
 
+### PlatformScoringProfile — `profiles`
+
+The composites a player's Game is scored by (#2027): Redzone, Triple Threat, Power Play, Box
+Score and Hat Trick, each a row of weights, `points` for every `perUnits` of a `SportStat` ("1
+point per 10 passing yards"), in box score order. A migration seeds them and nothing in the app
+edits them, since a weight change would change what every past score meant. Each sport league
+names one or none (`platformScoringProfileId`, set through `updateSportLeague`; 404
+`PLATFORM_SCORING_PROFILE_NOT_FOUND` for an unknown one), and a contest records the one it counts
+(`Contest.platformScoringProfileId`). Mounted at `/api/v1/scoring-profiles`, root admin only,
+with the profile routes' rate limit. Manage › Sports › Profiles lists them in a read-only grid,
+each row opening its view with the sport leagues naming it; the league's settings dialog picks
+one, or None.
+
+| Operation | Role | Notes |
+|---|---|---|
+| List | `rootAdmin` | `listPlatformScoringProfiles`: by code, each with its weights and `sportLeagueCount` (two reads however many profiles) |
+
+A player's score in a Game, `SportEventRoundMatchGamePlayerScore`, is written by one writer, the
+`SCORE_GAME_PLAYERS` job: a box score write that changes a Game's stat rows collects
+`GAME_PLAYER_STATS_CHANGED` in its transaction, and the job scores those Games under the league's
+profile and every profile a contest not yet final covering the Game's slot names, replacing only
+those rows. The sum is taken in whole numbers and rounded down once per Game; scores are keyed by
+player and Game, so a card over several slots of one event sums by player
+(`docs/BACKGROUND-JOBS.md`).
+
 ### A sport league's participants and their ranks
 
 A participant belongs to one sport league (#1853), its `sportLeagueId`; the sport is the league's.

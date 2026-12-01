@@ -6781,6 +6781,10 @@ export type SportLeagueDto = {
      */
     platformPricingProfileId: string;
     /**
+     * The scoring profile the sport league names (PlatformScoringProfileDto): each player's Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.
+     */
+    platformScoringProfileId: string | null;
+    /**
      * What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.
      */
     noun: 'LEAGUE' | null;
@@ -6953,6 +6957,10 @@ export type SportLeagueListResponse = {
          */
         platformPricingProfileId: string;
         /**
+         * The scoring profile the sport league names (PlatformScoringProfileDto): each player's Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.
+         */
+        platformScoringProfileId: string | null;
+        /**
          * What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.
          */
         noun: 'LEAGUE' | null;
@@ -7102,6 +7110,10 @@ export type SportLeagueResponse = {
          */
         platformPricingProfileId: string;
         /**
+         * The scoring profile the sport league names (PlatformScoringProfileDto): each player's Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.
+         */
+        platformScoringProfileId: string | null;
+        /**
          * What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.
          */
         noun: 'LEAGUE' | null;
@@ -7154,6 +7166,10 @@ export type UpdateSportLeagueRequest = {
      * Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist. An event already made keeps its tiers; its next auto-tiering uses the new profile.
      */
     platformTierProfileId?: string;
+    /**
+     * Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.
+     */
+    platformScoringProfileId?: string | null;
     /**
      * Names another pricing profile. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist. A field already priced keeps its values; a field never priced is priced with the new profile.
      */
@@ -34214,7 +34230,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -34343,7 +34359,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -34449,7 +34465,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SPORT_EVENT_CONTESTS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -35731,6 +35747,101 @@ export type BudgetPricingProfile = {
      * The profile's name, such as "Standard".
      */
     name: string;
+};
+
+/**
+ * One stat a scoring profile counts.
+ */
+export type PlatformScoringProfileWeightDto = {
+    /**
+     * The stat counted.
+     */
+    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+    /**
+     * Points earned for every perUnits of the stat.
+     */
+    points: number;
+    /**
+     * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+     */
+    perUnits: number;
+};
+
+/**
+ * A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none.
+ */
+export type PlatformScoringProfileDto = {
+    id: string;
+    /**
+     * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+     */
+    code: string;
+    /**
+     * Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help).
+     */
+    description: string;
+    /**
+     * The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number.
+     */
+    weights: Array<{
+        /**
+         * The stat counted.
+         */
+        stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+        /**
+         * Points earned for every perUnits of the stat.
+         */
+        points: number;
+        /**
+         * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+         */
+        perUnits: number;
+    }>;
+    /**
+     * How many sport leagues score their players by it.
+     */
+    sportLeagueCount: number;
+};
+
+/**
+ * Every scoring profile.
+ */
+export type PlatformScoringProfileListResponse = {
+    /**
+     * Every scoring profile, by code.
+     */
+    platformScoringProfiles: Array<{
+        id: string;
+        /**
+         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
+         */
+        code: string;
+        /**
+         * Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help).
+         */
+        description: string;
+        /**
+         * The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number.
+         */
+        weights: Array<{
+            /**
+             * The stat counted.
+             */
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            /**
+             * Points earned for every perUnits of the stat.
+             */
+            points: number;
+            /**
+             * How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".
+             */
+            perUnits: number;
+        }>;
+        /**
+         * How many sport leagues score their players by it.
+         */
+        sportLeagueCount: number;
+    }>;
 };
 
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -42578,6 +42689,39 @@ export type UpdatePlatformPricingProfileResponses = {
 };
 
 export type UpdatePlatformPricingProfileResponse = UpdatePlatformPricingProfileResponses[keyof UpdatePlatformPricingProfileResponses];
+
+export type ListPlatformScoringProfilesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/scoring-profiles/';
+};
+
+export type ListPlatformScoringProfilesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListPlatformScoringProfilesError = ListPlatformScoringProfilesErrors[keyof ListPlatformScoringProfilesErrors];
+
+export type ListPlatformScoringProfilesResponses = {
+    /**
+     * Every scoring profile.
+     */
+    200: PlatformScoringProfileListResponse;
+};
+
+export type ListPlatformScoringProfilesResponse = ListPlatformScoringProfilesResponses[keyof ListPlatformScoringProfilesResponses];
 
 export type ListEventPagesData = {
     body?: never;

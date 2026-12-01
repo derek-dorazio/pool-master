@@ -14,6 +14,7 @@ import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
   PrismaPlatformPricingProfileRepository,
+  PrismaPlatformScoringProfileRepository,
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaFieldGameRepository,
@@ -290,6 +291,7 @@ export function buildSportLeagueService(
     providers,
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
+    platformScoringProfiles: new PrismaPlatformScoringProfileRepository(prisma),
     logger,
   });
 }

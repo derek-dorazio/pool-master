@@ -183,13 +183,15 @@ export type DisplayStringsModule = {
   readonly sport: { readonly [S in Sport]?: { readonly [K in SportWordEntryKey]?: DisplayEntry } };
   readonly tierProfile: ProfileDisplayStrings;
   readonly pricingProfile: ProfileDisplayStrings;
+  /** A scoring profile (#2027) also carries its (?) text: how the composite is worked out. */
+  readonly scoringProfile: ProfileDisplayStrings;
 };
 
 /** What a profile is called on screen and one line on what it does for a contest, by profile code. */
 export type ProfileDisplayStrings = { readonly [code: string]: ProfileDisplayEntry };
 
 /** A profile's name and its one line for commissioners and members. */
-export type ProfileDisplayEntry = { readonly name: string; readonly description: string };
+export type ProfileDisplayEntry = { readonly name: string; readonly description: string; readonly help?: string };
 
 /** The module sections keyed by a platform profile's code. */
-export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile';
+export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile';

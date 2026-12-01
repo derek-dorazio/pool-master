@@ -13971,6 +13971,14 @@
             "format": "uuid",
             "description": "The pricing profile the sport league names (PlatformPricingProfileDto): a synced field of the league never priced before is priced with its values."
           },
+          "platformScoringProfileId": {
+            "description": "The scoring profile the sport league names (PlatformScoringProfileDto): each player's Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "noun": {
             "description": "What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.",
             "type": [
@@ -14049,6 +14057,7 @@
           "autoReleaseDaysRange",
           "platformTierProfileId",
           "platformPricingProfileId",
+          "platformScoringProfileId",
           "noun",
           "participantType",
           "scoringFamily",
@@ -14285,6 +14294,14 @@
                   "format": "uuid",
                   "description": "The pricing profile the sport league names (PlatformPricingProfileDto): a synced field of the league never priced before is priced with its values."
                 },
+                "platformScoringProfileId": {
+                  "description": "The scoring profile the sport league names (PlatformScoringProfileDto): each player's Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
                 "noun": {
                   "description": "What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.",
                   "type": [
@@ -14363,6 +14380,7 @@
                 "autoReleaseDaysRange",
                 "platformTierProfileId",
                 "platformPricingProfileId",
+                "platformScoringProfileId",
                 "noun",
                 "participantType",
                 "scoringFamily",
@@ -14567,6 +14585,14 @@
                 "format": "uuid",
                 "description": "The pricing profile the sport league names (PlatformPricingProfileDto): a synced field of the league never priced before is priced with its values."
               },
+              "platformScoringProfileId": {
+                "description": "The scoring profile the sport league names (PlatformScoringProfileDto): each player's Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
               "noun": {
                 "description": "What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport's noun. Set with the league's reference data, never by a request.",
                 "type": [
@@ -14645,6 +14671,7 @@
               "autoReleaseDaysRange",
               "platformTierProfileId",
               "platformPricingProfileId",
+              "platformScoringProfileId",
               "noun",
               "participantType",
               "scoringFamily",
@@ -14694,6 +14721,14 @@
           "platformTierProfileId": {
             "description": "Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist. An event already made keeps its tiers; its next auto-tiering uses the new profile.",
             "type": "string",
+            "format": "uuid"
+          },
+          "platformScoringProfileId": {
+            "description": "Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "platformPricingProfileId": {
@@ -80880,7 +80915,8 @@
               "REFRESH_EVENT_STATUS",
               "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
               "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
-              "REOPEN_EVENT_CONTESTS"
+              "REOPEN_EVENT_CONTESTS",
+              "SCORE_GAME_PLAYERS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -81194,7 +81230,8 @@
                     "REFRESH_EVENT_STATUS",
                     "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
                     "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
-                    "REOPEN_EVENT_CONTESTS"
+                    "REOPEN_EVENT_CONTESTS",
+                    "SCORE_GAME_PLAYERS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -81467,7 +81504,8 @@
                   "REFRESH_EVENT_STATUS",
                   "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
                   "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
-                  "REOPEN_EVENT_CONTESTS"
+                  "REOPEN_EVENT_CONTESTS",
+                  "SCORE_GAME_PLAYERS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
@@ -84605,6 +84643,248 @@
         ],
         "additionalProperties": false,
         "description": "A named set of budget pricing values."
+      },
+      "PlatformScoringProfileWeightDto": {
+        "type": "object",
+        "properties": {
+          "stat": {
+            "type": "string",
+            "enum": [
+              "PASSING_TOUCHDOWNS",
+              "RUSHING_TOUCHDOWNS",
+              "RECEIVING_TOUCHDOWNS",
+              "RECEPTIONS",
+              "PASSING_YARDS",
+              "RUSHING_YARDS",
+              "RECEIVING_YARDS",
+              "POINTS",
+              "REBOUNDS",
+              "ASSISTS",
+              "GOALS",
+              "SHOTS_ON_GOAL",
+              "SHOTS_ON_TARGET",
+              "TOTAL_BASES",
+              "RUNS",
+              "RUNS_BATTED_IN",
+              "WALKS",
+              "STOLEN_BASES"
+            ],
+            "description": "The stat counted."
+          },
+          "points": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Points earned for every perUnits of the stat."
+          },
+          "perUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+          }
+        },
+        "required": [
+          "stat",
+          "points",
+          "perUnits"
+        ],
+        "additionalProperties": false,
+        "description": "One stat a scoring profile counts."
+      },
+      "PlatformScoringProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+            "x-transform": [
+              "trim"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help)."
+          },
+          "weights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stat": {
+                  "type": "string",
+                  "enum": [
+                    "PASSING_TOUCHDOWNS",
+                    "RUSHING_TOUCHDOWNS",
+                    "RECEIVING_TOUCHDOWNS",
+                    "RECEPTIONS",
+                    "PASSING_YARDS",
+                    "RUSHING_YARDS",
+                    "RECEIVING_YARDS",
+                    "POINTS",
+                    "REBOUNDS",
+                    "ASSISTS",
+                    "GOALS",
+                    "SHOTS_ON_GOAL",
+                    "SHOTS_ON_TARGET",
+                    "TOTAL_BASES",
+                    "RUNS",
+                    "RUNS_BATTED_IN",
+                    "WALKS",
+                    "STOLEN_BASES"
+                  ],
+                  "description": "The stat counted."
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Points earned for every perUnits of the stat."
+                },
+                "perUnits": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                }
+              },
+              "required": [
+                "stat",
+                "points",
+                "perUnits"
+              ],
+              "additionalProperties": false,
+              "description": "One stat a scoring profile counts."
+            },
+            "description": "The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number."
+          },
+          "sportLeagueCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many sport leagues score their players by it."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "description",
+          "weights",
+          "sportLeagueCount"
+        ],
+        "additionalProperties": false,
+        "description": "A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none."
+      },
+      "PlatformScoringProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformScoringProfiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "^[A-Z][A-Z0-9_]*$",
+                  "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
+                  "x-transform": [
+                    "trim"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help)."
+                },
+                "weights": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "stat": {
+                        "type": "string",
+                        "enum": [
+                          "PASSING_TOUCHDOWNS",
+                          "RUSHING_TOUCHDOWNS",
+                          "RECEIVING_TOUCHDOWNS",
+                          "RECEPTIONS",
+                          "PASSING_YARDS",
+                          "RUSHING_YARDS",
+                          "RECEIVING_YARDS",
+                          "POINTS",
+                          "REBOUNDS",
+                          "ASSISTS",
+                          "GOALS",
+                          "SHOTS_ON_GOAL",
+                          "SHOTS_ON_TARGET",
+                          "TOTAL_BASES",
+                          "RUNS",
+                          "RUNS_BATTED_IN",
+                          "WALKS",
+                          "STOLEN_BASES"
+                        ],
+                        "description": "The stat counted."
+                      },
+                      "points": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Points earned for every perUnits of the stat."
+                      },
+                      "perUnits": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many of the stat earn the points: 1 for \"per touchdown\", 10 for \"per 10 yards\"."
+                      }
+                    },
+                    "required": [
+                      "stat",
+                      "points",
+                      "perUnits"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One stat a scoring profile counts."
+                  },
+                  "description": "The stats it counts, in the order a box score lists them. A player's Game scores the sum over them, rounded down to a whole number."
+                },
+                "sportLeagueCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many sport leagues score their players by it."
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "description",
+                "weights",
+                "sportLeagueCount"
+              ],
+              "additionalProperties": false,
+              "description": "A composite: how a player's Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none."
+            },
+            "description": "Every scoring profile, by code."
+          }
+        },
+        "required": [
+          "platformScoringProfiles"
+        ],
+        "additionalProperties": false,
+        "description": "Every scoring profile."
       },
       "ClientLogLevel": {
         "type": "string",
@@ -98047,6 +98327,58 @@
             }
           },
           "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scoring-profiles/": {
+      "get": {
+        "operationId": "listPlatformScoringProfiles",
+        "summary": "List scoring profiles",
+        "tags": [
+          "Scoring profiles"
+        ],
+        "description": "Every scoring profile, by code, each with the stats it weighs and how many sport leagues name it. A migration seeds them; the app does not edit them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
+        "responses": {
+          "200": {
+            "description": "Every scoring profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformScoringProfileListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

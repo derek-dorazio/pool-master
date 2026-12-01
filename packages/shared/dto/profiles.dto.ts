@@ -3,7 +3,7 @@
  * (`SportLeagueDto.platformTierProfileId`, `platformPricingProfileId`). Nothing is set per sport. Root admin only.
  */
 import { z } from 'zod';
-import { BudgetPricingProfileSchema, EqualGroupsLayoutSchema, ProfileSourcesSchema, RangesLayoutSchema } from '@poolmaster/shared/domain';
+import { BudgetPricingProfileSchema, EqualGroupsLayoutSchema, ProfileSourcesSchema, RangesLayoutSchema, SportStat } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -69,6 +69,28 @@ export const PlatformPricingProfileResponseSchema = z.object({
 }).describe('One pricing profile.');
 export type PlatformPricingProfileResponse = z.infer<typeof PlatformPricingProfileResponseSchema>;
 
+// --- Scoring profiles (#2027) ----------------------------------------------
+
+const PlatformScoringProfileWeightDtoSchema = z.object({
+  stat: z.enum(SportStat).describe('The stat counted.'),
+  points: z.number().int().describe('Points earned for every perUnits of the stat.'),
+  perUnits: z.number().int().min(1).describe('How many of the stat earn the points: 1 for "per touchdown", 10 for "per 10 yards".'),
+}).describe('One stat a scoring profile counts.');
+
+const PlatformScoringProfileDtoSchema = z.object({
+  id: z.uuid(),
+  code: ProfileCodeSchema,
+  description: z.string().describe('Plain English for agents and root admins: what the composite counts. Commissioners and members read the display strings keyed by the code (scoringProfile.<CODE>.name, .description, .help).'),
+  weights: z.array(PlatformScoringProfileWeightDtoSchema).describe('The stats it counts, in the order a box score lists them. A player\'s Game scores the sum over them, rounded down to a whole number.'),
+  sportLeagueCount: z.number().int().describe('How many sport leagues score their players by it.'),
+}).describe('A composite: how a player\'s Game is scored from their box score. Seeded by migration and never edited in the app; each sport league names one, or none.');
+export type PlatformScoringProfileDto = z.infer<typeof PlatformScoringProfileDtoSchema>;
+
+export const PlatformScoringProfileListResponseSchema = z.object({
+  platformScoringProfiles: z.array(PlatformScoringProfileDtoSchema).describe('Every scoring profile, by code.'),
+}).describe('Every scoring profile.');
+export type PlatformScoringProfileListResponse = z.infer<typeof PlatformScoringProfileListResponseSchema>;
+
 registerSchema('PlatformTierProfileWriteRequest', PlatformTierProfileWriteRequestSchema);
 registerSchema('PlatformTierProfileDto', PlatformTierProfileDtoSchema);
 registerSchema('PlatformTierProfileListResponse', PlatformTierProfileListResponseSchema);
@@ -78,3 +100,6 @@ registerSchema('PlatformPricingProfileDto', PlatformPricingProfileDtoSchema);
 registerSchema('PlatformPricingProfileListResponse', PlatformPricingProfileListResponseSchema);
 registerSchema('PlatformPricingProfileResponse', PlatformPricingProfileResponseSchema);
 registerSchema('BudgetPricingProfile', BudgetPricingProfileSchema);
+registerSchema('PlatformScoringProfileWeightDto', PlatformScoringProfileWeightDtoSchema);
+registerSchema('PlatformScoringProfileDto', PlatformScoringProfileDtoSchema);
+registerSchema('PlatformScoringProfileListResponse', PlatformScoringProfileListResponseSchema);

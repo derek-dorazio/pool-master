@@ -4,7 +4,7 @@
  * name with their Season roster row's team.
  */
 
-import type { ProviderCode, SportStat } from '../domain';
+import type { BackgroundJobRequest, ProviderCode, SportStat } from '../domain';
 
 /** One side of a Game's Match: the participant playing it (a team, or a golfer), null while it is not known. */
 export interface StatGameSide {
@@ -53,7 +53,8 @@ export interface GamePlayerStatRepository {
   findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<GamePlayerStatRow[]>;
   /**
    * Replaces the Games' stat rows with these, in one transaction: each Game named keeps only the
-   * rows given for it. The database refuses a side that is not one of its Game's Match's.
+   * rows given for it, and `jobs` (the work that follows the change) commit with them. The
+   * database refuses a side that is not one of its Game's Match's.
    */
-  replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void>;
+  replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void>;
 }

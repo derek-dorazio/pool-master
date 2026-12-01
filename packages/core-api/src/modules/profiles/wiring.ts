@@ -1,10 +1,12 @@
 /**
- * The tier and pricing profile services (#1844), built once for the app and its test harness.
+ * The tier and pricing (#1844) and scoring (#2027) profile services, built once for the app and its
+ * test harness.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
-import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../../adapters';
+import { PrismaPlatformPricingProfileRepository, PrismaPlatformScoringProfileRepository, PrismaPlatformTierProfileRepository } from '../../adapters';
+import { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
 import {
   PLATFORM_PRICING_PROFILE_KIND,
   ProfileService,
@@ -13,9 +15,14 @@ import {
   type PlatformTierProfileService,
 } from './profile-service';
 
-export function createProfileServices(prisma: PrismaClient, logger?: FastifyBaseLogger): { platformTierProfiles: PlatformTierProfileService; platformPricingProfiles: PlatformPricingProfileService } {
+export function createProfileServices(prisma: PrismaClient, logger?: FastifyBaseLogger): {
+  platformTierProfiles: PlatformTierProfileService;
+  platformPricingProfiles: PlatformPricingProfileService;
+  platformScoringProfiles: PlatformScoringProfileService;
+} {
   return {
     platformTierProfiles: new ProfileService({ profiles: new PrismaPlatformTierProfileRepository(prisma), kind: PLATFORM_TIER_PROFILE_KIND, logger }),
     platformPricingProfiles: new ProfileService({ profiles: new PrismaPlatformPricingProfileRepository(prisma), kind: PLATFORM_PRICING_PROFILE_KIND, logger }),
+    platformScoringProfiles: new PlatformScoringProfileService({ profiles: new PrismaPlatformScoringProfileRepository(prisma) }),
   };
 }

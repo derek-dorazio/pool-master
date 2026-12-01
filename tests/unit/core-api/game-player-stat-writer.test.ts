@@ -2,6 +2,8 @@ import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer 
 import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
 import { GamePlayerStatWriter } from '../../../packages/core-api/src/modules/ingestion/stats/game-player-stat-writer';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { BackgroundJobRequest } from '../../../packages/shared/domain';
+import type { DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import type { UnmappedFeedParticipant } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
 /**
@@ -55,8 +57,11 @@ class InMemoryStats implements GamePlayerStatRepository {
     return Promise.resolve(this.rows.filter((row) => gameIds.includes(row.sportEventRoundMatchGameId)));
   }
 
-  replaceGameStats(input: { sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void> {
+  readonly jobsWritten: unknown[] = [];
+
+  replaceGameStats(input: { sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly unknown[] }): Promise<void> {
     this.calls.push(`replaceGameStats:${input.sportEventRoundMatchGameIds.join(',')}`);
+    this.jobsWritten.push(...input.jobs);
     this.rows = [...this.rows.filter((row) => !input.sportEventRoundMatchGameIds.includes(row.sportEventRoundMatchGameId)), ...input.rows];
     return Promise.resolve();
   }
@@ -72,15 +77,23 @@ function harness() {
   ]));
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
   const unmapped: UnmappedFeedParticipant[] = [];
+  const collected: DomainEvent[] = [];
+  let queued = 0;
   const writer = new GamePlayerStatWriter({
     stats,
+    domainEvents: {
+      collect: (event) => {
+        collected.push(event);
+        return Promise.resolve({ jobs: [{ type: 'SCORE_GAME_PLAYERS', event: event.type }] as unknown as BackgroundJobRequest[], queued: () => { queued += 1; } });
+      },
+    },
     findings: {
       raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: (input) => { unmapped.push(...input.participants); return Promise.resolve(); },
     },
   });
   const write = (games: StatGame[], lines: ProviderPlayerGameStats[]) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines });
-  return { stats, raised, unmapped, write };
+  return { stats, raised, unmapped, write, collected, queuedCount: () => queued };
 }
 
 describe('GamePlayerStatWriter', () => {
@@ -101,6 +114,32 @@ describe('GamePlayerStatWriter', () => {
       'game-1:mahomes:PASSING_TOUCHDOWNS=3', 'game-1:mahomes:PASSING_YARDS=291', 'game-1:allen:RUSHING_TOUCHDOWNS=1', 'game-2:lamar:RUSHING_YARDS=120',
     ]);
     expect(stats.calls).toEqual(['findStatPlayers', 'findGameStats', 'replaceGameStats:game-1,game-2']);
+  });
+
+  it('says which Games of which event changed, and writes the jobs that follow with the rows, so their players are scored again', async () => {
+    const { stats, write, collected, queuedCount } = harness();
+
+    await write(week, box);
+
+    expect(collected).toEqual([{
+      type: 'GAME_PLAYER_STATS_CHANGED',
+      sportLeagueId: 'league-nfl',
+      events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: ['game-1', 'game-2'] }],
+    }]);
+    expect(stats.jobsWritten).toEqual([{ type: 'SCORE_GAME_PLAYERS', event: 'GAME_PLAYER_STATS_CHANGED' }]);
+    expect(queuedCount()).toBe(1);
+  });
+
+  it('says nothing changed and queues no scoring when the feed sends the same box score again', async () => {
+    const { stats, write, collected } = harness();
+    await write(week, box);
+    collected.length = 0;
+    stats.jobsWritten.length = 0;
+
+    await write(week, box);
+
+    expect(collected).toEqual([]);
+    expect(stats.jobsWritten).toEqual([]);
   });
 
   it('rewrites only the Game whose box score changed, and none when the feed says the same again', async () => {

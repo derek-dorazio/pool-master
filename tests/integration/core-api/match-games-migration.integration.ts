@@ -103,6 +103,8 @@ async function migrate(rows: readonly OldMatchRow[], events: ReadonlyArray<{ eve
     // A squares contest names its Game since a later migration (#2050); this one predates it.
     await tx.$executeRawUnsafe('ALTER TABLE "contest_squares_games" DROP CONSTRAINT "contest_squares_games_sport_event_round_match_game_id_fkey"');
     // A Game's box score (#2026) hangs on its Game and side; a later migration's.
+    // A Game's player scores (#2027) hang on its Game too; a later migration's.
+    await tx.$executeRawUnsafe('DROP TABLE "sport_event_round_match_game_player_scores"');
     await tx.$executeRawUnsafe('DROP TABLE "sport_event_round_match_game_player_stats"');
     await tx.$executeRawUnsafe('DROP TABLE "sport_event_round_match_games"');
     await tx.$executeRawUnsafe('ALTER TABLE "sport_event_round_match_sides" DROP CONSTRAINT "sport_event_round_match_sides_match_fkey"');

@@ -66,6 +66,11 @@ export const DomainEventType = {
    * while it held its slots, so its slots and it may be behind them. Said by the event edit.
    */
   SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: 'SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON',
+  /**
+   * The box score writer rewrote some Games' player stat rows (#2027): what the feed sent differs
+   * from what was kept. Said by `GamePlayerStatWriter`.
+   */
+  GAME_PLAYER_STATS_CHANGED: 'GAME_PLAYER_STATS_CHANGED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -186,7 +191,15 @@ export interface SeasonSlotsRescheduled {
   sportEventIds: readonly string[];
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn;
+/** Games whose player stat rows were rewritten (#2027), by the event each is played in. */
+export interface GamePlayerStatsChanged {
+  type: typeof DomainEventType.GAME_PLAYER_STATS_CHANGED;
+  sportLeagueId: string;
+  /** Each event with the Games of it whose rows changed. */
+  events: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[] }[];
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

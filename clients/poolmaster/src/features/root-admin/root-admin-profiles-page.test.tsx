@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   createPlatformPricingProfile: vi.fn(),
   updatePlatformPricingProfile: vi.fn(),
   deletePlatformPricingProfile: vi.fn(),
+  listPlatformScoringProfiles: vi.fn(),
   listSportLeagues: vi.fn(),
 }));
 
@@ -29,6 +30,7 @@ const STAMPS = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T0
 const GOLF_ID = '00000000-0000-4000-8000-0000000000a1';
 const CAPPED_ID = '00000000-0000-4000-8000-0000000000a2';
 const RANGES_ID = '00000000-0000-4000-8000-0000000000a3';
+const REDZONE_ID = '00000000-0000-4000-8000-0000000000c1';
 
 type EqualGroupsProfile = Extract<PlatformTierProfileDto, { type: 'EQUAL_GROUPS' }>;
 
@@ -54,12 +56,24 @@ function seedRangesProfile(): PlatformTierProfileDto {
 function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 })]) {
   mocks.listPlatformTierProfiles.mockResolvedValue({ data: { platformTierProfiles } });
   mocks.listPlatformPricingProfiles.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+  mocks.listPlatformScoringProfiles.mockResolvedValue({
+    data: {
+      platformScoringProfiles: [{
+        id: REDZONE_ID,
+        code: 'REDZONE',
+        description: 'Touchdowns, receptions and yards.',
+        weights: [{ stat: 'PASSING_TOUCHDOWNS', points: 6, perUnits: 1 }, { stat: 'RECEPTIONS', points: 1, perUnits: 1 }, { stat: 'PASSING_YARDS', points: 1, perUnits: 10 }],
+        sportLeagueCount: 1,
+      }],
+    },
+  });
   mocks.listSportLeagues.mockResolvedValue({
     data: {
       sportLeagues: [
         sportLeagueFixture({ id: 'pga', name: 'PGA Tour', platformTierProfileId: GOLF_ID }),
         sportLeagueFixture({ id: 'lpga', name: 'LPGA Tour', platformTierProfileId: GOLF_ID }),
         sportLeagueFixture({ id: 'atp', name: 'ATP', sport: 'TENNIS', platformTierProfileId: CAPPED_ID, platformPricingProfileId: '00000000-0000-4000-8000-0000000000b1' }),
+        sportLeagueFixture({ id: 'nfl', name: 'NFL', sport: 'FOOTBALL', platformScoringProfileId: REDZONE_ID }),
       ],
     },
   });
@@ -124,6 +138,41 @@ describe('RootAdminProfilesPage', () => {
 
     await userEvent.click(screen.getByTestId(`root-admin-tier-profile-${CAPPED_ID}`));
     expect(await screen.findByText(/^Not written yet/)).toBeInTheDocument();
+  });
+
+  it('lists each scoring profile by its seeded name with what each stat earns in box score order and its use, and opens it to read only, with the sport leagues naming it', async () => {
+    seed();
+    renderPage();
+
+    const redzone = await screen.findByTestId(`root-admin-scoring-profile-${REDZONE_ID}`);
+    expect(within(redzone).getByText('Redzone')).toBeInTheDocument();
+    expect(within(redzone).getByText('6 per Passing touchdowns · 1 per Receptions · 1 per 10 Passing yards')).toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-scoring-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+
+    await userEvent.click(redzone);
+    const dialog = await screen.findByTestId('root-admin-scoring-profile-dialog');
+    expect(within(dialog).getByText('Touchdowns, receptions and yards.')).toBeInTheDocument();
+    expect(await within(dialog).findByTestId('root-admin-scoring-profile-dialog-leagues-nfl')).toHaveTextContent('NFL');
+    expect(within(dialog).queryByTestId('root-admin-scoring-profile-dialog-leagues-pga')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('shows a scoring profile with no seeded words by its code with its line not written yet, and Escape closes its view', async () => {
+    seed();
+    mocks.listPlatformScoringProfiles.mockResolvedValue({
+      data: { platformScoringProfiles: [{ id: REDZONE_ID, code: 'UNNAMED_COMPOSITE', description: 'A composite with no words yet.', weights: [{ stat: 'RECEPTIONS', points: 1, perUnits: 1 }], sportLeagueCount: 0 }] },
+    });
+    renderPage();
+
+    const row = await screen.findByTestId(`root-admin-scoring-profile-${REDZONE_ID}`);
+    expect(within(row).getAllByText('UNNAMED_COMPOSITE')).toHaveLength(2);
+
+    await userEvent.click(row);
+    const dialog = await screen.findByTestId('root-admin-scoring-profile-dialog');
+    expect(within(dialog).getByText('Not written yet.')).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-scoring-profile-dialog')).not.toBeInTheDocument());
   });
 
   it('refuses a new pricing profile with no description before it asks the server', async () => {
