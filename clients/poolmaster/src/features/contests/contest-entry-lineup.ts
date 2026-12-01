@@ -163,16 +163,19 @@ function respend(summary: BudgetLineupSummary, group: SelectionGroup): BudgetLin
   };
 }
 
+/** A tiered lineup: picks from each tier, as the tiered room makes them. */
+const TIERED_LINEUP_RULES: LineupRules = {
+  applySelection: (selectionState, participantId, entryId) => {
+    const pickedAtById = buildPickedAtById(selectionState, entryId);
+    return withGroupSelection(selectionState, participantId, (group) =>
+      getNextSelectedParticipantIds(group, participantId, pickedAtById));
+  },
+  submitBlockedReason: () => null,
+};
+
 /** Each roster type's lineup rules. A prediction contest has no lineup: its entries pick games. */
 export const LINEUP_RULES: Record<RosterContestType, LineupRules> & Partial<Record<ContestType, LineupRules>> = {
-  [ContestType.TIERED]: {
-    applySelection: (selectionState, participantId, entryId) => {
-      const pickedAtById = buildPickedAtById(selectionState, entryId);
-      return withGroupSelection(selectionState, participantId, (group) =>
-        getNextSelectedParticipantIds(group, participantId, pickedAtById));
-    },
-    submitBlockedReason: () => null,
-  },
+  [ContestType.TIERED]: TIERED_LINEUP_RULES,
   [ContestType.BUDGET_PICK]: {
     applySelection: (selectionState, participantId) => {
       const next = withGroupSelection(selectionState, participantId, (group) =>
@@ -192,6 +195,8 @@ export const LINEUP_RULES: Record<RosterContestType, LineupRules> & Partial<Reco
     applySelection: (selectionState) => selectionState,
     submitBlockedReason: () => 'Picks in this contest are dealt by the commissioner’s draw, so there is nothing to submit.',
   },
+  // A Clutch Card picks one player per tier (#2030); it has no entry screen until that slice.
+  [ContestType.CLUTCH_CARD]: TIERED_LINEUP_RULES,
 };
 
 /**

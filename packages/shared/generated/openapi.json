@@ -13847,7 +13847,8 @@
                 "PICK_EM",
                 "BRACKET",
                 "SURVIVOR",
-                "SQUARES"
+                "SQUARES",
+                "CLUTCH_CARD"
               ]
             },
             "description": "The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats."
@@ -14170,7 +14171,8 @@
                       "PICK_EM",
                       "BRACKET",
                       "SURVIVOR",
-                      "SQUARES"
+                      "SQUARES",
+                      "CLUTCH_CARD"
                     ]
                   },
                   "description": "The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats."
@@ -14461,7 +14463,8 @@
                     "PICK_EM",
                     "BRACKET",
                     "SURVIVOR",
-                    "SQUARES"
+                    "SQUARES",
+                    "CLUTCH_CARD"
                   ]
                 },
                 "description": "The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats."
@@ -17471,6 +17474,132 @@
         ],
         "additionalProperties": false,
         "description": "One event's overview."
+      },
+      "SportEventPlayerFieldRowDto": {
+        "type": "object",
+        "properties": {
+          "sportEventParticipantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The player row."
+          },
+          "participantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The player."
+          },
+          "name": {
+            "type": "string",
+            "description": "The player's name."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "WITHDRAWN",
+              "ELIMINATED",
+              "DISQUALIFIED"
+            ],
+            "description": "ACTIVE while the player is on a field team's roster; WITHDRAWN once the roster no longer lists them on one."
+          },
+          "teamSportEventParticipantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The field row of the team the player is on."
+          },
+          "teamName": {
+            "type": "string",
+            "description": "That team's name."
+          },
+          "positionCode": {
+            "description": "The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sportEventParticipantId",
+          "participantId",
+          "name",
+          "status",
+          "teamSportEventParticipantId",
+          "teamName",
+          "positionCode"
+        ],
+        "additionalProperties": false,
+        "description": "A player row of an event's field (#2025): the player, their team row and their position."
+      },
+      "SportEventPlayerFieldListResponse": {
+        "type": "object",
+        "properties": {
+          "players": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventParticipantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The player row."
+                },
+                "participantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The player."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The player's name."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "WITHDRAWN",
+                    "ELIMINATED",
+                    "DISQUALIFIED"
+                  ],
+                  "description": "ACTIVE while the player is on a field team's roster; WITHDRAWN once the roster no longer lists them on one."
+                },
+                "teamSportEventParticipantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The field row of the team the player is on."
+                },
+                "teamName": {
+                  "type": "string",
+                  "description": "That team's name."
+                },
+                "positionCode": {
+                  "description": "The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "sportEventParticipantId",
+                "participantId",
+                "name",
+                "status",
+                "teamSportEventParticipantId",
+                "teamName",
+                "positionCode"
+              ],
+              "additionalProperties": false,
+              "description": "A player row of an event's field (#2025): the player, their team row and their position."
+            },
+            "description": "Every player row, active or withdrawn, by team name then player name, never paged. Empty for an event with no player rows."
+          }
+        },
+        "required": [
+          "players"
+        ],
+        "additionalProperties": false,
+        "description": "An event's player rows."
       },
       "SportLeagueParticipantOverviewDto": {
         "type": "object",
@@ -21903,7 +22032,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ],
             "description": "A way to pick that the event's sport league offers."
           },
@@ -22563,7 +22693,8 @@
                     "PICK_EM",
                     "BRACKET",
                     "SURVIVOR",
-                    "SQUARES"
+                    "SQUARES",
+                    "CLUTCH_CARD"
                   ],
                   "description": "A way to pick that the event's sport league offers."
                 },
@@ -23968,7 +24099,8 @@
                           "PICK_EM",
                           "BRACKET",
                           "SURVIVOR",
-                          "SQUARES"
+                          "SQUARES",
+                          "CLUTCH_CARD"
                         ],
                         "description": "A way to pick that the event's sport league offers."
                       },
@@ -25328,7 +25460,8 @@
                         "PICK_EM",
                         "BRACKET",
                         "SURVIVOR",
-                        "SQUARES"
+                        "SQUARES",
+                        "CLUTCH_CARD"
                       ],
                       "description": "A way to pick that the event's sport league offers."
                     },
@@ -31832,7 +31965,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ],
             "description": "How an entry picks in a contest created from this template."
           },
@@ -34062,7 +34196,8 @@
                     "PICK_EM",
                     "BRACKET",
                     "SURVIVOR",
-                    "SQUARES"
+                    "SQUARES",
+                    "CLUTCH_CARD"
                   ],
                   "description": "How an entry picks in a contest created from this template."
                 },
@@ -37115,7 +37250,8 @@
                   "PICK_EM",
                   "BRACKET",
                   "SURVIVOR",
-                  "SQUARES"
+                  "SQUARES",
+                  "CLUTCH_CARD"
                 ],
                 "description": "How an entry picks in a contest created from this template."
               },
@@ -38623,7 +38759,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ],
             "description": "How an entry picks: the contest types with typed rules. It must match the template's contest type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise."
           },
@@ -40439,7 +40576,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ]
           },
           "leagueId": {
@@ -42530,7 +42668,8 @@
                   "PICK_EM",
                   "BRACKET",
                   "SURVIVOR",
-                  "SQUARES"
+                  "SQUARES",
+                  "CLUTCH_CARD"
                 ]
               },
               "leagueId": {
@@ -42949,7 +43088,8 @@
                     "PICK_EM",
                     "BRACKET",
                     "SURVIVOR",
-                    "SQUARES"
+                    "SQUARES",
+                    "CLUTCH_CARD"
                   ]
                 },
                 "leagueId": {
@@ -44198,7 +44338,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ]
           },
           "drawnAt": {
@@ -60433,7 +60574,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ]
           },
           "cupWeight": {
@@ -60792,7 +60934,8 @@
                     "PICK_EM",
                     "BRACKET",
                     "SURVIVOR",
-                    "SQUARES"
+                    "SQUARES",
+                    "CLUTCH_CARD"
                   ]
                 },
                 "cupWeight": {
@@ -61174,7 +61317,8 @@
                           "PICK_EM",
                           "BRACKET",
                           "SURVIVOR",
-                          "SQUARES"
+                          "SQUARES",
+                          "CLUTCH_CARD"
                         ]
                       },
                       "cupWeight": {
@@ -61563,7 +61707,8 @@
                         "PICK_EM",
                         "BRACKET",
                         "SURVIVOR",
-                        "SQUARES"
+                        "SQUARES",
+                        "CLUTCH_CARD"
                       ]
                     },
                     "cupWeight": {
@@ -64442,7 +64587,8 @@
                   "PICK_EM",
                   "BRACKET",
                   "SURVIVOR",
-                  "SQUARES"
+                  "SQUARES",
+                  "CLUTCH_CARD"
                 ],
                 "description": "How an entry picks in a contest created from this template."
               },
@@ -66275,7 +66421,8 @@
                         "PICK_EM",
                         "BRACKET",
                         "SURVIVOR",
-                        "SQUARES"
+                        "SQUARES",
+                        "CLUTCH_CARD"
                       ],
                       "description": "How an entry picks in a contest created from this template."
                     },
@@ -68132,7 +68279,8 @@
                             "PICK_EM",
                             "BRACKET",
                             "SURVIVOR",
-                            "SQUARES"
+                            "SQUARES",
+                            "CLUTCH_CARD"
                           ],
                           "description": "How an entry picks in a contest created from this template."
                         },
@@ -70026,7 +70174,8 @@
                               "PICK_EM",
                               "BRACKET",
                               "SURVIVOR",
-                              "SQUARES"
+                              "SQUARES",
+                              "CLUTCH_CARD"
                             ],
                             "description": "How an entry picks in a contest created from this template."
                           },
@@ -71713,7 +71862,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ]
           },
           "completedAt": {
@@ -71940,7 +72090,8 @@
                     "PICK_EM",
                     "BRACKET",
                     "SURVIVOR",
-                    "SQUARES"
+                    "SQUARES",
+                    "CLUTCH_CARD"
                   ]
                 },
                 "completedAt": {
@@ -78214,7 +78365,8 @@
               "PICK_EM",
               "BRACKET",
               "SURVIVOR",
-              "SQUARES"
+              "SQUARES",
+              "CLUTCH_CARD"
             ],
             "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
           },
@@ -78414,7 +78566,8 @@
                     "PICK_EM",
                     "BRACKET",
                     "SURVIVOR",
-                    "SQUARES"
+                    "SQUARES",
+                    "CLUTCH_CARD"
                   ],
                   "description": "How the contest is picked: the same slots run as two ways of picking is two trophies."
                 },
@@ -93644,6 +93797,79 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SportEventOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{eventId}/player-field": {
+      "get": {
+        "operationId": "listEventPlayerField",
+        "summary": "List a sport event's player rows",
+        "tags": [
+          "Events"
+        ],
+        "description": "The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An event's player rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportEventPlayerFieldListResponse"
                 }
               }
             }

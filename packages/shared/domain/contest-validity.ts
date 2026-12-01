@@ -51,6 +51,7 @@ export const CONTEST_FORMAT_BY_CONTEST_TYPE = {
   [ContestType.BRACKET]: ContestFormat.PREDICTION,
   [ContestType.SURVIVOR]: ContestFormat.PREDICTION,
   [ContestType.SQUARES]: ContestFormat.SQUARES,
+  [ContestType.CLUTCH_CARD]: ContestFormat.ROSTER,
 } as const satisfies Record<ContestType, ContestFormat>;
 
 /** The contest types that pick field members. */

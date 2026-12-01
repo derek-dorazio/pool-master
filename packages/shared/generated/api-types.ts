@@ -2167,6 +2167,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{eventId}/player-field": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a sport event's player rows
+         * @description The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
+         */
+        get: operations["listEventPlayerField"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/{eventId}/participants": {
         parameters: {
             query?: never;
@@ -9022,7 +9042,7 @@ export interface components {
             /** @description Its sport's name, such as "Football", as screens title the sport (#2107). */
             sportName: string;
             /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats. */
-            contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES")[];
+            contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
             /** @description Sport league name, e.g. "PGA Tour". */
             name: string;
             /** @description The sport league's name in web addresses within its sport, such as wnba (How to Play's ?sport=basketball&league=wnba). Stored, never built from the name, and kept forever. */
@@ -9159,7 +9179,7 @@ export interface components {
                 /** @description Its sport's name, such as "Football", as screens title the sport (#2107). */
                 sportName: string;
                 /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats. */
-                contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES")[];
+                contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
                 /** @description Sport league name, e.g. "PGA Tour". */
                 name: string;
                 /** @description The sport league's name in web addresses within its sport, such as wnba (How to Play's ?sport=basketball&league=wnba). Stored, never built from the name, and kept forever. */
@@ -9282,7 +9302,7 @@ export interface components {
                 /** @description Its sport's name, such as "Football", as screens title the sport (#2107). */
                 sportName: string;
                 /** @description The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats. */
-                contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES")[];
+                contestTypes: ("TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD")[];
                 /** @description Sport league name, e.g. "PGA Tour". */
                 name: string;
                 /** @description The sport league's name in web addresses within its sport, such as wnba (How to Play's ?sport=basketball&league=wnba). Stored, never built from the name, and kept forever. */
@@ -10378,6 +10398,67 @@ export interface components {
                 /** @description The web address of the active event page offering the event's series, /play/<sport URL segment>/<page URL segment>, built by the API from the stored segments; the first by display order when several do. Null when none does. */
                 eventPagePath: string | null;
             };
+        };
+        /** @description A player row of an event's field (#2025): the player, their team row and their position. */
+        SportEventPlayerFieldRowDto: {
+            /**
+             * Format: uuid
+             * @description The player row.
+             */
+            sportEventParticipantId: string;
+            /**
+             * Format: uuid
+             * @description The player.
+             */
+            participantId: string;
+            /** @description The player's name. */
+            name: string;
+            /**
+             * @description ACTIVE while the player is on a field team's roster; WITHDRAWN once the roster no longer lists them on one.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            /**
+             * Format: uuid
+             * @description The field row of the team the player is on.
+             */
+            teamSportEventParticipantId: string;
+            /** @description That team's name. */
+            teamName: string;
+            /** @description The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code. */
+            positionCode: string | null;
+        };
+        /** @description An event's player rows. */
+        SportEventPlayerFieldListResponse: {
+            /** @description Every player row, active or withdrawn, by team name then player name, never paged. Empty for an event with no player rows. */
+            players: {
+                /**
+                 * Format: uuid
+                 * @description The player row.
+                 */
+                sportEventParticipantId: string;
+                /**
+                 * Format: uuid
+                 * @description The player.
+                 */
+                participantId: string;
+                /** @description The player's name. */
+                name: string;
+                /**
+                 * @description ACTIVE while the player is on a field team's roster; WITHDRAWN once the roster no longer lists them on one.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                /**
+                 * Format: uuid
+                 * @description The field row of the team the player is on.
+                 */
+                teamSportEventParticipantId: string;
+                /** @description That team's name. */
+                teamName: string;
+                /** @description The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code. */
+                positionCode: string | null;
+            }[];
         };
         /** @description One participant on the League page's Participants grid. */
         SportLeagueParticipantOverviewDto: {
@@ -11944,7 +12025,7 @@ export interface components {
              * @description A way to pick that the event's sport league offers.
              * @enum {string}
              */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /**
              * @description OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
              * @enum {string}
@@ -12177,7 +12258,7 @@ export interface components {
                  * @description A way to pick that the event's sport league offers.
                  * @enum {string}
                  */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /**
                  * @description OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
                  * @enum {string}
@@ -12653,7 +12734,7 @@ export interface components {
                      * @description A way to pick that the event's sport league offers.
                      * @enum {string}
                      */
-                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
                      * @description OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
                      * @enum {string}
@@ -13108,7 +13189,7 @@ export interface components {
                      * @description A way to pick that the event's sport league offers.
                      * @enum {string}
                      */
-                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
                      * @description OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
                      * @enum {string}
@@ -15188,7 +15269,7 @@ export interface components {
              * @description How an entry picks in a contest created from this template.
              * @enum {string}
              */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /** @description Stable machine key for the template. */
             templateKey: string;
             /** @description Commissioner-facing template label. */
@@ -15796,7 +15877,7 @@ export interface components {
                  * @description How an entry picks in a contest created from this template.
                  * @enum {string}
                  */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /** @description Stable machine key for the template. */
                 templateKey: string;
                 /** @description Commissioner-facing template label. */
@@ -16566,7 +16647,7 @@ export interface components {
                  * @description How an entry picks in a contest created from this template.
                  * @enum {string}
                  */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /** @description Stable machine key for the template. */
                 templateKey: string;
                 /** @description Commissioner-facing template label. */
@@ -16932,7 +17013,7 @@ export interface components {
              * @description How an entry picks: the contest types with typed rules. It must match the template's contest type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
              * @enum {string}
              */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /**
              * Format: uuid
              * @description Template whose configuration seeds the contest. Optional: the first step of creation, not a second way to create.
@@ -17452,7 +17533,7 @@ export interface components {
              */
             contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
             /** @enum {string} */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             leagueId: string;
             /** @description The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026. */
             championshipYear: number;
@@ -18158,7 +18239,7 @@ export interface components {
                  */
                 contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
                 /** @enum {string} */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 leagueId: string;
                 /** @description The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026. */
                 championshipYear: number;
@@ -18319,7 +18400,7 @@ export interface components {
                  */
                 contestFormat: "ROSTER" | "PREDICTION" | "SQUARES";
                 /** @enum {string} */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 leagueId: string;
                 /** @description The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026. */
                 championshipYear: number;
@@ -18789,7 +18870,7 @@ export interface components {
             /** @description Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started. */
             acceptsPicks: boolean;
             /** @enum {string} */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /**
              * Format: date-time
              * @description When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
@@ -24181,7 +24262,7 @@ export interface components {
              */
             status: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
             /** @enum {string} */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /**
              * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
              * @enum {string}
@@ -24278,7 +24359,7 @@ export interface components {
                  */
                 status: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
                 /** @enum {string} */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /**
                  * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
                  * @enum {string}
@@ -24378,7 +24459,7 @@ export interface components {
                      */
                     status: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
                     /** @enum {string} */
-                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
                      * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
                      * @enum {string}
@@ -24479,7 +24560,7 @@ export interface components {
                      */
                     status: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
                     /** @enum {string} */
-                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /**
                      * @description How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
                      * @enum {string}
@@ -25153,7 +25234,7 @@ export interface components {
                  * @description How an entry picks in a contest created from this template.
                  * @enum {string}
                  */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /** @description Stable machine key for the template. */
                 templateKey: string;
                 /** @description Commissioner-facing template label. */
@@ -25667,7 +25748,7 @@ export interface components {
                      * @description How an entry picks in a contest created from this template.
                      * @enum {string}
                      */
-                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                     /** @description Stable machine key for the template. */
                     templateKey: string;
                     /** @description Commissioner-facing template label. */
@@ -26184,7 +26265,7 @@ export interface components {
                          * @description How an entry picks in a contest created from this template.
                          * @enum {string}
                          */
-                        contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                        contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                         /** @description Stable machine key for the template. */
                         templateKey: string;
                         /** @description Commissioner-facing template label. */
@@ -26712,7 +26793,7 @@ export interface components {
                          * @description How an entry picks in a contest created from this template.
                          * @enum {string}
                          */
-                        contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                        contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                         /** @description Stable machine key for the template. */
                         templateKey: string;
                         /** @description Commissioner-facing template label. */
@@ -27150,7 +27231,7 @@ export interface components {
             /** @description The sports league its events are in, such as "PGA Tour". */
             sportLeagueName: string;
             /** @enum {string} */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /**
              * Format: date-time
              * @description When it went final (instant).
@@ -27195,7 +27276,7 @@ export interface components {
                 /** @description The sports league its events are in, such as "PGA Tour". */
                 sportLeagueName: string;
                 /** @enum {string} */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /**
                  * Format: date-time
                  * @description When it went final (instant).
@@ -28355,7 +28436,7 @@ export interface components {
              * @description How the contest is picked: the same slots run as two ways of picking is two trophies.
              * @enum {string}
              */
-            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
             /** @description Newest year first; a year the league did not run it has no plate. */
             plates: {
                 /** @description The year of the event the contest was on: the 2026 Masters. */
@@ -28392,7 +28473,7 @@ export interface components {
                  * @description How the contest is picked: the same slots run as two ways of picking is two trophies.
                  * @enum {string}
                  */
-                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES";
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
                 /** @description Newest year first; a year the league did not run it has no plate. */
                 plates: {
                     /** @description The year of the event the contest was on: the 2026 Masters. */
@@ -37030,6 +37111,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SportEventOverviewResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listEventPlayerField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An event's player rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SportEventPlayerFieldListResponse"];
                 };
             };
             /** @description Standard API error envelope. */

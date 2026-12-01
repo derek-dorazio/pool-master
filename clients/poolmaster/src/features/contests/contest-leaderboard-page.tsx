@@ -83,6 +83,7 @@ function leaderboardKeyFor(contestId: string, contestType: ContestType) {
     case ContestType.TIERED:
     case ContestType.BUDGET_PICK:
     case ContestType.RANDOM_DRAW:
+    case ContestType.CLUTCH_CARD:
       return QueryKeys.contests.leaderboard(contestId);
   }
 }

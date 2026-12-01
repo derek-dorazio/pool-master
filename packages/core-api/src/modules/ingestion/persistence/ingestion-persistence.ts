@@ -36,6 +36,8 @@ import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { writeSeasonTeamConferences } from './season-team-conferences';
+import { writePlayerFieldRows } from './player-field-rows';
+import { FIELD_ROWS } from '../../../adapters/field-rows';
 
 interface PersistenceDiagnosticsResult<T> {
   count: number;
@@ -392,6 +394,14 @@ export class IngestionPersistence {
         followUps,
       );
       sportEventParticipantsPersisted = written.count;
+      // A draft's players follow its teams (#2025); a released event keeps its rows, as for teams.
+      if (persistedEvent.status === SportEventStatus.DRAFT) {
+        await writePlayerFieldRows(this.prisma, {
+          sportEventId: persistedEvent.id,
+          sportLeagueId: sportLeague.id,
+          sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
+        });
+      }
       if (unlisted === UnlistedTeams.REPORT) {
         await this.findings?.checkEventParticipantsOfSource({
           kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
@@ -453,14 +463,15 @@ export class IngestionPersistence {
     // the same one read; one that reports them reads each team's name and feed id with it.
     const rows: FieldRow[] = unlistedTeams === UnlistedTeams.REPORT
       ? await this.prisma.sportEventParticipant.findMany({
-        where: { sportEventId },
+        // The team rows: a player row (#2025) is the player sync's, never a team the feed left out.
+        where: { sportEventId, ...FIELD_ROWS },
         include: { participant: { select: {
           name: true,
           providerMappings: { where: { provider: { code: requireProviderCodeOfSourceId(detail.providerId) } }, select: { externalId: true }, take: 1 },
         } } },
       })
       : unlistedTeams === UnlistedTeams.WITHDRAW
-        ? await this.prisma.sportEventParticipant.findMany({ where: { sportEventId } })
+        ? await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, ...FIELD_ROWS } })
         : mapped.size === 0 ? [] : await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, participantId: { in: [...mapped.keys()] } } });
     const existingByParticipantId = new Map(rows.filter((row) => mapped.has(row.participantId)).map((row) => [row.participantId, row]));
     const unlistedRows = rows.filter((row) => !mapped.has(row.participantId) && row.status !== SportEventParticipantStatus.WITHDRAWN);

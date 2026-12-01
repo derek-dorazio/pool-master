@@ -38,6 +38,7 @@ const {
   listEventSlotParticipantsMock,
   listEventRoundsMock,
   listEventSlotTiersMock,
+  listEventPlayerFieldMock,
   listPlatformPricingProfilesMock,
   listSportLeagueOverviewsMock,
   listSportLeaguesMock,
@@ -60,6 +61,7 @@ const {
     listEventSlotParticipantsMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
     listEventSlotTiersMock: vi.fn(),
+    listEventPlayerFieldMock: vi.fn(),
     listPlatformPricingProfilesMock: vi.fn(),
     listSportLeagueOverviewsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
@@ -82,6 +84,7 @@ bindApiMocks({
   listEventSlotParticipants: listEventSlotParticipantsMock,
   listEventRounds: listEventRoundsMock,
   listEventSlotTiers: listEventSlotTiersMock,
+  listEventPlayerField: listEventPlayerFieldMock,
   listPlatformPricingProfiles: listPlatformPricingProfilesMock,
   listSportLeagueOverviews: listSportLeagueOverviewsMock,
   listSportLeagues: listSportLeaguesMock,
@@ -210,6 +213,7 @@ function renderEventPage(path: string, {
   listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
   listEventRoundsMock.mockResolvedValue({ data: { rounds: [] } });
   // Out of tier order, as a read may answer: the ⚙ lists them by tier number.
+  listEventPlayerFieldMock.mockResolvedValue({ data: { players: [] } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [tierFixture({ id: 'tier-2', tierKey: 'tier-2', tierNumber: 2 }), tierFixture({ id: 'tier-1', tierKey: 'tier-1', tierNumber: 1 })] } });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(

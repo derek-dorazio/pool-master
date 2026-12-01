@@ -22,6 +22,7 @@ import {
 const {
   getEventMock,
   listEventSlotTiersMock,
+  listEventPlayerFieldMock,
   listEventSlotParticipantsMock,
   autoAssignEventSlotTiersMock,
   autoAssignEventSlotPricesMock,
@@ -43,6 +44,7 @@ const {
   return {
     getEventMock: vi.fn(),
     listEventSlotTiersMock: vi.fn(),
+    listEventPlayerFieldMock: vi.fn(),
     listEventSlotParticipantsMock: vi.fn(),
     autoAssignEventSlotTiersMock: vi.fn(),
     autoAssignEventSlotPricesMock: vi.fn(),
@@ -57,6 +59,7 @@ const {
 bindApiMocks({
   getEvent: getEventMock,
   listEventSlotTiers: listEventSlotTiersMock,
+  listEventPlayerField: listEventPlayerFieldMock,
   listEventSlotParticipants: listEventSlotParticipantsMock,
   autoAssignEventSlotTiers: autoAssignEventSlotTiersMock,
   autoAssignEventSlotPrices: autoAssignEventSlotPricesMock,
@@ -131,6 +134,7 @@ function seed(overrides: { tournament?: Parameters<typeof tournament>[0] } = {})
       ],
     },
   });
+  listEventPlayerFieldMock.mockResolvedValue({ data: { players: [] } });
   listEventSlotTiersMock.mockResolvedValue({
     data: { tiers: [tier(1), tier(2), tier(3)] },
   });

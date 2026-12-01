@@ -71,4 +71,12 @@ export const FORMAT_GUIDES: Record<ContestType, FormatGuide> = {
       'The last digit of each team’s score picks the winning square.',
     ],
   },
+  CLUTCH_CARD: {
+    summary: 'Pick players from the teams still playing, one per tier.',
+    steps: [
+      'The players of the teams left in the playoffs are ranked into tiers.',
+      'Pick one player from every tier.',
+      'Your players’ points add up on the live leaderboard.',
+    ],
+  },
 };

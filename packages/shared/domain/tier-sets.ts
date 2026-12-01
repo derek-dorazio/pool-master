@@ -13,6 +13,8 @@ const READS_TIER_SET_BY_CONTEST_TYPE = {
   [ContestType.BRACKET]: false,
   [ContestType.SURVIVOR]: false,
   [ContestType.SQUARES]: false,
+  // Its tiers are of players, built with the contest (#2030); until then no setup reads a tier set.
+  [ContestType.CLUTCH_CARD]: false,
 } as const satisfies Readonly<Record<ContestType, boolean>>;
 
 /** The contest types whose contests pick from a tier set, from `READS_TIER_SET_BY_CONTEST_TYPE`. */

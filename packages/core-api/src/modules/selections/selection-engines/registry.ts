@@ -18,6 +18,9 @@ const ENGINE_BY_CONTEST_TYPE: Readonly<Record<RosterContestType, SelectionEngine
   [ContestType.TIERED]: tieredSelectionEngine,
   [ContestType.BUDGET_PICK]: budgetPickSelectionEngine,
   [ContestType.RANDOM_DRAW]: randomDrawSelectionEngine,
+  // A Clutch Card picks from tiers (#2030); no sport offers it yet, so no contest reaches this engine
+  // until #2030 builds the contest and settles its rules.
+  [ContestType.CLUTCH_CARD]: tieredSelectionEngine,
 };
 
 /** The engine for a roster contest type; a prediction type's is a `PredictionEngine` (#716). */

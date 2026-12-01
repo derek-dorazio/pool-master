@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { FIELD_ROWS } from './field-rows';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -327,7 +328,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const fields = new Map<string, Set<string>>();
     if (sportEventIds.length === 0 || code === undefined) return fields;
     const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: { in: [...sportEventIds] }, status: SportEventParticipantStatus.ACTIVE },
+      where: { sportEventId: { in: [...sportEventIds] }, status: SportEventParticipantStatus.ACTIVE, ...FIELD_ROWS },
       select: { sportEventId: true, participantId: true },
     });
     if (rows.length === 0) return fields;
@@ -560,7 +561,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async countParticipants(sportEventIds: readonly string[]): Promise<Map<string, number>> {
     const groups = await this.prisma.sportEventParticipant.groupBy({
       by: ['sportEventId'],
-      where: { sportEventId: { in: [...sportEventIds] } },
+      where: { sportEventId: { in: [...sportEventIds] }, ...FIELD_ROWS },
       _count: { _all: true },
     });
     return countMap(sportEventIds, groups.map((group) => [group.sportEventId, group._count._all]));
@@ -596,6 +597,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       by: ['sportEventId'],
       where: {
         status: SportEventParticipantStatus.ACTIVE,
+        ...FIELD_ROWS,
         OR: slots.map((slot) => ({ sportEventId: slot.sportEventId, valuations: { none: valued(slot.id) } })),
       },
       _count: { _all: true },
@@ -680,7 +682,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       }),
       // Seeds are counted only for an event one of whose slots pairs by them (#2049).
       event.pairsBySeed
-        ? this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null } })
+        ? this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, ...FIELD_ROWS } })
         : Promise.resolve(0),
     ]);
     return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount };
@@ -1084,14 +1086,14 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   async findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]> {
-    const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId }, orderBy: FIELD_ORDER });
+    const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, ...FIELD_ROWS }, orderBy: FIELD_ORDER });
     return rows.map(toSportEventParticipant);
   }
 
   async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: { in: [...sportEventIds] } },
+      where: { sportEventId: { in: [...sportEventIds] }, ...FIELD_ROWS },
       orderBy: [{ sportEventId: 'asc' }, ...FIELD_ORDER],
     });
     return rows.map(toSportEventParticipant);
@@ -1100,7 +1102,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async findFieldForEvent(event: FieldReadEvent, seasonSlotId?: string): Promise<SportEventParticipantView[]> {
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds([event]));
     const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: event.sportEventId },
+      where: { sportEventId: event.sportEventId, ...FIELD_ROWS },
       include: fieldRowInclude(fieldMatchIds),
       orderBy: FIELD_ORDER,
     });
@@ -1112,7 +1114,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     if (events.length === 0) return [];
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds(events));
     const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: { in: events.map((event) => event.sportEventId) } },
+      where: { sportEventId: { in: events.map((event) => event.sportEventId) }, ...FIELD_ROWS },
       include: fieldRowInclude(fieldMatchIds),
       orderBy: FIELD_ORDER,
     });
@@ -1125,7 +1127,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async findFieldRow(event: FieldReadEvent, sportEventParticipantId: string): Promise<SportEventParticipantView | null> {
     const fieldMatchIds = await readFieldMatchIds(this.prisma, fieldPlayingEventIds([event]));
     const row = await this.prisma.sportEventParticipant.findFirst({
-      where: { id: sportEventParticipantId, sportEventId: event.sportEventId },
+      where: { id: sportEventParticipantId, sportEventId: event.sportEventId, ...FIELD_ROWS },
       include: fieldRowInclude(fieldMatchIds),
     });
     return row ? toFieldRow(row, event.sportLeagueId, await readFieldResults(this.prisma, fieldMatchIds, [row.id])) : null;
@@ -1133,7 +1135,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
 
   async countDistinctParticipants(sportEventIds: readonly string[]): Promise<number> {
     const rows = await this.prisma.sportEventParticipant.findMany({
-      where: { sportEventId: { in: [...sportEventIds] } },
+      where: { sportEventId: { in: [...sportEventIds] }, ...FIELD_ROWS },
       distinct: ['participantId'],
       select: { participantId: true },
     });

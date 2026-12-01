@@ -26,12 +26,14 @@ import {
   slotNeedsDates,
   testEventSlotRefusal,
 } from '@poolmaster/shared/domain';
+import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
 import type {
   SportDto,
   SportLeagueDto,
   SportLeagueIssueDto,
   SportLeagueEventOverviewDto,
   SportEventOverviewDto,
+  SportEventPlayerFieldRowDto,
   SportLeagueOverviewDto,
   SportLeagueParticipantOverviewDto,
   SportLeagueSeasonDto,
@@ -138,6 +140,18 @@ export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncD
         summary: sync.lastRun.summary,
         changedCount: sync.lastRun.changedCount,
       },
+  };
+}
+
+export function mapSportEventPlayerFieldRowToDto(row: SportEventPlayerFieldRow): SportEventPlayerFieldRowDto {
+  return {
+    sportEventParticipantId: row.sportEventParticipantId,
+    participantId: row.participantId,
+    name: row.name,
+    status: row.status,
+    teamSportEventParticipantId: row.teamSportEventParticipantId,
+    teamName: row.teamName,
+    positionCode: row.positionCode,
   };
 }
 

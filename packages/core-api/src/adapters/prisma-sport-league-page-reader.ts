@@ -4,8 +4,10 @@
  * participants and slots it has.
  */
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { FIELD_ROWS } from './field-rows';
 import type {
   SportEventPageFacts,
+  SportEventPlayerFieldRow,
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
@@ -88,7 +90,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     });
     const eventIds = events.map((event) => event.id);
     const [fieldGroups, latestRunGroups] = eventIds.length === 0 ? [[], []] : await Promise.all([
-      this.prisma.sportEventParticipant.groupBy({ by: ['sportEventId'], where: { sportEventId: { in: eventIds } }, _count: { _all: true } }),
+      this.prisma.sportEventParticipant.groupBy({ by: ['sportEventId'], where: { sportEventId: { in: eventIds }, ...FIELD_ROWS }, _count: { _all: true } }),
       this.prisma.providerSyncRun.groupBy({ by: ['sportEventId', 'kind'], where: { sportEventId: { in: eventIds } }, _max: { createdAt: true } }),
     ]);
     const keys = latestRunGroups.flatMap((group) => (group.sportEventId === null || group._max.createdAt === null
@@ -333,6 +335,35 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     }));
   }
 
+  async readEventPlayerField(sportEventId: string): Promise<SportEventPlayerFieldRow[] | null> {
+    const event = await this.prisma.sportEvent.findUnique({ where: { id: sportEventId }, select: { sportLeagueSeasonId: true } });
+    if (event === null) return null;
+    const rows = await this.prisma.sportEventParticipant.findMany({
+      where: { sportEventId, teamSportEventParticipantId: { not: null } },
+      select: {
+        id: true,
+        participantId: true,
+        status: true,
+        teamSportEventParticipantId: true,
+        participant: { select: {
+          name: true,
+          rosterRows: { where: { sportLeagueSeasonId: event.sportLeagueSeasonId }, select: { position: { select: { code: true } } } },
+        } },
+        teamRow: { select: { participant: { select: { name: true } } } },
+      },
+    });
+    return rows.flatMap((row) => (row.teamSportEventParticipantId === null || row.teamRow === null ? [] : [{
+      sportEventParticipantId: row.id,
+      participantId: row.participantId,
+      name: row.participant.name,
+      status: row.status,
+      teamSportEventParticipantId: row.teamSportEventParticipantId,
+      teamName: row.teamRow.participant.name,
+      // One roster row per Season and player (a unique key), so at most one here.
+      positionCode: row.participant.rosterRows.at(0)?.position.code ?? null,
+    }])).sort((a, b) => a.teamName.localeCompare(b.teamName) || a.name.localeCompare(b.name) || a.sportEventParticipantId.localeCompare(b.sportEventParticipantId));
+  }
+
   async readEventPageFacts(sportEventId: string): Promise<SportEventPageFacts | null> {
     const event = await this.prisma.sportEvent.findUnique({
       where: { id: sportEventId },
@@ -344,7 +375,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       this.league(sportLeagueId),
       this.prisma.providerSyncRun.groupBy({ by: ['kind'], where: { sportEventId }, _max: { createdAt: true } }),
       this.prisma.sportEventParticipant.findMany({
-        where: { sportEventId },
+        where: { sportEventId, ...FIELD_ROWS },
         select: { id: true, participantId: true, status: true, oddsToWin: true, seedNumber: true, ranking: true, participant: { select: { name: true } } },
         orderBy: { id: 'asc' },
       }),

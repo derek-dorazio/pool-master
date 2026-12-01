@@ -92,8 +92,10 @@ describe('the contest type migration', () => {
   it('renames the selection type columns, enum, template key and stored rules key to contest type, and every template keeps its value', async () => {
     const migrated = await migrate();
 
-    // Each template's column and the type its stored rules name, as "TIERED TIERED".
-    expect(new Set(Object.values(migrated.templatesBefore))).toEqual(new Set(Object.values(ContestType).map((type) => `${type} ${type}`)));
+    // Each template's column and the type its stored rules name, as "TIERED TIERED": every type
+    // the seeded templates hold. The Clutch Card (#2025) came after this migration and has none.
+    const seeded = Object.values(ContestType).filter((type) => type !== ContestType.CLUTCH_CARD);
+    expect(new Set(Object.values(migrated.templatesBefore))).toEqual(new Set(seeded.map((type) => `${type} ${type}`)));
     expect(migrated.templatesAfter).toEqual(migrated.templatesBefore);
     expect(migrated.columns).toEqual([
       'contest_config_templates.contest_type:PrismaContestType',

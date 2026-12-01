@@ -135,6 +135,7 @@ describe('leaderboardKindOf', () => {
       [ContestType.TIERED]: LeaderboardKind.ROSTER,
       [ContestType.BUDGET_PICK]: LeaderboardKind.ROSTER,
       [ContestType.RANDOM_DRAW]: LeaderboardKind.ROSTER,
+      [ContestType.CLUTCH_CARD]: LeaderboardKind.ROSTER,
       [ContestType.BRACKET]: LeaderboardKind.BRACKET,
       [ContestType.PICK_EM]: LeaderboardKind.PICK_EM,
       [ContestType.SURVIVOR]: LeaderboardKind.SURVIVOR,

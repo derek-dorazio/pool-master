@@ -207,6 +207,7 @@ export const enUS = {
       BRACKET: 'Bracket',
       SURVIVOR: 'Survivor',
       SQUARES: 'Squares',
+      CLUTCH_CARD: 'Clutch Card',
     },
     TemplateCoverageMode: {
       ONE_SLOT: 'One of these',

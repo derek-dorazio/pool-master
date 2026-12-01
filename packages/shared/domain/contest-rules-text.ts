@@ -230,6 +230,8 @@ export function suggestContestName(
       return `${eventName} Survivor`;
     case ContestType.SQUARES:
       return `${eventName} Squares`;
+    case ContestType.CLUTCH_CARD:
+      return `${eventName} Clutch Card`;
   }
 }
 

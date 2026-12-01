@@ -365,6 +365,20 @@ const FORMAT_SCENES: Record<ContestType, Scene> = {
       </>
     ),
   },
+  CLUTCH_CARD: {
+    background: tint,
+    art: (
+      <>
+        {/* A card of three tiers of players, one picked in each. */}
+        <rect fill={card} height="66" rx="6" stroke={line} width="80" x="40" y="17" />
+        {[2, 0, 1].map((pick, row) => (
+          <g key={pick}>
+            {[0, 1, 2].map((column) => <circle cx={60 + column * 20} cy={33 + row * 20} fill={column === pick ? gold : chip} key={column} r="7" />)}
+          </g>
+        ))}
+      </>
+    ),
+  },
 };
 
 

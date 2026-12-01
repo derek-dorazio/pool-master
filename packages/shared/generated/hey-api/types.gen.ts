@@ -6701,7 +6701,7 @@ export type SportLeagueDto = {
     /**
      * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
      */
-    contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
+    contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
     /**
      * Sport league name, e.g. "PGA Tour".
      */
@@ -6877,7 +6877,7 @@ export type SportLeagueListResponse = {
         /**
          * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
          */
-        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
+        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
          * Sport league name, e.g. "PGA Tour".
          */
@@ -7030,7 +7030,7 @@ export type SportLeagueResponse = {
         /**
          * The ways of picking a contest in the sport league may use, in the order screens list them (#2107): its sport's formats.
          */
-        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES'>;
+        contestTypes: Array<'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD'>;
         /**
          * Sport league name, e.g. "PGA Tour".
          */
@@ -8284,6 +8284,79 @@ export type SportEventOverviewResponse = {
          */
         eventPagePath: string | null;
     };
+};
+
+/**
+ * A player row of an event's field (#2025): the player, their team row and their position.
+ */
+export type SportEventPlayerFieldRowDto = {
+    /**
+     * The player row.
+     */
+    sportEventParticipantId: string;
+    /**
+     * The player.
+     */
+    participantId: string;
+    /**
+     * The player's name.
+     */
+    name: string;
+    /**
+     * ACTIVE while the player is on a field team's roster; WITHDRAWN once the roster no longer lists them on one.
+     */
+    status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    /**
+     * The field row of the team the player is on.
+     */
+    teamSportEventParticipantId: string;
+    /**
+     * That team's name.
+     */
+    teamName: string;
+    /**
+     * The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.
+     */
+    positionCode: string | null;
+};
+
+/**
+ * An event's player rows.
+ */
+export type SportEventPlayerFieldListResponse = {
+    /**
+     * Every player row, active or withdrawn, by team name then player name, never paged. Empty for an event with no player rows.
+     */
+    players: Array<{
+        /**
+         * The player row.
+         */
+        sportEventParticipantId: string;
+        /**
+         * The player.
+         */
+        participantId: string;
+        /**
+         * The player's name.
+         */
+        name: string;
+        /**
+         * ACTIVE while the player is on a field team's roster; WITHDRAWN once the roster no longer lists them on one.
+         */
+        status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        /**
+         * The field row of the team the player is on.
+         */
+        teamSportEventParticipantId: string;
+        /**
+         * That team's name.
+         */
+        teamName: string;
+        /**
+         * The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.
+         */
+        positionCode: string | null;
+    }>;
 };
 
 /**
@@ -10234,7 +10307,7 @@ export type SportEventContestOpeningDto = {
     /**
      * A way to pick that the event's sport league offers.
      */
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
      * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
      */
@@ -10547,7 +10620,7 @@ export type SportEventDto = {
         /**
          * A way to pick that the event's sport league offers.
          */
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
          * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
          */
@@ -11149,7 +11222,7 @@ export type SportEventListResponse = {
             /**
              * A way to pick that the event's sport league offers.
              */
-            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
              * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
              */
@@ -11726,7 +11799,7 @@ export type SportEventResponse = {
             /**
              * A way to pick that the event's sport league offers.
              */
-            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
              * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
              */
@@ -14484,7 +14557,7 @@ export type ContestConfigTemplateDto = {
     /**
      * How an entry picks in a contest created from this template.
      */
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
      * Stable machine key for the template.
      */
@@ -15363,7 +15436,7 @@ export type ContestConfigTemplateListResponse = {
         /**
          * How an entry picks in a contest created from this template.
          */
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
          * Stable machine key for the template.
          */
@@ -16444,7 +16517,7 @@ export type ContestConfigTemplateResponse = {
         /**
          * How an entry picks in a contest created from this template.
          */
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
          * Stable machine key for the template.
          */
@@ -16973,7 +17046,7 @@ export type CreateContestRequest = {
     /**
      * How an entry picks: the contest types with typed rules. It must match the template's contest type when a template is named, and the configuration's. It decides the contest's format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event's tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.
      */
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
      * Template whose configuration seeds the contest. Optional: the first step of creation, not a second way to create.
      */
@@ -17656,7 +17729,7 @@ export type ContestDto = {
      * ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored.
      */
     contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     leagueId: string;
     /**
      * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
@@ -18624,7 +18697,7 @@ export type ContestResponse = {
          * ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         leagueId: string;
         /**
          * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
@@ -18800,7 +18873,7 @@ export type ContestListResponse = {
          * ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored.
          */
         contestFormat: 'ROSTER' | 'PREDICTION' | 'SQUARES';
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         leagueId: string;
         /**
          * The championship year the contest counts toward (#2021): its Season's year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.
@@ -19388,7 +19461,7 @@ export type SelectionStateResponse = {
      * Whether this event's picks can still change: the contest is open or live, it has not been drawn, and the event has not started.
      */
     acceptsPicks: boolean;
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
      * When a random-draw contest's draw dealt its picks, closing its entries and revealing every entry's picks. Null until then, and always for other contest types.
      */
@@ -27148,7 +27221,7 @@ export type CupContestRowDto = {
      * The contest's status; drafts are never listed.
      */
     status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
      * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
      */
@@ -27262,7 +27335,7 @@ export type CupDto = {
          * The contest's status; drafts are never listed.
          */
         status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
          * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
          */
@@ -27381,7 +27454,7 @@ export type CupListResponse = {
              * The contest's status; drafts are never listed.
              */
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
              * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
              */
@@ -27501,7 +27574,7 @@ export type CupResponse = {
              * The contest's status; drafts are never listed.
              */
             status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
-            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
              * How much it counts: NORMAL x1, BONUS x1.5, DOUBLE x2, NOT_COUNTED not at all. Once final, the weight it was settled with.
              */
@@ -28462,7 +28535,7 @@ export type EventPageOfferDto = {
         /**
          * How an entry picks in a contest created from this template.
          */
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
          * Stable machine key for the template.
          */
@@ -29164,7 +29237,7 @@ export type EventPageDto = {
             /**
              * How an entry picks in a contest created from this template.
              */
-            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
             /**
              * Stable machine key for the template.
              */
@@ -29871,7 +29944,7 @@ export type EventPageResponse = {
                 /**
                  * How an entry picks in a contest created from this template.
                  */
-                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
                 /**
                  * Stable machine key for the template.
                  */
@@ -30593,7 +30666,7 @@ export type EventPageListResponse = {
                 /**
                  * How an entry picks in a contest created from this template.
                  */
-                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+                contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
                 /**
                  * Stable machine key for the template.
                  */
@@ -31208,7 +31281,7 @@ export type ContestResultSummaryDto = {
      * The sports league its events are in, such as "PGA Tour".
      */
     sportLeagueName: string;
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
      * When it went final (instant).
      */
@@ -31268,7 +31341,7 @@ export type ContestResultListResponse = {
          * The sports league its events are in, such as "PGA Tour".
          */
         sportLeagueName: string;
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
          * When it went final (instant).
          */
@@ -32997,7 +33070,7 @@ export type PerpetualTrophyDto = {
     /**
      * How the contest is picked: the same slots run as two ways of picking is two trophies.
      */
-    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
     /**
      * Newest year first; a year the league did not run it has no plate.
      */
@@ -33044,7 +33117,7 @@ export type PerpetualTrophyListResponse = {
         /**
          * How the contest is picked: the same slots run as two ways of picking is two trophies.
          */
-        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES';
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
         /**
          * Newest year first; a year the league did not run it has no plate.
          */
@@ -40400,6 +40473,45 @@ export type GetEventOverviewResponses = {
 };
 
 export type GetEventOverviewResponse = GetEventOverviewResponses[keyof GetEventOverviewResponses];
+
+export type ListEventPlayerFieldData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/player-field';
+};
+
+export type ListEventPlayerFieldErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListEventPlayerFieldError = ListEventPlayerFieldErrors[keyof ListEventPlayerFieldErrors];
+
+export type ListEventPlayerFieldResponses = {
+    /**
+     * An event's player rows.
+     */
+    200: SportEventPlayerFieldListResponse;
+};
+
+export type ListEventPlayerFieldResponse = ListEventPlayerFieldResponses[keyof ListEventPlayerFieldResponses];
 
 export type ListEventParticipantsData = {
     body?: never;

@@ -24,6 +24,7 @@ const {
   listEventParticipantsMock,
   listEventSlotParticipantsMock,
   listEventSlotTiersMock,
+  listEventPlayerFieldMock,
   replaceEventSlotTierAssignmentsMock,
   updateEventParticipantsMock,
   refreshEventParticipantsMock,
@@ -46,6 +47,7 @@ const {
     listEventParticipantsMock: vi.fn(),
     listEventSlotParticipantsMock: vi.fn(),
     listEventSlotTiersMock: vi.fn(),
+    listEventPlayerFieldMock: vi.fn(),
     replaceEventSlotTierAssignmentsMock: vi.fn(),
     updateEventParticipantsMock: vi.fn(),
     refreshEventParticipantsMock: vi.fn(),
@@ -61,6 +63,7 @@ bindApiMocks({
   listEventParticipants: listEventParticipantsMock,
   listEventSlotParticipants: listEventSlotParticipantsMock,
   listEventSlotTiers: listEventSlotTiersMock,
+  listEventPlayerField: listEventPlayerFieldMock,
   replaceEventSlotTierAssignments: replaceEventSlotTierAssignmentsMock,
   updateEventParticipants: updateEventParticipantsMock,
   refreshEventParticipants: refreshEventParticipantsMock,
@@ -130,6 +133,7 @@ function fieldEntry({
 const TIERS = [tierFixture({ tierNumber: 1 }), tierFixture({ tierNumber: 2 })];
 
 function seed(overrides: { tournament?: Parameters<typeof tournament>[0]; entries?: unknown[] } = {}) {
+  listEventPlayerFieldMock.mockResolvedValue({ data: { players: [] } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: TIERS } });
   getEventMock.mockResolvedValue({
     data: { event: tournament(overrides.tournament) },
@@ -279,6 +283,47 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     })));
     expect(updateEventParticipantsMock).toHaveBeenCalledTimes(1);
     expect(replaceEventSlotTierAssignmentsMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the field in one grid, with no Teams and Players tabs, when the event has no player rows', async () => {
+    seed();
+    renderPage();
+
+    expect(await screen.findByText('Rory McIlroy')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-event-field-players-tab')).not.toBeInTheDocument();
+  });
+
+  it('splits the field into Teams and Players when it has player rows, listing each player\'s team and position and filtering by team', async () => {
+    seed();
+    listEventPlayerFieldMock.mockResolvedValue({
+      data: {
+        players: [
+          { sportEventParticipantId: 'sep-p1', participantId: 'p-p1', name: 'Pat Passer', status: 'ACTIVE', teamSportEventParticipantId: 'sep-1', teamName: 'Chiefs', positionCode: 'QB' },
+          { sportEventParticipantId: 'sep-p2', participantId: 'p-p2', name: 'Rex Runner', status: 'ACTIVE', teamSportEventParticipantId: 'sep-guest', teamName: 'Eagles', positionCode: 'RB' },
+          { sportEventParticipantId: 'sep-p3', participantId: 'p-p3', name: 'Cut Player', status: 'WITHDRAWN', teamSportEventParticipantId: 'sep-1', teamName: 'Chiefs', positionCode: null },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('Rory McIlroy')).toBeInTheDocument();
+    await user.click(screen.getByTestId('root-admin-event-field-players-tab'));
+
+    const players = await screen.findByTestId('root-admin-event-player-field');
+    expect(within(players).getByText('Players (2)')).toBeInTheDocument();
+    const passer = screen.getByTestId('root-admin-event-player-field-row-sep-p1');
+    expect(within(passer).getByText('Chiefs')).toBeInTheDocument();
+    expect(within(passer).getByText('QB')).toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-event-player-field-row-sep-p3')).getByText('Withdrawn')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('data-grid-filter-teamName'));
+    await user.click(screen.getByTestId('data-grid-filter-teamName-all'));
+    await user.click(screen.getByTestId('data-grid-filter-teamName-option-Eagles'));
+    await user.click(screen.getByTestId('data-grid-filter-teamName-apply'));
+
+    expect(screen.getByTestId('root-admin-event-player-field-row-sep-p2')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-event-player-field-row-sep-p1')).not.toBeInTheDocument();
   });
 
   it('shows a participant\'s odds but never offers them for editing, since odds come only from the feed', async () => {

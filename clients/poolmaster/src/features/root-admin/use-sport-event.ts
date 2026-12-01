@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { getEvent, getEventBracket, listEventSlotParticipants, listEventSlotTiebreakers, listEventSlotTiers } from '@/lib/api';
+import { getEvent, getEventBracket, listEventPlayerField, listEventSlotParticipants, listEventSlotTiebreakers, listEventSlotTiers } from '@/lib/api';
 import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
 import type {
   SportEventDto,
   SportEventParticipantDto,
+  SportEventPlayerFieldRowDto,
   SportEventRoundMatchDto,
   SportEventSlotTiebreakerDto,
   SportEventTierDto,
@@ -50,6 +51,22 @@ export function useSportEventQuery(eventId: string) {
 export function useSportEventFieldQuery(eventId: string) {
   // The admin pages keep the field under their own key, which their saves refresh.
   return useQuery({ ...eventFieldQueryOptions(eventId), queryKey: QueryKeys.rootAdmin.manageSport.field(eventId) });
+}
+
+/** The field's player rows (#2025): each player of a field team, with their team and position. */
+export function useSportEventPlayerFieldQuery(eventId: string) {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.manageSport.playerField(eventId),
+    queryFn: async (): Promise<SportEventPlayerFieldRowDto[]> => {
+      const response = await listEventPlayerField({ path: { eventId } });
+      if (!response.data?.players) {
+        throwApiError(response.error, 'Player field response is missing data.');
+      }
+      return response.data.players;
+    },
+    enabled: eventId !== '',
+    retry: false,
+  });
 }
 
 /** One slot's field (#2044): its rows with that slot's tiers and prices. */
