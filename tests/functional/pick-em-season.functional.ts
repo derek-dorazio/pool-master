@@ -48,6 +48,7 @@ import {
   expectFunctionalError,
   getFunctionalPrisma,
 } from './setup';
+import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
@@ -251,7 +252,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
-    const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, sportEventId: week.eventId });
+    const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
     const contestStatus = async () => expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status;
 
     const leaderboard = async (): Promise<PickEmLeaderboardResponse> => {

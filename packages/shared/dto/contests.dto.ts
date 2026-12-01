@@ -72,6 +72,7 @@ export const ContestSportEventDtoSchema = z.object({
   status: z.enum(SportEventStatus).describe('The event\'s own status. Each event of a contest is picked, submitted, played and settled on its own (#713).'),
   participantType: z.enum(ParticipantType).describe('Who competes: teams or individuals, from the event\'s sport league. The same on every event of a contest, which covers one sport league.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league.'),
+  entrySlotId: z.uuid().nullable().describe('The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.'),
   tierSetSeasonSlotId: z.uuid().nullable().optional().describe('The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.'),
 }).describe('One event a contest covers, enough to name, order and pick it without reading the event (#713).');
 export type ContestSportEventDto = z.infer<typeof ContestSportEventDtoSchema>;
@@ -83,6 +84,7 @@ const SetContestCoverageRequestSchema = z.object({
 export type SetContestCoverageRequest = z.infer<typeof SetContestCoverageRequestSchema>;
 
 export const ContestCoveredSlotDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().describe('The contest\'s own row for the slot (#2016): what an entry\'s slot rows (`ContestEntryDto.slots`) and the entry routes key by.'),
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
   slotDefinitionId: z.uuid().describe('Its slot definition (SportLeagueCompetitionSlot).'),
   key: z.string().describe('The definition\'s code in its league, such as WEEK_14, FINAL or MASTERS. An identifier; nothing parses it.'),
@@ -154,12 +156,12 @@ export const ContestEntryParticipantDetailDtoSchema = z.object({
 }).describe('Contest entry participant detail. Picks remain pointers to event participants; scores are returned by the contest leaderboard endpoint.');
 export type ContestEntryParticipantDetailDto = z.infer<typeof ContestEntryParticipantDetailDtoSchema>;
 
-export const ContestEntryEventDtoSchema = z.object({
-  sportEventId: z.string().describe('One event of the entry\'s contest.'),
-  status: z.enum(ContestEntryStatus).describe('DRAFT until the owner submits a complete lineup for this event; only a SUBMITTED event counts on the leaderboard, in standings and at settlement (#481, per event since #713).'),
-  submittedAt: z.iso.datetime().nullable().describe('When the event\'s picks were submitted; null while a draft.'),
-}).describe('An entry\'s status in one event of its contest (#713): "submit week 6".');
-export type ContestEntryEventDto = z.infer<typeof ContestEntryEventDtoSchema>;
+export const ContestEntrySlotDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().describe('One covered slot of the entry\'s contest (`ContestCoveredSlotDto.contestSeasonSlotId`).'),
+  status: z.enum(ContestEntryStatus).describe('DRAFT until the owner submits complete picks for this slot; only a SUBMITTED slot counts on the leaderboard, in standings and at settlement (#481, per event since #713, per slot since #2016).'),
+  submittedAt: z.iso.datetime().nullable().describe('When the slot\'s picks were submitted; null while a draft.'),
+}).describe('An entry\'s status on one covered slot of its contest (#2016): "submit week 6". Pick\'em and survivor entries have one per covered slot; every other entry one, for its contest\'s first covered slot.');
+export type ContestEntrySlotDto = z.infer<typeof ContestEntrySlotDtoSchema>;
 
 export const ContestEntryDtoSchema = z.object({
   id: z.string(),
@@ -168,8 +170,8 @@ export const ContestEntryDtoSchema = z.object({
   squadName: z.string(),
   entryNumber: z.number().int().min(1),
   name: z.string(),
-  events: z.array(ContestEntryEventDtoSchema).describe('The entry\'s status in each event of its contest, in the contest\'s event order.'),
-  tiebreakerValue: z.number().int().nullable().optional(),
+  slots: z.array(ContestEntrySlotDtoSchema).describe('The entry\'s status on each covered slot it has a row for, in the contest\'s slot order (#2016).'),
+  tiebreakerValue: z.number().int().nullable().optional().describe('A roster contest entry\'s tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.'),
   picksCount: z.number().int().min(0).describe('Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.'),
   createdAt: z.iso.datetime().describe('When the contest entry was created.'),
   updatedAt: z.iso.datetime().describe('When the contest entry was last updated.'),
@@ -353,7 +355,7 @@ registerSchema('ContestSportEventDto', ContestSportEventDtoSchema);
 registerSchema('SetContestCoverageRequest', SetContestCoverageRequestSchema);
 registerSchema('ContestCoveredSlotDto', ContestCoveredSlotDtoSchema);
 registerSchema('SetContestCupWeightRequest', SetContestCupWeightRequestSchema);
-registerSchema('ContestEntryEventDto', ContestEntryEventDtoSchema);
+registerSchema('ContestEntrySlotDto', ContestEntrySlotDtoSchema);
 registerSchema('ContestEntryEventResultDto', ContestEntryEventResultDtoSchema);
 registerSchema('ContestLeaderboardQuery', ContestLeaderboardQuerySchema);
 registerSchema('ContestDto', ContestDtoSchema);

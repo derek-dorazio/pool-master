@@ -15,7 +15,8 @@ import {
   PickEmMode,
   ContestType,
   SportEventStatus,
-  contestEntryEventStatus,
+  contestEntrySlotStatus,
+  entrySlotOfEvent,
   type ContestEntry,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -70,9 +71,11 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
     ? { configJson: { contestType: ContestType.PICK_EM, mode, againstTheSpread: false } }
     : {});
+  // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
+  const entrySlotId = expectDefined(entrySlotOfEvent(contest, sportEvent.id) ?? undefined);
   const aliceEntry: ContestEntry = {
     id: 'entry-alice', contestId: contest.id, squadId: aliceSquad.id, entryNumber: 1, name: 'Alice FC',
-    events: [{ sportEventId: sportEvent.id, status: ContestEntryStatus.DRAFT }], createdAt: T0, updatedAt: T0,
+    slots: [{ contestSeasonSlotId: entrySlotId, status: ContestEntryStatus.DRAFT }], createdAt: T0, updatedAt: T0,
   };
   world.entries.set(aliceEntry.id, aliceEntry);
 
@@ -100,7 +103,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
       save: async (change) => {
         if (!failNextWrite) return week.predictionRepo().save(change);
         failNextWrite = false;
-        change.decide({ predictions: [...week.predictions.values()].filter((row) => row.contestEntryId === change.contestEntryId), event: expectDefined(world.entries.get(change.contestEntryId)).events.find((event) => event.sportEventId === change.sportEventId) ?? null });
+        change.decide({ predictions: [...week.predictions.values()].filter((row) => row.contestEntryId === change.contestEntryId), slot: expectDefined(world.entries.get(change.contestEntryId)).slots.find((slot) => slot.contestSeasonSlotId === change.contestSeasonSlotId) ?? null });
         throw new Error('the write failed');
       },
     },
@@ -110,7 +113,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     now: () => now,
   });
 
-  const input = { contestId: contest.id, entryId: aliceEntry.id, sportEventId: sportEvent.id, actorUserId: alice.id };
+  const input = { contestId: contest.id, entryId: aliceEntry.id, contestSeasonSlotId: entrySlotId, actorUserId: alice.id };
   const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryMatchPredictionWrite => ({
     sportEventRoundMatchId: game.id,
     sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
@@ -118,12 +121,12 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   });
 
   return {
-    world, week, service, contest, sportEvent, otherEvent, alice, bob, input, pick, receipts, receiptWeeks, logger, wakes,
+    world, week, service, contest, sportEvent, entrySlotId, otherEvent, alice, bob, input, pick, receipts, receiptWeeks, logger, wakes,
     failNextWrite: () => { failNextWrite = true; },
     games: { thursday, sunday, monday, cancelled, otherWeekGame },
-    weekStatus: () => contestEntryEventStatus(expectDefined(world.entries.get(aliceEntry.id)), sportEvent.id),
-    submittedAt: () => expectDefined(world.entries.get(aliceEntry.id)).events
-      .find((row) => row.sportEventId === sportEvent.id)?.submittedAt,
+    weekStatus: () => contestEntrySlotStatus(expectDefined(world.entries.get(aliceEntry.id)), entrySlotId),
+    submittedAt: () => expectDefined(world.entries.get(aliceEntry.id)).slots
+      .find((row) => row.contestSeasonSlotId === entrySlotId)?.submittedAt,
     storedPicks: () => [...week.predictions.values()]
       .map((row) => [row.sportEventRoundMatchId, row.sportEventParticipantId, row.confidence] as const)
       .sort((left, right) => left[0].localeCompare(right[0])),
@@ -192,11 +195,11 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     );
   });
 
-  it('refuses an event the contest does not cover with 404 CONTEST_EVENT_NOT_IN_CONTEST', async () => {
+  it('refuses a slot the contest\'s entries do not pick on with 404 CONTEST_SLOT_NOT_IN_CONTEST', async () => {
     const context = setup();
     await expectRefused(
-      context.service.saveGamePicks({ ...context.input, sportEventId: context.otherEvent.id, picks: [context.pick(context.games.otherWeekGame, 1)] }),
-      'CONTEST_EVENT_NOT_IN_CONTEST', 404,
+      context.service.saveGamePicks({ ...context.input, contestSeasonSlotId: 'contest-slot-not-covered', picks: [context.pick(context.games.otherWeekGame, 1)] }),
+      'CONTEST_SLOT_NOT_IN_CONTEST', 404,
     );
   });
 
@@ -271,8 +274,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
 
     // Sunday's game kicks off last: the Monday game has no time of its own, so it kicks off at the event's start.
     expect(view).toMatchObject({ tiebreakerValue: 45, tiebreakerMatchId: context.games.sunday.id });
-    expect(expectDefined(context.world.entries.get('entry-alice')).events).toContainEqual(expect.objectContaining({ sportEventId: context.sportEvent.id, tiebreakerValue: 45 }));
-    expect(expectDefined(context.world.entries.get('entry-alice')).tiebreakerValue).toBeUndefined();
+    expect(expectDefined(context.world.entries.get('entry-alice')).slots).toEqual([expect.objectContaining({ contestSeasonSlotId: context.entrySlotId, tiebreakerValue: 45 })]);
   });
 
   it('refuses any confidence value in a straight-up pool with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
@@ -330,7 +332,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     expect(submitted.sportEvent.id).toBe(context.sportEvent.id);
     expect(submitted.entry.id).toBe('entry-alice');
     expect(submitted.entry.squadName).toBeDefined();
-    expect(contestEntryEventStatus(submitted.entry, context.sportEvent.id)).toBe(ContestEntryStatus.SUBMITTED);
+    expect(contestEntrySlotStatus(submitted.entry, context.entrySlotId)).toBe(ContestEntryStatus.SUBMITTED);
   });
 
   it('asks for no receipt when a submit is refused, or when an already submitted week is submitted again', async () => {

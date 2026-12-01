@@ -37,6 +37,8 @@ afterAll(async () => {
 interface DrawFixture {
   contestId: string;
   sportEventId: string;
+  /** The event's covered slot, where each entry's one row sits (#2016). */
+  contestSeasonSlotId: string;
   userId: string;
   entryIds: [string, string];
   fieldIds: string[];
@@ -97,12 +99,14 @@ async function seedRandomDrawContest(): Promise<DrawFixture> {
       contestType: 'RANDOM_DRAW',
     },
   });
+  // A random draw keeps one row per entry (#2016), on the event's covered slot.
+  const { id: contestSeasonSlotId } = await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
   const entries = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({
-    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Draw Entry ${index} ${suffix}`, events: { create: { sportEventId: sportEvent.id } } },
+    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Draw Entry ${index} ${suffix}`, slots: { create: { contestSeasonSlotId } } },
   })));
   const [first, second] = entries.map((entry) => entry.id);
 
-  return { contestId: contest.id, sportEventId: sportEvent.id, userId: user.id, entryIds: [first, second] as [string, string], fieldIds };
+  return { contestId: contest.id, sportEventId: sportEvent.id, contestSeasonSlotId, userId: user.id, entryIds: [first, second] as [string, string], fieldIds };
 }
 
 function drawOf(fixture: DrawFixture) {
@@ -149,7 +153,7 @@ describe('ContestEntryPickService.recordDraw', () => {
         [second, draw.fieldOrder[2], 2, 3, true],
         [first, draw.fieldOrder[3], 2, 4, true],
       ]);
-    const entries = await prisma.contestEntryEvent.findMany({ where: { contestEntry: { contestId: fixture.contestId } } });
+    const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
 
     const contest = await new PrismaContestRepository(getAppPrisma()).findById(fixture.contestId);
@@ -164,7 +168,7 @@ describe('ContestEntryPickService.recordDraw', () => {
 
     const stored = await prisma.contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } });
     expect(drawnAt).toEqual(stored.drawnAt);
-    const entries = await prisma.contestEntryEvent.findMany({ where: { contestEntry: { contestId: fixture.contestId } } });
+    const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.submittedAt)).toEqual([drawnAt, drawnAt]);
   });
 
@@ -191,7 +195,7 @@ describe('ContestEntryPickService.recordDraw', () => {
 
     expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
-    const entries = await prisma.contestEntryEvent.findMany({ where: { contestEntry: { contestId: fixture.contestId } } });
+    const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.status)).toEqual(['DRAFT', 'DRAFT']);
   });
 
@@ -217,7 +221,7 @@ describe('a draw racing an entry write', () => {
         squadId: firstEntry.squadId,
         entryNumber: 2,
         name: 'Late Entry',
-        events: { create: { sportEventId: fixture.sportEventId } },
+        slots: { create: { contestSeasonSlotId: fixture.contestSeasonSlotId } },
       },
     }));
     const holderPid = await holder.ready;
@@ -226,7 +230,7 @@ describe('a draw racing an entry write', () => {
 
     expect(await draw).toBeInstanceOf(ContestDrawEntriesChangedError);
     expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
-    const entries = await prisma.contestEntryEvent.findMany({ where: { contestEntry: { contestId: fixture.contestId } } });
+    const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.status)).toEqual(['DRAFT', 'DRAFT', 'DRAFT']);
   });
 
@@ -245,7 +249,7 @@ describe('a draw racing an entry write', () => {
       squadId: firstEntry.squadId,
       entryNumber: 2,
       name: 'Late Entry',
-      tiebreakerValue: null,
+      contestSeasonSlotIds: [fixture.contestSeasonSlotId],
     }, { entriesPerContest: () => null });
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 

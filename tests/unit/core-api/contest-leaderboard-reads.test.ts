@@ -4,7 +4,8 @@ import {
   toParticipantScores,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
 import type { ContestScoringSettings } from '@poolmaster/shared/domain';
-import { GameSideStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import { GameSideStatus, ContestType, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import { buildCoveredSlot } from '../../factories';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import {
   fakeContestConfigurationRepo,
@@ -21,6 +22,12 @@ const GOLF_SCORING: ContestScoringSettings = { participantScoringDefinitionId: '
 
 /** A golf contest covering its tournament's one slot. */
 const CONTEST = { id: 'contest-1', coveredSlotDefinitionIds: ['def-tournament'] };
+/** A roster contest covering the event's one slot; each entry's one row sits on it (#2016). */
+const ROSTER_CONTEST = {
+  id: 'contest-1',
+  contestType: ContestType.TIERED,
+  coveredSlots: [{ ...buildCoveredSlot({ sportEventId: 'event-1' }), contestSeasonSlotId: 'contest-slot-1' }],
+};
 
 describe('contest leaderboard reads', () => {
   it('reads no scoring configuration for a contest that has none, without asking for its rules', async () => {
@@ -66,8 +73,8 @@ describe('contest leaderboard reads', () => {
   it('reads only the entries that submitted the scored event and gives an entry with no picks an empty list', async () => {
     const entries = fakeContestEntryRepo({
       findByContestWithSquad: jest.fn().mockResolvedValue([
-        { id: 'entry-1', entryNumber: 1, name: 'One', squadId: 'squad-1', squadName: 'Squad One', events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }] },
-        { id: 'entry-2', entryNumber: 2, name: 'Two', squadId: 'squad-2', squadName: 'Squad Two', events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }] },
+        { id: 'entry-1', entryNumber: 1, name: 'One', squadId: 'squad-1', squadName: 'Squad One', slots: [{ contestSeasonSlotId: 'contest-slot-1', status: 'SUBMITTED' }] },
+        { id: 'entry-2', entryNumber: 2, name: 'Two', squadId: 'squad-2', squadName: 'Squad Two', slots: [{ contestSeasonSlotId: 'contest-slot-1', status: 'SUBMITTED' }] },
       ]),
     });
     const pickedAt = new Date('2026-05-30T12:00:00.000Z');
@@ -79,9 +86,9 @@ describe('contest leaderboard reads', () => {
           { id: 'pick-1', entryId: 'entry-1', sportEventId: 'event-1', sportEventParticipantId: 'sep-1', pickedAt },
         ]),
       }),
-    }, 'contest-1', 'event-1');
+    }, ROSTER_CONTEST, 'event-1');
 
-    expect(entries.findByContestWithSquad).toHaveBeenCalledWith('contest-1', { submittedFor: 'event-1' });
+    expect(entries.findByContestWithSquad).toHaveBeenCalledWith('contest-1', { submittedFor: 'contest-slot-1' });
     expect(rows.map((row) => [row.id, row.squad.name, row.picks])).toEqual([
       ['entry-1', 'Squad One', [{ id: 'pick-1', sportEventParticipantId: 'sep-1', pickedAt }]],
       ['entry-2', 'Squad Two', []],

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
-import type { Contest, ContestType } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, entrySlotOfEvent, type Contest, type ContestEntryStatus, type ContestType } from '@poolmaster/shared/domain';
+import { COVERED_SLOT_ORDER, PrismaContestRepository } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
 import { linkTestSlot } from './test-slots';
@@ -113,12 +114,52 @@ export async function contestTemplateId(prisma: Db, contestId: string): Promise<
   return fixtureTemplateId(prisma, { sportLeagueId: contest.sportLeagueSeason.sportLeagueId, contestType: contest.contestType });
 }
 
-/** Adds events to a fixture contest's coverage (`coverageOfEvents`): their slots, in the contest's Season. */
+/**
+ * Adds events to a fixture contest's coverage (`coverageOfEvents`): their slots, in the contest's
+ * Season. Each entry's rows then sit on the contest's entry slots, as covering a slot leaves them
+ * (#2016): a DRAFT row added on a new one, a row no longer on one gone.
+ */
 export async function coverEvents(prisma: Db, contestId: string, sportEventIds: readonly string[]): Promise<void> {
   const { sportLeagueSeasonId, seasonSlotIds } = await coverageOfEvents(prisma, sportEventIds);
   await prisma.contestSeasonSlot.createMany({
     data: seasonSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ contestId, sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId })),
   });
+  const rowSlotIds = await entrySlotIdsOfRow(prisma, contestId);
+  await prisma.contestEntrySlot.deleteMany({ where: { contestId, contestSeasonSlotId: { notIn: rowSlotIds } } });
+  const entries = await prisma.contestEntry.findMany({ where: { contestId }, select: { id: true } });
+  await prisma.contestEntrySlot.createMany({
+    data: entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId, contestSeasonSlotId }))),
+    skipDuplicates: true,
+  });
+}
+
+/** A fixture contest's entry slots (#2016): `entrySlotIdsOf` its covered slots, read in play order. */
+export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<string[]> {
+  const contest = await prisma.contest.findUniqueOrThrow({
+    where: { id: contestId },
+    select: { contestType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
+  });
+  return entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+}
+
+/** The covered slot of a fixture contest that holds an entry's status for the event (`entrySlotOfEvent`, #2016). */
+export async function entrySlotOfEventRow(prisma: PrismaClient, contestId: string, sportEventId: string): Promise<string> {
+  const contest = await new PrismaContestRepository(prisma).findById(contestId);
+  const contestSeasonSlotId = contest === null ? null : entrySlotOfEvent(contest, sportEventId);
+  if (contestSeasonSlotId === null) throw new Error(`fixture: contest ${contestId} has no entry slot for event ${sportEventId}`);
+  return contestSeasonSlotId;
+}
+
+/**
+ * The nested create of a fixture entry's rows on its contest's entry slots (#2016), each as `row`
+ * gives it: what `contestEntry.create`'s `slots` takes, as the entry repository's create writes them.
+ */
+export async function entrySlotsCreate(
+  prisma: Db,
+  contestId: string,
+  row: { status?: ContestEntryStatus; submittedAt?: Date | null; tiebreakerValue?: number | null } = {},
+): Promise<{ create: Array<{ contestSeasonSlotId: string } & typeof row> }> {
+  return { create: (await entrySlotIdsOfRow(prisma, contestId)).map((contestSeasonSlotId) => ({ contestSeasonSlotId, ...row })) };
 }
 
 /**

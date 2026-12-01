@@ -283,7 +283,7 @@ describe('selection handlers', () => {
     submitGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
   };
   const handlers = createSelectionHandlers(service as unknown as SelectionService, predictions as unknown as PredictionService);
-  const entryEvent = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1' };
+  const entryEvent = { contestId: 'c1', entryId: 'e1', contestSeasonSlotId: 'slot-1' };
 
   it('reads the room for a signed-out caller with no actor, and for a root admin as one', async () => {
     await callHandler(handlers.getSelectionState, stubRequest({ params: { contestId: 'c1' }, query: {} }));
@@ -309,7 +309,7 @@ describe('selection handlers', () => {
     expect(service.unselectPick).toHaveBeenCalledWith({ ...params, actorUserId: undefined });
   });
 
-  it('submits an entry\'s event and runs a draw as the caller, answering with the room', async () => {
+  it('submits an entry\'s slot and runs a draw as the caller, answering with the room', async () => {
     await callHandler(handlers.submitContestEntry, stubRequest({ params: entryEvent, authUser: authUser() }));
     await callHandler(handlers.runContestDraw, stubRequest({ params: { contestId: 'c1' } }));
 
@@ -317,7 +317,7 @@ describe('selection handlers', () => {
     expect(service.runDraw).toHaveBeenCalledWith({ contestId: 'c1', actorUserId: undefined });
   });
 
-  it('reads, saves, clears and submits game picks for the entry and event the path names', async () => {
+  it('reads, saves, clears and submits game picks for the entry and slot the path names', async () => {
     const actor = { ...entryEvent, actorUserId: 'user-1' };
 
     await callHandler(handlers.getGamePicks, stubRequest({ params: entryEvent, authUser: authUser() }));

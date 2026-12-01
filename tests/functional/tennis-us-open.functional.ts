@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -193,7 +194,7 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     for (const player of lineup) {
       expect((await selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(player) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ client: member.client, path: { contestId, entryId, sportEventId: event.id } })).response?.status).toBe(200);
+    expect((await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
 
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);

@@ -3,6 +3,7 @@ import { adminApiHeaders, expectOk, type AuthHeaders } from './helpers/admin-api
 import { standardPricingRequest } from './helpers/standard-pricing';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
+import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { createTestEventThroughApi, findSeededSportLeagueThroughApi } from './helpers/test-event';
 import { registerFreshUser } from './helpers/user-session';
@@ -290,11 +291,11 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
   const state = requireJourney();
   const { run, fieldRowIds } = state;
   const teamButton = (roundNumber: number, matchNumber: number, name: string) => page.getByTestId(`bracket-game-${roundNumber}-${matchNumber}-team-${fieldRowIds[name]}`);
-  const gamePicksPath = () => `/api/v1/selections/${state.contestId}/entries/${state.entryId}/events/${state.eventId}/game-picks`;
+  const gamePicksPath = async () => `${await entrySlotRoute(page.request, state.contestId, state.entryId, state.eventId)}/game-picks`;
 
   /** Picks one team and waits for the saved bracket, which replaces the page's. */
   async function pick(roundNumber: number, matchNumber: number, name: string) {
-    await submitAndRead(page, `bracket-game-${roundNumber}-${matchNumber}-team-${fieldRowIds[name]}`, 'PUT', gamePicksPath());
+    await submitAndRead(page, `bracket-game-${roundNumber}-${matchNumber}-team-${fieldRowIds[name]}`, 'PUT', await gamePicksPath());
     await expect(teamButton(roundNumber, matchNumber, name)).toHaveAttribute('aria-pressed', 'true');
   }
 
@@ -344,8 +345,9 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
     await expect(page.getByTestId('bracket-submit')).toBeDisabled();
     await page.getByTestId('bracket-tiebreaker-input').fill(String(TIEBREAKER));
     await expect(page.getByTestId('bracket-submit')).toBeEnabled();
-    const savedResponse = page.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === gamePicksPath());
-    const submitted = await submitAndRead<{ status: string }>(page, 'bracket-submit', 'POST', `${gamePicksPath()}/submit`);
+    const picksPath = await gamePicksPath();
+    const savedResponse = page.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === picksPath);
+    const submitted = await submitAndRead<{ status: string }>(page, 'bracket-submit', 'POST', `${picksPath}/submit`);
     expect(submitted.status).toBe('SUBMITTED');
     expect(await (await savedResponse).json()).toMatchObject({ tiebreakerValue: TIEBREAKER });
     // Submitting returns to the contest's page, which lists the entry as the member's, submitted.

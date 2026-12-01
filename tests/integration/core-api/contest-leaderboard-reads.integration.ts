@@ -27,7 +27,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -140,7 +140,8 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
         squadId: squad.id,
         entryNumber: 1,
         name: `Entry ${number}`,
-        events: { create: majors.map(({ event }) => ({ sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date(event.startDate.getTime() - DAY) })) },
+        // A roster entry keeps one row (#2016), submitted the day before the first major.
+        slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date(expectDefined(majors[0]).event.startDate.getTime() - DAY) }),
       },
     });
     entries.push(entry);
@@ -215,7 +216,7 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
       participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
     },
   });
-  /** An entry named `name` that submitted each event in `picks`, picking those field rows there. */
+  /** An entry named `name` that picked those field rows in each event of `picks`, submitted when it picked in any. */
   const addEntry = async (name: string, picks: ReadonlyArray<{ eventId: string; fieldRowIds: readonly string[] }>) => {
     const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `${name} Squad ${suffix}` } });
     const entry = await prisma.contestEntry.create({
@@ -224,7 +225,8 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
         squadId: squad.id,
         entryNumber: 1,
         name,
-        events: { create: picks.map(({ eventId }) => ({ sportEventId: eventId, status: 'SUBMITTED', submittedAt: new Date() })) },
+        // A roster entry keeps one row (#2016): submitted once it picks in any major.
+        slots: await entrySlotsCreate(prisma, contest.id, picks.length > 0 ? { status: 'SUBMITTED', submittedAt: new Date() } : {}),
       },
     });
     await prisma.contestEntryPick.createMany({
@@ -387,8 +389,8 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     expect(leaderboard.sportEventId).toBe(live.event.id);
     expect(leaderboard.entries.map((entry) => [entry.entryId, entry.totalScore, entry.events.map((event) => event.sportEventId)])).toEqual([
       [both.id, -8, [live.event.id]],
-      // It skipped the live major, so it has no score there: a missed lineup scores nothing.
-      [onlyCancelled.id, null, []],
+      // A roster entry's one row enters it for every major (#2016): with no picks in the live one it scores nothing.
+      [onlyCancelled.id, null, [live.event.id]],
     ]);
   });
 });

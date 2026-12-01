@@ -22,7 +22,7 @@ import {
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -97,7 +97,7 @@ async function seedLeagueWithContestHistory() {
   });
   const seedEntry = async (squadId: string) => {
     const entry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId, entryNumber: 1, name: `Entry ${squadId.slice(0, 6)}`, events: { create: { sportEventId: sportEvent.id, status: 'SUBMITTED', submittedAt: new Date() } } },
+      data: { contestId: contest.id, squadId, entryNumber: 1, name: `Entry ${squadId.slice(0, 6)}`, slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
     });
     await prisma.contestEntryPick.create({
       data: {

@@ -111,15 +111,15 @@ export class InMemorySquares {
 
   private recordDraw(draw: ContestSquaresDrawWrite): 'drawn' | 'alreadyDrawn' {
     if (this.draws.has(draw.contestId)) return 'alreadyDrawn';
-    const { sportEventId, ...stored } = draw;
-    this.draws.set(draw.contestId, stored);
+    this.draws.set(draw.contestId, draw);
     const holders = new Set(this.boxesOf(draw.contestId).map((box) => box.contestEntryId));
     for (const entryId of holders) {
       const entry = this.world.entries.get(entryId);
       if (!entry) continue;
       this.world.entries.set(entryId, {
         ...entry,
-        events: entry.events.map((event) => event.sportEventId === sportEventId ? { ...event, status: ContestEntryStatus.SUBMITTED } : event),
+        // Squares keeps one row per entry: the draw submits it.
+        slots: entry.slots.map((slot) => ({ ...slot, status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt })),
       });
     }
     return 'drawn';

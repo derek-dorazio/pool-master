@@ -23,7 +23,9 @@ import {
   LeagueRole,
   PARTICIPANT_SCORING_DEFINITIONS,
   SportEventStatus,
-  contestEntryEventStatus,
+  contestEntrySlotStatus,
+  entrySlotOfEvent,
+  hasSubmittedAnySlot,
   type BackgroundJobRequest,
   type Contest,
   type League,
@@ -168,7 +170,8 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       this.skipped('email.contestStarted.skipped', contest, 'Skipped the contest is live email because its league, rules or events are gone');
       return 0;
     }
-    const submitted = entries.filter((entry) => contestEntryEventStatus(entry, sportEvent.id) === ContestEntryStatus.SUBMITTED);
+    const entrySlotId = entrySlotOfEvent(contest, sportEvent.id);
+    const submitted = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED);
     const entrants = new Set((await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]))
       .map((owner) => owner.userId));
     const eventFormat = await describeEventFormat(shared, sportEvent);
@@ -372,8 +375,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
   /** The people owning an entry submitted for any of the contest's events, as E1 counts entrants. */
   private async entrantsOf(contest: Contest): Promise<Set<string>> {
-    const submitted = (await this.deps.entries.findByContest(contest.id)).filter((entry) => contest.sportEventIds
-      .some((sportEventId) => contestEntryEventStatus(entry, sportEventId) === ContestEntryStatus.SUBMITTED));
+    const submitted = (await this.deps.entries.findByContest(contest.id)).filter(hasSubmittedAnySlot);
     const owners = await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]);
     return new Set(owners.map((owner) => owner.userId));
   }

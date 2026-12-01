@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   ContestEntryStatus,
   Sport,
-  contestEntryEventStatus,
+  contestEntrySlotStatus,
   extendRules,
   findSportRow,
   isUrlSegment,
@@ -43,12 +43,12 @@ describe('extendRules', () => {
   });
 });
 
-describe('contestEntryEventStatus', () => {
-  it('reads the entry status for the event, and DRAFT for an event the entry has no row for', () => {
-    const entry = { events: [{ sportEventId: 'week-1', status: ContestEntryStatus.SUBMITTED }] };
+describe('contestEntrySlotStatus', () => {
+  it('reads the entry status for the slot, and DRAFT for a slot the entry has no row for', () => {
+    const entry = { slots: [{ contestSeasonSlotId: 'week-1-slot', status: ContestEntryStatus.SUBMITTED }] };
 
-    expect(contestEntryEventStatus(entry, 'week-1')).toBe(ContestEntryStatus.SUBMITTED);
-    expect(contestEntryEventStatus(entry, 'week-2')).toBe(ContestEntryStatus.DRAFT);
+    expect(contestEntrySlotStatus(entry, 'week-1-slot')).toBe(ContestEntryStatus.SUBMITTED);
+    expect(contestEntrySlotStatus(entry, 'week-2-slot')).toBe(ContestEntryStatus.DRAFT);
   });
 });
 

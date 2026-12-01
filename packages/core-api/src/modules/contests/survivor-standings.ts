@@ -17,8 +17,9 @@ import {
   ContestEntryStatus,
   MatchStatus,
   SportEventStatus,
-  contestEntryEventStatus,
-  hasSubmittedAnyEvent,
+  contestEntrySlotStatus,
+  entrySlotOfEvent,
+  hasSubmittedAnySlot,
   type Contest,
   type ContestEntry,
   type SportEvent,
@@ -43,6 +44,8 @@ export interface SurvivorStandingsReadDeps {
  */
 export interface SurvivorSeasonWeek {
   event: SportEvent;
+  /** The covered slot whose entry row holds an entry's status for the week's event (#2016). */
+  entrySlotId: string | null;
   roundNumber: number;
   /** The event's rounds, for its round labels. */
   roundCount: number;
@@ -91,7 +94,7 @@ export function survivorWeekKey(week: { sportEventId: string; roundNumber: numbe
  */
 export async function loadSurvivorWeeks(
   deps: Pick<SurvivorStandingsReadDeps, 'sportEvents' | 'matches'>,
-  contest: Pick<Contest, 'sportEventIds'>,
+  contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
   now: Date,
   loaded?: { sportEvent: SportEvent; matches: readonly SportEventRoundMatch[] },
 ): Promise<SurvivorSeasonWeek[]> {
@@ -112,8 +115,10 @@ export async function loadSurvivorWeeks(
     const roundNumbers = [...new Set(games.map((match) => match.roundNumber))].sort((left, right) => left - right);
     const firstRound = roundNumbers.at(0) ?? 1;
     const cancelled = event.status === SportEventStatus.CANCELLED;
+    const entrySlotId = entrySlotOfEvent(contest, event.id);
     return (roundNumbers.length > 0 ? roundNumbers : [firstRound]).map((roundNumber) => ({
       event,
+      entrySlotId,
       roundNumber,
       roundCount: Math.max(event.roundCount, roundNumbers.at(-1) ?? 1),
       // A later round starts at its first game's kickoff; its games with no time yet wait on theirs (#785).
@@ -130,18 +135,18 @@ export async function loadSurvivorWeeks(
 
 /** The entry's weeks as its run reads them, from its picks across the season. */
 export function survivorWeeksOf(
-  entry: Pick<ContestEntry, 'events'>,
+  entry: Pick<ContestEntry, 'slots'>,
   weeks: readonly SurvivorSeasonWeek[],
   picks: ReadonlyMap<string, SurvivorSeasonPick>,
 ): SurvivorWeek[] {
-  return weeks.map(({ event, roundNumber, started, cancelled, games }) => {
+  return weeks.map(({ event, entrySlotId, roundNumber, started, cancelled, games }) => {
     const pick = picks.get(survivorWeekKey({ sportEventId: event.id, roundNumber })) ?? null;
     return {
       sportEventId: event.id,
       roundNumber,
       started,
       cancelled,
-      submitted: contestEntryEventStatus(entry, event.id) === ContestEntryStatus.SUBMITTED,
+      submitted: contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED,
       games,
       pick,
       pickedParticipantId: pick?.participantId ?? null,
@@ -177,7 +182,7 @@ export function survivorPicksByEntry(
  */
 export async function loadSurvivorSeason(
   deps: SurvivorStandingsReadDeps,
-  contest: Pick<Contest, 'id' | 'sportEventIds'>,
+  contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>,
   now: Date,
   lives: number,
 ): Promise<SurvivorSeasonStandings> {
@@ -185,7 +190,7 @@ export async function loadSurvivorSeason(
     loadSurvivorWeeks(deps, contest, now),
     deps.entries.findByContestWithSquad(contest.id),
   ]);
-  const counted = entries.filter(hasSubmittedAnyEvent);
+  const counted = entries.filter(hasSubmittedAnySlot);
   const predictions = await deps.predictions.findByEntriesAndEvents(counted.map((entry) => entry.id), contest.sportEventIds);
   const picksByEntry = survivorPicksByEntry(predictions, weeks);
 

@@ -342,6 +342,8 @@ export interface Contest extends DomainEntity {
  * is the Season slot's own; its event is the event that plays it, absent until one does.
  */
 export interface ContestCoveredSlot {
+  /** The contest's own row for the slot (`ContestSeasonSlot`): what an entry's slot rows key by (#2016). */
+  contestSeasonSlotId: string;
   seasonSlotId: string;
   slotDefinitionId: string;
   /** The definition's code in its league, such as WEEK_14 or FINAL; nothing parses it. */
@@ -459,23 +461,25 @@ export interface ContestEntry extends DomainEntity {
   squadId: string;
   entryNumber: number;
   name: string;
-  tiebreakerValue?: number | null;
-  /** The entry's status for each event of its contest (#713), in no particular order. */
-  events: ContestEntryEventStatus[];
+  /** The entry's row for each slot of its contest it has one for (#2016), in no particular order. */
+  slots: ContestEntrySlotStatus[];
 }
 
 /**
- * An entry's draft/submitted status for one event of its contest (#713, design Q5.4): "submit
- * week 6", "submit your Masters picks". Only an event the entry submitted counts for it.
+ * An entry's draft/submitted status for one covered slot of its contest (#2016): "submit week 6",
+ * "submit your Masters picks". Pick'em and survivor have one per covered slot, every other type
+ * one, for its first covered slot. Only a slot the entry submitted counts for it.
  */
-export interface ContestEntryEventStatus {
-  sportEventId: string;
+export interface ContestEntrySlotStatus {
+  /** The contest's covered slot (`ContestCoveredSlot.contestSeasonSlotId`). */
+  contestSeasonSlotId: string;
   status: ContestEntryStatus;
-  /** When the event's picks were last submitted; absent while a draft. */
+  /** When the slot's picks were last submitted; absent while a draft. */
   submittedAt?: Date;
   /**
-   * A prediction contest's tiebreaker for the event (#717): the guessed total points of its
-   * tiebreaker game. Absent until given, and in a roster contest, whose tiebreaker is the entry's.
+   * The entry's tiebreaker guess, stored once on this row (#717, #2016): the total points of the
+   * slot's tiebreaker game in a prediction contest, the entry's tiebreaker in a roster contest.
+   * Absent until given.
    */
   tiebreakerValue?: number;
 }

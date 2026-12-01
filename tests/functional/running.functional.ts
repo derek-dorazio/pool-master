@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import {
   acceptInvitation,
   addEventParticipants,
@@ -184,7 +185,7 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
         const pick = await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(runner) } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ client, path: { contestId, entryId, sportEventId: eventId } })).response?.status).toBe(200);
+      expect((await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, ['Kiplimo', 'Lemma', 'Kipruto', 'Tola']);

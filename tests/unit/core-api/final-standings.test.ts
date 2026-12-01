@@ -9,7 +9,7 @@ import { buildContest } from '../../factories';
 const T = new Date('2026-11-01T00:00:00.000Z');
 
 function entry(id: string, entryNumber: number, name: string): ContestEntryWithSquad {
-  return { id, contestId: 'pool', squadId: `squad-${id}`, squadName: `Squad ${id}`, entryNumber, name, events: [], createdAt: T, updatedAt: T };
+  return { id, contestId: 'pool', squadId: `squad-${id}`, squadName: `Squad ${id}`, entryNumber, name, slots: [], createdAt: T, updatedAt: T };
 }
 
 function standing(contestEntryId: string, position: number | null): ContestEntryStandingResult {

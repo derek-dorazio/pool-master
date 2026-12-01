@@ -24,7 +24,7 @@ function onEvent(id: string, startDate: string, overrides: Partial<ContestDto> =
   return contestFixture({
     id,
     startsAt: startDate,
-    sportEvents: [{ sportEventId: `event-${id}`, name: `Event ${id}`, startDate, endDate: null, status: 'SCHEDULED', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' }],
+    sportEvents: [{ sportEventId: `event-${id}`, entrySlotId: null, name: `Event ${id}`, startDate, endDate: null, status: 'SCHEDULED', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' }],
     ...overrides,
   });
 }

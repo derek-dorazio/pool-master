@@ -27,6 +27,7 @@ import {
   type ContestEntry,
   type SportEventRoundMatch,
   matchParticipantIds,
+  entrySlotOfEvent,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -99,6 +100,8 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
       .find((id) => games.field.get(id)?.participantId === team[name]);
     return expectDefined(row ?? undefined);
   };
+  /** The week's entry slot (#2016): where an entry's status for the week is kept. */
+  const slotOf = (sportEventId: string) => expectDefined(entrySlotOfEvent(contest, sportEventId) ?? undefined);
   const users = new Map<string, string>();
   const enter = (name: string, weeks: Array<{ sportEventId: string; pick: [SportEventRoundMatch, TeamName] | null; submitted: boolean }>) => {
     const user = world.addUser({ email: `${name.toLowerCase()}@example.com` });
@@ -108,8 +111,8 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     users.set(name, user.id);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber: 1, name,
-      events: [week1, week2, week3].map((week): ContestEntry['events'][number] => ({
-        sportEventId: week.id,
+      slots: [week1, week2, week3].map((week): ContestEntry['slots'][number] => ({
+        contestSeasonSlotId: slotOf(week.id),
         status: weeks.find((each) => each.sportEventId === week.id)?.submitted === true ? ContestEntryStatus.SUBMITTED : ContestEntryStatus.DRAFT,
       })),
       createdAt: T0, updatedAt: T0,
@@ -180,7 +183,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   return {
     world, games, contest, week1, week2, week3, team, deps, contestService, settlement, predictions, seasonReads,
     gamesByNumber: { g1, g2, g3, g4, g5, g6 },
-    sideOf, play, cancel, setEventStatus,
+    sideOf, slotOf, play, cancel, setEventStatus,
     userOf: (name: string) => expectDefined(users.get(name)),
     setNow: (when: Date) => { now = when; },
     /** Each week's results as the file comment tells them. */
@@ -385,7 +388,7 @@ describe('PredictionService — a survivor week', () => {
     const input = (name: string) => ({
       contestId: context.contest.id,
       entryId: `entry-${name.toLowerCase()}`,
-      sportEventId: context.week3.id,
+      contestSeasonSlotId: context.slotOf(context.week3.id),
       actorUserId: context.userOf(name),
     });
     const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), confidence: null });
@@ -724,7 +727,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const alice = expectDefined(context.world.entries.get('entry-alice'));
     context.world.entries.set(alice.id, {
       ...alice,
-      events: alice.events.map((event) => (event.sportEventId === context.week3.id ? { ...event, status: ContestEntryStatus.SUBMITTED } : event)),
+      slots: alice.slots.map((slot) => (slot.contestSeasonSlotId === context.slotOf(context.week3.id) ? { ...slot, status: ContestEntryStatus.SUBMITTED } : slot)),
     });
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
@@ -914,7 +917,7 @@ describe('A survivor contest with two lives', () => {
 
   it('marks each pick on the pick screen with its week\'s outcome: survived, a life lost, out, or pending', async () => {
     const markOn = async (context: ReturnType<typeof setup>, name: string, week: { id: string }) => {
-      const view = await context.predictions.getGamePicks({ contestId: context.contest.id, entryId: `entry-${name.toLowerCase()}`, sportEventId: week.id, actorUserId: context.userOf(name) });
+      const view = await context.predictions.getGamePicks({ contestId: context.contest.id, entryId: `entry-${name.toLowerCase()}`, contestSeasonSlotId: context.slotOf(week.id), actorUserId: context.userOf(name) });
       return view.games.flatMap((game) => (game.pick === null ? [] : [game.survivorOutcome]));
     };
     const twoLivesContest = setup(twoLives);
@@ -942,7 +945,7 @@ describe('A survivor contest with two lives', () => {
     context.setEventStatus(context.week1.id, SportEventStatus.COMPLETED);
     context.setEventStatus(context.week2.id, SportEventStatus.COMPLETED);
     context.setNow(later(WEEK_3, -2));
-    const view = await context.predictions.getGamePicks({ contestId: context.contest.id, entryId: 'entry-bob', sportEventId: context.week3.id, actorUserId: context.userOf('Bob') });
+    const view = await context.predictions.getGamePicks({ contestId: context.contest.id, entryId: 'entry-bob', contestSeasonSlotId: context.slotOf(context.week3.id), actorUserId: context.userOf('Bob') });
 
     expect(view.survivor?.usedTeams).toEqual([
       { participantId: context.team.Chiefs, weekNumber: 1 },
@@ -958,7 +961,7 @@ describe('A survivor contest with two lives', () => {
     context.setEventStatus(context.week2.id, SportEventStatus.COMPLETED);
     context.setNow(later(WEEK_3, -2));
     const { g5, g6 } = context.gamesByNumber;
-    const input = { contestId: context.contest.id, entryId: 'entry-bob', sportEventId: context.week3.id, actorUserId: context.userOf('Bob') };
+    const input = { contestId: context.contest.id, entryId: 'entry-bob', contestSeasonSlotId: context.slotOf(context.week3.id), actorUserId: context.userOf('Bob') };
     const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), confidence: null });
 
     const view = await context.predictions.getGamePicks(input);

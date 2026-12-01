@@ -625,8 +625,8 @@ describe('SDK Functional: Contests and Entries', () => {
 
     expect(enterResponse.data).toBeDefined();
     expect(enterResponse.data?.contestId).toBe(contestId);
-    // The fixture contest names no event yet, so the entry holds no per-event status.
-    expect(enterResponse.data?.entry.events).toEqual([]);
+    // The fixture contest covers no slot yet, so the entry holds no slot status.
+    expect(enterResponse.data?.entry.slots).toEqual([]);
     expect(enterResponse.data?.entry.entryNumber).toBe(1);
 
     const secondEnterResponse = await enterContest({
@@ -714,7 +714,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     expect(reenterResponse.data).toBeDefined();
     expect(reenterResponse.data?.contestId).toBe(contestId);
-    expect(reenterResponse.data?.entry.events).toEqual([]);
+    expect(reenterResponse.data?.entry.slots).toEqual([]);
     expect(reenterResponse.data?.entry.entryNumber).toBe(1);
   });
 
@@ -856,6 +856,17 @@ describe('SDK Functional: Contests and Entries', () => {
 
     expect(entryResponse.data?.entry.id).toBeTruthy();
     expect(entryResponse.data?.entry.tiebreakerValue ?? null).toBeNull();
+    // The tiebreaker is kept on the entry's row for the contest's event (#2016), so it covers one.
+    const sportEvent = await prisma.sportEvent.create({
+      data: {
+        ...(await freshEventEdition(prisma)),
+        name: 'Tiebreaker Event',
+        startDate: new Date('2099-04-10T12:00:00.000Z'),
+        status: 'SCHEDULED',
+      },
+    });
+    createdSportEventIds.push(sportEvent.id);
+    await attachContestEvent(contestId, sportEvent.id);
 
     const updateResponse = await updateContestEntry({
       client: commissioner.client,
@@ -1411,8 +1422,9 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     // Another team's entry is listed only once submitted (#1739): the commissioner's is.
-    const submitted = await prisma.contestEntryEvent.updateMany({
-      where: { contestEntryId: commissionerEntryId, sportEventId: sportEvent.id },
+    // A roster entry keeps one slot row (#2016).
+    const submitted = await prisma.contestEntrySlot.updateMany({
+      where: { contestEntryId: commissionerEntryId },
       data: { status: 'SUBMITTED', submittedAt: new Date() },
     });
     expect(submitted.count).toBe(1);

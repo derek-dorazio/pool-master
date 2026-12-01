@@ -101,8 +101,9 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
           select: { contestEntryId: true },
           distinct: ['contestEntryId'],
         });
-        await tx.contestEntryEvent.updateMany({
-          where: { contestEntryId: { in: holders.map((holder) => holder.contestEntryId) }, sportEventId: draw.sportEventId },
+        // Squares keeps one row per entry (#2016): the draw submits it.
+        await tx.contestEntrySlot.updateMany({
+          where: { contestEntryId: { in: holders.map((holder) => holder.contestEntryId) } },
           data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
         });
         return 'drawn' as const;

@@ -15,7 +15,7 @@ import { ParticipantType } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -131,7 +131,7 @@ async function seedContestFixture(): Promise<FixtureContext> {
       squadId: squad.id,
       entryNumber: 1,
       name: `Entry ${suffix}`,
-      events: { create: { sportEventId: sportEvent.id, status: 'SUBMITTED', submittedAt: new Date() } },
+      slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }),
     },
   });
 

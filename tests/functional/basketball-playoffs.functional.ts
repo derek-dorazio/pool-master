@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -165,7 +166,7 @@ describe('SDK Functional: NBA and WNBA playoffs', () => {
     for (const team of lineup) {
       expect((await selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ client: member.client, path: { contestId, entryId, sportEventId: event.id } })).response?.status).toBe(200);
+    expect((await submitContestEntry({ client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.id) })).response?.status).toBe(200);
 
     // --- Tip-off, then settled ----------------------------------------------------------------------
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');

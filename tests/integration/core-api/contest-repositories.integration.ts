@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, CupWeight, LeaguePaymentKind, ContestType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, entrySlotOfEvent, eventOfEntrySlot, type ContestEntry, CupWeight, LeaguePaymentKind, ContestType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestCreate } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -139,13 +139,15 @@ async function createContest(
   sportEventId: string | readonly string[],
   name: string,
   status: ContestStatus = ContestStatus.ACTIVE,
+  // A roster contest keeps one row per entry; a pick'em pool one per covered slot (#2016).
+  contestType: ContestType = ContestType.TIERED,
 ) {
   return createContestRow(getPrisma(), repos().contests, {
     leagueId,
     sportEventIds: typeof sportEventId === 'string' ? [sportEventId] : [...sportEventId],
     name,
     status,
-    contestType: 'TIERED',
+    contestType,
   });
 }
 
@@ -158,25 +160,40 @@ async function addExpansion(leagueId: string, contestId: string, entriesPerConte
   await prisma.contestExpansion.create({ data: { contestId, entriesPerContest, paymentId: payment.id } });
 }
 
-/** An entry made through the port, so it carries a DRAFT status row in each contest event, as production's do. */
+/** The contest's covered slots an entry gets a row for (`entrySlotIdsOf`), as the service hands them to the port. */
+async function entrySlotIdsOfContest(contestId: string): Promise<string[]> {
+  return entrySlotIdsOf(expectDefined(await repos().contests.findById(contestId)));
+}
+
+/** The contest's covered slot that holds an entry's status for the event (#2016). */
+async function entrySlotOf(contestId: string, sportEventId: string): Promise<string> {
+  return expectDefined(entrySlotOfEvent(expectDefined(await repos().contests.findById(contestId)), sportEventId));
+}
+
+/** An entry made through the port, so it carries a DRAFT status row on each of its contest's entry slots, as production's do. */
 async function createEntry(contestId: string, squadId: string, entryNumber: number, name: string) {
-  const result = await repos().entries.create({ contestId, squadId, entryNumber, name, tiebreakerValue: null }, { entriesPerContest: () => null });
+  const result = await repos().entries.create({ contestId, squadId, entryNumber, name, contestSeasonSlotIds: await entrySlotIdsOfContest(contestId) }, { entriesPerContest: () => null });
   if (result.status !== 'created') throw new Error(`seed: entry ${name} refused (${result.status})`);
   return result.entry;
 }
 
-/** Submits one event of an entry, as a submit writes it: SUBMITTED, stamped `at`. */
+/** Submits one event of an entry on the event's entry slot, as a submit writes it: SUBMITTED, stamped `at`. */
 async function submitEntryEvent(entryId: string, sportEventId: string, at: Date) {
-  await getPrisma().contestEntryEvent.upsert({
-    where: { contestEntryId_sportEventId: { contestEntryId: entryId, sportEventId } },
-    create: { contestEntryId: entryId, sportEventId, status: 'SUBMITTED', submittedAt: at },
+  const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, select: { contestId: true } });
+  const contestSeasonSlotId = await entrySlotOf(contestId, sportEventId);
+  await getPrisma().contestEntrySlot.upsert({
+    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: entryId, contestSeasonSlotId } },
+    create: { contestEntryId: entryId, contestId, contestSeasonSlotId, status: 'SUBMITTED', submittedAt: at },
     update: { status: 'SUBMITTED', submittedAt: at },
   });
 }
 
-/** An entry's event statuses as [event, status] pairs, by event id. */
-function byEvent(events: ReadonlyArray<{ sportEventId: string; status: string }>) {
-  return events.map((row) => [row.sportEventId, row.status]).sort(([left], [right]) => left.localeCompare(right));
+/** An entry's statuses as [event, status] pairs, by event id: each slot row named by the event it holds. */
+async function byEvent(entry: ContestEntry) {
+  const contest = expectDefined(await repos().contests.findById(entry.contestId));
+  return entry.slots
+    .map((row) => [expectDefined(eventOfEntrySlot(contest, row.contestSeasonSlotId)), row.status])
+    .sort(([left], [right]) => left.localeCompare(right));
 }
 
 describe('ContestRepository', () => {
@@ -676,7 +693,7 @@ describe('ContestRepository', () => {
   it('adds an event\'s slot to a contest with a DRAFT status for it on every entry, reading its events back in play order', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, event.id, 'Growing', ContestStatus.OPEN);
+    const contest = await createContest(league.id, event.id, 'Growing', ContestStatus.OPEN, ContestType.PICK_EM);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Grower');
     await submitEntryEvent(entry.id, event.id, new Date('2026-06-01T12:00:00.000Z'));
 
@@ -684,7 +701,7 @@ describe('ContestRepository', () => {
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([event.id, later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
-    expect(byEvent(reread.events)).toEqual([
+    expect(await byEvent(reread)).toEqual([
       [event.id, 'SUBMITTED'],
       [later.event.id, 'DRAFT'],
     ].sort(([left], [right]) => left.localeCompare(right)));
@@ -694,7 +711,7 @@ describe('ContestRepository', () => {
     const prisma = getPrisma();
     const { league, squads, event, field, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Shrinking', ContestStatus.OPEN);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Shrinking', ContestStatus.OPEN, ContestType.PICK_EM);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Shrinker');
     await prisma.contestEntryPick.createMany({
       data: [
@@ -707,7 +724,7 @@ describe('ContestRepository', () => {
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
-    expect(byEvent(reread.events)).toEqual([[later.event.id, 'DRAFT']]);
+    expect(await byEvent(reread)).toEqual([[later.event.id, 'DRAFT']]);
     const picks = await repos().picks.findByEntriesWithParticipant([entry.id]);
     expect(picks.map((pick) => [pick.sportEventParticipantId, pick.sportEventId])).toEqual([[later.field[0].id, later.event.id]]);
   });
@@ -1138,7 +1155,7 @@ describe('ContestEntryRepository', () => {
     await createEntry(contest.id, squads[0].id, 1, 'Only Draft');
 
     const result = await repos().entries.create(
-      { contestId: contest.id, squadId: squads[1].id, entryNumber: 1, name: 'One Too Many', tiebreakerValue: null },
+      { contestId: contest.id, squadId: squads[1].id, entryNumber: 1, name: 'One Too Many', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
       { entriesPerContest: () => 1 },
     );
 
@@ -1150,8 +1167,9 @@ describe('ContestEntryRepository', () => {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Last Place', ContestStatus.OPEN);
 
+    const contestSeasonSlotIds = await entrySlotIdsOfContest(contest.id);
     const results = await Promise.all(squads.map((squad, index) => repos().entries.create(
-      { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Racer ${index + 1}`, tiebreakerValue: null },
+      { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Racer ${index + 1}`, contestSeasonSlotIds },
       { entriesPerContest: () => 1 },
     )));
 
@@ -1172,11 +1190,11 @@ describe('ContestEntryRepository', () => {
     };
 
     const second = await repos().entries.create(
-      { contestId: contest.id, squadId: squads[1].id, entryNumber: 1, name: 'Second In', tiebreakerValue: null },
+      { contestId: contest.id, squadId: squads[1].id, entryNumber: 1, name: 'Second In', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
       { entriesPerContest: cap },
     );
     const third = await repos().entries.create(
-      { contestId: contest.id, squadId: squads[0].id, entryNumber: 2, name: 'One Too Many', tiebreakerValue: null },
+      { contestId: contest.id, squadId: squads[0].id, entryNumber: 2, name: 'One Too Many', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
       { entriesPerContest: cap },
     );
 
@@ -1190,7 +1208,7 @@ describe('ContestEntryRepository', () => {
     const seen: Array<number | null> = [];
 
     await repos().entries.create(
-      { contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Plain', tiebreakerValue: null },
+      { contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Plain', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
       { entriesPerContest: (expandedTo) => { seen.push(expandedTo); return null; } },
     );
 
@@ -1200,18 +1218,18 @@ describe('ContestEntryRepository', () => {
   it('creates an entry a DRAFT in each of its contest\'s events, with no submit time', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Born Drafts', ContestStatus.OPEN);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Born Drafts', ContestStatus.OPEN, ContestType.PICK_EM);
 
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Newcomer');
 
-    expect(byEvent(entry.events)).toEqual([[event.id, 'DRAFT'], [later.event.id, 'DRAFT']].sort(([left], [right]) => left.localeCompare(right)));
-    expect(entry.events.every((row) => row.submittedAt === undefined)).toBe(true);
+    expect(await byEvent(entry)).toEqual([[event.id, 'DRAFT'], [later.event.id, 'DRAFT']].sort(([left], [right]) => left.localeCompare(right)));
+    expect(entry.slots.every((row) => row.submittedAt === undefined)).toBe(true);
   });
 
   it('lists a contest\'s entries by entry number with squad names, optionally only the ones that submitted one event', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Entries');
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Entries', ContestStatus.ACTIVE, ContestType.PICK_EM);
     // Created out of order, so the order below is the adapter's, not insertion order.
     const second = await createEntry(contest.id, squads[1].id, 2, 'Second');
     const first = await createEntry(contest.id, squads[0].id, 1, 'First');
@@ -1221,8 +1239,8 @@ describe('ContestEntryRepository', () => {
     await submitEntryEvent(draft.id, later.event.id, new Date());
 
     const all = await repos().entries.findByContestWithSquad(contest.id);
-    const submittedFirstEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: event.id });
-    const submittedLaterEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: later.event.id });
+    const submittedFirstEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, event.id) });
+    const submittedLaterEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, later.event.id) });
     const one = await repos().entries.findByIdWithSquad(second.id);
 
     expect(all.map((entry) => [entry.id, entry.squadName])).toEqual([
@@ -1239,7 +1257,7 @@ describe('ContestEntryRepository', () => {
   it('counts each contest\'s entries that submitted at least one event in one read, with zero for a contest with none (#1161)', async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Counted');
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Counted', ContestStatus.ACTIVE, ContestType.PICK_EM);
     const empty = await createContest(league.id, event.id, 'Nobody Submitted');
     const both = await createEntry(contest.id, squads[0].id, 1, 'Both Events');
     const one = await createEntry(contest.id, squads[1].id, 1, 'Later Event');
@@ -1269,7 +1287,7 @@ describe('ContestEntryRepository', () => {
     const found = await repos().entries.findByContestAndSquad(contest.id, squads[0].id);
 
     expect(found.map((entry) => [entry.id, entry.entryNumber])).toEqual([[first.id, 1], [third.id, 3]]);
-    expect(found[0].events).toEqual([expect.objectContaining({ sportEventId: event.id, status: 'DRAFT' })]);
+    expect(expectDefined(found.find((entry) => entry.id === first.id)).slots).toEqual([expect.objectContaining({ contestSeasonSlotId: await entrySlotOf(contest.id, event.id), status: 'DRAFT' })]);
     await expect(repos().entries.findByContestAndSquad(otherContest.id, squads[1].id)).resolves.toEqual([]);
     // The ids-alone read a contest page uses for the viewer's entries finds the same, in the same order (#1197).
     await expect(repos().entries.findIdsByContestAndSquad(contest.id, squads[0].id)).resolves.toEqual([first.id, third.id]);
@@ -1279,7 +1297,7 @@ describe('ContestEntryRepository', () => {
   it("counts one contest's submitted entries, the squads that submitted one, and every entry with drafts (#1197)", async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Totals');
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Totals', ContestStatus.ACTIVE, ContestType.PICK_EM);
     const other = await createContest(league.id, event.id, 'Other Totals');
     const first = await createEntry(contest.id, squads[0].id, 1, 'First');
     const second = await createEntry(contest.id, squads[0].id, 2, 'Second');
@@ -1318,7 +1336,7 @@ describe('ContestEntryRepository', () => {
     // Within a contest, in entry-number order.
     expect(found.filter((entry) => entry.contestId === contest.id).map((entry) => entry.id)).toEqual([first.id, second.id]);
     expect(found.every((entry) => entry.squadName === `Alpha ${suffix}`)).toBe(true);
-    expect(found[0].events).toEqual([expect.objectContaining({ sportEventId: event.id, status: 'DRAFT' })]);
+    expect(expectDefined(found.find((entry) => entry.id === first.id)).slots).toEqual([expect.objectContaining({ contestSeasonSlotId: await entrySlotOf(contest.id, event.id), status: 'DRAFT' })]);
     await expect(repos().entries.findBySquadAndContests(squads[0].id, [])).resolves.toEqual([]);
   });
 
@@ -1326,7 +1344,7 @@ describe('ContestEntryRepository', () => {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Entry Update');
     const created = await repos().entries.create({
-      contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Original', tiebreakerValue: 270,
+      contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Original', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id), tiebreakerValue: 270,
     }, { entriesPerContest: () => null });
     const entry = created.status === 'created' ? created.entry : null;
     const stored = expectDefined(entry);
@@ -1334,8 +1352,10 @@ describe('ContestEntryRepository', () => {
 
     const updated = await repos().entries.update(stored.id, { name: 'Renamed' });
 
-    expect(updated).toEqual(expect.objectContaining({ id: stored.id, name: 'Renamed', tiebreakerValue: 270 }));
-    expect(byEvent(updated.events)).toEqual([[event.id, 'SUBMITTED']]);
+    expect(updated).toEqual(expect.objectContaining({ id: stored.id, name: 'Renamed' }));
+    expect(await byEvent(updated)).toEqual([[event.id, 'SUBMITTED']]);
+    // A roster entry's tiebreaker is kept on its one slot row.
+    expect(updated.slots).toEqual([expect.objectContaining({ tiebreakerValue: 270 })]);
   });
 
   it('deletes one entry of an undrawn contest and leaves the contest\'s other entries', async () => {
@@ -1347,7 +1367,7 @@ describe('ContestEntryRepository', () => {
     await expect(repos().entries.delete(leaving.id)).resolves.toEqual({ status: 'deleted' });
 
     expect((await repos().entries.findByContest(contest.id)).map((entry) => entry.id)).toEqual([staying.id]);
-    await expect(getPrisma().contestEntryEvent.count({ where: { contestEntryId: leaving.id } })).resolves.toBe(0);
+    await expect(getPrisma().contestEntrySlot.count({ where: { contestEntryId: leaving.id } })).resolves.toBe(0);
   });
 });
 

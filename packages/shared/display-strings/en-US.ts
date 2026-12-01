@@ -989,6 +989,7 @@ export const enUS = {
     CONTEST_EVENT_HAS_NO_GAMES: 'This event has no games yet.',
     CONTEST_EVENT_NOT_A_BRACKET: 'This event is not played as a bracket.',
     CONTEST_EVENT_NOT_IN_CONTEST: 'That event is not in this contest.',
+    CONTEST_SLOT_NOT_IN_CONTEST: 'That week or round is not one this contest picks.',
     CONTEST_EVENT_NOT_PRICED: 'This event has no prices yet.',
     CONTEST_EVENT_REQUIRED: 'This contest does not cover an event yet.',
     CONTEST_EVENT_SPREAD_MISSING: 'Every game needs a spread first.',

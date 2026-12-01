@@ -23,9 +23,8 @@ export type ContestEntrySquareKey = Pick<ContestEntrySquare, 'contestId' | 'cont
 /** How clearing a box ended: refused once the digits are drawn, or nothing there to clear. */
 export type ContestEntrySquareClearResult = 'cleared' | 'empty' | 'drawn';
 
-/** The digits being recorded, and the event whose entry status the draw submits. */
+/** The digits being recorded; the draw submits each box holder's one entry row (#2016). */
 export interface ContestSquaresDrawWrite extends Omit<ContestSquaresDraw, 'drawnAt'> {
-  sportEventId: string;
   drawnAt: Date;
 }
 

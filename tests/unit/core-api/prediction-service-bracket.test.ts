@@ -15,8 +15,9 @@ import {
   PickOutcome,
   ContestType,
   UpsetBonusRule,
-  contestEntryEventStatus,
-  contestEntryEventTiebreaker,
+  contestEntrySlotStatus,
+  contestEntrySlotTiebreaker,
+  entrySlotOfEvent,
   type ContestEntry,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -79,9 +80,11 @@ function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<
     roundValues: [1, 2, 4, 8],
     upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 1 },
   })];
+  // The bracket's entry slot (#2016): the one row its status and tiebreaker are kept on.
+  const entrySlotId = expectDefined(entrySlotOfEvent(contest, sportEvent.id) ?? undefined);
   const aliceEntry: ContestEntry = {
     id: 'entry-alice', contestId: contest.id, squadId: aliceSquad.id, entryNumber: 1, name: 'Alice FC',
-    events: [{ sportEventId: sportEvent.id, status: ContestEntryStatus.DRAFT }], createdAt: T0, updatedAt: T0,
+    slots: [{ contestSeasonSlotId: entrySlotId, status: ContestEntryStatus.DRAFT }], createdAt: T0, updatedAt: T0,
   };
   world.entries.set(aliceEntry.id, aliceEntry);
 
@@ -101,12 +104,12 @@ function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<
     now: () => now,
   });
 
-  const input = { contestId: contest.id, entryId: aliceEntry.id, sportEventId: sportEvent.id, actorUserId: alice.id };
+  const input = { contestId: contest.id, entryId: aliceEntry.id, contestSeasonSlotId: entrySlotId, actorUserId: alice.id };
   const entry = () => expectDefined(world.entries.get(aliceEntry.id));
   return {
-    world, games, service, input, alice, bob, contest,
-    status: () => contestEntryEventStatus(entry(), sportEvent.id),
-    tiebreaker: () => contestEntryEventTiebreaker(entry(), sportEvent.id),
+    world, games, service, input, alice, bob, contest, sportEventId: sportEvent.id,
+    status: () => contestEntrySlotStatus(entry(), entrySlotId),
+    tiebreaker: () => contestEntrySlotTiebreaker(entry(), entrySlotId),
     storedPicks: () => [...games.predictions.values()]
       .map((row) => [row.sportEventRoundMatchId, row.sportEventParticipantId] as const)
       .sort((left, right) => left[0].localeCompare(right[0], undefined, { numeric: true })),
@@ -449,7 +452,7 @@ describe('PredictionService on a bracket — a team withdrawn after the draw (#7
 
 describe('PredictionService.previewGames on a bracket setup, before it is saved', () => {
   const BRACKET_RULES = { contestType: ContestType.BRACKET } as const;
-  const eventId = (context: ReturnType<typeof setup>) => context.input.sportEventId;
+  const eventId = (context: ReturnType<typeof setup>) => context.sportEventId;
   const previewed = (games: readonly Pick<GamePickGame, 'match' | 'sides'>[], matchNumber: number) => {
     const each = expectDefined(games.find((row) => row.match.matchNumber === matchNumber));
     return predictedHomeAndAway(each);

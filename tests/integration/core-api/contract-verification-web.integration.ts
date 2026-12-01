@@ -56,7 +56,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { makeSlotTiebreaker } from '../../support/slot-tiebreaker-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
-import { contestTemplateId, coverEvents, placeEventForTemplate, seasonYearOf } from '../../support/contest-rows';
+import { contestTemplateId, coverEvents, entrySlotIdsOfRow, entrySlotOfEventRow, placeEventForTemplate, seasonYearOf } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -681,6 +681,8 @@ describe('Contract verification (web)', () => {
       status: sportEvent.status,
       participantType: 'INDIVIDUAL',
       scoringFamily: 'STROKE_PLAY',
+      // The entry slot the event's picks are made on (#2016).
+      entrySlotId: await entrySlotOfEventRow(getPrisma(), contestId, sportEvent.id),
     }]);
 
     // Once it is final, it leaves the current list for its championship year's (#1161, #2021):
@@ -856,10 +858,6 @@ describe('Contract verification (web)', () => {
       },
     });
     await coverEvents(getPrisma(), contestId, [event.id]);
-    const roomEntries = await getPrisma().contestEntry.findMany({ where: { contestId }, select: { id: true } });
-    await getPrisma().contestEntryEvent.createMany({
-      data: roomEntries.map((entry) => ({ contestEntryId: entry.id, sportEventId: event.id })),
-    });
 
     const stateRes = await getApp().inject({
       method: 'GET',
@@ -928,10 +926,6 @@ describe('Contract verification (web)', () => {
     // The event added after the entry, as "Events in this contest" adds one: the entry gets a
     // DRAFT status in it (#713).
     await coverEvents(prisma, contest.id, [event.id]);
-    const drawEntries = await prisma.contestEntry.findMany({ where: { contestId: contest.id }, select: { id: true } });
-    await prisma.contestEntryEvent.createMany({
-      data: drawEntries.map((entry) => ({ contestEntryId: entry.id, sportEventId: event.id })),
-    });
 
     const drawRes = await getApp().inject({
       method: 'POST',
@@ -1007,9 +1001,11 @@ describe('Contract verification (web)', () => {
     // The week's one game is its tiebreaker game, as the rule names it (#2048).
     await makeSlotTiebreaker(prisma, game.id);
     await coverEvents(prisma, contest.id, [event.id]);
+    // Covering the week gave the entry its DRAFT row on the week's entry slot (#2016).
     const entry = await prisma.contestEntry.findFirstOrThrow({ where: { contestId: contest.id }, select: { id: true } });
-    await prisma.contestEntryEvent.create({ data: { contestEntryId: entry.id, sportEventId: event.id } });
-    const url = `/api/v1/selections/${contest.id}/entries/${entry.id}/events/${event.id}/game-picks`;
+    // The contest covers the week alone, so its one entry slot is the week's.
+    const [contestSeasonSlotId] = await entrySlotIdsOfRow(prisma, contest.id);
+    const url = `/api/v1/selections/${contest.id}/entries/${entry.id}/slots/${contestSeasonSlotId}/game-picks`;
 
     const saveRes = await getApp().inject({
       method: 'PUT',

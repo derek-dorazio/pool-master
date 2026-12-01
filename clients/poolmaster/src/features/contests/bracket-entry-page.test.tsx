@@ -209,7 +209,7 @@ describe('Bracket contest entry page', () => {
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(saveGamePicksMock.mock.calls[0]?.[0]).toMatchObject({
-      path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'event-1' },
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
       body: { picks: [{ sportEventRoundMatchId: 'match-1-1', sportEventParticipantId: TEAMS.vermont.sportEventParticipantId }] },
     });
     await waitFor(() => expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-pressed', 'true'));
@@ -263,7 +263,7 @@ describe('Bracket contest entry page', () => {
     expect(saveGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ body: { picks: [], tiebreakerValue: 141 } });
 
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(submitGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'event-1' } });
+    expect(submitGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } });
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
   });
 

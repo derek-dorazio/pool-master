@@ -1,3 +1,4 @@
+import { readEntrySlotId } from '../support/entry-slots';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import {
   acceptInvitation,
@@ -216,7 +217,8 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client) };
-    const path = (entryId: string) => ({ contestId, entryId, sportEventId: eventId });
+    const contestSeasonSlotId = await readEntrySlotId(alice.client, contestId, eventId);
+    const path = (entryId: string) => ({ contestId, entryId, contestSeasonSlotId });
 
     // --- Picks: the week screen carries each spread ---------------------------------------------
     const aliceWeek = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(entries.alice) })).data);

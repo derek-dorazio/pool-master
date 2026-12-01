@@ -1,3 +1,4 @@
+import { entrySlotIdOf } from '../support/entry-slots';
 import {
   acceptInvitation,
   createContest,
@@ -124,7 +125,8 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     for (const [name, player] of Object.entries(players) as Array<[keyof typeof players, { client: Client }]>) {
       entries[name] = expectDefined((await enterContest({ client: player.client, path: { contestId } })).data).entry.id;
     }
-    const path = (name: keyof typeof players) => ({ contestId, entryId: entries[name], sportEventId: eventId });
+    const contestSeasonSlotId = entrySlotIdOf(expectDefined(contest.data).contest, eventId);
+    const path = (name: keyof typeof players) => ({ contestId, entryId: entries[name], contestSeasonSlotId });
     const save = async (name: keyof typeof players, roundNumber: number, key: string) =>
       saveGamePicks({ client: players[name].client, path: path(name), body: { picks: [await pickOf(roundNumber, key)] } });
     const board = async () => {

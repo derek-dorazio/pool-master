@@ -20,7 +20,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterEach(() => cleanupTestData());
@@ -462,14 +462,14 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
       },
     });
     const entry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Leader and Cut', events: { create: { sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date() } } },
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Leader and Cut', slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
     });
     const unflaggedEntry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: squad.id, entryNumber: 2, name: 'Leader and Unflagged', events: { create: { sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date() } } },
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 2, name: 'Leader and Unflagged', slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
     });
     // Never submitted: a draft is scored nowhere, 80s or not (#481).
     const draftEntry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: squad.id, entryNumber: 3, name: 'Draft Leader and Cut', events: { create: { sportEventId: event.id, status: 'DRAFT' } } },
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 3, name: 'Draft Leader and Cut', slots: await entrySlotsCreate(prisma, contest.id, { status: 'DRAFT' }) },
     });
     await prisma.contestEntryPick.createMany({
       data: [
@@ -589,7 +589,7 @@ async function createSettlementEntries(input: {
         squadId: input.squadOneId,
         entryNumber: 1,
         name: 'Winner',
-        events: { create: { sportEventId: input.sportEventId, status: 'SUBMITTED', submittedAt: new Date() } },
+        slots: await entrySlotsCreate(prisma, input.contestId, { status: 'SUBMITTED', submittedAt: new Date() }),
       },
     }),
     prisma.contestEntry.create({
@@ -598,7 +598,7 @@ async function createSettlementEntries(input: {
         squadId: input.squadTwoId,
         entryNumber: 2,
         name: 'Runner Up',
-        events: { create: { sportEventId: input.sportEventId, status: 'SUBMITTED', submittedAt: new Date() } },
+        slots: await entrySlotsCreate(prisma, input.contestId, { status: 'SUBMITTED', submittedAt: new Date() }),
       },
     }),
   ]);

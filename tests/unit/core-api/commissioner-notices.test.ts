@@ -637,7 +637,7 @@ describe('CommissionerNotices', () => {
   function settle(contestId: string, places: Array<[string, number]>): void {
     for (const [index, [name, position]] of places.entries()) {
       const id = `${contestId}-entry-${String(index)}`;
-      world.entries.set(id, { id, contestId, squadId: `${contestId}-squad-${String(index)}`, entryNumber: 1, name, events: [], createdAt: NOW, updatedAt: NOW });
+      world.entries.set(id, { id, contestId, squadId: `${contestId}-squad-${String(index)}`, entryNumber: 1, name, slots: [], createdAt: NOW, updatedAt: NOW });
       world.standings.set(id, {
         id: `${id}-standing`,
         contestId,

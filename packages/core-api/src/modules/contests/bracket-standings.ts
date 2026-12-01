@@ -9,7 +9,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, SportEventStatus, contestEntryEventTiebreaker, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entrySlotOfEvent, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestBracketGames,
@@ -80,15 +80,16 @@ export class BracketScoringUnavailableError extends Error {
  */
 export async function loadBracketStandings(
   deps: BracketStandingsReadDeps,
-  contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds'>,
+  contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds' | 'contestType' | 'coveredSlots'>,
   sportEvent: Pick<SportEvent, 'id' | 'status'>,
 ): Promise<BracketStandings> {
   const contestId = contest.id;
   const sportEventId = sportEvent.id;
+  const entrySlotId = entrySlotOfEvent(contest, sportEventId);
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
   const [configuration, entries, matches, field] = await Promise.all([
     loadContestScoringConfiguration(deps, contest),
-    deps.entries.findByContestWithSquad(contestId, { submittedFor: sportEventId }),
+    entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId }),
     deps.matches.findBySportEvent(sportEventId),
     loadEventField(deps, sportEventId),
   ]);
@@ -131,7 +132,7 @@ export async function loadBracketStandings(
   });
   const finalTotal = finalTotalPoints(games);
   const ranked = rankPredictionStandings(
-    scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points, tiebreakerValue: contestEntryEventTiebreaker(standing.entry, sportEventId) })),
+    scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points, tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entrySlotId) })),
     finalTotal,
   );
   return {

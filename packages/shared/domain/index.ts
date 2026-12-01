@@ -24,6 +24,7 @@ export * from './provider-sync-findings';
 export * from './sync-due-work';
 export * from './sport-catalog-types';
 export * from './match-place';
+export * from './bracket-seats';
 export * from './match-sides';
 export * from './match-games';
 export * from './latest-participant-round';
@@ -105,7 +106,7 @@ export type {
   LeagueYearFinish,
   LeagueYearReview,
   ContestEntry,
-  ContestEntryEventStatus,
+  ContestEntrySlotStatus,
   DomainEntity,
   InjuryStatus,
   IntermediatePrize,

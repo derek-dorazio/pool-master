@@ -44,6 +44,7 @@ import {
   expectFunctionalError,
   getFunctionalPrisma,
 } from './setup';
+import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
@@ -225,7 +226,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
-    const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, sportEventId: week.eventId });
+    const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
     const contestStatus = async () => expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status;
 
     const leaderboard = async (): Promise<SurvivorLeaderboardResponse> => {
@@ -367,7 +368,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     const contestId = expectDefined(contest.data, JSON.stringify(contest.error)).contest.id;
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const entryId = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;
-    const path = { contestId, entryId, sportEventId: week.eventId };
+    const path = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) };
 
     // The entry picks Purdue (game 3) and submits; the week kicks off with game 1.
     await saveGamePicks({ client: commissioner.client, path, body: { picks: [week.pick(3, 'home')] } });

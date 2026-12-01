@@ -104,11 +104,11 @@ export const QueryKeys = {
         ? (['poolmaster', 'selection-state', contestId, entryId] as const)
         : (['poolmaster', 'selection-state', contestId, entryId, sportEventId] as const),
   },
-  /** A prediction contest entry's game picks on one of its events: a bracket's picks (#721), a pick'em week's (#718). */
+  /** A prediction contest entry's game picks on one of its entry slots (#2016): a bracket's picks (#721), a pick'em week's (#718). */
   gamePicks: {
     all: ['poolmaster', 'game-picks'] as const,
-    detail: (contestId: QueryKeyId, entryId: QueryKeyId, sportEventId: QueryKeyId) =>
-      ['poolmaster', 'game-picks', contestId, entryId, sportEventId] as const,
+    detail: (contestId: QueryKeyId, entryId: QueryKeyId, contestSeasonSlotId: QueryKeyId) =>
+      ['poolmaster', 'game-picks', contestId, entryId, contestSeasonSlotId] as const,
   },
   /**
    * A setup's pick screen before it is saved (#1612): its rules and trial picks are the key, so

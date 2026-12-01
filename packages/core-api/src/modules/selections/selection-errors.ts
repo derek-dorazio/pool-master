@@ -47,6 +47,10 @@ export const selectionErrors = {
   eventNotInContest: (sportEventId: string, contestId: string) =>
     new SelectionError(`Event ${sportEventId} is not one contest ${contestId} covers`, 'CONTEST_EVENT_NOT_IN_CONTEST', 404),
 
+  /** A slot the contest does not cover, or one its entries do not pick and submit on (#2016). */
+  slotNotInContest: (contestSeasonSlotId: string, contestId: string) =>
+    new SelectionError(`Slot ${contestSeasonSlotId} is not one contest ${contestId}'s entries pick on`, 'CONTEST_SLOT_NOT_IN_CONTEST', 404),
+
   /** A contest from before #713 whose single event was never set covers none, so it has no room. */
   contestHasNoEvent: (contestId: string) =>
     new SelectionError(`Contest ${contestId} covers no sport event yet`, 'CONTEST_EVENT_REQUIRED', 409),

@@ -19,6 +19,7 @@ import type {
   ContestRepository,
   ContestEntryRepository,
   ContestEntryTotals,
+  ContestEntryUpdate,
   ContestEntryWithSquad,
   SportEventParticipantRepository,
   LeagueMembershipRepository,
@@ -55,9 +56,12 @@ import {
   ContestStatus,
   ContestType,
   ContestEntryStatus,
-  contestEntryEventStatus,
-  contestEntryEventTiebreaker,
-  hasSubmittedAnyEvent,
+  contestEntrySlotStatus,
+  contestEntrySlotTiebreaker,
+  entryOnlySlotOf,
+  entrySlotIdsOf,
+  entrySlotOfEvent,
+  hasSubmittedAnySlot,
   LeagueMembershipStatus,
   LeagueRole,
   SportEventStatus,
@@ -633,7 +637,7 @@ export class ContestService {
     const entries = rows.flatMap((row) => {
       const contest = contestsById.get(row.contestId);
       return contest
-        ? [toContestEntryDto({ ...withContestEventOrder(row, contest), picksCount: pickCounts.get(row.id) ?? 0 }, { name: row.squadName })]
+        ? [toContestEntryDto({ ...withContestSlotOrder(row, contest), picksCount: pickCounts.get(row.id) ?? 0 }, { name: row.squadName })]
         : [];
     });
     return { entries, places };
@@ -739,7 +743,7 @@ export class ContestService {
 
     const entry = toContestEntryDto(
       {
-        ...withContestEventOrder(row, context.contest),
+        ...withContestSlotOrder(row, context.contest),
         picksCount: picks.length,
       },
       {
@@ -987,7 +991,7 @@ export class ContestService {
     // The shown event is one of the revealed events, and is always computed, so the loop sets it.
     let shown!: { field: SportEventParticipantView[]; rows: ContestEntryStandingRow[]; asOf: Date | null };
     for (const event of revealed) {
-      const entries = submittedLeaderboardEntries(contestEntries, event.id, picks);
+      const entries = submittedLeaderboardEntries(contestEntries, { sportEventId: event.id, entrySlotId: entrySlotOfEvent(contest, event.id) }, picks);
       for (const entry of entries) entriesById.set(entry.id, entry);
       const settled = settledByEvent.get(event.id) ?? [];
       const isShown = event.id === shownEvent.id;
@@ -1156,7 +1160,7 @@ export class ContestService {
         maxPossiblePoints: settled?.totalScore ?? standing.score.maxPossiblePoints,
         // Not frozen at settlement: a result corrected after it can move this count, never the place or points.
         correctPickCount: standing.score.correctPickCount,
-        tiebreakerValue: contestEntryEventTiebreaker(standing.entry, event.id),
+        tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entrySlotOfEvent(contest, event.id)),
         champion: standing.champion,
       };
     }).sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName));
@@ -1245,7 +1249,7 @@ export class ContestService {
       this.deps.entries.findByContestWithSquad(contestId),
       this.deps.eventStandings.findByContest(contestId),
     ]);
-    const counted = entries.filter(hasSubmittedAnyEvent);
+    const counted = entries.filter(hasSubmittedAnySlot);
     // Every week's games in one read (#762): a week's game count and tiebreaker total need no more.
     const matchesByEvent = new Map<string, SportEventRoundMatch[]>();
     for (const match of await this.deps.matches.findBySportEvents(events.map((event) => event.id))) {
@@ -1280,11 +1284,11 @@ export class ContestService {
       const settled = frozen.length > 0
         || games.eventCancelled
         || (event.status === SportEventStatus.COMPLETED
-          && !entries.some((entry) => contestEntryEventStatus(entry, event.id) === ContestEntryStatus.SUBMITTED));
+          && !entries.some((entry) => contestEntrySlotStatus(entry, entrySlotOfEvent(contest, event.id)) === ContestEntryStatus.SUBMITTED));
       // Only a week under way is scored live: a settled week answers from its frozen standings,
       // and one not started shows no points (#762).
       const live = started && !settled
-        ? await loadPickEmWeekStandings(this.deps, contestId, event, scoring, weekMatches, weekPicksOf.get(event.id) ?? [])
+        ? await loadPickEmWeekStandings(this.deps, contest, event, scoring, weekMatches, weekPicksOf.get(event.id) ?? [])
         : null;
       const cells = new Map<string, { points: number | null; position: number | null; displayPosition: string | null }>(
         settled
@@ -1350,7 +1354,7 @@ export class ContestService {
         totalPoints: settled?.totalScore ?? total?.score ?? 0,
         weeks: weeks.map(({ event, cells, winnerEntryIds }) => {
           const cell = cells.get(entry.id);
-          const submitted = contestEntryEventStatus(entry, event.id) === ContestEntryStatus.SUBMITTED;
+          const submitted = contestEntrySlotStatus(entry, entrySlotOfEvent(contest, event.id)) === ContestEntryStatus.SUBMITTED;
           const key = entryWeekKey(entry.id, event.id);
           const score = submitted ? scoresOf.get(key) : undefined;
           return {
@@ -1367,7 +1371,7 @@ export class ContestService {
           };
         }),
         // A week the entry has not submitted counts for nothing, so none of its picks show.
-        currentWeekPicks: currentWeek && contestEntryEventStatus(entry, currentWeek.event.id) === ContestEntryStatus.SUBMITTED ? revealedWeekPicks(
+        currentWeekPicks: currentWeek && contestEntrySlotStatus(entry, entrySlotOfEvent(contest, currentWeek.event.id)) === ContestEntryStatus.SUBMITTED ? revealedWeekPicks(
           currentWeek,
           picksOf.get(entryWeekKey(entry.id, currentWeek.event.id)) ?? [],
           scoresOf.get(entryWeekKey(entry.id, currentWeek.event.id)),
@@ -1441,7 +1445,7 @@ export class ContestService {
     // Only a submitted week's pick is shown, from its game's kickoff: a draft one never counted,
     // and the entry is out for not submitting.
     const shownPick = (entry: ContestEntryWithSquad, sportEventId: string, pick: SurvivorSeasonPick | undefined) =>
-      pick !== undefined && contestEntryEventStatus(entry, sportEventId) === ContestEntryStatus.SUBMITTED && isRevealed(pick.sportEventRoundMatchId)
+      pick !== undefined && contestEntrySlotStatus(entry, entrySlotOfEvent(contest, sportEventId)) === ContestEntryStatus.SUBMITTED && isRevealed(pick.sportEventRoundMatchId)
         ? pick
         : undefined;
     const shown = season.entries.flatMap(({ entry, picks }) =>
@@ -1587,8 +1591,9 @@ export class ContestService {
       squadId: squad.id,
       entryNumber: nextEntryNumber,
       name: buildDefaultEntryName(squad.name, nextEntryNumber),
-      // Born a draft in each of the contest's events; the owner submits each once its lineup is
+      // Born a draft on each slot row it has (#2016); the owner submits each once its lineup is
       // complete (#481, #713).
+      contestSeasonSlotIds: entrySlotIdsOf(context.contest),
     }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo) });
     if (result.status === 'contestFull') {
       this.logger.warn({
@@ -1689,7 +1694,7 @@ export class ContestService {
       throw new ContestEntryNotFoundError(contestId, context.squadMembership.squadId);
     }
 
-    const pendingUpdates: Partial<ContestEntry> = {};
+    const pendingUpdates: ContestEntryUpdate = {};
 
     if (updates.name !== undefined) {
       const sanitizedName = updates.name.trim();
@@ -1826,7 +1831,7 @@ export class ContestService {
         tiers: buildEntryTierSelections(entryPicks, tierNumberBySportEventParticipantId),
         spent: entryPicks.reduce((total, pick) => total + (priceBySportEventParticipantId.get(pick.sportEventParticipantId) ?? 0), 0),
       };
-      const tiebreakerValue = entry.tiebreakerValue ?? null;
+      const tiebreakerValue = contestEntrySlotTiebreaker(entry, entrySlotOfEvent(contest, sportEvent.id));
       const data = {
         leagueName: league.name,
         event: buildEmailEventHeader(this.appBaseUrl, sportEvent, sportLeague?.name ?? ''),
@@ -1997,7 +2002,7 @@ export class ContestService {
   ): Promise<ContestEntryDto[]> {
     const rows = (await this.deps.entries.findByContestWithSquad(contest.id)).filter((row) => (
       row.squadId === options.requesterSquadId
-      || row.events.some((event) => event.status === ContestEntryStatus.SUBMITTED)
+      || hasSubmittedAnySlot(row)
     ));
 
     const entryIds = rows.map((row) => row.id);
@@ -2019,7 +2024,7 @@ export class ContestService {
 
     return rows.map((row) => toContestEntryDto(
       {
-        ...withContestEventOrder(row, contest),
+        ...withContestSlotOrder(row, contest),
         picksCount: pickCountByEntry.get(row.id) ?? 0,
       },
       { name: row.squadName },
@@ -2029,7 +2034,7 @@ export class ContestService {
   }
 
   /** The entry as just written, in its contest's event order. */
-  private async loadEntryDtoById(entryId: string, contest: Pick<Contest, 'sportEventIds'>): Promise<ContestEntryDto> {
+  private async loadEntryDtoById(entryId: string, contest: Pick<Contest, 'coveredSlots' | 'contestType'>): Promise<ContestEntryDto> {
     const row = await this.deps.entries.findByIdWithSquad(entryId);
     if (!row) {
       throw new ContestEntryOperationError(
@@ -2040,7 +2045,7 @@ export class ContestService {
 
     const pickCounts = await this.deps.picks.countByEntries([row.id]);
     return toContestEntryDto({
-      ...withContestEventOrder(row, contest),
+      ...withContestSlotOrder(row, contest),
       picksCount: pickCounts.get(row.id) ?? 0,
     }, {
       name: row.squadName,
@@ -2237,13 +2242,27 @@ function buildEntryTierSelections(
   }));
 }
 
-/** The entry with its event statuses in the contest's event order (#713). */
-function withContestEventOrder<Entry extends ContestEntry>(entry: Entry, contest: Pick<Contest, 'sportEventIds'>): Entry {
-  const order = (sportEventId: string) => {
-    const index = contest.sportEventIds.indexOf(sportEventId);
+/**
+ * The entry as its DTO shows it: its slot rows in the contest's covered slot order (#2016), and
+ * a roster contest's tiebreaker, kept on its one row (null in every other contest, whose guess
+ * goes with its game picks and stays hidden until they are revealed).
+ */
+function withContestSlotOrder<Entry extends ContestEntry>(
+  entry: Entry,
+  contest: Pick<Contest, 'coveredSlots' | 'contestType'>,
+): Entry & { tiebreakerValue: number | null } {
+  const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
+  const order = (contestSeasonSlotId: string) => {
+    const index = slotIds.indexOf(contestSeasonSlotId);
     return index === -1 ? Number.MAX_SAFE_INTEGER : index;
   };
-  return { ...entry, events: [...entry.events].sort((left, right) => order(left.sportEventId) - order(right.sportEventId)) };
+  return {
+    ...entry,
+    slots: [...entry.slots].sort((left, right) => order(left.contestSeasonSlotId) - order(right.contestSeasonSlotId)),
+    tiebreakerValue: contestFormatForContestType(contest.contestType) === ContestFormat.ROSTER
+      ? contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest))
+      : null,
+  };
 }
 
 function latestAsOf(scores: readonly ParticipantScore[]): Date | null {

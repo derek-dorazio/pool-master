@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import {
   acceptInvitation,
   createContest,
@@ -654,7 +655,7 @@ describe('SDK Functional: Roster Selection', () => {
 
     const submitted = await submitContestEntry({
       client: fixture.commissioner.client,
-      path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventId: fixture.sportEventId },
+      path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
     });
 
     if (expectSubmitted) {
@@ -662,8 +663,9 @@ describe('SDK Functional: Roster Selection', () => {
       expect(submitted.data?.entries.find((entry) => entry.id === fixture.commissionerEntryId)?.status).toBe('SUBMITTED');
     } else {
       expectFunctionalError(submitted, { status: 409, code: 'ENTRY_OVER_BUDGET' });
-      await expect(getFunctionalPrisma().contestEntryEvent.findUniqueOrThrow({
-        where: { contestEntryId_sportEventId: { contestEntryId: fixture.commissionerEntryId, sportEventId: fixture.sportEventId } },
+      await expect(getFunctionalPrisma().contestEntrySlot.findFirstOrThrow({
+        // A roster entry keeps one slot row (#2016).
+        where: { contestEntryId: fixture.commissionerEntryId },
       })).resolves.toMatchObject({ status: 'DRAFT' });
     }
   });
@@ -681,12 +683,13 @@ describe('SDK Functional: Roster Selection', () => {
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
-    const submit = () => submitContestEntry({
+    const submit = async () => submitContestEntry({
       client: fixture.commissioner.client,
-      path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventId: fixture.sportEventId },
+      path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
     });
-    const entryStatus = async () => (await getFunctionalPrisma().contestEntryEvent.findUniqueOrThrow({
-      where: { contestEntryId_sportEventId: { contestEntryId: fixture.commissionerEntryId, sportEventId: fixture.sportEventId } },
+    const entryStatus = async () => (await getFunctionalPrisma().contestEntrySlot.findFirstOrThrow({
+      // A roster entry keeps one slot row (#2016).
+      where: { contestEntryId: fixture.commissionerEntryId },
     })).status;
 
     expect((await pickFor(fixture.firstEventParticipantId)).response?.status).toBe(200);

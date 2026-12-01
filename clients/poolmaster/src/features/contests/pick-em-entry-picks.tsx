@@ -17,7 +17,7 @@ export function PickEmEntryPicks({
   entryId,
   sportEventId,
 }: {
-  contest: Pick<ContestDto, 'id' | 'status'>;
+  contest: Pick<ContestDto, 'id' | 'status' | 'sportEvents'>;
   entryId: string;
   sportEventId: string;
 }) {

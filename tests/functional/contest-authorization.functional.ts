@@ -226,7 +226,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     expect(reread.response?.status).toBe(200);
     expect(reread.data?.entry.id).toBe(entryId);
     expect(reread.data?.entry.name).toBe(originalName);
-    expect(reread.data?.entry.events.every((event) => event.status === 'DRAFT')).toBe(true);
+    expect(reread.data?.entry.slots.every((slot) => slot.status === 'DRAFT')).toBe(true);
     expect(reread.data?.entry.tiebreakerValue ?? null).toBeNull();
   });
 

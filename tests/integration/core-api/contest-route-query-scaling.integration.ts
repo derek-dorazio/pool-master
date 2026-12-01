@@ -13,6 +13,7 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
+  entrySlotOfEvent,
 } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
@@ -33,7 +34,7 @@ import {
   SquaresBoardResponseSchema,
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
-import { PrismaContestEntryMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
@@ -52,7 +53,7 @@ import { recordStatements, statementsOn, StatementVerb } from '../statement-log'
 import { oneEventSlotId } from '../../support/test-slots';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam } from '../../support/match-rows';
-import { anySeason, contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 
 // No mocks.
@@ -111,7 +112,8 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
         squadId: squad.id,
         entryNumber: 1,
         name: squad.name,
-        events: { create: majors.map(({ event }) => ({ sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date(event.startDate.getTime() - DAY) })) },
+        // A roster entry keeps one row (#2016), submitted the day before the first major.
+        slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date(expectDefined(majors[0]).event.startDate.getTime() - DAY) }),
       },
     });
     await prisma.contestEntryPick.createMany({
@@ -131,7 +133,7 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
 }
 
 /** A league whose commissioner has a team with one draft entry in each of `contests` OPEN contests, each over `events` upcoming majors of its own. */
-async function seedMyEntries({ contests, events }: { contests: number; events: number }) {
+async function seedMyEntries({ contests, events, contestType = ContestType.TIERED }: { contests: number; events: number; contestType?: ContestType }) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(0);
   const viewer = seeded.commissioner;
@@ -142,15 +144,17 @@ async function seedMyEntries({ contests, events }: { contests: number; events: n
     // One Season holds a contest's events (#2014), whichever calendar years their weeks fall in.
     const championshipYear = new Date(Date.now() + 30 * DAY).getUTCFullYear();
     for (let event = 0; event < events; event += 1) majors.push(await seedEventWithField(2, { startsInDays: 30 + 7 * event, championshipYear }));
-    await prisma.contest.create({
+    const contest = await prisma.contest.create({
       data: {
         leagueId: seeded.league.id,
         ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
         name: `Contest ${seeded.suffix} ${index}`,
         status: ContestStatus.OPEN,
-        contestType: ContestType.TIERED,
-        entries: { create: { squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: majors.map(({ event }) => ({ sportEventId: event.id })) } } },
+        contestType,
       },
+    });
+    await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
   }
   return { ...seeded, viewer };
@@ -202,7 +206,7 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
           squadId: squad.id,
           entryNumber: 1,
           name: squad.name,
-          events: { create: majors.map(({ event }) => ({ sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date(event.startDate.getTime() - DAY) })) },
+          slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date(expectDefined(majors[0]).event.startDate.getTime() - DAY) }),
         },
       });
       await prisma.contestEntryPick.createMany({
@@ -251,8 +255,10 @@ async function seedContestsInSportLeagues(
         name: `Contest ${seeded.suffix} ${index}`,
         status,
         contestType: bracket ? ContestType.BRACKET : ContestType.TIERED,
-        entries: { create: { squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: { sportEventId: event.id } } } },
       },
+    });
+    await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
     if (bracket) {
       await prisma.contestConfiguration.create({
@@ -345,17 +351,20 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
   });
   await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: RULES_OF[contestType] } });
   const predictions = new PrismaContestEntryMatchPredictionRepository(getAppPrisma());
+  // Each week's entry slot (#2016): where an entry's status for the week is kept.
+  const covering = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));
   const settledAt = new Date();
   const contestEntries = [];
   for (const squad of seeded.squads) {
     const entry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: season.map(({ event }) => ({ sportEventId: event.id })) } },
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
     for (const week of season) {
       const picked = contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games;
       await writePicks(predictions, {
         contestEntryId: entry.id,
         sportEventId: week.event.id,
+        contestSeasonSlotId: expectDefined(entrySlotOfEvent(covering, week.event.id)),
         saves: picked.map((game) => ({
           sportEventRoundMatchId: game.id,
           sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
@@ -363,7 +372,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
           confidence: null,
         })),
         clearedMatchIds: [],
-        eventStatus: ContestEntryStatus.SUBMITTED,
+        slotStatus: ContestEntryStatus.SUBMITTED,
         at: new Date(week.event.startDate.getTime() - HOUR),
       });
     }
@@ -423,13 +432,15 @@ async function seedBracketContest(entries: number) {
     },
   });
   const predictions = new PrismaContestEntryMatchPredictionRepository(getAppPrisma());
+  const [contestSeasonSlotId] = await entrySlotIdsOfRow(prisma, contest.id);
   for (const squad of seeded.squads) {
     const entry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: { sportEventId: event.id } } },
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
     await writePicks(predictions, {
       contestEntryId: entry.id,
       sportEventId: event.id,
+      contestSeasonSlotId: expectDefined(contestSeasonSlotId),
       saves: [first, second, final].map((game) => ({
         sportEventRoundMatchId: game.id,
         sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
@@ -437,7 +448,7 @@ async function seedBracketContest(entries: number) {
         confidence: null,
       })),
       clearedMatchIds: [],
-      eventStatus: ContestEntryStatus.SUBMITTED,
+      slotStatus: ContestEntryStatus.SUBMITTED,
       at: new Date(event.startDate.getTime() - HOUR),
     });
   }
@@ -464,7 +475,7 @@ async function seedSquaresContest(entries: number) {
   });
   for (const [index, squad] of seeded.squads.entries()) {
     const entry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: { sportEventId: event.id } } },
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
     await prisma.contestEntrySquare.create({
       data: { contestId: contest.id, contestEntryId: entry.id, rowIndex: Math.floor(index / 10), columnIndex: index % 10, claimedByUserId: seeded.commissioner.user.id },
@@ -565,12 +576,13 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET my entries in a league's current contests: the same statements for a contest of 2 majors as of 20 (#1197)", async () => {
+  it("GET my entries in a league's current contests: the same statements for an entry with 2 slot rows as with 20 (#1197, #2016)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: (events) => seedMyEntries({ contests: 1, events }),
+      // A pick'em entry keeps a row per covered slot, so its rows grow with the weeks.
+      seed: (events) => seedMyEntries({ contests: 1, events, contestType: ContestType.PICK_EM }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => expectDefined(okBody(response, MyContestEntriesResponseSchema).entries[0]).events.length,
+      rowsShown: (response) => expectDefined(okBody(response, MyContestEntriesResponseSchema).entries[0]).slots.length,
     });
   });
 
@@ -708,10 +720,14 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
   it("GET an entry's game picks for a week: the same statements for 2 games as for 20 (#1201)", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks',
-      seed: (games) => seedPredictionContest(ContestType.PICK_EM, { entries: 1, weeks: 1, games }),
-      call: ({ contest, entries, season, commissioner }) => get(
-        `/api/v1/selections/${contest.id}/entries/${expectDefined(entries[0]).id}/events/${expectDefined(season[0]).event.id}/game-picks`,
+      route: 'GET /api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks',
+      seed: async (games) => {
+        const seeded = await seedPredictionContest(ContestType.PICK_EM, { entries: 1, weeks: 1, games });
+        // The one week's entry slot (#2016).
+        return { ...seeded, weekSlotId: expectDefined((await entrySlotIdsOfRow(getPrisma(), seeded.contest.id))[0]) };
+      },
+      call: ({ contest, entries, weekSlotId, commissioner }) => get(
+        `/api/v1/selections/${contest.id}/entries/${expectDefined(entries[0]).id}/slots/${weekSlotId}/game-picks`,
         commissioner,
       ),
       rowsShown: (response) => okBody(response, GamePicksResponseSchema).games.length,

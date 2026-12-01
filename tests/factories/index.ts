@@ -156,8 +156,11 @@ export function buildInvitation(overrides: Partial<LeagueInvitation> = {}): Leag
 /** One Season slot a contest covers: a scheduled tournament slot of the REGULAR competition, unless overridden. */
 export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): ContestCoveredSlot {
   const slotDefinitionId = overrides.slotDefinitionId ?? nextId();
+  const seasonSlotId = overrides.seasonSlotId ?? `season-slot-${slotDefinitionId}`;
   return {
-    seasonSlotId: `season-slot-${slotDefinitionId}`,
+    // The contest's own row for the Season slot: what an entry's slot rows point at (#2016).
+    contestSeasonSlotId: `contest-slot-${seasonSlotId}`,
+    seasonSlotId,
     slotDefinitionId,
     key: 'TOURNAMENT',
     name: null,

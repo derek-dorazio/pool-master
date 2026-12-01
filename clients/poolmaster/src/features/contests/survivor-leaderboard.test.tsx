@@ -173,7 +173,7 @@ describe('Survivor contest leaderboard', () => {
     await waitFor(() => expect(screen.getByTestId('survivor-leaderboard-week-week-2-entry-1')).toHaveTextContent('Eagles'));
     expect(screen.getByTestId('survivor-leaderboard-week-week-2-entry-1')).toHaveAttribute('data-state', 'pending');
     expect(getGamePicksMock).toHaveBeenCalledTimes(1);
-    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'week-2' } }));
+    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-2' } }));
   });
 
   it('opens an entry to its weeks newest first, each game with how it went, a lost week saying it put the entry out', async () => {

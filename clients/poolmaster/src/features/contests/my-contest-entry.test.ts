@@ -12,7 +12,7 @@ const open = buildContest({
 });
 
 function entry(id: string, status: ContestEntryStatus) {
-  return { id, name: id, events: [{ sportEventId: 'event-1', status }] } as unknown as ContestEntryDto;
+  return { id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status }] } as unknown as ContestEntryDto;
 }
 
 function nextStep(overrides: Partial<Parameters<typeof describeContestNextStep>[0]> = {}) {

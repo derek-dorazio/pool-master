@@ -28,6 +28,7 @@ import {
   type ContestEntry,
   type ContestStatus,
   contestFormatForContestType,
+  entrySlotOfEvent,
   type ParticipantScoringDefinitionId,
   type ContestType,
   type SportEventStatus,
@@ -63,9 +64,10 @@ interface ContestEntryRow {
   squadId: string;
   entryNumber: number;
   name: string;
-  /** The entry's status per event, already in the contest's event order. */
-  events: ContestEntry['events'];
-  tiebreakerValue?: number | null;
+  /** The entry's status per slot row, already in the contest's slot order. */
+  slots: ContestEntry['slots'];
+  /** A roster contest's tiebreaker, from its one slot row; null otherwise. */
+  tiebreakerValue: number | null;
   picksCount: number;
   createdAt: Date;
   updatedAt: Date;
@@ -159,10 +161,15 @@ export interface ContestSportEventRow {
   scoringFamily: ScoringFamily;
 }
 
-function toContestSportEventDto(event: ContestSportEventRow, tierSetSeasonSlots?: ReadonlyMap<string, string>): ContestSportEventDto {
+function toContestSportEventDto(
+  event: ContestSportEventRow,
+  contest: Pick<ContestRow, 'contestType' | 'coveredSlots'>,
+  tierSetSeasonSlots?: ReadonlyMap<string, string>,
+): ContestSportEventDto {
   return {
     ...(tierSetSeasonSlots === undefined ? {} : { tierSetSeasonSlotId: tierSetSeasonSlots.get(event.id) ?? null }),
     sportEventId: event.id,
+    entrySlotId: entrySlotOfEvent(contest, event.id),
     name: event.name,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate?.toISOString() ?? null,
@@ -174,6 +181,7 @@ function toContestSportEventDto(event: ContestSportEventRow, tierSetSeasonSlots?
 
 function toContestCoveredSlotDto(slot: ContestCoveredSlot): ContestCoveredSlotDto {
   return {
+    contestSeasonSlotId: slot.contestSeasonSlotId,
     seasonSlotId: slot.seasonSlotId,
     slotDefinitionId: slot.slotDefinitionId,
     key: slot.key,
@@ -205,7 +213,7 @@ export function toContestDto(
     championshipYear: contest.championshipYear,
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
       const event = eventsById.get(sportEventId);
-      return event ? [toContestSportEventDto(event, opts.tierSetSeasonSlots)] : [];
+      return event ? [toContestSportEventDto(event, contest, opts.tierSetSeasonSlots)] : [];
     }),
     coveredSlots: contest.coveredSlots.map(toContestCoveredSlotDto),
     currentSlotId: opts.currentSlotId,
@@ -292,12 +300,12 @@ export function toContestEntryDto(
     squadName: squad.name,
     entryNumber: entry.entryNumber,
     name: entry.name,
-    events: entry.events.map((event) => ({
-      sportEventId: event.sportEventId,
-      status: event.status,
-      submittedAt: event.submittedAt?.toISOString() ?? null,
+    slots: entry.slots.map((slot) => ({
+      contestSeasonSlotId: slot.contestSeasonSlotId,
+      status: slot.status,
+      submittedAt: slot.submittedAt?.toISOString() ?? null,
     })),
-    tiebreakerValue: entry.tiebreakerValue ?? null,
+    tiebreakerValue: entry.tiebreakerValue,
     picksCount: entry.picksCount,
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),

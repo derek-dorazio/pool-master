@@ -305,7 +305,7 @@ export class SquaresService {
       drawnByUserId,
       drawnAt: this.now(),
     };
-    const result = await this.deps.squares.recordDraw({ ...draw, sportEventId: context.sportEvent.id });
+    const result = await this.deps.squares.recordDraw(draw);
     if (result === 'alreadyDrawn') {
       const [reread, stored] = await Promise.all([this.withBoxesReread(context), this.deps.squares.findDraw(contestId)]);
       return { outcome: 'alreadyDrawn', board: await this.buildBoard({ ...reread, draw: stored }) };

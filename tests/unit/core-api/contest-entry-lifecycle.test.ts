@@ -39,7 +39,9 @@ function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
   world.addMember(league.id, rival.id);
   const rivalSquad = world.addSquad(league.id, 'Bogey Bunch');
   world.addSquadMember(rivalSquad.id, rival.id);
-  const contest = world.addContest(league.id, { status: ContestStatus.OPEN });
+  // One upcoming event covered: the roster entry's one slot row holds its status and tiebreaker (#2016).
+  const upcoming = world.addSportEvent({ startDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000) });
+  const contest = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([upcoming.id]) });
   world.addConfiguration(contest.id);
   const service = new ContestService(world.contestServiceDeps({ email: options.mailDelivery ? emailServiceOver(options.mailDelivery) : undefined }));
   return { world, league, commissioner, owner, squad, rival, rivalSquad, contest, service };
@@ -57,23 +59,21 @@ function capturingMail(): MailDeliveryProvider & { sent: Array<{ to: string; sub
 }
 
 describe('ContestService entries — entering a contest', () => {
-  it('stores entry number 1 named after the squad, a draft in each of the contest\'s events, when a squad owner enters an open contest', async () => {
+  it('stores entry number 1 named after the squad, a draft on the roster contest\'s one entry slot, when a squad owner enters an open contest', async () => {
     const { world, owner, squad, contest, service } = setup();
     const masters = world.addSportEvent({ startDate: new Date(Date.now() + 24 * 60 * 60 * 1000) });
     const pga = world.addSportEvent({ name: 'PGA Championship', startDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) });
-    world.contests.set(contest.id, { ...contest, sportEventIds: [masters.id, pga.id] });
+    world.contests.set(contest.id, { ...contest, ...world.coverageOfEvents([masters.id, pga.id]) });
+    // A roster entry keeps one row, on the contest's first covered slot (#2016).
+    const entrySlotId = expectDefined(world.contests.get(contest.id)?.coveredSlots[0]).contestSeasonSlotId;
 
     const dto = await service.createEntry(contest.id, owner.id);
 
     const stored = world.entriesOf(contest.id, squad.id);
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ entryNumber: 1, name: 'Birdie Brigade 1' });
-    expect(stored[0].events).toEqual([
-      { sportEventId: masters.id, status: 'DRAFT' },
-      { sportEventId: pga.id, status: 'DRAFT' },
-    ]);
-    expect(dto.events.map((event) => [event.sportEventId, event.status, event.submittedAt]))
-      .toEqual([[masters.id, 'DRAFT', null], [pga.id, 'DRAFT', null]]);
+    expect(stored[0].slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
+    expect(dto.slots.map((slot) => [slot.contestSeasonSlotId, slot.status, slot.submittedAt])).toEqual([[entrySlotId, 'DRAFT', null]]);
     expect(dto).toMatchObject({ id: stored[0].id, squadName: 'Birdie Brigade', picksCount: 0 });
   });
 
@@ -277,7 +277,8 @@ describe('ContestService entries — renaming and tiebreakers', () => {
       tiebreakerValue: -12,
     });
 
-    expect(world.entries.get(created.id)).toMatchObject({ name: 'Sunday Charge', tiebreakerValue: -12 });
+    expect(world.entries.get(created.id)).toMatchObject({ name: 'Sunday Charge' });
+    expect(world.entries.get(created.id)?.slots.map((slot) => slot.tiebreakerValue)).toEqual([-12]);
     expect(dto).toMatchObject({ name: 'Sunday Charge', tiebreakerValue: -12 });
   });
 
@@ -288,7 +289,8 @@ describe('ContestService entries — renaming and tiebreakers', () => {
 
     await service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: null });
 
-    expect(world.entries.get(created.id)).toMatchObject({ name: 'Birdie Brigade 1', tiebreakerValue: null });
+    expect(world.entries.get(created.id)).toMatchObject({ name: 'Birdie Brigade 1' });
+    expect(world.entries.get(created.id)?.slots.map((slot) => slot.tiebreakerValue ?? null)).toEqual([null]);
   });
 
   it('refuses a blank name with CONTEST_ENTRY_NAME_REQUIRED and keeps the old one', async () => {
@@ -346,7 +348,7 @@ describe('ContestService entries — renaming and tiebreakers', () => {
 
     await expect(service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: -3 }))
       .rejects.toBeInstanceOf(ContestEntryOperationError);
-    expect(world.entries.get(created.id)?.tiebreakerValue).toBeUndefined();
+    expect(world.entries.get(created.id)?.slots.every((slot) => slot.tiebreakerValue === undefined)).toBe(true);
   });
 
   it('refuses changes with SQUAD_MANAGER_REQUIRED for a member with no team', async () => {
@@ -386,7 +388,7 @@ describe('ContestService entries — confirmation email', () => {
     const context = setup(options);
     const event = context.world.addSportEvent({ startDate: new Date(Date.now() + 24 * 60 * 60 * 1000) });
     context.world.addEventTiers(event.id, 6);
-    const contest = { ...context.contest, sportEventIds: [event.id] };
+    const contest = { ...context.contest, ...context.world.coverageOfEvents([event.id]) };
     context.world.contests.set(contest.id, contest);
     return { ...context, contest };
   }
@@ -451,7 +453,7 @@ describe('ContestService entries — confirmation email', () => {
     await service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: -4 });
 
     await expect(service.sendEntrySubmittedEmails(await receiptFor(world, contest, created.id))).resolves.toBeUndefined();
-    expect(world.entries.get(created.id)?.tiebreakerValue).toBe(-4);
+    expect(world.entries.get(created.id)?.slots.map((slot) => slot.tiebreakerValue)).toEqual([-4]);
   });
 });
 
@@ -459,7 +461,7 @@ describe('ContestService entries — confirmation email', () => {
 function withUpcomingEvent(world: InMemoryContestWorld, contest: { id: string }) {
   const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
   const stored = expectDefined(world.contests.get(contest.id));
-  world.contests.set(contest.id, { ...stored, sportEventIds: [event.id] });
+  world.contests.set(contest.id, { ...stored, ...world.coverageOfEvents([event.id]) });
   return event;
 }
 
@@ -501,12 +503,12 @@ describe('ContestService entries — reads', () => {
   it('reveals every entry\'s picks once the contest is underway and its event has started', async () => {
     const { world, owner, rival, contest, service } = setup();
     const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
-    world.contests.set(contest.id, { ...contest, sportEventIds: [event.id] });
+    world.contests.set(contest.id, { ...contest, ...world.coverageOfEvents([event.id]) });
     const theirs = await service.createEntry(contest.id, rival.id);
     world.addPick(theirs.id, 'sep-1');
     world.setEntryEventStatus(theirs.id, event.id, 'SUBMITTED', new Date());
-    world.contests.set(contest.id, { ...contest, sportEventIds: [event.id], status: ContestStatus.ACTIVE });
     world.sportEvents.set(event.id, { ...event, startDate: new Date(Date.now() - 60 * 1000) });
+    world.contests.set(contest.id, { ...contest, ...world.coverageOfEvents([event.id]), status: ContestStatus.ACTIVE });
 
     const result = await service.listEntries(contest.id, owner.id);
 
@@ -554,7 +556,7 @@ describe('ContestService entries — reads', () => {
   it('counts submitted entries per contest, leaving unsubmitted drafts out, with zero for a contest nobody entered', async () => {
     const { world, league, owner, rival, contest, service } = setup();
     const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
-    world.contests.set(contest.id, { ...contest, sportEventIds: [event.id] });
+    world.contests.set(contest.id, { ...contest, ...world.coverageOfEvents([event.id]) });
     const empty = world.addContest(league.id);
     const submitted = await service.createEntry(contest.id, owner.id);
     await service.createEntry(contest.id, rival.id);
@@ -570,7 +572,7 @@ describe('ContestService entries — reads', () => {
   it('refuses the contest leaderboard with CONTEST_LEADERBOARD_PICKS_HIDDEN while picks are still hidden', async () => {
     const { world, owner, contest, service } = setup();
     const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
-    world.contests.set(contest.id, { ...contest, sportEventIds: [event.id] });
+    world.contests.set(contest.id, { ...contest, ...world.coverageOfEvents([event.id]) });
 
     await expect(service.getLeaderboard(contest.id, owner.id)).rejects.toMatchObject({
       code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN',
@@ -589,7 +591,7 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
   function submit(world: InMemoryContestWorld, entryId: string) {
     const entry = world.entries.get(entryId);
     if (!entry) throw new Error(`unknown entry ${entryId}`);
-    world.entries.set(entryId, { ...entry, events: [{ sportEventId: 'event-1', status: ContestEntryStatus.SUBMITTED }] });
+    world.entries.set(entryId, { ...entry, slots: [{ contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED }] });
   }
 
   it('counts a contest\'s submitted entries, the squads that submitted one and every entry with drafts, and names the viewer\'s own entries', async () => {
@@ -731,8 +733,8 @@ describe('ContestService entries — the event start closes entries', () => {
   function onEvent(startDate: Date) {
     const context = setup();
     const event = context.world.addSportEvent({ startDate });
-    context.world.contests.set(context.contest.id, { ...context.contest, sportEventIds: [event.id] });
-    return context;
+    context.world.contests.set(context.contest.id, { ...context.contest, ...context.world.coverageOfEvents([event.id]) });
+    return { ...context, event };
   }
 
   it('refuses a new entry with CONTEST_ENTRY_LOCKED once the event\'s start time has passed, though its status still says scheduled', async () => {
@@ -743,10 +745,11 @@ describe('ContestService entries — the event start closes entries', () => {
   });
 
   it('refuses renaming or leaving with CONTEST_ENTRY_LOCKED once the event\'s start time has passed', async () => {
-    const { world, owner, squad, contest, service } = onEvent(new Date(Date.now() + HOUR));
+    const { world, owner, squad, contest, event, service } = onEvent(new Date(Date.now() + HOUR));
     const created = await service.createEntry(contest.id, owner.id);
-    const event = [...world.sportEvents.values()][0];
+    // The event starts: the covered slot's start moves with it, as the sync writes it.
     world.sportEvents.set(event.id, { ...event, startDate: new Date(Date.now() - HOUR) });
+    world.contests.set(contest.id, { ...expectDefined(world.contests.get(contest.id)), ...world.coverageOfEvents([event.id]) });
 
     await expect(service.updateEntry(contest.id, created.id, owner.id, { name: 'Late change' }))
       .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });

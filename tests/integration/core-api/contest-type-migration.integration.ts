@@ -22,7 +22,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218034600_contest_type/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218035100_contest_type/migration.sql');
 
 /** The migration's statements in order. */
 function migrationStatements(): string[] {

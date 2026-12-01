@@ -21,7 +21,7 @@ const DRAWN_AT = new Date('2026-11-09T18:05:00.000Z');
 interface EntryRow {
   contestId: string;
   contest: { contestFormat: string };
-  events: Array<{ status: ContestEntryStatus; submittedAt: Date | null }>;
+  slots: Array<{ status: ContestEntryStatus; submittedAt: Date | null }>;
 }
 
 function fakeTx(options: {
@@ -45,7 +45,7 @@ function fakeTx(options: {
       create: jest.fn(() => Promise.resolve({ id: 'pick-new' })),
       createMany: jest.fn(() => Promise.resolve({ count: 0 })),
     },
-    contestEntryEvent: {
+    contestEntrySlot: {
       upsert: jest.fn(() => Promise.resolve({})),
       updateMany: jest.fn(() => Promise.resolve({ count: 0 })),
     },
@@ -61,7 +61,7 @@ function serviceOver(tx: ReturnType<typeof fakeTx>) {
   return { service: new ContestEntryPickService(prisma, logger as unknown as FastifyBaseLogger), logger };
 }
 
-const draftEntry: EntryRow = { contestId: 'contest-1', contest: { contestFormat: 'ROSTER' }, events: [] };
+const draftEntry: EntryRow = { contestId: 'contest-1', contest: { contestFormat: 'ROSTER' }, slots: [] };
 const heldPick = { id: 'pick-old', sportEventParticipantId: 'sep-old', lineupSlot: 1, sportEventParticipant: { participantId: 'p-old' } };
 
 describe('ContestEntryPickService.changeEntryPick', () => {
@@ -73,6 +73,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const result = await service.changeEntryPick({
       entryId: 'entry-1',
       sportEventId: 'event-1',
+      contestSeasonSlotId: 'contest-slot-1',
       at: AT,
       decide: () => ({ removePickId: 'pick-old', add: { sportEventParticipantId: 'sep-new', participantId: 'p-new', lineupSlot: 1 } }),
       settle,
@@ -90,9 +91,9 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       status: ContestEntryStatus.DRAFT,
       picksChanged: true,
     });
-    expect(tx.contestEntryEvent.upsert).toHaveBeenCalledWith({
-      where: { contestEntryId_sportEventId: { contestEntryId: 'entry-1', sportEventId: 'event-1' } },
-      create: { contestEntryId: 'entry-1', sportEventId: 'event-1', status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
+    expect(tx.contestEntrySlot.upsert).toHaveBeenCalledWith({
+      where: { contestEntryId_contestSeasonSlotId: { contestEntryId: 'entry-1', contestSeasonSlotId: 'contest-slot-1' } },
+      create: { contestEntryId: 'entry-1', contestId: 'contest-1', contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
       update: { status: ContestEntryStatus.SUBMITTED, submittedAt: AT },
     });
     expect(logger.info).toHaveBeenCalledWith(
@@ -103,12 +104,13 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
   it('a removal alone deletes the pick, adds none, logs the added pick as null, and an unchanged status writes no status', async () => {
     const submittedAt = new Date('2026-11-08T12:00:00.000Z');
-    const tx = fakeTx({ entry: { ...draftEntry, events: [{ status: ContestEntryStatus.SUBMITTED, submittedAt }] }, picks: [heldPick] });
+    const tx = fakeTx({ entry: { ...draftEntry, slots: [{ status: ContestEntryStatus.SUBMITTED, submittedAt }] }, picks: [heldPick] });
     const { service, logger } = serviceOver(tx);
 
     const result = await service.changeEntryPick({
       entryId: 'entry-1',
       sportEventId: 'event-1',
+      contestSeasonSlotId: 'contest-slot-1',
       at: AT,
       decide: () => ({ removePickId: 'pick-old', add: null }),
       settle: ({ status }) => status,
@@ -116,18 +118,19 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
     expect(result).toEqual({ picksChanged: true, status: ContestEntryStatus.SUBMITTED, submittedAt, statusChanged: false });
     expect(tx.contestEntryPick.create).not.toHaveBeenCalled();
-    expect(tx.contestEntryEvent.upsert).not.toHaveBeenCalled();
+    expect(tx.contestEntrySlot.upsert).not.toHaveBeenCalled();
     expect(logger.info.mock.calls[0][0].data).toEqual({ entryId: 'entry-1', contestId: 'contest-1', removedPickId: 'pick-old', addedSportEventParticipantId: null });
   });
 
   it('when decide answers null nothing is written or logged, and a status settled back to DRAFT clears the submit time', async () => {
-    const tx = fakeTx({ entry: { ...draftEntry, events: [{ status: ContestEntryStatus.SUBMITTED, submittedAt: AT }] }, picks: [heldPick] });
+    const tx = fakeTx({ entry: { ...draftEntry, slots: [{ status: ContestEntryStatus.SUBMITTED, submittedAt: AT }] }, picks: [heldPick] });
     const { service, logger } = serviceOver(tx);
     const decide = jest.fn(() => null);
 
     const result = await service.changeEntryPick({
       entryId: 'entry-1',
       sportEventId: 'event-1',
+      contestSeasonSlotId: 'contest-slot-1',
       at: AT,
       decide,
       settle: () => ContestEntryStatus.DRAFT,
@@ -147,6 +150,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     await service.changeEntryPick({
       entryId: 'entry-1',
       sportEventId: 'event-1',
+      contestSeasonSlotId: 'contest-slot-1',
       at: AT,
       decide: () => ({ removePickId: null, add: { sportEventParticipantId: 'sep-new', participantId: 'p-new', lineupSlot: 2 } }),
       settle: () => null,
@@ -159,7 +163,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
   it('refuses with ContestEntryPickEntryMissingError when the entry is gone', async () => {
     const { service } = serviceOver(fakeTx({ entry: null }));
 
-    await expect(service.changeEntryPick({ entryId: 'entry-gone', sportEventId: 'event-1', at: AT, decide: () => null, settle: () => null }))
+    await expect(service.changeEntryPick({ entryId: 'entry-gone', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', at: AT, decide: () => null, settle: () => null }))
       .rejects.toBeInstanceOf(ContestEntryPickEntryMissingError);
   });
 });
@@ -170,11 +174,11 @@ describe('ContestEntryPickService.settleEntryEvent', () => {
     const { service } = serviceOver(tx);
     const settle = jest.fn(() => ContestEntryStatus.SUBMITTED);
 
-    const result = await service.settleEntryEvent({ entryId: 'entry-1', sportEventId: 'event-1', at: AT, settle });
+    const result = await service.settleEntryEvent({ entryId: 'entry-1', sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', at: AT, settle });
 
     expect(settle).toHaveBeenCalledWith({ picks: [{ id: 'pick-old', sportEventParticipantId: 'sep-old', participantId: 'p-old', lineupSlot: 1 }], status: ContestEntryStatus.DRAFT });
     expect(result).toEqual({ picksChanged: false, status: ContestEntryStatus.SUBMITTED, submittedAt: AT, statusChanged: true });
-    expect(tx.contestEntryEvent.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.contestEntrySlot.upsert).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -219,7 +223,7 @@ describe('ContestEntryPickService.recordDraw', () => {
         { entryId: 'entry-2', sportEventParticipantId: 'sep-d', lineupSlot: 2, pickSequence: 4, isAutoPicked: true },
       ],
     });
-    expect(tx.contestEntryEvent.updateMany).toHaveBeenCalledWith({
+    expect(tx.contestEntrySlot.updateMany).toHaveBeenCalledWith({
       where: { contestEntryId: { in: ['entry-1', 'entry-2'] } },
       data: { status: ContestEntryStatus.SUBMITTED, submittedAt: DRAWN_AT },
     });

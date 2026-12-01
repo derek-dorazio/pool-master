@@ -21,6 +21,7 @@ import {
   squaresWinners,
   type ContestEntry,
   type SportEventRoundMatch,
+  entrySlotIdsOf,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
@@ -73,7 +74,8 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     users.set(name, user.id);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber: 1, name,
-      events: [{ sportEventId: superBowl.id, status: ContestEntryStatus.DRAFT }],
+      // A squares entry keeps one row, on the game's slot (#2016).
+      slots: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: ContestEntryStatus.DRAFT })),
       createdAt: T0, updatedAt: T0,
     };
     world.entries.set(entry.id, entry);
@@ -125,7 +127,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     world, games, squares, contest, superBowl, game, alice, bob, service, serviceDeps, deps, settlement, actor, updateGame, drawInOrder, receipts, repos,
     setNow: (when: Date) => { now = when; },
     contestStatus: () => expectDefined(world.contests.get(contest.id)).status,
-    entryStatus: (entry: ContestEntry) => expectDefined(world.entries.get(entry.id)).events[0]?.status,
+    entryStatus: (entry: ContestEntry) => expectDefined(world.entries.get(entry.id)).slots[0]?.status,
   };
 }
 

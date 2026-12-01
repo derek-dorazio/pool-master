@@ -27,7 +27,7 @@ import {
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
-import { buildContest } from '../../factories';
+import { buildContest, buildCoveredSlot } from '../../factories';
 import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
@@ -45,6 +45,9 @@ import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-me
 
 const MASTERS = 'event-masters';
 const PGA = 'event-pga';
+/** Each major's one covered slot; a roster entry's row sits on the first (#2016). */
+const COVERED_SLOTS = [MASTERS, PGA].map((sportEventId) => buildCoveredSlot({ seasonSlotId: `season-slot-${sportEventId}`, sportEventId }));
+const MASTERS_ENTRY_SLOT = `contest-slot-season-slot-${MASTERS}`;
 const T = new Date('2026-05-31T22:00:00.000Z');
 
 /** One golfer's completed event, as the field read publishes it; only the to-par total is scored. */
@@ -75,10 +78,8 @@ function entry(id: string, entryNumber: number, submitted: readonly string[]): C
     squadName: `Squad ${id}`,
     entryNumber,
     name: `Entry ${id}`,
-    events: [MASTERS, PGA].map((sportEventId) => ({
-      sportEventId,
-      status: submitted.includes(sportEventId) ? 'SUBMITTED' as const : 'DRAFT' as const,
-    })),
+    // A roster entry keeps one row, on the contest's first covered slot, the Masters' (#2016).
+    slots: [{ contestSeasonSlotId: MASTERS_ENTRY_SLOT, status: submitted.length > 0 ? 'SUBMITTED' as const : 'DRAFT' as const }],
     createdAt: T,
     updatedAt: T,
   };
@@ -110,7 +111,7 @@ function world({
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], status: ContestStatus.ACTIVE, ...(contestType && { contestType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], coveredSlots: COVERED_SLOTS, status: ContestStatus.ACTIVE, ...(contestType && { contestType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);
@@ -216,7 +217,7 @@ function world({
     entries: fakeContestEntryRepo({
       findByContestWithSquad: mockFn<ContestEntryRepository['findByContestWithSquad']>(async (_contestId, options) =>
         entries.filter((row) => options?.submittedFor === undefined
-          || row.events.some((event) => event.sportEventId === options.submittedFor && event.status === 'SUBMITTED'))),
+          || row.slots.some((slot) => slot.contestSeasonSlotId === options.submittedFor && slot.status === 'SUBMITTED'))),
     }),
     picks: fakeContestEntryPickRepo({
       findByEntriesAndEvents: jest.fn().mockImplementation(async (entryIds: readonly string[], sportEventIds: readonly string[]) =>

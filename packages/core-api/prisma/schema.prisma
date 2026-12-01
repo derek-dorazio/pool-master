@@ -1709,8 +1709,11 @@ model ContestSeasonSlot {
   contest             Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
   seasonSlot          SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
   pendingDrawReceipts ContestDraw[]                    @relation("ContestDrawReceiptsPending")
+  entrySlots          ContestEntrySlot[]
 
   @@unique([contestId, sportLeagueSeasonCompetitionSlotId])
+  /// The key an entry slot's (slot, contest) foreign key names, so its slot is its contest's.
+  @@unique([contestId, id])
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId])
   @@map("contest_season_slots")
 }
@@ -1880,7 +1883,6 @@ model ContestEntry {
   squadId                    String   @map("squad_id") @db.Uuid
   entryNumber                Int      @default(1) @map("entry_number")
   name                       String
-  tiebreakerValue            Int?     @map("tiebreaker_value")
   /// The entry's place in the last live standings email of its contest (#877), which the next
   /// one's movement is measured from. Null until a standings email has gone out.
   lastStandingsEmailPosition Int?     @map("last_standings_email_position")
@@ -1891,7 +1893,7 @@ model ContestEntry {
   squad   Squad   @relation(fields: [squadId], references: [id])
 
   picks          ContestEntryPick[]
-  events         ContestEntryEvent[]
+  slots          ContestEntrySlot[]
   predictions    ContestEntryMatchPrediction[]
   standing       ContestEntryStanding?
   eventStandings ContestEntryEventStanding[]
@@ -1906,27 +1908,32 @@ model ContestEntry {
   @@map("contest_entries")
 }
 
-// An entry's draft/submitted status for one event of its contest (#713, design Q5.4): "submit
-// week 6", "submit your Masters picks". One row per event of the contest, created with the entry
-// and when an event is added; only an event the entry submitted counts.
-model ContestEntryEvent {
-  id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  contestEntryId  String                   @map("contest_entry_id") @db.Uuid
-  sportEventId    String                   @map("sport_event_id") @db.Uuid
-  status          PrismaContestEntryStatus @default(DRAFT)
-  submittedAt     DateTime?                @map("submitted_at") @db.Timestamptz
-  /// A prediction contest's tiebreaker for the event (#717): the guessed total points of its
-  /// tiebreaker game (a pick'em week's last game, a bracket's final).
-  tiebreakerValue Int?                     @map("tiebreaker_value")
-  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+/// An entry's draft/submitted status for one covered slot of its contest (#2016): "submit week 6",
+/// "submit your Masters picks". Pick'em and survivor have a row per covered slot; every other
+/// contest type one, for its first covered slot (a bracket is submitted once, a field contest
+/// never spans events). Only a slot the entry submitted counts. The composite key keeps the slot
+/// one of the entry's own contest.
+model ContestEntrySlot {
+  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contestEntryId      String                   @map("contest_entry_id") @db.Uuid
+  contestId           String                   @map("contest_id") @db.Uuid
+  contestSeasonSlotId String                   @map("contest_season_slot_id") @db.Uuid
+  status              PrismaContestEntryStatus @default(DRAFT)
+  submittedAt         DateTime?                @map("submitted_at") @db.Timestamptz
+  /// The entry's tiebreaker guess (#717, #2016), stored once: the total points of the slot's
+  /// tiebreaker game in a prediction contest, the entry's tiebreaker in a roster contest. Null
+  /// until given.
+  tiebreakerValue     Int?                     @map("tiebreaker_value")
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
 
-  contestEntry ContestEntry @relation(fields: [contestEntryId], references: [id], onDelete: Cascade)
-  sportEvent   SportEvent   @relation(fields: [sportEventId], references: [id])
+  contestEntry      ContestEntry      @relation(fields: [contestEntryId, contestId], references: [id, contestId], onDelete: Cascade, map: "contest_entry_slots_entry_fkey")
+  contestSeasonSlot ContestSeasonSlot @relation(fields: [contestId, contestSeasonSlotId], references: [contestId, id], onDelete: Cascade, map: "contest_entry_slots_contest_season_slot_fkey")
 
-  @@unique([contestEntryId, sportEventId])
-  @@index([sportEventId])
-  @@map("contest_entry_events")
+  @@unique([contestEntryId, contestSeasonSlotId])
+  @@index([contestSeasonSlotId])
+  @@index([contestId, contestSeasonSlotId])
+  @@map("contest_entry_slots")
 }
 
 /// A prediction contest entry's pick of one game (#716): the team it says wins and its side (no
@@ -2234,7 +2241,6 @@ model SportEvent {
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
-  contestEntryEvents         ContestEntryEvent[]
   contestEntryEventStandings ContestEntryEventStanding[]
   sportEventParticipants     SportEventParticipant[]
   roundSchedule              SportEventRound[]

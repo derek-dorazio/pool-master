@@ -1,3 +1,4 @@
+import { entrySlotPath, readEntrySlotId } from '../support/entry-slots';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import {
   acceptInvitation,
@@ -200,7 +201,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
         expect(pick.response?.status).toBe(200);
         expectMatchesSchema(SelectionPickResponseSchema, pick.data);
       }
-      const submitted = await submitContestEntry({ client, path: { contestId, entryId, sportEventId: eventId } });
+      const submitted = await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) });
       expect(submitted.response?.status).toBe(200);
       expectMatchesSchema(SelectionStateResponseSchema, submitted.data);
       return entryId;
@@ -211,7 +212,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const entries = expectMatchesSchema(ContestEntryListResponseSchema, (await listContestEntries({ client: member.client, path: { contestId } })).data).entries;
     expect(entries.map((entry) => entry.id)).toEqual([entryId]);
     const detail = expectMatchesSchema(ContestEntryDetailResponseSchema, (await getContestEntry({ client: member.client, path: { contestId, entryId } })).data);
-    expect(detail.entry.events.map((event) => [event.sportEventId, event.status])).toEqual([[eventId, 'SUBMITTED']]);
+    expect(detail.entry.slots.map((slot) => [slot.contestSeasonSlotId, slot.status])).toEqual([[await readEntrySlotId(member.client, contestId, eventId), 'SUBMITTED']]);
 
     // The selection room shows each team with its bracket seed.
     const room = expectDefined((await getSelectionState({ client: member.client, path: { contestId }, query: { entryId } })).data);
