@@ -14,7 +14,6 @@ import {
   nflScopeId,
   toGameScoreUpdates,
   toNflFieldParticipants,
-  toNflPlayoffBracket,
   toNflPlayoffField,
   toNflPostseasonGames,
   toNflRosterPlayer,
@@ -63,10 +62,10 @@ export class NflReader {
 
   /**
    * The postseason with its teams and games; null when the vendor has no game in it yet. Its teams
-   * are each conference's seeds 1 to 7 from the
-   * season's standings, with their seeds, so the 1 seeds are in its field before they play (until
-   * the standings seed anyone, the NFL teams its games have so far), and
-   * once both conferences are seeded it carries its whole bracket (#1728).
+   * are each conference's seeds 1 to 7 from the season's standings, with their seeds, so the 1
+   * seeds are in its field before they play (until the standings seed anyone, the NFL teams its
+   * games have so far). The bracket is the Season's seats, which those seeds fill (#2182); the
+   * feed sends no bracket of its own.
    */
   async eventDetails(scope: NflScope): Promise<SportEventDetail | null> {
     const games = await this.gamesOf(scope);
@@ -76,13 +75,7 @@ export class NflReader {
     // Before the standings seed anyone, the field is the NFL teams the games have so far.
     const participants = seeded.length > 0 ? seeded : await this.nflTeamsPlaying(games);
     const scheduled = toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId)));
-    const bracket = toNflPlayoffBracket(seeded, scheduled);
-    return {
-      ...toNflSportEvent(scope, games),
-      participants,
-      games: scheduled,
-      ...(bracket !== null && { bracket }),
-    };
+    return { ...toNflSportEvent(scope, games), participants, games: scheduled };
   }
 
   /**

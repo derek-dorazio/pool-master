@@ -199,7 +199,9 @@
     "matchesByMatchweek": "#2311 (10h-1d): matches are placed by their slot's code (gameSlotCodeOf)",
     "NflScopeKind": "#2311 (10h-1d): a regular-season week is read by its slot's code; only the postseason has an id",
     "scopeOfGame": "#2311 (10h-1d): a game is placed by its slot's code (gameSlotCodeOf)",
-    "seasonTypeOf": "#2311 (10h-1d): only the postseason is read by its id"
+    "seasonTypeOf": "#2311 (10h-1d): only the postseason is read by its id",
+    "toNflPlayoffBracket": "#2182 (10h.2b): the bracket from the Season's seats (bracketFromSeats)",
+    "WILD_CARD_SEEDS": "#2182 (10h.2b): the Season's seats hold each match's seeds"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -225,7 +227,7 @@
   "useProviderName": 0,
   "getStatusTone": 0,
   "SYNC_STATUS_OPTIONS": 0,
-  "NFL_POSTSEASON_ROUNDS": 3,
+  "NFL_POSTSEASON_ROUNDS": 2,
   "NFL_POSTSEASON_GAMES": 2,
   "firstFourRound": 7,
   "championshipRound": 5,
@@ -303,7 +305,7 @@
   "homeSpread": 0,
   "predictedHome": 0,
   "predictedAway": 0,
-  "MatchSide": 50,
+  "MatchSide": 47,
   "sideNumberOfMatchSide": 11,
   "matchSideOfSideNumber": 0,
   "teamOnMatchSide": 0,
@@ -399,5 +401,7 @@
   "matchesByMatchweek": 0,
   "NflScopeKind": 0,
   "scopeOfGame": 0,
-  "seasonTypeOf": 0
+  "seasonTypeOf": 0,
+  "toNflPlayoffBracket": 0,
+  "WILD_CARD_SEEDS": 0
 }

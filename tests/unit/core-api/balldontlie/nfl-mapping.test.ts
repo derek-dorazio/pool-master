@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { nflGameListSchema, nflStandingListSchema, type NflGame, type NflStanding } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
 import {
@@ -7,7 +7,6 @@ import {
   parseNflScope,
   toGameScoreUpdates,
   toNflFieldParticipants,
-  toNflPlayoffBracket,
   toNflPlayoffField,
   toNflPostseasonGames,
   toNflSportEvent,
@@ -173,14 +172,9 @@ describe('NFL game scores', () => {
   });
 });
 
-describe('NFL postseason bracket', () => {
+describe('NFL postseason field and games', () => {
   const field = toNflPlayoffField(standings2025);
   const games = toNflPostseasonGames(postseason2025, new Set(field.map((team) => team.externalId)));
-  const team = (abbreviation: string) => {
-    const found = field.find((participant) => participant.abbreviation === abbreviation);
-    if (found === undefined) throw new Error(`no ${abbreviation} in the field`);
-    return found.externalId;
-  };
 
   it('seeds each conference\'s top seven from the standings, AFC first and best seed first, and leaves out the eighth', () => {
     expect(field.map((participant) => [participant.abbreviation, participant.seed])).toEqual([
@@ -200,36 +194,5 @@ describe('NFL postseason bracket', () => {
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('999');
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('998');
     expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], roundNumber: 4 });
-  });
-
-  it('lays out the whole bracket: the Wild Card by seed, the 1 seeds waiting in the Divisional round, the championships linked to the Super Bowl', () => {
-    const bracket = toNflPlayoffBracket(field, games);
-    expect(bracket?.map((match) => [match.matchNumber, match.roundNumber, match.regionLabel, match.homeTeamExternalId, match.awayTeamExternalId, match.advancesTo])).toEqual([
-      [1, 1, 'AFC', team('BUF'), team('DEN'), null],
-      [2, 1, 'AFC', team('BAL'), team('PIT'), null],
-      [3, 1, 'AFC', team('HOU'), team('LAC'), null],
-      [4, 1, 'NFC', team('PHI'), team('GB'), null],
-      [5, 1, 'NFC', team('TB'), team('WAS'), null],
-      [6, 1, 'NFC', team('LAR'), team('MIN'), null],
-      [1, 2, 'AFC', team('KC'), null, null],
-      [2, 2, 'AFC', null, null, null],
-      [3, 2, 'NFC', team('DET'), null, null],
-      [4, 2, 'NFC', null, null, null],
-      [1, 3, 'AFC', null, null, { roundNumber: 4, matchNumber: 1, side: MatchSide.HOME }],
-      [2, 3, 'NFC', null, null, { roundNumber: 4, matchNumber: 1, side: MatchSide.AWAY }],
-      [1, 4, null, null, null, null],
-    ]);
-  });
-
-  it('gives a Wild Card match its game\'s kickoff once the provider lists it, and none before', () => {
-    const listed = toNflPlayoffBracket(field, games);
-    expect(listed?.[0]?.scheduledAt).toEqual(new Date('2026-01-11T18:00:00.000Z'));
-    expect(listed?.slice(6).every((match) => match.scheduledAt === null)).toBe(true);
-    expect(toNflPlayoffBracket(field, [])?.[0]?.scheduledAt).toBeNull();
-  });
-
-  it('lays out no bracket until both conferences have their seven seeds', () => {
-    expect(toNflPlayoffBracket(field.filter((participant) => participant.seed !== 7 || participant.conference?.providerCode !== 'NFC'), games)).toBeNull();
-    expect(toNflPlayoffBracket([], games)).toBeNull();
   });
 });
