@@ -14,7 +14,7 @@ import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../su
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { uncachedStatement } from '../../support/put-back-sql';
+import { asBeforeContestTypeRename, uncachedStatement } from '../../support/put-back-sql';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 
 const made = { sportLeagueIds: [] as string[] };
@@ -151,7 +151,7 @@ describe('the contests-cover-Season-slots migration', () => {
       // The old rows: the configuration with no template, and the draw's receipts pending on the event.
       await tx.$executeRaw`${uncachedStatement()} UPDATE "contest_configurations" SET "template_id" = NULL WHERE "contest_id" = ${templateless}::uuid`;
       await tx.$executeRaw`${uncachedStatement()} UPDATE "contest_draws" SET "receipts_pending_sport_event_id" = ${seeded.event.id}::uuid WHERE "contest_id" = ${onEvent}::uuid`;
-      for (const statement of migrationStatements()) {
+      for (const statement of asBeforeContestTypeRename(migrationStatements())) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }

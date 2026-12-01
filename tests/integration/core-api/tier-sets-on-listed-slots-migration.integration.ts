@@ -13,6 +13,7 @@ import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapt
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
+import { asBeforeContestTypeRename } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -65,7 +66,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
           { sportEventSlotId: sweet16SlotId, tierKey: 'tier-1', tierNumber: 1 },
         ],
       });
-      for (const statement of statementsOf(readFileSync(MIGRATION, 'utf8'))) {
+      for (const statement of asBeforeContestTypeRename(statementsOf(readFileSync(MIGRATION, 'utf8')))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }
@@ -105,7 +106,7 @@ describe('tier sets on listed slots migration (#2044)', () => {
       await tx.sportEventSlotTier.createMany({
         data: [1, 2, 3].map((tierNumber) => ({ sportEventSlotId: roundOf16SlotId, tierKey: `tier-${String(tierNumber)}`, tierNumber })),
       });
-      for (const statement of statementsOf(readFileSync(MIGRATION, 'utf8'))) {
+      for (const statement of asBeforeContestTypeRename(statementsOf(readFileSync(MIGRATION, 'utf8')))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }
