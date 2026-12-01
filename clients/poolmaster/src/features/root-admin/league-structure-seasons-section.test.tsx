@@ -179,15 +179,18 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
   });
 
-  it('shows a released slot\'s seats read-only, with no seat to change and nothing to save', async () => {
+  it('shows a released slot\'s seats read-only, with no seat to change and nothing to save, and closes on Escape', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: { ...seats, editable: false } } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} />);
+    const released = { ...seeded, phases: seeded.phases.map((phase) => ({ ...phase, competitions: phase.competitions.map((each) => ({ ...each, slots: each.slots.map((one) => ({ ...one, sportEventId: 'event-1' })) })) })) };
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[released]} />);
 
     await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
 
     expect(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1')).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Save seeds' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
   });
 
   it('shows the read\'s failure in place of the seats dialog', async () => {

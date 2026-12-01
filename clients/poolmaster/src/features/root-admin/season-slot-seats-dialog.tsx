@@ -17,13 +17,13 @@ const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
  * the event exists, its bracket follows on its next field sync.
  */
 export function SeasonSlotSeatsDialog({
-  invalidates = [],
+  invalidates,
   onClose,
   seats,
   slotName,
 }: {
   /** What else the seats change: the event playing the slot, where one does. */
-  invalidates?: readonly QueryKey[];
+  invalidates: readonly QueryKey[];
   onClose: () => void;
   seats: SeasonSlotBracketSeatsDto;
   slotName: string;
