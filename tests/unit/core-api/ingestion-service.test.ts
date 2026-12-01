@@ -64,8 +64,8 @@ describe('IngestionService manual sync submission', () => {
       expect(syncRuns.rows).toEqual([expect.objectContaining({ kind: 'FIELD', status: 'SUBMITTED' })]);
     });
 
-    it('refuses a test event, which its provider has no id for, with 409 EVENT_NOT_LINKED, and an unknown one with 404 EVENT_NOT_FOUND, queuing nothing', async () => {
-      const testEvent = buildEventSyncService(jest.fn().mockResolvedValue(event({ providerMappings: [] })));
+    it('refuses a test event, which no provider syncs, with 409 EVENT_NOT_LINKED, and an unknown one with 404 EVENT_NOT_FOUND, queuing nothing', async () => {
+      const testEvent = buildEventSyncService(jest.fn().mockResolvedValue(event({ syncProviderId: undefined, providerMappings: [] })));
       const missing = buildEventSyncService(jest.fn().mockResolvedValue(null));
 
       await expect(testEvent.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))

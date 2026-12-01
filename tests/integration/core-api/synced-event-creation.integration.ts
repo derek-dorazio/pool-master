@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -63,7 +63,7 @@ function tourEvent(tour: string, year: number, shiftDays = 0, name = `${tour} Op
   const startDate = new Date(Date.UTC(year, 5, 10, 12) + shiftDays * DAY);
   const endDate = new Date(Date.UTC(year, 5, 13, 12) + shiftDays * DAY);
   const externalId = tourEventId(tour, year);
-  return { externalId, name, venue: 'Course', startDate, endDate, providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }] };
+  return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, endDate, providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }] };
 }
 
 function buildScheduler(feed: { shiftDays: number; name?: string } = { shiftDays: 0 }) {

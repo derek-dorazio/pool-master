@@ -13,7 +13,7 @@
  * A matchweek forms no bracket, so a drawn final is a result like any other.
  */
 
-import { Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -45,6 +45,8 @@ export function toEplGamesEvent(externalId: string, name: string, matches: reado
   const status = eventStatusOf(matches.map((match) => PROGRESS_BY_STATE[match.status_state]), true);
   return {
     externalId,
+    // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
+    idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.SOCCER,
     name,

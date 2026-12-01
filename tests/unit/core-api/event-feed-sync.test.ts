@@ -18,7 +18,7 @@ import type {
   SportDataProvider,
   SportEventDetail,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { EventGrouping, ProviderCode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 
 /** A second Provider code, for a registry running two providers. */
@@ -177,6 +177,7 @@ describe('EventFeedSync', () => {
     it('carries write diagnostics from the persistence callback into the completed participant-sync job', async () => {
       const detail: SportEventDetail = {
         externalId: 'evt-1',
+        idKind: ProviderEventIdKind.EVENT,
         providerId: 'mock-provider',
         sport: 'GOLF',
         name: 'The Masters',
@@ -484,6 +485,7 @@ describe('EventFeedSync', () => {
     it('runs only the requested event-level feeds, asking the provider for the event by where it is in its schedule as well as by its id (#2182)', async () => {
       const detail: SportEventDetail = {
         externalId: 'evt-1',
+        idKind: ProviderEventIdKind.EVENT,
         providerId: 'mock-provider',
         sport: 'GOLF',
         name: 'The Masters',
@@ -569,6 +571,7 @@ describe('EventFeedSync', () => {
 describe('EventFeedSync job outcomes', () => {
   const detail = (participants: SportEventDetail['participants']): SportEventDetail => ({
     externalId: 'evt-1',
+    idKind: ProviderEventIdKind.EVENT,
     providerId: 'mock-provider',
     sport: 'GOLF',
     name: 'The Masters',

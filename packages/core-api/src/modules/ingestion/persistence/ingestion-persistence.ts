@@ -22,7 +22,6 @@ import {
   ProviderSyncFindingKind,
 } from '@poolmaster/shared/domain';
 import type {
-  SportEvent,
   SportEventDetail,
   ProviderParticipant,
 } from '../core/provider-interface';
@@ -66,70 +65,6 @@ export class IngestionPersistence {
      */
     private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource'>,
   ) {}
-
-  async persistEventsWithDiagnostics(
-    events: SportEvent[],
-  ): Promise<PersistenceDiagnosticsResult<number>> {
-    let count = 0;
-    const detailRows: SyncWriteDetailRow[] = [];
-    this.logger?.debug({
-      count: events.length,
-      events: events.slice(0, 10).map((event) => ({
-        providerId: event.providerId,
-        externalId: event.externalId,
-        sport: event.sport,
-        name: event.name,
-        status: event.status,
-        startDate: event.startDate.toISOString(),
-      })),
-    }, 'Persisting sport events from ingestion');
-
-    // #1247: every linked event in one read, and the changed ones in one transaction. A provider
-    // naming the same event twice is taken at its last word, as persistParticipants does.
-    const latestByKey = new Map(events.map((event) => [providerKey(event), event]));
-    const linkedEvents = await this.findLinkedEvents([...latestByKey.values()]);
-    const linkedByKey = new Map(linkedEvents.map((row) => [providerKey(row), row]));
-
-    for (const event of latestByKey.values()) {
-      const existingEvent = linkedByKey.get(providerKey(event));
-      if (!existingEvent) {
-        this.logger?.info({
-          providerId: event.providerId,
-          externalId: event.externalId,
-          name: event.name,
-        }, 'Skipped provider event with no linked sport event');
-        continue;
-      }
-      // The provider changes nothing on a linked event itself (#2047): its field size is counted
-      // over its field rows on read, and its games and field are written by their own steps.
-      const row = normalizeSportEventRow(existingEvent);
-      detailRows.push({
-        id: `sport-event:${event.providerId}:${event.externalId}`,
-        entityType: 'SportEvent',
-        disposition: 'UNCHANGED',
-        providerId: event.providerId,
-        externalId: event.externalId,
-        internalId: existingEvent.id,
-        name: event.name,
-        before: row,
-        after: row,
-      });
-      count++;
-      this.logger?.debug({
-        providerId: event.providerId,
-        externalId: event.externalId,
-        sport: event.sport,
-        name: event.name,
-      }, 'Persisted sport event from ingestion');
-    }
-
-    this.logger?.info({ count }, 'Persisted sport events from ingestion');
-    return {
-      count,
-      value: count,
-      writeDiagnostics: summarizeSyncWriteRows(detailRows),
-    };
-  }
 
   /**
    * Upserts the event's participants by external ID through the provider mapping table, within
@@ -247,24 +182,7 @@ export class IngestionPersistence {
     return { count: latestByKey.size, participantIdByKey };
   }
 
-  /**
-   * The sport events the provider has these ids for (#2004), in one query grouped by provider, each
-   * with the provider's id for it under that adapter's id, as the feed names it.
-   */
-  private async findLinkedEvents(events: readonly SportEvent[]) {
-    const externalIdsByCode = new Map<ProviderCode, string[]>();
-    for (const event of events) {
-      // An adapter id no Provider carries has no events.
-      const code = providerCodeOfSourceId(event.providerId);
-      if (code !== undefined) externalIdsByCode.set(code, [...(externalIdsByCode.get(code) ?? []), event.externalId]);
-    }
-    if (externalIdsByCode.size === 0) return [];
-    const mappings = await this.prisma.sportEventProviderMapping.findMany({
-      where: { OR: [...externalIdsByCode].map(([code, externalIds]) => ({ provider: { code }, externalId: { in: externalIds } })) },
-      select: { externalId: true, provider: { select: { code: true } }, sportEvent: true },
-    });
-    return mappings.map(({ externalId, provider, sportEvent }) => ({ ...sportEvent, providerId: providerSourceIdOf(provider.code), externalId }));
-  }
+
 
   /**
    * The sport league's provider mappings of these participants, of the league's participant type,
@@ -302,8 +220,6 @@ export class IngestionPersistence {
       name: detail.name,
       participantCount: detail.participants.length,
     }, 'Persisting event detail from ingestion');
-    const eventResult = await this.persistEventsWithDiagnostics([detail]);
-    const eventsPersisted = eventResult.count;
     // The event the sync is about (#2182), never every event the provider's id reaches (one per
     // competition its games reach, #2154: each has a sync of its own), with its league through its Season.
     const providerCode = providerCodeOfSourceId(detail.providerId);
@@ -344,11 +260,13 @@ export class IngestionPersistence {
       // its participants to belong to.
       return {
         count: 0,
-        value: { eventsPersisted, participantsPersisted: 0, sportEventParticipantsPersisted: 0 },
+        value: { eventsPersisted: 0, participantsPersisted: 0, sportEventParticipantsPersisted: 0 },
         writeDiagnostics: summarizeSyncWriteRows(detailRows),
       };
     }
 
+    // The one event the sync is about (#2338): it is found by our id, never by the provider's.
+    const eventsPersisted = 1;
     const { sportLeague } = persistedEvent.sportLeagueSeason;
     const { count: participantsPersisted, participantIdByKey } = await this.persistParticipants(detail.participants, {
       id: sportLeague.id,
@@ -660,28 +578,6 @@ function resolveDisposition(
   }
 
   return stableJson(before) === stableJson(after) ? 'UNCHANGED' : 'UPDATED';
-}
-
-function normalizeSportEventRow(row: {
-  externalId: string;
-  providerId: string;
-  name: string;
-  venue: string | null;
-  location: string | null;
-  startDate: Date;
-  endDate: Date | null;
-  status: SportEventStatus;
-}): Record<string, unknown> {
-  return {
-    externalId: row.externalId,
-    providerId: row.providerId,
-    name: row.name,
-    venue: row.venue,
-    location: row.location,
-    startDate: row.startDate.toISOString(),
-    endDate: row.endDate?.toISOString() ?? null,
-    status: row.status,
-  };
 }
 
 function normalizeSportEventParticipantInput(input: {

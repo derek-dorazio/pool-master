@@ -12,7 +12,7 @@
  * league and kind of participant.
  */
 
-import { seriesWinsNeeded, type Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, seriesWinsNeeded, type Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, isDone, PROGRESS_BY_STATE } from './competition-status';
@@ -177,6 +177,7 @@ export function toPlayoffsEvent(league: PlayoffsLeague, season: number, games: r
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.state]), isComplete(league, games));
   return {
     externalId: playoffsScopeId(league, season),
+    idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: league.sport,
     name: league.eventName,

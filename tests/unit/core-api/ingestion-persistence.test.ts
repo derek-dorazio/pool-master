@@ -2,7 +2,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type {
   ProviderParticipant,
@@ -20,6 +20,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 function buildInProgressEvent(): SportEvent {
   return {
     externalId: 'provider-event-1',
+    idKind: ProviderEventIdKind.EVENT,
     providerId: 'balldontlie',
     sport: Sport.GOLF,
     name: 'Manual Test Golf Tournament',
@@ -124,98 +125,6 @@ function fieldSyncPrisma(options: {
 }
 
 describe('IngestionPersistence', () => {
-  // plans/147 — sync never creates a SportEvent: a provider event names no series or sport
-  // league, so a created row would have to guess its tour. A linked event is reported unchanged,
-  // since its field size is counted over its field rows (#2047); an unlinked one is skipped and
-  // logged, and no row is written for either.
-  it('reports a linked event unchanged, writing no event row, and skips a provider event no event is linked to', async () => {
-    const existingStartDate = new Date('2026-06-04T12:00:00.000Z');
-    const existingReleaseAt = new Date('2026-05-21T12:00:00.000Z');
-    const existingFieldLocksAt = new Date('2026-06-03T16:00:00.000Z');
-    const prisma = {
-      sportEventProviderMapping: eventReads([{
-            id: 'sport-event-1',
-            externalId: 'golf-weekend-1',
-            sport: Sport.GOLF,
-            name: 'Old Weekend 1 Name',
-            venue: 'Old Links',
-            location: null,
-            startDate: existingStartDate,
-            endDate: new Date('2026-06-07T22:00:00.000Z'),
-            status: 'SCHEDULED',
-            rounds: 4,
-            releaseAt: existingReleaseAt,
-            fieldLocksAt: existingFieldLocksAt,
-            fieldLocked: false,
-            providerSlots: [],
-          }]),
-      sportEvent: { update: jest.fn() },
-      $transaction: jest.fn(),
-    };
-    const logger = fakeLogger();
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), logger);
-    const events: SportEvent[] = [
-      {
-        externalId: 'golf-weekend-1',
-        providerId: 'balldontlie',
-        sport: Sport.GOLF,
-        name: 'Weekend 1 Championship',
-        venue: 'PoolMaster QA Links',
-        startDate: existingStartDate,
-        endDate: new Date('2026-06-07T22:00:00.000Z'),
-        status: 'SCHEDULED',
-        rounds: 4,
-        fieldLocked: false,
-        providerSlots: [],
-      },
-      {
-        externalId: 'golf-weekend-2',
-        providerId: 'balldontlie',
-        sport: Sport.GOLF,
-        name: 'Weekend 2 Championship',
-        venue: 'PoolMaster QA Links',
-        startDate: new Date('2026-06-11T12:00:00.000Z'),
-        endDate: new Date('2026-06-14T22:00:00.000Z'),
-        status: 'SCHEDULED',
-        rounds: 4,
-        fieldLocked: false,
-        providerSlots: [],
-      },
-    ];
-
-    const result = await persistence.persistEventsWithDiagnostics(events);
-
-    expect(result).toMatchObject({
-      count: 1,
-      value: 1,
-      writeDiagnostics: {
-        summary: {
-          total: 1,
-          unchanged: 1,
-          created: 0,
-          updated: 0,
-          deleted: 0,
-        },
-        rows: [
-          expect.objectContaining({
-            entityType: 'SportEvent',
-            disposition: 'UNCHANGED',
-            internalId: 'sport-event-1',
-            before: expect.objectContaining({ name: 'Old Weekend 1 Name' }),
-            after: expect.objectContaining({ name: 'Old Weekend 1 Name' }),
-          }),
-        ],
-      },
-    });
-    expect(result.writeDiagnostics.rows).toHaveLength(1);
-    expect(prisma.sportEvent.update).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ externalId: 'golf-weekend-2' }),
-      'Skipped provider event with no linked sport event',
-    );
-  });
-
   it('pool-master-rop.68.1.4 reports before and after JSON for updated event participants', async () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
@@ -240,6 +149,7 @@ describe('IngestionPersistence', () => {
       eventRow: {
         id: 'sport-event-1',
         externalId: 'golf-open-2026',
+        idKind: ProviderEventIdKind.EVENT,
         providerId: 'balldontlie',
         sport: Sport.GOLF,
         name: 'Manual Test Golf Tournament',
@@ -442,6 +352,7 @@ describe('IngestionPersistence', () => {
       eventRow: {
         id: 'sport-event-1',
         externalId: 'golf-open-2026',
+        idKind: ProviderEventIdKind.EVENT,
         providerId: 'balldontlie',
         sport: Sport.GOLF,
         name: 'Manual Test Golf Tournament',
@@ -509,85 +420,6 @@ describe('IngestionPersistence', () => {
       data: [expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS })],
     }));
     expect(domainEvents.handedOutSportEventIds).toEqual([]);
-  });
-
-  it('reads every linked event of a feed in one query and writes no event row, reporting each linked one unchanged (#1247, #2047)', async () => {
-    const prisma = {
-      sportEventProviderMapping: eventReads([
-        linkedRow(),
-        { ...linkedRow(), id: 'sport-event-2', externalId: 'golf-second' },
-      ]),
-      sportEvent: { update: jest.fn() },
-      $transaction: jest.fn(),
-    };
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger());
-    const event = buildInProgressEvent();
-
-    const result = await persistence.persistEventsWithDiagnostics([
-      event,
-      { ...event, externalId: 'golf-second' },
-      { ...event, externalId: 'golf-unlinked' },
-    ]);
-
-    expect(prisma.sportEventProviderMapping.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.sportEventProviderMapping.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { OR: [{ provider: { code: ProviderCode.BALLDONTLIE }, externalId: { in: ['provider-event-1', 'golf-second', 'golf-unlinked'] } }] },
-    }));
-    expect(prisma.sportEventProviderMapping.findFirst).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.sportEvent.update).not.toHaveBeenCalled();
-    expect(result.writeDiagnostics.rows.map((row) => row.disposition)).toEqual(['UNCHANGED', 'UNCHANGED']);
-  });
-
-  it('takes a feed that names the same event twice once, reporting that event once', async () => {
-    const prisma = {
-      sportEventProviderMapping: eventReads([linkedRow()]),
-      sportEvent: { update: jest.fn() },
-      $transaction: jest.fn(),
-    };
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger());
-    const event = buildInProgressEvent();
-
-    const result = await persistence.persistEventsWithDiagnostics([event, { ...event, name: 'Renamed' }]);
-
-    expect(result.count).toBe(1);
-    expect(prisma.sportEventProviderMapping.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { OR: [{ provider: { code: ProviderCode.BALLDONTLIE }, externalId: { in: [event.externalId] } }] },
-    }));
-    expect(result.writeDiagnostics.rows).toHaveLength(1);
-  });
-
-  it('reads and writes nothing for an empty feed', async () => {
-    const prisma = { sportEventProviderMapping: { findMany: jest.fn() }, $transaction: jest.fn() };
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger());
-
-    const result = await persistence.persistEventsWithDiagnostics([]);
-
-    expect(result.count).toBe(0);
-    expect(prisma.sportEventProviderMapping.findMany).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  // #118, #435 — the stored header and status of a linked event are not the feed's to
-  // change here.
-  it('reports a linked event\'s stored header and status unchanged whatever the feed sends', async () => {
-    const prisma = {
-      sportEventProviderMapping: eventReads([linkedRow({ name: 'Admin Open' })]),
-      sportEvent: { update: jest.fn() },
-      $transaction: jest.fn(),
-    };
-    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger());
-
-    const result = await persistence.persistEventsWithDiagnostics([
-      { ...buildInProgressEvent(), name: 'Provider Open', rounds: 5, startDate: new Date('2026-07-01T12:00:00.000Z') },
-    ]);
-
-    expect(result.writeDiagnostics.rows[0]).toMatchObject({
-      disposition: 'UNCHANGED',
-      before: expect.objectContaining({ name: 'Admin Open' }),
-      after: expect.objectContaining({ name: 'Admin Open' }),
-    });
-    expect(prisma.sportEvent.update).not.toHaveBeenCalled();
   });
 
 });

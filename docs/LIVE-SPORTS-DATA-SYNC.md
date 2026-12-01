@@ -19,11 +19,17 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   games) and Scores (live scores). One ingestion schedule covers every league; webhooks carry
   live scores between scheduled runs.
 - **An event links to a provider by a `sport_event_provider_mappings` row** (#2004): the
-  provider, its id for the event (`external_id`, unique per provider) and the league's provider
-  mapping the event came under. Only the sync writes it; a test event has none. For BALLDONTLIE, which has
-  games but no events, a league read by its slots' codes answers its season as **one provider
-  event under the provider's own season id** (`2026`: the NFL's regular season and postseason, a
-  Premier League season), every game coded by its slot, so no id is built (#2311, #2182). Every
+  provider, its id for the event (`external_id`) and the league's provider
+  mapping the event came under. Only the sync writes it, and only for an id that names one of our
+  events (`ProviderEventIdKind.EVENT`: a golf tournament, an F1 race); a test event has none. For
+  BALLDONTLIE, which has games but no events, a league read by its slots' codes answers its season
+  as **one provider event under the provider's own season id** (`2026`: the NFL's regular season
+  and postseason, a Premier League season), every game coded by its slot, so no id is built
+  (#2311, #2182). The adapter marks that id `SEASON_SLATE`: it is the Season's id, already on the
+  Season's provider mapping, so it is never copied onto an event (#2338). The import finds the
+  slate's events by Season and slot, and a feed job reads such an event by its Season's provider
+  id. An event is **synced** when its league has a sync provider and it is not a test event;
+  whether it holds a mapping row does not decide it. Every
   other league's external id is still a *scope id* the adapter invents (`nba-2025-postseason`),
   on its way out (#2182). A field or scores job for a game
   league's event now asks by where the event is in the schedule, its **feed scope**
@@ -299,10 +305,10 @@ provider's slate name; a `ONE_EVENT` competition with no name takes the provider
 games ("NFL Playoffs"). An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
 games (a play's `name`, "NFL Week 5"), never the provider event's name for the whole Season; the
 one rule is `syncedEventName`. The event a group's slots already have is the group's, whatever
-provider id it was linked by: an import finds it by its slots and links it to the provider event
-that reached it (`relinkProviderRefs`), so week events made under the old week ids, and an NFL
-postseason made under `nfl-<season>-postseason`, answer to their Season's id after one sync
-(#2311, #2182).
+provider id it was linked by: an import finds it by its slots and never writes the slate's id onto
+it (#2338). Migration 036500 deleted the copies of a Season's provider id that earlier imports
+wrote onto week events; an event still holding an old week id (`nfl-2026-week-5`) keeps it,
+unread, since a slate's events are read by Season and slot.
 
 **A rest-of-phase event's games and field (#2154).** Where the feed names its games (`gameIds` on
 each play), the sync records the games each rest-of-phase slot holds

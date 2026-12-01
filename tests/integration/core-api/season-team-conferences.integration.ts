@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
-import { LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { writeSeasonTeamConferences } from '../../../packages/core-api/src/modules/ingestion/persistence/season-team-conferences';
@@ -265,6 +265,7 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
       externalId: `conference-event-${suffix}`,
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
       name: `Conference Week ${suffix}`,
