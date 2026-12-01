@@ -18,5 +18,6 @@ export function toIngestionScheduleDto(config: IngestionScheduleConfig): Ingesti
     [ProviderSyncKind.FIELD]: toSyncSchedule(config.FIELD),
     [ProviderSyncKind.SCORES]: toSyncSchedule(config.SCORES),
     [ProviderSyncKind.ROSTER]: toSyncSchedule(config.ROSTER),
+    [ProviderSyncKind.BOX_SCORES]: toSyncSchedule(config.BOX_SCORES),
   };
 }

@@ -14,6 +14,7 @@ import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { createContestRow } from '../../support/contest-rows';
+import { playerPickTemplate } from '../../support/player-pick-template';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectSameStatementCount } from '../query-scaling';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -222,6 +223,58 @@ describe('a Game\'s box score', () => {
       },
       rowsShown: (rows) => rows.length,
     });
+  });
+});
+
+/** A contest picking players (`PLAYER_PICK_CONTEST_TYPES`) on the week's event, in its own league. */
+async function playerPickContestOnWeek(sportEventId: string, status: ContestStatus) {
+  const prisma = getPrisma();
+  const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
+  if (await prisma.contestConfigTemplate.count({ where: { sportLeagueId, contestType: ContestType.CLUTCH_CARD } }) === 0) await playerPickTemplate(prisma, sportLeagueId);
+  const suffix = randomUUID().slice(0, 8);
+  const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `CLUTCH${suffix.toUpperCase()}`, name: `Clutch ${suffix}` } });
+  return createContestRow(prisma, new PrismaContestRepository(prisma), {
+    leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
+  });
+}
+
+describe('a box score corrected after a player-pick contest settled', () => {
+  const corrected = (yards: () => number) => () => [{ providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', stats: [{ stat: SportStat.PASSING_YARDS, value: yards() }] }];
+
+  it('writes the correction and raises one STATS_CHANGED_AFTER_SETTLEMENT warning naming the Game, when a settled player-pick contest covers it', async () => {
+    const { league, games } = await footballWeek(1);
+    const { sportEventId } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { sportEventId: true } });
+    let yards = 291;
+    const { sync, findings } = boxScoreSync(corrected(() => yards));
+    await sync.syncGames(league.id, games.map((game) => game.id));
+    await playerPickContestOnWeek(sportEventId, ContestStatus.COMPLETED);
+    findings.raiseOfSource.mockClear();
+
+    yards = 301;
+    const result = await sync.syncGames(league.id, games.map((game) => game.id));
+
+    expect(result).toMatchObject({ gamesChanged: 1, gamesChangedAfterSettlement: 1 });
+    expect(await statRows(league.id)).toEqual([{ player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 }]);
+    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({
+      kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, sportLeagueId: league.id, sportEventId, providerValue: '7001',
+    })]);
+  });
+
+  it('raises nothing for a correction while the player-pick contest covering the Game is still open, nor for a settled contest of another type', async () => {
+    const { league, games } = await footballWeek(1);
+    const { sportEventId } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { sportEventId: true } });
+    let yards = 291;
+    const { sync, findings } = boxScoreSync(corrected(() => yards));
+    await sync.syncGames(league.id, games.map((game) => game.id));
+    await playerPickContestOnWeek(sportEventId, ContestStatus.OPEN);
+    await contestOnWeek([sportEventId], ContestStatus.COMPLETED, 'HAT_TRICK');
+    findings.raiseOfSource.mockClear();
+
+    yards = 301;
+    const result = await sync.syncGames(league.id, games.map((game) => game.id));
+
+    expect(result).toMatchObject({ gamesChanged: 1, gamesChangedAfterSettlement: 0 });
+    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), []);
   });
 });
 

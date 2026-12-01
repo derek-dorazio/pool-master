@@ -45,6 +45,7 @@ function prismaDouble(options: { league?: unknown } = {}) {
     participantProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
     sportLeagueSeasonParticipantTeam: { findMany: jest.fn().mockResolvedValue([]) },
     sportLeaguePositionProviderMapping: { findFirst: jest.fn().mockResolvedValue(null) },
+    contestConfigTemplate: { findFirst: jest.fn().mockResolvedValue(null) },
     sportLeaguePhase: { findMany: jest.fn().mockResolvedValue([]) },
     sportLeagueCompetition: { findMany: jest.fn().mockResolvedValue([]) },
     sportLeagueCompetitionSlot: { findMany: jest.fn().mockResolvedValue([]) },
@@ -64,7 +65,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
 
     const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
 
-    expect(facts).toEqual({ league: { id: 'tour', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 7, tierSources: ['ODDS', 'SEED'] }, latestRuns: [], syncsRoster: false });
+    expect(facts).toEqual({ league: { id: 'tour', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 7, tierSources: ['ODDS', 'SEED'] }, latestRuns: [], syncsRoster: false, readsBoxScores: false });
     expect(prisma.providerSyncRun.findMany).not.toHaveBeenCalled();
   });
 

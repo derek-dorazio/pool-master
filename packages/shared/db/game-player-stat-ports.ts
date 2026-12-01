@@ -22,6 +22,11 @@ export interface StatGame {
   /** The provider's own id for the Game, at the Provider asked; null when it has none. */
   providerGameId: string | null;
   sides: readonly StatGameSide[];
+  /**
+   * Whether a settled (COMPLETED) contest picking players covers the Game's slot: a change to its
+   * stats raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin, and re-scores no contest.
+   */
+  coveredBySettledPlayerPickContest: boolean;
 }
 
 /** A player a box score's feed id names, with the team their Season roster row says they play for. */
@@ -42,7 +47,7 @@ export interface GamePlayerStatRow {
 }
 
 export interface GamePlayerStatRepository {
-  /** The Games, with their sides, their event's Season and the Provider's id for each. One read. */
+  /** The Games, with their sides, their event's Season, the Provider's id for each and whether a settled player-pick contest covers it. One read. */
   findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]>;
   /**
    * The league's players these feed ids are mapped from, at the Provider, each with their roster

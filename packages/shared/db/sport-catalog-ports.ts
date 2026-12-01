@@ -683,6 +683,8 @@ export interface SportLeagueSyncFacts {
   latestRuns: SportLeaguePageRun[];
   /** Whether its selected provider mapping names any position codes, so the roster sync runs for it (#2025). */
   syncsRoster: boolean;
+  /** Whether it offers a contest picking players, so the box score sync runs for it (#2026). */
+  readsBoxScores: boolean;
 }
 
 /** One event of the league as its Events grid reads it. */

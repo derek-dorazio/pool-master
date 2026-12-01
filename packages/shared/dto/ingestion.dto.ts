@@ -8,6 +8,7 @@ import {
   IngestionJobStatus,
   JobTrigger,
   PROVIDER_LEAGUE_MINUTES_RANGE,
+  PROVIDER_STAT_CORRECTION_HOURS_RANGE,
   PROVIDER_POLL_MINUTES_RANGE,
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
   ProviderCode,
@@ -36,6 +37,7 @@ export const ProviderHealthStatusSchema = z.enum(ProviderHealthStatus);
 const RequestsPerMinuteSchema = z.number().int().min(PROVIDER_REQUESTS_PER_MINUTE_RANGE.min).max(PROVIDER_REQUESTS_PER_MINUTE_RANGE.max);
 const PollMinutesSchema = z.number().int().min(PROVIDER_POLL_MINUTES_RANGE.min).max(PROVIDER_POLL_MINUTES_RANGE.max);
 const LeagueMinutesSchema = z.number().int().min(PROVIDER_LEAGUE_MINUTES_RANGE.min).max(PROVIDER_LEAGUE_MINUTES_RANGE.max);
+const StatCorrectionHoursSchema = z.number().int().min(PROVIDER_STAT_CORRECTION_HOURS_RANGE.min).max(PROVIDER_STAT_CORRECTION_HOURS_RANGE.max);
 
 export const ProviderLeagueDtoSchema = z.object({
   id: z.uuid().describe('The provider league.'),
@@ -45,6 +47,7 @@ export const ProviderLeagueDtoSchema = z.object({
   webhookEventSet: z.enum(ProviderWebhookEventSet).describe('Which of the provider\'s webhook events the league sends for its games.'),
   quietAfterMinutes: LeagueMinutesSchema.describe('How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped.'),
   typicalGameMinutes: LeagueMinutesSchema.describe('How long one of its games usually takes from its scheduled start, in minutes: a Game\'s start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE).'),
+  statCorrectionHours: StatCorrectionHoursSchema.describe('How long after a contest that picks players settles its Games\' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.'),
   isEnabled: z.boolean().describe('Whether the provider\'s adapter reads the league. A change takes effect when the server tasks next start.'),
 }).describe('One of a provider\'s own leagues (#1997).');
 export type ProviderLeagueDto = z.infer<typeof ProviderLeagueDtoSchema>;
@@ -103,6 +106,7 @@ export type ProviderSettingsResponse = z.infer<typeof ProviderSettingsResponseSc
 export const UpdateProviderLeagueRequestSchema = z.object({
   quietAfterMinutes: LeagueMinutesSchema.optional(),
   typicalGameMinutes: LeagueMinutesSchema.optional(),
+  statCorrectionHours: StatCorrectionHoursSchema.optional(),
   isEnabled: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, { error: 'At least one league setting must be given.' })
   .describe('Changes to one of a provider\'s leagues; omitted fields are left alone.');
@@ -122,6 +126,7 @@ export const ProviderSettingRangesDtoSchema = z.object({
   requestsPerMinute: SettingRangeDtoSchema.describe('A provider\'s requestsPerMinute.'),
   pollMinutes: SettingRangeDtoSchema.describe('A provider\'s webhookPollMinutes and webhookRoundPollMinutes.'),
   leagueMinutes: SettingRangeDtoSchema.describe('A provider league\'s quietAfterMinutes and typicalGameMinutes.'),
+  statCorrectionHours: SettingRangeDtoSchema.describe('A provider league\'s statCorrectionHours.'),
 }).describe('The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself.');
 export type ProviderSettingRangesDto = z.infer<typeof ProviderSettingRangesDtoSchema>;
 

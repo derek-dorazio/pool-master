@@ -11,11 +11,12 @@ import { useUpdateProviderLeague } from './use-update-provider';
 import { wholeNumberIn } from './whole-number-field';
 
 /** The API sends the allowed range (§17), so the web app holds no limits of its own. */
-function leagueSchemaOf(minutes: ProviderSettingRangesDto['leagueMinutes'] | undefined) {
+function leagueSchemaOf(ranges: ProviderSettingRangesDto | undefined) {
   return z.object({
     isEnabled: z.enum(['on', 'off']),
-    typicalGameMinutes: wholeNumberIn(minutes),
-    quietAfterMinutes: wholeNumberIn(minutes),
+    typicalGameMinutes: wholeNumberIn(ranges?.leagueMinutes),
+    quietAfterMinutes: wholeNumberIn(ranges?.leagueMinutes),
+    statCorrectionHours: wholeNumberIn(ranges?.statCorrectionHours),
   });
 }
 
@@ -26,10 +27,11 @@ function valuesOf(league: ProviderLeagueRow): LeagueValues {
     isEnabled: league.isEnabled ? 'on' : 'off',
     typicalGameMinutes: String(league.typicalGameMinutes),
     quietAfterMinutes: String(league.quietAfterMinutes),
+    statCorrectionHours: String(league.statCorrectionHours),
   };
 }
 
-/** One provider league's settings (#1997), then Edit for its switch and its two lengths. */
+/** One provider league's settings (#1997), then Edit for its switch and its three lengths. */
 export function ProviderLeagueDialog({ league, onClose, ranges }: {
   league: ProviderLeagueRow;
   onClose: () => void;
@@ -38,7 +40,7 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
   const testId = 'root-admin-provider-league-dialog';
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const current = valuesOf(league);
-  const leagueSchema = useMemo(() => leagueSchemaOf(ranges?.leagueMinutes), [ranges]);
+  const leagueSchema = useMemo(() => leagueSchemaOf(ranges), [ranges]);
   const form = useForm<LeagueValues>({ resolver: zodResolver(leagueSchema), defaultValues: current, mode: 'onChange' });
   const updateMutation = useUpdateProviderLeague({
     providerId: league.providerId,
@@ -57,6 +59,7 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
     { id: 'enabled', label: 'Status', value: league.isEnabled ? 'On' : 'Off', testId: `${testId}-enabled` },
     { id: 'typical', label: 'Typical game', value: `${String(league.typicalGameMinutes)} minutes`, testId: `${testId}-typical` },
     { id: 'quiet', label: 'Webhook quiet', value: `${String(league.quietAfterMinutes)} minutes`, testId: `${testId}-quiet` },
+    { id: 'corrections', label: 'Stat corrections', value: `${String(league.statCorrectionHours)} hours`, testId: `${testId}-corrections` },
   ];
 
   const cancelEdit = () => {
@@ -82,6 +85,7 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
         ...(values.isEnabled !== current.isEnabled && { isEnabled: values.isEnabled === 'on' }),
         ...(values.typicalGameMinutes !== current.typicalGameMinutes && { typicalGameMinutes: Number(values.typicalGameMinutes) }),
         ...(values.quietAfterMinutes !== current.quietAfterMinutes && { quietAfterMinutes: Number(values.quietAfterMinutes) }),
+        ...(values.statCorrectionHours !== current.statCorrectionHours && { statCorrectionHours: Number(values.statCorrectionHours) }),
       }))()}
       open
       pendingLabel="Saving..."
@@ -101,6 +105,13 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
         </FormField>
         <FormField error={form.formState.errors.quietAfterMinutes?.message} label="Webhook quiet, minutes">
           <Input data-testid={`${testId}-quiet-input`} inputMode="numeric" {...form.register('quietAfterMinutes')} />
+        </FormField>
+        <FormField
+          error={form.formState.errors.statCorrectionHours?.message}
+          help="How long after a contest that picks players settles its box scores are still read, so a late stat correction is seen."
+          label="Stat corrections, hours"
+        >
+          <Input data-testid={`${testId}-corrections-input`} inputMode="numeric" {...form.register('statCorrectionHours')} />
         </FormField>
       </div>
     </DetailEditModal>
