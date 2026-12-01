@@ -2264,6 +2264,13 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       await expect(service.getLeaderboard('contest-1', 'user-1', 'event-elsewhere')).rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_IN_CONTEST' });
     });
 
+    it('refuses the standings emails\' board for an event the contest does not cover with CONTEST_EVENT_NOT_IN_CONTEST', async () => {
+      const service = multiEventService({ events: [SETTLED, LIVE], entries: [], slotStandings: [] });
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: [SETTLED.id, LIVE.id], status: ContestStatus.ACTIVE });
+
+      await expect(service.leaderboardOf(contest, 'event-elsewhere')).rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_IN_CONTEST' });
+    });
+
     it('refuses an event of the contest that has not started with CONTEST_LEADERBOARD_PICKS_HIDDEN', async () => {
       const service = multiEventService({ events: [SETTLED, NEXT], entries: [], slotStandings: [] });
 
