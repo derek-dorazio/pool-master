@@ -83,7 +83,7 @@ import {
 } from '../email';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
-import { contestBracketGames } from '../scoring-families/head-to-head/bracket-picks';
+import { contestCoveredGames } from '../scoring-families/head-to-head/bracket-picks';
 import { survivorRun } from '../scoring-families/head-to-head/survivor';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import { summarizeContest } from './contest-summary';
@@ -442,7 +442,7 @@ export class EntryReminders implements DueNotifications {
       case ContestType.BRACKET: {
         const allGames = await deps.matches.findBySportEvent(sportEvent.id);
         const games = rules.contestType === ContestType.BRACKET
-          ? contestBracketGames(allGames, due.coverage)
+          ? contestCoveredGames(allGames, due.coverage)
           : allGames.filter((game) => game.status !== MatchStatus.CANCELLED);
         const gameIds = new Set(games.map((game) => game.id));
         const predictions = (await this.deps.predictions.findByEntriesAndEvent(ids, sportEvent.id))

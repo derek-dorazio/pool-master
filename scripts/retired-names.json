@@ -243,7 +243,8 @@
     "currentWeekRound": "#2016 (17.C2b): currentEventWeek",
     "roundWeek": "#2016 (17.C2b): slotWeek, a covered slot's games",
     "weekNumberOfRound": "#2016 (17.C2b): weekNumberOfSlot",
-    "outcomeOfRound": "#2016 (17.C2b): outcomeOfSlot"
+    "outcomeOfRound": "#2016 (17.C2b): outcomeOfSlot",
+    "contestBracketGames": "#2016 (17.C2c): contestCoveredGames, every contest type's covered games"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -487,5 +488,6 @@
   "currentWeekRound": 0,
   "roundWeek": 0,
   "weekNumberOfRound": 0,
-  "outcomeOfRound": 0
+  "outcomeOfRound": 0,
+  "contestBracketGames": 0
 }
