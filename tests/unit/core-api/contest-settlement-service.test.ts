@@ -97,12 +97,14 @@ function world({
   contestCount = 1,
   selectionType,
   configurationReadFails = false,
+  coveredSlots = COVERED_SLOTS,
 }: {
   configJson?: Record<string, unknown>;
   scoringRules?: ReturnType<typeof parseContestScoringSettings>[];
   contestCount?: number;
   selectionType?: SelectionType;
   configurationReadFails?: boolean;
+  coveredSlots?: typeof COVERED_SLOTS;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
   const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
@@ -113,7 +115,7 @@ function world({
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], coveredSlots: COVERED_SLOTS, status: ContestStatus.ACTIVE, ...(selectionType && { selectionType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], coveredSlots, status: ContestStatus.ACTIVE, ...(selectionType && { selectionType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);
@@ -393,6 +395,18 @@ describe('ContestSettlementService — a contest of two events (#713)', () => {
 
     expect(summary).toMatchObject({ contestsSettled: 0, contestsCompleted: 0 });
     expect(w.slotStandings).toEqual([]);
+  });
+});
+
+describe('ContestSettlementService — a contest that covers no slot of the event (#2016)', () => {
+  it('refuses to settle, writing no standings, when a contest on the event covers none of its slots, since its standings there would have no slot to sit on', async () => {
+    const subject = world({ coveredSlots: COVERED_SLOTS.filter((slot) => slot.sportEventId === MASTERS) });
+    subject.complete(PGA);
+
+    await expect(subject.service.settleFinishedSportEvent(PGA)).rejects.toThrow('covers no slot of event');
+
+    expect([subject.slotStandings, subject.standings]).toEqual([[], []]);
+    expect(subject.contest().status).toBe(ContestStatus.ACTIVE);
   });
 });
 

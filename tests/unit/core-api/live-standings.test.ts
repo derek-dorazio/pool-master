@@ -43,6 +43,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { roundSlot } from '../../support/round-slots';
 import { golfRound } from '../../support/golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
+import { buildCoveredSlot } from '../../factories';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -975,6 +976,27 @@ describe('LiveStandings.queueDue', () => {
     boards.set(contest.id, [row('e1', ana.squad, 1, -9)]);
 
     await standings().queueDue(after(firstAt, 31));
+
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After The Masters: Majors Pool']);
+  });
+
+  it('passes over a standing kept on a covered slot no event is linked to, and still sends the settled event\'s result', async () => {
+    const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+    const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
+    const pga = world.addSportEvent({ name: 'PGA Championship', startDate: new Date('2026-05-14T11:00:00.000Z'), status: SportEventStatus.SCHEDULED, roundCount: 4 });
+    const added = world.addContest(league.id, { name: 'Majors Pool', status: ContestStatus.ACTIVE, sportEventIds: [masters.id, pga.id] });
+    const unlinked = buildCoveredSlot({ seasonSlotId: 'season-slot-unlinked', sportEventId: null });
+    world.contests.set(added.id, { ...added, coveredSlots: [...added.coveredSlots, unlinked] });
+    const ana = member(league.id, 'Ana');
+    const settledAt = new Date('2026-04-13T00:00:00.000Z');
+    await settle(added.id, masters.id, 'e1', settledAt);
+    await world.slotStandingRepo().upsertMany(added.id, [{
+      contestId: added.id, contestEntryId: 'e1', contestSeasonSlotId: unlinked.contestSeasonSlotId, position: 1, displayPosition: '1',
+      scoredPickCount: 1, totalScore: 1, asOf: after(settledAt, 10), settledAt: after(settledAt, 10),
+    }], []);
+    boards.set(added.id, [row('e1', ana.squad, 1, -9)]);
+
+    await standings().queueDue(after(settledAt, 31));
 
     expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After The Masters: Majors Pool']);
   });
