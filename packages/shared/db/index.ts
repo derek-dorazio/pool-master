@@ -113,6 +113,7 @@ export type {
   SportEventRoundMatchWrite,
 } from './match-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
+export type { BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup } from './bracket-seat-ports';
 export type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState } from './slot-status-ports';
 export type {
   ParticipantMatchQuery,

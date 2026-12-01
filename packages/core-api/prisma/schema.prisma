@@ -1390,16 +1390,17 @@ model Participant {
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.
   isTestData       Boolean                 @default(false) @map("is_test_data")
 
-  sportLeague            SportLeague                          @relation(fields: [sportLeagueId], references: [id])
+  sportLeague            SportLeague                                   @relation(fields: [sportLeagueId], references: [id])
   providerMappings       ParticipantProviderMapping[]
   sportEventParticipants SportEventParticipant[]
   championOf             SportLeagueSeasonCompetition[]
   /// A player's roster rows, one per Season (#2025).
-  rosterRows             SportLeagueSeasonParticipantTeam[]   @relation("RosterPlayer")
+  rosterRows             SportLeagueSeasonParticipantTeam[]            @relation("RosterPlayer")
   /// A team's players' roster rows.
-  rosterPlayers          SportLeagueSeasonParticipantTeam[]   @relation("RosterTeam")
+  rosterPlayers          SportLeagueSeasonParticipantTeam[]            @relation("RosterTeam")
   /// A team's conference and division in each Season (#2052).
   seasonConferences      SportLeagueSeasonTeamConference[]
+  bracketSeats           SportLeagueSeasonCompetitionSlotBracketSeat[]
   /// A player's stats, one row per Game and stat (#2026).
   gameStats              SportEventRoundMatchGamePlayerStat[]
 
@@ -2913,6 +2914,7 @@ model SportLeagueConference {
   providerCodes SportLeagueConferenceProviderMapping[]
   seasonTeams   SportLeagueSeasonTeamConference[]
   competitions  SportLeagueCompetition[]
+  seedGroups    SportLeagueCompetitionSeedGroup[]
 
   @@unique([sportLeagueId, code])
   /// The target of the composite keys that keep a division, a provider code, a Season team row
@@ -3174,13 +3176,14 @@ model SportLeagueCompetition {
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  sportLeague        SportLeague                    @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  sportLeague        SportLeague                       @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
   /// The composite key keeps the competition in a phase of its own league, with the phase's value.
-  phase              SportLeaguePhase               @relation(fields: [sportLeagueId, sportLeaguePhaseId, leaguePhase], references: [sportLeagueId, id, phase], onDelete: Cascade, map: "sport_league_competitions_phase_fkey")
+  phase              SportLeaguePhase                  @relation(fields: [sportLeagueId, sportLeaguePhaseId, leaguePhase], references: [sportLeagueId, id, phase], onDelete: Cascade, map: "sport_league_competitions_phase_fkey")
   /// Through the league, so the conference is the league's own.
-  conference         SportLeagueConference?         @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_competitions_conference_fkey")
+  conference         SportLeagueConference?            @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_competitions_conference_fkey")
   slots              SportLeagueCompetitionSlot[]
   seasonCompetitions SportLeagueSeasonCompetition[]
+  seedGroups         SportLeagueCompetitionSeedGroup[]
 
   @@unique([sportLeagueId, code])
   @@unique([sportLeaguePhaseId, orderIndex])
@@ -3191,6 +3194,77 @@ model SportLeagueCompetition {
   @@index([sportLeagueId, sportLeaguePhaseId])
   @@index([sportLeagueId, conferenceId])
   @@map("sport_league_competitions")
+}
+
+/// A group a postseason competition seeds its teams by (#2182): the AFC, MLB's American League,
+/// the NHL's Eastern Conference. A seed is a team's place in its group, as the league publishes its
+/// bracket. Set by migration. The conference link says which teams can be in the group, so no
+/// group is ever matched by name.
+model SportLeagueCompetitionSeedGroup {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportLeagueId            String   @map("sport_league_id") @db.Uuid
+  sportLeagueCompetitionId String   @map("sport_league_competition_id") @db.Uuid
+  /// The group's key within its competition, capital letters, digits and underscores:
+  /// EAST. Typed into migrations; display strings are keyed by it, nothing parses it.
+  code                     String   @db.VarChar(40)
+  /// The group's proper name: AFC, Eastern Conference. Never translated.
+  name                     String   @db.VarChar(100)
+  /// Plain English for agents and root admins: what the group is and how it seeds.
+  description              String   @db.VarChar(500)
+  /// The group's place among its competition's groups, from 1.
+  orderIndex               Int      @map("order_index")
+  /// The conference whose teams the group seeds. Null: the whole league (WNBA, the CFP).
+  conferenceId             String?  @map("conference_id") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  /// The composite key keeps the group in a competition of its own league.
+  competition SportLeagueCompetition                        @relation(fields: [sportLeagueId, sportLeagueCompetitionId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_competition_seed_groups_competition_fkey")
+  /// Through the league, so the conference is the league's own.
+  conference  SportLeagueConference?                        @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_competition_seed_groups_conference_fkey")
+  seats       SportLeagueCompetitionSlotBracketSeat[]
+  seasonSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
+
+  @@unique([sportLeagueCompetitionId, code], map: "sport_league_competition_seed_groups_code_key")
+  /// The target of a bracket seat's composite key.
+  @@unique([sportLeagueCompetitionId, id], map: "sport_league_competition_seed_groups_competition_id_key")
+  @@unique([sportLeagueCompetitionId, orderIndex], map: "sport_league_competition_seed_groups_order_key")
+  @@index([sportLeagueId, sportLeagueCompetitionId])
+  @@index([sportLeagueId, conferenceId])
+  @@map("sport_league_competition_seed_groups")
+}
+
+/// One seat of a postseason slot's bracket (#2182): where a seed starts, by the league's published
+/// format. Seed-only: a side no seat seeds is fed by the previous round's winners, by the generic
+/// advancement rule over the ordered slots (half as many matches: 2n-1 and 2n feed n; the same
+/// number: n feeds n's unseeded side; PLAY_IN and THIRD_PLACE slots never linked). A bye is a seed
+/// seat on a later slot opposite a fed side. Set by migration.
+model SportLeagueCompetitionSlotBracketSeat {
+  id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportLeagueCompetitionId     String   @map("sport_league_competition_id") @db.Uuid
+  sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
+  seedGroupId                  String   @map("seed_group_id") @db.Uuid
+  /// The team's place in its seed group, from 1.
+  seed                         Int
+  /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
+  /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
+  matchNumber                  Int?     @map("match_number")
+  /// Which side of that match the seat starts on (the side sense, never home or away).
+  startingSideNumber           Int?     @map("starting_side_number")
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  /// Through the competition, so the slot and the group are of one competition.
+  slot        SportLeagueCompetitionSlot                    @relation(fields: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId], references: [sportLeagueCompetitionId, id], onDelete: Cascade, map: "sport_league_competition_slot_bracket_seats_slot_fkey")
+  seedGroup   SportLeagueCompetitionSeedGroup               @relation(fields: [sportLeagueCompetitionId, seedGroupId], references: [sportLeagueCompetitionId, id], onDelete: Restrict, map: "sport_league_competition_slot_bracket_seats_seed_group_fkey")
+  seasonSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
+
+  @@unique([sportLeagueCompetitionSlotId, seedGroupId, seed], map: "sport_league_competition_slot_bracket_seats_seed_key")
+  @@unique([sportLeagueCompetitionSlotId, matchNumber, startingSideNumber], map: "sport_league_competition_slot_bracket_seats_side_key")
+  /// The target of a Season seat's composite key.
+  @@unique([sportLeagueCompetitionId, sportLeagueCompetitionSlotId, id], map: "sport_league_competition_slot_bracket_seats_slot_id_key")
+  @@index([sportLeagueCompetitionId, seedGroupId], map: "sport_league_competition_slot_bracket_seats_seed_group_idx")
+  @@map("sport_league_competition_slot_bracket_seats")
 }
 
 /// One slot definition in a competition, timeless (#2002, #2153): a week, a knockout round or a recurring
@@ -3244,10 +3318,14 @@ model SportLeagueCompetitionSlot {
   seasonSlots      SportLeagueSeasonCompetitionSlot[]
   templateSlots    ContestConfigTemplateSlot[]
   eventPages       EventPage[]
+  bracketSeats     SportLeagueCompetitionSlotBracketSeat[]
 
   @@unique([sportLeagueId, key])
   /// The target of a provider mapping's composite key.
   @@unique([sportLeagueId, id])
+  /// The target of a bracket seat's composite key, which keeps the seat's seed group in the slot's
+  /// own competition.
+  @@unique([sportLeagueCompetitionId, id], map: "sport_league_competition_slots_competition_id_key")
   @@index([sportLeagueId, sportLeagueCompetitionId])
   @@map("sport_league_competition_slots")
 }
@@ -3454,15 +3532,65 @@ model SportLeagueSeasonCompetitionSlot {
   contestSlots      ContestSeasonSlot[]
   providerLinks     SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames       SportLeagueSeasonCompetitionSlotGameProviderMapping[]
+  bracketSeats      SportLeagueSeasonCompetitionSlotBracketSeat[]
 
   /// The target of an event slot's composite key.
   @@unique([sportLeagueSeasonId, id], map: "sport_league_season_competition_slots_season_id_key")
   /// The target of a provider link's composite key, which keeps the link on the slot's own league.
   @@unique([sportLeagueId, id], map: "sport_league_season_competition_slots_league_id_key")
+  /// The target of a Season bracket seat's composite key, which keeps the seat's definition seat on
+  /// the Season slot's own definition.
+  @@unique([sportLeagueCompetitionSlotId, id], map: "sport_league_season_competition_slots_definition_id_key")
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionId], map: "sport_league_season_competition_slots_season_competition_idx")
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
   @@map("sport_league_season_competition_slots")
+}
+
+/// One seat of a Season slot's bracket (#2182): the Season's copy of a definition seat, made with
+/// the Season slot, and the team that holds its seed this Season. The team comes from the feed's
+/// seed where it sends one, else a root admin or a skill sets it from the published bracket; it is
+/// never derived. A Season's yearly facts (March Madness's Elite Eight numbering, 10h-3) are set
+/// here the same way, never into the definition.
+model SportLeagueSeasonCompetitionSlotBracketSeat {
+  id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportLeagueId                      String   @map("sport_league_id") @db.Uuid
+  sportLeagueCompetitionId           String   @map("sport_league_competition_id") @db.Uuid
+  sportLeagueCompetitionSlotId       String   @map("sport_league_competition_slot_id") @db.Uuid
+  sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
+  /// The definition seat this is the Season's copy of.
+  definitionSeatId                   String   @map("definition_seat_id") @db.Uuid
+  seedGroupId                        String   @map("seed_group_id") @db.Uuid
+  /// The team's place in its seed group, from 1.
+  seed                               Int
+  /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
+  /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
+  matchNumber                        Int?     @map("match_number")
+  /// Which side of that match the seat starts on (the side sense, never home or away).
+  startingSideNumber                 Int?     @map("starting_side_number")
+  /// The team holding the seed this Season; null until the feed, a root admin or a skill sets it.
+  participantId                      String?  @map("participant_id") @db.Uuid
+  createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  /// Through the definition slot, so the Season slot is one of that definition's.
+  seasonSlot     SportLeagueSeasonCompetitionSlot      @relation(fields: [sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueCompetitionSlotId, id], onDelete: Cascade, map: "sport_league_season_slot_bracket_seats_season_slot_fkey")
+  /// Through the competition and definition slot, so the definition seat is on the same slot.
+  definitionSeat SportLeagueCompetitionSlotBracketSeat @relation(fields: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId, definitionSeatId], references: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_definition_seat_fkey")
+  /// Through the competition, so the group is the slot's own competition's.
+  seedGroup      SportLeagueCompetitionSeedGroup       @relation(fields: [sportLeagueCompetitionId, seedGroupId], references: [sportLeagueCompetitionId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_seed_group_fkey")
+  /// Through the league, so the team is one of the league's own.
+  team           Participant?                          @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_team_fkey")
+
+  @@unique([sportLeagueSeasonCompetitionSlotId, definitionSeatId], map: "sport_league_season_slot_bracket_seats_definition_key")
+  @@unique([sportLeagueSeasonCompetitionSlotId, seedGroupId, seed], map: "sport_league_season_slot_bracket_seats_seed_key")
+  @@unique([sportLeagueSeasonCompetitionSlotId, matchNumber, startingSideNumber], map: "sport_league_season_slot_bracket_seats_side_key")
+  @@unique([sportLeagueSeasonCompetitionSlotId, participantId], map: "sport_league_season_slot_bracket_seats_team_key")
+  @@index([sportLeagueCompetitionId, sportLeagueCompetitionSlotId, definitionSeatId], map: "sport_league_season_slot_bracket_seats_definition_seat_idx")
+  @@index([sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], map: "sport_league_season_slot_bracket_seats_season_slot_idx")
+  @@index([sportLeagueCompetitionId, seedGroupId], map: "sport_league_season_slot_bracket_seats_seed_group_idx")
+  @@index([sportLeagueId, participantId], map: "sport_league_season_slot_bracket_seats_team_idx")
+  @@map("sport_league_season_competition_slot_bracket_seats")
 }
 
 /// The provider's tournament a Season slot was linked to by its name (#2011, plan §6 item 2): the

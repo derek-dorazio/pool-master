@@ -1101,6 +1101,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "toNflPlayoffBracket",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "WILD_CARD_SEEDS",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "ContestEntryEvent",
       "now": 0,
       "reason": "retired by #2016"
