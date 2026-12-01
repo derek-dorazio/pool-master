@@ -18,8 +18,8 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import { ContestStatus, isMatchUnplayed, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, hasPeriodScores } from '@poolmaster/shared/domain';
+import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
+import { ContestStatus, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, hasPeriodScores } from '@poolmaster/shared/domain';
 
 /**
  * The timing a check runs on: an event's, or a contest's window on it. A window has no start yet
@@ -306,4 +306,58 @@ export function areMatchPicksRevealed(
         || isSportEventStatusFinished(sportEvent.status)
         || hasRoundMatchStarted(match, sportEvent, openingRound, now);
   }
+}
+
+/**
+ * One covered slot's pick window (#2016): when its picks close, and whether they are open now and
+ * revealed. A slot's picks open once its matchups are known (every side of its games decided; a
+ * slot played as a field at once) and close at its first Game, the contest's cutoff on that slot alone; they
+ * are revealed from then. `hasClosed` is whether that cutoff has passed. A slot no event plays yet
+ * has no window so far. There is no opening time: matchups becoming known is a state, not a time.
+ */
+export type SlotPickWindow = { closesAt: Date | null; isOpen: boolean; isRevealed: boolean; hasClosed: boolean };
+
+type SlotWindowMatch = Pick<SportEventRoundMatch, 'status' | 'sides'> & { slot: Pick<SportEventRoundMatch['slot'], 'seasonSlotId'>; games: readonly GameTiming[] };
+
+/**
+ * The pick window of one covered slot of a contest, at `now`: the contest's cutoff taken on that
+ * slot alone (`cutoffTiming`), opened by `areEventPicksOpen` once the slot's matchups are known
+ * and revealed by `areEventPicksRevealed`. `matches` are the slot's event's games.
+ */
+export function slotPickWindow(
+  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  cutoff: ContestCutoff,
+  slot: CoveredSlotTiming & { seasonSlotId: string; slotDefinitionId: string },
+  sportEvent: (EventTiming & { id: string; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>[] }) | undefined,
+  matches: readonly SlotWindowMatch[],
+  now: Date,
+): SlotPickWindow {
+  if (sportEvent === undefined) return { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false };
+  const ofSlot = cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME ? { ...cutoff, coveredSlots: [slot] } : cutoff;
+  const timing = cutoffTiming(ofSlot, sportEvent, matches);
+  // A slot played as a field (a golf round, a race) has no matchups to wait for.
+  const playsMatches = sportEvent.slotDefinitions.some((definition) => definition.id === slot.slotDefinitionId && definition.matchFormat === MatchFormat.HEAD_TO_HEAD);
+  const matchupsKnown = !playsMatches
+    || (matches.some((match) => match.slot.seasonSlotId === slot.seasonSlotId && match.status !== MatchStatus.CANCELLED)
+      && isSlotFieldDecided(matches, slot.seasonSlotId));
+  return {
+    closesAt: timing.startDate,
+    isOpen: matchupsKnown && areEventPicksOpen(contest, timing, now),
+    isRevealed: areEventPicksRevealed(contest, timing, now),
+    hasClosed: hasSportEventStarted(timing, now),
+  };
+}
+
+/**
+ * Whether a contest's picking is over (#2016): it takes no more picks on any covered slot, since it
+ * is final, its draw dealt them, or every covered slot's window has closed. A contest in Set up has
+ * not begun picking; a slot no event plays yet has not closed, so is still to be picked.
+ */
+export function isContestPickingOver(
+  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  windows: readonly Pick<SlotPickWindow, 'hasClosed'>[],
+): boolean {
+  if (contest.status === ContestStatus.DRAFT) return false;
+  if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined) return true;
+  return windows.every((window) => window.hasClosed);
 }

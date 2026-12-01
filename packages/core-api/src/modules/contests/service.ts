@@ -153,6 +153,9 @@ import {
   openingRoundNumber,
   type ContestCutoff,
   type EventTiming,
+  isContestPickingOver,
+  slotPickWindow,
+  type SlotPickWindow,
 } from './entry-window';
 import type { EventFieldReads, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
@@ -513,6 +516,27 @@ export class ContestService {
       const current = currentCoveredSlot(contest.coveredSlots, eventsById, now);
       return current ? [[contest.id, current.seasonSlotId] as const] : [];
     }));
+  }
+
+  /**
+   * The pick window of each slot the contest covers (#2016), by `contestSeasonSlotId`, at this
+   * service's clock (`slotPickWindow`), and whether its picking is over (`isContestPickingOver`):
+   * its cutoff, plus one read of its events' games for whether each slot's matchups are known.
+   * `eventsById` holds the contest's events, already read.
+   */
+  async findSlotPickWindows(contest: Contest, eventsById: ReadonlyMap<string, SportEvent>): Promise<{ pickWindows: Map<string, SlotPickWindow>; isPickingOver: boolean }> {
+    const now = this.now();
+    const [cutoffs, matches] = await Promise.all([
+      this.findCutoffs([contest]),
+      contest.sportEventIds.length === 0 ? Promise.resolve([]) : this.deps.matches.findBySportEvents(contest.sportEventIds),
+    ]);
+    const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
+    const pickWindows = new Map(contest.coveredSlots.map((slot) => {
+      const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
+      const ofEvent = sportEvent === undefined ? [] : matches.filter((match) => match.sportEventId === sportEvent.id);
+      return [slot.contestSeasonSlotId, slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now)] as const;
+    }));
+    return { pickWindows, isPickingOver: isContestPickingOver(contest, [...pickWindows.values()]) };
   }
 
   /**

@@ -565,6 +565,52 @@ describe('ContestService', () => {
     });
   });
 
+  describe('findSlotPickWindows', () => {
+    it('gives each covered week its own pick window from one read of the contest\'s games, with picking not over while a week is still to come (#2016)', async () => {
+      const now = new Date('2026-12-10T12:00:00.000Z');
+      const week14Start = new Date('2026-12-06T18:00:00.000Z');
+      const week15Start = new Date('2026-12-13T18:00:00.000Z');
+      const weeks = [
+        buildCoveredSlot({ seasonSlotId: 'week-14', slotDefinitionId: 'def-14', sportEventId: 'event-14', startsAt: week14Start, status: SharedDomainEnums.SeasonSlotStatus.COMPLETED }),
+        buildCoveredSlot({ seasonSlotId: 'week-15', slotDefinitionId: 'def-15', sportEventId: 'event-15', startsAt: week15Start }),
+      ];
+      const game = (sportEventId: string, seasonSlotId: string) => ({
+        sportEventId, status: MatchStatus.SCHEDULED, games: [], slot: { seasonSlotId },
+        sides: [{ sideNumber: 1, sportEventParticipantId: `${seasonSlotId}-home` }, { sideNumber: 2, sportEventParticipantId: `${seasonSlotId}-away` }],
+      });
+      const findBySportEvents = jest.fn().mockResolvedValue([game('event-14', 'week-14'), game('event-15', 'week-15')]);
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => now });
+      const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => ({
+        id, status, startDate, slotDefinitions: [{ id: definitionId, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
+      });
+      const eventsById = new Map<string, unknown>([
+        ['event-14', eventOf('event-14', week14Start, 'def-14', SharedDomainEnums.SportEventStatus.COMPLETED)],
+        ['event-15', eventOf('event-15', week15Start, 'def-15', SharedDomainEnums.SportEventStatus.SCHEDULED)],
+      ]) as Parameters<typeof service.findSlotPickWindows>[1];
+      const contest = buildContest({ id: 'pickem', status: ContestStatus.ACTIVE, sportEventIds: ['event-14', 'event-15'], coveredSlots: weeks });
+
+      const { pickWindows, isPickingOver } = await service.findSlotPickWindows(contest, eventsById);
+
+      expect(findBySportEvents.mock.calls).toEqual([[['event-14', 'event-15']]]);
+      expect(pickWindows).toEqual(new Map([
+        [weeks[0].contestSeasonSlotId, { closesAt: week14Start, isOpen: false, isRevealed: true, hasClosed: true }],
+        [weeks[1].contestSeasonSlotId, { closesAt: week15Start, isOpen: true, isRevealed: false, hasClosed: false }],
+      ]));
+      expect(isPickingOver).toBe(false);
+    });
+
+    it('reads no games for a contest no event plays yet, and gives its slot no window', async () => {
+      const findBySportEvents = jest.fn();
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
+      const slot = buildCoveredSlot({ seasonSlotId: 'wild-card', sportEventId: null });
+
+      const { pickWindows } = await service.findSlotPickWindows(buildContest({ id: 'waiting', sportEventIds: [], coveredSlots: [slot] }), new Map());
+
+      expect(findBySportEvents).not.toHaveBeenCalled();
+      expect(pickWindows).toEqual(new Map([[slot.contestSeasonSlotId, { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false }]]));
+    });
+  });
+
   describe('listByLeague', () => {
     it('lists the current contests as of now by default (#1161)', async () => {
       const now = new Date('2026-06-10T12:00:00.000Z');

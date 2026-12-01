@@ -97,7 +97,10 @@ export const ContestCoveredSlotDtoSchema = z.object({
   sportEventId: z.uuid().nullable().describe('The event that plays the slot, one of the contest\'s `sportEvents`; null until an event does.'),
   competitionCode: z.string().describe('The competition the slot is in, such as REGULAR or CFP; nothing parses it.'),
   competitionName: z.string().nullable().describe('That competition\'s name, such as "Bowls", when it has one.'),
-}).describe('One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it.');
+  closesAt: z.iso.datetime().nullable().optional().describe('When the slot\'s picks close and are revealed (#2016): its first covered Game\'s start, or a squares grid\'s own Game\'s kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.'),
+  isOpen: z.boolean().optional().describe('Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot\'s matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.'),
+  isRevealed: z.boolean().optional().describe('Whether the slot\'s picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.'),
+}).describe('One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016).');
 export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
 /** Body of the commissioner's cup weight save (#841). */
@@ -134,6 +137,7 @@ export const ContestDtoSchema = z.object({
   entryCount: z.number().optional().describe('Number of entries that have submitted at least one event. Present on the list and single-contest reads; omitted on the contest writes.'),
   enteredSquadCount: z.number().int().min(0).optional().describe('Number of squads with at least one entry that submitted an event (#1197). Single-contest read only.'),
   allEntryCount: z.number().int().min(0).optional().describe('Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.'),
+  isPickingOver: z.boolean().optional().describe('Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot\'s picks have closed. False in Set up. Single-contest read only.'),
   myEntryIds: z.array(z.string()).optional().describe('The requester\'s own squad\'s entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.'),
   progress: ContestProgressDtoSchema.nullable().optional().describe('How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only.'),
   entriesPerContest: z.number().int().min(1).nullable().describe('The most entries the contest takes, every squad\'s drafts included: its league plan\'s cap or its expansion (#987), whichever is higher. Null for no limit.'),

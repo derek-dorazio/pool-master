@@ -153,8 +153,12 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const startsAt = (await contestService.findContestStarts([contest], eventsById)).get(contest.id) ?? null;
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, startsAt }, { ...entrySummary, tierSetSeasonSlots }));
+    const [starts, picking] = await Promise.all([
+      contestService.findContestStarts([contest], eventsById),
+      contestService.findSlotPickWindows(contest, eventsById),
+    ]);
+    const startsAt = starts.get(contest.id) ?? null;
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, startsAt }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(

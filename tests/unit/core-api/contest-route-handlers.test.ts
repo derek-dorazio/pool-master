@@ -22,12 +22,13 @@ import {
   ContestOperationError,
   type ContestService,
 } from '../../../packages/core-api/src/modules/contests/service';
-import { buildContest } from '../../factories';
+import { buildContest, buildCoveredSlot } from '../../factories';
+import { expectDefined } from '../../support/expect-defined';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
-const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'] });
+const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: 'event-1' })] });
 const masters = { id: 'event-1', name: 'The Masters', startDate: AT, status: SportEventStatus.SCHEDULED };
 const entry = { id: 'entry-1', contestId: 'contest-1', name: 'Mine' };
 const totals = { submittedEntryCount: 2, enteredSquadCount: 2, allEntryCount: 3 };
@@ -48,6 +49,10 @@ function contestService(overrides: Record<string, unknown> = {}) {
     findLiveProgress: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', { played: 2, total: 4, unit: 'WEEKS' }]]))),
     findCurrentSlotIds: jest.fn((..._args: unknown[]) => new Map([['contest-1', 'slot-1']])),
     findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', CONTEST_START]]))),
+    findSlotPickWindows: jest.fn((..._args: unknown[]) => Promise.resolve({
+      pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
+      isPickingOver: false,
+    })),
     listFinishedYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry], places: [{ entryId: entry.id, position: 3, displayPosition: 'T3' }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
@@ -111,14 +116,18 @@ describe('contest read handlers', () => {
     expect(mine.body).toEqual({ entries: [entry], places: [{ entryId: entry.id, position: 3, displayPosition: 'T3' }] });
   });
 
-  it('answers a contest with its events, each with the slot whose set it picks from, its entry cap and the reader\'s entry summary', async () => {
+  it('answers a contest with its events, each with the slot whose set it picks from, its entry cap, the reader\'s entry summary, and each covered slot\'s pick window with whether picking is over', async () => {
     const fake = contestService();
 
     const reply = await callHandler(handlersOver(fake).getContest, stubRequest({ params: contestParams, authUser: me }));
 
     expect(fake.getContestEntrySummary).toHaveBeenCalledWith(contest, 'user-1');
     expect(fake.findTierSetSeasonSlots).toHaveBeenCalledWith(contest);
-    expect(reply).toMatchObject({ statusCode: 200, body: { contest: { id: 'contest-1', entriesPerContest: 50, sportEvents: [{ sportEventId: 'event-1', tierSetSeasonSlotId: 'season-slot-1' }] } } });
+    expect(fake.findSlotPickWindows).toHaveBeenCalledWith(contest, new Map([['event-1', masters]]));
+    expect(reply).toMatchObject({ statusCode: 200, body: { contest: {
+      id: 'contest-1', entriesPerContest: 50, sportEvents: [{ sportEventId: 'event-1', tierSetSeasonSlotId: 'season-slot-1' }],
+      isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }],
+    } } });
   });
 
   it('answers a contest with no entry cap with none', async () => {

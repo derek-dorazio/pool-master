@@ -40413,6 +40413,22 @@
               "string",
               "null"
             ]
+          },
+          "closesAt": {
+            "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "isOpen": {
+            "description": "Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.",
+            "type": "boolean"
+          },
+          "isRevealed": {
+            "description": "Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -40431,7 +40447,7 @@
           "competitionName"
         ],
         "additionalProperties": false,
-        "description": "One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it."
+        "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
       },
       "SetContestCupWeightRequest": {
         "type": "object",
@@ -40775,6 +40791,22 @@
                     "string",
                     "null"
                   ]
+                },
+                "closesAt": {
+                  "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "isOpen": {
+                  "description": "Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.",
+                  "type": "boolean"
+                },
+                "isRevealed": {
+                  "description": "Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -40793,7 +40825,7 @@
                 "competitionName"
               ],
               "additionalProperties": false,
-              "description": "One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it."
+              "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
             },
             "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
           },
@@ -40847,6 +40879,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "isPickingOver": {
+            "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
+            "type": "boolean"
           },
           "myEntryIds": {
             "description": "The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.",
@@ -42867,6 +42903,22 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "closesAt": {
+                      "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "isOpen": {
+                      "description": "Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.",
+                      "type": "boolean"
+                    },
+                    "isRevealed": {
+                      "description": "Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -42885,7 +42937,7 @@
                     "competitionName"
                   ],
                   "additionalProperties": false,
-                  "description": "One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it."
+                  "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
                 },
                 "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
               },
@@ -42939,6 +42991,10 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991
+              },
+              "isPickingOver": {
+                "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
+                "type": "boolean"
               },
               "myEntryIds": {
                 "description": "The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.",
@@ -43287,6 +43343,22 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "closesAt": {
+                        "description": "When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time"
+                      },
+                      "isOpen": {
+                        "description": "Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.",
+                        "type": "boolean"
+                      },
+                      "isRevealed": {
+                        "description": "Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -43305,7 +43377,7 @@
                       "competitionName"
                     ],
                     "additionalProperties": false,
-                    "description": "One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it."
+                    "description": "One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016)."
                   },
                   "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
                 },
@@ -43359,6 +43431,10 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "isPickingOver": {
+                  "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
+                  "type": "boolean"
                 },
                 "myEntryIds": {
                   "description": "The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.",
