@@ -7,12 +7,13 @@ import type { HomeAway, MatchStatus, SportEventStatus, SurvivorWeekOutcome } fro
 import type { SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 
 export interface SurvivorLeaderboardWeekRow {
+  /** The covered slot the week is (#2016). */
+  contestSeasonSlotId: string;
   sportEventId: string;
   weekNumber: number;
-  /** The round of the event the week is; 1 for a regular-season week. */
-  roundNumber: number;
-  roundCount: number;
   name: string;
+  /** Whether the week is one of several covered slots of its event (a playoff round). */
+  roundOfEvent: boolean;
   startDate: Date;
   status: SportEventStatus;
   started: boolean;
@@ -34,8 +35,9 @@ export interface SurvivorLeaderboardPickGameRow {
 }
 
 export interface SurvivorLeaderboardEntryWeekRow {
+  /** The covered slot the week is (#2016). */
+  contestSeasonSlotId: string;
   sportEventId: string;
-  roundNumber: number;
   outcome: SurvivorWeekOutcome | null;
   team: string | null;
   teamShortName: string | null;

@@ -6,7 +6,7 @@ import { Chip, DetailsPeek, PeekCard, Text, cn, formatCount, formatDateTimeDispl
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { EventScheduleChip } from './event-schedule-chip';
 import { LeaderboardFrame } from './leaderboard-kit';
-import { roundWeek, survivorPickTeam } from './pick-em-week';
+import { eventWeeks, slotWeek, survivorPickTeam } from './pick-em-week';
 import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
 import {
   SURVIVOR_SHOWN_WEEKS,
@@ -18,13 +18,11 @@ import {
   survivorPickOf,
   survivorResultLine,
   survivorStatusLabel,
-  survivorWeekKey,
   type SurvivorDetailWeek,
   type SurvivorRow,
   type SurvivorWeek,
   type SurvivorWeekName,
 } from './survivor-board';
-import { useEventRoundNames } from './use-bracket-round-label';
 import { useContestLeague } from './use-contest-league';
 import { useSurvivorLeaderboardQuery } from './use-contest-leaderboard';
 import { gamePicksQueryOptions } from './use-game-picks';
@@ -46,7 +44,7 @@ function WeekHeading({ week, weekName }: { week: SurvivorWeek; weekName: Survivo
     return (
       <span className="inline-flex items-center gap-1.5">
         {name}
-        <EventScheduleChip status={week.status} testId={`survivor-leaderboard-week-${week.sportEventId}-schedule`} />
+        <EventScheduleChip status={week.status} testId={`survivor-leaderboard-week-${week.contestSeasonSlotId}-schedule`} />
       </span>
     );
   }
@@ -65,7 +63,9 @@ function useOwnWeekTeams(contest: ContestDto, ownEntryIds: readonly string[], we
     if (!picks || !week || picks.status !== ContestEntryStatus.SUBMITTED) {
       return null;
     }
-    return survivorPickTeam(week.roundCount > 1 ? roundWeek(picks, week.roundNumber) : picks)?.name ?? null;
+    const weeks = eventWeeks(contest, picks);
+    const slot = weeks.find((each) => each.contestSeasonSlotId === week.contestSeasonSlotId);
+    return survivorPickTeam(slot?.roundOfEvent === true ? slotWeek(picks, slot, weeks) : picks)?.name ?? null;
   };
   return new Map(ownEntryIds.flatMap((entryId, index) => {
     const team = teamOf(reads[index]?.data);
@@ -81,7 +81,7 @@ function WeekCell({ entry, ownTeam, week, weekName }: { entry: SurvivorRow; ownT
   const { formatKickoff } = useKickoffFormat();
   const pick = survivorPickOf(entry, week);
   const view = survivorCellView(pick, ownTeam);
-  const testId = `${TEST_ID}-week-${survivorWeekKey(week)}-${entry.entryId}`;
+  const testId = `${TEST_ID}-week-${week.contestSeasonSlotId}-${entry.entryId}`;
   if (view.kind === 'blank') {
     return <span data-testid={testId} />;
   }
@@ -162,21 +162,17 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
   const { leagueCode, viewer } = useContestLeague(contest.leagueId);
   const mySquadId = viewer.mySquadId;
   const board = leaderboardQuery.data;
-  // A playoff's rounds (#785) are named as its bracket names them.
-  const playoffEventId = board?.weeks.find((week) => week.roundCount > 1)?.sportEventId ?? '';
-  const rounds = useEventRoundNames(playoffEventId);
-  const nameOfRound = rounds.nameOfRound;
-  const weekName: SurvivorWeekName = (week) => (week.roundCount > 1 ? nameOfRound(week.roundNumber) : week.name);
+  // The API names each week, a playoff's rounds by their slots (#785, #2016).
+  const weekName: SurvivorWeekName = (week) => week.name;
   const current = survivorCurrentWeek(board?.weeks ?? []);
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
   const ownTeams = useOwnWeekTeams(contest, current.week && current.week.status !== SportEventStatus.COMPLETED ? ownEntryIds : [], current.week);
-  // The board waits for a playoff's round names, so its weeks never show "Round N" first (#2198).
   const fallback = useLeaderboardFallback(
     {
       data: leaderboardQuery.data,
       error: leaderboardQuery.error,
       isError: leaderboardQuery.isError,
-      isLoading: leaderboardQuery.isLoading || rounds.isLoading,
+      isLoading: leaderboardQuery.isLoading,
       refetch: leaderboardQuery.refetch,
     },
     { action: 'survivorLeaderboard.load.failed', contestId },
@@ -189,14 +185,14 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
   const stillIn = board.entries.filter((entry) => entry.alive).length;
   const isUnderWay = board.weeks.some((week) => week.started);
   const ownTeamIn = (entry: SurvivorRow, week: SurvivorWeek) =>
-    (current.week && survivorWeekKey(week) === survivorWeekKey(current.week) ? ownTeams.get(entry.entryId) ?? null : null);
+    (current.week && week.contestSeasonSlotId === current.week.contestSeasonSlotId ? ownTeams.get(entry.entryId) ?? null : null);
 
   const details = (entry: SurvivorRow): SeasonWeeksDetail[] => {
     const played = survivorDetailWeeks(entry, board.weeks);
     const shown = played.slice(0, SURVIVOR_SHOWN_WEEKS);
     const earlier = played.slice(SURVIVOR_SHOWN_WEEKS);
     const rows: SeasonWeeksDetail[] = shown.map((detail) => {
-      const key = survivorWeekKey(detail.week);
+      const key = detail.week.contestSeasonSlotId;
       return {
         id: key,
         testId: `${TEST_ID}-detail-${key}-${entry.entryId}`,
@@ -252,7 +248,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
     >
       <SeasonWeeksGrid
         board={{ contestId, leagueCode, leagueId: contest.leagueId, mySquadId }}
-        currentWeek={{ id: current.week ? survivorWeekKey(current.week) : null, isLive: current.isLive }}
+        currentWeek={{ id: current.week ? current.week.contestSeasonSlotId : null, isLive: current.isLive }}
         data={board.entries}
         details={details}
         emptyMessage="No entry has submitted a week yet."
@@ -276,7 +272,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
         testIdPrefix={TEST_ID}
         weekCell={(entry, week) => <WeekCell entry={entry} ownTeam={ownTeamIn(entry, week)} week={week} weekName={weekName} />}
         weekHeading={(week) => <WeekHeading week={week} weekName={weekName} />}
-        weekId={survivorWeekKey}
+        weekId={(week) => week.contestSeasonSlotId}
         weeks={board.weeks}
       />
     </LeaderboardFrame>

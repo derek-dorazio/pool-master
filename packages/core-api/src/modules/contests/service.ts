@@ -121,7 +121,7 @@ import { scoreGamePicks } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import type { BracketScore } from '../scoring-families/head-to-head/bracket-picks';
-import { loadSurvivorSeason, survivorWeekKey, type SurvivorSeasonPick } from './survivor-standings';
+import { loadSurvivorSeason, type SurvivorSeasonPick } from './survivor-standings';
 import { toSurvivorLeaderboardResponse, type SurvivorLeaderboardModel, type SurvivorLeaderboardPickGameRow } from '../../mappers/survivor-leaderboard.mapper';
 import {
   applySettledContestStandings,
@@ -1397,6 +1397,7 @@ export class ContestService {
           const key = entryWeekKey(entry.id, event.id);
           const score = submitted ? scoresOf.get(key) : undefined;
           return {
+            contestSeasonSlotId: firstCoveredSlotOfEvent(contest, event.id),
             sportEventId: event.id,
             submitted,
             points: cell?.points ?? null,
@@ -1428,6 +1429,8 @@ export class ContestService {
       mode: scoring.mode,
       againstTheSpread: scoring.againstTheSpread,
       weeks: weeks.map(({ event, games, started, settled, cells, winnerEntryIds }) => ({
+        // A pick'em week is its event until settlement works slot by slot (slice 18): its event's first covered slot.
+        contestSeasonSlotId: firstCoveredSlotOfEvent(contest, event.id),
         sportEventId: event.id,
         name: event.name,
         startDate: event.startDate,
@@ -1544,12 +1547,12 @@ export class ContestService {
         livesLost: run.livesLost,
         position: frozen?.position ?? position,
         displayPosition: frozen?.displayPosition ?? displayPosition,
-        weeks: season.weeks.map(({ event, roundNumber }, index) => {
-          const pick = shownPick(entry, event.id, picks.get(survivorWeekKey({ sportEventId: event.id, roundNumber })));
+        weeks: season.weeks.map(({ contestSeasonSlotId, event }, index) => {
+          const pick = shownPick(entry, event.id, picks.get(contestSeasonSlotId));
           const team = pick === undefined ? undefined : participantById.get(pick.participantId);
           return {
+            contestSeasonSlotId,
             sportEventId: event.id,
-            roundNumber,
             outcome: run.weeks[index]?.outcome ?? null,
             team: team?.name ?? null,
             teamShortName: team?.shortName ?? null,
@@ -1561,12 +1564,12 @@ export class ContestService {
 
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
-      weeks: season.weeks.map(({ event, roundNumber, roundCount, weekNumber, started, cancelled }, index) => ({
+      weeks: season.weeks.map(({ contestSeasonSlotId, event, weekNumber, name, roundOfEvent, started, cancelled }, index) => ({
+        contestSeasonSlotId,
         sportEventId: event.id,
         weekNumber,
-        roundNumber,
-        roundCount,
-        name: event.name,
+        name,
+        roundOfEvent,
         startDate: event.startDate,
         status: event.status,
         started,

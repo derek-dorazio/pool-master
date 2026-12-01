@@ -2,7 +2,7 @@ import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { nhlGameListSchema, nhlTeamListSchema, type NhlGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-contract';
 import { isNhlFranchise, NHL_PLAYOFFS, toNhlPlayoffGame, toNhlPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nhl-mapping';
-import { playoffSeries } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
+import { toPlayoffSeriesGames } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { toPlayoffsEvent } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 
@@ -35,7 +35,7 @@ describe('NHL playoffs league', () => {
 
   it('names its four rounds with the series each holds, which a real bracket fills exactly', () => {
     const games = postseason2024.map(toNhlPlayoffGame);
-    const seriesByRound = NHL_PLAYOFFS.rounds.map((_, index) => playoffSeries(games).filter((each) => each.round === index + 1).length);
+    const seriesByRound = NHL_PLAYOFFS.rounds.map((_, index) => toPlayoffSeriesGames(games).filter((each) => each.roundNumber === index + 1).length);
 
     expect(NHL_PLAYOFFS.rounds.map((round) => [round.name, round.seriesCount])).toEqual([
       ['NHL First Round', 8],

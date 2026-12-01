@@ -91,12 +91,19 @@ export class InMemoryGamePicks {
   ): SportEventRoundMatch {
     const home = this.addTeam(sportEventId, `Home ${matchNumber}`, { participantId: teams?.home });
     const away = this.addTeam(sportEventId, `Away ${matchNumber}`, { participantId: teams?.away });
+    // A football week's game, played in four quarters (#2047), in its event's Season slot (#2016),
+    // playing that slot's definition, which a contest's coverage names.
+    const seasonSlotId = this.world.seasonSlotIdsOfEvent(sportEventId).at(0);
+    const seasonSlot = seasonSlotId === undefined ? undefined : this.world.seasonSlots.get(seasonSlotId);
     const match = legacyMatch({
       id: `game-${matchNumber}`,
       sportEventId,
       roundNumber: 1,
-      // A football week's game, played in four quarters (#2047).
-      slot: { ...weekRoundSlot(), periods: { unit: PeriodUnit.QUARTER, count: 4 } },
+      slot: {
+        ...weekRoundSlot(),
+        ...(seasonSlotId === undefined || seasonSlot === undefined ? {} : { seasonSlotId, slotDefinitionId: seasonSlot.slotDefinitionId }),
+        periods: { unit: PeriodUnit.QUARTER, count: 4 },
+      },
       matchNumber,
       homeSportEventParticipantId: home.id,
       awaySportEventParticipantId: away.id,

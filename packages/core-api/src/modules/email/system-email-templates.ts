@@ -356,8 +356,8 @@ export interface StandingsElimination {
   entryUrl: string;
   /** The team it picked; null when it had no pick. */
   team: string | null;
-  /** The round of a playoff event it went out in; null for an event of one round. */
-  roundNumber: number | null;
+  /** The playoff round (a covered slot of its event) it went out in, by name; null for an event of one week. */
+  roundName: string | null;
 }
 
 /** Which of an entry's picks went out in the round: golfers who missed the cut. */
@@ -1789,7 +1789,7 @@ function describeChampion(champion: StandingsChampion): string {
 
 /** "Lucky Picks is out: Chicago didn't win in Week 5." */
 function describeElimination(out: StandingsElimination, eventName: string): string {
-  const when = out.roundNumber === null ? eventName : `round ${String(out.roundNumber)} of ${eventName}`;
+  const when = out.roundName === null ? eventName : `the ${out.roundName} of ${eventName}`;
   return out.team === null
     ? `${out.entryName} is out: it had no pick in ${when}.`
     : `${out.entryName} is out: ${out.team} didn't win in ${when}.`;

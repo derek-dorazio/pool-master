@@ -50,12 +50,15 @@ export function withCoverage<Contest extends ContestEvents & Partial<Pick<Contes
   now?: Date,
 ): Contest & Pick<ContestDto, 'sportEvents' | 'coveredSlots' | 'currentSlotId' | 'championshipYear'> {
   const derived = coverageOfEvents(contest, now);
+  // A fixture's own covered slots give its current slot by the same shared rule.
+  const eventsById = new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, sportEvent]));
+  const ownCurrent = contest.coveredSlots === undefined ? derived.currentSlotId : currentCoveredSlot(contest.coveredSlots, eventsById, now ?? new Date())?.seasonSlotId ?? null;
   return {
     ...contest,
     sportEvents: contest.sportEvents.map(withEntrySlot),
     // A fixture contest counts toward the 2026 championship unless it says otherwise (#2021).
     championshipYear: contest.championshipYear ?? 2026,
     coveredSlots: contest.coveredSlots ?? derived.coveredSlots,
-    currentSlotId: contest.currentSlotId !== undefined ? contest.currentSlotId : derived.currentSlotId,
+    currentSlotId: contest.currentSlotId !== undefined ? contest.currentSlotId : ownCurrent,
   };
 }

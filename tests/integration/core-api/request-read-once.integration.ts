@@ -396,7 +396,9 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT participant_contest_scoring_rules', 1],
       ['SELECT sport_event_participants', 3],
       ['SELECT sport_event_provider_mappings', 1],
-      ['SELECT sport_event_rounds', 1], // the event read counts its Round rows (#2008)
+      // The event read counts its Round rows (#2008), and each contest read takes its covered slots'
+      // rounds, which put an event's slots in play order (#2016).
+      ['SELECT sport_event_rounds', 3],
       ['SELECT sport_event_slot_participant_valuations', 3], // one more: the rules check's grouped count of each tier's size (#2107)
       ['SELECT sport_event_slot_tiers', 2], // the rules check and the reply share one read of the tiers (#2107)
       // The slot definitions the event plays, read with it (#2010), and one read of both events'
@@ -794,7 +796,9 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_event_provider_mappings', 3],
   // The event's slots read once with their Matches' statuses, which the slot route checks the slot against (#2013).
   ['SELECT sport_event_round_matches', 1],
-  ['SELECT sport_event_rounds', 3],
+  // Those event reads' Round rows, and the contests' covered slots' rounds, read once with the
+  // contests, which put an event's slots in play order (#2016).
+  ['SELECT sport_event_rounds', 4],
   ['SELECT sport_event_slot_participant_valuations', 1], // the event reply's tier sizes, one grouped count (#2107)
   ['SELECT sport_event_slot_tiers', 2],
   // The slot definitions the events play, read with them (#2010), the event's tier slots (#2044), and

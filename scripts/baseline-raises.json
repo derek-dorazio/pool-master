@@ -1296,6 +1296,108 @@
       "key": "own:packages/shared/dto/bracket-seats.dto.ts",
       "now": 1,
       "reason": "#2182: the slot bracket seats response schema is exported for its functional test's contract verification, as other DTO files' response schemas are"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toMlbSeeds",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNbaSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNhlSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toWnbaSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlayoffSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BracketShapeKind",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlayoffsBracketShape",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DivisionBracketConference",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toPlayoffsBracket",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasWholeFirstRound",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundWeeks",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "survivorWeekKey",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "weekRounds",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "currentWeekRound",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundWeek",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "weekNumberOfRound",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "outcomeOfRound",
+      "now": 0,
+      "reason": "retired by #2016"
     }
   ]
 }

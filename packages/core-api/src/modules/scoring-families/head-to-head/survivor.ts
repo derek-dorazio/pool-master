@@ -22,9 +22,9 @@ import { MatchStatus, SurvivorWeekOutcome, winnerParticipantId, type SportEventR
 
 /** One week of the entry's season, as its read sees it. */
 export interface SurvivorWeek {
+  /** The covered slot the week is (#2016): a regular-season week, or one round of a playoff. */
+  contestSeasonSlotId: string;
   sportEventId: string;
-  /** The round of the event the week is: 1 for a regular-season week, which has one. */
-  roundNumber: number;
   /** Whether the week's first game has kicked off: a week not started decides nothing yet. */
   started: boolean;
   /** The week was cancelled: it counts for nothing, so nobody is out for it. */
@@ -41,8 +41,8 @@ export interface SurvivorWeek {
 
 /** The entry's outcome for one week, or null for a week it no longer plays or that decides nothing. */
 export interface SurvivorWeekResult {
-  sportEventId: string;
-  roundNumber: number;
+  /** The covered slot the week is (#2016). */
+  contestSeasonSlotId: string;
   outcome: SurvivorWeekOutcome | null;
 }
 
@@ -82,7 +82,7 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
   let livesLost = 0;
   for (const week of weeks) {
     if (eliminatedAt !== null || week.cancelled) {
-      results.push({ sportEventId: week.sportEventId, roundNumber: week.roundNumber, outcome: null });
+      results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome: null });
       continue;
     }
     if (week.submitted && week.pickedParticipantId !== null) {
@@ -105,7 +105,7 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
         eliminatedAt = results.length;
       }
     }
-    results.push({ sportEventId: week.sportEventId, roundNumber: week.roundNumber, outcome });
+    results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome });
   }
   return { weeks: results, eliminatedAt, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds };
 }

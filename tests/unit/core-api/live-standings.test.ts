@@ -581,8 +581,10 @@ describe('LiveStandings.queueDue', () => {
       mode: 'STRAIGHT_UP',
       againstTheSpread: false,
       weeks: weekIds.map((sportEventId, index) => ({
+        contestSeasonSlotId: `slot-${sportEventId}`,
         sportEventId,
         name: `Week ${String(index + 1)}`,
+        roundOfEvent: false,
         startDate: new Date(0),
         status: index === 0 ? SportEventStatus.COMPLETED : SportEventStatus.SCHEDULED,
         started: index === 0,
@@ -602,6 +604,7 @@ describe('LiveStandings.queueDue', () => {
         displayPosition: String(entry.position),
         totalPoints: entry.total,
         weeks: weekIds.map((sportEventId, index) => ({
+          contestSeasonSlotId: `slot-${sportEventId}`,
           sportEventId,
           submitted: index === 0 && entry.week1 !== null,
           points: index === 0 ? entry.week1?.points ?? null : null,
@@ -679,11 +682,11 @@ describe('LiveStandings.queueDue', () => {
     return {
       contestId,
       weeks: weekIds.map((sportEventId, index) => ({
+        contestSeasonSlotId: `slot-${sportEventId}`,
         sportEventId,
         weekNumber: index + 1,
-        roundNumber: 1,
-        roundCount: 1,
         name: `Week ${String(index + 1)}`,
+        roundOfEvent: false,
         startDate: new Date(0),
         status: index === 0 ? SportEventStatus.COMPLETED : SportEventStatus.SCHEDULED,
         started: index === 0,
@@ -703,6 +706,7 @@ describe('LiveStandings.queueDue', () => {
         position: entry.position,
         displayPosition: entry.displayPosition ?? String(entry.position),
         weeks: weekIds.map((sportEventId, index) => ({
+          contestSeasonSlotId: `slot-${sportEventId}`,
           sportEventId,
           roundNumber: 1,
           outcome: index === 0
@@ -1046,17 +1050,19 @@ describe('LiveStandings.queueDue', () => {
       { entryId: 'e1', squad: ben.squad, position: 1, weeksSurvived: 1 },
       { entryId: 'e2', squad: ben.squad, position: 2, weeksSurvived: 0, outInWeek1: { team: 'Chicago Bears' } },
     ]);
-    board.weeks[0] = { ...board.weeks[0], roundNumber: 2, roundCount: 2 };
-    board.entries[1] = { ...board.entries[1], weeks: board.entries[1].weeks.map((week, index) => (index === 0 ? { ...week, roundNumber: 2 } : week)) };
+    // Week 1's event plays a second covered slot (a playoff's next round), so the board names the
+    // week by its slot and flags it a round of its event: the email reads both as they are.
+    board.weeks[0] = { ...board.weeks[0], name: 'Divisional Round', roundOfEvent: true };
+    board.weeks[1] = { ...board.weeks[1], sportEventId: week1.id, roundOfEvent: true };
     survivorBoards.set(contest.id, board);
 
     await standings().queueDue(after(settledAt, 31));
     const [toBen] = emailsTo(ben.user.id);
-    expect(toBen.textBody).toContain('Entry e2 is out: Chicago Bears didn\'t win in round 2 of Week 1.');
+    expect(toBen.textBody).toContain('Entry e2 is out: Chicago Bears didn\'t win in the Divisional Round of Week 1.');
 
     outbox.rows.length = 0;
     positions.clear();
-    survivorBoards.set(contest.id, { ...board, weeks: board.weeks.slice(1) });
+    survivorBoards.set(contest.id, { ...board, weeks: board.weeks.slice(2) });
     const again = new Date('2026-09-15T05:00:00.000Z');
     world.slotStandings.clear();
     await settle(contest.id, week1.id, 'e1', again);

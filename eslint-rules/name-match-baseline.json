@@ -1,4 +1,3 @@
 {
-  "$comment": "#2114 -- domain lookups by name per production file, read by poolmaster/no-name-match (eslint.config.js). Owners: prisma-event-page-repository #2010 (slice 11 drops EventSeries); series-playoff-bracket #2052 (slice 21b). Counts only fall; rules:check:baseline-ratchet refuses a raise unless scripts/baseline-raises.json declares it.",
-  "packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoff-bracket.ts": 1
+  "$comment": "#2114 -- domain lookups by name per production file, read by poolmaster/no-name-match (eslint.config.js). No file is grandfathered: the last, series-playoff-bracket.ts, was deleted by #2182. Counts only fall; rules:check:baseline-ratchet refuses a raise unless scripts/baseline-raises.json declares it."
 }

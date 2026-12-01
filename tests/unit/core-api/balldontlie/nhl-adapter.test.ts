@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -29,8 +29,6 @@ const gamesRoute: FakeRoute = pagedRoute(games, (row, query) => {
 const defaultRoutes: Record<string, FakeRoute> = {
   '/nhl/v1/games': gamesRoute,
   '/nhl/v1/teams': pagedRoute(teamRows),
-  // Only the 2024 season is ranked; any other season's standings are empty.
-  '/nhl/v1/standings': ({ query }) => ({ body: query.get('season') === '2024' ? readBalldontlieFixture('nhl', 'standings-2024.json') : { data: [] } }),
 };
 
 function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { adapter: BalldontlieAdapter; api: FakeBalldontlie; restore: () => void } {
@@ -110,51 +108,27 @@ describe('BalldontlieAdapter (NHL)', () => {
   });
 
   describe('getEventDetails', () => {
-    it('gives a finished postseason with its sixteen teams, by the feed\'s raw ids', async () => {
+    it('gives a finished postseason with its sixteen teams, by the feed\'s raw ids, from its games alone', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
 
-      expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY, status: 'COMPLETED', fieldLocked: true });
+      expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY, status: 'COMPLETED', fieldLocked: true, rounds: 4 });
       expect(detail?.participants).toHaveLength(16);
       expect(detail?.participants[0]).toMatchObject({ externalId: '1', name: 'Washington Capitals', abbreviation: 'WSH' });
-      expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100', '/nhl/v1/standings?season=2024']);
+      expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);
     });
 
-    it('builds the bracket by division, East first: each division\'s winner against a wild card and its second against its third, home ice by points', async () => {
+    it('gives each series as a game and no bracket or seed of its own: the Season\'s seats are the bracket, and a root admin sets its seeds', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
 
-      const team = (id: number) => String(id);
-      // Atlantic: Toronto v Ottawa (a wild card), Tampa Bay v Florida. Metropolitan: Washington v
-      // Montreal, Carolina v New Jersey. Central: Winnipeg v St. Louis, Dallas v Colorado. Pacific:
-      // Vegas v Minnesota, Los Angeles v Edmonton.
-      expect(detail?.bracket?.filter((match) => match.roundNumber === 1).map((match) => [match.matchNumber, match.regionLabel, match.homeTeamExternalId, match.awayTeamExternalId])).toEqual([
-        [1, 'East', team(5), team(6)],
-        [2, 'East', team(8), team(7)],
-        [3, 'East', team(1), team(2)],
-        [4, 'East', team(3), team(4)],
-        [5, 'West', team(9), team(10)],
-        [6, 'West', team(11), team(12)],
-        [7, 'West', team(13), team(14)],
-        [8, 'West', team(16), team(15)],
-      ]);
-      // Washington (111 points) hosts the East final over Toronto (108); Winnipeg (116) the Stanley Cup Final.
-      expect(detail?.bracket?.filter((match) => match.roundNumber > 1).map((match) => [match.roundNumber, match.matchNumber, match.regionLabel])).toEqual([
-        [2, 1, 'East'], [2, 2, 'East'], [2, 3, 'West'], [2, 4, 'West'], [3, 1, 'East'], [3, 2, 'West'], [4, 1, null],
-      ]);
-      const at = (roundNumber: number, matchNumber: number) =>
-        detail?.bracket?.find((match) => match.roundNumber === roundNumber && match.matchNumber === matchNumber);
-      expect([at(2, 1), at(2, 2), at(3, 1), at(3, 2)].map((match) => match?.advancesTo)).toEqual([
-        { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY },
-        { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME },
-        { roundNumber: 4, matchNumber: 1, side: MatchSide.AWAY },
-        { roundNumber: 4, matchNumber: 1, side: MatchSide.HOME },
-      ]);
       expect(detail?.games).toHaveLength(15);
+      expect(detail?.bracket).toBeUndefined();
+      expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
     });
 
     it('gives a postseason under way with the teams its games have so far', async () => {

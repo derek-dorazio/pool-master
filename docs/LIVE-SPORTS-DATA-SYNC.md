@@ -430,14 +430,13 @@ earliest one.
 | NFL postseason | Games, and its field with seeds 1–7 per conference from `/nfl/v1/standings` (`playoff_seed`); the bracket is the Season's seats, which those seeds fill. |
 | NCAA men's tournament | Full bracket from `/ncaab/v1/bracket`; the First Four is round 1, each game's winner advancing into its round of 64 side (#2184). **Which regions meet in the semifinals is read from `region_id` order, which the vendor does not promise**: check it before a live tournament (`crossRegionPairings` log, `EVENT-SETUP-PROCEDURES.md` *Knockout brackets*). |
 | NCAA women's, College Football Playoff | Games only: the women's bracket has no region and the CFP feed has no committee seeds, so an admin builds the bracket and the sync only links games to open matches. |
-| NBA, WNBA playoffs | Each series as one game; once the first round is out, a fixed bracket seeded from standings (`series-playoff-bracket.ts`). |
-| NHL playoffs | As the NBA, seeded by division from standings points (`toNhlSeedRanks`). |
-| MLB postseason | As the NBA, six seeds per league with byes for the top two (`toMlbSeeds`). |
+| NBA, NHL, MLB playoffs | Each series as one game, and the teams its games have; the bracket is the Season's seats. The feed sends no seed, so a root admin sets them (`set-bracket-seeds` skill); until then `BRACKET_SEATS_EMPTY` stays open. |
+| WNBA playoffs | As the NBA, with each team's seed from `/wnba/v1/standings` (`playoff_seed`), which fills the seats. |
 | World Cup knockout | Single games, bracket read back from the final through each match's team sources (`toWorldCupBracket`); third place is left out. |
 
-When standings are refused or don't place the whole first round, the read logs it
-(`standingsRefused`, `bracketUnplaced`) and loads games without a bracket. Games without a bracket
-never replace a multi-round event's bracket; a draft only takes their kickoffs.
+When the WNBA's standings are refused, the read logs it (`standingsRefused`) and loads the field
+unseeded, so its seats wait for a root admin. Games without a bracket never replace a multi-round
+event's bracket; a draft only takes their kickoffs.
 
 ## 4. Triggers, jobs and Activity
 

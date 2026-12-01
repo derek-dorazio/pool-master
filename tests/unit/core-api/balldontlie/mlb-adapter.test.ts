@@ -1,10 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
-import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { fakeLogger } from '../../../support/fake-logger';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 
 /**
@@ -30,8 +29,6 @@ const gamesRoute: FakeRoute = pagedRoute(games, (row, query) => {
 const defaultRoutes: Record<string, FakeRoute> = {
   '/mlb/v1/games': gamesRoute,
   '/mlb/v1/teams': () => ({ body: readBalldontlieFixture('mlb', 'teams.json') }),
-  // Only the 2025 season is ranked; any other season's standings are empty.
-  '/mlb/v1/standings': ({ query }) => ({ body: query.get('season') === '2025' ? readBalldontlieFixture('mlb', 'standings-2025.json') : { data: [] } }),
 };
 
 function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW, logger?: FastifyBaseLogger): { adapter: BalldontlieAdapter; api: FakeBalldontlie; restore: () => void } {
@@ -105,19 +102,20 @@ describe('BalldontlieAdapter (MLB)', () => {
   });
 
   describe('getEventDetails', () => {
-    it('gives a finished postseason with its twelve teams, by the feed\'s raw ids', async () => {
+    it('gives a finished postseason with its twelve teams, by the feed\'s raw ids, from its games alone', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
-      expect(detail).toMatchObject({ externalId: 'mlb-2025-postseason', sport: Sport.BASEBALL, status: 'COMPLETED', fieldLocked: true });
+      expect(detail).toMatchObject({ externalId: 'mlb-2025-postseason', sport: Sport.BASEBALL, status: 'COMPLETED', fieldLocked: true, rounds: 4 });
       expect(detail?.participants).toHaveLength(12);
       expect(detail?.participants[0]).toMatchObject({ externalId: '10', name: 'New York Yankees', abbreviation: 'NYY' });
-      expect(requestLine(harness.api)).toEqual(['/mlb/v1/games?seasons[]=2025&postseason=true&per_page=100', '/mlb/v1/standings?season=2025', '/mlb/v1/teams?']);
+      expect(detail?.games).toHaveLength(11);
+      expect(requestLine(harness.api)).toEqual(['/mlb/v1/games?seasons[]=2025&postseason=true&per_page=100']);
     });
 
-    it('builds the bracket with each league\'s top two seeds waiting out the Wild Card Series, and puts them in the field before they play', async () => {
+    it('gives each series as a game and no bracket or seed of its own, reading no standings: the Season\'s seats are the bracket, and a root admin sets its seeds', async () => {
       // The Wild Card Series alone: Toronto, Seattle, Milwaukee and Philadelphia have no game yet.
       const wildCard = games.filter((game) => game.date < '2025-10-04');
       const harness = setup({ ...defaultRoutes, '/mlb/v1/games': pagedRoute(wildCard) });
@@ -125,74 +123,11 @@ describe('BalldontlieAdapter (MLB)', () => {
 
       const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
-      const team = (id: number) => String(id);
-      expect(detail?.participants.map((participant) => participant.externalId)).toEqual(expect.arrayContaining([team(14), team(25), team(19), team(22)]));
-      expect(detail).toMatchObject({ rounds: 4 });
-      expect(detail?.participants).toHaveLength(12);
-      // AL: New York 4 v Boston 5 and Cleveland 3 v Detroit 6; Toronto (1) and Seattle (2) wait. NL likewise.
-      expect(detail?.bracket?.map((match) => [match.matchNumber, match.roundNumber, match.regionLabel, match.homeTeamExternalId, match.awayTeamExternalId, match.advancesTo])).toEqual([
-        [1, 1, 'AL', team(10), team(2), { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY }],
-        [2, 1, 'AL', team(6), team(7), { roundNumber: 2, matchNumber: 2, side: MatchSide.AWAY }],
-        [3, 1, 'NL', team(16), team(24), { roundNumber: 2, matchNumber: 3, side: MatchSide.AWAY }],
-        [4, 1, 'NL', team(18), team(17), { roundNumber: 2, matchNumber: 4, side: MatchSide.AWAY }],
-        [1, 2, 'AL', team(14), null, { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME }],
-        [2, 2, 'AL', team(25), null, { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY }],
-        [3, 2, 'NL', team(19), null, { roundNumber: 3, matchNumber: 2, side: MatchSide.HOME }],
-        [4, 2, 'NL', team(22), null, { roundNumber: 3, matchNumber: 2, side: MatchSide.AWAY }],
-        [1, 3, 'AL', null, null, { roundNumber: 4, matchNumber: 1, side: MatchSide.HOME }],
-        [2, 3, 'NL', null, null, { roundNumber: 4, matchNumber: 1, side: MatchSide.AWAY }],
-        [1, 4, null, null, null, null],
-      ]);
+      expect(detail?.participants).toHaveLength(8);
+      expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail?.games).toHaveLength(4);
-    });
-
-    it('builds no bracket, and adds no team, while the standings seed no league', async () => {
-      const harness = setup({ ...defaultRoutes, '/mlb/v1/standings': () => ({ body: { data: [] } }) });
-      restore = harness.restore;
-
-      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
-
       expect(detail?.bracket).toBeUndefined();
-      expect(detail?.games).toHaveLength(11);
-      expect(requestLine(harness.api).filter((line) => line.startsWith('/mlb/v1/teams'))).toEqual([]);
-    });
-
-    it('still gives the field and every series as a game, with no bracket, when the plan does not include the teams list, and warns', async () => {
-      const logger = fakeLogger();
-      const harness = setup({ ...defaultRoutes, '/mlb/v1/teams': () => ({ status: 401, body: { error: 'Unauthorized' } }) }, NOW, logger);
-      restore = harness.restore;
-
-      const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
-
-      expect(detail).toMatchObject({ rounds: 4 });
-      expect(detail?.participants).toHaveLength(12);
-      expect(detail?.games).toHaveLength(11);
-      expect(detail?.bracket).toBeUndefined();
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'balldontlie.playoffs.teamsRefused', league: 'mlb', season: 2025, status: 401 }),
-        expect.any(String),
-      );
-      expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'balldontlie.playoffs.bracketUnplaced' }), expect.any(String));
-    });
-
-    it('fails the read when the teams list fails for any reason but the plan, so an outage still shows', async () => {
-      const harness = setup({ ...defaultRoutes, '/mlb/v1/teams': () => ({ status: 400, body: { error: 'Bad request' } }) });
-      restore = harness.restore;
-
-      await expect(harness.adapter.getEventDetails('mlb-2025-postseason', null)).rejects.toThrow('/mlb/v1/teams');
-    });
-
-    it('warns that the bracket is left to an admin when the standings seed no league', async () => {
-      const logger = fakeLogger();
-      const harness = setup({ ...defaultRoutes, '/mlb/v1/standings': () => ({ body: { data: [] } }) }, NOW, logger);
-      restore = harness.restore;
-
-      await harness.adapter.getEventDetails('mlb-2025-postseason', null);
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'balldontlie.playoffs.bracketUnplaced', league: 'mlb', season: 2025, rankedTeams: 0 }),
-        expect.any(String),
-      );
+      expect(requestLine(harness.api).filter((line) => !line.startsWith('/mlb/v1/games'))).toEqual([]);
     });
 
     it('gives nothing for a postseason the vendor has no games in yet', async () => {

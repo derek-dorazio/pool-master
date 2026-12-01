@@ -50,7 +50,7 @@ function fakeTx(options: {
       updateMany: jest.fn(() => Promise.resolve({ count: 0 })),
     },
     contest: { findUnique: jest.fn(() => Promise.resolve(options.contest === undefined ? null : options.contest)) },
-    contestSeasonSlot: { findFirst: jest.fn(() => Promise.resolve({ id: 'covered-slot-1' })) },
+    contestSeasonSlot: { findMany: jest.fn(() => Promise.resolve([{ id: 'covered-slot-1', seasonSlot: { eventSlot: { sportEventId: 'event-1', rounds: [{ roundNumber: 1 }] } } }])) },
     contestDraw: { create: jest.fn(options.drawCreate ?? (() => Promise.resolve({ drawnAt: DRAWN_AT }))) },
   };
 }
