@@ -19515,16 +19515,6 @@ export interface components {
                     /** @description 1 for the contest's first week. */
                     weekNumber: number;
                 }[];
-                /** @description The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order. */
-                slotWeeks: {
-                    /**
-                     * Format: uuid
-                     * @description A covered slot of this event (#2016).
-                     */
-                    contestSeasonSlotId: string;
-                    /** @description 1 for the contest's first week. */
-                    weekNumber: number;
-                }[];
             } | null;
             /**
              * @description The entry's status for this event: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted event counts.
