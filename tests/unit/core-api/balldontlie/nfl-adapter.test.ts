@@ -202,6 +202,22 @@ describe('BalldontlieAdapter (NFL)', () => {
     expect(requestLine(harness.api)).toEqual(['/nfl/v1/teams?']);
   });
 
+  it('lists the teams of the one league its code names, with each team\'s conference, for the Season\'s team list, and refuses a code it does not read or a plan that refuses the teams', async () => {
+    const harness = setup();
+    restore = harness.restore;
+
+    const teams = await harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl' });
+
+    expect(teams).toHaveLength(14);
+    expect(teams[0]).toMatchObject({ externalId: '17', name: 'Kansas City Chiefs', conference: { providerCode: 'AFC' } });
+    expect(requestLine(harness.api)).toEqual(['/nfl/v1/teams?']);
+    await expect(harness.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'cfl' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
+
+    const refused = setup({ ...defaultRoutes, '/nfl/v1/teams': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
+    restore = () => { harness.restore(); refused.restore(); };
+    await expect(refused.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
+  });
+
   it('lists no participants for a sport it does not cover', async () => {
     const harness = setup();
     restore = harness.restore;

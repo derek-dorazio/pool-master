@@ -25,6 +25,7 @@ import {
   integrationEventLifecycle,
   integrationSportEventServices,
   integrationSyncFindings,
+  integrationSeasonTeams,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
@@ -83,7 +84,8 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
   const prisma = getAppPrisma();
   const sync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
-    seasonSchedule: { listSeasonEvents: async () => events },
+    seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [] },
+    seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,

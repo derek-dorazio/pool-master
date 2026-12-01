@@ -1,4 +1,4 @@
-import { EventGrouping, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotWindowStatus, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { codePlaysByBracket, EventGrouping, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotWindowStatus, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
@@ -269,5 +269,58 @@ describe('eventGroupOf', () => {
 
     expect(eventGroupOf({ ...week, eventGrouping: EventGrouping.EVENT_PER_SLOT })).toBe('week-1');
     expect(eventGroupOf({ ...week, eventGrouping: EventGrouping.ONE_EVENT })).toBe('regular-season');
+  });
+});
+
+describe('codePlaysByBracket', () => {
+  const firstRound = slot('first-round', 'POST:1');
+  const semis = slot('semis', 'POST:2');
+  const series = (teams: readonly string[]) => game('2027-04-20T23:00:00Z', teams);
+
+  it('gives a game with no code the code of the slot whose match its two teams hold, in either home and away order', () => {
+    const holders = [
+      { seasonSlotId: 'first-round', teamFeedIds: ['t1', 't8'] as const },
+      { seasonSlotId: 'semis', teamFeedIds: ['t1', 't4'] as const },
+    ];
+
+    const coded = codePlaysByBracket([series(['t8', 't1']), series(['t4', 't1'])], holders, [firstRound, semis]);
+
+    expect(coded.map((each) => each.code)).toEqual(['POST:1', 'POST:2']);
+  });
+
+  it('makes one play of the games coded for one slot, from the first game\'s start to the last\'s, with every game id', () => {
+    const holders = [
+      { seasonSlotId: 'first-round', teamFeedIds: ['t1', 't8'] as const },
+      { seasonSlotId: 'first-round', teamFeedIds: ['t4', 't5'] as const },
+    ];
+    const one = { code: null, startsAt: new Date('2027-04-18T19:00:00Z'), endsAt: new Date('2027-04-28T23:00:00Z'), teams: ['t1', 't8'], gameIds: ['11', '12'] };
+    const other = { code: null, startsAt: new Date('2027-04-19T19:00:00Z'), endsAt: new Date('2027-05-01T23:00:00Z'), teams: ['t5', 't4'], gameIds: ['21'] };
+
+    expect(codePlaysByBracket([one, other], holders, [firstRound, semis])).toEqual([
+      { code: 'POST:1', startsAt: new Date('2027-04-18T19:00:00Z'), endsAt: new Date('2027-05-01T23:00:00Z'), gameIds: ['11', '12', '21'] },
+    ]);
+  });
+
+  it('leaves a game no match holds yet without a code, so a later round before its winners advance is never guessed', () => {
+    const holders = [{ seasonSlotId: 'first-round', teamFeedIds: ['t1', 't8'] as const }];
+
+    expect(codePlaysByBracket([series(['t1', 't4'])], holders, [firstRound, semis])[0].code).toBeNull();
+  });
+
+  it('leaves a game without a code when matches of two slots would both hold its teams', () => {
+    const holders = [
+      { seasonSlotId: 'first-round', teamFeedIds: ['t1', 't8'] as const },
+      { seasonSlotId: 'semis', teamFeedIds: ['t8', 't1'] as const },
+    ];
+
+    expect(codePlaysByBracket([series(['t1', 't8'])], holders, [firstRound, semis])[0].code).toBeNull();
+  });
+
+  it('keeps a coded play\'s code and a game with no teams as they are, earliest first, and places nothing in a slot with no provider code', () => {
+    const holders = [{ seasonSlotId: 'windowed', teamFeedIds: ['t1', 't8'] as const }];
+    const coded = { code: 'POST:3', startsAt: new Date('2027-05-01T00:00:00Z'), endsAt: new Date('2027-05-01T00:00:00Z'), teams: ['t1', 't8'] };
+    const noTeams = { code: null, startsAt: new Date('2027-05-01T00:00:00Z'), endsAt: new Date('2027-05-01T00:00:00Z') };
+
+    expect(codePlaysByBracket([coded, noTeams, series(['t1', 't8'])], holders, [slot('windowed', null)])).toEqual([series(['t1', 't8']), coded, noTeams]);
   });
 });

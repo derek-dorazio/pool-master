@@ -4,7 +4,7 @@
   "SportLeague": 17,
   "Participant": 15,
   "SportLeagueSeasonParticipantTeam": 10,
-  "SportLeagueSeasonTeamConference": 6,
+  "SportLeagueSeasonTeam": 6,
   "ParticipantProviderMapping": 8,
   "Contest": 12,
   "Cup": 8,
@@ -58,7 +58,7 @@
   "SportLeagueSeasonPhase": 5,
   "SportLeagueSeasonCompetition": 7,
   "SportLeagueSeasonCompetitionSlot": 18,
-  "SportLeagueSeasonCompetitionSlotBracketSeat": 11,
+  "SportLeagueSeasonCompetitionSlotBracketSeat": 12,
   "SportLeagueSeasonCompetitionSlotProviderMapping": 5,
   "SportLeagueSeasonCompetitionSlotGameProviderMapping": 5
 }

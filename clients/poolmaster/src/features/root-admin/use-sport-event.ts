@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { getEvent, getEventBracket, getEventSlotBracketSeats, listEventPlayerField, listEventSlotParticipants, listEventSlotTiebreakers, listEventSlotTiers } from '@/lib/api';
+import { getEvent, getEventBracket, getSeasonSlotBracketSeats, listEventPlayerField, listEventSlotParticipants, listEventSlotTiebreakers, listEventSlotTiers } from '@/lib/api';
 import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
 import type {
   SportEventDto,
   SportEventParticipantDto,
   SportEventPlayerFieldRowDto,
   SportEventRoundMatchDto,
-  SlotBracketSeatsDto,
+  SeasonSlotBracketSeatsDto,
   SportEventSlotTiebreakerDto,
   SportEventTierDto,
 } from '@/lib/api';
@@ -122,18 +122,18 @@ export function useSportEventSlotTiebreakersQuery(eventId: string) {
   });
 }
 
-/** A slot's Season bracket seats (#2182) and the field rows each seed group's seats can take; empty for a slot with none. */
-export function useSlotBracketSeatsQuery(eventId: string, seasonSlotId: string) {
+/** A Season slot's bracket seats (#2182, #2053) and the Season's teams each seed group's seats can take; empty for a slot with none. */
+export function useSeasonSlotBracketSeatsQuery(seasonSlotId: string) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.slotBracketSeats(eventId, seasonSlotId),
-    queryFn: async (): Promise<SlotBracketSeatsDto> => {
-      const response = await getEventSlotBracketSeats({ path: { eventId, seasonSlotId } });
+    queryKey: QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seasonSlotId),
+    queryFn: async (): Promise<SeasonSlotBracketSeatsDto> => {
+      const response = await getSeasonSlotBracketSeats({ path: { seasonSlotId } });
       if (!response.data?.slot) {
-        throwApiError(response.error, 'Slot bracket seats response is missing data.');
+        throwApiError(response.error, 'Season slot bracket seats response is missing data.');
       }
       return response.data.slot;
     },
-    enabled: eventId !== '' && seasonSlotId !== '',
+    enabled: seasonSlotId !== '',
     retry: false,
   });
 }

@@ -41,6 +41,37 @@ export interface BracketSeatTeam {
   participantId: string | null;
 }
 
+/**
+ * One match of a Season slot and the provider's feed ids of the two teams holding it (#2182): a
+ * first-round pair of seats both filled, or a stored match whose two sides are set.
+ */
+export interface BracketMatchHolder {
+  seasonSlotId: string;
+  teamFeedIds: readonly [string, string];
+}
+
+/** A team of the Season a seat can take, with its Season conference. */
+export interface SeasonSeatTeam {
+  participantId: string;
+  name: string;
+  conferenceId: string;
+}
+
+/**
+ * A Season slot's seats as a root admin sets them before or after its event exists (#2182, #2053):
+ * every seat of its competition this Season (a team holds one of them at most), its competition's
+ * seed groups, the Season's teams, and the event on the slot, if one plays it yet.
+ */
+export interface SeasonSlotBracketSeats {
+  seasonSlotId: string;
+  sportLeagueId: string;
+  /** The event playing the slot, and whether it is still a draft; null while no event plays it. */
+  event: { id: string; isDraft: boolean } | null;
+  seats: BracketSeat[];
+  seedGroups: EventSeedGroup[];
+  teams: SeasonSeatTeam[];
+}
+
 export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
@@ -49,4 +80,16 @@ export interface BracketSeatRepository {
    * its seat's, which seed tiers, the upset bonus and SEEDS_PRESENT read.
    */
   setTeams(teams: readonly BracketSeatTeam[], seeds?: readonly FieldSeed[]): Promise<void>;
+  /**
+   * Each match of these Season slots (of the one Season) whose two teams are known, with their feed ids at the
+   * provider the league's selected provider mapping names: the seats of a match both filled, and every stored match of an event on one of the
+   * slots with both sides set. A team the provider has no mapping for leaves its match out. A
+   * fixed number of statements however many slots, seats and matches.
+   */
+  findMatchHolders(sportLeagueSeasonId: string, seasonSlotIds: readonly string[], sportLeagueProviderMappingId: string): Promise<BracketMatchHolder[]>;
+  /**
+   * A Season slot's seats with what setting them needs; null for a slot that does not exist. A
+   * fixed number of statements however many seats and teams.
+   */
+  findForSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats | null>;
 }
