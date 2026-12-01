@@ -1,6 +1,6 @@
 import { SportStat } from '@poolmaster/shared/domain';
 import type { GamePlayerScoreRepository, GamePlayerStatRepository } from '@poolmaster/shared/db';
-import { GamePlayerScoreConflictError, GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
+import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 
 const GAME = { sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchId: 'match-1', sportLeagueId: 'league-1', platformScoringProfileIds: ['profile-1'] };
 
@@ -46,7 +46,7 @@ describe('GamePlayerScoreService.scoreGames when another scoring of the same Gam
   it('fails with a conflict, leaving the job retry to score again, when the second write is refused too', async () => {
     const { scores, writes } = scoresRefusing(2);
     await expect(new GamePlayerScoreService({ scores, stats: statsGrowing() }).scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1'] }))
-      .rejects.toBeInstanceOf(GamePlayerScoreConflictError);
+      .rejects.toMatchObject({ name: 'GamePlayerScoreConflictError' });
     expect(writes).toHaveLength(2);
   });
 });

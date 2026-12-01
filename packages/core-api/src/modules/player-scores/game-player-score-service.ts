@@ -25,7 +25,7 @@ export interface GamePlayerScoreCounts {
 }
 
 /** A scoring of the same Games wrote first twice running: the job fails and its retry scores again. */
-export class GamePlayerScoreConflictError extends Error {
+class GamePlayerScoreConflictError extends Error {
   constructor(sportEventRoundMatchGameIds: readonly string[]) {
     super(`Another scoring of Games ${sportEventRoundMatchGameIds.join(', ')} wrote first twice`);
     this.name = 'GamePlayerScoreConflictError';
