@@ -17,8 +17,11 @@ const AUTOMATIC_RELEASE_ONLY_CHECKS: ReadonlySet<ReleaseCheckKey> = new Set([
   ReleaseCheckKey.CONTEST_SETUPS_ON,
 ]);
 
-/** Which releases a failing check of this key holds, for every key but the seeds check, whose hold depends on the window. */
-export function releaseCheckHoldOf(key: Exclude<ReleaseCheckKey, typeof ReleaseCheckKey.SEEDS_PRESENT>): ReleaseCheckHold {
+/** The checks whose hold depends on the automatic release window (#2049): seeds and seats. */
+export type WindowedReleaseCheckKey = typeof ReleaseCheckKey.SEEDS_PRESENT | typeof ReleaseCheckKey.SEATS_FILLED;
+
+/** Which releases a failing check of this key holds, for every key but the seeds and seats checks, whose hold depends on the window. */
+export function releaseCheckHoldOf(key: Exclude<ReleaseCheckKey, WindowedReleaseCheckKey>): ReleaseCheckHold {
   return AUTOMATIC_RELEASE_ONLY_CHECKS.has(key) ? ReleaseCheckHold.AUTOMATIC_RELEASE : ReleaseCheckHold.EVERY_RELEASE;
 }
 
@@ -60,6 +63,7 @@ export type ReleaseCheck = { passed: boolean; holds: ReleaseCheckHold } & (
   | { key: typeof ReleaseCheckKey.PRICES_ASSIGNED; value: number | null }
   | { key: typeof ReleaseCheckKey.BRACKET_COMPLETE; value: string[] }
   | { key: typeof ReleaseCheckKey.SEEDS_PRESENT; value: number }
+  | { key: typeof ReleaseCheckKey.SEATS_FILLED; value: number }
   | { key: typeof ReleaseCheckKey.CONTEST_SETUPS_ON; value: number }
 );
 

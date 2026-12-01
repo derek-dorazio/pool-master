@@ -21,7 +21,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 
 const PROVIDER = 'balldontlie';
 /** An event none of whose slots has a bracket seat: its bracket is the provider's. */
-const NO_SEATS = { findForEvent: () => Promise.resolve(null), setTeams: () => Promise.resolve() };
+const NO_SEATS = { seatedBracket: () => Promise.resolve({ kind: 'NONE' as const }) };
 /** The provider's ids for the regular-season week and the postseason the tests sync. */
 const WEEK_EVENT = 'nfl-2026-week-11';
 const POSTSEASON_EVENT = 'nfl-2026-postseason';

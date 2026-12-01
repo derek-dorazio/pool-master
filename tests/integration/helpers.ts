@@ -252,7 +252,7 @@ export function integrationSlotStatuses(
 
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
-  return createSportEventServices(prisma, undefined, integrationEventLifecycle(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), providers);
+  return createSportEventServices(prisma, undefined, integrationEventLifecycle(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), integrationSyncFindings(prisma), providers);
 }
 
 /**
@@ -431,7 +431,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
-    sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, providers).sportEvents,
+    sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), providers).sportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     syncRuns: providerSyncRuns,
     jobs: backgroundJobs.queue,
@@ -493,6 +493,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     prefix: '/api/v1/events', eventLifecycleService, ingestionService, providerRegistry, cdn, domainEvents, leaderboards, webhookProviderIds,
     slotTiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents }),
     slotStatuses,
+    findings: integrationSyncFindings(prisma),
   });
   testApp.register(sportsModule, { prefix: '/api/v1/sports' });
   testApp.register(eventPagesModule, { prefix: '/api/v1/event-pages' });

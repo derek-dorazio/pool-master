@@ -356,6 +356,28 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2, status: SportEventParticipantStatus.WITHDRAWN });
   });
 
+  it('refuses any seed change on a synced event (409 SPORT_EVENT_SEEDS_FROM_FEED), draft or not, since its seeds come only from its feed (#2182)', async () => {
+    const store = new InMemorySportEvents();
+    const sport = store.addSport(Sport.BASKETBALL);
+    const sportLeague = store.addSportLeague(sport.id);
+    const event = store.addSlottedEvent({
+      sportLeagueId: sportLeague.id, sport: Sport.BASKETBALL, status: SportEventStatus.DRAFT,
+      providerRef: { providerId: 'balldontlie', externalId: 'nba-playoffs' }, syncProviderId: 'balldontlie',
+    });
+    const service = new SportEventParticipantService({
+      sportEvents: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(),
+      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), domainEvents: new RecordingDomainEvents(),
+    });
+    const okc = store.addToField(event.id, store.addParticipant(sport.id, 'Thunder').id, { seedNumber: 1, ranking: 1 });
+
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 2 }]))
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_FROM_FEED', statusCode: 409 });
+    expect(okc.seedNumber).toBe(1);
+    // A seed sent unchanged is no change, so the rest of the row still saves.
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 1, ranking: 2 }]);
+    expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
+  });
+
   it('changes a bracket\'s seeds freely while the event is a draft', async () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { seedNumber: 1 });

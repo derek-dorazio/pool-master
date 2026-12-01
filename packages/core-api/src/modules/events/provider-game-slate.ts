@@ -1,7 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type {
-  BracketSeatRepository,
   ParticipantProviderMappingRepository,
   SportEventRoundMatchGameCreate,
   SportEventRoundMatchGameRepository,
@@ -33,7 +32,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ProviderBracketMatch, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
-import { seatTeamsFromField, seededBracketOf, withSeatTeams } from './seeded-bracket';
+import type { BracketSeatService } from './bracket-seat-service';
 import type { BracketMatchInput, BracketSideInput, SportEventBracketService } from './sport-event-bracket-service';
 import type { SportEventRoundService } from './sport-event-round-service';
 
@@ -51,7 +50,7 @@ export interface ProviderGameSlateDeps {
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   /** A postseason event's Season seats (#2182), which its bracket is built from. */
-  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams'>;
+  seats: Pick<BracketSeatService, 'seatedBracket'>;
   bracket: Pick<SportEventBracketService, 'loadBracket' | 'updateMatch' | 'proposeRoundMatchups' | 'setRoundMatchups'>;
   rounds: Pick<SportEventRoundService, 'listRounds' | 'reschedule'>;
   logger?: FastifyBaseLogger;
@@ -212,7 +211,7 @@ export class ProviderGameSlateService {
       // A seated postseason's bracket is its seats' (#2182), never the provider's. Games with no
       // bracket load only into a one-round event (a game week): on a longer event they are one
       // round's games, and loading them would wipe the bracket an admin built.
-      const seeded = await this.seededBracket(event, neutralRounds);
+      const seeded = await this.deps.seats.seatedBracket(event, neutralRounds);
       const load = seeded.kind === 'SEATED' ? seeded.bracket
         : seeded.kind === 'UNREADABLE' ? null
           : input.bracket !== undefined ? bracketOf(input.bracket, fieldRowOf, neutralRounds) : event.roundCount === 1 ? slate : null;
@@ -238,25 +237,6 @@ export class ProviderGameSlateService {
     const placed = await this.placeReseededRounds(event, stored, slate);
     const current = placed.length === 0 ? stored : await this.deps.matches.findBySportEvent(event.id);
     return this.updateMatches(event, current, slate, placed);
-  }
-
-  /**
-   * A draft's bracket from its Season's seats (#2182): each seat takes the field team the feed
-   * seeded into it, then the generic rule lays the seats onto the event's rounds. NONE for an event
-   * with no seats; UNREADABLE, logged, for seats whose shape the rule cannot read.
-   */
-  private async seededBracket(event: SportEvent, neutralRounds: ReadonlySet<number>): Promise<{ kind: 'NONE' } | { kind: 'UNREADABLE' } | { kind: 'SEATED'; bracket: BracketMatchInput[] }> {
-    const data = await this.deps.seats.findForEvent(event.id);
-    if (data === null) return { kind: 'NONE' };
-    const field = await this.deps.field.findBySportEvent(event.id);
-    const teams = seatTeamsFromField(data, field);
-    if (teams.length > 0) await this.deps.seats.setTeams(teams);
-    const built = seededBracketOf(data, withSeatTeams(data.seats, teams), field, neutralRounds);
-    if ('problems' in built) {
-      this.deps.logger?.error({ sportEventId: event.id, problems: built.problems }, 'Left a seeded event\'s bracket unloaded: the rule cannot read its seats');
-      return { kind: 'UNREADABLE' };
-    }
-    return { kind: 'SEATED', bracket: built.bracket };
   }
 
   /** Moves each round whose matches have a kickoff to the earliest of them; a round with none keeps its date. */
