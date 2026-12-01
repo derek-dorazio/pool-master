@@ -33,7 +33,6 @@ export function playerRating(input: {
   const fill = input.baselineRating * baselineFillPercent / 100;
   const window = [...played, ...Array.from({ length: gamesCounted - played.length }, () => fill)];
   const kept = [...window].sort((left, right) => left - right).slice(Math.min(lowestDropped, window.length - 1));
-  if (kept.length === 0) return 0;
   return roundRating(kept.reduce((total, value) => total + value, 0) / kept.length);
 }
 
