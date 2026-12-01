@@ -1356,6 +1356,48 @@
       "key": "hasWholeFirstRound",
       "now": 0,
       "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundWeeks",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "survivorWeekKey",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "weekRounds",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "currentWeekRound",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundWeek",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "weekNumberOfRound",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "outcomeOfRound",
+      "now": 0,
+      "reason": "retired by #2016"
     }
   ]
 }

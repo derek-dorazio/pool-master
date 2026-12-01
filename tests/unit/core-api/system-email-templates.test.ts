@@ -483,7 +483,7 @@ describe('pool-master-98i system email templates', () => {
         ...standings,
         cut: [],
         champions: [{ entryName: 'Blue Devils', entryUrl: url('entry-blue'), team: 'Duke', alive: true, maxPossiblePoints: 280 }],
-        out: [{ entryName: 'Bears Believer', entryUrl: url('entry-bears'), team: 'Chicago', roundNumber: null }],
+        out: [{ entryName: 'Bears Believer', entryUrl: url('entry-bears'), team: 'Chicago', roundName: null }],
       }, UTC);
 
       expect(message.html).toContain(`<a href="${url('entry-blue')}"`);
@@ -590,8 +590,8 @@ describe('pool-master-98i system email templates', () => {
         entryCount: 3,
         cut: [],
         out: [
-          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', roundNumber: null },
-          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=sleepy', team: null, roundNumber: null },
+          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', roundName: null },
+          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=sleepy', team: null, roundName: null },
         ],
       }, UTC);
 
@@ -633,10 +633,10 @@ describe('pool-master-98i system email templates', () => {
         ...standings,
         moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, eventName: 'NFL Playoffs', stillIn: 4 },
         cut: [],
-        out: [{ entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', roundNumber: 2 }],
+        out: [{ entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', roundName: 'Divisional Round' }],
       }, UTC);
 
-      expect(message.text).toContain('Bears Believer is out: Chicago Bears didn\'t win in round 2 of NFL Playoffs.');
+      expect(message.text).toContain('Bears Believer is out: Chicago Bears didn\'t win in the Divisional Round of NFL Playoffs.');
     });
   });
 

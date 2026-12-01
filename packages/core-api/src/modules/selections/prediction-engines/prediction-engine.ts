@@ -55,22 +55,34 @@ export interface PredictionSeason {
   eliminatedInWeek: number | null;
   /** Each field row of this week's event, by id, to its participant. */
   participantIdOf: ReadonlyMap<string, string>;
-  /** Each game of the event, by match id, to its round: a playoff's rounds are each a week (#785). */
-  roundOf: ReadonlyMap<string, number>;
-  /** The event's first round, whose pick submitting the event needs. */
-  firstRoundNumber: number;
-  /** Each of the event's rounds to its week number in the contest. */
-  weekNumberOfRound: ReadonlyMap<number, number>;
-  /** Each of the event's covered slots (`contestSeasonSlotId`) to its week number in the contest (#2016). */
+  /**
+   * Each game of the event in a slot the contest covers, by match id, to that slot's
+   * `contestSeasonSlotId`: each covered slot is a week (#785, #2016). A game in a slot the contest
+   * leaves out (a play-in) has none.
+   */
+  slotOfGame: ReadonlyMap<string, string>;
+  /** The event's first covered slot, whose pick submitting the event needs; null when it covers none yet. */
+  firstSlotId: string | null;
+  /** Each of the event's covered slots to its week number in the contest (#2016). */
   weekNumberOfSlot: ReadonlyMap<string, number>;
-  /** The week number of the event's first round. */
+  /** The event's weeks in play order, each named and flagged as the survivor season decides (#2016). */
+  slotWeeks: readonly SurvivorSlotWeek[];
+  /** The week number of the event's first covered slot. */
   firstWeekNumber: number;
   /**
-   * The entry's outcome for each of the event's rounds, as its season decides it (#1992): a lost
-   * week is LIFE_LOST while the entry keeps a life, ELIMINATED when it was its last. Null for a
-   * round that has not started, is cancelled, or comes after the entry went out.
+   * The entry's outcome for each of the event's covered slots, as its season decides it (#1992): a
+   * lost week is LIFE_LOST while the entry keeps a life, ELIMINATED when it was its last. Null for
+   * a week that has not started, is cancelled, or comes after the entry went out.
    */
-  outcomeOfRound: ReadonlyMap<number, SurvivorWeekOutcome | null>;
+  outcomeOfSlot: ReadonlyMap<string, SurvivorWeekOutcome | null>;
+}
+
+/** One of an event's survivor weeks as its pick screen names it (#2016). */
+export interface SurvivorSlotWeek {
+  contestSeasonSlotId: string;
+  weekNumber: number;
+  name: string;
+  roundOfEvent: boolean;
 }
 
 /** One pick as the week's rules read it: the team it says wins (#2016: no tie picks). */

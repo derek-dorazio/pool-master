@@ -495,8 +495,8 @@ export class LiveStandings implements DueNotifications {
       if (week?.sportEventId !== sportEvent.id) continue;
       outThisWeek.set(entry.entryId, {
         entryName: entry.entryName,
-        team: entry.weeks.find((candidate) => candidate.sportEventId === week.sportEventId && candidate.roundNumber === week.roundNumber)?.team ?? null,
-        roundNumber: week.roundCount > 1 ? week.roundNumber : null,
+        team: entry.weeks.find((candidate) => candidate.contestSeasonSlotId === week.contestSeasonSlotId)?.team ?? null,
+        roundName: week.roundOfEvent ? week.name : null,
       });
     }
     return {
@@ -660,3 +660,4 @@ function cutNews(
     return names.length > 0 ? [{ entryName: row.entryName, entryUrl: entryUrlOf(row.entryId), names }] : [];
   });
 }
+

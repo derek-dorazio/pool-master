@@ -61,7 +61,7 @@ function deps(events: SportEvent[], matches: SportEventRoundMatch[], entries: Co
 }
 
 describe('loadSurvivorWeeks', () => {
-  it('makes each covered slot a week in the contest\'s play order with its own slot\'s games, and gives a slot with no games yet a week of round 1 (#2016)', async () => {
+  it('makes each covered slot a week in the contest\'s play order with its own slot\'s games, named by its event, and gives a slot with no games yet a week of round 1 (#2016)', async () => {
     const kickoff = new Date('2026-09-27T17:00:00.000Z');
     const weeks = await loadSurvivorWeeks(
       deps([week('week-b', kickoff), week('week-a', kickoff)], [game('g1', 'week-a')]),
@@ -69,9 +69,9 @@ describe('loadSurvivorWeeks', () => {
       NOW,
     );
 
-    expect(weeks.map((each) => [each.weekNumber, each.contestSeasonSlotId, each.roundNumber, each.roundCount, each.games.length])).toEqual([
-      [1, slotOfWeek('week-b'), 1, 1, 0],
-      [2, slotOfWeek('week-a'), 1, 1, 1],
+    expect(weeks.map((each) => [each.weekNumber, each.contestSeasonSlotId, each.roundNumber, each.name, each.roundOfEvent, each.games.length])).toEqual([
+      [1, slotOfWeek('week-b'), 1, 'week-b', false, 0],
+      [2, slotOfWeek('week-a'), 1, 'week-a', false, 1],
     ]);
   });
 

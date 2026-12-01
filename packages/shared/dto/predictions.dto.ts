@@ -86,13 +86,11 @@ export type GamePicksUsedTeamDto = z.infer<typeof GamePicksUsedTeamDtoSchema>;
 export const GamePicksSurvivorDtoSchema = z.object({
   eliminatedInWeek: z.number().int().nullable().describe('The week number (1 for the contest\'s first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.'),
   usedTeams: z.array(GamePicksUsedTeamDtoSchema).nullable().describe('The teams the entry picked in its other submitted weeks, a lost week\'s included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team\'s entry, as they could show picks not yet revealed.'),
-  roundWeeks: z.array(z.object({
-    roundNumber: z.number().int(),
-    weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
-  })).describe('The week number each of this event\'s rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week.'),
   slotWeeks: z.array(z.object({
     contestSeasonSlotId: z.uuid().describe('A covered slot of this event (#2016).'),
     weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
+    name: z.string().describe('What the week is called, as on the survivor leaderboard: its slot\'s label for a playoff round, else the event\'s name.'),
+    roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard.'),
   })).describe('The week number each of this event\'s covered slots is (#2016): a regular-season week\'s one slot, or each round of a playoff, in play order.'),
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
@@ -224,9 +222,8 @@ export const SurvivorLeaderboardWeekDtoSchema = z.object({
   contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry\'s weeks and a screen\'s week key by.'),
   sportEventId: z.uuid(),
   weekNumber: z.number().int().describe('1 for the contest\'s first week, by start date.'),
-  roundNumber: z.number().int().describe('The round of the event the week is (#785): 1 for a regular-season week, which is an event of one round; each round of a playoff bracket is a week of its own.'),
-  roundCount: z.number().int().describe('The event\'s number of rounds, for the round\'s name: 1 for a regular-season week.'),
-  name: z.string().describe('The event\'s name; a playoff round is named by its round number and the event\'s round names.'),
+  name: z.string().describe('What the week is called: the event\'s name, or for one of several covered slots of its event (a playoff round), its slot\'s label ("Divisional Round").'),
+  roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (#785, #2016): a playoff\'s round, shown as a round rather than a week.'),
   startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
   status: z.enum(SportEventStatus),
   started: z.boolean().describe('Whether the week\'s first game has kicked off: an entry not submitted by then is out.'),
@@ -249,7 +246,6 @@ export type SurvivorLeaderboardPickGameDto = z.infer<typeof SurvivorLeaderboardP
 export const SurvivorLeaderboardEntryWeekDtoSchema = z.object({
   contestSeasonSlotId: z.uuid().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
   sportEventId: z.uuid(),
-  roundNumber: z.number().int().describe('The round of the event the week is, as on the contest\'s weeks.'),
   outcome: z.enum(SurvivorWeekOutcome).nullable().describe('SURVIVED when the picked team won or its game was cancelled. After a loss, a tie or a week not submitted by its first kickoff: LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last. PENDING while the game is unplayed. Null before the week starts, for a cancelled week, and for weeks after the entry went out.'),
   team: z.string().nullable().describe('The team the entry picked, once its game has kicked off. Null before then, and with no pick.'),
   teamShortName: z.string().nullable().describe('The picked team\'s short name ("KC") when it has one, shown with the team; else null.'),

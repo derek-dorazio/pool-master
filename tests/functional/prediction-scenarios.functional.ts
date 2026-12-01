@@ -304,9 +304,14 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       const perfectChoice = (roundNumber: number) => (teams: string[]) => expectDefined(teams.find((team) => !used.has(team) && won(roundNumber, team)
         && (roundNumber === played.rounds || !won(roundNumber + 1, team))), `a round ${roundNumber} pick`);
 
+      // The contest's covered slots, in play order: its weeks.
+      const coveredSlots = expectDefined(contest.data).contest.coveredSlots;
+      // poolmaster-allow-position: covered slots come in play order, the first is the first week
+      const firstCoveredSeasonSlotId = expectDefined(coveredSlots.at(0)).seasonSlotId;
       // A survivor's weeks are the slots the contest covers (#2016): a play-in it leaves out is no
       // week, so the picks start at the first covered round, its teams placed before the event starts.
-      const firstRound = Math.min(...expectDefined((await view(perfect)).survivor).roundWeeks.map((week) => week.roundNumber));
+      const firstWeek = (await view(perfect)).games.filter((game) => game.slot.seasonSlotId === firstCoveredSeasonSlotId);
+      const firstRound = Math.min(...firstWeek.map((game) => game.roundNumber));
       for (let roundNumber = 2; roundNumber <= firstRound; roundNumber += 1) await placeSeedRound(a, eventId, seed, roundNumber);
       await survivorPick(perfect, firstRound, perfectChoice(firstRound));
       await survivorPick(rival, firstRound, (teams) => expectDefined(teams.find((team) => expectDefined(played.losers.get(firstRound)).has(nameOfRow(team))), 'a first-week loser'));
@@ -325,7 +330,8 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
 
       const board = expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: other.client, path: { contestId } })).data);
       const weeksPlayed = played.rounds - firstRound + 1;
-      expect(board.weeks.map((week) => week.roundNumber)).toEqual(Array.from({ length: weeksPlayed }, (_, index) => firstRound + index));
+      expect(board.weeks.map((week) => week.contestSeasonSlotId)).toEqual(coveredSlots.map((slot) => slot.contestSeasonSlotId));
+      expect(coveredSlots).toHaveLength(weeksPlayed);
       expect(board.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived])).toEqual([
         [perfect.entryId, true, null, weeksPlayed],
         [rival.entryId, false, 1, 0],

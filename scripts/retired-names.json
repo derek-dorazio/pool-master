@@ -236,7 +236,14 @@
     "PlayoffsBracketShape": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
     "DivisionBracketConference": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
     "toPlayoffsBracket": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
-    "hasWholeFirstRound": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted"
+    "hasWholeFirstRound": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
+    "roundWeeks": "#2016 (17.C2b): slotWeeks, a survivor week per covered slot",
+    "survivorWeekKey": "#2016 (17.C2b): the week's contestSeasonSlotId",
+    "weekRounds": "#2016 (17.C2b): eventWeeks, the event's covered slots",
+    "currentWeekRound": "#2016 (17.C2b): currentEventWeek",
+    "roundWeek": "#2016 (17.C2b): slotWeek, a covered slot's games",
+    "weekNumberOfRound": "#2016 (17.C2b): weekNumberOfSlot",
+    "outcomeOfRound": "#2016 (17.C2b): outcomeOfSlot"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -473,5 +480,12 @@
   "PlayoffsBracketShape": 0,
   "DivisionBracketConference": 0,
   "toPlayoffsBracket": 0,
-  "hasWholeFirstRound": 0
+  "hasWholeFirstRound": 0,
+  "roundWeeks": 0,
+  "survivorWeekKey": 0,
+  "weekRounds": 0,
+  "currentWeekRound": 0,
+  "roundWeek": 0,
+  "weekNumberOfRound": 0,
+  "outcomeOfRound": 0
 }

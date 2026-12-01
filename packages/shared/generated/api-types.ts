@@ -19227,12 +19227,10 @@ export interface components {
                 sportEventId: string;
                 /** @description 1 for the contest's first week, by start date. */
                 weekNumber: number;
-                /** @description The round of the event the week is (#785): 1 for a regular-season week, which is an event of one round; each round of a playoff bracket is a week of its own. */
-                roundNumber: number;
-                /** @description The event's number of rounds, for the round's name: 1 for a regular-season week. */
-                roundCount: number;
-                /** @description The event's name; a playoff round is named by its round number and the event's round names. */
+                /** @description What the week is called: the event's name, or for one of several covered slots of its event (a playoff round), its slot's label ("Divisional Round"). */
                 name: string;
+                /** @description Whether the week is one of several covered slots of its event (#785, #2016): a playoff's round, shown as a round rather than a week. */
+                roundOfEvent: boolean;
                 /**
                  * Format: date-time
                  * @description The week's first kickoff.
@@ -19277,8 +19275,6 @@ export interface components {
                     contestSeasonSlotId: string;
                     /** Format: uuid */
                     sportEventId: string;
-                    /** @description The round of the event the week is, as on the contest's weeks. */
-                    roundNumber: number;
                     /**
                      * @description SURVIVED when the picked team won or its game was cancelled. After a loss, a tie or a week not submitted by its first kickoff: LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry's last. PENDING while the game is unplayed. Null before the week starts, for a cancelled week, and for weeks after the entry went out.
                      * @enum {string|null}
@@ -19511,12 +19507,6 @@ export interface components {
                     /** @description The week the entry picked it in, 1 for the contest's first week. */
                     weekNumber: number;
                 }[] | null;
-                /** @description The week number each of this event's rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week. */
-                roundWeeks: {
-                    roundNumber: number;
-                    /** @description 1 for the contest's first week. */
-                    weekNumber: number;
-                }[];
                 /** @description The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order. */
                 slotWeeks: {
                     /**
@@ -19526,6 +19516,10 @@ export interface components {
                     contestSeasonSlotId: string;
                     /** @description 1 for the contest's first week. */
                     weekNumber: number;
+                    /** @description What the week is called, as on the survivor leaderboard: its slot's label for a playoff round, else the event's name. */
+                    name: string;
+                    /** @description Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard. */
+                    roundOfEvent: boolean;
                 }[];
             } | null;
             /**

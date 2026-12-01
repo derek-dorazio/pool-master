@@ -18,8 +18,10 @@ type Week = SurvivorLeaderboardResponse['weeks'][number];
 const weekName = (shown: Week) => shown.name;
 const kickoff = (startsAt: string) => `kickoff ${startsAt}`;
 
+/** A pick in the week of `sportEventId` (week 1 unless told otherwise), keyed by that week's covered slot. */
 function pick(overrides: Partial<Pick> = {}): Pick {
-  return { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', roundNumber: 1, outcome: 'SURVIVED', team: 'Kansas City Chiefs', teamShortName: 'KC', game: null, ...overrides };
+  const sportEventId = overrides.sportEventId ?? 'week-1';
+  return { contestSeasonSlotId: `slot-${sportEventId}`, sportEventId, outcome: 'SURVIVED', team: 'Kansas City Chiefs', teamShortName: 'KC', game: null, ...overrides };
 }
 
 function game(overrides: Partial<NonNullable<Pick['game']>> = {}): NonNullable<Pick['game']> {
@@ -31,7 +33,7 @@ function game(overrides: Partial<NonNullable<Pick['game']>> = {}): NonNullable<P
 
 function week(weekNumber: number, overrides: Partial<Week> = {}): Week {
   return {
-    contestSeasonSlotId: `slot-week-${weekNumber}`, sportEventId: `week-${weekNumber}`, weekNumber, roundNumber: 1, roundCount: 1, name: `Week ${weekNumber}`,
+    contestSeasonSlotId: `slot-week-${weekNumber}`, sportEventId: `week-${weekNumber}`, weekNumber, name: `Week ${weekNumber}`, roundOfEvent: false,
     startDate: '2026-09-01T00:00:00.000Z', status: 'COMPLETED', started: true, aliveCount: 2, ...overrides,
   };
 }
@@ -155,7 +157,8 @@ describe('survivorEarlierLabel', () => {
   it('names a run of earlier weeks by their numbers, and a playoff\'s earlier rounds as rounds', () => {
     expect(survivorEarlierLabel([week(6), week(1)])).toBe('Weeks 1–6');
     expect(survivorEarlierLabel([week(1)])).toBe('Week 1');
-    expect(survivorEarlierLabel([week(2, { roundCount: 3, roundNumber: 2 }), week(1, { roundCount: 3 })])).toBe('Earlier rounds');
+    // A playoff's rounds are covered slots of one event, each a week the API flags a round.
+    expect(survivorEarlierLabel([week(2, { roundOfEvent: true }), week(1, { roundOfEvent: true })])).toBe('Earlier rounds');
   });
 });
 

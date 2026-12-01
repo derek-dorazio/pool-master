@@ -32,7 +32,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   ContestEntryStatus,
   ContestStatus,
-  MatchStatus,
   PickEmMode,
   ContestType,
   contestEntrySlotStatus,
@@ -85,6 +84,7 @@ import {
   type PicksScore,
   type PredictionIssue,
   type PredictionSeason,
+  type SurvivorSlotWeek,
   type WeekPrediction,
 } from './prediction-engines/prediction-engine';
 import { selectionErrors, type SelectionError } from './selection-errors';
@@ -208,9 +208,8 @@ export interface GamePicksSurvivorView {
   eliminatedInWeek: number | null;
   /** The teams, by participant, the entry picked in its other submitted weeks, each with the week number it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
   usedTeams: { participantId: string; weekNumber: number }[] | null;
-  /** The week number of each of this event's rounds. */
-  roundWeeks: { roundNumber: number; weekNumber: number }[];
-  slotWeeks: { contestSeasonSlotId: string; weekNumber: number }[];
+  /** The week number of each of this event's covered slots, in play order (#2016). */
+  slotWeeks: SurvivorSlotWeek[];
 }
 
 /** A game setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
@@ -372,7 +371,7 @@ export class PredictionService {
       const game = gamesById.get(pick.sportEventRoundMatchId);
       if (!game) throw selectionErrors.gameNotFound(pick.sportEventRoundMatchId, context.sportEvent.id);
       this.assertGameOpen(context, game);
-      this.assertNotEliminated(context, game.roundNumber);
+      this.assertNotEliminated(context, game.id);
       // A team withdrawn after the draw (#704) is in no game: an earlier pick of it stands, a new one can't.
       if (context.withdrawn.has(pick.sportEventParticipantId)) {
         throw selectionErrors.teamNotInGame(pick.sportEventParticipantId, game.id);
@@ -430,7 +429,7 @@ export class PredictionService {
     const game = context.games.find((candidate) => candidate.id === input.sportEventRoundMatchId);
     if (!game) throw selectionErrors.gameNotFound(input.sportEventRoundMatchId, context.sportEvent.id);
     this.assertGameOpen(context, game);
-    this.assertNotEliminated(context, game.roundNumber);
+    this.assertNotEliminated(context, game.id);
 
     // Judged against the picks as they stand under the entry's lock (#1268): a game with no pick
     // there has nothing to clear.
@@ -666,13 +665,14 @@ export class PredictionService {
 
   /**
    * A survivor entry that is out picks no later week: none of this event's, when it went out
-   * before the event, and in a playoff (#785) no round after the one that put it out. `roundNumber`
-   * is the round being picked; null checks the event's first.
+   * before the event, and in a playoff (#785) no covered slot after the one that put it out.
+   * `gameId` is the game being picked, read in its slot's week; null checks the event's first.
    */
-  private assertNotEliminated(context: WeekContext, roundNumber: number | null): void {
+  private assertNotEliminated(context: WeekContext, gameId: string | null): void {
     const season = context.season;
     if (season === null || season.eliminatedInWeek === null) return;
-    const weekNumber = roundNumber === null ? season.firstWeekNumber : season.weekNumberOfRound.get(roundNumber) ?? season.firstWeekNumber;
+    const slotId = gameId === null ? undefined : season.slotOfGame.get(gameId);
+    const weekNumber = slotId === undefined ? season.firstWeekNumber : season.weekNumberOfSlot.get(slotId) ?? season.firstWeekNumber;
     if (season.eliminatedInWeek < weekNumber) throw selectionErrors.entryEliminated(context.entry.id, season.eliminatedInWeek);
   }
 
@@ -745,7 +745,7 @@ export class PredictionService {
 
   /**
    * What a game setup's rules make of an event: the games an entry picks (never a cancelled
-   * game, and in a bracket only its covered rounds', #2014), the mode and spread, whether ties may be picked, the
+   * game, and only its covered slots', #2014, #2016), the mode and spread, whether ties may be picked, the
    * window the picks close on, the seeds and withdrawals a bracket resolves with, and the
    * tiebreaker game. A saved week and a setup's preview both start here.
    */
@@ -756,9 +756,9 @@ export class PredictionService {
     matches: SportEventRoundMatch[],
     field: SportEventParticipant[],
   ): WeekSetup {
-    const games = rules.contestType === ContestType.BRACKET
-      ? contestBracketGames(matches, coverage)
-      : matches.filter((match) => match.status !== MatchStatus.CANCELLED);
+    // Every contest type picks only its covered slots' games (#2014, #2016): a survivor pick on a
+    // play-in the template leaves out would count toward no week and still use its team up.
+    const games = contestBracketGames(matches, coverage);
     const engine = getPredictionEngine(rules.contestType);
     return {
       engine,
@@ -809,19 +809,19 @@ export class PredictionService {
       reuseTeamsOnceAllUsed ? await this.deps.field.countDistinctParticipants(contest.sportEventIds) : null,
     );
     const ownWeeks = weeks.filter((week) => week.event.id === sportEventId);
-    const outcomeOfSlot = new Map(run.weeks.map((result) => [result.contestSeasonSlotId, result.outcome]));
+    const outcomeOfRun = new Map(run.weeks.map((result) => [result.contestSeasonSlotId, result.outcome]));
     const first = ownWeeks.at(0);
     return {
       // Season weeks are numbered from 1 in week order, one to each entry week.
       usedTeamWeeks: new Map([...usedTeamWeekIndexes].map(([participantId, index]) => [participantId, index + 1])),
       eliminatedInWeek: run.eliminatedAt === null ? null : run.eliminatedAt + 1,
       participantIdOf: new Map(field.map((row) => [row.id, row.participantId])),
-      roundOf: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.roundNumber] as const))),
-      firstRoundNumber: first?.roundNumber ?? 1,
-      weekNumberOfRound: new Map(ownWeeks.map((week) => [week.roundNumber, week.weekNumber])),
-      firstWeekNumber: first?.weekNumber ?? 1,
-      outcomeOfRound: new Map(ownWeeks.map((week) => [week.roundNumber, outcomeOfSlot.get(week.contestSeasonSlotId) ?? null])),
+      slotOfGame: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const))),
+      firstSlotId: first?.contestSeasonSlotId ?? null,
       weekNumberOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, week.weekNumber])),
+      slotWeeks: ownWeeks.map(({ contestSeasonSlotId, weekNumber, name, roundOfEvent }) => ({ contestSeasonSlotId, weekNumber, name, roundOfEvent })),
+      firstWeekNumber: first?.weekNumber ?? 1,
+      outcomeOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, outcomeOfRun.get(week.contestSeasonSlotId) ?? null])),
     };
   }
 
@@ -844,7 +844,7 @@ export class PredictionService {
         pick: shown ? prediction : null,
         pickScore: shown && prediction !== null ? score?.picks.get(match.id) ?? null : null,
         survivorOutcome: shown && prediction !== null && context.season !== null
-          ? context.season.outcomeOfRound.get(context.season.roundOf.get(match.id) ?? match.roundNumber) ?? null
+          ? context.season.outcomeOfSlot.get(context.season.slotOfGame.get(match.id) ?? '') ?? null
           : null,
       };
     });
@@ -869,8 +869,7 @@ export class PredictionService {
         usedTeams: ownEntry
           ? [...context.season.usedTeamWeeks].map(([participantId, weekNumber]) => ({ participantId, weekNumber }))
           : null,
-        roundWeeks: [...context.season.weekNumberOfRound].map(([roundNumber, weekNumber]) => ({ roundNumber, weekNumber })),
-        slotWeeks: [...context.season.weekNumberOfSlot].map(([contestSeasonSlotId, weekNumber]) => ({ contestSeasonSlotId, weekNumber })),
+        slotWeeks: [...context.season.slotWeeks],
       },
       status,
       submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,
@@ -961,7 +960,7 @@ export class PredictionService {
    * next week on. Null when no week of this event is closed off by it.
    */
   private eliminatedInWeekShown(season: PredictionSeason): number | null {
-    const lastWeek = Math.max(season.firstWeekNumber, ...season.weekNumberOfRound.values());
+    const lastWeek = Math.max(season.firstWeekNumber, ...season.weekNumberOfSlot.values());
     return season.eliminatedInWeek !== null && season.eliminatedInWeek < lastWeek ? season.eliminatedInWeek : null;
   }
 

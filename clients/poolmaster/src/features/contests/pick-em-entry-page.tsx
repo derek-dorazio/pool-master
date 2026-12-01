@@ -38,21 +38,20 @@ import { PickEmGames } from './pick-em-games';
 import {
   canChangeWeek,
   confidencePicks,
-  currentWeekRound,
+  currentEventWeek,
+  eventWeeks,
   firstKickoff,
   isPlayoffSurvivor,
   isSurvivorWeek,
   missedWeek,
-  roundWeek,
+  slotWeek,
   survivorPickTeam,
   teamPick,
   tiebreakerLabel,
-  weekRounds,
   weekSubmitHint,
   type PickEmGame,
   type PickEmTeam,
 } from './pick-em-week';
-import { useEventRoundNames } from './use-bracket-round-label';
 import { useContestEntryQuery } from './use-contest-entries';
 import { gameEntryFinish, SUBMIT_CLOSED } from './game-entry-finish';
 import { useEntryName } from './use-entry-name';
@@ -77,10 +76,9 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   // The week being picked, else the latest played, until the member switches.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
   const sportEventId = requestedEventId ?? eventOfCurrentSlot(contest)?.sportEventId ?? '';
-  // A playoff survivor pool's round on screen (#785), until the member switches: the one being picked.
-  const [requestedRound, setRequestedRound] = useState<number | null>(null);
-  const eventRounds = useEventRoundNames(sportEventId);
-  const nameOfRound = eventRounds.nameOfRound;
+  // A playoff survivor pool's week on screen (#785): a covered slot of the event (#2016), until the
+  // member switches the one being picked.
+  const [requestedSlotId, setRequestedSlotId] = useState<string | null>(null);
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
   const eventStart = contestEventStart(contest.sport);
@@ -105,12 +103,11 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     saveMutation.reset();
     submitMutation.reset();
     setTiebreakerDraft(null);
-    setRequestedRound(null);
+    setRequestedSlotId(null);
     setRequestedEventId(next);
   };
 
-  // The page waits for its event's round names too, so a round never shows as "Round N" first (#2200).
-  if (gamePicksQuery.isLoading || entryQuery.isLoading || eventRounds.isLoading) {
+  if (gamePicksQuery.isLoading || entryQuery.isLoading) {
     return <LoadingState body="Loading picks..." />;
   }
   if (gamePicksQuery.isError || !gamePicksQuery.data) {
@@ -125,10 +122,10 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
 
   const eventPicks = gamePicksQuery.data;
   const isPlayoff = isPlayoffSurvivor(eventPicks);
-  const rounds = weekRounds(eventPicks);
-  const round = requestedRound !== null && rounds.includes(requestedRound) ? requestedRound : currentWeekRound(eventPicks);
-  // A playoff round reads as a week of its own; any other event is one week.
-  const gamePicks = isPlayoff ? roundWeek(eventPicks, round) : eventPicks;
+  const weeks = eventWeeks(contest, eventPicks);
+  const week = weeks.find((each) => each.contestSeasonSlotId === requestedSlotId) ?? currentEventWeek(eventPicks, weeks);
+  // A playoff's covered slot reads as a week of its own; any other event is one week.
+  const gamePicks = isPlayoff && week !== null ? slotWeek(eventPicks, week, weeks) : eventPicks;
   /** What one pick covers: a week, or a playoff's round. */
   const period = isPlayoff ? 'round' : 'week';
   const entrySummary = entryQuery.data?.entry ?? null;
@@ -137,16 +134,16 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const kickoff = firstKickoff(gamePicks.games);
   const isSurvivor = isSurvivorWeek(gamePicks);
   const eliminatedInWeek = gamePicks.survivor?.eliminatedInWeek ?? null;
-  // A contest of one playoff event counts its weeks by the event's rounds.
-  const eliminatedRound = isPlayoff && contest.sportEvents.length === 1 && eliminatedInWeek !== null ? rounds.at(eliminatedInWeek - 1) ?? null : null;
-  // A used team names the week it was picked in; a week that is one of this playoff's rounds, by the round's name.
+  // A week that is one of this playoff's covered slots goes by the name the API gives it; any other by its number.
+  const weekOfNumber = (weekNumber: number | null) => (isPlayoff ? weeks.find((each) => each.weekNumber === weekNumber) ?? null : null);
+  const eliminatedWeek = weekOfNumber(eliminatedInWeek);
+  // A used team names the week it was picked in.
   const usedWeekName = (weekNumber: number) => {
-    const round = isPlayoff ? eventPicks.survivor?.roundWeeks.find((week) => week.weekNumber === weekNumber)?.roundNumber : undefined;
-    return round === undefined ? displayString('word.weekNumber', { n: weekNumber }) : nameOfRound(round);
+    const used = weekOfNumber(weekNumber);
+    return used === null ? displayString('word.weekNumber', { n: weekNumber }) : used.name;
   };
-  const eliminatedIn = eliminatedRound !== null ? `the ${nameOfRound(eliminatedRound)}` : `week ${eliminatedInWeek ?? ''}`;
-  // poolmaster-allow-position: weekRounds sorts round numbers ascending: the lowest is the first round
-  const roundNeedsPick = isPlayoff && round !== rounds.at(0) && canChangeWeek(gamePicks) && gamePicks.pickedCount === 0;
+  const eliminatedIn = eliminatedWeek !== null ? `the ${eliminatedWeek.name}` : `week ${eliminatedInWeek ?? ''}`;
+  const roundNeedsPick = isPlayoff && week !== weeks.at(0) && canChangeWeek(gamePicks) && gamePicks.pickedCount === 0;
   const survivorTeam = isSurvivor ? survivorPickTeam(gamePicks) : null;
 
   const save = (body: SaveGamePicksRequest) => {
@@ -232,9 +229,9 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
       />
       {isPlayoff ? (
         <FormField className="max-w-md" label="Round">
-          <Select data-testid="survivor-round-switcher" onChange={(event) => setRequestedRound(Number(event.target.value))} value={String(round)}>
-            {rounds.map((roundNumber) => (
-              <option key={roundNumber} value={roundNumber}>{nameOfRound(roundNumber)}</option>
+          <Select data-testid="survivor-round-switcher" onChange={(event) => setRequestedSlotId(event.target.value)} value={week?.contestSeasonSlotId ?? ''}>
+            {weeks.map((each) => (
+              <option key={each.contestSeasonSlotId} value={each.contestSeasonSlotId}>{each.name}</option>
             ))}
           </Select>
         </FormField>
