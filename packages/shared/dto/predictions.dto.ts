@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
+import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
 import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
 
 // --- Requests ---
@@ -77,6 +77,13 @@ export const GamePickGameDtoSchema = z.object({
 }).describe('One game of the event with the entry\'s pick on it.');
 export type GamePickGameDto = z.infer<typeof GamePickGameDtoSchema>;
 
+export const VoidedGamePickDtoSchema = z.object({
+  sportEventRoundMatchId: z.uuid().describe('The game the pick was on, no longer one of this week\'s `games`.'),
+  team: GamePickTeamDtoSchema.nullable().describe('The team picked; null when it is no longer in the event\'s field.'),
+  reason: z.enum(PredictionVoidReason).describe('Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.'),
+}).describe('A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used.');
+export type VoidedGamePickDto = z.infer<typeof VoidedGamePickDtoSchema>;
+
 export const GamePicksUsedTeamDtoSchema = z.object({
   participantId: z.uuid().describe('The team, by participant: the same team in every week\'s field.'),
   weekNumber: z.number().int().describe('The week the entry picked it in, 1 for the contest\'s first week.'),
@@ -116,7 +123,8 @@ export const GamePicksResponseSchema = z.object({
   tiebreakerMax: z.number().int().describe('The highest tiebreaker a save takes; 0 is the lowest. A higher one is refused with 400.'),
   points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick. Null on another team\'s entry until all its picks are revealed.'),
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is.'),
-  games: z.array(GamePickGameDtoSchema).describe('The event\'s games in game-number order. Cancelled games are left out: they are not picked.'),
+  games: z.array(GamePickGameDtoSchema).describe('The event\'s games in game-number order. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
+  voidedPicks: z.array(VoidedGamePickDtoSchema).describe('The entry\'s picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team\'s entry.'),
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
 export type GamePicksResponse = z.infer<typeof GamePicksResponseSchema>;
 

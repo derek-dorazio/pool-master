@@ -46864,7 +46864,73 @@
               "additionalProperties": false,
               "description": "One game of the event with the entry's pick on it."
             },
-            "description": "The event's games in game-number order. Cancelled games are left out: they are not picked."
+            "description": "The event's games in game-number order. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016)."
+          },
+          "voidedPicks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportEventRoundMatchId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The game the pick was on, no longer one of this week's `games`."
+                },
+                "team": {
+                  "description": "The team picked; null when it is no longer in the event's field.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "sportEventParticipantId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The team's field row in the event: what a pick names."
+                    },
+                    "participantId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "seedNumber": {
+                      "description": "The team's seed in the event (\"1\" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "sportEventParticipantId",
+                    "participantId",
+                    "name",
+                    "seedNumber"
+                  ],
+                  "additionalProperties": false
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "GAME_MOVED",
+                    "GAME_POSTPONED"
+                  ],
+                  "description": "Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week."
+                }
+              },
+              "required": [
+                "sportEventRoundMatchId",
+                "team",
+                "reason"
+              ],
+              "additionalProperties": false,
+              "description": "A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used."
+            },
+            "description": "The entry's picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team's entry."
           }
         },
         "required": [
@@ -46888,7 +46954,8 @@
           "tiebreakerMax",
           "points",
           "maxPossiblePoints",
-          "games"
+          "games",
+          "voidedPicks"
         ],
         "additionalProperties": false,
         "description": "A prediction contest entry's picks on one event's games."
@@ -82739,7 +82806,8 @@
               "REOPEN_EVENT_CONTESTS",
               "SCORE_GAME_PLAYERS",
               "SYNC_EVENT_BOX_SCORES",
-              "RATE_LEAGUE_PLAYERS"
+              "RATE_LEAGUE_PLAYERS",
+              "VOID_UNPLAYED_GAME_PICKS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -83056,7 +83124,8 @@
                     "REOPEN_EVENT_CONTESTS",
                     "SCORE_GAME_PLAYERS",
                     "SYNC_EVENT_BOX_SCORES",
-                    "RATE_LEAGUE_PLAYERS"
+                    "RATE_LEAGUE_PLAYERS",
+                    "VOID_UNPLAYED_GAME_PICKS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -83332,7 +83401,8 @@
                   "REOPEN_EVENT_CONTESTS",
                   "SCORE_GAME_PLAYERS",
                   "SYNC_EVENT_BOX_SCORES",
-                  "RATE_LEAGUE_PLAYERS"
+                  "RATE_LEAGUE_PLAYERS",
+                  "VOID_UNPLAYED_GAME_PICKS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

@@ -75,6 +75,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     points: view.points,
     maxPossiblePoints: view.maxPossiblePoints,
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),
+    voidedPicks: view.voidedPicks,
   };
 }
 

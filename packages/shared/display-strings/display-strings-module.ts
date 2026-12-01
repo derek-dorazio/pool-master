@@ -57,6 +57,7 @@ export type SharedEnums = {
   TemplateCoverageMode: Enums.TemplateCoverageMode;
   PickEmMode: Enums.PickEmMode;
   PickOutcome: Enums.PickOutcome;
+  PredictionVoidReason: Enums.PredictionVoidReason;
   SurvivorWeekOutcome: Enums.SurvivorWeekOutcome;
   SelectionStatus: Enums.SelectionStatus;
   SportEventStatus: Enums.SportEventStatus;

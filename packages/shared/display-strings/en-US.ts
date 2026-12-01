@@ -224,6 +224,10 @@ export const enUS = {
       PUSH: 'Push',
       PENDING: 'Pending',
     },
+    PredictionVoidReason: {
+      GAME_POSTPONED: 'Game postponed',
+      GAME_MOVED: 'Game moved to another week',
+    },
     SurvivorWeekOutcome: {
       SURVIVED: 'Survived',
       LIFE_LOST: 'Life lost',
