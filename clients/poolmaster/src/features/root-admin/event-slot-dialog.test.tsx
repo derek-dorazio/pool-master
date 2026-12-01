@@ -228,7 +228,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     expect(setSeatsMock).toHaveBeenCalledTimes(1);
   });
 
-  it('offers only Empty for a seat whose group the API did not list, and labels its seat by its seed alone', async () => {
+  it('offers every Season team for a seat whose group the API did not list, and labels its seat by its seed alone', async () => {
     const slot = seats(true);
     getSeatsMock.mockImplementation(() => ({ data: { slot: {
       ...slot,
@@ -239,7 +239,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
 
     await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
     const seatsDialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
-    expect(within(within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-3')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty']);
+    expect(within(within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-3')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'Hawks']);
     expect(seatsDialog).toHaveTextContent('Seed 1');
   });
 

@@ -27,7 +27,11 @@ inferred*).
 2. **Find each seed in the league's published bracket.** Use the league's own announcement of
    the playoff field for that Season, not standings: the league applies its own tiebreaks and
    play-in results. A seed the league has not settled yet (a play-in still to play) stays
-   empty.
+   empty. When someone pastes the published bracket (text, a table, or a screenshot's words),
+   read it the same way: for each seat, the seed group's and seed's line in the paste, and the
+   team it names. Match that team to one of the slot's `teams` by the team the paste means, not
+   by a loose string match, and ask before writing when a line could be two teams or none. Show
+   the seat-by-seat list (group, seed, team) before the write.
 3. **Write the seats.** `PUT` the same path with `{ seats: [{ seatId, participantId }] }`,
    one entry per seat to set, each team one of the Season's `teams` (of the seat's conference, for a conference group). The write is all or none;
    a team in two seats, a team outside the seat's conference or a team that is not one of the

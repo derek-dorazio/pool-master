@@ -8,7 +8,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_LEAGUES, BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -65,12 +65,13 @@ async function footballLeague(slots: ReadonlyArray<{ code: string; covered?: boo
 }
 
 /** The league's events sync over `slate`, a list the test can change between runs. */
-function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>) {
+function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams'>) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   return new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
-    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events } : slate,
+    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [] } : slate,
+    seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
@@ -590,7 +591,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
       for (const externalId of teamsOf[code]) {
         const team = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
         await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
-        await prisma.sportLeagueSeasonTeamConference.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
+        await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
       }
     }
     return fixture;
@@ -674,18 +675,20 @@ describe('The events sync places a series playoffs\' games by the bracket match 
       seatIds.push(seat.id);
     }
     const participantOf = new Map<string, string>();
+    const seasonTeamOf = new Map<string, string>();
     // The Season's teams, each in its conference: the teams a root admin can seat (#2053).
     const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
     for (const externalId of teams) {
       const team = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
       await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
-      await prisma.sportLeagueSeasonTeamConference.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
+      const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
       participantOf.set(externalId, team.id);
+      seasonTeamOf.set(externalId, seasonTeam.id);
     }
     /** Seats each feed id's team in the seat of its seed, 1 first, as a root admin does from the published bracket. */
     const seat = async (bySeed: readonly string[]) => {
       for (const [index, externalId] of bySeed.entries()) {
-        await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: seatIds[index] }, data: { participantId: participantOf.get(externalId) ?? null } });
+        await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: seatIds[index] }, data: { seasonTeamId: seasonTeamOf.get(externalId) ?? null } });
       }
     };
     return { ...fixture, sportLeagueId, seat, participantOf };

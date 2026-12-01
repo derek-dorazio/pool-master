@@ -150,7 +150,7 @@ async function seatedPlayoff(feedSeeds: ReadonlySet<number> = new Set([1, 2, 3, 
       // poolmaster-allow-query-in-loop: a test fixture's teams
       await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
       // poolmaster-allow-query-in-loop: a test fixture's teams
-      await prisma.sportLeagueSeasonTeamConference.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
+      await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
       participantOf.set(seed, participant.id);
       // poolmaster-allow-query-in-loop: a test fixture's teams
       row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ...(feedSeeds.has(seed) && { seedNumber: seed }) } })).id);
@@ -326,9 +326,9 @@ describe('Provider game slate (#1728)', () => {
       [2, [seedRow(3), seedRow(4)], final.id, 2],
       [1, [null, null], null, null],
     ]);
-    const seats = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id }, orderBy: { seed: 'asc' }, select: { participantId: true } });
+    const seats = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id }, orderBy: { seed: 'asc' }, select: { seasonTeam: { select: { participantId: true } } } });
     const participantOfRow = new Map((await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } })).map((each) => [each.id, each.participantId]));
-    expect(seats.map((seat) => seat.participantId)).toEqual([1, 2, 3, 4].map((seed) => participantOfRow.get(seedRow(seed) ?? '')));
+    expect(seats.map((seat) => seat.seasonTeam?.participantId)).toEqual([1, 2, 3, 4].map((seed) => participantOfRow.get(seedRow(seed) ?? '')));
   });
 
   it('finds a series game that names no round by the stored match its two teams hold, moving that match\'s kickoff and mapping its game, and leaves a pair no match holds out rather than guessing its round', async () => {

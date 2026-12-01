@@ -39,7 +39,7 @@ afterAll(async () => {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   if (created.sportLeagueIds.size) {
-    await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } }, data: { participantId: null } });
+    await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } }, data: { seasonTeamId: null } });
   }
   if (created.participantIds.size) await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
   if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
@@ -89,7 +89,7 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     // The Season's teams, each in its conference: the teams a root admin can seat.
     const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
     const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
-    await db.sportLeagueSeasonTeamConference.createMany({ data: teamIds.map((participantId) => ({ sportLeagueId, sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season'), participantId, conferenceId: conference.id })) });
+    await db.sportLeagueSeasonTeam.createMany({ data: teamIds.map((participantId) => ({ sportLeagueId, sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season'), participantId, conferenceId: conference.id })) });
     await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds.slice(0, 3) } });
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;

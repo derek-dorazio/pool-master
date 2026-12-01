@@ -45,6 +45,8 @@ import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '
 import { SportEventError } from './errors';
 import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-events-sync-job';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
+import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { ProviderSeasonImport, SportEventService } from './service';
 
 /**
@@ -64,7 +66,9 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 export interface LeagueEventsSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findEventSynced'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
-  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>;
+  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams'>;
+  /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
+  seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'resolveOfSource' | 'checkRunOutcome'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
@@ -161,11 +165,13 @@ export class LeagueEventsSync {
 
     const synced: SeasonSync[] = [];
     try {
+      // The league's teams, read once for every Season the run reads: each Season's team list.
+      const teams = seasons.length === 0 ? [] : await this.options.seasonSchedule.listLeagueTeams(sportLeague.id);
       for (const [index, season] of seasons.entries()) {
         // A Season's reads can wait on the provider's rate limit, so each later Season starts on a
         // fresh lease; a try whose job another task has claimed stops here.
         if (index > 0 && !await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
-        synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season));
+        synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season, teams));
         // poolmaster-allow-query-in-loop: the run's progress after each Season
         await this.options.syncRuns.update(run.id, {
           status: ProviderSyncRunStatus.IN_PROGRESS,
@@ -278,8 +284,11 @@ export class LeagueEventsSync {
     sportLeagueId: string,
     provider: { providerId: string; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
+    teams: readonly ProviderParticipant[],
   ): Promise<SeasonSync> {
     const { providerId, sportLeagueProviderMappingId } = provider;
+    // The Season's teams first: its seats are set from them and its conference slots place by them.
+    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerId });
     const providerEvents = await this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId);
     const imported = await this.options.sportEvents.importProviderSeason({ sportLeagueId, sportLeagueSeasonId: season.id, providerId, sportLeagueProviderMappingId, providerEvents });
     if (imported.unmatched.length > 0) await this.options.findings.raiseOfSource(providerId, imported.unmatched.map((value) => ({

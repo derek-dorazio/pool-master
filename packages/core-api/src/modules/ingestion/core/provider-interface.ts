@@ -53,6 +53,16 @@ export interface SportDataProvider {
   getParticipants(sport: Sport): Promise<ProviderParticipant[]>;
 
   /**
+   * One provider league's participants (#2053): every team (or driver, or golfer) it lists, each
+   * team with its conference and division as the feed codes them. The league events sync writes a
+   * Season's teams from them, so the Season's team list exists before any of its events does. A
+   * code the provider does not read throws `ProviderLeagueUnknownError`, and a refusal by the
+   * provider's plan `ProviderLeagueRefusedError`, as the events read does. A provider with no
+   * `getLeagueParticipants` writes no Season teams from the league sync.
+   */
+  getLeagueParticipants?(sport: Sport, options: Pick<ProviderEventListOptions, 'providerLeagueCode'>): Promise<ProviderParticipant[]>;
+
+  /**
    * One provider league's roster for one of its seasons (#2025): each player with their team and
    * position code as the feed sends them. The league is the `providerLeagueCode` asked for and the
    * season the provider's own id for the league's current Season. A league whose reader reads no

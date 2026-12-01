@@ -130,6 +130,7 @@ import { createSportEventServices } from '../../packages/core-api/src/modules/ev
 import { activityModule } from '../../packages/core-api/src/modules/activity/routes';
 import { syncFindingsModule } from '../../packages/core-api/src/modules/ingestion/findings/routes';
 import { ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { IngestionPersistence } from '../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { resolveMappedParticipantFindingsJobHandler } from '../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
 import { PrismaSlotNamePatternRepository } from '../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { PrismaSlotTiebreakerRepository } from '../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
@@ -278,6 +279,11 @@ export async function integrationProviderSettings(prisma: PrismaClient, registry
  * The sync findings service (#1999) as index.ts builds it, over the Provider rows the store holds;
  * by default a fresh read of them, as a live-score write's tests pass it.
  */
+/** The events sync's Season team writer (#2182, 10h.2c.3), as index.ts wires it. */
+export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), findings: ProviderSyncFindingService = integrationSyncFindings(prisma)): IngestionPersistence {
+  return new IngestionPersistence(prisma, testDomainEvents(), undefined, undefined, undefined, findings);
+}
+
 export function integrationSyncFindings(
   prisma: PrismaClient = getAppPrisma(),
   providers: { all(): readonly ProviderSettings[] } = sharedProviderSettings ?? { all: () => [] },
@@ -433,6 +439,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     seasonSchedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
     sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), providers).sportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
+    seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
     syncRuns: providerSyncRuns,
     jobs: backgroundJobs.queue,
   });
@@ -1065,8 +1072,8 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportEventSlotParticipantValuation.deleteMany();
   await prisma.sportEventParticipant.deleteMany();
   await prisma.participantProviderMapping.deleteMany();
-  // A bracket seat's team restricts the team's delete (#2182): the seats let go of it first.
-  await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { participantId: { not: null } }, data: { participantId: null } });
+  // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.
+  await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeamId: { not: null } }, data: { seasonTeamId: null } });
   await prisma.participant.deleteMany();
   // A slot's tiers (SportEventSlotTier) and the rounds must clear
   // before the SportEvent delete below.

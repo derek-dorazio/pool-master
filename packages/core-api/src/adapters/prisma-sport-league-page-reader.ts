@@ -184,8 +184,6 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
           ...SEASON_SLOT_SELECT,
           sportLeagueSeasonCompetitionId: true,
           eventSlot: { select: { sportEventId: true } },
-          // Its bracket seats (#2053): an unfiltered count, one grouped read for every slot.
-          _count: { select: { bracketSeats: true } },
           definition: {
             select: {
               ...SEASON_SLOT_SELECT.definition.select,
@@ -197,13 +195,20 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       }),
     ]);
     if (league === null) return null;
+    // The slots' bracket seats (#2053), counted in one grouped read by the slots' own ids.
+    const seatGroups = slots.length === 0 ? [] : await this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.groupBy({
+      by: ['sportLeagueSeasonCompetitionSlotId'],
+      where: { sportLeagueSeasonCompetitionSlotId: { in: slots.map((slot) => slot.id) } },
+      _count: { _all: true },
+    });
+    const seatCountOf = new Map(seatGroups.map((group) => [group.sportLeagueSeasonCompetitionSlotId, group._count._all]));
     const slotsByCompetition = new Map<string, SportLeagueSeasonCompetitionSlot[]>();
-    for (const { sportLeagueSeasonCompetitionId, eventSlot, _count: count, definition: { providerMappings, ...definition }, ...slot } of slots) {
+    for (const { sportLeagueSeasonCompetitionId, eventSlot, definition: { providerMappings, ...definition }, ...slot } of slots) {
       const list = slotsByCompetition.get(sportLeagueSeasonCompetitionId) ?? [];
       list.push({
         ...toSeasonSlot({ ...slot, definition }),
         sportEventId: eventSlot?.sportEventId ?? null,
-        bracketSeatCount: count.bracketSeats,
+        bracketSeatCount: seatCountOf.get(slot.id) ?? 0,
         placedByWindow: providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId),
       });
       slotsByCompetition.set(sportLeagueSeasonCompetitionId, list);
