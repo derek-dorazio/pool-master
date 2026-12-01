@@ -1301,17 +1301,22 @@ model SquadOwnerInvitation {
 // Sport & Participant
 // =============================================================================
 
+/// One built sport (golf, football).
+/// Definitive for: a sport, its address segment and its listing order.
 model Sport {
   id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Which sport this row is (#603). One row per built sport, seeded by the
   /// migration that adds the sport's support.
+  /// Source: MIGRATION. Write: ONCE.
   sport        PrismaSport @unique
   /// The sport's name in addresses (#2042): `/play/football/...`, `?sport=horse-racing`.
   /// Stored, never built from the code, so the API and the web app spell it the same way. Set by
   /// the migration that adds the sport, and kept forever, because addresses are.
+  /// Source: MIGRATION. Write: ONCE.
   urlSegment   String      @unique @map("url_segment") @db.VarChar(50)
   /// Where the sport sits wherever sports are listed together, grids included (#2042): the most
   /// popular first. Lower comes first. Display only, never used to identify a sport.
+  /// Source: MIGRATION. Write: ONCE.
   displayOrder Int         @unique @map("display_order")
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
@@ -1328,60 +1333,78 @@ model Sport {
 /// (sportId scopes it), not golf-specific. Named SportLeague, not League,
 /// because League is already the PoolMaster office-pool model. See plans/124
 /// §4.2 design note.
+/// Definitive for: a real-world sport league, its settings, its profiles and the provider mapping its sync reads.
 model SportLeague {
   id                         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Sport). Write: ONCE.
   sportId                    String                 @map("sport_id") @db.Uuid
+  /// Always names the sport ("NCAA Men's Basketball").
+  /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
   name                       String                 @db.VarChar(255)
   /// The sport league's name in addresses (#2042, #2143): How to Play's
   /// `?sport=basketball&league=wnba`. A short code that names the league on its own, unique
   /// across every sport. Stored, never built from the name, and kept forever.
+  /// Source: MIGRATION. Write: ONCE.
   urlSegment                 String                 @unique @map("url_segment") @db.VarChar(100)
   /// The league's current Season (#2003, plan §2): recomputed once a day from the Season rows by
   /// one global rule (`currentSeasonOf`), never set by hand. Null only for a league no migration
   /// has given a Season.
+  /// Source: COMPUTED (`currentSeasonOf`, run daily over the Season rows). Write: SYNCED.
   currentSeasonId            String?                @map("current_season_id") @db.Uuid
   /// The IANA time zone the league's calendar weeks break in (#2003, plan §1): Monday to Sunday
   /// there. Reference data, set by the migration that seeds the league.
+  /// Source: MIGRATION. Write: ONCE.
   timeZone                   String                 @map("time_zone") @db.VarChar(64)
+  /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
   isActive                   Boolean                @default(true) @map("is_active")
   /// The tier profile a new event of the sport league is tiered with (#1844): how many tiers it
   /// starts with, how many participants auto-tiering puts in each, and what the last tier takes.
   /// Every league names one; a new league gets its profile from the migration that seeds it.
+  /// Source: FK (PlatformTierProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
   platformTierProfileId      String                 @map("platform_tier_profile_id") @db.Uuid
   /// The pricing profile an event of the sport league is priced with after a field sync (#1844),
   /// until an admin prices it with other values. Every league names one.
+  /// Source: FK (PlatformPricingProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
   platformPricingProfileId   String                 @map("platform_pricing_profile_id") @db.Uuid
   /// The composite its players' Games are scored by (#2027, plan §5): a platform scoring profile
   /// of weights per stat. Null: the league scores no composite (no player stats in its sport).
   /// Set by the migration that seeds the league; a root admin may pick another.
+  /// Source: FK (PlatformScoringProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
   platformScoringProfileId   String?                @map("platform_scoring_profile_id") @db.Uuid
   /// How its players are rated (#2028, plan §5): the numbers of the rating a player tier or price
   /// orders by. Null: the league rates no players (it offers no contest that picks players). Set
   /// by the migration that seeds the league; a root admin may pick another.
+  /// Source: FK (PlatformRatingProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
   platformRatingProfileId    String?                @map("platform_rating_profile_id") @db.Uuid
   /// What screens call the sport league, when not what its sport calls one (#834: the NCAA's
   /// tennis championships are leagues, not tours). Null: the sport's noun. Reference data, set by
   /// the migration that seeds the league.
+  /// Source: MIGRATION. Write: ONCE.
   noun                       PrismaSportLeagueNoun? @map("noun")
   /// Where the sport league sits among its sport's leagues wherever they are listed together
   /// (How to Play's chips): the major professional leagues first, then the NCAA's. Lower comes
   /// first; null comes after every ordered league, by name. Reference data, set by the migration
   /// that seeds the league.
+  /// Source: MIGRATION. Write: ONCE.
   displayOrder               Int?                   @map("display_order")
   /// Who competes in its events: teams or individuals (#2001). The league is the one home of
   /// this fact; the sport says nothing about it. Reference data, set by the migration that
   /// seeds the league.
+  /// Source: MIGRATION. Write: ONCE.
   participantType            PrismaParticipantType  @map("participant_type")
   /// How its events' results are stored and scored (#2001). The league is the one home of this
   /// fact. Reference data, set by the migration that seeds the league.
+  /// Source: MIGRATION. Write: ONCE.
   scoringFamily              PrismaScoringFamily    @map("scoring_family")
   /// The provider league whose sync creates and keeps this sport league's events (ADR 0011,
   /// #1997): one of the league's own provider mappings, so a league can be mapped to a second
   /// provider before it switches. Null: the league is not synced. Set by a root admin.
+  /// Source: FK (SportLeagueProviderMapping; MIGRATION | ADMIN, league settings). Write: UPDATED.
   selectedProviderMappingId  String?                @map("selected_provider_mapping_id") @db.Uuid
   /// How many days before its start a synced DRAFT event of this sport league is released on its
   /// own once every ready check passes (#1823): the release sweep tries it each hour of that
   /// window and logs each try. Null: never automatically; a root admin releases by hand. 1 to 30.
+  /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
   autoReleaseDaysBeforeStart Int?                   @default(7) @map("auto_release_days_before_start")
   createdAt                  DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime               @updatedAt @map("updated_at") @db.Timestamptz
@@ -1689,38 +1712,53 @@ model PlatformPricingProfileSource {
   @@map("platform_pricing_profile_sources")
 }
 
-/// Which participants are currently affiliated with which sport league, plus
-/// their current ranking there. Sport-league-scoped, not season-scoped — a
-/// competitor's membership and ranking don't reset every year. Current value
-/// only, no history. See plans/124 §4.2.
 /// A competitor of one sport league (#1853): the provider's ids are per league, so the same
 /// person or club in two leagues (a star in the LCS and the World Series) is two participants.
 /// The sport is the league's.
+/// Definitive for: a competitor of a sport league (a team or a person) and its profile.
 model Participant {
   id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId   String                @map("sport_league_id") @db.Uuid
   /// The competitor's current rank in their sport league (1 is best).
+  /// No sync writes it.
+  /// Source: ADMIN (participant edit). Write: UPDATED.
   ranking         Int?
+  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   name            String
+  /// Source: COPY (SportLeague.participantType, or PLAYER for a roster player). Write: ONCE.
   participantType PrismaParticipantType @map("participant_type")
   createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz
 
   // Enriched profile fields (Plan 05)
+  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   firstName        String?                 @map("first_name")
+  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   lastName         String?                 @map("last_name")
+  /// No sync writes it.
+  /// Source: ADMIN (participant edit). Write: UPDATED.
   shortName        String?                 @map("short_name") @db.VarChar(100)
+  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   nationality      String?                 @db.VarChar(10)
   /// A team's abbreviation as its feed sends it (KC, LAL), for compact screens (#2025). Null for a
   /// player and for a team its feed gives none. A player's team and position are their roster row's.
+  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   abbreviation     String?                 @db.VarChar(10)
+  /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (participant edit). Write: SYNCED.
   status           PrismaParticipantStatus @default(ACTIVE)
+  /// HEALTHY at creation; no sync writes it.
+  /// Source: ADMIN (participant edit). Write: UPDATED.
   injuryStatus     Json                    @default("{\"status\": \"HEALTHY\"}") @map("injury_status")
+  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   photoUrl         String?                 @map("photo_url")
+  /// No caller writes it (see the findings).
+  /// Source: UNKNOWN. Write: UNKNOWN.
   photoLastUpdated DateTime?               @map("photo_last_updated") @db.Timestamptz
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
   /// the one participant a provider-synced league takes without a feed id. It joins only a test
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.
+  /// Source: ADMIN (test participant). Write: ONCE.
   isTestData       Boolean                 @default(false) @map("is_test_data")
 
   sportLeague            SportLeague                           @relation(fields: [sportLeagueId], references: [id])
@@ -1758,23 +1796,35 @@ model Participant {
 /// positions and never deletes a player missing from the feed; it updates their team and position
 /// and when the feed last listed them. No trade history is kept. Every key runs through the
 /// sport league, so the Season, the player, their team and their position are one league's.
+/// Definitive for: a player's team, position and rating in one Season (the roster row).
 model SportLeagueSeasonParticipantTeam {
   id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId          String    @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId    String    @map("sport_league_season_id") @db.Uuid
   /// The player.
+  /// Source: FK (Participant). Write: ONCE.
   participantId          String    @map("participant_id") @db.Uuid
   /// The team they play for in the Season, a TEAM participant of the same league.
+  /// PENDING REFACTOR #2337: the roster row points at its Season team row (SportLeagueSeasonTeam), not
+  /// the league-wide Participant. Do not copy or extend.
+  /// Source: FEED (the roster's team, by its feed id). Write: SYNCED.
   teamParticipantId      String    @map("team_participant_id") @db.Uuid
+  /// Source: FEED (the roster's position, through SportLeaguePositionProviderMapping). Write: SYNCED.
   sportLeaguePositionId  String    @map("sport_league_position_id") @db.Uuid
   /// When the roster sync last found them in the feed.
+  /// Source: SYSTEM (the roster sync). Write: UPDATED.
   lastSeenAt             DateTime  @map("last_seen_at") @db.Timestamptz
   /// Their rating (#2028, `playerRating`), as of `ratingAsOfSeasonSlotId`; null until first rated.
+  /// Source: COMPUTED (`PlayerRatingService`, by `playerRating`). Write: SYNCED.
   rating                 Float?
   /// The league's latest completed Season slot when they were rated: the rating holds every Game
   /// up to it. Null when rated before any slot completed (the baseline alone), or not yet rated.
+  /// Source: FK (SportLeagueSeasonCompetitionSlot; written by `PlayerRatingService`). Write: SYNCED.
   ratingAsOfSeasonSlotId String?   @map("rating_as_of_season_slot_id") @db.Uuid
   /// When they were last rated; null until first rated.
+  /// Source: SYSTEM (`PlayerRatingService`). Write: SYNCED.
   ratedAt                DateTime? @map("rated_at") @db.Timestamptz
   createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -1802,14 +1852,22 @@ model SportLeagueSeasonParticipantTeam {
 /// team the feed moves is updated, and nothing is deleted. A playoff seat holds one of these rows. Every key runs through the sport
 /// league, and the division's runs through the conference, so a division is always one of the
 /// row's conference.
+/// Definitive for: the teams playing a Season, with each team's conference and division that Season.
 model SportLeagueSeasonTeam {
   id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId       String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId String   @map("sport_league_season_id") @db.Uuid
   /// The team, a TEAM participant of the league.
+  /// Source: FK (Participant). Write: ONCE.
   participantId       String   @map("participant_id") @db.Uuid
+  /// PENDING REFACTOR #2336: conference becomes optional, so a league with no conferences has Season
+  /// team rows, and a past Season's row is no longer rewritten from the current team. Do not copy or extend.
+  /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping). Write: SYNCED.
   conferenceId        String   @map("conference_id") @db.Uuid
   /// Null where the conference has no divisions, or the feed names none.
+  /// Source: FEED (the team's division, through SportLeagueConferenceDivisionProviderMapping). Write: SYNCED.
   divisionId          String?  @map("division_id") @db.Uuid
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -1833,19 +1891,27 @@ model SportLeagueSeasonTeam {
 /// A provider's id for a participant (#2040): the only place a participant's feed id is kept. The
 /// id is the provider's raw id, never prefixed: it is unique per provider, sport league and kind of
 /// participant, so a team and a player the feed numbers alike cannot collide.
+/// Definitive for: none, a provider mapping of Participant.
 model ParticipantProviderMapping {
   id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Participant). Write: ONCE.
   participantId   String                @map("participant_id") @db.Uuid
   /// The participant's sport league (#1853): one feed id names one competitor per league, so
   /// the same feed player maps to the LCS star and the World Series star.
+  /// Source: COPY (Participant.sportLeagueId). Write: ONCE.
   sportLeagueId   String                @map("sport_league_id") @db.Uuid
   /// The participant's kind, kept with the id so a team and a player never share one.
+  /// Source: COPY (Participant.participantType). Write: ONCE.
   participantType PrismaParticipantType @map("participant_type")
+  /// Source: FK (Provider). Write: ONCE.
   providerId      String                @map("provider_id") @db.Uuid
+  /// Source: FEED (the provider's participant id). Write: ONCE.
   externalId      String                @map("external_id") @db.VarChar(255)
+  /// Source: SYSTEM. Write: ONCE.
   mappedAt        DateTime              @default(now()) @map("mapped_at") @db.Timestamptz
   /// When a sync last saw the participant in its provider's feed (#1865): touched for a whole
   /// field at once by each field sync that lists it. Null until a sync sees it.
+  /// Source: SYSTEM (each field sync that lists it). Write: UPDATED.
   lastSeenAt      DateTime?             @map("last_seen_at") @db.Timestamptz
   createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz
@@ -3935,12 +4001,16 @@ enum PrismaPeriodUnit {
 
 /// One phase of a sport league's Seasons, timeless (#2002): set by migration, one row per phase
 /// the league plays. An unsynced phase (the NFL's PRESEASON) has no slots.
+/// Definitive for: a phase a sport league plays, and whether its sync reads it.
 model SportLeaguePhase {
   id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId String            @map("sport_league_id") @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
   phase         PrismaLeaguePhase
   /// Whether the league's sync reads this phase: false, and the phase gets no slots, events or
   /// findings.
+  /// Source: MIGRATION. Write: ONCE.
   isSynced      Boolean           @map("is_synced")
   createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz
@@ -3963,28 +4033,37 @@ model SportLeaguePhase {
 /// CFP, and a POSTSEASON_CONFERENCE phase one tournament per conference. No contest crosses
 /// competitions. Database checks: the code is a code, the order is from 1, and a conference is
 /// named only in a POSTSEASON_CONFERENCE phase (#2052).
+/// Definitive for: a competition within a phase, and how its slots group into events.
 model SportLeagueCompetition {
   id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId      String              @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeaguePhase). Write: ONCE.
   sportLeaguePhaseId String              @map("sport_league_phase_id") @db.Uuid
   /// The phase's value, carried here by the composite key to the phase so the database can check
   /// that only a POSTSEASON_CONFERENCE competition names a conference. Load-bearing: never set
   /// apart from the phase, which the key forbids anyway.
+  /// Source: COPY (SportLeaguePhase.phase). Write: ONCE.
   leaguePhase        PrismaLeaguePhase   @map("league_phase")
   /// The conference whose tournament or title game this is (#2052): only that conference's teams
   /// are placed in it. Optional, and only in a POSTSEASON_CONFERENCE phase: NCAA football's
   /// CONFERENCE_CHAMPIONSHIPS spans every conference and names none.
+  /// Source: FK (SportLeagueConference). Write: ONCE.
   conferenceId       String?             @map("conference_id") @db.Uuid
   /// A readable key unique in the league (REGULAR, CFP), typed into migrations; nothing builds or
   /// parses it.
+  /// Source: MIGRATION. Write: ONCE.
   code               String              @db.VarChar(64)
   /// Its place among its phase's competitions, from 1.
+  /// Source: MIGRATION. Write: ONCE.
   orderIndex         Int                 @map("order_index")
   /// The league's own proper name for it (College Football Playoff, Bowl Games), which names the
   /// event the sync makes for it (#2154). Null: the event takes the provider event's name.
+  /// Source: MIGRATION. Write: ONCE.
   name               String?             @db.VarChar(100)
   /// Whether its Season slots make one event or one each (#2182), set by migration and read when
   /// the season import creates events from the feed's games.
+  /// Source: MIGRATION. Write: ONCE.
   eventGrouping      PrismaEventGrouping @map("event_grouping")
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
@@ -4013,20 +4092,28 @@ model SportLeagueCompetition {
 /// the NHL's Eastern Conference. A seed is a team's place in its group, as the league publishes its
 /// bracket. Set by migration. The conference link says which teams can be in the group, so no
 /// group is ever matched by name.
+/// Definitive for: a group a postseason seeds its teams in.
 model SportLeagueCompetitionSeedGroup {
   id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId            String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId String   @map("sport_league_competition_id") @db.Uuid
   /// The group's key within its competition, capital letters, digits and underscores:
   /// EAST. Typed into migrations; display strings are keyed by it, nothing parses it.
+  /// Source: MIGRATION. Write: ONCE.
   code                     String   @db.VarChar(40)
   /// The group's proper name: AFC, Eastern Conference. Never translated.
+  /// Source: MIGRATION. Write: ONCE.
   name                     String   @db.VarChar(100)
   /// Plain English for agents and root admins: what the group is and how it seeds.
+  /// Source: MIGRATION. Write: ONCE.
   description              String   @db.VarChar(500)
   /// The group's place among its competition's groups, from 1.
+  /// Source: MIGRATION. Write: ONCE.
   orderIndex               Int      @map("order_index")
   /// The conference whose teams the group seeds. Null: the whole league (WNBA, the CFP).
+  /// Source: FK (SportLeagueConference). Write: ONCE.
   conferenceId             String?  @map("conference_id") @db.Uuid
   createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -4052,17 +4139,24 @@ model SportLeagueCompetitionSeedGroup {
 /// advancement rule over the ordered slots (half as many matches: 2n-1 and 2n feed n; the same
 /// number: n feeds n's unseeded side; PLAY_IN and THIRD_PLACE slots never linked). A bye is a seed
 /// seat on a later slot opposite a fed side. Set by migration.
+/// Definitive for: where each seed starts in a postseason slot's bracket, timeless.
 model SportLeagueCompetitionSlotBracketSeat {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId     String   @map("sport_league_competition_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.
   seedGroupId                  String   @map("seed_group_id") @db.Uuid
   /// The team's place in its seed group, from 1.
+  /// Source: MIGRATION. Write: ONCE.
   seed                         Int
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
   /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
+  /// Source: MIGRATION. Write: ONCE.
   matchNumber                  Int?     @map("match_number")
   /// Which side of that match the seat starts on (the side sense, never home or away).
+  /// Source: MIGRATION. Write: ONCE.
   startingSideNumber           Int?     @map("starting_side_number")
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -4085,41 +4179,58 @@ model SportLeagueCompetitionSlotBracketSeat {
 /// on. Set by migration. Database checks: the key is a code, `weekNumber` is set exactly for a
 /// WEEK slot, and the series length fits its format; a week number, and every kind but WEEK and
 /// TOURNAMENT, is used once per competition.
+/// Definitive for: a slot definition (a week, a round, a tournament) and its format, timeless.
 model SportLeagueCompetitionSlot {
   id                       String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId            String             @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId String             @map("sport_league_competition_id") @db.Uuid
   /// A code unique in the league that nothing parses (WEEK_14, FINAL, MASTERS).
+  /// Source: MIGRATION. Write: ONCE.
   key                      String             @db.VarChar(64)
+  /// Source: MIGRATION. Write: ONCE.
   slotKind                 PrismaSlotKind     @map("slot_kind")
   /// The week's number in its phase, from 1; only on a WEEK slot.
+  /// Source: MIGRATION. Write: ONCE.
   weekNumber               Int?               @map("week_number")
   /// The league's own proper name for the slot (Super Bowl, Sweet 16, Masters Tournament). Null:
   /// screens show the word for its kind from the display strings.
+  /// Source: MIGRATION. Write: ONCE.
   name                     String?            @db.VarChar(100)
   /// Whether winning the slot wins a trophy.
+  /// Source: MIGRATION. Write: ONCE.
   awardsTrophy             Boolean            @map("awards_trophy")
   /// Whether a squares pool can be played on the slot's games: single games with period scores.
+  /// Source: MIGRATION. Write: ONCE.
   squaresEligible          Boolean            @map("squares_eligible")
   /// Whether the slot's games are played at a neutral site, neither side at home (#2154): a Super
   /// Bowl, a bowl game, a tournament game. Each Game of the slot takes it, so screens say "vs"
   /// rather than "at"; the provider's feed does not decide it.
+  /// Source: MIGRATION. Write: ONCE.
   isNeutralSite            Boolean            @map("is_neutral_site")
   /// The series format each Season's slot is copied from (slice 6), so a later format change never
   /// rewrites a past Season.
+  /// Source: MIGRATION. Write: ONCE.
   seriesFormat             PrismaSeriesFormat @map("series_format")
   /// Games in a meeting: 1 for SINGLE_GAME, an odd 3 or more for BEST_OF, 2 or more legs for
   /// AGGREGATE.
+  /// Source: MIGRATION. Write: ONCE.
   seriesGames              Int                @map("series_games")
+  /// Source: MIGRATION. Write: ONCE.
   pairing                  PrismaSlotPairing
   /// Two sides meeting, or a whole field ranked (#2043); each Round copies it once events carry slots.
+  /// Source: MIGRATION. Write: ONCE.
   matchFormat              PrismaMatchFormat  @map("match_format")
   /// Whether a game can finish level (#2043): a soccer league's regular season. A slot that cannot
   /// is decided by overtime or a shoot-out.
+  /// Source: MIGRATION. Write: ONCE.
   canEndTied               Boolean            @map("can_end_tied")
   /// What a game is played in (#2043). Null, with `periodCount`, for a game kept by no period.
+  /// Source: MIGRATION. Write: ONCE.
   periodUnit               PrismaPeriodUnit?  @map("period_unit")
   /// How many periods a game has, overtime aside. Database check: set exactly when `periodUnit` is.
+  /// Source: MIGRATION. Write: ONCE.
   periodCount              Int?               @map("period_count")
   createdAt                DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime           @updatedAt @map("updated_at") @db.Timestamptz
@@ -4148,15 +4259,21 @@ model SportLeagueCompetitionSlot {
 /// the slot and the provider league are always the same sport league's. Set by migration; slice 12
 /// adds NAME_PATTERN rows from findings. Database check: `providerValue` is null exactly for
 /// CALENDAR_WEEK, DATE_WINDOW and REST_OF_PHASE.
+/// Definitive for: none, a provider mapping of SportLeagueCompetitionSlot.
 model SportLeagueCompetitionSlotProviderMapping {
   id                           String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String                      @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId String                      @map("sport_league_competition_slot_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String                      @map("sport_league_provider_mapping_id") @db.Uuid
+  /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
   matchType                    PrismaSlotProviderMatchType @map("match_type")
   /// What the provider's game is matched on: the adapter's code (`REG:5`, `POST:3`) or a
   /// normalized tournament name. Null for CALENDAR_WEEK, which matches by the global date rule,
   /// and for DATE_WINDOW and REST_OF_PHASE, which match by the Season slot's window.
+  /// Source: MIGRATION | ADMIN (link a tournament name: NAME_PATTERN). Write: ONCE.
   providerValue                String?                     @map("provider_value") @db.VarChar(200)
   createdAt                    DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
@@ -4180,17 +4297,23 @@ model SportLeagueCompetitionSlotProviderMapping {
 /// migration that adds it, never computed from a clock. The sync reads a Season only through a
 /// provider mapping (`SportLeagueSeasonProviderMapping`); a league with no Season to read raises a
 /// SEASON_MISSING finding until a migration adds the next one (#1995 defers a root admin action).
+/// Definitive for: a sport league's Season, its name, championship year and dates.
 model SportLeagueSeason {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId    String   @map("sport_league_id") @db.Uuid
   /// What screens call it ("2025-26", "2026"), so no screen builds a Season label.
+  /// Source: MIGRATION. Write: ONCE.
   name             String   @db.VarChar(32)
   /// The year the Season is named for (Derek 2026-11-24): NFL 2025 is 2025, Super Bowl included;
   /// a season split over New Year (NBA 2025-26) is its end year; a calendar-year league's is its
   /// year. Set by migration, never computed.
+  /// Source: MIGRATION. Write: ONCE.
   championshipYear Int      @map("championship_year")
   /// The Season's date span. A slot outside it raises a finding and never blocks a write.
+  /// Source: MIGRATION. Write: ONCE.
   startsAt         DateTime @map("starts_at") @db.Timestamptz
+  /// Source: MIGRATION. Write: ONCE.
   endsAt           DateTime @map("ends_at") @db.Timestamptz
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -4217,12 +4340,17 @@ model SportLeagueSeason {
 
 /// A provider's own id for a Season (#2003, plan §6), keyed by the league's provider mapping: how
 /// the sync asks a feed for that Season. Set by migration with the Season.
+/// Definitive for: none, a provider mapping of SportLeagueSeason.
 model SportLeagueSeasonProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId          String   @map("sport_league_season_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's season id as it sends it (BALLDONTLIE's `season`).
+  /// Source: MIGRATION. Write: ONCE.
   providerSeasonId             String   @map("provider_season_id") @db.VarChar(64)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -4240,12 +4368,17 @@ model SportLeagueSeasonProviderMapping {
 }
 
 /// One phase of one Season (#2003): every phase definition of the league, synced or not.
+/// Definitive for: how far a phase has got in one Season.
 model SportLeagueSeasonPhase {
   id                  String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId       String                        @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId String                        @map("sport_league_season_id") @db.Uuid
+  /// Source: FK (SportLeaguePhase). Write: ONCE.
   sportLeaguePhaseId  String                        @map("sport_league_phase_id") @db.Uuid
   /// How far the phase has got this Season (#2153); slice 14 (#2013) moves it.
+  /// Source: COMPUTED (`SlotStatusService`, from its slots). Write: SYNCED.
   status              PrismaSeasonCompetitionStatus @default(SCHEDULED)
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
@@ -4264,17 +4397,24 @@ model SportLeagueSeasonPhase {
 /// far it has got and its champion. Slice 14 (#2013) moves the status and sets the champion from
 /// the FINAL slot's match. Database check: the champion is set only once the competition is
 /// COMPLETED.
+/// Definitive for: how far a competition has got in one Season, and its champion.
 model SportLeagueSeasonCompetition {
   id                       String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId            String                        @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId      String                        @map("sport_league_season_id") @db.Uuid
   /// The competition's phase, carried so the composite keys hold the Season competition under its
   /// own Season phase and the competition in that phase.
+  /// Source: COPY (SportLeagueCompetition.sportLeaguePhaseId). Write: ONCE.
   sportLeaguePhaseId       String                        @map("sport_league_phase_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId String                        @map("sport_league_competition_id") @db.Uuid
+  /// Source: COMPUTED (`SlotStatusService`, from its slots). Write: SYNCED.
   status                   PrismaSeasonCompetitionStatus @default(SCHEDULED)
   /// The participant who won it; null until COMPLETED, and always null for a competition with no
   /// FINAL slot.
+  /// Source: COMPUTED (`SlotStatusService`, from the FINAL slot's match). Write: ONCE.
   championParticipantId    String?                       @map("champion_participant_id") @db.Uuid
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
@@ -4302,35 +4442,54 @@ model SportLeagueSeasonCompetition {
 /// is copied from the definition, so a later format change never rewrites a past Season. Database
 /// checks: a test slot has a label and a synced one none; a definition has one synced slot per
 /// Season and any number of test slots, each label once.
+/// Definitive for: a slot played in one Season, its dates, window and status; its format is a copy
+/// of SportLeagueCompetitionSlot's.
 model SportLeagueSeasonCompetitionSlot {
   id                             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                  String                  @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId            String                  @map("sport_league_season_id") @db.Uuid
+  /// Source: FK (SportLeagueSeasonCompetition). Write: ONCE.
   sportLeagueSeasonCompetitionId String                  @map("sport_league_season_competition_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId   String                  @map("sport_league_competition_slot_id") @db.Uuid
   /// The earliest start and latest end of the slot's Games; null until the sync has matched one.
+  /// Source: COMPUTED (the events sync, from its placed Games) | ADMIN (a test slot's dates). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
+  /// Source: COMPUTED (the events sync, from its placed Games) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// The dates a DATE_WINDOW slot's games are placed by (#2012): the schedule's own published dates
   /// for this Season, set by migration, kept apart from the dates derived from the placed games.
   /// Null on every other slot, and on a DATE_WINDOW slot whose dates are not announced yet.
   /// Database check: both or neither, and the end after the start.
+  /// Source: MIGRATION. Write: ONCE.
   windowStartsAt                 DateTime?               @map("window_starts_at") @db.Timestamptz
+  /// Source: MIGRATION. Write: ONCE.
   windowEndsAt                   DateTime?               @map("window_ends_at") @db.Timestamptz
   /// Whether the window is the published dates or a best guess; set exactly when the window is.
+  /// Source: MIGRATION. Write: UPDATED.
   windowStatus                   PrismaSlotWindowStatus? @map("window_status")
+  /// Source: COMPUTED (`SlotStatusService`, from its Matches) | ADMIN (status by hand). Write: SYNCED.
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
   /// When a root admin last set the status by hand (#2013), and who; null while its Matches set it.
   /// A refresh that moves the slot on its own clears both.
+  /// Source: SYSTEM (when a root admin set the status). Write: UPDATED.
   statusSetAt                    DateTime?               @map("status_set_at") @db.Timestamptz
+  /// Source: FK (User). Write: UPDATED.
   statusSetByUserId              String?                 @map("status_set_by_user_id") @db.Uuid
+  /// Source: COPY (SportLeagueCompetitionSlot.seriesFormat). Write: ONCE.
   seriesFormat                   PrismaSeriesFormat      @map("series_format")
+  /// Source: COPY (SportLeagueCompetitionSlot.seriesGames). Write: ONCE.
   seriesGames                    Int                     @map("series_games")
+  /// Source: COPY (SportLeagueCompetitionSlot.pairing). Write: ONCE.
   pairing                        PrismaSlotPairing
   /// A test slot (QA only, never in production): the sync never reads or writes it, so test and
   /// synced events never share a slot. Several per definition, told apart by `label`.
+  /// Source: MIGRATION (false) | ADMIN (create a test slot). Write: ONCE.
   isTestData                     Boolean                 @default(false) @map("is_test_data")
   /// A test slot's label, unique per Season and definition; null on a synced slot.
+  /// Source: ADMIN (create a test slot). Write: ONCE.
   label                          String?                 @db.VarChar(64)
   createdAt                      DateTime                @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                      DateTime                @updatedAt @map("updated_at") @db.Timestamptz
@@ -4368,26 +4527,41 @@ model SportLeagueSeasonCompetitionSlot {
 /// seed where it sends one, else a root admin or a skill sets it from the published bracket; it is
 /// never derived. A Season's yearly facts (March Madness's Elite Eight numbering, 10h-3) are set
 /// here the same way, never into the definition.
+/// Definitive for: which Season team holds each seed this Season (the playoff seeds).
 model SportLeagueSeasonCompetitionSlotBracketSeat {
   id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                      String   @map("sport_league_id") @db.Uuid
+  /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.sportLeagueCompetitionId). Write: ONCE.
   sportLeagueCompetitionId           String   @map("sport_league_competition_id") @db.Uuid
+  /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.sportLeagueCompetitionSlotId). Write: ONCE.
   sportLeagueCompetitionSlotId       String   @map("sport_league_competition_slot_id") @db.Uuid
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
   /// The Season slot's Season, so the seat's team is one of that Season's teams (#2053).
+  /// Source: COPY (SportLeagueSeasonCompetitionSlot.sportLeagueSeasonId). Write: ONCE.
   sportLeagueSeasonId                String   @map("sport_league_season_id") @db.Uuid
   /// The definition seat this is the Season's copy of.
+  /// Source: FK (SportLeagueCompetitionSlotBracketSeat). Write: ONCE.
   definitionSeatId                   String   @map("definition_seat_id") @db.Uuid
+  /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.seedGroupId). Write: ONCE.
   seedGroupId                        String   @map("seed_group_id") @db.Uuid
   /// The team's place in its seed group, from 1.
+  /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.seed). Write: ONCE.
   seed                               Int
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
   /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
+  /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.matchNumber). Write: ONCE.
   matchNumber                        Int?     @map("match_number")
   /// Which side of that match the seat starts on (the side sense, never home or away).
+  /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.startingSideNumber). Write: ONCE.
   startingSideNumber                 Int?     @map("starting_side_number")
   /// The Season team holding the seed this Season; null until the feed, a root admin or a skill
   /// sets it from the published bracket.
+  /// PENDING REFACTOR #2182 (10h.2c.4): only an admin path sets it (the Season seat PUT, the
+  /// "Load seeds from provider" button, the set-bracket-seeds skill); the field sync's
+  /// `seatTeamsFromField` goes. Do not copy or extend.
+  /// Source: FK (SportLeagueSeasonTeam; ADMIN, Season seat PUT | FEED, the field sync's seeds). Write: UPDATED.
   seasonTeamId                       String?  @map("season_team_id") @db.Uuid
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -4416,12 +4590,17 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
 /// first time an open-phase tournament's normalized name matches one NAME_PATTERN mapping, its
 /// Season slot is created and linked here, and from then on the tournament matches by this code
 /// whatever it is called. One link per slot and provider mapping; a code links one slot.
+/// Definitive for: none, a provider mapping of SportLeagueSeasonCompetitionSlot.
 model SportLeagueSeasonCompetitionSlotProviderMapping {
   id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                      String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId       String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The code the provider's adapter names the tournament's place by: its tournament id.
+  /// Source: FEED (the provider's tournament id, linked by the events sync). Write: ONCE.
   providerValue                      String   @map("provider_value") @db.VarChar(200)
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -4439,12 +4618,17 @@ model SportLeagueSeasonCompetitionSlotProviderMapping {
 /// by the sync, and the field sync gives an event only its slots' games and their teams. A game sits
 /// in one slot per provider mapping; a later sync that places it elsewhere (a CFP game the bowls held
 /// until its seeds were placed) moves it.
+/// Definitive for: which Season slot a provider's game is placed in.
 model SportLeagueSeasonCompetitionSlotGameProviderMapping {
   id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                      String   @map("sport_league_id") @db.Uuid
+  /// Source: COMPUTED (the events sync's placement of the game in a slot). Write: SYNCED.
   sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId       String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's id for the game.
+  /// Source: FEED (the provider's game id). Write: ONCE.
   externalId                         String   @map("external_id") @db.VarChar(200)
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
