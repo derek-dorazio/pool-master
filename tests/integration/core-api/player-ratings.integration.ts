@@ -265,3 +265,34 @@ describe('a field\'s stored ratings', () => {
     });
   });
 });
+
+describe('the rating store\'s empty answers', () => {
+  it('answers no league, no as-of slot and no window Games for a league or Season it does not know, and writes nothing when given nothing', async () => {
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    const fixture = await ratedLeague({ teams: 1, playersPerTeam: 1, weeks: 1 });
+    const before = await ratingsOf(fixture.league.id);
+
+    await expect(ratings.findLeague(randomUUID())).resolves.toBeNull();
+    await expect(ratings.findAsOfSeasonSlotId(randomUUID())).resolves.toBeNull();
+    await expect(ratings.findWindowGames(fixture.league.id, randomUUID())).resolves.toEqual([]);
+    await ratings.writeRatings({ writes: [], ratingAsOfSeasonSlotId: null, ratedAt: new Date(), jobs: [] });
+
+    await expect(ratingsOf(fixture.league.id)).resolves.toEqual(before);
+    await expect(getPrisma().backgroundJob.count({ where: { payload: { path: ['sportLeagueId'], equals: fixture.league.id } } })).resolves.toBe(0);
+  });
+
+  it('writes ratings with no job alongside, keeping each row\'s rating, as-of slot and rating time', async () => {
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    const fixture = await ratedLeague({ teams: 1, playersPerTeam: 2, weeks: 1 });
+    const rows = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: fixture.league.id }, select: { id: true }, orderBy: { id: 'asc' } });
+    const ratedAt = new Date('2026-12-01T12:00:00.000Z');
+
+    await ratings.writeRatings({ writes: rows.map((row, index) => ({ rosterRowId: row.id, rating: index + 4.5 })), ratingAsOfSeasonSlotId: null, ratedAt, jobs: [] });
+
+    const written = await getPrisma().sportLeagueSeasonParticipantTeam.findMany({ where: { sportLeagueId: fixture.league.id }, select: { rating: true, ratingAsOfSeasonSlotId: true, ratedAt: true }, orderBy: { id: 'asc' } });
+    expect(written).toEqual([
+      { rating: 4.5, ratingAsOfSeasonSlotId: null, ratedAt },
+      { rating: 5.5, ratingAsOfSeasonSlotId: null, ratedAt },
+    ]);
+  });
+});
