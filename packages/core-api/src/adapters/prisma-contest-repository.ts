@@ -53,8 +53,9 @@ export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
   const keyed = rows.map((row, index) => {
     const eventSlot = row.seasonSlot.eventSlot;
     if (eventSlot !== null && !eventRank.has(eventSlot.sportEventId)) eventRank.set(eventSlot.sportEventId, index);
-    // The slot's first round, its only one read; none yet sorts last.
-    const round = Math.min(...(eventSlot?.rounds ?? []).map((each) => each.roundNumber));
+    // The slot's first round, its only one read; a slot with none yet sorts after its event's
+    // others (a finite stand-in, so two such slots compare equal and keep their read order).
+    const round = Math.min(Number.MAX_SAFE_INTEGER, ...(eventSlot?.rounds ?? []).map((each) => each.roundNumber));
     return { row, index, group: eventSlot === null ? index : (eventRank.get(eventSlot.sportEventId) ?? index), round };
   });
   return keyed
