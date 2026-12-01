@@ -5,11 +5,16 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportStat } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportStat } from '@poolmaster/shared/domain';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
+import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
+import { createContestRow } from '../../support/contest-rows';
+import { testDomainEvents } from '../../support/domain-events';
 import { expectSameStatementCount } from '../query-scaling';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { freshEventEdition } from '../../support/event-edition';
@@ -84,6 +89,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     boxScoreSource: { listBoxScores: async () => lines() },
     stats: new PrismaGamePlayerStatRepository(prisma),
     findings,
+    domainEvents: testDomainEvents(),
   });
   return { sync, findings };
 }
@@ -151,11 +157,12 @@ describe('a Game\'s box score', () => {
     expect(await repo.findStatGames({ ...ask, sportEventRoundMatchGameIds: [] })).toEqual([]);
     expect(await repo.findStatPlayers({ ...ask, sportLeagueSeasonId: season.id, playerExternalIds: [] })).toEqual(new Map());
     expect(await repo.findGameStats([])).toEqual([]);
-    await repo.replaceGameStats({ sportLeagueId: league.id, sportEventRoundMatchGameIds: [], rows: [] });
+    await repo.replaceGameStats({ sportLeagueId: league.id, sportEventRoundMatchGameIds: [], rows: [], jobs: [] });
     await expect(repo.replaceGameStats({
       sportLeagueId: league.id,
       sportEventRoundMatchGameIds: [games[0].id],
       rows: [{ sportEventRoundMatchId: games[1].sportEventRoundMatchId, sportEventRoundMatchGameId: games[1].id, sportEventRoundMatchSideId: randomUUID(), participantId: roster[0].id, stat: SportStat.PASSING_YARDS, value: 1 }],
+      jobs: [],
     })).rejects.toThrow(/not one of the Games named/);
     expect(await statRows(league.id)).toEqual([]);
   });
@@ -194,3 +201,112 @@ describe('a Game\'s box score', () => {
     });
   });
 });
+
+const profileId = async (code: string) => (await getPrisma().platformScoringProfile.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
+
+const scoreRows = (sportLeagueId: string) => getPrisma().sportEventRoundMatchGamePlayerScore.findMany({
+  where: { sportLeagueId },
+  select: { sportEventRoundMatchGameId: true, player: { select: { name: true } }, profile: { select: { code: true } }, value: true, updatedAt: true },
+  orderBy: [{ sportEventRoundMatchGameId: 'asc' }, { player: { name: 'asc' } }, { profile: { code: 'asc' } }],
+});
+
+/** A Ravens player rostered in the league's Season, mapped from `externalId`. */
+async function rosterRaven(sportLeagueId: string, externalId: string) {
+  const prisma = getPrisma();
+  const ravens = await prisma.participant.findFirstOrThrow({ where: { sportLeagueId, name: 'Ravens' }, select: { id: true } });
+  const season = await prisma.sportLeagueSeason.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } });
+  const position = await prisma.sportLeaguePosition.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } });
+  const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+  const player = await prisma.participant.create({ data: { sportLeagueId, name: 'Raven 0', participantType: ParticipantType.INDIVIDUAL } });
+  await prisma.participantProviderMapping.create({ data: { participantId: player.id, sportLeagueId, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId } });
+  await prisma.sportLeagueSeasonParticipantTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: season.id, participantId: player.id, teamParticipantId: ravens.id, sportLeaguePositionId: position.id, lastSeenAt: new Date() } });
+}
+
+/** A league for the week's contest, with a squad's commissioner, as the contest's home. */
+async function contestOnWeek(sportEventIds: readonly string[], status: ContestStatus, scoringProfileCode: string) {
+  const prisma = getPrisma();
+  const suffix = randomUUID().slice(0, 8);
+  const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SCORE${suffix.toUpperCase()}`, name: `Scores ${suffix}` } });
+  const contest = await createContestRow(prisma, new PrismaContestRepository(prisma), {
+    leagueId: league.id, sportEventIds, name: `Card ${suffix}`, status, contestType: ContestType.TIERED,
+  });
+  // The contest type that names a composite is #2030's; the fixture records one as it will.
+  await prisma.contest.update({ where: { id: contest.id }, data: { platformScoringProfileId: await profileId(scoringProfileCode) } });
+  return contest;
+}
+
+describe('a Game\'s player scores', () => {
+  const service = () => new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()) });
+
+  it('queues one scoring job naming the changed Games with the box score it writes, and none when the same box score comes again', async () => {
+    const { league, games } = await footballWeek(1);
+    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] }]);
+    const scoringJobs = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SCORE_GAME_PLAYERS, sportEventId: { not: null } }, select: { payload: true } })
+      .then((jobs) => jobs.filter((job) => (job.payload as { sportLeagueId?: string }).sportLeagueId === league.id));
+
+    await sync.syncGames(league.id, games.map((game) => game.id));
+    await sync.syncGames(league.id, games.map((game) => game.id));
+
+    expect((await scoringJobs()).map((job) => job.payload)).toEqual([
+      { sportLeagueId: league.id, sportEventId: expect.any(String), sportEventRoundMatchGameIds: [games[0].id] },
+    ]);
+  });
+
+  it('scores each player under the league\'s composite and each composite a running contest on the Game names, and under no other', async () => {
+    const { league, games } = await footballWeek(2);
+    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
+    const event = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { sportEventId: true } });
+    await contestOnWeek([event.sportEventId], ContestStatus.OPEN, 'HAT_TRICK');
+    await contestOnWeek([event.sportEventId], ContestStatus.COMPLETED, 'POWER_PLAY');
+    const { sync } = boxScoreSync(() => [
+      { providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.PASSING_YARDS, value: 290 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }] },
+      { providerGameId: '7001', playerExternalId: '101', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 5 }] },
+    ]);
+    await sync.syncGames(league.id, games.map((game) => game.id));
+
+    expect(await service().scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: [games[0].id] })).toEqual({ gamesScored: 1, rowsWritten: 4 });
+
+    expect((await scoreRows(league.id)).map((row) => [row.player.name, row.profile.code, row.value])).toEqual([
+      ['Chief 0', 'HAT_TRICK', 0],
+      ['Chief 0', 'REDZONE', 41],
+      ['Chief 1', 'HAT_TRICK', 0],
+      ['Chief 1', 'REDZONE', 5],
+    ]);
+  });
+
+  it('rewrites only the scored Game\'s rows when its box score changes, keeping every other Game\'s', async () => {
+    const { league, games } = await footballWeek(1);
+    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: await profileId('REDZONE') } });
+    await rosterRaven(league.id, '200');
+    let receptions = 3;
+    const { sync } = boxScoreSync(() => [
+      { providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: receptions }] },
+      { providerGameId: '7002', playerExternalId: '200', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 7 }] },
+    ]);
+    await sync.syncGames(league.id, games.map((game) => game.id));
+    await service().scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: games.map((game) => game.id) });
+    const before = await scoreRows(league.id);
+
+    receptions = 9;
+    await sync.syncGames(league.id, games.map((game) => game.id));
+    await service().scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: [games[0].id] });
+    const after = await scoreRows(league.id);
+
+    expect(after).toHaveLength(2);
+    expect(after.map((row) => [row.sportEventRoundMatchGameId, row.value])).toEqual(
+      before.map((row) => [row.sportEventRoundMatchGameId, row.sportEventRoundMatchGameId === games[0].id ? 9 : row.value]),
+    );
+    const untouched = (rows: typeof before) => rows.filter((row) => row.sportEventRoundMatchGameId !== games[0].id).map((row) => row.updatedAt.getTime());
+    expect(untouched(after)).toEqual(untouched(before));
+  });
+
+  it('scores nothing for a league with no composite and no running contest naming one', async () => {
+    const { league, games } = await footballWeek(1);
+    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] }]);
+    await sync.syncGames(league.id, games.map((game) => game.id));
+
+    expect(await service().scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: games.map((game) => game.id) })).toEqual({ gamesScored: 0, rowsWritten: 0 });
+    expect(await scoreRows(league.id)).toEqual([]);
+  });
+});
+

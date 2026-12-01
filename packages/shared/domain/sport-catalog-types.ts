@@ -63,6 +63,11 @@ export interface SportLeague extends DomainEntity {
   /** The pricing profile its events' fields are priced with after a sync (#1844). Every league names one. */
   platformPricingProfileId: string;
   /**
+   * The scoring profile its players' Games are scored by (#2027): the composite a contest of the
+   * league counts. Null for a league whose events have no player stats.
+   */
+  platformScoringProfileId: string | null;
+  /**
    * What screens call it, when not what its sport calls a sport league (#834: the NCAA's tennis
    * championships are leagues, not tours); null takes the sport's. Read through
    * `sportLeagueNounOf`. Reference data, set where the league is seeded.

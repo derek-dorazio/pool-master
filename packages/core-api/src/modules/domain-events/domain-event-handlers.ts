@@ -35,6 +35,7 @@ import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/m
 import { refreshDecidedGameSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { closeLeagueChampionshipYearHandler, closeSeasonChampionshipYearsHandler } from '../championship/year-close-job-requests';
+import { scoreChangedGamePlayersHandler } from '../player-scores/score-game-players-job';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -69,4 +70,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],
+  // A Game's new box score rescores its players' composites (#2027).
+  [DomainEventType.GAME_PLAYER_STATS_CHANGED]: [scoreChangedGamePlayersHandler],
 } as const satisfies DomainEventHandlerMap;

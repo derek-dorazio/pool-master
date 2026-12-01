@@ -18,7 +18,7 @@ import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { providerByCode } from '../provider-settings-store';
-import { GamePlayerStatWriter, type GamePlayerStatWriteCounts } from './game-player-stat-writer';
+import { GamePlayerStatWriter, type GamePlayerStatWriteCounts, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
 
 export interface GameBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
@@ -27,6 +27,7 @@ export interface GameBoxScoreSyncOptions {
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
   findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfSource'>;
+  domainEvents: GamePlayerStatWriterOptions['domainEvents'];
 }
 
 /** What a box score read did: nothing, for a plan without stats, or the writer's counts. */
@@ -46,7 +47,7 @@ export class GameBoxScoreSync {
   private readonly writer: GamePlayerStatWriter;
 
   constructor(private readonly options: GameBoxScoreSyncOptions) {
-    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings });
+    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, domainEvents: options.domainEvents });
   }
 
   /** Reads and writes the box scores of these Games of the league; a Game its provider has no id for is not read. */

@@ -242,3 +242,4 @@ export type {
 export type { LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
 export type { RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
 export type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';
+export type { GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfileRepository, PlatformScoringProfileSummary, ScoringGame, ScoringProfileWeight } from './game-player-score-ports';

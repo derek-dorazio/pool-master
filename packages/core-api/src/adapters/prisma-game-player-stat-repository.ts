@@ -6,7 +6,8 @@
 
 import type { PrismaClient } from '@prisma/client';
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
-import { ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
+import { ParticipantType, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
+import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 // poolmaster-allow-test-export: wired with GameBoxScoreSync by the box score fetch job, #2026 part B
 export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository {
@@ -67,7 +68,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     });
   }
 
-  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[] }): Promise<void> {
+  async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void> {
     if (input.sportEventRoundMatchGameIds.length === 0) return;
     const gameIds = [...input.sportEventRoundMatchGameIds];
     const named = new Set(gameIds);
@@ -77,6 +78,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     await this.prisma.$transaction([
       this.prisma.sportEventRoundMatchGamePlayerStat.deleteMany({ where: { sportEventRoundMatchGameId: { in: gameIds } } }),
       this.prisma.sportEventRoundMatchGamePlayerStat.createMany({ data }),
+      ...(input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
     ]);
   }
 }

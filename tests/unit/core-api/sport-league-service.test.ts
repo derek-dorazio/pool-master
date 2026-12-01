@@ -26,6 +26,7 @@ function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
     urlSegment: 'pga-tour',
     platformTierProfileId: 'tier-profile-1',
     platformPricingProfileId: 'pricing-profile-1',
+    platformScoringProfileId: null,
     ...sportPlay(Sport.GOLF),
     noun: null,
     displayOrder: null,
@@ -79,6 +80,7 @@ function buildService(overrides: {
   seasons?: Partial<Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>>;
   platformTierProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
+  platformScoringProfiles?: { exists: jest.Mock };
 } = {}) {
   const deps = {
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
@@ -102,6 +104,7 @@ function buildService(overrides: {
       findBySportLeague: jest.fn().mockResolvedValue({ id: 'pricing-profile-1', name: 'Standard', sources: [FieldOrderBasis.ODDS] }),
       ...overrides.platformPricingProfiles,
     },
+    platformScoringProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformScoringProfiles },
   };
   return { service: new SportLeagueService(deps), deps };
 }
@@ -183,6 +186,32 @@ describe('SportLeagueService — tier and pricing profiles', () => {
 
     expect(deps.platformTierProfiles.findBySportLeague).not.toHaveBeenCalled();
     expect(deps.platformPricingProfiles.findBySportLeague).not.toHaveBeenCalled();
+  });
+});
+
+describe('SportLeagueService — the scoring profile a league scores its players by (#2027)', () => {
+  it('names a scoring profile for a sport league that had none, checking it exists and leaving the tier and pricing profiles unread', async () => {
+    const { service, deps } = buildService();
+
+    await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: 'scoring-profile-1' })).resolves.toMatchObject({ platformScoringProfileId: 'scoring-profile-1' });
+    expect(deps.platformScoringProfiles.exists).toHaveBeenCalledWith('scoring-profile-1');
+    expect(deps.platformTierProfiles.findBySportLeague).not.toHaveBeenCalled();
+  });
+
+  it('clears a sport league\'s scoring profile with null, without looking one up', async () => {
+    const { service, deps } = buildService({ sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ platformScoringProfileId: 'scoring-profile-1' })) } });
+
+    await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: null })).resolves.toMatchObject({ platformScoringProfileId: null });
+    expect(deps.platformScoringProfiles.exists).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformScoringProfileId: null }));
+  });
+
+  it('refuses an unknown scoring profile with 404 PLATFORM_SCORING_PROFILE_NOT_FOUND, updating nothing', async () => {
+    const { service, deps } = buildService({ platformScoringProfiles: { exists: jest.fn().mockResolvedValue(false) } });
+
+    await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: 'scoring-profile-gone' }))
+      .rejects.toMatchObject({ code: 'PLATFORM_SCORING_PROFILE_NOT_FOUND', statusCode: 404 });
+    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
   });
 });
 

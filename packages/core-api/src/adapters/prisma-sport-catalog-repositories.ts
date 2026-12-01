@@ -190,6 +190,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(updates.autoReleaseDaysBeforeStart !== undefined && { autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }),
         ...(updates.platformTierProfileId !== undefined && { platformTierProfileId: updates.platformTierProfileId }),
         ...(updates.platformPricingProfileId !== undefined && { platformPricingProfileId: updates.platformPricingProfileId }),
+        ...(updates.platformScoringProfileId !== undefined && { platformScoringProfileId: updates.platformScoringProfileId }),
     } satisfies Prisma.SportLeagueUncheckedUpdateInput;
     // A provider league to sync from is mapped when it is not yet, then selected, in one
     // transaction (#1997); null stops the sync and keeps the mapping.
@@ -1538,6 +1539,7 @@ function toSportLeague(row: SportLeagueRow): SportLeague {
     autoReleaseDaysBeforeStart: row.autoReleaseDaysBeforeStart,
     platformTierProfileId: row.platformTierProfileId,
     platformPricingProfileId: row.platformPricingProfileId,
+    platformScoringProfileId: row.platformScoringProfileId,
     noun: row.noun,
     displayOrder: row.displayOrder,
     participantType: row.participantType,

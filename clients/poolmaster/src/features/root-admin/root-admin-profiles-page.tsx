@@ -1,11 +1,13 @@
 import { PageHeader } from '@/features/shared/ui';
 import { PlatformPricingProfilesSection } from './pricing-profiles-section';
+import { PlatformScoringProfilesSection } from './scoring-profiles-section';
 import { SportsPageTabs } from './sports-page-tabs';
 import { PlatformTierProfilesSection } from './tier-profiles-section';
 
 /**
  * /manage/sports/profiles (#1849): the platform's tier and pricing profiles, each defined once;
- * every sport league names one of each. Root admin, desktop only.
+ * every sport league names one of each; and its scoring profiles (#2027), seeded by migration, of
+ * which a league names one or none. Root admin, desktop only.
  */
 export function RootAdminProfilesPage() {
   return (
@@ -13,6 +15,7 @@ export function RootAdminProfilesPage() {
       <PageHeader tabs={<SportsPageTabs active="profiles" />} testId="root-admin-profiles-header" title="Sports" />
       <PlatformTierProfilesSection />
       <PlatformPricingProfilesSection />
+      <PlatformScoringProfilesSection />
     </section>
   );
 }

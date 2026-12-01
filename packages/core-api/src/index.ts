@@ -47,7 +47,7 @@ import { ChampionshipYearCloseService } from './modules/championship/year-close-
 import { PrismaLeagueChampionshipYearRepository } from './adapters/prisma-league-championship-year-repository';
 import { sportsModule } from './modules/sports/routes';
 import { sportLeaguesModule } from './modules/sport-leagues/routes';
-import { platformPricingProfilesModule, platformTierProfilesModule } from './modules/profiles/routes';
+import { platformPricingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from './modules/profiles/routes';
 import { createProfileServices } from './modules/profiles/wiring';
 import { eventPagesModule } from './modules/event-pages/routes';
 import { participantsModule } from './modules/participants/routes';
@@ -60,6 +60,9 @@ import { PlatformSettingsService } from './modules/platform/platform-settings-se
 import { ingestionModule } from './modules/ingestion/routes';
 import { providerWebhooksModule, readBalldontlieWebhookSecret } from './modules/ingestion/provider-webhook-routes';
 import { ProviderNotificationService } from './modules/ingestion/provider-notifications';
+import { PrismaGamePlayerScoreRepository } from './adapters/prisma-game-player-score-repository';
+import { PrismaGamePlayerStatRepository } from './adapters/prisma-game-player-stat-repository';
+import { GamePlayerScoreService } from './modules/player-scores/game-player-score-service';
 import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueTypicalGameMinutes } from './modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from './modules/ingestion/provider-settings-store';
@@ -471,6 +474,10 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
+  const gamePlayerScores = new GamePlayerScoreService({
+    scores: new PrismaGamePlayerScoreRepository(prisma),
+    stats: new PrismaGamePlayerStatRepository(prisma),
+  });
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
     handlers: {
@@ -495,6 +502,10 @@ export function buildApp(options: BuildAppOptions = {}) {
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.seasonSlotId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
+      SCORE_GAME_PLAYERS: async (payload) => {
+        const counts = await gamePlayerScores.scoreGames(payload);
+        return { changedCount: counts.rowsWritten, result: { ...counts } };
+      },
     },
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,
@@ -556,6 +567,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const profiles = createProfileServices(prisma, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
   app.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
+  app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages' });
   app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });

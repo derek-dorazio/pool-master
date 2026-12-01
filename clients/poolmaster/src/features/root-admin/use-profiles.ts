@@ -1,5 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { listPlatformPricingProfiles, listPlatformTierProfiles, type PlatformPricingProfileDto, type PlatformTierProfileDto } from '@/lib/api';
+import {
+  listPlatformPricingProfiles,
+  listPlatformScoringProfiles,
+  listPlatformTierProfiles,
+  type PlatformPricingProfileDto,
+  type PlatformScoringProfileDto,
+  type PlatformTierProfileDto,
+} from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 
@@ -28,6 +35,21 @@ export function usePlatformPricingProfilesQuery() {
         throwApiError(response.error, 'Pricing profiles response is missing data.');
       }
       return response.data.platformPricingProfiles;
+    },
+    retry: false,
+  });
+}
+
+/** The platform's scoring profiles (#2027), by code: what a sport league can score its players by. */
+export function usePlatformScoringProfilesQuery() {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.platformScoringProfiles,
+    queryFn: async (): Promise<PlatformScoringProfileDto[]> => {
+      const response = await listPlatformScoringProfiles();
+      if (!response.data) {
+        throwApiError(response.error, 'Scoring profiles response is missing data.');
+      }
+      return response.data.platformScoringProfiles;
     },
     retry: false,
   });

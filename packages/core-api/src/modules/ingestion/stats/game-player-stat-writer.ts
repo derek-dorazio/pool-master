@@ -19,10 +19,14 @@
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderCode, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
+import { DomainEventType } from '../../domain-events/domain-event';
+import type { DomainEvents } from '../../domain-events/domain-events';
 import type { ProviderSyncFindingService, UnmappedFeedParticipant } from '../findings/provider-sync-finding-service';
 
 export interface GamePlayerStatWriterOptions {
   stats: GamePlayerStatRepository;
+  /** Collects the jobs that follow a box score change (#2027: its players are scored again). */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'raiseUnmappedParticipants'>;
 }
 
@@ -145,7 +149,18 @@ export class GamePlayerStatWriter {
       [...(rowsByGame.get(gameId)?.values() ?? [])],
     ));
     const rows = changed.flatMap((gameId) => [...(rowsByGame.get(gameId)?.values() ?? [])]);
-    await this.options.stats.replaceGameStats({ sportLeagueId: input.sportLeagueId, sportEventRoundMatchGameIds: changed, rows });
+    const gameIdsByEvent = new Map<string, string[]>();
+    for (const game of input.games) {
+      if (!changed.includes(game.sportEventRoundMatchGameId)) continue;
+      gameIdsByEvent.set(game.sportEventId, [...(gameIdsByEvent.get(game.sportEventId) ?? []), game.sportEventRoundMatchGameId]);
+    }
+    const followUps = changed.length === 0 ? null : await this.options.domainEvents.collect({
+      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
+      sportLeagueId: input.sportLeagueId,
+      events: [...gameIdsByEvent].map(([sportEventId, sportEventRoundMatchGameIds]) => ({ sportEventId, sportEventRoundMatchGameIds })),
+    });
+    await this.options.stats.replaceGameStats({ sportLeagueId: input.sportLeagueId, sportEventRoundMatchGameIds: changed, rows, jobs: followUps?.jobs ?? [] });
+    followUps?.queued();
 
     await this.options.findings.raiseUnmappedParticipants({ sportLeagueId: input.sportLeagueId, providerSourceId: input.providerSourceId, participants: [...unmapped.values()] });
     await this.options.findings.raiseOfSource(input.providerSourceId, [...notInGame.values()]);
