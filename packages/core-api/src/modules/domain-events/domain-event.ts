@@ -76,6 +76,21 @@ export const DomainEventType = {
    * from what was kept. Said by `GamePlayerStatWriter`.
    */
   GAME_PLAYER_STATS_CHANGED: 'GAME_PLAYER_STATS_CHANGED',
+  /**
+   * The composite score writer wrote some Games' player scores (#2028): a box score changed, or a
+   * rating run asked for Games scored under the league's composite. Said by `GamePlayerScoreService`.
+   */
+  GAME_PLAYER_SCORES_WRITTEN: 'GAME_PLAYER_SCORES_WRITTEN',
+  /**
+   * The field sync created, moved or withdrew player rows of a draft event's field (#2028). Said by
+   * `writePlayerFieldRows`.
+   */
+  PLAYER_FIELD_ROWS_WRITTEN: 'PLAYER_FIELD_ROWS_WRITTEN',
+  /**
+   * The rating job wrote a league's player ratings (#2028), naming the window Games it found with
+   * stat rows but no scores under the league's composite. Said by `PlayerRatingService`.
+   */
+  PLAYER_RATINGS_WRITTEN: 'PLAYER_RATINGS_WRITTEN',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -182,6 +197,10 @@ export interface GamesPostponedOrMoved {
 export interface SeasonSlotStatusChanged {
   type: typeof DomainEventType.SEASON_SLOT_STATUS_CHANGED;
   sportEventId: string;
+  /** The slot's sport league. */
+  sportLeagueId: string;
+  /** A test slot (`isTestData`), which no rating counts. */
+  isTestSlot: boolean;
   /** The Season slot (`SportLeagueSeasonCompetitionSlot`). */
   seasonSlotId: string;
   from: SeasonSlotStatus;
@@ -209,7 +228,33 @@ export interface GamePlayerStatsChanged {
   events: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[] }[];
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged;
+/** Games whose player scores were written (#2028). */
+export interface GamePlayerScoresWritten {
+  type: typeof DomainEventType.GAME_PLAYER_SCORES_WRITTEN;
+  sportLeagueId: string;
+  /**
+   * Whether any of the Games is in a COMPLETED Season slot that is not test data, so a rating
+   * window may hold it. A Game still being played is not.
+   */
+  inRatingWindow: boolean;
+}
+
+/** Player rows of an event's field were written (#2028). */
+export interface PlayerFieldRowsWritten {
+  type: typeof DomainEventType.PLAYER_FIELD_ROWS_WRITTEN;
+  sportLeagueId: string;
+  sportEventId: string;
+}
+
+/** A league's player ratings were written (#2028). */
+export interface PlayerRatingsWritten {
+  type: typeof DomainEventType.PLAYER_RATINGS_WRITTEN;
+  sportLeagueId: string;
+  /** Each event with the window Games of it that have stat rows but no scores under the composite. */
+  unscoredGames: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[] }[];
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

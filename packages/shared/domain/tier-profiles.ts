@@ -15,7 +15,7 @@ import type { DomainEntity } from './types';
  *   setting.
  * - RANGES puts each participant in the tier whose range holds their value of the profile's first
  *   source (seed 1; seeds 2 to 4; seed 5 and up), so two 1 seeds are both in tier 1. The values are
- *   the source's own, so a RANGES profile orders by SEED or RANKING first, never ODDS.
+ *   the source's own, so a RANGES profile orders by SEED or RANKING first, never ODDS or RATING.
  */
 
 export const PLATFORM_TIER_PROFILE_TIER_COUNT_MAX = 20;
@@ -29,7 +29,7 @@ const PLATFORM_TIER_PROFILE_RANGE_VALUE_MAX = 1000;
  */
 export const ProfileSourcesSchema = z.array(z.enum(FieldOrderBasis)).min(1).max(Object.keys(FieldOrderBasis).length)
   .refine((sources) => new Set(sources).size === sources.length, 'List each source once.')
-  .describe('The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED and RANKING at most once.');
+  .describe('The values the field is put in order by, first deciding: the first every participant has orders the field, and the later ones break ties. Each of ODDS, SEED, RANKING and RATING at most once.');
 
 /** One tier of a RANGES layout: the seeds or ranks it takes. */
 export const TierRangeSchema = z.object({
@@ -136,7 +136,7 @@ export function findTierLayoutProblem(values: TierProfileValues): string | null 
     }
     return null;
   }
-  if (values.sources[0] === FieldOrderBasis.ODDS) {
+  if (values.sources[0] !== FieldOrderBasis.SEED && values.sources[0] !== FieldOrderBasis.RANKING) {
     return 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.';
   }
   for (const [index, range] of values.ranges.entries()) {

@@ -11,6 +11,7 @@ import type {
   ParticipantRanking,
   ParticipantRepository,
   PlatformPricingProfileRepository,
+  PlatformRatingProfileRepository,
   PlatformScoringProfileRepository,
   SportEventRepository,
   SportLeagueRepository,
@@ -69,6 +70,7 @@ export interface SportLeagueServiceDeps {
   platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findById' | 'findBySportLeague'>;
   /** The scoring profile a sport league may name (#2027). */
   platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
+  platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -169,12 +171,13 @@ export class SportLeagueService {
    */
   async updateSportLeague(
     sportLeagueId: string,
-    updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'syncProviderLeagueId' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId'>
+    updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'syncProviderLeagueId' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId'>
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
     await this.assertEventSyncFits(sportLeague, updates);
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
+    await this.assertRatingProfileExists(updates.platformRatingProfileId);
     const updated = await this.deps.sportLeagues.update(sportLeagueId, {
       name: updates.name,
       isActive: updates.isActive,
@@ -183,6 +186,7 @@ export class SportLeagueService {
       platformTierProfileId: updates.platformTierProfileId,
       platformPricingProfileId: updates.platformPricingProfileId,
       platformScoringProfileId: updates.platformScoringProfileId,
+      platformRatingProfileId: updates.platformRatingProfileId,
     });
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
@@ -192,6 +196,9 @@ export class SportLeagueService {
     }
     if (updates.platformScoringProfileId !== undefined && updates.platformScoringProfileId !== sportLeague.platformScoringProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformScoringProfileId: updates.platformScoringProfileId }, 'Set sport league scoring profile');
+    }
+    if (updates.platformRatingProfileId !== undefined && updates.platformRatingProfileId !== sportLeague.platformRatingProfileId) {
+      this.deps.logger?.info({ sportLeagueId, platformRatingProfileId: updates.platformRatingProfileId }, 'Set sport league rating profile');
     }
     if (updates.syncProviderLeagueId !== undefined && updates.syncProviderLeagueId !== (sportLeague.selectedProviderMapping?.providerLeagueId ?? null)) {
       this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId }, 'Set sport league event sync');
@@ -259,6 +266,12 @@ export class SportLeagueService {
     if (platformScoringProfileId === undefined || platformScoringProfileId === null) return;
     if (!(await this.deps.platformScoringProfiles.exists(platformScoringProfileId))) {
       throw new SportCatalogError(`Scoring profile ${platformScoringProfileId} was not found.`, 'PLATFORM_SCORING_PROFILE_NOT_FOUND', 404);
+    }
+  }
+  private async assertRatingProfileExists(platformRatingProfileId: string | null | undefined): Promise<void> {
+    if (platformRatingProfileId === undefined || platformRatingProfileId === null) return;
+    if (!(await this.deps.platformRatingProfiles.exists(platformRatingProfileId))) {
+      throw new SportCatalogError(`Rating profile ${platformRatingProfileId} was not found.`, 'PLATFORM_RATING_PROFILE_NOT_FOUND', 404);
     }
   }
 

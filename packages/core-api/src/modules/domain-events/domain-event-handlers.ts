@@ -16,6 +16,11 @@ import {
   rebuildMovedContestLeaderboardsHandler,
 } from '../contests/leaderboard-rebuild-job-requests';
 import { settleDecidedGameContestsHandler } from '../contests/settle-game-job-requests';
+import {
+  rateLeagueOnPlayerFieldRowsHandler,
+  rateLeagueOnScoresWrittenHandler,
+  rateLeagueOnSlotCompletedHandler,
+} from '../player-ratings/rate-league-players-job';
 import { settleFinishedEventContestsHandler } from '../contests/settle-sport-event-job-requests';
 import {
   tellLeagueContestReopenedHandler,
@@ -36,7 +41,7 @@ import { refreshDecidedGameSlotTiebreakersHandler, refreshSlotTiebreakersHandler
 import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { closeLeagueChampionshipYearHandler, closeSeasonChampionshipYearsHandler } from '../championship/year-close-job-requests';
-import { scoreChangedGamePlayersHandler } from '../player-scores/score-game-players-job';
+import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -68,10 +73,16 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved its event.
   [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler],
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
-  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, closeSeasonChampionshipYearsHandler],
+  // A completed slot's Games join the rating windows (#2028).
+  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, closeSeasonChampionshipYearsHandler, rateLeagueOnSlotCompletedHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],
   // A Game's new box score rescores its players' composites (#2027).
   [DomainEventType.GAME_PLAYER_STATS_CHANGED]: [scoreChangedGamePlayersHandler],
+  // Scores of a completed slot's Games, and a player field built, rate the league's players again (#2028).
+  [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler],
+  [DomainEventType.PLAYER_FIELD_ROWS_WRITTEN]: [rateLeagueOnPlayerFieldRowsHandler],
+  // A rating run that found Games unscored under the league's composite has them scored (#2028).
+  [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler],
 } as const satisfies DomainEventHandlerMap;

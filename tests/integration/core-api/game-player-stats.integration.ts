@@ -312,7 +312,7 @@ async function contestOnWeek(sportEventIds: readonly string[], status: ContestSt
 }
 
 describe('a Game\'s player scores', () => {
-  const service = () => new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()) });
+  const service = () => new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getPrisma()), stats: new PrismaGamePlayerStatRepository(getPrisma()), domainEvents: testDomainEvents() });
 
   it('queues one scoring job naming the changed Games with the box score it writes, and none when the same box score comes again', async () => {
     const { league, games } = await footballWeek(1);

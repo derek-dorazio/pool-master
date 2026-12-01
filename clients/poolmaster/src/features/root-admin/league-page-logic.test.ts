@@ -87,7 +87,7 @@ describe('leagueParticipantColumnIds', () => {
   });
 
   it('gives a league with rostered players Team and Position columns, and leaves them off where no player is on a roster', () => {
-    const roster = { teamParticipantId: 't-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-02T00:00:00.000Z' };
+    const roster = { teamParticipantId: 't-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-02T00:00:00.000Z', rating: null, ratingAsOf: null };
     expect(leagueParticipantColumnIds([participant({ name: 'Patrick Mahomes', roster }), participant({ id: 'p-2' })])).toEqual(['team', 'position']);
     expect(leagueParticipantColumnIds([participant({ participantType: 'TEAM', name: 'Kansas City Chiefs' })])).toEqual([]);
   });

@@ -371,6 +371,7 @@ export function sportLeagueFixture(overrides: Partial<SportLeagueDto> = {}): Spo
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
     platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID,
     platformScoringProfileId: null,
+    platformRatingProfileId: null,
     noun: null,
     ...sportPlay(overrides.sport ?? 'GOLF'),
     ...sportFacts(overrides.sport ?? 'GOLF'),

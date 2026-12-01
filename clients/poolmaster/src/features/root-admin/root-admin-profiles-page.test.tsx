@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   updatePlatformPricingProfile: vi.fn(),
   deletePlatformPricingProfile: vi.fn(),
   listPlatformScoringProfiles: vi.fn(),
+  listPlatformRatingProfiles: vi.fn(),
+  updatePlatformRatingProfile: vi.fn(),
   listSportLeagues: vi.fn(),
 }));
 
@@ -31,6 +33,9 @@ const GOLF_ID = '00000000-0000-4000-8000-0000000000a1';
 const CAPPED_ID = '00000000-0000-4000-8000-0000000000a2';
 const RANGES_ID = '00000000-0000-4000-8000-0000000000a3';
 const REDZONE_ID = '00000000-0000-4000-8000-0000000000c1';
+const STANDARD_RATING_ID = '00000000-0000-4000-8000-0000000000d1';
+const RATING_RANGES = { gamesCounted: { min: 1, max: 20 }, lowestDropped: { min: 0, max: 19 }, baselineFillPercent: { min: 0, max: 100 } };
+const STANDARD_RATING = { id: STANDARD_RATING_ID, code: 'STANDARD', description: 'The latest four games, the lowest dropped.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100, sportLeagueCount: 1 };
 
 type EqualGroupsProfile = Extract<PlatformTierProfileDto, { type: 'EQUAL_GROUPS' }>;
 
@@ -67,13 +72,14 @@ function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProf
       }],
     },
   });
+  mocks.listPlatformRatingProfiles.mockResolvedValue({ data: { platformRatingProfiles: [STANDARD_RATING], numberRanges: RATING_RANGES } });
   mocks.listSportLeagues.mockResolvedValue({
     data: {
       sportLeagues: [
         sportLeagueFixture({ id: 'pga', name: 'PGA Tour', platformTierProfileId: GOLF_ID }),
         sportLeagueFixture({ id: 'lpga', name: 'LPGA Tour', platformTierProfileId: GOLF_ID }),
         sportLeagueFixture({ id: 'atp', name: 'ATP', sport: 'TENNIS', platformTierProfileId: CAPPED_ID, platformPricingProfileId: '00000000-0000-4000-8000-0000000000b1' }),
-        sportLeagueFixture({ id: 'nfl', name: 'NFL', sport: 'FOOTBALL', platformScoringProfileId: REDZONE_ID }),
+        sportLeagueFixture({ id: 'nfl', name: 'NFL', sport: 'FOOTBALL', platformScoringProfileId: REDZONE_ID, platformRatingProfileId: STANDARD_RATING_ID }),
       ],
     },
   });
@@ -175,6 +181,58 @@ describe('RootAdminProfilesPage', () => {
     await waitFor(() => expect(screen.queryByTestId('root-admin-scoring-profile-dialog')).not.toBeInTheDocument());
   });
 
+  it('lists each rating profile by its seeded name with its window, fill and use, and opens it with the sport leagues naming it', async () => {
+    seed();
+    renderPage();
+
+    const standard = await screen.findByTestId(`root-admin-rating-profile-${STANDARD_RATING_ID}`);
+    expect(within(standard).getByText('Standard')).toBeInTheDocument();
+    expect(within(standard).getByText('Last 4 games, lowest 1 dropped')).toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-rating-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+
+    await userEvent.click(standard);
+    const dialog = await screen.findByTestId('root-admin-rating-profile-dialog');
+    expect(within(dialog).getByTestId('root-admin-rating-profile-dialog-fill')).toHaveTextContent('100% of the position baseline');
+    expect(await within(dialog).findByTestId('root-admin-rating-profile-dialog-leagues-nfl')).toHaveTextContent('NFL');
+  });
+
+  it('edits a rating profile\'s numbers, refusing one past the range the API sends before it asks, shows the server\'s refusal, and saves once corrected', async () => {
+    seed();
+    mocks.updatePlatformRatingProfile
+      .mockResolvedValueOnce({ error: { error: { code: 'PLATFORM_RATING_PROFILE_INVALID', message: 'Dropping the lowest 4 of 4 Games leaves nothing to average; drop fewer than the Games counted.' } }, response: { status: 422 } })
+      .mockResolvedValueOnce({ data: { platformRatingProfile: { ...STANDARD_RATING, gamesCounted: 6, lowestDropped: 2 } } });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId(`root-admin-rating-profile-${STANDARD_RATING_ID}`));
+    const dialog = await screen.findByTestId('root-admin-rating-profile-dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+    const games = within(dialog).getByTestId('root-admin-rating-profile-dialog-games-input');
+    const dropped = within(dialog).getByTestId('root-admin-rating-profile-dialog-dropped-input');
+
+    await userEvent.clear(games);
+    await userEvent.type(games, '21');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save rating profile' })).toBeDisabled());
+
+    await userEvent.clear(games);
+    await userEvent.type(games, '4');
+    await userEvent.clear(dropped);
+    await userEvent.type(dropped, '4');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rating profile' }));
+    expect(await within(dialog).findByText('These rating numbers can\'t be used together.')).toBeInTheDocument();
+
+    await userEvent.clear(games);
+    await userEvent.type(games, '6');
+    await userEvent.clear(dropped);
+    await userEvent.type(dropped, '2');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rating profile' }));
+
+    await waitFor(() => expect(mocks.updatePlatformRatingProfile).toHaveBeenLastCalledWith(expect.objectContaining({
+      path: { profileId: STANDARD_RATING_ID },
+      body: { gamesCounted: 6, lowestDropped: 2, baselineFillPercent: 100 },
+    })));
+    expect(mocks.updatePlatformRatingProfile).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses a new pricing profile with no description before it asks the server', async () => {
     seed();
     renderPage();
@@ -252,7 +310,7 @@ describe('RootAdminProfilesPage', () => {
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
 
     await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
-      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['ODDS', 'SEED', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9 },
+      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['ODDS', 'SEED', 'RANKING', 'RATING'], tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9 },
     })));
     expect(await screen.findByTestId('root-admin-tier-profile-dialog-leagues-none')).toBeInTheDocument();
   });
@@ -288,7 +346,7 @@ describe('RootAdminProfilesPage', () => {
         code: 'PLAYOFF_SEEDS_1_4_REST',
         name: 'Playoff seeds 1, 2-4, rest',
         description: 'Three tiers by playoff seed.',
-        sources: ['SEED', 'ODDS', 'RANKING'],
+        sources: ['SEED', 'ODDS', 'RANKING', 'RATING'],
         ranges: [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
       },
     })));
@@ -374,7 +432,7 @@ describe('RootAdminProfilesPage', () => {
     await userEvent.click(screen.getByTestId('root-admin-pricing-profile-editor-save'));
 
     await waitFor(() => expect(mocks.createPlatformPricingProfile).toHaveBeenLastCalledWith(expect.objectContaining({
-      body: { code: 'BIG', name: 'Big', description: 'Budget prices under a large cap.', sources: ['ODDS', 'SEED', 'RANKING'], salaryCap: 100000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
+      body: { code: 'BIG', name: 'Big', description: 'Budget prices under a large cap.', sources: ['ODDS', 'SEED', 'RANKING', 'RATING'], salaryCap: 100000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
     })));
     expect(mocks.createPlatformPricingProfile).toHaveBeenCalledTimes(2);
     expect(await screen.findByTestId('root-admin-pricing-profile-dialog-edit')).toBeInTheDocument();

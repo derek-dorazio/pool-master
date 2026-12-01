@@ -25,6 +25,8 @@ import {
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { ParticipantService } from '../../participants/service';
 import { providerByCode } from '../provider-settings-store';
+import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 
 export class ProviderSyncFindingError extends Error {
@@ -52,6 +54,8 @@ export interface ProviderSyncFindingServiceDeps {
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
   /** "Link to existing" reads and adds a league's NAME_PATTERN mappings (#2011). */
   slotNamePatterns: SlotNamePatternRepository;
+  /** Re-run ratings queues the league's rating job (#2028). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -319,6 +323,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * An app check on a league no longer finds what it raised (#2028): the league's OPEN findings of
+   * the kind resolve, but those with one of `exceptProviderValues`, in one statement. Returns how
+   * many did.
+   */
+  async resolveOfLeague(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptProviderValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueId: input.sportLeagueId, exceptProviderValues: input.exceptProviderValues }, this.now());
+  }
+
+  /**
    * A league's sync against a Provider (named by its source id) succeeded: that league's OPEN
    * findings of the kind resolve, only those with one of `providerValues` when given, in one
    * statement. Returns how many did.
@@ -463,6 +476,23 @@ export class ProviderSyncFindingService {
    * SYNC_FINDING_ACTION_NOT_OFFERED, or SLOT_NAME_PATTERN_TAKEN when the name already places a
    * tournament.
    */
+  /**
+   * An OPEN PLAYER_RATING_HISTORY_MISSING finding's Re-run (#2028): queues its league's rating job,
+   * one waiting at a time. The finding stays OPEN; the run resolves it once it finds the history.
+   * 404 SYNC_FINDING_NOT_FOUND; 409 SYNC_FINDING_ACTION_NOT_OFFERED.
+   */
+  async rerunRatings(findingId: string, input: { userId: string }): Promise<ProviderSyncFinding> {
+    const finding = await this.get(findingId);
+    this.assertOffered(finding, ProviderSyncFindingAction.RERUN_RATINGS);
+    // poolmaster-allow-direct-job: a root admin's Re-run starts the league's rating
+    await this.deps.jobs.enqueueAll([rateLeaguePlayersRequest(this.deps.jobs, finding.sportLeague.id)]);
+    this.deps.logger?.info(
+      { action: 'ingestion.syncFinding.ratingsRerun', findingId, sportLeagueId: finding.sportLeague.id, userId: input.userId },
+      'A root admin re-ran a sport league\'s player ratings from a sync finding',
+    );
+    return finding;
+  }
+
   async linkSlot(findingId: string, input: { slotDefinitionId: string; userId: string }): Promise<ProviderSyncFinding> {
     const finding = await this.get(findingId);
     this.assertOffered(finding, ProviderSyncFindingAction.LINK_SLOT);

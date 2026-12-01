@@ -14,7 +14,9 @@ import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
   PrismaPlatformPricingProfileRepository,
+  PrismaPlatformRatingProfileRepository,
   PrismaPlatformScoringProfileRepository,
+  PrismaPlayerRatingRepository,
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaFieldGameRepository,
@@ -62,6 +64,7 @@ export function createSportEventTierService(prisma: PrismaClient, logger?: Fasti
     participants: new PrismaParticipantRepository(prisma),
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
+    ratings: new PrismaPlayerRatingRepository(prisma),
     logger,
   });
 }
@@ -305,6 +308,7 @@ export function buildSportLeagueService(
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
     platformScoringProfiles: new PrismaPlatformScoringProfileRepository(prisma),
+    platformRatingProfiles: new PrismaPlatformRatingProfileRepository(prisma),
     logger,
   });
 }

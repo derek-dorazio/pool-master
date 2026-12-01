@@ -9,6 +9,7 @@ export * from './budget-pricing';
 export * from './tier-profiles';
 export * from './tier-sets';
 export * from './player-picks';
+export * from './player-rating';
 export * from './contest-rules';
 export * from './contest-rules-text';
 export * from './sport-event-lifecycle';

@@ -399,7 +399,7 @@ export class ContestManagementService {
     const { configJson, scoring } = await this.resolveContestRules(
       sportEvents,
       resolvedConfiguration.configuration,
-      template,
+      () => Promise.resolve(template),
       { requested: resolvedConfiguration.scoring, kept: null },
       // The contest covers the slots its template lists (#2014).
       { slotDefinitionIds: template.slots.map((slot) => slot.id) },
@@ -571,7 +571,7 @@ export class ContestManagementService {
     assertRulesMatchContestType(input, contest.contestType);
     this.assertOneEntryPerSquadForSquares(contest.contestType, input.maxEntriesPerSquad);
     // A rules change that does not send scoring keeps the contest's (its points table, say).
-    const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, await this.templateOf(contestId, configuration), {
+    const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
     }, contestRoundCoverage(contest));
@@ -665,7 +665,7 @@ export class ContestManagementService {
     }
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
-    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), await this.templateOf(contestId, configuration), {
+    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => this.templateOf(contestId, configuration), {
       kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
     }, contestRoundCoverage(contest));
 
@@ -768,7 +768,7 @@ export class ContestManagementService {
     );
     // The rules are checked against the new events as at create: a budget contest's roster must
     // fit under the new event's cap, which it reads from that event's slot and never stores (#2050).
-    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), template, {
+    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => Promise.resolve(template), {
       kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
     }, { slotDefinitionIds: template.slots.map((slot) => slot.id) });
 
@@ -1117,8 +1117,11 @@ export class ContestManagementService {
   private async resolveContestRules(
     sportEvents: readonly ContestCreateSportEventState[],
     rules: ContestRules,
-    /** The template the contest is made from: whether its setup offers a spread is its config (#2016). */
-    template: Pick<ContestConfigTemplate, 'configJson'>,
+    /**
+     * The template the contest is made from: whether its setup offers a spread is its config
+     * (#2016). Read only for a pool against the spread, so the other contests pay no read for it.
+     */
+    template: () => Promise<Pick<ContestConfigTemplate, 'configJson'>>,
     scoringInput: ContestScoringInput,
     coverage: ContestRoundCoverage,
   ): Promise<{ configJson: ContestRules; scoring: ContestScoringSettings }> {
@@ -1140,7 +1143,7 @@ export class ContestManagementService {
     if (rules.contestType === ContestType.PICK_EM) {
       // A pool is scored against the spread only where its template's setup offers it (#792, #2016):
       // the league's templates say which setups have a spread, never the sport.
-      if (rules.againstTheSpread && !templateOffersSpread(template)) {
+      if (rules.againstTheSpread && !templateOffersSpread(await template())) {
         this.logger.warn({ sportEventId: sportEvent.id, sport: sportEvent.sport }, 'contest management rules refused against-the-spread picks on a template that offers no spread');
         throw new ContestManagementError(
           'This contest setup isn\'t scored against the spread.',

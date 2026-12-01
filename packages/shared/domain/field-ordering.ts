@@ -20,6 +20,8 @@ export interface OrderableFieldEntry {
   oddsToWin?: number | null;
   seedNumber?: number | null;
   ranking?: number | null;
+  /** A player's stored rating (#2028): higher is better. */
+  rating?: number | null;
   name: string;
 }
 
@@ -36,6 +38,8 @@ export function fieldOrderValue(entry: OrderableFieldEntry, basis: FieldOrderBas
     case FieldOrderBasis.ODDS: return entry.oddsToWin;
     case FieldOrderBasis.SEED: return entry.seedNumber;
     case FieldOrderBasis.RANKING: return entry.ranking;
+    // Higher is better, so its negation orders lowest first like the rest.
+    case FieldOrderBasis.RATING: return entry.rating == null ? entry.rating : -entry.rating;
   }
 }
 
