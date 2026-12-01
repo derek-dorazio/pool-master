@@ -41,13 +41,15 @@ export interface GamePlayerScoreRepository {
   findProfileWeights(platformScoringProfileIds: readonly string[]): Promise<Map<string, ScoringProfileWeight[]>>;
   /**
    * Replaces each Game's score rows under the profiles named for it with these, in one
-   * transaction; its rows under any other profile are kept.
+   * transaction; its rows under any other profile are kept. Answers false, having written
+   * nothing, when a scoring of the same Games running alongside wrote a row first (the unique
+   * key refused one of these), so the caller scores again from the stats as they now stand.
    */
   replaceGameScores(input: {
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
-  }): Promise<void>;
+  }): Promise<boolean>;
 }
 
 /** A scoring profile as the root admin's list shows it, with how many sport leagues name it. */

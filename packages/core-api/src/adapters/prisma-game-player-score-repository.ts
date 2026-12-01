@@ -4,7 +4,7 @@
  * (`sport_event_round_match_game_player_scores`).
  */
 
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import type { GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
 import { ContestStatus } from '@poolmaster/shared/domain';
 
@@ -72,14 +72,21 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
-  }): Promise<void> {
+  }): Promise<boolean> {
     const games = input.games.filter((game) => game.platformScoringProfileIds.length > 0);
-    if (games.length === 0) return;
-    await this.prisma.$transaction([
-      this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
-        where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
-      }),
-      this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
-    ]);
+    if (games.length === 0) return true;
+    try {
+      await this.prisma.$transaction([
+        this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
+          where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
+        }),
+        this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
+      ]);
+      return true;
+    } catch (error) {
+      // P2002: a scoring of the same Games alongside this one committed its rows after this delete read.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return false;
+      throw error;
+    }
   }
 }

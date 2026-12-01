@@ -130,12 +130,13 @@ JOIN (VALUES
   ('HAT_TRICK', 'SHOTS_ON_TARGET', 1, 1, 3)
 ) AS w("code", "stat", "points", "per_units", "order_index") ON w."code" = p."code";
 
--- Each team-sport league scores its sport's composite; golf, racing, cycling, running and tennis
--- leagues score none.
+-- A league that takes players (it has playing positions, which its roster sync reads players by)
+-- scores the composite of its stats; every other league scores none until a root admin picks one.
 UPDATE "sport_leagues" l
 SET "platform_scoring_profile_id" = p."id"
 FROM "sports" s, "platform_scoring_profiles" p
 WHERE s."id" = l."sport_id"
+  AND EXISTS (SELECT 1 FROM "sport_league_positions" pos WHERE pos."sport_league_id" = l."id")
   AND p."code" = CASE s."sport"::text
     WHEN 'FOOTBALL' THEN 'REDZONE'
     WHEN 'BASKETBALL' THEN 'TRIPLE_THREAT'

@@ -6,6 +6,8 @@
  * each profile, 0 where the profile weighs none of their stats.
  *
  * It runs as the `SCORE_GAME_PLAYERS` job, which a box score write queues for the Games it changed.
+ * Two such jobs for one Game can run together (a box score changing again while the first runs);
+ * when the other wrote first, the scoring reads the stats again and writes once more.
  */
 
 import type { GamePlayerScoreRepository, GamePlayerScoreRow, GamePlayerStatRepository } from '@poolmaster/shared/db';
@@ -22,10 +24,27 @@ export interface GamePlayerScoreCounts {
   rowsWritten: number;
 }
 
+/** A scoring of the same Games wrote first twice running: the job fails and its retry scores again. */
+export class GamePlayerScoreConflictError extends Error {
+  constructor(sportEventRoundMatchGameIds: readonly string[]) {
+    super(`Another scoring of Games ${sportEventRoundMatchGameIds.join(', ')} wrote first twice`);
+    this.name = 'GamePlayerScoreConflictError';
+  }
+}
+
 export class GamePlayerScoreService {
   constructor(private readonly deps: GamePlayerScoreServiceDeps) {}
 
   async scoreGames(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[] }): Promise<GamePlayerScoreCounts> {
+    const first = await this.scoreOnce(input);
+    if (first !== null) return first;
+    const second = await this.scoreOnce(input);
+    if (second !== null) return second;
+    throw new GamePlayerScoreConflictError(input.sportEventRoundMatchGameIds);
+  }
+
+  /** One read and write of the Games' scores; null when another scoring wrote them first. */
+  private async scoreOnce(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[] }): Promise<GamePlayerScoreCounts | null> {
     const games = (await this.deps.scores.findScoringGames(input.sportEventRoundMatchGameIds))
       .filter((game) => game.sportLeagueId === input.sportLeagueId && game.platformScoringProfileIds.length > 0);
     if (games.length === 0) return { gamesScored: 0, rowsWritten: 0 };
@@ -50,7 +69,7 @@ export class GamePlayerScoreService {
         platformScoringProfileId,
         value: compositeScore(weights.get(platformScoringProfileId) ?? [], stats),
       }))));
-    await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows });
-    return { gamesScored: games.length, rowsWritten: rows.length };
+    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows });
+    return written ? { gamesScored: games.length, rowsWritten: rows.length } : null;
   }
 }

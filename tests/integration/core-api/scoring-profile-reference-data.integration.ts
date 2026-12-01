@@ -47,28 +47,14 @@ describe('the seeded scoring profiles', () => {
     expect(missing).toEqual([]);
   });
 
-  it('give each league of a sport with player stats its sport\'s composite, and every other league none', async () => {
+  it('give each league that takes players (one with playing positions) its stats\' composite, and every other league none', async () => {
     const leagues = await getPrisma().sportLeague.findMany({
       where: { NOT: { urlSegment: { startsWith: 'test-' } } },
-      select: { sport: { select: { sport: true } }, platformScoringProfile: { select: { code: true } } },
+      select: { name: true, _count: { select: { positions: true } }, platformScoringProfile: { select: { code: true } } },
     });
-    const bySport = new Map<string, Set<string | null>>();
-    for (const league of leagues) {
-      bySport.set(league.sport.sport, (bySport.get(league.sport.sport) ?? new Set()).add(league.platformScoringProfile?.code ?? null));
-    }
+    const withPlayers = leagues.filter((league) => league._count.positions > 0);
 
-    expect(Object.fromEntries([...bySport].map(([sport, codes]) => [sport, [...codes]]))).toEqual({
-      FOOTBALL: ['REDZONE'],
-      BASKETBALL: ['TRIPLE_THREAT'],
-      HOCKEY: ['POWER_PLAY'],
-      BASEBALL: ['BOX_SCORE'],
-      SOCCER: ['HAT_TRICK'],
-      GOLF: [null],
-      AUTO_RACING: [null],
-      HORSE_RACING: [null],
-      CYCLING: [null],
-      RUNNING: [null],
-      TENNIS: [null],
-    });
+    expect(withPlayers.map((league) => [league.name, league.platformScoringProfile?.code])).toEqual([['NFL', 'REDZONE']]);
+    expect(leagues.filter((league) => league._count.positions === 0 && league.platformScoringProfile !== null)).toEqual([]);
   });
 });
