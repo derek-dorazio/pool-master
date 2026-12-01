@@ -856,4 +856,16 @@ describe('the contest entry slots migration (#2016)', () => {
       .rejects.toThrow(/would be dropped/);
     await expect(migrate({ oldRows: [], uncover: [empty.contest.id] })).resolves.toEqual(expect.not.arrayContaining([expect.objectContaining({ entry: empty.entry.id })]));
   });
+
+  it('passes an empty draft pick\'em week outside the contest\'s coverage, dropping it, and stops on one that was submitted', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const week2 = await createWeek('Week 2', new Date(AT.getTime() + 7 * 24 * 60 * 60 * 1000));
+    const pickEm = await createPickEmEntry([week1.event.id]);
+    const uncoveredWeek = (status: ContestEntryStatus, submittedAt: Date | null): OldEventRow => ({ entryId: pickEm.entry.id, sportEventId: week2.event.id, status, submittedAt, tiebreakerValue: null });
+
+    await expect(migrate({ oldRows: [uncoveredWeek(ContestEntryStatus.DRAFT, null)] })).resolves.toEqual([
+      { entry: pickEm.entry.id, slot: entrySlotIdsOf(pickEm.contest)[0], status: 'DRAFT', submittedAt: null, tiebreakerValue: null },
+    ]);
+    await expect(migrate({ oldRows: [uncoveredWeek(ContestEntryStatus.SUBMITTED, SUBMITTED_AT)] })).rejects.toThrow(/would be dropped/);
+  });
 });

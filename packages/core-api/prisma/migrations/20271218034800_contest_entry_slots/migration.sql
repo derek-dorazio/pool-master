@@ -43,19 +43,20 @@ SELECT css."id" AS "contest_season_slot_id",
        ) AS "play_order",
        ROW_NUMBER() OVER (
          PARTITION BY css."contest_id", ses."sport_event_id"
-         ORDER BY slot."starts_at" DESC NULLS FIRST, css."sport_league_season_competition_slot_id" DESC
-       ) AS "from_last_in_event"
+         ORDER BY slot."starts_at" ASC NULLS LAST, css."sport_league_season_competition_slot_id" ASC
+       ) AS "in_event_order"
 FROM "contest_season_slots" css
 JOIN "sport_league_season_competition_slots" slot ON slot."id" = css."sport_league_season_competition_slot_id"
 LEFT JOIN "sport_event_slots" ses ON ses."sport_league_season_competition_slot_id" = css."sport_league_season_competition_slot_id"
 LEFT JOIN "sport_events" se ON se."id" = ses."sport_event_id";
 
 -- Pick'em and survivor: a row per entry and covered slot, with the entry's status in the slot's
--- event. The event's tiebreaker guess goes on the event's last covered slot.
+-- event. The event's tiebreaker guess goes on the event's first covered slot, the row the API
+-- reads and writes an event's guess on until pick windows make each slot its own week.
 INSERT INTO "contest_entry_slots" ("contest_entry_id", "contest_id", "contest_season_slot_id", "status", "submitted_at", "tiebreaker_value", "updated_at")
 SELECT ce."id", ce."contest_id", cso."contest_season_slot_id",
        COALESCE(cee."status", 'DRAFT'), cee."submitted_at",
-       CASE WHEN cso."from_last_in_event" = 1 THEN cee."tiebreaker_value" END,
+       CASE WHEN cso."in_event_order" = 1 THEN cee."tiebreaker_value" END,
        CURRENT_TIMESTAMP
 FROM "contest_entries" ce
 JOIN "contests" c ON c."id" = ce."contest_id"
@@ -65,7 +66,7 @@ WHERE c."selection_type" IN ('PICK_EM', 'SURVIVOR');
 
 -- Every other type: one row per entry, for the first covered slot. It keeps the entry's state
 -- across its events: SUBMITTED if it submitted any of them, at its earliest submit, and its
--- tiebreaker (the first covered event's guess, else any event's, else the entry's own).
+-- tiebreaker (the first covered event's guess, else its earliest event's, else the entry's own).
 INSERT INTO "contest_entry_slots" ("contest_entry_id", "contest_id", "contest_season_slot_id", "status", "submitted_at", "tiebreaker_value", "updated_at")
 SELECT ce."id", ce."contest_id", cso."contest_season_slot_id",
        CASE WHEN EXISTS (
@@ -75,8 +76,9 @@ SELECT ce."id", ce."contest_id", cso."contest_season_slot_id",
        COALESCE(
          cee."tiebreaker_value",
          (SELECT o."tiebreaker_value" FROM "contest_entry_events" o
+           JOIN "sport_events" oe ON oe."id" = o."sport_event_id"
            WHERE o."contest_entry_id" = ce."id" AND o."tiebreaker_value" IS NOT NULL
-           ORDER BY o."sport_event_id" LIMIT 1),
+           ORDER BY oe."start_date" ASC NULLS LAST, o."sport_event_id" LIMIT 1),
          ce."tiebreaker_value"
        ),
        CURRENT_TIMESTAMP
@@ -87,9 +89,11 @@ LEFT JOIN "contest_entry_events" cee ON cee."contest_entry_id" = ce."id" AND cee
 WHERE c."selection_type" NOT IN ('PICK_EM', 'SURVIVOR');
 
 -- Nothing is dropped without a home, unless dropping it is intended (#2016):
---   * a pick'em or survivor event row whose event no covered slot of its contest sits in, and
---   * any entry state (an event row, or the entry's own tiebreaker) of a contest covering no slot
---     have no home, so the migration stops.
+--   * a pick'em or survivor event row with state (submitted, or a guess) whose event no covered
+--     slot of its contest sits in, and
+--   * any entry state (a submitted event row, a guess, or the entry's own tiebreaker) of a
+--     contest covering no slot
+--     have no home, so the migration stops. An empty DRAFT row outside coverage holds nothing.
 --   * A roster entry's other events' rows are folded into its one row above: counted and logged.
 DO $$
 DECLARE
@@ -102,6 +106,7 @@ BEGIN
   JOIN "contest_entries" ce ON ce."id" = cee."contest_entry_id"
   JOIN "contests" c ON c."id" = ce."contest_id"
   WHERE c."selection_type" IN ('PICK_EM', 'SURVIVOR')
+    AND (cee."status" = 'SUBMITTED' OR cee."tiebreaker_value" IS NOT NULL)
     AND NOT EXISTS (
       SELECT 1 FROM "covered_slot_order" cso
       WHERE cso."contest_id" = ce."contest_id" AND cso."sport_event_id" = cee."sport_event_id"
