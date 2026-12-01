@@ -21,19 +21,22 @@ function ports() {
     { contestEntryId: 'e3', sportEventId: 'week-2', id: 'g2' },
   ];
   const matches = [{ id: 'm2', sportEventId: 'week-2' }, { id: 'm1', sportEventId: 'week-1' }];
-  const snapshots = [{ contestId: 'c1', shownEvent: 'week-1', version: 1 }, { contestId: 'c2', shownEvent: 'week-2', version: 4 }];
+  const snapshots = [{ contestId: 'c1', contestSeasonSlotId: null, version: 1 }, { contestId: 'c2', contestSeasonSlotId: null, version: 4 }, { contestId: 'c2', contestSeasonSlotId: 'slot-2', version: 7 }];
   const reads = {
     contests: { findByIds: jest.fn(async (ids: readonly string[]) => contests.filter((row) => ids.includes(row.id))) },
     configurations: { findByContests: jest.fn(async (ids: readonly string[]) => ids.filter((id) => id === 'c1').map((contestId) => ({ contestId }))) },
     scoringRules: { findByContestConfigurations: jest.fn(async () => [{ contestConfigurationId: 'cfg-1', id: 'rule-1' }]) },
-    eventStandings: { findByContests: jest.fn(async () => [{ contestId: 'c2', id: 'standing-1' }]) },
+    slotStandings: { findByContests: jest.fn(async () => [{ contestId: 'c2', id: 'standing-1' }]) },
     entries: { findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))) },
     picks: { findByEntriesAndEvents: jest.fn(async () => picks) },
     sportEvents: { findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => ({ id }))) },
     matches: { findBySportEvents: jest.fn(async () => matches) },
     predictions: { findByEntriesAndEvents: jest.fn(async () => predictions) },
     participants: { findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => ({ id }))) },
-    leaderboardSnapshots: { findByContests: jest.fn(async (ids: readonly string[], shownEvent: string) => snapshots.filter((row) => ids.includes(row.contestId) && row.shownEvent === shownEvent)) },
+    leaderboardSnapshots: {
+      findDefaultsByContests: jest.fn(async (ids: readonly string[]) => snapshots.filter((row) => ids.includes(row.contestId) && row.contestSeasonSlotId === null)),
+      find: jest.fn(async (key: { contestId: string; contestSeasonSlotId: string | null }) => snapshots.find((row) => row.contestId === key.contestId && row.contestSeasonSlotId === key.contestSeasonSlotId) ?? null),
+    },
     eventParticipants: { batchedFieldReads: () => ({ batched: true }) },
   };
   return { reads, deps: batchedLeaderboardDeps(reads as unknown as ContestServiceDeps) };
@@ -49,7 +52,7 @@ describe('batchedLeaderboardDeps', () => {
       deps.configurations.findByContest('c1'),
       deps.configurations.findByContest('c2'),
       deps.scoringRules.findByContestConfiguration('cfg-1'),
-      deps.eventStandings.findByContest('c2'),
+      deps.slotStandings.findByContest('c2'),
     ]);
 
     expect([one, missing, rulesOne, rulesNone]).toEqual([{ id: 'c1' }, null, { contestId: 'c1' }, null]);
@@ -104,16 +107,18 @@ describe('batchedLeaderboardDeps', () => {
     expect(deps.eventParticipants).toEqual({ batched: true });
   });
 
-  it('reads the snapshots once per event shown, and answers a board never stored with null', async () => {
+  it('reads every contest\'s default board in one read, a slot\'s board on its own, and answers a board never stored with null', async () => {
     const { reads, deps } = ports();
 
     const answers = await Promise.all([
-      deps.leaderboardSnapshots.find('c1', 'week-1'),
-      deps.leaderboardSnapshots.find('c2', 'week-2'),
-      deps.leaderboardSnapshots.find('c2', 'week-1'),
+      deps.leaderboardSnapshots.find({ contestId: 'c1', contestSeasonSlotId: null }),
+      deps.leaderboardSnapshots.find({ contestId: 'c2', contestSeasonSlotId: null }),
+      deps.leaderboardSnapshots.find({ contestId: 'c3', contestSeasonSlotId: null }),
+      deps.leaderboardSnapshots.find({ contestId: 'c2', contestSeasonSlotId: 'slot-2' }),
     ]);
 
-    expect(answers.map((snapshot) => snapshot?.version ?? null)).toEqual([1, 4, null]);
-    expect(reads.leaderboardSnapshots.findByContests.mock.calls).toEqual([[['c1', 'c2'], 'week-1'], [['c2'], 'week-2']]);
+    expect(answers.map((snapshot) => snapshot?.version ?? null)).toEqual([1, 4, null, 7]);
+    expect(reads.leaderboardSnapshots.findDefaultsByContests.mock.calls).toEqual([[['c1', 'c2', 'c3']]]);
+    expect(reads.leaderboardSnapshots.find.mock.calls).toEqual([[{ contestId: 'c2', contestSeasonSlotId: 'slot-2' }]]);
   });
 });

@@ -285,8 +285,8 @@ describe('Playoff survivor leaderboard and settlement', () => {
     context.world.sportEvents.set(context.playoffs.id, { ...context.playoffs, status: SportEventStatus.COMPLETED });
     await context.settlement.settleFinishedSportEvent(context.playoffs.id, { completedAt: later(FINAL, 8) });
 
-    const eventStandings = [...context.world.eventStandings.values()];
-    expect(Object.fromEntries(eventStandings.map((row) => [row.contestEntryId, [row.totalScore, row.displayPosition]]))).toEqual({
+    const slotStandings = [...context.world.slotStandings.values()];
+    expect(Object.fromEntries(slotStandings.map((row) => [row.contestEntryId, [row.totalScore, row.displayPosition]]))).toEqual({
       'entry-alice': [3, '1'],
       'entry-bob': [2, '2'],
       'entry-dan': [1, '3'],

@@ -21,6 +21,7 @@ import {
   type ContestEntry,
   type SportEventRoundMatch,
   entrySlotOfEvent,
+  firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
 import { loadPickEmWeekStandings } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -217,12 +218,13 @@ describe('ContestSettlementService — a pick\'em week', () => {
     const summary = await settleWeek1(context);
 
     expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0, standingsUpserted: 0 });
-    const frozen = await context.world.eventStandingRepo().findByContest(context.contest.id);
-    expect(frozen.map((standing) => [standing.contestEntryId, standing.sportEventId, standing.totalScore, standing.displayPosition, standing.countingPickLimit, standing.scoredPickCount]))
+    const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
+    const week1Slot = firstCoveredSlotOfEvent(context.contest, context.week1.id);
+    expect(frozen.map((standing) => [standing.contestEntryId, standing.contestSeasonSlotId, standing.totalScore, standing.displayPosition, standing.scoredPickCount]))
       .toEqual(expect.arrayContaining([
-        ['entry-alice', context.week1.id, 2, '1', 3, 3],
-        ['entry-bob', context.week1.id, 2, '2', 3, 3],
-        ['entry-cara', context.week1.id, 1, '3', 3, 3],
+        ['entry-alice', week1Slot, 2, '1', 3],
+        ['entry-bob', week1Slot, 2, '2', 3],
+        ['entry-cara', week1Slot, 1, '3', 3],
       ]));
     expect(frozen).toHaveLength(3);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
@@ -234,7 +236,7 @@ describe('ContestSettlementService — a pick\'em week', () => {
     context.play(context.week1Games.g2, MatchSide.HOME, 13, 10);
     await context.settlement.settleFinishedSportEvent(context.week1.id, { completedAt: WEEK_1_SETTLED });
 
-    const frozen = await context.world.eventStandingRepo().findByContest(context.contest.id);
+    const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
     expect(frozen.find((standing) => standing.contestEntryId === 'entry-bob')?.totalScore).toBe(2);
   });
 
@@ -245,11 +247,11 @@ describe('ContestSettlementService — a pick\'em week', () => {
 
     expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 3 });
     const season = await context.world.standingRepo().findByContest(context.contest.id);
-    expect(season.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition, standing.countingPickLimit]))
+    expect(season.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition]))
       .toEqual(expect.arrayContaining([
-        ['entry-bob', 5, '1', 6],
-        ['entry-alice', 4, '2', 6],
-        ['entry-cara', 1, '3', 6],
+        ['entry-bob', 5, '1'],
+        ['entry-alice', 4, '2'],
+        ['entry-cara', 1, '3'],
       ]));
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
   });
@@ -260,11 +262,11 @@ describe('ContestSettlementService — a pick\'em week', () => {
     context.setEventStatus(context.week2.id, SportEventStatus.CANCELLED);
     await context.settlement.settleFinishedSportEvent(context.week2.id, { completedAt: WEEK_2_SETTLED });
 
-    const frozen = await context.world.eventStandingRepo().findByContest(context.contest.id);
-    expect(frozen.every((standing) => standing.sportEventId === context.week1.id)).toBe(true);
+    const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
+    expect(frozen.every((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(context.contest, context.week1.id))).toBe(true);
     const season = await context.world.standingRepo().findByContest(context.contest.id);
     // The season ranks by total alone: Alice and Bob, level on week 1's points, share first place.
-    expect(season.find((standing) => standing.contestEntryId === 'entry-alice')).toMatchObject({ totalScore: 2, displayPosition: 'T1', countingPickLimit: 3 });
+    expect(season.find((standing) => standing.contestEntryId === 'entry-alice')).toMatchObject({ totalScore: 2, displayPosition: 'T1' });
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
   });
 });
@@ -453,8 +455,8 @@ describe('Pick\'em settlement freezes the last live board (#1435)', () => {
       .sort((left, right) => (left.position ?? Infinity) - (right.position ?? Infinity) || left.contestEntryId.localeCompare(right.contestEntryId))
       .map((row) => [row.contestEntryId, row.totalScore, row.displayPosition]);
     expect(season).toEqual(live.entries.map((entry) => [entry.entryId, entry.totalPoints, entry.displayPosition]));
-    const week2 = [...context.world.eventStandings.values()]
-      .filter((row) => row.sportEventId === context.week2.id)
+    const week2 = [...context.world.slotStandings.values()]
+      .filter((row) => row.contestSeasonSlotId === firstCoveredSlotOfEvent(context.contest, context.week2.id))
       .sort((left, right) => left.contestEntryId.localeCompare(right.contestEntryId))
       .map((row) => [row.contestEntryId, row.totalScore, row.displayPosition]);
     const liveWeek2 = live.entries

@@ -162,7 +162,7 @@ describe('notification batch reads (#1336)', () => {
     const place = async (contestId: string, squadIndex: number, entryNumber: number, name: string, position: number) => {
       const entry = await prisma.contestEntry.create({ data: { contestId, squadId: squad(squadIndex), entryNumber, name } });
       await prisma.contestEntryStanding.create({
-        data: { contestId, contestEntryId: entry.id, position, displayPosition: String(position), countingPickLimit: 0, scoredPickCount: 0, settledAt: new Date() },
+        data: { contestId, contestEntryId: entry.id, position, displayPosition: String(position), scoredPickCount: 0, settledAt: new Date() },
       });
     };
     await place(tied.id, 0, 2, 'Azalea', 1);

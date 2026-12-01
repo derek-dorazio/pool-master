@@ -20,7 +20,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
-import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterEach(() => cleanupTestData());
@@ -191,7 +191,6 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
       totalScore: standing.totalScore,
       position: standing.position,
       displayPosition: standing.displayPosition,
-      countingPickLimit: standing.countingPickLimit,
       scoredPickCount: standing.scoredPickCount,
     }));
     const frozen = [
@@ -200,7 +199,6 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
         totalScore: -9,
         position: 1,
         displayPosition: '1',
-        countingPickLimit: 2,
         scoredPickCount: 3,
       },
       {
@@ -208,7 +206,6 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
         totalScore: 1,
         position: 2,
         displayPosition: '2',
-        countingPickLimit: 2,
         scoredPickCount: 2,
       },
     ];
@@ -240,7 +237,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     expect(told).toHaveLength(1);
 
     // The event's own standings froze at the first settlement too (#713).
-    await expect(prisma.contestEntryEventStanding.count({ where: { contestId: directContest.id, sportEventId: event.id } }))
+    await expect(prisma.contestEntrySlotStanding.count({ where: { contestId: directContest.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, directContest.id, event.id) } }))
       .resolves.toBe(2);
 
     // A contest moved back out of COMPLETED is completed again, its total re-summed from its

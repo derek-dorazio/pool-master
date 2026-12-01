@@ -14,8 +14,8 @@
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   ContestConfigurationRepository,
-  ContestEntryEventStandingRepository,
-  ContestEntryEventStandingResult,
+  ContestEntrySlotStandingRepository,
+  ContestEntrySlotStandingResult,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
   ContestEntryRepository,
@@ -116,7 +116,7 @@ export class InMemoryContestWorld {
   readonly entries = new Map<string, ContestEntry>();
   readonly picks = new Map<string, ContestEntryPickWithParticipant>();
   /** Settled per-event standings, keyed by entry and event (#713). */
-  readonly eventStandings = new Map<string, ContestEntryEventStandingResult>();
+  readonly slotStandings = new Map<string, ContestEntrySlotStandingResult>();
   /** Settled contest standings, one per entry. */
   readonly standings = new Map<string, ContestEntryStandingResult>();
   /** Each contest's stored leaderboards (#1435). */
@@ -966,19 +966,19 @@ export class InMemoryContestWorld {
     };
   }
 
-  eventStandingRepo(): ContestEntryEventStandingRepository {
+  slotStandingRepo(): ContestEntrySlotStandingRepository {
     return {
       findByContest: async (contestId) =>
-        [...this.eventStandings.values()].filter((row) => row.contestId === contestId),
+        [...this.slotStandings.values()].filter((row) => row.contestId === contestId),
       findByContests: async (contestIds) =>
-        [...this.eventStandings.values()].filter((row) => contestIds.includes(row.contestId)),
-      findContestsSettledFor: async (sportEventId, contestIds) => new Set([...this.eventStandings.values()]
-        .filter((row) => row.sportEventId === sportEventId && contestIds.includes(row.contestId))
-        .map((row) => row.contestId)),
+        [...this.slotStandings.values()].filter((row) => contestIds.includes(row.contestId)),
+      findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
+        .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
+        .map((row) => row.contestSeasonSlotId)),
       upsertMany: async (_contestId, writes) => {
         for (const write of writes) {
-          const key = `${write.contestEntryId}:${write.sportEventId}`;
-          this.eventStandings.set(key, { id: this.eventStandings.get(key)?.id ?? this.nextId('event-standing'), ...write });
+          const key = `${write.contestEntryId}:${write.contestSeasonSlotId}`;
+          this.slotStandings.set(key, { id: this.slotStandings.get(key)?.id ?? this.nextId('slot-standing'), ...write });
         }
       },
     };
@@ -1017,7 +1017,7 @@ export class InMemoryContestWorld {
         },
       },
       standings: this.standingRepo(),
-      eventStandings: this.eventStandingRepo(),
+      slotStandings: this.slotStandingRepo(),
       memberships: this.membershipRepo(),
       squads: this.squadRepo(),
       squadMemberships: this.squadMembershipRepo(),
