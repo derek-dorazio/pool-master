@@ -20,7 +20,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   MatchSideWrite,
   SportEventRoundMatchPatch,
@@ -244,7 +244,7 @@ export interface SportEventBracketServiceDeps {
   field: SportEventParticipantRepository;
   matches: SportEventRoundMatchRepository;
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'hasAnyOnMatch'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   /** A game's new time can move its contests' entry reminders (#1170). */
   contests: Pick<ContestRepository, 'recheckReminders'>;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */

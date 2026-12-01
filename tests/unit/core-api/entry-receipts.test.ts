@@ -11,7 +11,7 @@ import {
   PickEmMode,
   ContestType,
   Sport,
-  type ContestEntryMatchPrediction,
+  type ContestEntryRoundMatchPrediction,
   type SportLeague,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
@@ -86,7 +86,7 @@ function game(options: {
         sportEventRoundMatchId: options.id,
         sportEventParticipantId: `sep-${options.picked}`,
         confidence: options.confidence ?? null,
-      } as ContestEntryMatchPrediction,
+      } as ContestEntryRoundMatchPrediction,
     pickScore: null,
     survivorOutcome: null,
   };
@@ -171,6 +171,7 @@ describe('EntryReceipts', () => {
       points: null,
       maxPossiblePoints: null,
       games: [],
+      voidedPicks: [],
       ...overrides,
     };
   }

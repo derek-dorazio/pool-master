@@ -3,10 +3,10 @@ import type { LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ContestEntryStatus, ContestStatus, HomeAway, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, sideOf, sideParticipantId } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, sideOf, sideParticipantId } from '@poolmaster/shared/domain';
 import type { Contest, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
-  PrismaContestEntryMatchPredictionRepository,
+  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventRoundMatchRepository,
@@ -16,7 +16,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks as writePicksOnSlot } from '../../support/prediction-writes';
-import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
+import { contestRebuildJob, eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import {
   cleanupTestData,
   createTestUser,
@@ -33,11 +33,11 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { asBeforeContestTypeRename, migrationStatements, uncachedStatement } from '../../support/put-back-sql';
+import { asBeforeContestTypeRename, GAME_PICKS_TABLE_AS_BEFORE_RENAME, migrationStatements, uncachedStatement } from '../../support/put-back-sql';
 
 // A pick'em entry's game picks against real Postgres (#716): the prediction port's read and its
 // one write (upsert, clear and the week's status, all or none), the database checks the migration
-// adds to contest_entry_match_predictions, and what removing an event from a contest does to the
+// adds to contest_entry_round_match_predictions, and what removing an event from a contest does to the
 // picks on its games. No mocks.
 
 beforeAll(() => setupIntegrationTests());
@@ -51,7 +51,7 @@ function repos() {
   return {
     contests: new PrismaContestRepository(getAppPrisma()),
     entries: new PrismaContestEntryRepository(getAppPrisma()),
-    predictions: new PrismaContestEntryMatchPredictionRepository(getAppPrisma()),
+    predictions: new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()),
   };
 }
 
@@ -155,7 +155,7 @@ function weekStatus(entry: { slots: { contestSeasonSlotId: string; status: strin
   return { status: row?.status, submittedAt: row?.submittedAt ?? null };
 }
 
-describe('PrismaContestEntryMatchPredictionRepository', () => {
+describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
   it('saves picks and reads them back in game-number order, whatever order they were saved in', async () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { entry } = await createPickEmEntry([event.id]);
@@ -206,7 +206,7 @@ describe('PrismaContestEntryMatchPredictionRepository', () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { entry: oneGameEntry } = await createPickEmEntry([event.id]);
     const { entry: fullSlateEntry } = await createPickEmEntry([event.id]);
-    const predictions = new PrismaContestEntryMatchPredictionRepository(getAppPrisma());
+    const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
     const saveOn = (contestEntryId: string, matchNumbers: readonly number[], at: Date) => writePicks(predictions, {
       contestEntryId,
       sportEventId: event.id,
@@ -234,9 +234,9 @@ describe('PrismaContestEntryMatchPredictionRepository', () => {
 
     expect(fullSlate.statements).toHaveLength(oneGame.statements.length);
     // The picks are replaced by one delete and one insert, never written one at a time.
-    expect(statementCounts(fullSlate.statements).filter(([target]) => !target.startsWith('SELECT ') && target.endsWith(' contest_entry_match_predictions')))
-      .toEqual([['DELETE contest_entry_match_predictions', 1], ['INSERT contest_entry_match_predictions', 1]]);
-    expect(statementsOn(fullSlate.statements, StatementVerb.INSERT, 'contest_entry_match_predictions').some(({ sql }) => sql.includes('ON CONFLICT'))).toBe(false);
+    expect(statementCounts(fullSlate.statements).filter(([target]) => !target.startsWith('SELECT ') && target.endsWith(' contest_entry_round_match_predictions')))
+      .toEqual([['DELETE contest_entry_round_match_predictions', 1], ['INSERT contest_entry_round_match_predictions', 1]]);
+    expect(statementsOn(fullSlate.statements, StatementVerb.INSERT, 'contest_entry_round_match_predictions').some(({ sql }) => sql.includes('ON CONFLICT'))).toBe(false);
     const picks = await repos().predictions.findByEntryAndEvent(fullSlateEntry.id, event.id);
     expect(picks.map((pick) => [pick.sportEventRoundMatchId, pick.sportEventParticipantId, pick.confidence, pick.pickedAt])).toEqual(
       [1, 2, 3].map((matchNumber) => [game(matchNumber).id, sideParticipantId(game(matchNumber), 1), matchNumber, LATER]),
@@ -447,7 +447,78 @@ describe('PrismaContestEntryMatchPredictionRepository', () => {
   });
 });
 
-describe('PrismaContestEntryMatchPredictionRepository — several entries and the tiebreaker (#721, #717)', () => {
+describe('PrismaContestEntryRoundMatchPredictionRepository.voidOnMatches — picks on games that will not be played in their week (#2016)', () => {
+  /** An entry's standing pick on each of the week's games, the home side. */
+  async function pickAll(contestEntryId: string, sportEventId: string, game: (matchNumber: number) => SportEventRoundMatch) {
+    await writePicks(repos().predictions, {
+      contestEntryId, sportEventId, clearedMatchIds: [], slotStatus: null, at: AT,
+      saves: [1, 2, 3].map((matchNumber) => ({
+        sportEventRoundMatchId: game(matchNumber).id,
+        sportEventParticipantId: expectDefined(sideParticipantId(game(matchNumber), 2)), sideNumber: 2, confidence: null,
+      })),
+    });
+  }
+
+  it('voids the standing picks on the named games, each with its reason, of entries in the named contest types only, and answers each one voided', async () => {
+    const { event, game } = await createWeek('Week 1', AT);
+    const { entry: pickEm } = await createPickEmEntry([event.id]);
+    const { entry: tiered } = await createPickEmEntry([event.id], 'TIERED');
+    await pickAll(pickEm.id, event.id, game);
+    await pickAll(tiered.id, event.id, game);
+
+    const voided = await repos().predictions.voidOnMatches(
+      [{ sportEventRoundMatchId: game(1).id, reason: PredictionVoidReason.GAME_POSTPONED }, { sportEventRoundMatchId: game(3).id, reason: PredictionVoidReason.GAME_MOVED }],
+      [ContestType.PICK_EM, ContestType.SURVIVOR],
+      LATER,
+      [],
+    );
+
+    expect(voided).toEqual(expect.arrayContaining([
+      { contestEntryId: pickEm.id, sportEventRoundMatchId: game(1).id },
+      { contestEntryId: pickEm.id, sportEventRoundMatchId: game(3).id },
+    ]));
+    expect(voided).toHaveLength(2);
+    expect((await repos().predictions.findByEntryAndEvent(pickEm.id, event.id)).map((pick) => pick.void)).toEqual([
+      { at: LATER, reason: PredictionVoidReason.GAME_POSTPONED },
+      null,
+      { at: LATER, reason: PredictionVoidReason.GAME_MOVED },
+    ]);
+    expect((await repos().predictions.findByEntryAndEvent(tiered.id, event.id)).map((pick) => pick.void)).toEqual([null, null, null]);
+  });
+
+  it('keeps a pick\'s first void, voiding nothing again and writing no job, and a pick saved again on the game stands', async () => {
+    const { event, game } = await createWeek('Week 1', AT);
+    const { entry } = await createPickEmEntry([event.id]);
+    await pickAll(entry.id, event.id, game);
+    const voids = [{ sportEventRoundMatchId: game(2).id, reason: PredictionVoidReason.GAME_POSTPONED }];
+    const job = eventRebuildJob(event.id);
+    await repos().predictions.voidOnMatches(voids, [ContestType.PICK_EM], AT, []);
+
+    await expect(repos().predictions.voidOnMatches(voids, [ContestType.PICK_EM], LATER, [job])).resolves.toEqual([]);
+    await expect(getPrisma().backgroundJob.count({ where: { dedupeKey: job.dedupeKey } })).resolves.toBe(0);
+    expect((await repos().predictions.findByEntryAndEvent(entry.id, event.id))[1]?.void).toEqual({ at: AT, reason: PredictionVoidReason.GAME_POSTPONED });
+
+    await pickAll(entry.id, event.id, game);
+    expect((await repos().predictions.findByEntryAndEvent(entry.id, event.id)).map((pick) => pick.void)).toEqual([null, null, null]);
+  });
+
+  it('writes the boards\' rebuild job in the same change as a void, and none of the void when the job cannot be written', async () => {
+    const { event, game } = await createWeek('Week 1', AT);
+    const { entry } = await createPickEmEntry([event.id]);
+    await pickAll(entry.id, event.id, game);
+    const voids = [{ sportEventRoundMatchId: game(1).id, reason: PredictionVoidReason.GAME_MOVED }];
+    const job = eventRebuildJob(event.id);
+
+    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => repos().predictions.voidOnMatches(voids, [ContestType.PICK_EM], AT, [job]))).rejects.toThrow();
+    expect((await repos().predictions.findByEntryAndEvent(entry.id, event.id)).map((pick) => pick.void)).toEqual([null, null, null]);
+
+    await repos().predictions.voidOnMatches(voids, [ContestType.PICK_EM], AT, [job]);
+    await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: job.dedupeKey }, select: { type: true, status: true } }))
+      .resolves.toEqual([{ type: job.type, status: 'QUEUED' }]);
+  });
+});
+
+describe('PrismaContestEntryRoundMatchPredictionRepository — several entries and the tiebreaker (#721, #717)', () => {
   /** A second entry in the same contest, on a new squad of its league. */
   async function secondEntry(contest: Contest, name: string) {
     const prisma = getPrisma();
@@ -571,7 +642,7 @@ describe('PrismaContestEntryMatchPredictionRepository — several entries and th
   });
 });
 
-describe('contest_entry_match_predictions constraints', () => {
+describe('contest_entry_round_match_predictions constraints', () => {
   async function seeded() {
     const week = await createWeek('Week 1', AT);
     const { contest, entry } = await createPickEmEntry([week.event.id]);
@@ -588,8 +659,8 @@ describe('contest_entry_match_predictions constraints', () => {
 
   it.each([0, -3])('refuses confidence %p with the confidence check', async (confidence) => {
     const { row } = await seeded();
-    await expect(getPrisma().contestEntryMatchPrediction.create({ data: row(confidence) }))
-      .rejects.toThrow(/contest_entry_match_predictions_confidence_positive/);
+    await expect(getPrisma().contestEntryRoundMatchPrediction.create({ data: row(confidence) }))
+      .rejects.toThrow(/contest_entry_round_match_predictions_confidence_positive/);
   });
 
   // There are no tie picks (#2016): a pick always names its side and its team, so a bracket pick
@@ -601,7 +672,7 @@ describe('contest_entry_match_predictions constraints', () => {
     const { row } = await seeded();
     const pick = row(null);
     await expect(getPrisma().$executeRawUnsafe(
-      `INSERT INTO "contest_entry_match_predictions" ("contest_entry_id", "sport_event_round_match_id", "sport_event_participant_id", "sport_event_round_match_side_id", "picked_at", "updated_at")
+      `INSERT INTO "contest_entry_round_match_predictions" ("contest_entry_id", "sport_event_round_match_id", "sport_event_participant_id", "sport_event_round_match_side_id", "picked_at", "updated_at")
         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, now(), now())`,
       pick.contestEntryId,
       pick.sportEventRoundMatchId,
@@ -613,33 +684,42 @@ describe('contest_entry_match_predictions constraints', () => {
 
   it('refuses a pick naming a side of another match, so a pick is always on one of its own game\'s sides (#2046)', async () => {
     const { row, game } = await seeded();
-    await expect(getPrisma().contestEntryMatchPrediction.create({ data: { ...row(null), sportEventRoundMatchSideId: sideOf(game(2), 2).id } }))
-      .rejects.toThrow(/contest_entry_match_predictions_side_fkey/);
+    await expect(getPrisma().contestEntryRoundMatchPrediction.create({ data: { ...row(null), sportEventRoundMatchSideId: sideOf(game(2), 2).id } }))
+      .rejects.toThrow(/contest_entry_round_match_predictions_side_fkey/);
+  });
+
+  it.each([
+    ['a void time with no reason', { voidedAt: AT }],
+    ['a void reason with no time', { voidReason: PredictionVoidReason.GAME_MOVED }],
+  ] as const)('refuses %s with the void check, so a void always has both', async (_label, half) => {
+    const { row } = await seeded();
+    await expect(getPrisma().contestEntryRoundMatchPrediction.create({ data: { ...row(null), ...half } }))
+      .rejects.toThrow(/contest_entry_round_match_predictions_void_together/);
   });
 
   it('allows a pick with no confidence value', async () => {
     const { row } = await seeded();
-    await expect(getPrisma().contestEntryMatchPrediction.create({ data: row(null) })).resolves.toMatchObject({ confidence: null });
+    await expect(getPrisma().contestEntryRoundMatchPrediction.create({ data: row(null) })).resolves.toMatchObject({ confidence: null });
   });
 
   it('refuses a second pick by the same entry on the same game with a unique violation', async () => {
     const { row } = await seeded();
-    await getPrisma().contestEntryMatchPrediction.create({ data: row(1) });
-    await expect(getPrisma().contestEntryMatchPrediction.create({ data: row(2) })).rejects.toMatchObject({ code: 'P2002' });
+    await getPrisma().contestEntryRoundMatchPrediction.create({ data: row(1) });
+    await expect(getPrisma().contestEntryRoundMatchPrediction.create({ data: row(2) })).rejects.toMatchObject({ code: 'P2002' });
   });
 
   it('deletes an entry\'s picks with the entry', async () => {
     const { entry, row } = await seeded();
-    await getPrisma().contestEntryMatchPrediction.create({ data: row(1) });
+    await getPrisma().contestEntryRoundMatchPrediction.create({ data: row(1) });
 
     await getPrisma().contestEntry.delete({ where: { id: entry.id } });
 
-    await expect(getPrisma().contestEntryMatchPrediction.count({ where: { contestEntryId: entry.id } })).resolves.toBe(0);
+    await expect(getPrisma().contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } })).resolves.toBe(0);
   });
 
   it('refuses deleting a game an entry has picked, so a pick never loses its game', async () => {
     const { game, row } = await seeded();
-    await getPrisma().contestEntryMatchPrediction.create({ data: row(1) });
+    await getPrisma().contestEntryRoundMatchPrediction.create({ data: row(1) });
 
     await expect(getPrisma().sportEventRoundMatch.delete({ where: { id: game(1).id } })).rejects.toMatchObject({ code: 'P2003' });
   });
@@ -675,6 +755,7 @@ describe('the no tie picks migration (#2016)', () => {
   const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218034100_no_tie_picks/migration.sql');
   /** The table as it was before the migration: a pick said TEAM or TIE, and a tie named no team or side. */
   const PUT_BACK = [
+    ...GAME_PICKS_TABLE_AS_BEFORE_RENAME,
     'CREATE TYPE "PrismaPredictedResult" AS ENUM (\'TEAM\', \'TIE\')',
     'ALTER TABLE "contest_entry_match_predictions" ADD COLUMN "predicted_result" "PrismaPredictedResult" NOT NULL DEFAULT \'TEAM\', ALTER COLUMN "sport_event_participant_id" DROP NOT NULL, ALTER COLUMN "sport_event_round_match_side_id" DROP NOT NULL',
     'ALTER TABLE "contest_entry_match_predictions" ADD CONSTRAINT "contest_entry_match_predictions_team_with_team_result" CHECK (("predicted_result" = \'TEAM\') = ("sport_event_participant_id" IS NOT NULL))',

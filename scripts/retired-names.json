@@ -245,7 +245,9 @@
     "weekNumberOfRound": "#2016 (17.C2b): weekNumberOfSlot",
     "outcomeOfRound": "#2016 (17.C2b): outcomeOfSlot",
     "contestBracketGames": "#2016 (17.C2c): contestCoveredGames, every contest type's covered games",
-    "SportPickEm": "#2016 (17.C2c): a spread is offered by the template's config"
+    "SportPickEm": "#2016 (17.C2c): a spread is offered by the template's config",
+    "ContestEntryMatchPrediction": "#2016 (17.D): ContestEntryRoundMatchPrediction, a pick on one Game of a slot",
+    "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -491,5 +493,7 @@
   "weekNumberOfRound": 0,
   "outcomeOfRound": 0,
   "contestBracketGames": 0,
-  "SportPickEm": 0
+  "SportPickEm": 0,
+  "ContestEntryMatchPrediction": 0,
+  "contestEntryMatchPrediction": 0
 }

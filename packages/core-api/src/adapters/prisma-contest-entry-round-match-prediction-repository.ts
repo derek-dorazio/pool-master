@@ -1,21 +1,25 @@
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type {
-  ContestEntryMatchPredictionRepository,
-  ContestEntryMatchPredictionSave,
-  ContestEntryMatchPredictionSaveResult,
+  ContestEntryRoundMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionSave,
+  ContestEntryRoundMatchPredictionSaveResult,
   ContestEntrySeasonPrediction,
+  GamePickVoid,
   LockedPredictionWeek,
+  VoidedGamePick,
 } from '@poolmaster/shared/db';
 import {
+  type BackgroundJobRequest,
   ContestEntryStatus,
   compareMatchPlaces,
-  type ContestEntryMatchPrediction,
+  type ContestType,
+  type ContestEntryRoundMatchPrediction,
   type MatchPlace,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 
-type PredictionRow = Awaited<ReturnType<PrismaClient['contestEntryMatchPrediction']['findMany']>>[number];
+type PredictionRow = Awaited<ReturnType<PrismaClient['contestEntryRoundMatchPrediction']['findMany']>>[number];
 
 /** The entry's row for one event, as a change reads and writes it. */
 const WEEK_SLOT = { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } as const;
@@ -25,7 +29,7 @@ const WITH_MATCH_PLACE = { sportEventRoundMatch: { select: { matchNumber: true, 
 const IN_GAME_ORDER = [
   { sportEventRoundMatch: { sportEventRound: { roundNumber: 'asc' } } },
   { sportEventRoundMatch: { matchNumber: 'asc' } },
-] satisfies Prisma.ContestEntryMatchPredictionOrderByWithRelationInput[];
+] satisfies Prisma.ContestEntryRoundMatchPredictionOrderByWithRelationInput[];
 
 type WithMatchPlace = PredictionRow & { sportEventRoundMatch: { matchNumber: number; sportEventRound: { roundNumber: number } } };
 
@@ -33,13 +37,13 @@ function placeOf(row: WithMatchPlace): MatchPlace {
   return { roundNumber: row.sportEventRoundMatch.sportEventRound.roundNumber, matchNumber: row.sportEventRoundMatch.matchNumber };
 }
 
-function inGameOrder(rows: readonly WithMatchPlace[]): ContestEntryMatchPrediction[] {
+function inGameOrder(rows: readonly WithMatchPlace[]): ContestEntryRoundMatchPrediction[] {
   return [...rows]
     .sort((left, right) => compareMatchPlaces(placeOf(left), placeOf(right)))
     .map(toPrediction);
 }
 
-function toPrediction(row: PredictionRow): ContestEntryMatchPrediction {
+function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
   return {
     id: row.id,
     contestEntryId: row.contestEntryId,
@@ -47,28 +51,30 @@ function toPrediction(row: PredictionRow): ContestEntryMatchPrediction {
     sportEventParticipantId: row.sportEventParticipantId,
     confidence: row.confidence,
     pickedAt: row.pickedAt,
+    // The database keeps the two set together.
+    void: row.voidedAt === null || row.voidReason === null ? null : { at: row.voidedAt, reason: row.voidReason },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
 /** A prediction contest entry's game picks (#716). */
-export class PrismaContestEntryMatchPredictionRepository implements ContestEntryMatchPredictionRepository {
+export class PrismaContestEntryRoundMatchPredictionRepository implements ContestEntryRoundMatchPredictionRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryMatchPrediction[]> {
-    const rows = await this.prisma.contestEntryMatchPrediction.findMany({
+  async findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]> {
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId, sportEventRoundMatch: { sportEventId } },
       orderBy: IN_GAME_ORDER,
     });
     return rows.map(toPrediction);
   }
 
-  async findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryMatchPrediction[]> {
+  async findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]> {
     if (contestEntryIds.length === 0) {
       return [];
     }
-    const rows = await this.prisma.contestEntryMatchPrediction.findMany({
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: { sportEventId } },
       orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
     });
@@ -79,7 +85,7 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
     if (contestEntryIds.length === 0 || sportEventIds.length === 0) {
       return [];
     }
-    const rows = await this.prisma.contestEntryMatchPrediction.findMany({
+    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: { sportEventId: { in: [...sportEventIds] } } },
       include: { sportEventRoundMatch: { select: { sportEventId: true } }, sportEventParticipant: { select: { participantId: true } } },
       orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
@@ -92,11 +98,38 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
   }
 
   async hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean> {
-    const row = await this.prisma.contestEntryMatchPrediction.findFirst({ where: { sportEventRoundMatchId }, select: { id: true } });
+    const row = await this.prisma.contestEntryRoundMatchPrediction.findFirst({ where: { sportEventRoundMatchId }, select: { id: true } });
     return row !== null;
   }
 
-  async save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide }: ContestEntryMatchPredictionSave): Promise<ContestEntryMatchPredictionSaveResult> {
+  async voidOnMatches(
+    voids: readonly GamePickVoid[],
+    contestTypes: readonly ContestType[],
+    at: Date,
+    jobs: readonly BackgroundJobRequest[],
+  ): Promise<VoidedGamePick[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const voided: VoidedGamePick[] = [];
+      // One update per reason, whatever the number of games.
+      for (const reason of new Set(voids.map((each) => each.reason))) {
+        // poolmaster-allow-query-in-loop: one update per void reason, two at most
+        const rows = await tx.contestEntryRoundMatchPrediction.updateManyAndReturn({
+          where: {
+            sportEventRoundMatchId: { in: voids.filter((each) => each.reason === reason).map((each) => each.sportEventRoundMatchId) },
+            voidedAt: null,
+            contestEntry: { contest: { contestType: { in: [...contestTypes] } } },
+          },
+          data: { voidedAt: at, voidReason: reason },
+          select: { contestEntryId: true, sportEventRoundMatchId: true },
+        });
+        voided.push(...rows);
+      }
+      if (voided.length > 0) await insertBackgroundJobs(tx, jobs);
+      return voided;
+    });
+  }
+
+  async save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {
     return this.prisma.$transaction(async (tx) => {
       // Touching the entry first takes its row lock, and the week is read under it, so two
       // changes to one entry's picks run one after the other and each judges the week the other
@@ -125,7 +158,7 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
       // insert, so the write costs the same for one game as for a full slate (#1254).
       const replacedMatchIds = new Set([...clearedMatchIds, ...saves.map((save) => save.sportEventRoundMatchId)]);
       if (replacedMatchIds.size > 0) {
-        await tx.contestEntryMatchPrediction.deleteMany({
+        await tx.contestEntryRoundMatchPrediction.deleteMany({
           where: { contestEntryId, sportEventRoundMatchId: { in: [...replacedMatchIds] } },
         });
       }
@@ -142,7 +175,7 @@ export class PrismaContestEntryMatchPredictionRepository implements ContestEntry
         return side.id;
       };
       const created = saves.length > 0
-        ? await tx.contestEntryMatchPrediction.createManyAndReturn({
+        ? await tx.contestEntryRoundMatchPrediction.createManyAndReturn({
           data: saves.map(({ sportEventRoundMatchId, sportEventParticipantId, sideNumber, confidence }) => ({
             contestEntryId, sportEventRoundMatchId, sportEventParticipantId, sportEventRoundMatchSideId: sideIdOf(sportEventRoundMatchId, sideNumber), confidence, pickedAt: at,
           })),

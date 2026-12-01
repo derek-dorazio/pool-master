@@ -697,6 +697,21 @@ export const SurvivorWeekOutcomeOrder = explicitOrder<SurvivorWeekOutcome>({
   [SurvivorWeekOutcome.ELIMINATED]: 3,
 });
 
+/**
+ * Why a game pick was voided (#2016): its game was moved to another slot, or the feed postponed
+ * it. A voided pick stays, and counts for nothing.
+ */
+export const PredictionVoidReason = {
+  GAME_MOVED: 'GAME_MOVED',
+  GAME_POSTPONED: 'GAME_POSTPONED',
+} as const;
+export type PredictionVoidReason = (typeof PredictionVoidReason)[keyof typeof PredictionVoidReason];
+/** The order the values are declared in. */
+export const PredictionVoidReasonOrder = explicitOrder<PredictionVoidReason>({
+  [PredictionVoidReason.GAME_MOVED]: 0,
+  [PredictionVoidReason.GAME_POSTPONED]: 1,
+});
+
 // --- Selection ---
 
 export const SelectionStatus = {
@@ -2404,6 +2419,8 @@ export const BackgroundJobType = {
   SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',
   /** Rates every roster player of one sport league's current Season (#2028): queued when a slot completes, a player field is built, or from Re-run. */
   RATE_LEAGUE_PLAYERS: 'RATE_LEAGUE_PLAYERS',
+  /** Voids the picks on one event's games the feed postponed or moved to another slot, after a write to its games or their status (#2016). */
+  VOID_UNPLAYED_GAME_PICKS: 'VOID_UNPLAYED_GAME_PICKS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

@@ -95,6 +95,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
     survivor: null,
+    voidedPicks: [],
     status: 'DRAFT',
     submittedAt: null,
     ownEntry: true,

@@ -98,7 +98,7 @@ import { versionModule } from './modules/version/routes';
 // Draft module
 import { selectionsModule } from './modules/selections/routes';
 import { pickPreviewModule } from './modules/selections/preview-routes';
-import { createDrawReceipts, createSquaresService } from './modules/selections/wiring';
+import { createDrawReceipts, createPredictionService, createSquaresService } from './modules/selections/wiring';
 
 // Ingestion module
 import { ProviderRegistry, EventFeedSync, publishLiveScoreUpdate } from './modules/ingestion/core';
@@ -111,6 +111,7 @@ import { EventLifecycleScheduler } from './modules/events/event-lifecycle-schedu
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
+import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
@@ -251,6 +252,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
+  // Voids the picks on games postponed or moved away (#2016): the void job's handler.
+  const gamePickVoids = createPredictionService(prisma, app.log, { domainEvents });
   const slotTiebreakers = new SlotTiebreakerService({
     slots: new PrismaSlotTiebreakerRepository(prisma),
     findings: syncFindings,
@@ -524,6 +527,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
+      VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),

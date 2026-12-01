@@ -12,6 +12,30 @@ export function uncachedStatement(): Prisma.Sql {
   return Prisma.raw(`/* ${randomUUID()} */`);
 }
 
+/**
+ * The game picks table under its name before #2016 part D renamed it (contest_entry_round_match_predictions),
+ * with its keys and indexes: a migration written before that rename puts these first, inside its
+ * rolled-back transaction, and runs as it was written.
+ */
+export const GAME_PICKS_TABLE_AS_BEFORE_RENAME: readonly string[] = [
+  'ALTER TABLE "contest_entry_round_match_predictions" RENAME TO "contest_entry_match_predictions"',
+  ...([
+    ['pkey', 'pkey'],
+    ['confidence_positive', 'confidence_positive'],
+    ['contest_entry_id_fkey', 'contest_entry_id_fkey'],
+    ['side_fkey', 'side_fkey'],
+    ['sport_event_particip_fkey', 'sport_event_participant_id_fkey'],
+    ['sport_event_round_ma_fkey', 'sport_event_round_match_id_fkey'],
+  ] as const).map(([renamed, before]) =>
+    `ALTER TABLE "contest_entry_match_predictions" RENAME CONSTRAINT "contest_entry_round_match_predictions_${renamed}" TO "contest_entry_match_predictions_${before}"`),
+  ...([
+    ['sport_event_participa_idx', 'sport_event_participant_id_idx'],
+    ['contest_entry_id_spor_key', 'contest_entry_id_sport_even_key'],
+    ['sport_event_round_mat_idx', 'sport_event_round_match_id__idx'],
+  ] as const).map(([renamed, before]) =>
+    `ALTER INDEX "contest_entry_round_match_predictions_${renamed}" RENAME TO "contest_entry_match_predictions_${before}"`),
+];
+
 /** The tables whose `contest_type` column was `selection_type` before #2192. */
 const CONTEST_TYPE_TABLES = ['contests', 'contest_config_templates'];
 
