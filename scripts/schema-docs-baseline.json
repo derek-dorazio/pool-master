@@ -1,21 +1,5 @@
 {
   "$comment": "Models still waiting for their schema comments, with the number of model and field lines each lacks. Shrink-only: node scripts/check-schema-docs.mjs --update lowers it, and rules:check:baseline-ratchet refuses a raise. See rules/domain-model-conventions-rules.md §9 Every model and field says where its facts come from.",
-  "User": 15,
-  "RefreshToken": 7,
-  "PasswordResetToken": 6,
-  "EmailChangeUndoToken": 7,
-  "League": 14,
-  "LeaguePayment": 8,
-  "ContestExpansion": 5,
-  "LeaguePlanChange": 7,
-  "LeaguePlanRenewalChange": 6,
-  "LeagueMembership": 6,
-  "Squad": 6,
-  "SquadMembership": 6,
-  "LeagueInvitation": 12,
-  "EmailMessage": 23,
-  "EmailSuppression": 4,
-  "SquadOwnerInvitation": 11,
   "Sport": 4,
   "SportLeague": 17,
   "PlatformTierProfile": 9,
@@ -96,9 +80,5 @@
   "SportLeagueSeasonCompetitionSlotProviderMapping": 5,
   "SportLeagueSeasonCompetitionSlotGameProviderMapping": 5,
   "ProviderSyncRun": 15,
-  "ProviderSyncFinding": 17,
-  "PlatformRuntimeConfig": 4,
-  "BackgroundJob": 19,
-  "PlatformRuntimeConfigHistory": 6,
-  "EmailOptOut": 3
+  "ProviderSyncFinding": 17
 }

@@ -676,22 +676,47 @@ enum PrismaJobErrorType {
 // Identity
 // =============================================================================
 
+/// A person with an account: who they are, how they sign in, and their own display preferences.
+/// Definitive for: a person's account, their sign-in identity and their display preferences.
 model User {
   id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Their sign-in address, unique. Changing it emails the old address an undo link.
+  /// Source: MEMBER (sign-up, profile) | ADMIN (profile, for another user). Write: UPDATED.
   email        String            @unique
+  /// Unique sign-in name, normalized at sign-up.
+  /// Source: MEMBER (sign-up, profile) | ADMIN. Write: UPDATED.
   username     String            @unique @db.VarChar(100)
+  /// The password's hash; never on the canonical User. Null for an account signed in by a provider.
+  /// Source: MEMBER (sign-up, password change, reset link) | ADMIN (reset another's password). Write: UPDATED.
   passwordHash String?           @map("password_hash")
+  /// Source: MEMBER (sign-up, profile) | ADMIN. Write: UPDATED.
   firstName    String            @map("first_name") @db.VarChar(100)
+  /// Source: MEMBER (sign-up, profile) | ADMIN. Write: UPDATED.
   lastName     String            @map("last_name") @db.VarChar(100)
+  /// False once the account is disabled; disabling revokes its sessions.
+  /// Source: MEMBER (disable or enable own account) | ADMIN. Write: UPDATED.
   isActive     Boolean           @default(true) @map("is_active")
+  /// How the account signs in. Sign-up sets EMAIL; no other path sets another value today.
+  /// Source: SYSTEM (sign-up). Write: ONCE.
   authProvider UserAuthProvider? @map("auth_provider")
+  /// The sign-in provider's id for the account. No code writes it today; it stays null.
+  /// Source: UNKNOWN. Write: UNKNOWN.
   authId       String?           @map("auth_id")
+  /// Platform administrator. The platform always keeps at least one.
+  /// Source: ADMIN (grant or revoke root admin). Write: UPDATED.
   isRootAdmin  Boolean           @default(false) @map("is_root_admin")
+  /// IANA time zone screens and emails show times in; captured from the browser at sign-up. Null: US Eastern.
+  /// Source: MEMBER (sign-up, preferences) | ADMIN. Write: UPDATED.
   timezone     String?           @db.VarChar(50)
+  /// Source: MEMBER (sign-up, preferences) | ADMIN. Write: UPDATED.
   locale       String?           @default("en-US") @db.VarChar(10)
+  /// Source: MEMBER (sign-up, preferences) | ADMIN. Write: UPDATED.
   timeFormat   UserTimeFormat?   @default(TWELVE_HOUR) @map("time_format")
+  /// Light or dark. Null: follow the device.
+  /// Source: MEMBER (preferences) | ADMIN. Write: UPDATED.
   colorScheme  UserColorScheme?  @map("color_scheme")
   /// When the user last started a session (#1882): signing in, signing up, or a session issued for them. Null until the first one after the column was added.
+  /// Source: SYSTEM (`UserRepository.recordSignIn`). Write: UPDATED.
   lastSignInAt DateTime?         @map("last_sign_in_at") @db.Timestamptz
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz
@@ -730,16 +755,26 @@ model User {
   @@map("users")
 }
 
+/// One refresh token of a signed-in session (#1230): rotated on each refresh, revoked on sign-out.
+/// Definitive for: a session's refresh token.
 model RefreshToken {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The SHA-256 of the token, in hex (#1230). The token itself is only ever in the client's cookie.
+  /// Source: SYSTEM. Write: ONCE.
   tokenHash String    @unique @map("token_hash") @db.Char(64)
+  /// The session the token belongs to; every rotated token of one sign-in shares it.
+  /// Source: SYSTEM. Write: ONCE.
   sessionId String    @default(uuid()) @map("session_id") @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   userId    String    @map("user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  /// When it stopped working: rotated, signed out, or the account's sessions revoked.
+  /// Source: SYSTEM. Write: ONCE.
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz
   /// When a refresh replaced this token (#1229). Set with `revokedAt` on rotation only, never on a
   /// sign-out, so a rotated token that comes back can be told from one that was signed out.
+  /// Source: SYSTEM. Write: ONCE.
   rotatedAt DateTime? @map("rotated_at") @db.Timestamptz
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
@@ -755,12 +790,18 @@ model RefreshToken {
 /// A "Forgot password?" link (#847, plans/password-recovery.md). Only the SHA-256 of the
 /// token is stored, so a database read cannot reset anybody. A link is live while it is
 /// unused, not cancelled and not expired; a newer request or a password change cancels it.
+/// Definitive for: a password reset link.
 model PasswordResetToken {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   userId      String    @map("user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  /// Source: SYSTEM (`PASSWORD_RESET_LINK_MINUTES` after the request). Write: ONCE.
   expiresAt   DateTime  @map("expires_at") @db.Timestamptz
+  /// Source: SYSTEM. Write: ONCE.
   usedAt      DateTime? @map("used_at") @db.Timestamptz
+  /// Source: SYSTEM. Write: ONCE.
   cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
@@ -772,14 +813,21 @@ model PasswordResetToken {
 
 /// The "put my address back" link in the email an account's old address gets when its email
 /// changes (#903 A5). Stored only as the token's SHA-256, usable once, live for 7 days.
+/// Definitive for: an email-change undo link.
 model EmailChangeUndoToken {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   userId      String    @map("user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   tokenHash   String    @unique @map("token_hash") @db.Char(64)
   /// The address the link puts back.
+  /// Source: COPY (User.email, before the change). Write: ONCE.
   oldEmail    String    @map("old_email")
+  /// Source: SYSTEM (`EMAIL_CHANGE_UNDO_LINK_DAYS` after the change). Write: ONCE.
   expiresAt   DateTime  @map("expires_at") @db.Timestamptz
+  /// Source: SYSTEM. Write: ONCE.
   usedAt      DateTime? @map("used_at") @db.Timestamptz
+  /// Source: SYSTEM. Write: ONCE.
   cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
@@ -793,30 +841,47 @@ model EmailChangeUndoToken {
 // League
 // =============================================================================
 
+/// A PoolMaster league (an office pool): its members play contests together. Not a sport league.
+/// Definitive for: a pool league, its settings and its plan.
 model League {
   id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The league's short code, unique, typed by its creator; invite links and addresses use it.
+  /// Source: MEMBER (league creation). Write: ONCE.
   leagueCode          String                   @unique @map("league_code") @db.VarChar(16)
+  /// Source: MEMBER (commissioner). Write: UPDATED.
   name                String
+  /// Source: MEMBER (commissioner). Write: UPDATED.
   description         String?
+  /// False once a commissioner inactivates it, the step before a permanent delete.
+  /// Source: MEMBER (commissioner) | ADMIN. Write: UPDATED.
   isActive            Boolean                  @default(true) @map("is_active")
+  /// Source: MEMBER (commissioner). Write: UPDATED.
   iconKey             PrismaLeagueIconKey      @default(TROPHY) @map("icon_key")
   /// The points table every cup and the championship score with (#841).
+  /// Source: MEMBER (commissioner, championship settings). Write: UPDATED.
   cupPointsScale      PrismaCupPointsScale     @default(STANDARD) @map("cup_points_scale")
   /// The commissioner's points for 1st, 2nd ... ; set only for CUSTOM, empty otherwise (database check).
+  /// Source: MEMBER (commissioner, championship settings). Write: UPDATED.
   cupCustomPoints     Int[]                    @default([]) @map("cup_custom_points")
   /// The league championship's name (#863), shown after its year: "2026 Derek's Pool Cup". Set to "<league name> Cup" at creation.
+  /// Source: SYSTEM (at creation) | MEMBER (commissioner, championship settings). Write: UPDATED.
   cupName             String                   @map("cup_name")
   /// Whether the record book shows its Hall of Lame rows (#873): most 2nds, 4ths and last places, the longest drought.
+  /// Source: MEMBER (commissioner, championship settings). Write: UPDATED.
   hallOfLameVisible   Boolean                  @default(true) @map("hall_of_lame_visible")
   /// What the league may do (#943): its caps and features come from PLAN_CONFIG. Premium at signup, a gift until `planRenewsAt` (plans/payments.md §3).
+  /// Source: MEMBER (commissioner picks a plan) | ADMIN (any plan, or restoring an ended gift) | SYSTEM (`LeaguePlanService.moveEndedToFree` when `planRenewsAt` passes). Write: UPDATED.
   plan                PrismaLeaguePlan         @default(PREMIUM)
   /// When the league's gifted plan ends (#986): six months after signup. Extending the gift moves it out.
+  /// Source: SYSTEM (at creation) | ADMIN (extend one league, or every running preview). Write: UPDATED.
   planRenewsAt        DateTime                 @default(dbgenerated("(now() + '6 mons'::interval)")) @map("plan_renews_at") @db.Timestamptz
   /// Sport leagues whose upcoming events this league's commissioners are not emailed about (#851):
   /// "Coming up soon" and "Ready for contests". Empty, the default: every sport league. A business
   /// list of sport league ids, checked when set, not a foreign key.
+  /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
   mutedSportLeagueIds String[]                 @default([]) @map("muted_sport_league_ids") @db.Uuid
   /// How the commissioners hear about upcoming events (#851). Mirrors the domain `EventEmailDelivery`.
+  /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
   eventEmailDelivery  PrismaEventEmailDelivery @default(PER_EVENT) @map("event_email_delivery")
   createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
@@ -845,16 +910,26 @@ model League {
 /// One line of a league's payment history (#980): what was bought or given, for how much, by whom
 /// and when. Written once, never changed. No card details: those stay with the payment provider.
 /// Deleting the contest or the payer keeps the row, with its description, and names nobody.
+/// Definitive for: a league's payment history.
 model LeaguePayment {
   id          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId    String                  @map("league_id") @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId   String?                 @map("contest_id") @db.Uuid
+  /// The member who bought or was given the expansion.
+  /// Source: FK (User). Write: ONCE.
   payerId     String?                 @map("payer_id") @db.Uuid
+  /// Source: SYSTEM (`ContestExpansionService`). Write: ONCE.
   kind        PrismaLeaguePaymentKind
   /// In US cents; 0 for an expansion given free (database check: never negative).
+  /// Every row written today is 0: payments are off and each expansion is given free.
+  /// Source: SYSTEM (`ContestExpansionService`). Write: ONCE.
   amountCents Int                     @map("amount_cents")
   /// Written when the row is: "Masters pool: up to 200 entries, free while payments are off".
+  /// Source: SYSTEM (`ContestExpansionService`). Write: ONCE.
   description String
+  /// Source: SYSTEM. Write: ONCE.
   paidAt      DateTime                @default(now()) @map("paid_at") @db.Timestamptz
 
   league    League            @relation(fields: [leagueId], references: [id], onDelete: Cascade)
@@ -871,13 +946,18 @@ model LeaguePayment {
 /// One raise of a contest's entry cap (#980), bought or given: the contest takes up to
 /// `entriesPerContest` entries, or its league plan's cap when that is higher. Append-only: a step
 /// up adds a row, so the contest's expansion is its highest row and the rest are its history.
+/// Definitive for: a contest's entry cap raise.
 model ContestExpansion {
   id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId         String   @map("contest_id") @db.Uuid
   /// The band: the most entries the contest may hold (database check: at least 1).
+  /// Source: MEMBER (the band a commissioner picks) | ADMIN (a grant). Write: ONCE.
   entriesPerContest Int      @map("entries_per_contest")
   /// The payment history line it came from, $0 when given free.
+  /// Source: FK (LeaguePayment). Write: ONCE.
   paymentId         String   @unique @map("payment_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   expandedAt        DateTime @default(now()) @map("expanded_at") @db.Timestamptz
 
   contest Contest       @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -889,14 +969,22 @@ model ContestExpansion {
 
 /// One change to a league's plan (#944): who moved it from which plan to which, and when. Append-only.
 /// Deleting the user who made it keeps the row with nobody named, like platform_runtime_config_history.
+/// Definitive for: none, a log of League.plan changes.
 model LeaguePlanChange {
   id           String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId     String                       @map("league_id") @db.Uuid
+  /// Source: COPY (League.plan, before). Write: ONCE.
   fromPlan     PrismaLeaguePlan             @map("from_plan")
+  /// Source: COPY (League.plan, after). Write: ONCE.
   toPlan       PrismaLeaguePlan             @map("to_plan")
   /// Why it changed (#1032): picked by a person, the end of the preview period, or an ended gift put back.
+  /// Source: SYSTEM. Write: ONCE.
   changeReason PrismaLeaguePlanChangeReason @map("change_reason")
+  /// Null for a change the system made, or once the user is deleted.
+  /// Source: FK (User). Write: ONCE.
   changedById  String?                      @map("changed_by_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   changedAt    DateTime                     @default(now()) @map("changed_at") @db.Timestamptz
 
   league    League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
@@ -909,12 +997,18 @@ model LeaguePlanChange {
 
 /// One move of a league's renewal date (#986): a root admin extending its gifted plan, from which date to which. Append-only.
 /// Deleting the user who made it keeps the row with nobody named, like league_plan_changes.
+/// Definitive for: none, a log of League.planRenewsAt moves.
 model LeaguePlanRenewalChange {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId     String   @map("league_id") @db.Uuid
+  /// Source: COPY (League.planRenewsAt, before). Write: ONCE.
   fromRenewsAt DateTime @map("from_renews_at") @db.Timestamptz
+  /// Source: COPY (League.planRenewsAt, after). Write: ONCE.
   toRenewsAt   DateTime @map("to_renews_at") @db.Timestamptz
+  /// Source: FK (User). Write: ONCE.
   changedById  String?  @map("changed_by_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   changedAt    DateTime @default(now()) @map("changed_at") @db.Timestamptz
 
   league    League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
@@ -925,12 +1019,20 @@ model LeaguePlanRenewalChange {
   @@map("league_plan_renewal_changes")
 }
 
+/// A user's place in a league, with their role (`rules/domain-model-conventions-rules.md` §12).
+/// Definitive for: who is in a league and who its commissioners are.
 model LeagueMembership {
   id        String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId  String                       @map("league_id") @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   userId    String                       @map("user_id") @db.Uuid
+  /// COMMISSIONER for the league's creator; others join as MEMBER.
+  /// Source: SYSTEM (creation, invitation acceptance) | MEMBER (commissioner changes a role). Write: UPDATED.
   role      PrismaLeagueRole             @default(MEMBER)
+  /// Source: SYSTEM (joining) | MEMBER (a member leaves, a commissioner removes one or inactivates their squad). Write: UPDATED.
   status    PrismaLeagueMembershipStatus @default(ACTIVE)
+  /// Source: SYSTEM. Write: ONCE.
   joinedAt  DateTime                     @default(now()) @map("joined_at") @db.Timestamptz
   createdAt DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
@@ -945,12 +1047,21 @@ model LeagueMembership {
   @@map("league_memberships")
 }
 
+/// A team in a league (screens say "team"; the model says squad, §12): it holds contest entries and
+/// is owned by one or more members.
+/// Definitive for: a league's team (squad), its name and icon.
 model Squad {
   id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId  String             @map("league_id") @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   createdBy String             @map("created_by") @db.Uuid
+  /// Unique in its league.
+  /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
   name      String
+  /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
   iconKey   PrismaSquadIconKey @default(CAPTAIN_SMILE_FIELD) @map("icon_key")
+  /// Source: MEMBER (commissioner inactivates it). Write: UPDATED.
   isActive  Boolean            @default(true) @map("is_active")
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz
@@ -969,12 +1080,20 @@ model Squad {
   @@map("squads")
 }
 
+/// A user's ownership of a squad: one squad per user per league (§12).
+/// Definitive for: who owns a squad.
 model SquadMembership {
   id        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Squad). Write: ONCE.
   squadId   String                      @map("squad_id") @db.Uuid
+  /// The squad's league, carried so one squad per user per league is a unique key.
+  /// Source: COPY (Squad.leagueId). Write: ONCE.
   leagueId  String                      @map("league_id") @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   userId    String                      @map("user_id") @db.Uuid
+  /// Source: SYSTEM (joining) | MEMBER (an owner leaves, a commissioner removes or replaces one). Write: UPDATED.
   status    PrismaSquadMembershipStatus @default(ACTIVE)
+  /// Source: SYSTEM. Write: ONCE.
   joinedAt  DateTime                    @default(now()) @map("joined_at") @db.Timestamptz
   createdAt DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
@@ -990,18 +1109,33 @@ model SquadMembership {
   @@map("squad_memberships")
 }
 
+/// An invitation to join a league: by email to one address, or a link with a use count.
+/// Definitive for: a league invitation and its uses.
 model LeagueInvitation {
   id          String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
   leagueId    String                       @map("league_id") @db.Uuid
+  /// The invited address; null for a link invitation.
+  /// Source: MEMBER (commissioner). Write: ONCE.
   email       String?                      @db.VarChar(255)
+  /// Source: SYSTEM. Write: ONCE.
   inviteCode  String                       @unique @map("invite_code") @db.VarChar(100)
+  /// Source: MEMBER (commissioner sends emails or makes a link). Write: ONCE.
   inviteType  PrismaLeagueInviteType       @default(EMAIL) @map("invite_type")
+  /// Source: SYSTEM (acceptance, expiry) | MEMBER (commissioner revokes). Write: UPDATED.
   status      PrismaLeagueInvitationStatus @default(PENDING)
+  /// 1 for an email invitation; a link's limit, 0 for unlimited.
+  /// Source: SYSTEM (email) | MEMBER (commissioner, link). Write: ONCE.
   maxUses     Int                          @default(1) @map("max_uses")
+  /// Source: SYSTEM (each acceptance). Write: UPDATED.
   currentUses Int                          @default(0) @map("current_uses")
+  /// Source: FK (User). Write: ONCE.
   invitedBy   String                       @map("invited_by") @db.Uuid
+  /// Source: SYSTEM (email) | MEMBER (commissioner, link expiry). Write: UPDATED.
   expiresAt   DateTime?                    @map("expires_at") @db.Timestamptz
+  /// Source: SYSTEM. Write: ONCE.
   acceptedAt  DateTime?                    @map("accepted_at") @db.Timestamptz
+  /// Source: FK (User). Write: ONCE.
   acceptedBy  String?                      @map("accepted_by") @db.Uuid
   createdAt   DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
@@ -1020,33 +1154,61 @@ model LeagueInvitation {
 
 /// One system email to one person (#844): queued and sent by the sender, or skipped with the
 /// reason. A check constraint holds skip_reason to exactly the SKIPPED rows.
+/// Definitive for: a system email sent or skipped, and its delivery attempts.
 model EmailMessage {
   id                 String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: SYSTEM (the code that queues it). Write: ONCE.
   templateKey        PrismaEmailTemplateKey   @map("template_key")
+  /// Null for an address with no account (an invitee).
+  /// Source: FK (User). Write: ONCE.
   recipientUserId    String?                  @map("recipient_user_id") @db.Uuid
+  /// The address it went to, kept as sent.
+  /// Source: COPY (User.email, or the invitation's address). Write: ONCE.
   recipientEmail     String                   @map("recipient_email") @db.VarChar(255)
+  /// Source: FK (League). Write: ONCE.
   leagueId           String?                  @map("league_id") @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
   contestId          String?                  @map("contest_id") @db.Uuid
+  /// Source: FK (ContestEntry). Write: ONCE.
   entryId            String?                  @map("entry_id") @db.Uuid
+  /// Source: FK (LeagueInvitation). Write: ONCE.
   invitationId       String?                  @map("invitation_id") @db.Uuid
+  /// One email per key: a second queue with the same key writes nothing.
+  /// Source: SYSTEM (the code that queues it). Write: ONCE.
   idempotencyKey     String                   @unique @map("idempotency_key")
   /// The subject a sweep asks "already told?" about (#1169), such as the event an "event coming
   /// up" email is about: its idempotency key without the league or the recipient. Matched exactly,
   /// so the check reads only that subject's rows. Null on an email no sweep checks for.
+  /// Source: SYSTEM (the code that queues it). Write: ONCE.
   noticeAbout        String?                  @map("notice_about") @db.VarChar(200)
+  /// Source: SYSTEM (email settings at queue time). Write: ONCE.
   fromName           String                   @map("from_name") @db.VarChar(255)
+  /// Source: SYSTEM (email settings at queue time). Write: ONCE.
   fromAddress        String                   @map("from_address") @db.VarChar(255)
+  /// Rendered when queued; null on a skipped email.
+  /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
   subject            String?
+  /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
   textBody           String?                  @map("text_body")
+  /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
   htmlBody           String?                  @map("html_body")
   /// The one-click unsubscribe URL sent as List-Unsubscribe, on an email a member can turn off.
+  /// Source: SYSTEM. Write: ONCE.
   listUnsubscribeUrl String?                  @map("list_unsubscribe_url")
+  /// Source: SYSTEM (`EmailService` and the sender). Write: UPDATED.
   status             PrismaEmailMessageStatus
+  /// Source: SYSTEM. Write: ONCE.
   skipReason         PrismaEmailSkipReason?   @map("skip_reason")
+  /// Source: SYSTEM (the sender). Write: UPDATED.
   attempts           Int                      @default(0)
+  /// Source: SYSTEM (the sender). Write: UPDATED.
   nextAttemptAt      DateTime?                @map("next_attempt_at") @db.Timestamptz
+  /// Source: SYSTEM (the sender). Write: UPDATED.
   lastError          String?                  @map("last_error")
+  /// The mail service's id for the sent message; bounce and complaint notices are matched on it.
+  /// Source: SYSTEM (the mail service's send response). Write: ONCE.
   providerMessageId  String?                  @map("provider_message_id") @db.VarChar(255)
+  /// Source: SYSTEM (the sender). Write: ONCE.
   sentAt             DateTime?                @map("sent_at") @db.Timestamptz
   createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
@@ -1075,11 +1237,16 @@ model EmailMessage {
 }
 
 /// #844 SES slice 4: addresses the app no longer emails, after a permanent bounce or a complaint.
+/// Definitive for: an address the app no longer emails.
 model EmailSuppression {
   id                String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Lower-cased.
+  /// Source: SYSTEM (a bounce or complaint notice from the mail service). Write: ONCE.
   email             String                       @unique @db.VarChar(255)
+  /// Source: SYSTEM (a bounce or complaint notice from the mail service). Write: ONCE.
   suppressionReason PrismaEmailSuppressionReason @map("suppression_reason")
+  /// The email that bounced or was complained about.
+  /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId    String?                      @map("email_message_id") @db.Uuid
   createdAt         DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
@@ -1090,17 +1257,30 @@ model EmailSuppression {
   @@map("email_suppressions")
 }
 
+/// An invitation to co-own a squad, or to replace one of its owners.
+/// Definitive for: a squad owner invitation.
 model SquadOwnerInvitation {
   id                   String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (Squad.leagueId). Write: ONCE.
   leagueId             String                           @map("league_id") @db.Uuid
+  /// Source: FK (Squad). Write: ONCE.
   squadId              String                           @map("squad_id") @db.Uuid
+  /// Source: MEMBER (an owner or a commissioner). Write: ONCE.
   email                String                           @db.VarChar(255)
+  /// Source: SYSTEM. Write: ONCE.
   inviteCode           String                           @unique @map("invite_code") @db.VarChar(100)
+  /// Source: SYSTEM (acceptance, a newer invitation replacing it) | MEMBER (revoke). Write: UPDATED.
   status               PrismaSquadOwnerInvitationStatus @default(PENDING)
+  /// Source: FK (User). Write: ONCE.
   invitedBy            String                           @map("invited_by") @db.Uuid
+  /// Source: SYSTEM. Write: UPDATED.
   expiresAt            DateTime?                        @map("expires_at") @db.Timestamptz
+  /// Source: SYSTEM. Write: ONCE.
   acceptedAt           DateTime?                        @map("accepted_at") @db.Timestamptz
+  /// Source: FK (User). Write: ONCE.
   acceptedBy           String?                          @map("accepted_by") @db.Uuid
+  /// The owner the invitee replaces; null for a co-owner invitation. A user id with no foreign key.
+  /// Source: MEMBER (commissioner replaces an owner). Write: UPDATED.
   replacementForUserId String?                          @map("replacement_for_user_id") @db.Uuid
   createdAt            DateTime                         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime                         @updatedAt @map("updated_at") @db.Timestamptz
@@ -3914,10 +4094,17 @@ model ProviderSyncFinding {
 // Platform
 // =============================================================================
 
+/// One platform setting a root admin saves from the platform settings screen (#450), keyed by
+/// the setting's key in code.
+/// Definitive for: a platform runtime setting's current value.
 model PlatformRuntimeConfig {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: SYSTEM (the setting's key in code). Write: ONCE.
   configKey   String   @unique @map("config_key") @db.VarChar(100)
+  /// Source: ADMIN (platform settings). Write: UPDATED.
   configJson  Json     @map("config_json")
+  /// The root admin who saved it last. A user id with no foreign key.
+  /// Source: SYSTEM (the saving root admin). Write: UPDATED.
   updatedById String?  @map("updated_by_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3927,40 +4114,61 @@ model PlatformRuntimeConfig {
 
 /// Durable work a request handed off (#1439), claimed and run by any server task. Written in
 /// the transaction of the change that caused it; the nightly cleanup deletes finished jobs.
+/// Definitive for: a queued background job, its tries and its outcome.
 model BackgroundJob {
   id              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: SYSTEM (the handler that queues it). Write: ONCE.
   type            PrismaBackgroundJobType
+  /// Source: SYSTEM (the handler that queues it). Write: ONCE.
   payload         Json
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
   status          PrismaBackgroundJobStatus @default(QUEUED)
+  /// Source: SYSTEM (queue time, then each retry). Write: UPDATED.
   runAt           DateTime                  @default(now()) @map("run_at") @db.Timestamptz
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
   attempts        Int                       @default(0)
   /// While RUNNING, until when the claiming task holds it; past this the job is due again.
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
   leaseUntil      DateTime?                 @map("lease_until") @db.Timestamptz
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
   lastError       String?                   @map("last_error")
   /// One job waiting for its first try per subject: an enqueue with a key such a job holds
   /// writes nothing. Cleared for good when the job is claimed, so a later enqueue (even while
   /// the job waits to be retried) queues a fresh job.
+  /// Source: SYSTEM (the handler that queues it; cleared on claim). Write: UPDATED.
   dedupeKey       String?                   @unique @map("dedupe_key") @db.VarChar(200)
   /// The job's scope (#1819), set from its payload when queued (`BACKGROUND_JOB_SCOPES`), so
   /// Activity filters by sport league and event on indexed columns. A job on an event carries the
   /// event; its league is read through the event.
+  /// A sport league id with no foreign key, so a job outlives its league.
+  /// Source: COMPUTED (`BACKGROUND_JOB_SCOPES`, from the payload). Write: ONCE.
   sportLeagueId   String?                   @map("sport_league_id") @db.Uuid
+  /// A sport event id with no foreign key, so a job outlives its event.
+  /// Source: COMPUTED (`BACKGROUND_JOB_SCOPES`, from the payload). Write: ONCE.
   sportEventId    String?                   @map("sport_event_id") @db.Uuid
   /// The provider a sync job reads (#2040); null for a job that calls no provider.
+  /// Source: FK (Provider). Write: ONCE.
   providerId      String?                   @map("provider_id") @db.Uuid
   /// What a SUCCEEDED job's handler reported it did (#1819), shown on Activity; null when it reported nothing.
+  /// Source: SYSTEM (the job's handler). Write: ONCE.
   result          Json?
   /// What started it (#1861); jobs from before #1861 read SYSTEM.
+  /// Source: SYSTEM. Write: ONCE.
   trigger         PrismaJobTrigger
   /// The person whose request queued it: set only for ADMIN and COMMISSIONER (#1861). Null once they are deleted.
+  /// Source: FK (User). Write: ONCE.
   startedByUserId String?                   @map("started_by_user_id") @db.Uuid
   /// When its latest try started (#1861); null until first claimed.
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
   startedAt       DateTime?                 @map("started_at") @db.Timestamptz
   /// How many rows a SUCCEEDED job created or changed (#1861); null until it succeeds.
+  /// Source: SYSTEM (the job's handler). Write: ONCE.
   changedCount    Int?                      @map("changed_count")
   /// Why it did not do its work (#1861): with a failed try's error, or a hold on a finished job.
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
   errorType       PrismaJobErrorType?       @map("error_type")
   createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz
+  /// Source: SYSTEM (the job runner). Write: ONCE.
   completedAt     DateTime?                 @map("completed_at") @db.Timestamptz
 
   startedBy User?     @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
@@ -3978,12 +4186,19 @@ model BackgroundJob {
 }
 
 /// One saved change to a platform_runtime_configs row (#450). Append-only.
+/// Definitive for: none, a log of PlatformRuntimeConfig changes.
 model PlatformRuntimeConfigHistory {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (PlatformRuntimeConfig.configKey). Write: ONCE.
   configKey    String   @map("config_key") @db.VarChar(100)
+  /// Source: COPY (PlatformRuntimeConfig.configJson, before). Write: ONCE.
   previousJson Json?    @map("previous_json")
+  /// Source: COPY (PlatformRuntimeConfig.configJson, after). Write: ONCE.
   newJson      Json     @map("new_json")
+  /// A user id with no foreign key.
+  /// Source: SYSTEM (the saving root admin). Write: ONCE.
   changedById  String?  @map("changed_by_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
   changedAt    DateTime @default(now()) @map("changed_at") @db.Timestamptz
 
   @@index([configKey, changedAt(sort: Desc)])
@@ -3991,9 +4206,12 @@ model PlatformRuntimeConfigHistory {
 }
 
 /// A category of email a user turned off (#844 slice 5); no row means it is on.
+/// Definitive for: a user's turned-off email category.
 model EmailOptOut {
   id        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (User). Write: ONCE.
   userId    String                      @map("user_id") @db.Uuid
+  /// Source: MEMBER (email preferences, or an email's unsubscribe link) | ADMIN. Write: ONCE.
   category  PrismaOptionalEmailCategory
   createdAt DateTime                    @default(now()) @map("created_at") @db.Timestamptz
 
