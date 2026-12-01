@@ -214,8 +214,10 @@ not tell what was being asked, and each answer moved further from the settled de
   facts are fed or entered, never inferred*); a logic issue in the code. None of them is
   fixed by changing the model unless the question shows, as its own Model issue, that the
   model is wrong.
-- The escalation format (ticket, description, issue, options, recommendation) gains a
-  **Kind** line after the ticket.
+- **The escalation format.** A question escalated to the owner gives, in this order:
+  **Ticket** (the issue number), **Kind**, **Description** (what the ticket does), **Issue**
+  (the one problem), **Options**, and **Recommendation and rationale**. Work that does not
+  depend on the answer carries on meanwhile.
 
 ### Raising a gap in a settled plan or model
 

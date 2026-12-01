@@ -476,10 +476,11 @@ Read every added or changed line for these, and report each one found:
 11. **A reference past its scope or its key** — a Season-scoped table (its name holds
     `Season`) whose foreign key names a thing through the league-wide row (`Participant`, a
     definition row other than the one it copies, an event row) when the Season has its own
-    row for it; a relation over a natural key of several columns, such as (season, team),
-    where the target has an `id`; a column kept beside a foreign key that repeats what the
-    referenced row says (`domain-model-conventions-rules.md` §9 *A foreign key points at one
-    table's own id* and *Season-scoped rows point at Season-scoped rows*).
+    row for it; a relation whose referenced columns do not include the target's `id` (a
+    natural key such as (season, team)); a plain column copying a fact from the referenced
+    row with no composite key enforcing it. A scoped key (the target's `id` plus a shared
+    scope column) is fine (`domain-model-conventions-rules.md` §9 *A foreign key points at
+    one table's own id* and *Season-scoped rows point at Season-scoped rows*).
 12. **An admin choice list drawn from what the feed or the entry creates** — a root admin
     route, picker or skill that enters a fact the feed does not send, keyed by or listing
     rows only the feed creates (an event's field, matches, sides) or the rows the entry is

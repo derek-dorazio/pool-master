@@ -431,20 +431,23 @@ column and widens every reader.
 
 ### A foreign key points at one table's own id
 
-A row that refers to another thing points at that thing's definitive table by its single
-primary key, `id`. It never refers to it by a natural key of several columns that only finds
-the row by what it holds, such as (season, team), and it never keeps a second column beside
-the foreign key that repeats what the referenced row already says.
+A row that refers to another thing points at that thing's definitive table by its primary
+key, `id`. It never refers to it by a natural key of several columns that only finds the row
+by what it holds, such as (season, team), and it never copies a fact from the referenced row
+into a plain column with nothing to keep the two in step.
 
-- **Smell:** a relation over `[seasonId, participantId]` to find "the Season's team"; a
-  `participantId` kept on a row that already points at a row carrying that `participantId`;
-  a lookup by two or three columns where the target has an `id`.
+- **Smell:** a relation whose referenced columns do **not** include the target's `id`, such
+  as `[seasonId, participantId]` to find "the Season's team"; a plain column (a
+  `participantId`, a conference) copied from the referenced row with no composite key
+  enforcing that it agrees.
 - **Instead:** point at the `id`, and read the team, conference or name through it. If the
   thing has no table with its own `id`, that is a model gap: raise it, and do not stand in a
-  composite key for it.
-- **Not this rule:** the form `(sportLeagueId, id)` used on relations inside one sport
-  league. It still references the target's `id`; `sportLeagueId` is there so the
-  database refuses a row whose parts belong to different sport leagues.
+  natural key for it.
+- **Allowed: a scoped key.** A composite foreign key made of the target's `id` and the scope
+  columns both rows share (the sport league, the Season, the contest, the event, the match,
+  a Season's year), such as `[sportLeagueId, id]`, `[contestId, id]` or `[id,
+  championshipYear]`. It still references the target's `id`; the scope column is there so the
+  database refuses a row whose parts belong to different parents.
 
 ### Season-scoped rows point at Season-scoped rows
 
