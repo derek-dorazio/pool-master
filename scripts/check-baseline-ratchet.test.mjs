@@ -91,6 +91,11 @@ describe('check-baseline-ratchet (#1619)', () => {
         assert.equal(entries.size, (JSON.parse(text).pairs ?? []).length, `${file} lost a pair`);
         continue;
       }
+      // A baseline whose last grandfathered entry is gone lists only its comment, and reads as empty.
+      if (file.endsWith('.json') && Object.keys(JSON.parse(text)).every((key) => key.startsWith('$'))) {
+        assert.equal(entries.size, 0, `${file} lists no entry but read some`);
+        continue;
+      }
       assert.ok(entries.size > 0, `${file} read as empty`);
     }
     const listed = readFileSync(new URL('../eslint-rules/query-states-baseline.mjs', import.meta.url), 'utf8');
