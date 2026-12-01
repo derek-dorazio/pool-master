@@ -7,9 +7,11 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  BackgroundJobStatus,
   BackgroundJobType,
   MatchStatus,
   ParticipantType,
+  ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -17,7 +19,13 @@ import {
   Sport,
   SportStat,
 } from '@poolmaster/shared/domain';
-import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaBackgroundJobRepository, PrismaPlayerRatingRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { syncLeagueTo } from '../../support/league-sync';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
+import { jobDeferredUntilOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
+import { RatingBoxScoreBackfill } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
+import { BackfillRatingBoxScoresJobPayloadSchema } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill-job';
+import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
@@ -294,5 +302,85 @@ describe('the rating store\'s empty answers', () => {
       { rating: 4.5, ratingAsOfSeasonSlotId: null, ratedAt },
       { rating: 5.5, ratingAsOfSeasonSlotId: null, ratedAt },
     ]);
+  });
+});
+
+/**
+ * The league's box score backfill (#2029) over the real rating windows and job table, with the
+ * league's provider mapping, its player-pick offer and its Season state given, and a box score read
+ * that writes the week's box score for the Games it is asked for, as the provider would.
+ */
+async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
+  const prisma = getPrisma();
+  await syncLeagueTo(prisma, fixture.league.id, 'nfl');
+  const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+  const asked: string[][] = [];
+  const leaseRenewals: number[] = [];
+  const jobs = new BackgroundJobQueue({ jobs: new PrismaBackgroundJobRepository(getAppPrisma()), currentStart: testCurrentJobStart });
+  const backfill = new RatingBoxScoreBackfill({
+    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
+    ratings: service(),
+    dueWork: {
+      findPlayerPickLeagueIds: async () => new Set([fixture.league.id]),
+      findSeasonSpans: async () => [],
+    },
+    schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } } }) },
+    jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
+    providerIdOf: () => provider.id,
+    boxScores: {
+      syncGames: async (_sportLeagueId, gameIds) => {
+        asked.push([...gameIds]);
+        const week = fixture.weeks.findIndex((candidate) => candidate.games.some((game) => gameIds.includes(game.id))) + 1;
+        await fixture.boxScore(week, () => 6);
+        return { planHasStats: true, gamesRead: gameIds.length, gamesChanged: gameIds.length, rowsWritten: fixture.players.length, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 };
+      },
+    },
+    jobs,
+  });
+  /** Takes the league's waiting backfill job off the table, as the runner's claim does, and answers its payload. */
+  const claimBackfill = async () => {
+    const job = await prisma.backgroundJob.findFirst({ where: { type: BackgroundJobType.BACKFILL_RATING_BOX_SCORES, status: BackgroundJobStatus.QUEUED, sportLeagueId: fixture.league.id } });
+    if (job === null) return null;
+    await prisma.backgroundJob.delete({ where: { id: job.id } });
+    return BackfillRatingBoxScoresJobPayloadSchema.parse(job.payload);
+  };
+  const context = { renewLease: async () => { leaseRenewals.push(1); return true; } };
+  return { backfill, claimBackfill, context, asked, leaseRenewals, providerId: provider.id };
+}
+
+describe('the box score backfill of rating windows', () => {
+  it('reads each rating-window Game with no box score, one event a run, newest first, and no Game with one or outside every window; then rates the league', async () => {
+    const fixture = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 6 });
+    await fixture.boxScore(4, () => 9);
+    const run = await backfillOf(fixture);
+
+    await service().rateLeague(fixture.league.id);
+    for (let payload = await run.claimBackfill(); payload !== null; payload = await run.claimBackfill()) {
+      // poolmaster-allow-query-in-loop: one backfill run per missing event, as the job table hands them out
+      await run.backfill.run(payload, run.context);
+    }
+
+    const gamesOf = (week: number) => expectDefined(fixture.weeks[week - 1], `week ${String(week)}`).games.map((game) => game.id);
+    expect(run.asked).toEqual([gamesOf(6), gamesOf(5), gamesOf(3)]);
+    expect(run.leaseRenewals).toHaveLength(3);
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: fixture.league.id, status: BackgroundJobStatus.QUEUED } })).resolves.toBe(1);
+  });
+
+  it('gives way while a sync job of its provider is due, reading nothing and asking to run again later, and reads once that sync has run', async () => {
+    const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
+    const run = await backfillOf(fixture);
+    const dueSync = await getPrisma().backgroundJob.create({
+      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, providerId: run.providerId, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE' },
+    });
+    const payload = { sportLeagueId: fixture.league.id, askedGameIds: [], rowsWritten: 0 };
+
+    const gaveWay = await run.backfill.run(payload, run.context).catch((error: unknown) => error);
+    expect(jobDeferredUntilOf(gaveWay)).toBeInstanceOf(Date);
+    expect(run.asked).toEqual([]);
+
+    await getPrisma().backgroundJob.update({ where: { id: dueSync.id }, data: { status: BackgroundJobStatus.SUCCEEDED, completedAt: new Date() } });
+    await run.backfill.run(payload, run.context);
+    expect(run.asked).toHaveLength(1);
+    expect(run.leaseRenewals).toHaveLength(1);
   });
 });

@@ -7,7 +7,7 @@
  *
  * It runs only in a league offering a contest that picks players (`PLAYER_PICK_CONTEST_TYPES`),
  * the leagues whose box scores are read at all. It gives way to its provider's syncs: while any
- * provider sync job reading the same Provider is due, it runs again one interval later without
+ * provider sync job keyed to the same Provider row is due, it runs again one interval later without
  * calling the provider. Its reads go through the provider client's shared rate limiter, as every
  * job's do.
  */
@@ -20,6 +20,7 @@ import {
   backgroundJobTypesOfKind,
   syncSeasonStateOf,
   type BackgroundJobOutcome,
+  type ProviderCode,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
@@ -48,8 +49,10 @@ export interface RatingBoxScoreBackfillDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   ratings: Pick<PlayerRatingService, 'findMissingWindowGames'>;
   dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
-  schedule: { getConfig(): Promise<IngestionScheduleConfig> };
+  schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES'>> };
   jobHistory: Pick<BackgroundJobRepository, 'hasDueJob'>;
+  /** The Provider row of a code, as the job queue keys a sync job to it; undefined for a code with no row. */
+  providerIdOf: (code: ProviderCode) => string | undefined;
   boxScores: Pick<GameBoxScoreSync, 'syncGames'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   now?: () => Date;
@@ -89,7 +92,8 @@ export class RatingBoxScoreBackfill {
 
     const now = this.now();
     const nextRunAt = new Date(now.getTime() + await this.boxScoreIntervalMs(league, now));
-    if (await this.deps.jobHistory.hasDueJob({ providerId: mapping.providerId, types: PROVIDER_SYNC_TYPES, now })) {
+    const providerId = this.deps.providerIdOf(mapping.providerCode);
+    if (providerId !== undefined && await this.deps.jobHistory.hasDueJob({ providerId, types: PROVIDER_SYNC_TYPES, now })) {
       throw new RatingBackfillGaveWayError(nextRunAt);
     }
 

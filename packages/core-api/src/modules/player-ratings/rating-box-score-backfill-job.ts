@@ -14,9 +14,9 @@ import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
 export const BackfillRatingBoxScoresJobPayloadSchema = z.object({
-  sportLeagueId: z.uuid(),
+  sportLeagueId: z.string().min(1),
   /** The Games earlier runs of this backfill asked its provider for. */
-  askedGameIds: z.array(z.uuid()),
+  askedGameIds: z.array(z.string().min(1)),
   /** The stat rows earlier runs wrote: the league is rated again at the end only when some were. */
   rowsWritten: z.number().int().min(0),
 });

@@ -516,6 +516,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     dueWork: new PrismaSyncDueWorkReader(prisma),
     schedule: ingestionConfigService,
     jobHistory: backgroundJobRepository,
+    providerIdOf: (code) => providerSettings.byCode(code)?.id,
     boxScores: gameBoxScoreSync,
     jobs: backgroundJobs,
   });
