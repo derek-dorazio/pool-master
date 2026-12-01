@@ -535,13 +535,16 @@ and its League page lists no Box scores sync.
 rostered team's last `gamesCounted` completed Games (the league's rating profile), test slots
 skipped, sharing the provider's rate budget. A rating run that finds a window Game with no stat
 rows, in a league a provider syncs, queues one `BACKFILL_RATING_BOX_SCORES` job for the league.
-Each run reads one event's missing Games (newest first) through `GameBoxScoreSync` and queues the
+Each run reads one event's missing Games (the event of the first team's newest missing Game) through `GameBoxScoreSync` and queues the
 next run one `BOX_SCORES` interval later, carrying the Games already asked for, so a Game the
 provider never answers for is asked once per backfill. It runs only in a league offering a
 player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
 same Provider row is queued and due, it runs again one interval later without calling the
 provider, and the try does not count. The last run rates the league again when the backfill wrote
-stat rows. A Game outside every window and every covered slot is never read.
+stat rows. A Game the provider never answers for stays missing, so each later rating run of the
+league starts a new backfill that asks for it once more. That is not a loop: the backfill is
+deduped per league, writes no rows for that Game, and so queues no rating of its own. A Game
+outside every window and every covered slot is never read.
 
 Every sync writes a `provider_sync_runs` row with its **kind** (`EVENTS`, `FIELD`, `SCORES`, `ROSTER`, `BOX_SCORES`),
 its **trigger** (`SCHEDULE`, `WEBHOOK`, `ADMIN`, `COMMISSIONER`, `SYSTEM`; a job's own when a job

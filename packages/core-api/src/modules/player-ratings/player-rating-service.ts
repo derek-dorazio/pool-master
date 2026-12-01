@@ -130,9 +130,10 @@ export class PlayerRatingService {
   }
 
   /**
-   * The Games of the league's rating windows with no stat rows at all, newest first (#2029): what
-   * its box score backfill reads. The windows are the ones `rateLeague` rates by; empty for a league
-   * it would skip.
+   * The Games of the league's rating windows with no stat rows at all (#2029): what its box score
+   * backfill reads. They come team by team, each team's newest first, so the first is one team's
+   * newest missing Game, not the league's. The windows are the ones `rateLeague` rates by; empty
+   * for a league it would skip.
    */
   async findMissingWindowGames(sportLeagueId: string): Promise<RatingWindowGame[]> {
     const league = await this.deps.ratings.findLeague(sportLeagueId);
