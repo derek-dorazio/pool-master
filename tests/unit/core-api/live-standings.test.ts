@@ -581,6 +581,7 @@ describe('LiveStandings.queueDue', () => {
       mode: 'STRAIGHT_UP',
       againstTheSpread: false,
       weeks: weekIds.map((sportEventId, index) => ({
+        contestSeasonSlotId: `slot-${sportEventId}`,
         sportEventId,
         name: `Week ${String(index + 1)}`,
         startDate: new Date(0),
@@ -602,6 +603,7 @@ describe('LiveStandings.queueDue', () => {
         displayPosition: String(entry.position),
         totalPoints: entry.total,
         weeks: weekIds.map((sportEventId, index) => ({
+          contestSeasonSlotId: `slot-${sportEventId}`,
           sportEventId,
           submitted: index === 0 && entry.week1 !== null,
           points: index === 0 ? entry.week1?.points ?? null : null,
@@ -679,6 +681,7 @@ describe('LiveStandings.queueDue', () => {
     return {
       contestId,
       weeks: weekIds.map((sportEventId, index) => ({
+        contestSeasonSlotId: `slot-${sportEventId}`,
         sportEventId,
         weekNumber: index + 1,
         roundNumber: 1,
@@ -703,6 +706,7 @@ describe('LiveStandings.queueDue', () => {
         position: entry.position,
         displayPosition: entry.displayPosition ?? String(entry.position),
         weeks: weekIds.map((sportEventId, index) => ({
+          contestSeasonSlotId: `slot-${sportEventId}`,
           sportEventId,
           roundNumber: 1,
           outcome: index === 0

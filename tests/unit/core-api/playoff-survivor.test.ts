@@ -18,6 +18,7 @@ import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
   ContestStatus,
+  SeasonSlotStatus,
   MatchSide,
   MatchStatus,
   ContestType,
@@ -61,12 +62,18 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
     teamRow[`T${index * 2 + 1}` as Team] = expectDefined(homeAwayOf(game).homeSportEventParticipantId ?? undefined);
     teamRow[`T${index * 2 + 2}` as Team] = expectDefined(homeAwayOf(game).awaySportEventParticipantId ?? undefined);
   });
-  /** A later-round game, its teams not yet known. */
+  // Each later round is a Season slot of its own (#2016), and so a survivor week of its own.
+  const roundSlotIds = new Map([
+    [2, world.addSeasonSlot(playoffs.id, { startsAt: ROUND_2, status: SeasonSlotStatus.SCHEDULED })],
+    [3, world.addSeasonSlot(playoffs.id, { startsAt: FINAL, status: SeasonSlotStatus.SCHEDULED })],
+  ]);
+  /** A later-round game, its teams not yet known, in its round's Season slot. */
   const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatch => withHomeAway({
     ...round1[0],
     id: `game-${matchNumber}`,
     matchNumber,
     roundNumber,
+    slot: { ...round1[0].slot, seasonSlotId: expectDefined(roundSlotIds.get(roundNumber)) },
     scheduledDate: options.untimedLaterRounds === true ? null : kickoff,
   }, { homeSportEventParticipantId: null, awaySportEventParticipantId: null, homeScore: null, awayScore: null });
   const g5 = laterGame(5, 2, ROUND_2);

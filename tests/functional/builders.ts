@@ -238,8 +238,15 @@ export async function contestTemplateFor(sportEventIds: readonly string[], conte
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
   const order = [{ isDefault: 'desc' as const }, { sortOrder: 'asc' as const }, { id: 'asc' as const }];
-  const own = await prisma.contestConfigTemplate.findFirst({ where: { sportLeagueId: first.sportLeagueId, contestType, active: true }, orderBy: order, select: { id: true } });
-  if (own !== null) return placedTemplate(sportEventIds, own.id);
+  // The league's template listing a slot the events play (a playoff survivor rather than the
+  // regular season's), else its default.
+  const [owned, played] = await Promise.all([
+    prisma.contestConfigTemplate.findMany({ where: { sportLeagueId: first.sportLeagueId, contestType, active: true }, orderBy: order, select: { id: true, slots: { select: { sportLeagueCompetitionSlotId: true } } } }),
+    prisma.sportEventSlot.findMany({ where: { sportEventId: { in: [...sportEventIds] } }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } }),
+  ]);
+  const playedDefinitionIds = new Set(played.map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId));
+  const own = owned.find((template) => template.slots.some((slot) => playedDefinitionIds.has(slot.sportLeagueCompetitionSlotId))) ?? owned.at(0);
+  if (own !== undefined) return placedTemplate(sportEventIds, own.id);
   const seeded = { contestType, active: true, sportLeague: { displayOrder: { not: null } } };
   const { configJson, ...source } = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
     ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order });

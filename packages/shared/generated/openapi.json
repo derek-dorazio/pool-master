@@ -45341,6 +45341,11 @@
             "items": {
               "type": "object",
               "properties": {
+                "contestSeasonSlotId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry's weeks and a screen's week key by."
+                },
                 "sportEventId": {
                   "type": "string",
                   "format": "uuid"
@@ -45394,6 +45399,7 @@
                 }
               },
               "required": [
+                "contestSeasonSlotId",
                 "sportEventId",
                 "weekNumber",
                 "roundNumber",
@@ -45479,6 +45485,11 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "contestSeasonSlotId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The covered slot the week is, as on the contest's weeks (#2016)."
+                      },
                       "sportEventId": {
                         "type": "string",
                         "format": "uuid"
@@ -45602,6 +45613,7 @@
                       }
                     },
                     "required": [
+                      "contestSeasonSlotId",
                       "sportEventId",
                       "roundNumber",
                       "outcome",
@@ -45675,6 +45687,14 @@
             "items": {
               "type": "object",
               "properties": {
+                "contestSeasonSlotId": {
+                  "description": "The covered slot the week is (#2016): its event's first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
                 "sportEventId": {
                   "type": "string",
                   "format": "uuid"
@@ -45736,6 +45756,7 @@
                 }
               },
               "required": [
+                "contestSeasonSlotId",
                 "sportEventId",
                 "name",
                 "startDate",
@@ -45803,6 +45824,14 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "contestSeasonSlotId": {
+                        "description": "The covered slot the week is, as on the contest's weeks (#2016).",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
                       "sportEventId": {
                         "type": "string",
                         "format": "uuid"
@@ -45869,6 +45898,7 @@
                       }
                     },
                     "required": [
+                      "contestSeasonSlotId",
                       "sportEventId",
                       "submitted",
                       "points",
@@ -46230,12 +46260,38 @@
                   "additionalProperties": false
                 },
                 "description": "The week number each of this event's rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week."
+              },
+              "slotWeeks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "contestSeasonSlotId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A covered slot of this event (#2016)."
+                    },
+                    "weekNumber": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "1 for the contest's first week."
+                    }
+                  },
+                  "required": [
+                    "contestSeasonSlotId",
+                    "weekNumber"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order."
               }
             },
             "required": [
               "eliminatedInWeek",
               "usedTeams",
-              "roundWeeks"
+              "roundWeeks",
+              "slotWeeks"
             ],
             "additionalProperties": false
           },

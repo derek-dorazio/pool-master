@@ -19921,6 +19921,10 @@ export type SurvivorLeaderboardResponse = {
      * The contest's weeks in week order.
      */
     weeks: Array<{
+        /**
+         * The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry's weeks and a screen's week key by.
+         */
+        contestSeasonSlotId: string;
         sportEventId: string;
         /**
          * 1 for the contest's first week, by start date.
@@ -19993,6 +19997,10 @@ export type SurvivorLeaderboardResponse = {
          * The entry's result for each of the contest's weeks, in week order.
          */
         weeks: Array<{
+            /**
+             * The covered slot the week is, as on the contest's weeks (#2016).
+             */
+            contestSeasonSlotId: string;
             sportEventId: string;
             /**
              * The round of the event the week is, as on the contest's weeks.
@@ -20069,6 +20077,10 @@ export type PickEmLeaderboardResponse = {
      * The contest's weeks in its week order.
      */
     weeks: Array<{
+        /**
+         * The covered slot the week is (#2016): its event's first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.
+         */
+        contestSeasonSlotId: string | null;
         sportEventId: string;
         name: string;
         /**
@@ -20126,6 +20138,10 @@ export type PickEmLeaderboardResponse = {
          * The entry's result for each of the contest's weeks, in the contest's week order.
          */
         weeks: Array<{
+            /**
+             * The covered slot the week is, as on the contest's weeks (#2016).
+             */
+            contestSeasonSlotId: string | null;
             sportEventId: string;
             /**
              * Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing.
@@ -20297,6 +20313,19 @@ export type GamePicksResponse = {
          */
         roundWeeks: Array<{
             roundNumber: number;
+            /**
+             * 1 for the contest's first week.
+             */
+            weekNumber: number;
+        }>;
+        /**
+         * The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order.
+         */
+        slotWeeks: Array<{
+            /**
+             * A covered slot of this event (#2016).
+             */
+            contestSeasonSlotId: string;
             /**
              * 1 for the contest's first week.
              */

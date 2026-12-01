@@ -90,6 +90,10 @@ export const GamePicksSurvivorDtoSchema = z.object({
     roundNumber: z.number().int(),
     weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
   })).describe('The week number each of this event\'s rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week.'),
+  slotWeeks: z.array(z.object({
+    contestSeasonSlotId: z.uuid().describe('A covered slot of this event (#2016).'),
+    weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
+  })).describe('The week number each of this event\'s covered slots is (#2016): a regular-season week\'s one slot, or each round of a playoff, in play order.'),
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
 
@@ -153,6 +157,7 @@ export const BracketLeaderboardResponseSchema = z.object({
 export type BracketLeaderboardResponse = z.infer<typeof BracketLeaderboardResponseSchema>;
 
 export const PickEmLeaderboardWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().nullable().describe('The covered slot the week is (#2016): its event\'s first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.'),
   sportEventId: z.uuid(),
   name: z.string(),
   startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
@@ -172,6 +177,7 @@ export const PickEmLeaderboardMissedPickDtoSchema = z.object({
 export type PickEmLeaderboardMissedPickDto = z.infer<typeof PickEmLeaderboardMissedPickDtoSchema>;
 
 export const PickEmLeaderboardEntryWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().nullable().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
   sportEventId: z.uuid(),
   submitted: z.boolean().describe('Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing.'),
   points: z.number().int().nullable().describe('The entry\'s points for the week: 1 for each correct pick straight up, the pick\'s confidence value in a confidence pool. Null until the week starts, and for a week it did not submit or that was cancelled.'),
@@ -215,6 +221,7 @@ export const PickEmLeaderboardResponseSchema = z.object({
 export type PickEmLeaderboardResponse = z.infer<typeof PickEmLeaderboardResponseSchema>;
 
 export const SurvivorLeaderboardWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry\'s weeks and a screen\'s week key by.'),
   sportEventId: z.uuid(),
   weekNumber: z.number().int().describe('1 for the contest\'s first week, by start date.'),
   roundNumber: z.number().int().describe('The round of the event the week is (#785): 1 for a regular-season week, which is an event of one round; each round of a playoff bracket is a week of its own.'),
@@ -240,6 +247,7 @@ export const SurvivorLeaderboardPickGameDtoSchema = z.object({
 export type SurvivorLeaderboardPickGameDto = z.infer<typeof SurvivorLeaderboardPickGameDtoSchema>;
 
 export const SurvivorLeaderboardEntryWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
   sportEventId: z.uuid(),
   roundNumber: z.number().int().describe('The round of the event the week is, as on the contest\'s weeks.'),
   outcome: z.enum(SurvivorWeekOutcome).nullable().describe('SURVIVED when the picked team won or its game was cancelled. After a loss, a tie or a week not submitted by its first kickoff: LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last. PENDING while the game is unplayed. Null before the week starts, for a cancelled week, and for weeks after the entry went out.'),

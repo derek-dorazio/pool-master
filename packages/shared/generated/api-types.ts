@@ -19218,6 +19218,11 @@ export interface components {
             contestId: string;
             /** @description The contest's weeks in week order. */
             weeks: {
+                /**
+                 * Format: uuid
+                 * @description The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry's weeks and a screen's week key by.
+                 */
+                contestSeasonSlotId: string;
                 /** Format: uuid */
                 sportEventId: string;
                 /** @description 1 for the contest's first week, by start date. */
@@ -19265,6 +19270,11 @@ export interface components {
                 displayPosition: string;
                 /** @description The entry's result for each of the contest's weeks, in week order. */
                 weeks: {
+                    /**
+                     * Format: uuid
+                     * @description The covered slot the week is, as on the contest's weeks (#2016).
+                     */
+                    contestSeasonSlotId: string;
                     /** Format: uuid */
                     sportEventId: string;
                     /** @description The round of the event the week is, as on the contest's weeks. */
@@ -19324,6 +19334,11 @@ export interface components {
             againstTheSpread: boolean;
             /** @description The contest's weeks in its week order. */
             weeks: {
+                /**
+                 * Format: uuid
+                 * @description The covered slot the week is (#2016): its event's first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.
+                 */
+                contestSeasonSlotId: string | null;
                 /** Format: uuid */
                 sportEventId: string;
                 name: string;
@@ -19364,6 +19379,11 @@ export interface components {
                 totalPoints: number;
                 /** @description The entry's result for each of the contest's weeks, in the contest's week order. */
                 weeks: {
+                    /**
+                     * Format: uuid
+                     * @description The covered slot the week is, as on the contest's weeks (#2016).
+                     */
+                    contestSeasonSlotId: string | null;
                     /** Format: uuid */
                     sportEventId: string;
                     /** @description Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing. */
@@ -19494,6 +19514,16 @@ export interface components {
                 /** @description The week number each of this event's rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week. */
                 roundWeeks: {
                     roundNumber: number;
+                    /** @description 1 for the contest's first week. */
+                    weekNumber: number;
+                }[];
+                /** @description The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order. */
+                slotWeeks: {
+                    /**
+                     * Format: uuid
+                     * @description A covered slot of this event (#2016).
+                     */
+                    contestSeasonSlotId: string;
                     /** @description 1 for the contest's first week. */
                     weekNumber: number;
                 }[];

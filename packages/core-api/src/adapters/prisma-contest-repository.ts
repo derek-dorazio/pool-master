@@ -25,13 +25,43 @@ import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of'
 
 /**
  * The order a contest's covered slots are read in: by their event's start, then the slot's own
- * start, so a contest's events come in the order they are played.
+ * start, so a contest's events come in the order they are played. An event's own slots are put in
+ * play order after the read by `inPlayOrder`, since a slot not scheduled yet has no start.
  */
 export const COVERED_SLOT_ORDER: Prisma.ContestSeasonSlotOrderByWithRelationInput[] = [
   { seasonSlot: { eventSlot: { sportEvent: { startDate: 'asc' } } } },
   { seasonSlot: { startsAt: { sort: 'asc', nulls: 'last' } } },
   { sportLeagueSeasonCompetitionSlotId: 'asc' },
 ];
+
+/** What `inPlayOrder` reads of a covered slot: its event, and the first of the event's rounds played in it. */
+export const COVERED_SLOT_PLAY_ORDER_SELECT = {
+  sportEventId: true,
+  rounds: { select: { roundNumber: true }, orderBy: { roundNumber: 'asc' }, take: 1 },
+} as const satisfies Prisma.SportEventSlotSelect;
+
+type PlayOrderRow = { seasonSlot: { eventSlot: { sportEventId: string; rounds: readonly { roundNumber: number }[] } | null } };
+
+/**
+ * Covered slots read in `COVERED_SLOT_ORDER`, put in the order they are played (#2016): the
+ * events in that order, and an event's own slots by the rounds played in them, since one event
+ * over several slots (a playoff) plays its round n in its nth slot. A slot with no round yet comes
+ * after its event's others; a slot no event plays stays where it was read.
+ */
+export function inPlayOrder<T extends PlayOrderRow>(rows: readonly T[]): T[] {
+  const eventRank = new Map<string, number>();
+  const keyed = rows.map((row, index) => {
+    const eventSlot = row.seasonSlot.eventSlot;
+    if (eventSlot !== null && !eventRank.has(eventSlot.sportEventId)) eventRank.set(eventSlot.sportEventId, index);
+    // The slot's first round, its only one read; a slot with none yet sorts after its event's
+    // others (a finite stand-in, so two such slots compare equal and keep their read order).
+    const round = Math.min(Number.MAX_SAFE_INTEGER, ...(eventSlot?.rounds ?? []).map((each) => each.roundNumber));
+    return { row, index, group: eventSlot === null ? index : (eventRank.get(eventSlot.sportEventId) ?? index), round };
+  });
+  return keyed
+    .sort((a, b) => a.group - b.group || a.round - b.round || a.index - b.index)
+    .map(({ row }) => row);
+}
 
 /** A contest that covers some slot of the event: the where that replaced "is linked to the event" (#2014). */
 export function coversEventWhere(sportEventId: string | { in: string[] }): Prisma.ContestWhereInput {
@@ -47,7 +77,7 @@ const COVERED_SEASON_SLOT_SELECT = {
   label: true,
   isTestData: true,
   definition: { select: { key: true, name: true, slotKind: true, weekNumber: true, competition: { select: { code: true, name: true } } } },
-  eventSlot: { select: { sportEventId: true } },
+  eventSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT },
 } as const;
 
 /**
@@ -384,7 +414,11 @@ export class PrismaContestRepository implements ContestRepository {
       });
       // Each entry gets a DRAFT row for every slot it should have one for now, and loses the
       // rows it should not: with one row per entry, that row follows the first covered slot.
-      const covered = await tx.contestSeasonSlot.findMany({ where: { contestId: id }, select: { id: true }, orderBy: COVERED_SLOT_ORDER });
+      const covered = inPlayOrder(await tx.contestSeasonSlot.findMany({
+        where: { contestId: id },
+        select: { id: true, seasonSlot: { select: { eventSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
+        orderBy: COVERED_SLOT_ORDER,
+      }));
       const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: covered.map((slot) => ({ contestSeasonSlotId: slot.id })) });
       await tx.contestEntrySlot.deleteMany({ where: { contestId: id, contestSeasonSlotId: { notIn: rowSlotIds } } });
       const entries = await tx.contestEntry.findMany({ where: { contestId: id }, select: { id: true } });
@@ -469,7 +503,7 @@ type CoveredSeasonSlotRow = {
   label: string | null;
   isTestData: boolean;
   definition: { key: string; name: string | null; slotKind: SlotKind; weekNumber: number | null; competition: { code: string; name: string | null } };
-  eventSlot: { sportEventId: string } | null;
+  eventSlot: { sportEventId: string; rounds: readonly { roundNumber: number }[] } | null;
 };
 
 function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: CoveredSeasonSlotRow): ContestCoveredSlot {
@@ -512,14 +546,15 @@ function mapToContest(row: {
   updatedAt: Date;
 }): Contest {
   const { sport } = row.sportLeagueSeason.sportLeague;
+  const seasonSlots = inPlayOrder(row.seasonSlots);
   return {
     id: row.id,
     leagueId: row.leagueId,
     // The covered slots' events, each once, in the order the slots are played.
-    sportEventIds: [...new Set(row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
-    coveredSlotDefinitionIds: row.seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
-    coveredSeasonSlotIds: row.seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
-    coveredSlots: row.seasonSlots.map(({ id, sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(id, sportLeagueSeasonCompetitionSlotId, seasonSlot)),
+    sportEventIds: [...new Set(seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
+    coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
+    coveredSeasonSlotIds: seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
+    coveredSlots: seasonSlots.map(({ id, sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(id, sportLeagueSeasonCompetitionSlotId, seasonSlot)),
     name: row.name,
     status: row.status,
     contestType: row.contestType,

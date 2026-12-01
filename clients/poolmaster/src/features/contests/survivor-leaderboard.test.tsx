@@ -184,8 +184,8 @@ describe('Survivor contest leaderboard', () => {
       status: 'COMPLETED' as const, teamScore, opponentScore,
     });
     const chalkWeeks: SurvivorPick[] = [
-      { sportEventId: 'week-1', roundNumber: 1, outcome: 'SURVIVED', team: 'Bills', teamShortName: 'BUF', game: game('HOME', 27, 20) },
-      { sportEventId: 'week-2', roundNumber: 1, outcome: 'ELIMINATED', team: 'Bears', teamShortName: 'CHI', game: game('AWAY', 20, 24) },
+      { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', roundNumber: 1, outcome: 'SURVIVED', team: 'Bills', teamShortName: 'BUF', game: game('HOME', 27, 20) },
+      { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', roundNumber: 1, outcome: 'ELIMINATED', team: 'Bears', teamShortName: 'CHI', game: game('AWAY', 20, 24) },
     ];
     primeMocks(survivorLeaderboardFixture({ entries: [morgan, { ...chalk, weeks: chalkWeeks }] as typeof board.entries }));
     renderLeaderboard();
@@ -203,7 +203,7 @@ describe('Survivor contest leaderboard', () => {
 
   it('lists an opened entry\'s latest six weeks and opens its earlier weeks from one line', async () => {
     const weeks = Array.from({ length: 8 }, (_, index) => ({
-      sportEventId: `week-${index + 1}`, weekNumber: index + 1, roundNumber: 1, roundCount: 1, name: `Week ${index + 1}`,
+      contestSeasonSlotId: `slot-week-${index + 1}`, sportEventId: `week-${index + 1}`, weekNumber: index + 1, roundNumber: 1, roundCount: 1, name: `Week ${index + 1}`,
       startDate: '2026-09-10T00:00:00.000Z', status: 'COMPLETED' as const, started: true, aliveCount: 1,
     }));
     const board = survivorLeaderboardFixture();
@@ -213,7 +213,7 @@ describe('Survivor contest leaderboard', () => {
       entries: [{
         ...morgan,
         weeksSurvived: 8,
-        weeks: weeks.map((week) => ({ sportEventId: week.sportEventId, roundNumber: 1, outcome: 'SURVIVED' as const, team: 'Chiefs', teamShortName: 'KC', game: null })),
+        weeks: weeks.map((week) => ({ contestSeasonSlotId: `slot-${week.sportEventId}`, sportEventId: week.sportEventId, roundNumber: 1, outcome: 'SURVIVED' as const, team: 'Chiefs', teamShortName: 'KC', game: null })),
       }],
     }));
     renderLeaderboard();
@@ -274,8 +274,8 @@ describe('Survivor contest leaderboard', () => {
           livesLeft: 1,
           livesLost: 1,
           weeks: [
-            { sportEventId: 'week-1', roundNumber: 1, outcome: 'LIFE_LOST', team: 'Chiefs', teamShortName: null, game: null },
-            { sportEventId: 'week-2', roundNumber: 1, outcome: 'PENDING', team: null, teamShortName: null, game: null },
+            { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', roundNumber: 1, outcome: 'LIFE_LOST', team: 'Chiefs', teamShortName: null, game: null },
+            { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', roundNumber: 1, outcome: 'PENDING', team: null, teamShortName: null, game: null },
           ],
         },
         chalk,

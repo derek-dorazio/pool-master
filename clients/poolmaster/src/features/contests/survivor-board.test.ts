@@ -19,7 +19,7 @@ const weekName = (shown: Week) => shown.name;
 const kickoff = (startsAt: string) => `kickoff ${startsAt}`;
 
 function pick(overrides: Partial<Pick> = {}): Pick {
-  return { sportEventId: 'week-1', roundNumber: 1, outcome: 'SURVIVED', team: 'Kansas City Chiefs', teamShortName: 'KC', game: null, ...overrides };
+  return { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', roundNumber: 1, outcome: 'SURVIVED', team: 'Kansas City Chiefs', teamShortName: 'KC', game: null, ...overrides };
 }
 
 function game(overrides: Partial<NonNullable<Pick['game']>> = {}): NonNullable<Pick['game']> {
@@ -31,7 +31,7 @@ function game(overrides: Partial<NonNullable<Pick['game']>> = {}): NonNullable<P
 
 function week(weekNumber: number, overrides: Partial<Week> = {}): Week {
   return {
-    sportEventId: `week-${weekNumber}`, weekNumber, roundNumber: 1, roundCount: 1, name: `Week ${weekNumber}`,
+    contestSeasonSlotId: `slot-week-${weekNumber}`, sportEventId: `week-${weekNumber}`, weekNumber, roundNumber: 1, roundCount: 1, name: `Week ${weekNumber}`,
     startDate: '2026-09-01T00:00:00.000Z', status: 'COMPLETED', started: true, aliveCount: 2, ...overrides,
   };
 }

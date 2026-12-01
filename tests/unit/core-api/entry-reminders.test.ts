@@ -24,6 +24,7 @@ import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions,
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { slotOfRound } from '../../support/round-slots';
+import { expectDefined } from '../../support/expect-defined';
 
 const HOUR = 60 * 60_000;
 const CLOSES_AT = new Date('2026-04-09T11:40:00.000Z');
@@ -389,7 +390,8 @@ describe('EntryReminders.queueDue', () => {
     matches = [legacyMatch({
       id: 'week1-game',
       sportEventId: week1.id,
-      roundNumber: 1, slot: slotOfRound(1),
+      // Each week's game is in its event's Season slot (#2016).
+      roundNumber: 1, slot: { ...slotOfRound(1), seasonSlotId: expectDefined(world.seasonSlotIdsOfEvent(week1.id).at(0)) },
       status: MatchStatus.COMPLETED,
       winnerSide: MatchSide.HOME,
       homeSportEventParticipantId: 'field-bears',
@@ -398,7 +400,7 @@ describe('EntryReminders.queueDue', () => {
     }), legacyMatch({
       id: 'week2-game',
       sportEventId: week2.id,
-      roundNumber: 1, slot: slotOfRound(1),
+      roundNumber: 1, slot: { ...slotOfRound(1), seasonSlotId: expectDefined(world.seasonSlotIdsOfEvent(week2.id).at(0)) },
       status: MatchStatus.SCHEDULED,
       scheduledDate: CLOSES_AT,
     })];
