@@ -8,7 +8,7 @@ import type { PlatformRatingProfileRepository, PlatformRatingProfileSummary } fr
 import { ratingProfileProblem, type RatingProfileNumbers } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
-export class PlatformRatingProfileError extends Error {
+class PlatformRatingProfileError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'PlatformRatingProfileError';

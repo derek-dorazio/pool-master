@@ -113,18 +113,18 @@ const RatingProfileNumbersShape = {
 
 const NumberRangeSchema = z.object({ min: z.number().int(), max: z.number().int() });
 
-export const PlatformRatingProfileNumberRangesDtoSchema = z.object({
+const PlatformRatingProfileNumberRangesDtoSchema = z.object({
   gamesCounted: NumberRangeSchema,
   lowestDropped: NumberRangeSchema,
   baselineFillPercent: NumberRangeSchema,
 }).describe('The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.');
 export type PlatformRatingProfileNumberRangesDto = z.infer<typeof PlatformRatingProfileNumberRangesDtoSchema>;
 
-export const UpdatePlatformRatingProfileRequestSchema = z.object(RatingProfileNumbersShape)
+const UpdatePlatformRatingProfileRequestSchema = z.object(RatingProfileNumbersShape)
   .describe('A rating profile\'s three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted.');
 export type UpdatePlatformRatingProfileRequest = z.infer<typeof UpdatePlatformRatingProfileRequestSchema>;
 
-export const PlatformRatingProfileDtoSchema = z.object({
+const PlatformRatingProfileDtoSchema = z.object({
   id: z.uuid(),
   code: ProfileCodeSchema,
   description: z.string().describe('Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).'),
