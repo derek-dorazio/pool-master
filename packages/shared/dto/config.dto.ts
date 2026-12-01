@@ -88,6 +88,9 @@ export const IngestionScheduleConfigSchema = z.object({
   [ProviderSyncKind.ROSTER]: IngestionAlwaysOnSchedulePolicySchema.describe(
     'The ROSTER sync: each synced sport league\'s roster for its current Season, in a league whose provider names its positions. It has no switch.',
   ),
+  [ProviderSyncKind.BOX_SCORES]: IngestionFeedSchedulePolicySchema.describe(
+    'The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.',
+  ),
 }).describe('Feed-aware ingestion scheduling configuration, one schedule for every sport league, keyed by sync kind.');
 export type IngestionScheduleConfig = z.infer<typeof IngestionScheduleConfigSchema>;
 
@@ -96,6 +99,7 @@ export const IngestionScheduleConfigPatchSchema = z.object({
   [ProviderSyncKind.FIELD]: IngestionAlwaysOnSchedulePolicyPatchSchema.optional(),
   [ProviderSyncKind.SCORES]: IngestionFeedSchedulePolicyPatchSchema.optional(),
   [ProviderSyncKind.ROSTER]: IngestionAlwaysOnSchedulePolicyPatchSchema.optional(),
+  [ProviderSyncKind.BOX_SCORES]: IngestionFeedSchedulePolicyPatchSchema.optional(),
 }).refine((value) => Object.keys(value).length > 0, {
   error: 'At least one ingestion schedule change must be provided.',
 }).describe('Partial ingestion schedule update: only the sync kinds, states and properties it names change.');
@@ -115,6 +119,7 @@ export const IngestionScheduleSchema = z.object({
   [ProviderSyncKind.FIELD]: IngestionSyncScheduleSchema,
   [ProviderSyncKind.SCORES]: IngestionSyncScheduleSchema,
   [ProviderSyncKind.ROSTER]: IngestionSyncScheduleSchema,
+  [ProviderSyncKind.BOX_SCORES]: IngestionSyncScheduleSchema,
 }).describe('The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.');
 export type IngestionSchedule = z.infer<typeof IngestionScheduleSchema>;
 

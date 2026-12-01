@@ -57,6 +57,7 @@ const syncVerificationConfig: IngestionScheduleConfig = {
   FIELD: { intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: { intervalMinutes: 360 } } },
   SCORES: { enabled: false, intervals: { IN_SEASON: { intervalSeconds: 30 }, OFFSEASON: { intervalSeconds: 30 } } },
   ROSTER: { intervals: { IN_SEASON: { intervalMinutes: 1440 }, OFFSEASON: { intervalMinutes: 1440 } } },
+  BOX_SCORES: { enabled: false, intervals: { IN_SEASON: { intervalSeconds: 600 }, OFFSEASON: { intervalSeconds: 600 } } },
   EVENTS: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: { intervalMinutes: 360 } } },
 };
 
@@ -742,6 +743,7 @@ describe('mock contest feed provider event-first verification', () => {
       quietAfterMs: () => 0,
       leagueSendsNotifications: () => true,
       typicalGameMinutes: () => undefined,
+      providerHasPlayerStats: () => true,
       findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0) },
       jobLock: heldHere(),
       now: () => syncVerificationNow,

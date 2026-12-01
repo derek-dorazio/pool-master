@@ -1,0 +1,96 @@
+import { JobTrigger, ProviderSyncKind, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague } from '../../../packages/shared/domain';
+import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
+import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
+import { buildProviderMapping, buildSportLeague } from '../../factories';
+
+/**
+ * An event's box score job (#2026): it reads the due Games' box scores through the league's box
+ * score sync and records one BOX_SCORES sync run, completed with what it wrote, completed with
+ * nothing read on a plan with no player stats, or failed with why.
+ */
+
+const LEAGUE_ID = '00000000-0000-4000-8000-000000000001';
+const EVENT_ID = '00000000-0000-4000-8000-000000000002';
+const GAME_ID = '00000000-0000-4000-8000-000000000003';
+const NOW = new Date('2027-01-11T20:00:00.000Z');
+
+function harness(options: { league?: SportLeague | null; result?: () => Promise<GameBoxScoreSyncResult> } = {}) {
+  const league = options.league === undefined
+    ? buildSportLeague({ id: LEAGUE_ID, selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'nfl' }) })
+    : options.league;
+  const created: ProviderSyncRun[] = [];
+  const updates: Array<{ id: string; status: string; summary: string; stats: Record<string, number>; changedCount: number | null; errorCount: number }> = [];
+  const checked: string[] = [];
+  const asked: Array<readonly string[]> = [];
+  const sync = new EventBoxScoreSync({
+    sportLeagues: { findById: () => Promise.resolve(league) },
+    boxScores: {
+      syncGames: (_sportLeagueId, gameIds) => {
+        asked.push(gameIds);
+        return options.result?.() ?? Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+      },
+    },
+    syncRuns: {
+      create: (run) => {
+        const row = { ...run, id: `run-${String(created.length + 1)}`, createdAt: NOW } as unknown as ProviderSyncRun;
+        created.push(row);
+        return Promise.resolve(row);
+      },
+      update: (id, patch) => {
+        updates.push({ id, ...(patch as Omit<(typeof updates)[number], 'id'>) });
+        return Promise.resolve();
+      },
+    },
+    findings: { checkRunOutcome: (_run, status) => { checked.push(status); return Promise.resolve(); } },
+    now: () => NOW,
+  });
+  const run = () => sync.run({ sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, sportEventRoundMatchGameIds: [GAME_ID] }, { jobId: 'job-1', trigger: JobTrigger.SCHEDULE });
+  return { run, created, updates, checked, asked };
+}
+
+describe('EventBoxScoreSync', () => {
+  it('reads the named Games\' box scores and completes one BOX_SCORES run of the event with what it wrote', async () => {
+    const { run, created, updates, checked, asked } = harness();
+
+    const outcome = await run();
+
+    expect(asked).toEqual([[GAME_ID]]);
+    expect(created).toEqual([expect.objectContaining({ kind: ProviderSyncKind.BOX_SCORES, sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, backgroundJobId: 'job-1', status: ProviderSyncRunStatus.IN_PROGRESS })]);
+    expect(updates).toEqual([expect.objectContaining({
+      id: 'run-1', status: ProviderSyncRunStatus.COMPLETED, changedCount: 1, errorCount: 0,
+      summary: 'Read 1 box scores: 1 Games changed, 2 stat rows written.',
+      stats: { gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 },
+    })]);
+    expect(checked).toEqual([ProviderSyncRunStatus.COMPLETED]);
+    expect(outcome).toEqual({ changedCount: 1, result: { syncRunId: 'run-1', gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 } });
+  });
+
+  it('completes the run having read nothing when the provider\'s plan has no player stats', async () => {
+    const { run, updates } = harness({ result: () => Promise.resolve({ planHasStats: false }) });
+
+    const outcome = await run();
+
+    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED, changedCount: 0, summary: "BALLDONTLIE's plan has no player stats, so no box score was read." })]);
+    expect(outcome).toEqual({ changedCount: 0, result: { syncRunId: 'run-1', planHasStats: false } });
+  });
+
+  it('fails the run with the error and throws it again, so the job is retried', async () => {
+    const { run, updates, checked } = harness({ result: () => Promise.reject(new Error('rate limited')) });
+
+    await expect(run()).rejects.toThrow('rate limited');
+
+    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, summary: 'Failed: rate limited', errorCount: 1, changedCount: null })]);
+    expect(checked).toEqual([ProviderSyncRunStatus.FAILED]);
+  });
+
+  it('gives up for good, recording no run, when the league is gone or no provider syncs it any more', async () => {
+    const gone = harness({ league: null });
+    await expect(gone.run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    expect(gone.created).toEqual([]);
+
+    const unsynced = harness({ league: buildSportLeague({ id: LEAGUE_ID, selectedProviderMapping: null }) });
+    await expect(unsynced.run()).rejects.toThrow('No provider syncs');
+    expect(unsynced.created).toEqual([]);
+  });
+});

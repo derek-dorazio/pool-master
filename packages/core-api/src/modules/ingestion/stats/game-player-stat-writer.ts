@@ -12,6 +12,10 @@
  * score is written. A Game the feed sent no line for keeps its rows: an empty answer is not a
  * correction.
  *
+ * A change to a Game a settled contest picking players covers is still written, the feed being the
+ * truth, and raises one STATS_CHANGED_AFTER_SETTLEMENT warning per Game for a root admin to look
+ * at: nothing re-scores a settled contest.
+ *
  * It reads in a fixed few queries however many Games and players there are, and writes only the
  * Games whose rows changed, in one transaction.
  */
@@ -42,6 +46,8 @@ export interface GamePlayerStatWriteCounts {
   playersNotInGame: number;
   /** Feed ids no player of the league is mapped from. */
   playersUnmapped: number;
+  /** Changed Games a settled contest picking players covers, each raised for a root admin. */
+  gamesChangedAfterSettlement: number;
 }
 
 /** A line placed on its Game's side, or why it was not. */
@@ -163,13 +169,17 @@ export class GamePlayerStatWriter {
     followUps?.queued();
 
     await this.options.findings.raiseUnmappedParticipants({ sportLeagueId: input.sportLeagueId, providerSourceId: input.providerSourceId, participants: [...unmapped.values()] });
-    await this.options.findings.raiseOfSource(input.providerSourceId, [...notInGame.values()]);
+    const changedAfterSettlement = input.games
+      .filter((game) => game.coveredBySettledPlayerPickContest && changed.includes(game.sportEventRoundMatchGameId))
+      .map((game) => statsChangedAfterSettlementFinding(input.sportLeagueId, game));
+    await this.options.findings.raiseOfSource(input.providerSourceId, [...notInGame.values(), ...changedAfterSettlement]);
     return {
       gamesRead: new Set(lines.map((line) => line.providerGameId)).size,
       gamesChanged: changed.length,
       rowsWritten: rows.length,
       playersNotInGame: notInGame.size,
       playersUnmapped: unmapped.size,
+      gamesChangedAfterSettlement: changedAfterSettlement.length,
     };
   }
 }
@@ -182,5 +192,16 @@ function notInGameFinding(sportLeagueId: string, game: StatGame, line: ProviderP
     sportEventId: game.sportEventId,
     providerValue: line.playerExternalId,
     providerValueName: line.playerName,
+  };
+}
+
+function statsChangedAfterSettlementFinding(sportLeagueId: string, game: StatGame): Omit<ProviderSyncFindingRaise, 'providerId'> {
+  return {
+    kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
+    severity: ProviderSyncFindingSeverity.WARNING,
+    sportLeagueId,
+    sportEventId: game.sportEventId,
+    providerValue: game.providerGameId,
+    providerValueName: null,
   };
 }

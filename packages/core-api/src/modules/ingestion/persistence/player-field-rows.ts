@@ -6,7 +6,8 @@
  * count, tier and price read the rows with no team row; these rows never enter them.
  */
 
-import { PrismaContestType, SportEventParticipantStatus, type PrismaClient } from '@prisma/client';
+import { SportEventParticipantStatus, type PrismaClient } from '@prisma/client';
+import { PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
 
 /** What the write did to the event's player rows. */
 export interface PlayerFieldRowWrite {
@@ -19,12 +20,12 @@ const NOTHING: PlayerFieldRowWrite = { created: 0, moved: 0, withdrawn: 0 };
 
 /**
  * Whether a sport league builds player rows on its events' fields: it does when it has an active
- * contest template of a contest type that picks players (CLUTCH_CARD). The one place the rule is
- * read; the field sync asks it once per event.
+ * contest template of a contest type that picks players (`PLAYER_PICK_CONTEST_TYPES`). The field
+ * sync asks it once per event.
  */
 async function leagueBuildsPlayerFieldRows(prisma: PrismaClient, sportLeagueId: string): Promise<boolean> {
   const template = await prisma.contestConfigTemplate.findFirst({
-    where: { sportLeagueId, contestType: PrismaContestType.CLUTCH_CARD, active: true },
+    where: { sportLeagueId, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
     select: { id: true },
   });
   return template !== null;

@@ -52,6 +52,14 @@ export const INGESTION_SCHEDULE_SETTINGS = defineSettingsGroup<IngestionSchedule
         [SyncSeasonState.OFFSEASON]: { intervalMinutes: 1440 },
       },
     },
+    // Box scores poll only events with a Game a player-pick contest covers, in play or final until it settles (#2026).
+    [ProviderSyncKind.BOX_SCORES]: {
+      enabled: true,
+      intervals: {
+        [SyncSeasonState.IN_SEASON]: { intervalSeconds: 600 },
+        [SyncSeasonState.OFFSEASON]: { intervalSeconds: 600 },
+      },
+    },
   }),
 });
 
@@ -136,6 +144,7 @@ function applyPatch(
     [ProviderSyncKind.FIELD]: mergePolicy(config.FIELD, patch.FIELD),
     [ProviderSyncKind.SCORES]: mergePolicy(config.SCORES, patch.SCORES),
     [ProviderSyncKind.ROSTER]: mergePolicy(config.ROSTER, patch.ROSTER),
+    [ProviderSyncKind.BOX_SCORES]: mergePolicy(config.BOX_SCORES, patch.BOX_SCORES),
   };
 }
 

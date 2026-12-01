@@ -115,6 +115,8 @@ import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
 import { LeagueRosterSync } from './modules/ingestion/roster/league-roster-sync';
+import { EventBoxScoreSync } from './modules/ingestion/stats/event-box-score-sync';
+import { GameBoxScoreSync } from './modules/ingestion/stats/game-box-score-sync';
 import { PrismaSportLeagueRosterRepository } from './adapters/prisma-sport-league-roster-repository';
 import { activityModule } from './modules/activity/routes';
 import { ActivityService } from './modules/activity/activity-service';
@@ -434,6 +436,20 @@ export function buildApp(options: BuildAppOptions = {}) {
     domainEvents,
     logger: app.log,
   });
+  // An event's box scores for the Games a contest picking players covers (#2026), queued by the sync tick.
+  const eventBoxScoreSync = new EventBoxScoreSync({
+    sportLeagues: new PrismaSportLeagueRepository(prisma),
+    boxScores: new GameBoxScoreSync({
+      sportLeagues: new PrismaSportLeagueRepository(prisma),
+      providers: providerSettings,
+      boxScoreSource: new ProviderSeasonScheduleReader(prisma, registry),
+      stats: new PrismaGamePlayerStatRepository(prisma),
+      findings: syncFindings,
+      domainEvents,
+    }),
+    syncRuns: providerSyncRuns,
+    findings: syncFindings,
+  });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -446,6 +462,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
     leagueSendsNotifications: providerLeagueSendsNotifications(providerSettings),
     typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
+    providerHasPlayerStats: (providerCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true,
     findings: syncFindings,
     jobLock,
     logger: app.log,
@@ -497,6 +514,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
+      SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),
       REFRESH_EVENT_STATUS: (payload) => slotStatuses.refreshEvent(payload.sportEventId),
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeContestYear(payload.contestId),

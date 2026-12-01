@@ -358,7 +358,7 @@ describe('platform config services on the settings registry', () => {
 
   const seasonal = (inSeason: Record<string, number>, offseason: Record<string, number>) => ({ IN_SEASON: inSeason, OFFSEASON: offseason });
 
-  it('ingestion config gives the field and roster syncs no switch, keeps live scores on, syncs event lists and fields every six hours in season and daily off it, rosters daily, and has no per-sport overrides', async () => {
+  it('ingestion config gives the field and roster syncs no switch, keeps live scores and box scores on, syncs event lists and fields every six hours in season and daily off it, rosters daily, box scores every ten minutes, and has no per-sport overrides', async () => {
     const { settings } = await loaded();
     const service = new IngestionConfigService(settings, fakeLogger());
 
@@ -368,7 +368,8 @@ describe('platform config services on the settings registry', () => {
     expect(config.SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 300 }, { intervalSeconds: 300 }) });
     expect(config.EVENTS).toEqual({ enabled: true, intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) });
     expect(config.ROSTER).toEqual({ intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) });
-    expect(Object.keys(config).sort()).toEqual(['EVENTS', 'FIELD', 'ROSTER', 'SCORES']);
+    expect(config.BOX_SCORES).toEqual({ enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) });
+    expect(Object.keys(config).sort()).toEqual(['BOX_SCORES', 'EVENTS', 'FIELD', 'ROSTER', 'SCORES']);
     await expect(service.resetDefaults('admin-1')).resolves.toEqual(expect.objectContaining({
       FIELD: { intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) },
     }));
@@ -382,12 +383,14 @@ describe('platform config services on the settings registry', () => {
       service.updateConfig({
         SCORES: { intervals: { IN_SEASON: { intervalSeconds: 45 } } },
         EVENTS: { enabled: false, intervals: { OFFSEASON: { intervalMinutes: 720 } } },
+        BOX_SCORES: { enabled: false },
       }, 'admin-1'),
     ).resolves.toEqual({
       SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 45 }, { intervalSeconds: 300 }) },
       EVENTS: { enabled: false, intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 720 }) },
       FIELD: { intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) },
       ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
+      BOX_SCORES: { enabled: false, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
     });
     await expect(service.resetDefaults('admin-1')).resolves.toEqual(
       expect.objectContaining({
@@ -441,6 +444,7 @@ describe('platform config services on the settings registry', () => {
       FIELD: { intervals: seasonal({ intervalMinutes: 720 }, { intervalMinutes: 2880 }) },
       SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 45 }, { intervalSeconds: 600 }) },
       ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
+      BOX_SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
     });
     expect(repository.history).toHaveLength(0);
   });

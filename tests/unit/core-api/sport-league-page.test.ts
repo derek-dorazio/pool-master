@@ -80,7 +80,7 @@ function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEven
   return { league: league(), event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
-const context = { webhookProviderIds: [] as string[], syncsRoster: false, now: NOW };
+const context = { webhookProviderIds: [] as string[], syncsRoster: false, readsBoxScores: false, now: NOW };
 
 describe('buildSportLeagueSyncs', () => {
   it('reports every sync kind in order, each with its latest run and its health from that run', () => {
@@ -103,6 +103,13 @@ describe('buildSportLeagueSyncs', () => {
       ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD, ProviderSyncKind.SCORES, ProviderSyncKind.ROSTER,
     ]);
     expect(buildSportLeagueSyncs(league(), [], context).map((sync) => sync.kind)).not.toContain(ProviderSyncKind.ROSTER);
+  });
+
+  it('lists the box score sync last for a league offering a contest that picks players, and not for one offering none', () => {
+    expect(buildSportLeagueSyncs(league(), [], { ...context, syncsRoster: true, readsBoxScores: true }).map((sync) => sync.kind)).toEqual([
+      ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD, ProviderSyncKind.SCORES, ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES,
+    ]);
+    expect(buildSportLeagueSyncs(league(), [], context).map((sync) => sync.kind)).not.toContain(ProviderSyncKind.BOX_SCORES);
   });
 
   it('leaves the live scores of a provider whose webhook is on to the webhook, and every other sync to the schedule', () => {
@@ -358,7 +365,7 @@ describe('SportLeaguePageService', () => {
 function makeReader(participants: SportLeaguePageParticipant[] | null): SportLeaguePageReader {
   const exists = participants !== null;
   return {
-    readSyncFacts: () => Promise.resolve(exists ? { league: league(), latestRuns: [], syncsRoster: false } : null),
+    readSyncFacts: () => Promise.resolve(exists ? { league: league(), latestRuns: [], syncsRoster: false, readsBoxScores: false } : null),
     readEventFacts: () => Promise.resolve(exists ? eventFacts() : null),
     readParticipants: () => Promise.resolve(participants),
     readStructure: () => Promise.resolve(exists ? [] : null),

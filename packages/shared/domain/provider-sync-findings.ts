@@ -108,6 +108,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN]: [],
   [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [ProviderSyncFindingAction.COMPLETE_SLOT],
   [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: [],
+  [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [],
 };
 
 /**

@@ -100,6 +100,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string } = { shiftDays
     quietAfterMs: () => 0,
     leagueSendsNotifications: () => true,
     typicalGameMinutes: () => undefined,
+    providerHasPlayerStats: () => true,
     findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0) },
     jobLock: heldHere(),
     // A tick a day after the last, so each league's events sync is due again even off season,

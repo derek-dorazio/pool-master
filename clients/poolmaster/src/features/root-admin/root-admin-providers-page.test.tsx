@@ -36,6 +36,7 @@ const SCHEDULE: IngestionScheduleConfig = {
   FIELD: { intervals: HOURLY },
   SCORES: { enabled: true, intervals: LIVE },
   ROSTER: { intervals: DAILY },
+  BOX_SCORES: { enabled: true, intervals: LIVE },
 };
 
 // The schedule as the API reads it (#2086): whether each sync runs and has a switch is the API's word.
@@ -44,6 +45,7 @@ const SCHEDULE_READ: IngestionSchedule = {
   FIELD: { intervals: HOURLY, runs: true, switchable: false },
   SCORES: { enabled: true, intervals: LIVE, runs: true, switchable: true },
   ROSTER: { intervals: DAILY, runs: true, switchable: false },
+  BOX_SCORES: { enabled: true, intervals: LIVE, runs: true, switchable: true },
 };
 const EVENTS_OFF: IngestionSchedule = { ...SCHEDULE_READ, EVENTS: { enabled: false, intervals: HOURLY, runs: false, switchable: true } };
 
@@ -296,13 +298,18 @@ describe('RootAdminProvidersPage', () => {
     seed({ schedule: EVENTS_OFF });
     renderPage();
 
-    const rows = await screen.findAllByTestId(/^root-admin-sync-schedule-(EVENTS|FIELD|SCORES|ROSTER)$/);
+    const rows = await screen.findAllByTestId(/^root-admin-sync-schedule-(EVENTS|FIELD|SCORES|ROSTER|BOX_SCORES)$/);
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
       'root-admin-sync-schedule-EVENTS',
       'root-admin-sync-schedule-FIELD',
       'root-admin-sync-schedule-SCORES',
       'root-admin-sync-schedule-ROSTER',
+      'root-admin-sync-schedule-BOX_SCORES',
     ]);
+    const boxScores = within(screen.getByTestId('root-admin-sync-schedule-BOX_SCORES'));
+    expect(boxScores.getByText('Box scores')).toBeInTheDocument();
+    expect(boxScores.getAllByText('5 min')).toHaveLength(2);
+    expect(boxScores.getByText('Events with a game a player-pick contest covers, in play or final until it settles')).toBeInTheDocument();
     const rosters = within(screen.getByTestId('root-admin-sync-schedule-ROSTER'));
     expect(rosters.getByText('Rosters')).toBeInTheDocument();
     expect(rosters.getAllByText('24 h')).toHaveLength(2);
