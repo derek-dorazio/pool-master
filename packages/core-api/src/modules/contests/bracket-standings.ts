@@ -5,7 +5,7 @@
  * contest-leaderboard-reads.ts is for roster contests. The rules are in bracket-picks.ts.
  */
 import type {
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
@@ -28,7 +28,7 @@ import {
 } from './contest-leaderboard-reads';
 
 export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'findByEntriesAndEvent'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
 }
 

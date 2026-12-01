@@ -317,6 +317,7 @@ describe('EntryReminders.queueDue', () => {
       participantId,
       confidence: null,
       pickedAt: new Date('2026-03-01T00:00:00.000Z'),
+      void: null,
       createdAt: new Date('2026-03-01T00:00:00.000Z'),
       updatedAt: new Date('2026-03-01T00:00:00.000Z'),
     };

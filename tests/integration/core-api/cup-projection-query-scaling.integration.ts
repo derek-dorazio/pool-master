@@ -13,7 +13,7 @@
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { CupProjectionResponseSchema } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
-import { PrismaContestEntryMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
@@ -230,7 +230,7 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
 /** The entry's submitted picks: the team on side `sideNumber` of each `game` to win it. */
 async function savePicks(contestEntryId: string, event: { id: string; startDate: Date }, picks: readonly { game: MatchRowWithSides; sideNumber: number }[]) {
   const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: contestEntryId }, select: { contestId: true } });
-  await writePicks(new PrismaContestEntryMatchPredictionRepository(getPrisma()), {
+  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getPrisma()), {
     contestEntryId,
     sportEventId: event.id,
     contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, event.id),

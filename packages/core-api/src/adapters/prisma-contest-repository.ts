@@ -394,7 +394,7 @@ export class PrismaContestRepository implements ContestRepository {
         await tx.contestEntryPick.deleteMany({
           where: { entry: { contestId: id }, sportEventParticipant: { sportEventId: { in: removed } } },
         });
-        await tx.contestEntryMatchPrediction.deleteMany({
+        await tx.contestEntryRoundMatchPrediction.deleteMany({
           where: { contestEntry: { contestId: id }, sportEventRoundMatch: { sportEventId: { in: removed } } },
         });
       }

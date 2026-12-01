@@ -11,8 +11,9 @@ import {
   SportEventStatus,
   contestEntrySlotTiebreaker,
   entrySlotOfEvent,
+  standingPicks,
   type Contest,
-  type ContestEntryMatchPrediction,
+  type ContestEntryRoundMatchPrediction,
   type SportEvent,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -95,7 +96,7 @@ export async function loadPickEmWeekStandings(
   sportEvent: Pick<SportEvent, 'id' | 'status' | 'startDate'>,
   scoring: GamePickScoring,
   weekMatches?: readonly SportEventRoundMatch[],
-  weekPredictions?: readonly ContestEntryMatchPrediction[],
+  weekPredictions?: readonly ContestEntryRoundMatchPrediction[],
 ): Promise<PickEmWeekStandings> {
   const sportEventId = sportEvent.id;
   const entrySlotId = entrySlotOfEvent(contest, sportEventId);
@@ -104,9 +105,10 @@ export async function loadPickEmWeekStandings(
     weekMatches ?? deps.matches.findBySportEvent(sportEventId),
   ]);
   const { eventCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(sportEvent, matches);
-  const predictions = weekPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId);
+  // A voided pick counts for nothing (#2016).
+  const predictions = standingPicks(weekPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId));
 
-  const picksByEntry = new Map<string, ContestEntryMatchPrediction[]>();
+  const picksByEntry = new Map<string, ContestEntryRoundMatchPrediction[]>();
   for (const prediction of predictions) {
     const picks = picksByEntry.get(prediction.contestEntryId);
     if (picks) picks.push(prediction);

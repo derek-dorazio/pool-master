@@ -20,6 +20,7 @@ export const survivorPredictionEngine: PredictionEngine = {
   pickWindow: PickWindow.UNTIL_MATCH_START,
   onePickPerRound: true,
   readsEarlierWeeks: true,
+  voidsPicksOfUnplayedGames: true,
 
   tiebreakerGame() {
     return null;

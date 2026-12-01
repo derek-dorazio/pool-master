@@ -43,6 +43,7 @@ import type {
   TierAssignmentMode,
   TimeFormat,
   ColorScheme,
+  PredictionVoidReason,
 } from './enums';
 
 // --- Base ---
@@ -503,7 +504,7 @@ export interface ContestEntryPick extends DomainEntity {
  * A prediction contest entry's pick of one game (#716): the team it says wins (there are no tie
  * picks, #2016), and in a confidence pool the value it gives that pick. One per entry per game.
  */
-export type ContestEntryMatchPrediction = DomainEntity & {
+export type ContestEntryRoundMatchPrediction = DomainEntity & {
   contestEntryId: string;
   sportEventRoundMatchId: string;
   /** The field row of the team picked to win. */
@@ -511,7 +512,15 @@ export type ContestEntryMatchPrediction = DomainEntity & {
   /** Null in a straight-up pool, and in a confidence pool until the entry gives one. */
   confidence: number | null;
   pickedAt: Date;
+  /** When and why the pick was voided (its game moved or was postponed); null for a pick that stands. */
+  void: PredictionVoid | null;
 };
+
+/** A voided game pick's when and why (#2016). */
+export interface PredictionVoid {
+  at: Date;
+  reason: PredictionVoidReason;
+}
 
 // --- Payout Configuration ---
 

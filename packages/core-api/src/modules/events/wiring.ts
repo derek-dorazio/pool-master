@@ -9,7 +9,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryMatchPredictionRepository,
+  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestRepository,
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -116,7 +116,7 @@ export function createSportEventBracketService(
     rounds: new PrismaSportEventRoundRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
-    predictions: new PrismaContestEntryMatchPredictionRepository(prisma),
+    predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     contests: new PrismaContestRepository(prisma),
     domainEvents,
     logger,

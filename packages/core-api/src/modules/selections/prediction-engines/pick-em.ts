@@ -27,6 +27,7 @@ export const pickEmPredictionEngine: PredictionEngine = {
   pickWindow: PickWindow.UNTIL_MATCH_START,
   onePickPerRound: false,
   readsEarlierWeeks: false,
+  voidsPicksOfUnplayedGames: true,
 
   tiebreakerGame({ games }) {
     return slotTiebreakerGame(games);

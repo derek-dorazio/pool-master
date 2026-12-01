@@ -922,7 +922,7 @@ provider event cleanup went too: it cleared events the retired sync used to crea
 ## Contests and entries
 
 Cluster: `ContestConfigTemplate`, `Contest`, `ContestConfiguration`, `ContestEntry`,
-`ContestEntryPick`, `ContestEntryMatchPrediction` and the scoring and prize rules under a
+`ContestEntryPick`, `ContestEntryRoundMatchPrediction` and the scoring and prize rules under a
 configuration.
 
 **`ContestConfigTemplate` is global (A11); everything else here is tenant-scoped** — it
@@ -1096,7 +1096,7 @@ count.
 | Run a random draw | `commissioner` | `runContestDraw`, `POST /api/v1/selections/:contestId/draw` (#601). A random-draw contest's one explicit release action, after members enter and before tee-off: the event's available field is shuffled by a fresh seed and dealt round-robin to the shuffled entries, `picksPerEntry` each; leftovers are not dealt, and withdrawn golfers never are. One transaction writes the `contest_draws` row (seed, field order, entry order, who ran it), every pick (`isAutoPicked`), and submits every entry. From then on the contest's entries are closed and its picks are public (`areEventPicksRevealed`), though it stays `OPEN` until its event starts. Final: no undo, no redraw. Before the draw an entry holds no picks; any pick is 409 `SELECTION_DEALT_BY_DRAW`. 409 `CONTEST_NOT_RANDOM_DRAW`, `CONTEST_DRAW_ALREADY_RUN` (also a draw racing another), `CONTEST_DRAW_NOT_OPEN`, `CONTEST_EVENT_ALREADY_STARTED`, `CONTEST_DRAW_NO_ENTRIES`, `CONTEST_DRAW_FIELD_TOO_SMALL` (fewer available golfers than entries × `picksPerEntry`), `CONTEST_DRAW_ENTRIES_CHANGED` (an entry came or went while it dealt; nothing written) |
 | Preview a roster setup | `commissioner` | `previewRosterPicks`, `POST /api/v1/leagues/:id/pick-preview/roster` (#1612): the pick screen a tiered or budget setup gives members, from the create or edit form's unsaved rules and the event's real field, tiers and prices, with the commissioner's trial picks marked. It reads the event the way the room does and writes nothing; whether the trial picks make a submittable lineup and a budget setup's spend come from the same engine calls the room makes. 404 `SPORT_EVENT_NOT_FOUND`, 400 `PARTICIPANT_NOT_IN_EVENT` for a trial pick outside the field, 409 `CONTEST_EVENT_NOT_PRICED` for a budget setup on an unpriced event |
 
-### ContestEntryMatchPrediction
+### ContestEntryRoundMatchPrediction
 
 A prediction contest entry's pick of one game (#716): the team it says wins (a field row of one
 of the teams the game offers the entry) and, in a confidence pool, a value from 1 to the event's

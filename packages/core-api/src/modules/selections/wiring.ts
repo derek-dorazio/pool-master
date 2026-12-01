@@ -9,7 +9,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryMatchPredictionRepository,
+  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryPickRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
@@ -85,7 +85,7 @@ export function createPredictionService(
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
-    predictions: new PrismaContestEntryMatchPredictionRepository(prisma),
+    predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     ...(options.email && options.appBaseUrl !== undefined && {
       receipts: createEntryReceipts(prisma, { email: options.email, appBaseUrl: options.appBaseUrl, logger }),
     }),

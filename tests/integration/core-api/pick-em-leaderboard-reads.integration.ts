@@ -15,7 +15,7 @@ import {
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryMatchPredictionRepository,
+  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventRoundMatchRepository,
@@ -158,7 +158,7 @@ async function createPickEmContest(sportEventIds: string[]) {
 /** The entry's week submitted, picking the home team in every game. */
 async function submitHomePicks(entryId: string, sportEventId: string, games: readonly SportEventRoundMatch[], at: Date) {
   const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, select: { contestId: true } });
-  await writePicks(new PrismaContestEntryMatchPredictionRepository(getAppPrisma()), {
+  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
     contestEntryId: entryId,
     sportEventId,
     contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, sportEventId),
@@ -207,7 +207,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
     // The contest's entries once for the board, once for the live week's submitted entries.
     expect(reads('contest_entries')).toBe(2);
     // Every started week's picks in one read (#1751), which the live week's standings score from too.
-    expect(reads('contest_entry_match_predictions')).toBe(1);
+    expect(reads('contest_entry_round_match_predictions')).toBe(1);
     expect(leaderboard.weeks.map((week) => [week.started, week.settled])).toEqual([
       [true, true], [true, true], [true, true], [true, true], [true, false], [false, false],
     ]);
@@ -250,7 +250,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
 
     expect(leaderboard.weeks.map((week) => [week.settled, week.gameCount, week.tiebreakerTotalPoints])).toEqual([[true, 0, null]]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(1);
-    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_match_predictions')).toHaveLength(0);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_round_match_predictions')).toHaveLength(0);
   });
 });
 
@@ -338,7 +338,7 @@ describe('Stored pick\'em leaderboards (#1435)', () => {
     const { result, statements } = await recordStatements(() => serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId));
 
     expect(result).toEqual(first);
-    for (const table of ['contest_entries', 'contest_entry_match_predictions', 'sport_event_round_matches', 'contest_configurations']) {
+    for (const table of ['contest_entries', 'contest_entry_round_match_predictions', 'sport_event_round_matches', 'contest_configurations']) {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);

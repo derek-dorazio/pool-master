@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { countsEventGames, describeContestProgress, type ContestProgress } from './contest-progress';
 import type {
   ContestConfigurationRepository,
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
   ContestEntrySlotStandingRepository,
@@ -41,7 +41,7 @@ import type {
   Contest,
   ContestConfiguration,
   ContestEntry,
-  ContestEntryMatchPrediction,
+  ContestEntryRoundMatchPrediction,
   LeagueMembership,
   RankedContestEntry,
   SportEvent,
@@ -81,6 +81,7 @@ import {
   matchHomeAwayOf,
   matchScoreOf,
   currentCoveredSlot,
+  standingPicks,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -231,7 +232,7 @@ export interface ContestServiceDeps {
   scoringRules: ParticipantContestScoringRuleRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<ParticipantRepository, 'findByIds'>;
@@ -1299,10 +1300,11 @@ export class ContestService {
 
     // #1751 — every started week's picks in one read, for how many each entry got right, the teams
     // it missed and the current week's picks game by game; the week under way scores from it too.
-    const seasonPicks = await this.deps.predictions.findByEntriesAndEvents(
+    // A voided pick counts for nothing (#2016).
+    const seasonPicks = standingPicks(await this.deps.predictions.findByEntriesAndEvents(
       counted.map((entry) => entry.id),
       events.filter((event) => event.status !== SportEventStatus.CANCELLED && areEventPicksRevealed(contest, event, now)).map((event) => event.id),
-    );
+    ));
     const picksOf = new Map<string, typeof seasonPicks>();
     const weekPicksOf = new Map<string, typeof seasonPicks>();
     for (const pick of seasonPicks) {
@@ -2350,7 +2352,7 @@ function entryWeekKey(contestEntryId: string, sportEventId: string): string {
  */
 function revealedWeekPicks(
   week: { games: PickEmWeekGames },
-  picks: readonly ContestEntryMatchPrediction[],
+  picks: readonly ContestEntryRoundMatchPrediction[],
   score: BracketScore | undefined,
   isRevealed: (game: SportEventRoundMatch) => boolean,
 ): PickEmLeaderboardEntryPickRow[] {

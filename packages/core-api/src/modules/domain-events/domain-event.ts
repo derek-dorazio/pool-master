@@ -54,6 +54,11 @@ export const DomainEventType = {
    * slot's result routes alike; the refresh writes only a slot that moved.
    */
   MATCH_STATUS_CHANGED: 'MATCH_STATUS_CHANGED',
+  /**
+   * The feed postponed games of the event, or moved them out of it to another week (#2016): the
+   * live scores write's. Picks on them are voided.
+   */
+  GAMES_POSTPONED_OR_MOVED: 'GAMES_POSTPONED_OR_MOVED',
   /** A Season slot's status moved (#2013), by the slot status refresh's guarded write or a root admin's. */
   SEASON_SLOT_STATUS_CHANGED: 'SEASON_SLOT_STATUS_CHANGED',
   /**
@@ -169,6 +174,11 @@ export interface MatchStatusChanged {
   sportEventId: string;
 }
 
+export interface GamesPostponedOrMoved {
+  type: typeof DomainEventType.GAMES_POSTPONED_OR_MOVED;
+  sportEventId: string;
+}
+
 export interface SeasonSlotStatusChanged {
   type: typeof DomainEventType.SEASON_SLOT_STATUS_CHANGED;
   sportEventId: string;
@@ -199,7 +209,7 @@ export interface GamePlayerStatsChanged {
   events: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[] }[];
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

@@ -50,7 +50,7 @@ async function pricedGolfEvent(golfers: number) {
 /** How many contests, entries and picks of either kind there are: a preview leaves them as they were. */
 async function storedRows() {
   const prisma = getPrisma();
-  return Promise.all([prisma.contest.count(), prisma.contestEntry.count(), prisma.contestEntryPick.count(), prisma.contestEntryMatchPrediction.count()]);
+  return Promise.all([prisma.contest.count(), prisma.contestEntry.count(), prisma.contestEntryPick.count(), prisma.contestEntryRoundMatchPrediction.count()]);
 }
 
 describe('POST /leagues/:id/pick-preview/roster', () => {

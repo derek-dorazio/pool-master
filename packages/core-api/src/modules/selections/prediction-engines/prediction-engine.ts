@@ -112,6 +112,12 @@ export interface PredictionEngine {
   readonly onePickPerRound: boolean;
   /** Whether the week's rules read the entry's earlier weeks of the contest (survivor's used teams and elimination). */
   readonly readsEarlierWeeks: boolean;
+  /**
+   * Whether a pick on a game the feed postpones, or moves to another slot, is voided (#2016): a
+   * weekly pool's game may never be played in its week, so its picks count for nothing and the
+   * game is no pick of the week. A bracket's postponed game is still played, so its picks stand.
+   */
+  readonly voidsPicksOfUnplayedGames: boolean;
 
   /**
    * The game whose total points the entry's tiebreaker guesses (#717): the game its slot names as

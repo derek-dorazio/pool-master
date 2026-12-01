@@ -96,7 +96,7 @@ import { versionModule } from './modules/version/routes';
 // Draft module
 import { selectionsModule } from './modules/selections/routes';
 import { pickPreviewModule } from './modules/selections/preview-routes';
-import { createDrawReceipts, createSquaresService } from './modules/selections/wiring';
+import { createDrawReceipts, createPredictionService, createSquaresService } from './modules/selections/wiring';
 
 // Ingestion module
 import { ProviderRegistry, EventFeedSync, publishLiveScoreUpdate } from './modules/ingestion/core';
@@ -165,6 +165,7 @@ import {
   BackgroundJobQueue,
   BackgroundJobRetention,
   BackgroundJobRunner,
+  DISCARD_BACKGROUND_JOB,
   readBackgroundJobPollMs,
 } from './modules/background-jobs';
 
@@ -248,6 +249,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
+  // Voids the picks on games postponed or moved away (#2016): the void job's handler.
+  const gamePickVoids = createPredictionService(prisma, app.log, { domainEvents });
   const slotTiebreakers = new SlotTiebreakerService({
     slots: new PrismaSlotTiebreakerRepository(prisma),
     findings: syncFindings,
@@ -514,6 +517,11 @@ export function buildApp(options: BuildAppOptions = {}) {
       ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
+      VOID_UNPLAYED_GAME_PICKS: async (payload) => {
+        const { voidedCount, reopenedCount } = await gamePickVoids.voidUnplayedGamePicks(payload.sportEventId);
+        // Most runs follow a status change that postponed nothing: they leave no row on Activity.
+        return voidedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: voidedCount, result: { reopenedCount } };
+      },
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),

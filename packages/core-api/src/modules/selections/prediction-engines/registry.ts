@@ -3,7 +3,8 @@
  * registry is: a prediction type exists only with its engine.
  */
 
-import { ContestType, type PredictionContestType } from '@poolmaster/shared/domain';
+import { ContestType, gamePickVoidReasonOf, type ContestRoundCoverage, type PredictionContestType, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { contestCoveredGames } from '../../scoring-families/head-to-head/bracket-picks';
 import { bracketPredictionEngine } from './bracket';
 import { pickEmPredictionEngine } from './pick-em';
 import type { PredictionEngine } from './prediction-engine';
@@ -17,4 +18,24 @@ const ENGINE_BY_CONTEST_TYPE: Readonly<Record<PredictionContestType, PredictionE
 
 export function getPredictionEngine(contestType: PredictionContestType): PredictionEngine {
   return ENGINE_BY_CONTEST_TYPE[contestType];
+}
+
+/** The prediction contest types whose picks on a postponed or moved game are voided (#2016). */
+export const VOIDING_CONTEST_TYPES: readonly PredictionContestType[] = (Object.keys(ENGINE_BY_CONTEST_TYPE) as PredictionContestType[])
+  .filter((contestType) => ENGINE_BY_CONTEST_TYPE[contestType].voidsPicksOfUnplayedGames);
+
+/**
+ * The games an entry picks in an event (#2014, #2016): its covered slots' games, never a cancelled
+ * one, and in a pool that voids them, never a game postponed or moved to another slot. The pick
+ * screen, the submit and the reminders read the week from here.
+ */
+export function contestPickedGames<Match extends SportEventRoundMatch>(
+  contestType: PredictionContestType,
+  matches: readonly Match[],
+  coverage: ContestRoundCoverage,
+): Match[] {
+  const covered = contestCoveredGames(matches, coverage);
+  return getPredictionEngine(contestType).voidsPicksOfUnplayedGames
+    ? covered.filter((match) => gamePickVoidReasonOf(match) === null)
+    : covered;
 }

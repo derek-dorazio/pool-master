@@ -17,6 +17,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
   ContestEntryStatus,
+  PredictionVoidReason,
   ContestStatus,
   HomeAway,
   MatchSide,
@@ -124,7 +125,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
       const [game, picked] = week.pick;
       games.predictions.set(`${entry.id}:${game.id}`, {
         id: `prediction-${entry.id}-${game.id}`, contestEntryId: entry.id, sportEventRoundMatchId: game.id,
-        sportEventParticipantId: sideOf(game, picked), confidence: null, pickedAt: T0, createdAt: T0, updatedAt: T0,
+        sportEventParticipantId: sideOf(game, picked), confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
       });
     }
     return entry;
@@ -177,9 +178,11 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   const cancel = (game: SportEventRoundMatch) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.CANCELLED }]);
   };
-  // The feed postpones a game with no new date (#2013): it keeps its old kickoff, now passed.
-  const postpone = (game: SportEventRoundMatch) => {
+  // The feed postpones a game with no new date (#2013): it keeps its old kickoff, now passed. The
+  // status change queues the void job (#2016), run here as the job runner would.
+  const postpone = async (game: SportEventRoundMatch) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.POSTPONED }]);
+    await predictions.voidUnplayedGamePicks(game.sportEventId);
   };
   const setEventStatus = (sportEventId: string, status: SportEventStatus) => {
     world.sportEvents.set(sportEventId, { ...expectDefined(world.sportEvents.get(sportEventId)), status });
@@ -229,7 +232,7 @@ function game(id: string, overrides: HomeAwayFields & Partial<SportEventRoundMat
 }
 
 describe('survivorPickOutcome', () => {
-  const pick = { sportEventRoundMatchId: 'g', sportEventParticipantId: 'g-home' };
+  const pick = { sportEventRoundMatchId: 'g', sportEventParticipantId: 'g-home', void: null };
 
   it('survives when the picked team wins, and is out when it loses or ties', () => {
     expect(survivorPickOutcome([game('g', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME })], pick)).toBe(SurvivorWeekOutcome.SURVIVED);
@@ -246,8 +249,8 @@ describe('survivorPickOutcome', () => {
 describe('survivorRun', () => {
   const won = game('w', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME });
   const lost = game('l', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY });
-  const winning = { games: [won], pick: { sportEventRoundMatchId: 'w', sportEventParticipantId: 'w-home' } };
-  const losing = { games: [lost], pick: { sportEventRoundMatchId: 'l', sportEventParticipantId: 'l-home' } };
+  const winning = { games: [won], pick: { sportEventRoundMatchId: 'w', sportEventParticipantId: 'w-home', void: null } };
+  const losing = { games: [lost], pick: { sportEventRoundMatchId: 'l', sportEventParticipantId: 'l-home', void: null } };
 
   it('counts the weeks survived, puts the entry out at its first loss, and plays no week after it', () => {
     const run = survivorRun([
@@ -292,7 +295,7 @@ describe('survivorRun', () => {
   it('costs a life, not the entry, for a tie or a week not submitted when the entry has two lives', () => {
     const tied = game('t', { status: MatchStatus.COMPLETED, winnerSide: null });
     const run = survivorRun([
-      survivorWeek({ sportEventId: 'w1', games: [tied], pick: { sportEventRoundMatchId: 't', sportEventParticipantId: 't-home' }, pickedParticipantId: 'bills' }),
+      survivorWeek({ sportEventId: 'w1', games: [tied], pick: { sportEventRoundMatchId: 't', sportEventParticipantId: 't-home', void: null }, pickedParticipantId: 'bills' }),
     ], 2);
     expect(run.weeks[0]?.outcome).toBe(SurvivorWeekOutcome.LIFE_LOST);
     expect(run).toMatchObject({ eliminatedAt: null, livesLost: 1, livesLeft: 1 });
@@ -555,10 +558,51 @@ describe('PredictionService — a survivor week', () => {
     await context.predictions.submitGamePicks(context.input('Alice'));
     // Bills v Raiders is postponed with no new date once its kickoff has passed; Chiefs v Jets is still to kick off.
     context.setNow(later(WEEK_3, 1));
-    context.postpone(g5);
+    await context.postpone(g5);
 
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] });
     expect(context.storedPicks('entry-alice')).toContain(g6.id);
+  });
+
+  it('voids a submitted pick on a game postponed before the week\'s first kickoff and sends the week back to draft, so the entry picks again', async () => {
+    const context = beforeWeek3();
+    const { g5, g6 } = context.gamesByNumber;
+    await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
+    await context.predictions.submitGamePicks(context.input('Alice'));
+
+    await context.postpone(g5);
+
+    const view = await context.predictions.getGamePicks(context.input('Alice'));
+    expect(view.status).toBe(ContestEntryStatus.DRAFT);
+    expect(view.games.map((game) => game.match.id)).toEqual([g6.id]);
+    expect(view.voidedPicks).toEqual([{ sportEventRoundMatchId: g5.id, team: expect.objectContaining({ participantId: context.team.Raiders }), reason: PredictionVoidReason.GAME_POSTPONED }]);
+    await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] });
+    expect((await context.predictions.submitGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.SUBMITTED);
+  });
+
+  it('lets an entry whose pick is voided after the week started survive the week, with its team not used up', async () => {
+    const context = beforeWeek3();
+    const { g5, g6 } = context.gamesByNumber;
+    await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
+    await context.predictions.submitGamePicks(context.input('Alice'));
+    context.setNow(later(WEEK_3, 1));
+    await context.postpone(g5);
+    context.play(g6, MatchSide.HOME);
+    context.setNow(later(WEEK_3, 48));
+
+    const alice = expectDefined((await context.leaderboard()).entries.find((entry) => entry.entryName === 'Alice'));
+    expect([alice.alive, alice.weeksSurvived]).toEqual([true, 3]);
+    const view = await context.predictions.getGamePicks(context.input('Alice'));
+    expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect(view.survivor?.usedTeams?.map((used) => used.participantId)).not.toContain(context.team.Raiders);
+  });
+
+  it('voids no pick when a status change postpones nothing', async () => {
+    const context = beforeWeek3();
+    const { g5 } = context.gamesByNumber;
+    await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
+
+    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id)).toEqual({ voidedCount: 0, reopenedCount: 0 });
   });
 
   it('hides the teams an entry has used from another team\'s members, as they could show picks not yet revealed', async () => {
@@ -741,7 +785,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     // Alice picks the Raiders in week 3, on the game that is cancelled.
     context.games.predictions.set('entry-alice:game-5', {
       id: 'prediction-alice-5', contestEntryId: 'entry-alice', sportEventRoundMatchId: 'game-5',
-      sportEventParticipantId: context.sideOf(context.gamesByNumber.g5, 'Raiders'), confidence: null, pickedAt: T0, createdAt: T0, updatedAt: T0,
+      sportEventParticipantId: context.sideOf(context.gamesByNumber.g5, 'Raiders'), confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
     });
     const alice = expectDefined(context.world.entries.get('entry-alice'));
     context.world.entries.set(alice.id, {

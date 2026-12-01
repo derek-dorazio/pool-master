@@ -34,7 +34,7 @@ import {
   SquaresBoardResponseSchema,
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
-import { PrismaContestEntryMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
@@ -350,7 +350,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
     },
   });
   await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: RULES_OF[contestType] } });
-  const predictions = new PrismaContestEntryMatchPredictionRepository(getAppPrisma());
+  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
   // Each week's entry slot (#2016): where an entry's status for the week is kept.
   const covering = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));
   const settledAt = new Date();
@@ -431,7 +431,7 @@ async function seedBracketContest(entries: number) {
       },
     },
   });
-  const predictions = new PrismaContestEntryMatchPredictionRepository(getAppPrisma());
+  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
   const [contestSeasonSlotId] = await entrySlotIdsOfRow(prisma, contest.id);
   for (const squad of seeded.squads) {
     const entry = await prisma.contestEntry.create({
@@ -766,7 +766,7 @@ describe('A poll of a stored prediction leaderboard (#1435)', () => {
     const { result, statements } = await recordStatements(() => get(url, commissioner));
 
     expect(result.statusCode).toBe(200);
-    for (const table of ['contest_entries', 'contest_entry_match_predictions', 'sport_event_round_matches', 'contest_configurations']) {
+    for (const table of ['contest_entries', 'contest_entry_round_match_predictions', 'sport_event_round_matches', 'contest_configurations']) {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);

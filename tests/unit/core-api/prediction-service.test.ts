@@ -5,7 +5,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import type { ContestEntryMatchPredictionWrite } from '@poolmaster/shared/db';
+import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   ContestEntryStatus,
@@ -13,6 +13,7 @@ import {
   HomeAway,
   MatchStatus,
   PickEmMode,
+  PredictionVoidReason,
   ContestType,
   SportEventStatus,
   contestEntrySlotStatus,
@@ -114,7 +115,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   });
 
   const input = { contestId: contest.id, entryId: aliceEntry.id, contestSeasonSlotId: entrySlotId, actorUserId: alice.id };
-  const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryMatchPredictionWrite => ({
+  const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryRoundMatchPredictionWrite => ({
     sportEventRoundMatchId: game.id,
     sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
     confidence,
@@ -489,6 +490,62 @@ describe('PredictionService — a submitted week before the first kickoff', () =
 });
 
 /** The contest's board rebuild, as the real handler map collects it for a week that moved status. */
+describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved to another week (#2016)', () => {
+  /** The feed moves the game to another week: its every Game is played there now. */
+  function moveAway(context: ReturnType<typeof setup>, game: SportEventRoundMatch) {
+    const stored = expectDefined(context.week.matches.get(game.id));
+    context.week.putMatches([{ ...stored, games: stored.games.map((each) => ({ ...each, movedToGameId: 'game-in-week-2' })) }]);
+  }
+
+  it('voids the picks on a game moved to another week, leaves it out of the week, and sends a week its confidence values no longer fit back to draft', async () => {
+    const context = setup();
+    const { service, input, games, sportEvent } = context;
+    await submitFullWeek(context);
+
+    moveAway(context, games.sunday);
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 1, reopenedCount: 1 });
+
+    const view = await service.getGamePicks(input);
+    expect(view.games.map((game) => game.match.id)).toEqual([games.thursday.id, games.monday.id]);
+    expect(view.voidedPicks).toEqual([expect.objectContaining({ sportEventRoundMatchId: games.sunday.id, reason: PredictionVoidReason.GAME_MOVED })]);
+    // Values 3 and 1 no longer make 1 to 2 each once, so the entry fixes them and submits again.
+    expect(view.status).toBe(ContestEntryStatus.DRAFT);
+  });
+
+  it('keeps a submitted week submitted when its picks that stand still pass, and voids a pick only once', async () => {
+    const context = setup({ mode: PickEmMode.STRAIGHT_UP });
+    const { service, input, games, sportEvent, pick } = context;
+    await service.saveGamePicks({ ...input, picks: [pick(games.thursday, null), pick(games.sunday, null), pick(games.monday, null)], tiebreakerValue: 41 });
+    await service.submitGamePicks(input);
+
+    context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.sunday.id)), status: MatchStatus.POSTPONED }]);
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 1, reopenedCount: 0 });
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 0, reopenedCount: 0 });
+
+    const view = await service.getGamePicks(input);
+    expect([view.status, view.gameCount, view.pickedCount]).toEqual([ContestEntryStatus.SUBMITTED, 2, 2]);
+    expect(view.voidedPicks.map((voided) => voided.reason)).toEqual([PredictionVoidReason.GAME_POSTPONED]);
+  });
+
+  it('shows another team none of the entry\'s voided picks', async () => {
+    const context = setup();
+    const { service, input, games, sportEvent, bob } = context;
+    await submitFullWeek(context);
+    moveAway(context, games.sunday);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+
+    expect((await service.getGamePicks({ ...input, actorUserId: bob.id })).voidedPicks).toEqual([]);
+  });
+
+  it('voids no bracket pick: a bracket\'s postponed game is still played', async () => {
+    const context = setup({ contestType: ContestType.BRACKET });
+    const { service, games, sportEvent } = context;
+    context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.sunday.id)), status: MatchStatus.POSTPONED }]);
+
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 0, reopenedCount: 0 });
+  });
+});
+
 const contestRebuildJob = (contestId: string) => ({
   type: BackgroundJobType.REBUILD_LEADERBOARDS,
   payload: { subject: 'CONTEST', id: contestId },

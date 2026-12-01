@@ -33,6 +33,7 @@ import {
 import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { refreshDecidedGameSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
+import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
 import { closeLeagueChampionshipYearHandler, closeSeasonChampionshipYearsHandler } from '../championship/year-close-job-requests';
 import { scoreChangedGamePlayersHandler } from '../player-scores/score-game-players-job';
@@ -66,6 +67,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
   // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved its event.
   [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler],
+  [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, closeSeasonChampionshipYearsHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],

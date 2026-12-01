@@ -12,7 +12,7 @@ import type {
   SportEventStatus,
   ContestEntry,
   ContestEntrySlotStatus,
-  ContestEntryMatchPrediction,
+  ContestEntryRoundMatchPrediction,
   ContestEntryStatus,
   League,
   LeaguePlan,
@@ -26,7 +26,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, ParticipantStatus, TimeFormat, ColorScheme
+  User, ParticipantStatus, TimeFormat, ColorScheme, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -806,7 +806,7 @@ export interface StandingsEmailPositionRepository {
 }
 
 /** One game's pick as it is saved (#716): replaces the entry's pick on that game, if any. */
-export interface ContestEntryMatchPredictionWrite {
+export interface ContestEntryRoundMatchPredictionWrite {
   sportEventRoundMatchId: string;
   /** The field row of the team picked to win. */
   sportEventParticipantId: string;
@@ -818,19 +818,19 @@ export interface ContestEntryMatchPredictionWrite {
  * the side its team plays or, in a bracket's later game, the side the entry's earlier picks put
  * the team on.
  */
-export type ContestEntryMatchPredictionSidedWrite = ContestEntryMatchPredictionWrite & { sideNumber: number };
+export type ContestEntryRoundMatchPredictionSidedWrite = ContestEntryRoundMatchPredictionWrite & { sideNumber: number };
 
 /** An entry's picks and its row for one covered slot, as a change reads them under the entry's lock (#1268, #2016). */
 export interface LockedPredictionWeek {
   /** Its picks on the event's games, in game order. */
-  predictions: readonly ContestEntryMatchPrediction[];
+  predictions: readonly ContestEntryRoundMatchPrediction[];
   /** Its status and tiebreaker for the slot; null while it has no row for the slot. */
   slot: ContestEntrySlotStatus | null;
 }
 
 /** What one change writes to an entry's picks for one event's games. */
-export interface ContestEntryMatchPredictionChange {
-  saves: readonly ContestEntryMatchPredictionSidedWrite[];
+export interface ContestEntryRoundMatchPredictionChange {
+  saves: readonly ContestEntryRoundMatchPredictionSidedWrite[];
   /** Games whose pick is removed. */
   clearedMatchIds: readonly string[];
   /** The entry's status for the slot after the change, when it changes: `submittedAt` is `at` for SUBMITTED, cleared for DRAFT. */
@@ -847,34 +847,52 @@ export interface ContestEntryMatchPredictionChange {
  * there is nothing to write, so a change that committed while this one waited is judged too
  * (#1268). It may throw to refuse; nothing is written then.
  */
-export interface ContestEntryMatchPredictionSave {
+export interface ContestEntryRoundMatchPredictionSave {
   contestEntryId: string;
   /** The event whose games' picks are read. */
   sportEventId: string;
   /** The covered slot whose entry row holds the status and tiebreaker (#2016). */
   contestSeasonSlotId: string;
   at: Date;
-  decide: (week: LockedPredictionWeek) => ContestEntryMatchPredictionChange | null;
+  decide: (week: LockedPredictionWeek) => ContestEntryRoundMatchPredictionChange | null;
 }
 
 /** What a save did: the change `decide` answered with, null when none, and the week it left. */
-export interface ContestEntryMatchPredictionSaveResult {
-  written: ContestEntryMatchPredictionChange | null;
+export interface ContestEntryRoundMatchPredictionSaveResult {
+  written: ContestEntryRoundMatchPredictionChange | null;
   week: LockedPredictionWeek;
 }
 
 /** A pick read across several events (#719): which event its game is in, and the participant its field row stands for. */
-export type ContestEntrySeasonPrediction = ContestEntryMatchPrediction & { sportEventId: string; participantId: string };
+export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & { sportEventId: string; participantId: string };
 
-export interface ContestEntryMatchPredictionRepository {
+/** A game whose picks are void, and why (#2016). */
+export interface GamePickVoid {
+  sportEventRoundMatchId: string;
+  reason: PredictionVoidReason;
+}
+
+/** A pick a void reached: its entry and its game. */
+export interface VoidedGamePick {
+  contestEntryId: string;
+  sportEventRoundMatchId: string;
+}
+
+export interface ContestEntryRoundMatchPredictionRepository {
   /** The entry's picks on the event's games. */
-  findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryMatchPrediction[]>;
+  findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
   /** Several entries' picks on the event's games, by entry, each in game order: a leaderboard's or settlement's read. */
-  findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryMatchPrediction[]>;
+  findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
   /** Several entries' picks on several events' games, each with its event and team: a survivor season's read (#719). */
   findByEntriesAndEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
+  /**
+   * Voids the standing picks on the games, each with its reason, of entries in contests of the
+   * given types (#2016), all stamped `at`. A pick already voided keeps its first void. Answers
+   * each pick voided now.
+   */
+  voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
-  save(change: ContestEntryMatchPredictionSave): Promise<ContestEntryMatchPredictionSaveResult>;
+  save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;
 }
 
