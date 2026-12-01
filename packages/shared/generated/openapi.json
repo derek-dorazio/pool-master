@@ -82739,7 +82739,8 @@
               "REOPEN_EVENT_CONTESTS",
               "SCORE_GAME_PLAYERS",
               "SYNC_EVENT_BOX_SCORES",
-              "RATE_LEAGUE_PLAYERS"
+              "RATE_LEAGUE_PLAYERS",
+              "BACKFILL_RATING_BOX_SCORES"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -83056,7 +83057,8 @@
                     "REOPEN_EVENT_CONTESTS",
                     "SCORE_GAME_PLAYERS",
                     "SYNC_EVENT_BOX_SCORES",
-                    "RATE_LEAGUE_PLAYERS"
+                    "RATE_LEAGUE_PLAYERS",
+                    "BACKFILL_RATING_BOX_SCORES"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -83332,7 +83334,8 @@
                   "REOPEN_EVENT_CONTESTS",
                   "SCORE_GAME_PLAYERS",
                   "SYNC_EVENT_BOX_SCORES",
-                  "RATE_LEAGUE_PLAYERS"
+                  "RATE_LEAGUE_PLAYERS",
+                  "BACKFILL_RATING_BOX_SCORES"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
