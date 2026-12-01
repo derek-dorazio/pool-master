@@ -17726,7 +17726,7 @@ export type SetContestCoverageRequest = {
 };
 
 /**
- * One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it.
+ * One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016).
  */
 export type ContestCoveredSlotDto = {
     /**
@@ -17781,6 +17781,18 @@ export type ContestCoveredSlotDto = {
      * That competition's name, such as "Bowls", when it has one.
      */
     competitionName: string | null;
+    /**
+     * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+     */
+    closesAt?: string | null;
+    /**
+     * Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.
+     */
+    isOpen?: boolean;
+    /**
+     * Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.
+     */
+    isRevealed?: boolean;
 };
 
 /**
@@ -17957,6 +17969,18 @@ export type ContestDto = {
          * That competition's name, such as "Bowls", when it has one.
          */
         competitionName: string | null;
+        /**
+         * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+         */
+        closesAt?: string | null;
+        /**
+         * Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.
+         */
+        isOpen?: boolean;
+        /**
+         * Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.
+         */
+        isRevealed?: boolean;
     }>;
     /**
      * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
@@ -17979,6 +18003,10 @@ export type ContestDto = {
      * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
      */
     allEntryCount?: number;
+    /**
+     * Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.
+     */
+    isPickingOver?: boolean;
     /**
      * The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.
      */
@@ -18925,6 +18953,18 @@ export type ContestResponse = {
              * That competition's name, such as "Bowls", when it has one.
              */
             competitionName: string | null;
+            /**
+             * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+             */
+            closesAt?: string | null;
+            /**
+             * Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.
+             */
+            isOpen?: boolean;
+            /**
+             * Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.
+             */
+            isRevealed?: boolean;
         }>;
         /**
          * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
@@ -18947,6 +18987,10 @@ export type ContestResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.
+         */
+        isPickingOver?: boolean;
         /**
          * The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.
          */
@@ -19101,6 +19145,18 @@ export type ContestListResponse = {
              * That competition's name, such as "Bowls", when it has one.
              */
             competitionName: string | null;
+            /**
+             * When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+             */
+            closesAt?: string | null;
+            /**
+             * Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only.
+             */
+            isOpen?: boolean;
+            /**
+             * Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only.
+             */
+            isRevealed?: boolean;
         }>;
         /**
          * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
@@ -19123,6 +19179,10 @@ export type ContestListResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.
+         */
+        isPickingOver?: boolean;
         /**
          * The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.
          */

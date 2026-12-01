@@ -17492,7 +17492,7 @@ export interface components {
              */
             startingSlotId?: string;
         };
-        /** @description One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it. */
+        /** @description One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016). */
         ContestCoveredSlotDto: {
             /**
              * Format: uuid
@@ -17544,6 +17544,15 @@ export interface components {
             competitionCode: string;
             /** @description That competition's name, such as "Bowls", when it has one. */
             competitionName: string | null;
+            /**
+             * Format: date-time
+             * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+             */
+            closesAt?: string | null;
+            /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+            isOpen?: boolean;
+            /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+            isRevealed?: boolean;
         };
         /** @description Request payload for setting how much a contest counts toward its cup and the championship. */
         SetContestCupWeightRequest: {
@@ -17700,6 +17709,15 @@ export interface components {
                 competitionCode: string;
                 /** @description That competition's name, such as "Bowls", when it has one. */
                 competitionName: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                 */
+                closesAt?: string | null;
+                /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+                isOpen?: boolean;
+                /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+                isRevealed?: boolean;
             }[];
             /**
              * Format: uuid
@@ -17716,6 +17734,8 @@ export interface components {
             enteredSquadCount?: number;
             /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
             allEntryCount?: number;
+            /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
+            isPickingOver?: boolean;
             /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
             myEntryIds?: string[];
             /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
@@ -18406,6 +18426,15 @@ export interface components {
                     competitionCode: string;
                     /** @description That competition's name, such as "Bowls", when it has one. */
                     competitionName: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                     */
+                    closesAt?: string | null;
+                    /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+                    isOpen?: boolean;
+                    /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+                    isRevealed?: boolean;
                 }[];
                 /**
                  * Format: uuid
@@ -18422,6 +18451,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
+                isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
@@ -18567,6 +18598,15 @@ export interface components {
                     competitionCode: string;
                     /** @description That competition's name, such as "Bowls", when it has one. */
                     competitionName: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                     */
+                    closesAt?: string | null;
+                    /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+                    isOpen?: boolean;
+                    /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+                    isRevealed?: boolean;
                 }[];
                 /**
                  * Format: uuid
@@ -18583,6 +18623,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
+                isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
