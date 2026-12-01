@@ -2567,35 +2567,52 @@ model ContestEntryPick {
 // Sports Data Integration (Plan 06)
 // =============================================================================
 
+/// One real-world event a contest is played on: a week of games, a postseason, a golf tournament, a
+/// Grand Prix. Made by the events sync from its provider, or by a root admin on test slots.
+/// Definitive for: a sport event, its lifecycle status and its release.
 model SportEvent {
   id                      String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FEED (the provider event's name, or `SportLeagueCompetition.name` where set) | ADMIN (test events, event edit). Write: SYNCED.
   name                    String                         @db.VarChar(500)
+  /// Source: FEED (the provider event's venue) | ADMIN (test events, event edit). Write: SYNCED.
   venue                   String?                        @db.VarChar(500)
+  /// No sync writes it.
+  /// Source: ADMIN (test events, event edit). Write: UPDATED.
   location                String?                        @db.VarChar(500)
+  /// Source: COMPUTED (`eventDatesFromSlots`, from its Season slots' dates). Write: SYNCED.
   startDate               DateTime                       @map("start_date") @db.Timestamptz
+  /// Source: COMPUTED (`eventDatesFromSlots`; set again when the event completes). Write: SYNCED.
   endDate                 DateTime?                      @map("end_date") @db.Timestamptz
+  /// Source: SYSTEM (the lifecycle scheduler and the automatic release) | ADMIN (release, status edit). Write: UPDATED.
   status                  PrismaSportEventStatus         @default(SCHEDULED)
-  // The event's sport league (#2010): its Season is one of this league's, by a composite key.
+  /// The event's sport league (#2010): its Season is one of this league's, by a composite key.
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId           String                         @map("sport_league_id") @db.Uuid
-  // The Season the event is played in (#2003): the synced Season the sync read it from, or the
-  // league's current Season for one made by hand. Its championship year is the event's year.
+  /// The Season the event is played in (#2003): the synced Season the sync read it from, or the
+  /// league's current Season for one made by hand. Its championship year is the event's year.
+  /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId     String                         @map("sport_league_season_id") @db.Uuid
-  // Admin escape hatch: false stops the lifecycle scheduler (plans/124 §3.6)
-  // from ever touching this event's status, no matter what the recorded
-  // round schedule says — a rain delay, a dispute, etc.
+  /// Admin escape hatch: false stops the lifecycle scheduler (plans/124 §3.6)
+  /// from ever touching this event's status, no matter what the recorded
+  /// round schedule says — a rain delay, a dispute, etc.
+  /// Source: ADMIN (event edit). Write: UPDATED.
   autoLifecycleEnabled    Boolean                        @default(true) @map("auto_lifecycle_enabled")
-  // The latest automatic release check (#1847): when the release job last judged the event,
-  // whether it released or held it, and the checks that held it. Null and empty until the first
-  // check; each check overwrites the one before, and a root admin's release by hand clears it. A
-  // check that skips the event is not stored. Check constraints keep the time and outcome
-  // together, and a RELEASED check with no failed checks. The Sports page counts the DRAFT
-  // events a check HELD.
+  /// The latest automatic release check (#1847): when the release job last judged the event,
+  /// whether it released or held it, and the checks that held it. Null and empty until the first
+  /// check; each check overwrites the one before, and a root admin's release by hand clears it. A
+  /// check that skips the event is not stored. Check constraints keep the time and outcome
+  /// together, and a RELEASED check with no failed checks. The Sports page counts the DRAFT
+  /// events a check HELD.
+  /// Source: SYSTEM (the release job). Write: UPDATED.
   autoReleaseCheckedAt    DateTime?                      @map("auto_release_checked_at") @db.Timestamptz
+  /// Source: SYSTEM (the release job). Write: UPDATED.
   autoReleaseOutcome      PrismaAutoReleaseCheckOutcome? @map("auto_release_outcome")
+  /// Source: SYSTEM (the release job). Write: UPDATED.
   autoReleaseFailedChecks PrismaReleaseCheckKey[]        @default([]) @map("auto_release_failed_checks")
-  // When the event was released for contests (#1865), by a root admin or by the automatic
-  // release: written with the DRAFT to SCHEDULED move. Null for a draft, and for an event
-  // released before the column existed.
+  /// When the event was released for contests (#1865), by a root admin or by the automatic
+  /// release: written with the DRAFT to SCHEDULED move. Null for a draft, and for an event
+  /// released before the column existed.
+  /// Source: SYSTEM (the DRAFT to SCHEDULED move, by the release job or a root admin). Write: ONCE.
   releasedAt              DateTime?                      @map("released_at") @db.Timestamptz
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
@@ -2625,14 +2642,21 @@ model SportEvent {
 /// The provider's id for an event (#2004, plan §9d): the sync writes one when it creates the event
 /// from its provider's schedule, under the league's provider mapping it read. An event with none is
 /// a test event, made by hand on a test slot. A provider's event id names at most one event.
+/// Definitive for: none, a provider mapping of SportEvent.
 model SportEventProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEvent). Write: ONCE.
   sportEventId                 String   @map("sport_event_id") @db.Uuid
   /// The Provider row whose id this is (a uuid, never the adapter's source id); one per event.
+  /// Source: FK (Provider). Write: ONCE.
   providerId                   String   @map("provider_id") @db.Uuid
   /// The league's provider mapping the sync read the event under.
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own id for the event, as it sends it.
+  /// PENDING REFACTOR #2338: a game league's events are found by Season and slot and carry no row here;
+  /// a week event's copy of the provider's season id goes. Do not copy or extend.
+  /// Source: FEED (the provider's event id). Write: ONCE.
   externalId                   String   @map("external_id") @db.VarChar(255)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2654,41 +2678,57 @@ model SportEventProviderMapping {
 /// One Season slot an event covers (#2004, plan §3): a SINGLE_SLOT event has one, a bracket event
 /// one per round. The composite keys keep the slot in the event's own Season, and a slot belongs to
 /// at most one event.
+/// Definitive for: which Season slot an event covers, the slot's tiebreaker game, and how its field was last tiered and priced.
 model SportEventSlot {
   id                                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEvent). Write: ONCE.
   sportEventId                       String    @map("sport_event_id") @db.Uuid
+  /// Source: COPY (SportEvent.sportLeagueSeasonId). Write: ONCE.
   sportLeagueSeasonId                String    @map("sport_league_season_id") @db.Uuid
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   sportLeagueSeasonCompetitionSlotId String    @map("sport_league_season_competition_slot_id") @db.Uuid
   /// The slot's tiebreaker game (#2048): the one Game whose combined score every contest covering
   /// the slot guesses. Set by one rule (the latest scheduled start, ties to the lower Game id, an
   /// unscheduled Game after every scheduled one, the later round first) once the slot has a Game,
   /// and chosen again on each schedule change until it starts;
   /// written only by `SlotTiebreakerService`, which keeps it one of the slot's own Games.
+  /// Source: COMPUTED (`SlotTiebreakerService`) | ADMIN (choose the tiebreaker game). Write: UPDATED.
   tiebreakerGameId                   String?   @unique @map("tiebreaker_game_id") @db.Uuid
   /// When a root admin chose the tiebreaker game by hand; null while the rule chose it. A chosen
   /// game stays until it starts, unless it is cancelled or moved, when the rule chooses again.
+  /// Source: SYSTEM (when a root admin chose it). Write: UPDATED.
   tiebreakerGameChosenAt             DateTime? @map("tiebreaker_game_chosen_at") @db.Timestamptz
   /// The root admin who chose it; null while the rule chose it.
+  /// Source: FK (User). Write: UPDATED.
   tiebreakerGameChosenByUserId       String?   @map("tiebreaker_game_chosen_by_user_id") @db.Uuid
   /// The tier profile the slot's team tier set was last auto-tiered with (#2044): its sport
   /// league's at the time. Null until the set is first auto-tiered; written with the tiers. The
   /// layout is the profile's own, read from it.
+  /// Source: COPY (SportLeague.platformTierProfileId, when auto-tiered). Write: UPDATED.
   platformTierProfileId              String?   @map("platform_tier_profile_id") @db.Uuid
   /// The tier size an admin sent to Auto-assign tiers instead of the profile's (EQUAL_GROUPS only);
   /// null for the profile's size.
+  /// Source: ADMIN (Auto-assign tiers). Write: UPDATED.
   tierSize                           Int?      @map("tier_size")
   /// The pricing profile the slot's set was last priced from (#2044), and the five values it was
   /// priced with, which an admin may have changed before pricing. All six are null until the set
   /// is priced, and set together (a check constraint); written with the prices. The salary cap is
   /// the cap of every budget contest the set values.
+  /// Source: COPY (SportLeague.platformPricingProfileId) | ADMIN (pricing dialog). Write: UPDATED.
   platformPricingProfileId           String?   @map("platform_pricing_profile_id") @db.Uuid
+  /// Source: COPY (PlatformPricingProfile.salaryCap) | ADMIN (pricing dialog). Write: UPDATED.
   salaryCap                          Int?      @map("salary_cap")
+  /// Source: COPY (PlatformPricingProfile.unit) | ADMIN (pricing dialog). Write: UPDATED.
   pricingUnit                        Int?      @map("pricing_unit")
+  /// Source: COPY (PlatformPricingProfile.topSharePercent) | ADMIN (pricing dialog). Write: UPDATED.
   topSharePercent                    Float?    @map("top_share_percent")
+  /// Source: COPY (PlatformPricingProfile.floorSharePercent) | ADMIN (pricing dialog). Write: UPDATED.
   floorSharePercent                  Float?    @map("floor_share_percent")
+  /// Source: COPY (PlatformPricingProfile.steepness) | ADMIN (pricing dialog). Write: UPDATED.
   steepness                          Float?
   /// When the provider's feed called the slot's play final (a golf tournament's FINAL status,
   /// #2013); null before. Stroke play completes its Season slot on it, having no known last round.
+  /// Source: FEED (the provider event's final status). Write: ONCE.
   feedFinalAt                        DateTime? @map("feed_final_at") @db.Timestamptz
   createdAt                          DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
@@ -2715,19 +2755,32 @@ model SportEventSlot {
   @@map("sport_event_slots")
 }
 
+/// One competitor on an event's field (a field row): a team, a golfer, a driver, or a player row
+/// under its team row.
+/// Definitive for: an event's field and each field row's status, ranking and odds.
 model SportEventParticipant {
   id                          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEvent). Write: ONCE.
   sportEventId                String                      @map("sport_event_id") @db.Uuid
+  /// Source: FK (Participant). Write: ONCE.
   participantId               String                      @map("participant_id") @db.Uuid
+  /// The adapters send ACTIVE for every listed participant (see the findings).
+  /// Source: FEED (the adapter's participant status) | SYSTEM (WITHDRAWN when the feed stops listing a team) | ADMIN (field edit). Write: SYNCED.
   status                      SportEventParticipantStatus @default(ACTIVE)
   /// The rank that applied to this participant at this event (1 is best) —
   /// seeded from the provider or the sport-league affiliation, then editable.
+  /// Source: FEED (the adapter's ranking, kept when it sends none) | ADMIN (field edit). Write: SYNCED.
   ranking                     Int?
+  /// Source: FEED (the adapter's odds for this event) | ADMIN (field edit). Write: SYNCED.
   oddsToWin                   Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
+  /// PENDING REFACTOR #2182 (10h.2c.4): a seed is stored only on the Season seat and read from it; the
+  /// feed copy, the seat-to-field copy and the field-row seed edit go. Do not copy or extend.
+  /// Source: FEED (the adapter's seed) | COPY (SportLeagueSeasonCompetitionSlotBracketSeat, by the seat write) | ADMIN (field edit). Write: SYNCED.
   seedNumber                  Int?                        @map("seed_number")
   /// A player row's team row in the same event (#2025): set only on a player row, built in a
   /// league with a Clutch Card template. Null on a team row and on an individual sport's row.
   /// Every field check, count, tier and price reads the rows where it is null.
+  /// Source: COMPUTED (`player-field-rows.ts`, from the Season roster). Write: SYNCED.
   teamSportEventParticipantId String?                     @map("team_sport_event_participant_id") @db.Uuid
   createdAt                   DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                   DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
@@ -2757,15 +2810,21 @@ model SportEventParticipant {
 /// golf tournament's Round 2, an NFL Week's set of games, a World Cup's
 /// match day. Cross-sport by shape. A participant's part in a round is its side in the
 /// round's matches: a golf round is one FIELD match with every golfer as a side (#2008).
+/// Definitive for: an event's round schedule.
 model SportEventRound {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEvent). Write: ONCE.
   sportEventId     String    @map("sport_event_id") @db.Uuid
   /// The event slot the round is played in (#2006): the composite key keeps it one of the round's
   /// own event's slots. A golf tournament's four rounds share its one slot; a bracket event has a
   /// round per slot.
+  /// Source: FK (SportEventSlot). Write: ONCE.
   sportEventSlotId String    @map("sport_event_slot_id") @db.Uuid
+  /// Source: COMPUTED (the event's round schedule at creation). Write: ONCE.
   roundNumber      Int       @map("round_number")
+  /// Source: FEED (a session's start) | COMPUTED (`providerEventRoundSchedule`, `dailyRoundSchedule`; shifted with the event) | ADMIN. Write: UPDATED.
   scheduledDate    DateTime  @map("scheduled_date") @db.Timestamptz
+  /// Source: COMPUTED (the event's round schedule) | ADMIN. Write: UPDATED.
   scheduledEndAt   DateTime? @map("scheduled_end_at") @db.Timestamptz
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -2784,21 +2843,31 @@ model SportEventRound {
 /// `advancesToMatchId`/`advancesToSideNumber` name the next match and the side its winner fills
 /// (null for the final). Database check: both or neither. That the next match belongs to the
 /// match's own event is the bracket service's check.
+/// Definitive for: a match (a meeting of sides, or one ranked field), its status and its bracket link.
 model SportEventRoundMatch {
   id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEvent). Write: ONCE.
   sportEventId         String            @map("sport_event_id") @db.Uuid
+  /// Source: FK (SportEventRound). Write: ONCE.
   sportEventRoundId    String            @map("sport_event_round_id") @db.Uuid
+  /// Source: FEED (the provider's game order or bracket) | COMPUTED (`seeded-bracket.ts`, from the bracket seats). Write: ONCE.
   matchNumber          Int               @map("match_number")
+  /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
   scheduledDate        DateTime?         @map("scheduled_date") @db.Timestamptz
   /// Rolled up from the match's Games by the result writer (#2046).
+  /// Source: FEED (game status) | COMPUTED (rolled up from its Games by the result writer) | ADMIN (test slots). Write: SYNCED.
   status               PrismaMatchStatus @default(SCHEDULED)
   /// How the match ended (#704): PLAYED unless it stopped early. A walkover has no scores.
+  /// Source: FEED | ADMIN (test slots). Write: SYNCED.
   ending               PrismaMatchEnding @default(PLAYED)
+  /// Source: COMPUTED (`seeded-bracket.ts`, by the generic advancement rule) | FEED (a provider bracket). Write: ONCE.
   advancesToMatchId    String?           @map("advances_to_match_id") @db.Uuid
   /// The side of the next match the winner fills (#2046): that match's `sideNumber`.
+  /// Source: COMPUTED (`seeded-bracket.ts`) | FEED (a provider bracket). Write: ONCE.
   advancesToSideNumber Int?              @map("advances_to_side_number")
   /// The bracket region or conference the match is in ("East", "AFC"); null where the bracket
   /// has none. A reseeded round pairs the teams of one region (#722).
+  /// Source: COPY (SportLeagueCompetitionSeedGroup.name) | FEED (a provider bracket's region). Write: ONCE.
   regionLabel          String?           @map("region_label") @db.VarChar(40)
   createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz
@@ -2824,14 +2893,22 @@ model SportEventRoundMatch {
 /// FIELD match, #2008, set by whoever creates the match) and the field row playing it, empty until the side is known (a later-round slot waiting
 /// on its feeder match). The spread is side 1's only (database check): -3.5 has side 1 favoured by
 /// 3.5. `outcome` is rolled up from the match's Games, written only by the result writer.
+/// Definitive for: which team plays which side of a match, its spread, and its outcome.
 model SportEventRoundMatchSide {
   id                      String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (SportEventRoundMatch.sportEventId). Write: ONCE.
   sportEventId            String                 @map("sport_event_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatch). Write: ONCE.
   sportEventRoundMatchId  String                 @map("sport_event_round_match_id") @db.Uuid
+  /// Source: SYSTEM (whoever creates the match). Write: ONCE.
   sideNumber              Int                    @map("side_number")
+  /// Source: FEED (the game's teams) | COMPUTED (the bracket seats, or the winner of the feeding match) | ADMIN (test events). Write: UPDATED.
   sportEventParticipantId String?                @map("sport_event_participant_id") @db.Uuid
   /// Points spread on side 1; half points at most. A pick'em contest scored against the spread reads it.
+  /// No sync writes it.
+  /// Source: ADMIN (match edit). Write: UPDATED.
   spread                  Decimal?               @db.Decimal(4, 1)
+  /// Source: COMPUTED (the head-to-head result writer, from the Games). Write: UPDATED.
   outcome                 PrismaMatchSideOutcome @default(PENDING)
   createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime               @updatedAt @map("updated_at") @db.Timestamptz
@@ -2856,33 +2933,46 @@ model SportEventRoundMatchSide {
 /// One played game of a Match (#2007): a single game, or one game of a best-of series. Every Match
 /// has a Game 1. Each side's score, and where it played, is a SportEventRoundMatchGameSideResult
 /// (#2046). Provider game ids live in SportEventRoundMatchGameProviderMapping.
+/// Definitive for: a played game, its schedule, venue and status.
 model SportEventRoundMatchGame {
   id                         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (SportEventRoundMatch.sportEventId). Write: ONCE.
   sportEventId               String            @map("sport_event_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatch). Write: ONCE.
   sportEventRoundMatchId     String            @map("sport_event_round_match_id") @db.Uuid
   /// The event slot the game is played in: its match's round's slot.
+  /// Source: COPY (SportEventRound.sportEventSlotId). Write: ONCE.
   sportEventSlotId           String            @map("sport_event_slot_id") @db.Uuid
   /// 1 for a single game; a series' games in the order they are played.
+  /// Source: FEED (a series game's number) | SYSTEM (1 for a single game). Write: ONCE.
   gameNumber                 Int               @map("game_number")
+  /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
   scheduledDate              DateTime?         @map("scheduled_date") @db.Timestamptz
   /// Neither side plays at home (#2047): a Super Bowl, a tournament game. Its side results then
   /// say NONE for home or away.
+  /// Source: COPY (SportLeagueCompetitionSlot.isNeutralSite). Write: ONCE.
   isNeutralSite              Boolean           @default(false) @map("is_neutral_site")
   /// Where the game is played (#2047): its arena or stadium, and its city. A series moves between
   /// both sides' homes, so each Game has its own. Null until a feed sends one; a golf tournament's
   /// course stays on its event.
+  /// Source: FEED (the game's venue). Write: SYNCED.
   venue                      String?           @db.VarChar(500)
+  /// Source: FEED (the game's city). Write: SYNCED.
   location                   String?           @db.VarChar(500)
+  /// Source: FEED (game status) | ADMIN (test slots). Write: SYNCED.
   status                     PrismaMatchStatus @default(SCHEDULED)
   /// When the game was last written COMPLETED; null for any other status. A match's and a
   /// round's completion time are read from their Games.
+  /// Source: SYSTEM (the result writer). Write: UPDATED.
   completedAt                DateTime?         @map("completed_at") @db.Timestamptz
   /// The Game a provider moved this one to (another week's): set once, never re-parented. This
   /// Game keeps its picks; the provider's id moves to the new Game.
+  /// Source: SYSTEM (the sync, when the provider moves the game). Write: ONCE.
   movedToGameId              String?           @map("moved_to_game_id") @db.Uuid
   /// When a provider last sent a webhook notification about this game (#1499), or about its event
   /// while the game was in play, as a golf tournament's is about its current round (#2008). Null
   /// until one arrives. The scheduler warns when play is under way and none has arrived for a while.
+  /// Source: SYSTEM (each webhook notification's arrival). Write: UPDATED.
   lastProviderNotificationAt DateTime?         @map("last_provider_notification_at") @db.Timestamptz
   createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz
@@ -2911,12 +3001,17 @@ model SportEventRoundMatchGame {
 }
 
 /// A provider's own id for one Game (#2007). Webhooks and score syncs find a game by it.
+/// Definitive for: none, a provider mapping of SportEventRoundMatchGame.
 model SportEventRoundMatchGameProviderMapping {
   id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Moves to the new Game when the provider moves the game.
+  /// Source: FK (SportEventRoundMatchGame). Write: UPDATED.
   sportEventRoundMatchGameId String   @map("sport_event_round_match_game_id") @db.Uuid
   /// The Provider row whose id this is (a uuid, never the adapter's source id).
+  /// Source: FK (Provider). Write: ONCE.
   providerId                 String   @map("provider_id") @db.Uuid
   /// The provider's own id for the game, as it sends it.
+  /// Source: FEED (the provider's game id). Write: ONCE.
   externalId                 String   @map("external_id") @db.VarChar(255)
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2936,16 +3031,26 @@ model SportEventRoundMatchGameProviderMapping {
 /// side where the player is a side (a golfer, a driver): the composite key keeps it one of the
 /// Game's own Match's sides, and the writer refuses a player whose team plays neither. The player is
 /// a participant of the league. A stat the feed does not send for a player has no row.
+/// Definitive for: a player's box score stat in one Game.
 model SportEventRoundMatchGamePlayerStat {
   id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId              String          @map("sport_league_id") @db.Uuid
+  /// Source: COPY (SportEventRoundMatchGame.sportEventRoundMatchId). Write: ONCE.
   sportEventRoundMatchId     String          @map("sport_event_round_match_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId String          @map("sport_event_round_match_game_id") @db.Uuid
   /// The side the player played for: their team's, or their own.
+  /// PENDING REFACTOR #2340: a correction keeps the side the player played for; today the writer picks it
+  /// from the player's current roster team. Do not copy or extend.
+  /// Source: COMPUTED (`game-player-stat-writer.ts`, from the Season roster). Write: SYNCED.
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
   /// The player, an individual participant of the league.
+  /// Source: FK (Participant). Write: ONCE.
   participantId              String          @map("participant_id") @db.Uuid
+  /// Source: FEED (the box score's stat, mapped to a `SportStat`). Write: ONCE.
   stat                       PrismaSportStat
+  /// Source: FEED (the box score). Write: SYNCED.
   value                      Int
   createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
@@ -2968,13 +3073,20 @@ model SportEventRoundMatchGamePlayerStat {
 /// under one scoring profile, rounded down. Keyed by Participant, not field row, so a card over
 /// several slots of one event sums by player. Written by one writer when the Game's stat rows
 /// change, for the league's profile and each profile an open contest on the Game still names.
+/// Definitive for: a player's composite score in one Game under one scoring profile.
 model SportEventRoundMatchGamePlayerScore {
   id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId              String   @map("sport_league_id") @db.Uuid
+  /// Source: COPY (SportEventRoundMatchGame.sportEventRoundMatchId). Write: ONCE.
   sportEventRoundMatchId     String   @map("sport_event_round_match_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId String   @map("sport_event_round_match_game_id") @db.Uuid
+  /// Source: FK (Participant). Write: ONCE.
   participantId              String   @map("participant_id") @db.Uuid
+  /// Source: FK (PlatformScoringProfile). Write: ONCE.
   platformScoringProfileId   String   @map("platform_scoring_profile_id") @db.Uuid
+  /// Source: COMPUTED (`GamePlayerScoreService`, from the Game's stat rows and the profile's weights). Write: SYNCED.
   value                      Int
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2993,26 +3105,37 @@ model SportEventRoundMatchGamePlayerScore {
 /// One side's result in one Game (#2046): its score (null until the game starts; the final score,
 /// overtime included, once it ends) and whether it played at home, away or at a neutral site. The
 /// composite keys keep the Game and the side in one match.
+/// Definitive for: a side's score, place and home or away in one Game.
 model SportEventRoundMatchGameSideResult {
   id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (SportEventRoundMatchGame.sportEventRoundMatchId). Write: ONCE.
   sportEventRoundMatchId     String          @map("sport_event_round_match_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId String          @map("sport_event_round_match_game_id") @db.Uuid
+  /// Source: FK (SportEventRoundMatchSide). Write: ONCE.
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
+  /// Source: FEED (the game's score) | ADMIN (test slots). Write: SYNCED.
   score                      Int?
+  /// Source: FEED (home or away team) | COPY (NONE where SportEventRoundMatchGame.isNeutralSite) | ADMIN (test slots). Write: SYNCED.
   homeAway                   PrismaHomeAway  @default(NONE) @map("home_away")
   /// A FIELD Game's finishing place (#2008), as the feed sends it: 1 the winner, a dead heat
   /// sharing a place. Null until placed, and for every status but FINISHED.
+  /// Source: FEED (the finishing place) | ADMIN (test slots). Write: SYNCED.
   position                   Int?
   /// Where the side started (a race's grid or post position); null where the feed sends none.
+  /// Source: FEED (grid or post position) | ADMIN (test slots). Write: SYNCED.
   startPosition              Int?            @map("start_position")
   /// The side's score against par, as the feed sends it (#2008), never derived from a par: a
   /// golf round's to-par. Null where the Game has no par.
+  /// Source: FEED (to-par) | ADMIN (test slots). Write: SYNCED.
   scoreToPar                 Int?            @map("score_to_par")
   /// The periods the side has completed (a golfer's holes thru), once the Game is under way; the
   /// Game's full count once the side has finished. Null where the feed sends none.
+  /// Source: FEED (holes thru) | ADMIN (test slots). Write: SYNCED.
   periodsCompleted           Int?            @map("periods_completed")
   /// How the side's part in a FIELD Game ended; null on a head-to-head Game, and while the side
   /// is still playing.
+  /// Source: FEED (finished, retired, did not start) | ADMIN (test slots). Write: SYNCED.
   status                     GameSideStatus?
   createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
@@ -3029,11 +3152,16 @@ model SportEventRoundMatchGameSideResult {
 /// The points one side scored in one period of a Game (#2046): that period's own points, not the
 /// running total (a squares pool sums them, #2019). A shoot-out is one SHOOTOUT row, period 1, with
 /// the kicks scored; it is never part of the Game's score (IFAB Law 10).
+/// Definitive for: a side's points in one period of a Game.
 model SportEventRoundMatchGameSideResultPeriodScore {
   id                                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String           @map("sport_event_round_match_game_side_result_id") @db.Uuid
+  /// Source: FEED (period, overtime or shoot-out) | ADMIN (test slots). Write: SYNCED.
   kind                                 PrismaPeriodKind
+  /// Source: FEED | ADMIN (test slots). Write: SYNCED.
   periodNumber                         Int              @map("period_number")
+  /// Source: FEED (the period's points) | ADMIN (test slots). Write: SYNCED.
   score                                Int
   createdAt                            DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                            DateTime         @updatedAt @map("updated_at") @db.Timestamptz
@@ -3051,17 +3179,25 @@ model SportEventRoundMatchGameSideResultPeriodScore {
 /// higher or lower score is better: score direction is consulted at exactly one point, wherever
 /// `position` is computed from a raw score. Written only for events whose rounds are FIELD
 /// matches (#2008); a head-to-head result lives on its match sides.
+/// Definitive for: a field row's place in its event.
 model SportEventParticipantStanding {
   id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId String                    @unique @map("sport_event_participant_id") @db.Uuid
+  /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   position                Int?
+  /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   displayPosition         String?                   @map("display_position") @db.VarChar(20)
+  /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   status                  ParticipantStandingStatus @default(ACTIVE)
+  /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   asOf                    DateTime?                 @map("as_of") @db.Timestamptz
   /// The event total the row was ranked on, as the feed sends it (a golfer's strokes); null where
   /// the scoring family keeps none (a race).
+  /// Source: FEED (the event total) | COMPUTED (the stroke play result service). Write: SYNCED.
   total                   Int?
   /// The event total against par, as the feed sends it (#2008); null where the family has no par.
+  /// Source: FEED (the event to-par) | COMPUTED (the stroke play result service). Write: SYNCED.
   scoreToPar              Int?                      @map("score_to_par")
   createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime                  @updatedAt @map("updated_at") @db.Timestamptz
@@ -3074,10 +3210,14 @@ model SportEventParticipantStanding {
 /// One pick tier of an event slot's team tier set (#2044, plan §3): a set is built for each slot a
 /// template lists as a starting point, from the league's tier profile. Who is in a tier is on each
 /// field row's valuation for the slot.
+/// Definitive for: one tier of an event slot's tier set.
 model SportEventSlotTier {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEventSlot). Write: ONCE.
   sportEventSlotId String   @map("sport_event_slot_id") @db.Uuid
+  /// Source: COMPUTED (`SportEventTierService`, from the tier profile) | ADMIN (tier edit). Write: ONCE.
   tierKey          String   @map("tier_key") @db.VarChar(50)
+  /// Source: COMPUTED (`SportEventTierService`, from the tier profile) | ADMIN (tier edit). Write: UPDATED.
   tierNumber       Int      @map("tier_number")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3094,15 +3234,24 @@ model SportEventSlotTier {
 
 /// One field row's tier and price in one event slot's set (#2044), each set independently. The
 /// composite keys keep the field row in the slot's own event and the tier in the slot's own set.
+/// Definitive for: a field row's tier and price in one event slot.
 model SportEventSlotParticipantValuation {
   id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: COPY (SportEventSlot.sportEventId). Write: ONCE.
   sportEventId            String           @map("sport_event_id") @db.Uuid
+  /// Source: FK (SportEventSlot). Write: ONCE.
   sportEventSlotId        String           @map("sport_event_slot_id") @db.Uuid
+  /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId String           @map("sport_event_participant_id") @db.Uuid
+  /// Source: FK (SportEventSlotTier). Write: UPDATED.
   sportEventSlotTierId    String?          @map("sport_event_slot_tier_id") @db.Uuid
+  /// Source: COMPUTED (auto-tiering) | ADMIN (manual move). Write: UPDATED.
   tierOrderIndex          Int?             @map("tier_order_index")
+  /// Source: SYSTEM (which of the two wrote the tier). Write: UPDATED.
   tierAssignedSource      ValuationSource? @map("tier_assigned_source")
+  /// Source: COMPUTED (`budget-pricing.ts`, from the slot's pricing values) | ADMIN (price edit). Write: UPDATED.
   price                   Decimal?         @db.Decimal(10, 2)
+  /// Source: SYSTEM (which of the two wrote the price). Write: UPDATED.
   priceAssignedSource     ValuationSource? @map("price_assigned_source")
   createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz
