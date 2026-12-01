@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { DetailEditModal, FormField, Input, showToast, type Fact } from '@/features/shared/ui';
@@ -7,6 +7,7 @@ import type { PlatformRatingProfileDto, PlatformRatingProfileNumberRangesDto } f
 import { ProfileLeagues } from './profile-leagues';
 import { describeRatingWindow, ratingProfileWords } from './rating-profile-format';
 import { useUpdatePlatformRatingProfile } from './use-update-rating-profile';
+import { useDetailEditState } from './detail-edit-state';
 import { wholeNumberIn } from './whole-number-field';
 
 /** The API sends each number's range (§17); that the drop is below the window is the API's to refuse. */
@@ -35,10 +36,10 @@ export function RatingProfileDialog({ profile, ranges, onClose }: {
   onClose: () => void;
 }) {
   const testId = 'root-admin-rating-profile-dialog';
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
   const current = valuesOf(profile);
   const schema = useMemo(() => numbersSchemaOf(ranges), [ranges]);
   const form = useForm<NumberValues>({ resolver: zodResolver(schema), defaultValues: current, mode: 'onChange' });
+  const { mode, setMode, modalProps } = useDetailEditState({ form, current, onClose });
   const words = ratingProfileWords(profile);
   const updateMutation = useUpdatePlatformRatingProfile({
     profileId: profile.id,
@@ -58,26 +59,13 @@ export function RatingProfileDialog({ profile, ranges, onClose }: {
     { id: 'used-by', label: 'Used by', value: profile.sportLeagueCount },
   ];
 
-  const cancelEdit = () => {
-    form.reset(current);
-    updateMutation.reset();
-    setMode('view');
-  };
 
   return (
     <DetailEditModal
-      canSave={form.formState.isValid && form.formState.isDirty}
+      {...modalProps(updateMutation)}
       viewContent={<ProfileLeagues names={(league) => league.platformRatingProfileId === profile.id} testId={`${testId}-leagues`} />}
-      error={updateMutation.error}
       errorFallback="We could not save this rating profile."
       facts={facts}
-      isPending={updateMutation.isPending}
-      mode={mode}
-      onCancel={onClose}
-      onCancelEdit={cancelEdit}
-      onEdit={() => setMode('edit')}
-      // Opened from outside, so the one change the dialog reports is a close.
-      onOpenChange={onClose}
       onSave={() => void form.handleSubmit((values) => updateMutation.mutate({
         gamesCounted: Number(values.gamesCounted),
         lowestDropped: Number(values.lowestDropped),
