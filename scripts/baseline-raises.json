@@ -1299,6 +1299,66 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "toMlbSeeds",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNbaSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNhlSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toWnbaSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlayoffSeedRanks",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BracketShapeKind",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlayoffsBracketShape",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DivisionBracketConference",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toPlayoffsBracket",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "hasWholeFirstRound",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "roundWeeks",
       "now": 0,
       "reason": "retired by #2016"

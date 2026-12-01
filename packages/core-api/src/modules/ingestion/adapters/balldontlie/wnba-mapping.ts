@@ -14,8 +14,8 @@
 import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { wnbaGameListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
-import type { PlayoffSeedRanks } from './series-playoff-bracket';
-import { BracketShapeKind, type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
+import { participantFeedId } from './participant-feed-id';
+import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
@@ -31,8 +31,6 @@ export const WNBA_PLAYOFFS: PlayoffsLeague = {
   // The 2026 season's playoffs are played in September and October 2026.
   playoffYearOffset: 0,
   // May, when the new season tips off.
-  // The eight best records are seeded 1 to 8 across the league, whatever their conference.
-  bracket: { kind: BracketShapeKind.SEEDED, groups: null },
 };
 
 const GAMES_PATH = '/wnba/v1/games';
@@ -80,12 +78,15 @@ export function isWnbaFranchise(team: WnbaTeam): boolean {
   return Boolean(team.conference);
 }
 
-/** Each playoff team's seed; a team the standings seed nowhere is left out. */
-export function toWnbaSeedRanks(standings: readonly WnbaStanding[]): PlayoffSeedRanks {
+/**
+ * Each playoff team's seed as the feed sends it (`playoff_seed`), by the team's feed id; a team the
+ * standings seed nowhere is left out. The eight seeds run 1 to 8 across the league.
+ */
+export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<string, number> {
   return new Map(standings.flatMap((standing) => {
     const id = standing.team?.id;
     const seed = standing.playoff_seed;
-    return id === undefined || seed === undefined ? [] : [[id, seed] as const];
+    return id === undefined || seed === undefined ? [] : [[participantFeedId(id), seed] as const];
   }));
 }
 
@@ -101,9 +102,9 @@ export function wnbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
       const page = await client.get(TEAMS_PATH, {}, wnbaTeamListSchema);
       return page.data.filter(isWnbaFranchise).map((team) => toWnbaPlayoffTeam(team, TEAMS_PATH));
     },
-    async seedRanks(season) {
+    async seeds(season) {
       const page = await client.get(STANDINGS_PATH, { season }, wnbaStandingListSchema);
-      return toWnbaSeedRanks(page.data);
+      return toWnbaSeeds(page.data);
     },
   };
 }

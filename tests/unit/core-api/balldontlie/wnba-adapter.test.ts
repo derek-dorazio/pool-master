@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
-import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -127,33 +127,27 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       expect(requestLine(harness.api)).toEqual(['/wnba/v1/games?seasons[]=2025&per_page=100', '/wnba/v1/standings?season=2025']);
     });
 
-    it('gives the playoffs\' seeded bracket, 1 v 8, 4 v 5, 3 v 6 and 2 v 7 linked to the semifinals and the Finals, and each series as one match on the bracket\'s sides holding each of its games by number', async () => {
+    it('gives each team the playoff seed the feed\'s standings send, which fills the Season\'s seats, and each series as a game, Game 1\'s home team at home, with no bracket of its own', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
 
       const team = (id: number) => String(id);
-      // Minnesota 1 v Golden State 8, Phoenix 4 v New York 5, Atlanta 3 v Indiana 6, Las Vegas 2 v Seattle 7.
-      expect(detail?.bracket?.map((match) => [match.matchNumber, match.roundNumber, match.homeTeamExternalId, match.awayTeamExternalId, match.advancesTo])).toEqual([
-        [1, 1, team(8), team(18), { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME }],
-        [2, 1, team(10), team(9), { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY }],
-        [3, 1, team(1), team(5), { roundNumber: 2, matchNumber: 2, side: MatchSide.AWAY }],
-        [4, 1, team(7), team(11), { roundNumber: 2, matchNumber: 2, side: MatchSide.HOME }],
-        [1, 2, null, null, { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME }],
-        [2, 2, null, null, { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY }],
-        [1, 3, null, null, null],
-      ]);
+      // Minnesota 1, Las Vegas 2, Atlanta 3, Phoenix 4, New York 5, Indiana 6, Seattle 7, Golden State 8.
+      expect(new Map(detail?.participants.map((participant) => [participant.externalId, participant.seed]))).toEqual(new Map([
+        [team(8), 1], [team(7), 2], [team(1), 3], [team(10), 4], [team(9), 5], [team(5), 6], [team(11), 7], [team(18), 8],
+      ]));
+      expect(detail?.bracket).toBeUndefined();
       expect(detail?.rounds).toBe(3);
       expect(detail?.games).toHaveLength(7);
-      // Las Vegas hosted Game 1 of the Finals, but Phoenix came up the 1 seed's half, the bracket's
-      // home side, so the series' game takes the bracket's sides and the slate reads no swap.
+      // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams.
       expect(detail?.games?.filter((game) => game.roundNumber === 3)).toEqual([
-        { games: ['4252021', '4252022', '4252023', '4252024'].map((providerGameId, index) => ({ providerGameId, gameNumber: index + 1 })), roundNumber: 3, homeTeamExternalId: team(10), awayTeamExternalId: team(7), scheduledAt: new Date('2025-10-03T23:30:00.000Z') },
+        { games: ['4252021', '4252022', '4252023', '4252024'].map((providerGameId, index) => ({ providerGameId, gameNumber: index + 1 })), roundNumber: 3, homeTeamExternalId: team(7), awayTeamExternalId: team(10), scheduledAt: new Date('2025-10-03T23:30:00.000Z') },
       ]);
     });
 
-    it('still gives the field and every series as a game, with no bracket, when the plan does not include the standings, and warns', async () => {
+    it('still gives the field, unseeded, and every series as a game when the plan does not include the standings, and warns', async () => {
       const logger = fakeLogger();
       const harness = setup({ ...defaultRoutes, '/wnba/v1/standings': () => ({ status: 401, body: { error: 'Unauthorized' } }) }, NOW, logger);
       restore = harness.restore;
@@ -163,7 +157,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       expect(detail).toMatchObject({ rounds: 3 });
       expect(detail?.participants).toHaveLength(8);
       expect(detail?.games).toHaveLength(7);
-      expect(detail?.bracket).toBeUndefined();
+      expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'balldontlie.playoffs.standingsRefused', league: 'wnba', season: 2025, status: 401 }),
         expect.any(String),

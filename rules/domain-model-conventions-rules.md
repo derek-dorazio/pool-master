@@ -917,12 +917,10 @@ never works one out from other data, however reliable the inference looks.
   the slot. What is not structure is a fact the slot does not record and the feed does not
   send, filled in by our code because it is usually right. "It is on the slot" covers only
   what the slot actually records.
-- **Known violations.** Seeds are still ranked from standings in the BALLDONTLIE
-  adapters' `toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks` and `toWnbaSeedRanks`, and read
-  through `seedRanks` by `series-playoff-bracket.ts` (which builds first-round slots from them), `series-playoffs.ts`
-  and `series-playoffs-reader.ts`. They are owned by #2182 (seats
-  set by migration, filled from the feed or by an admin through the `set-bracket-seeds` skill)
-  and are not a pattern to copy.
+- **Known violations.** None left for seeds: the BALLDONTLIE adapters' standings ranks
+  (`toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks`) and the bracket built from them were
+  deleted by #2182. A seed is the feed's (NFL, WNBA `playoff_seed`) or a root admin's, through
+  the `set-bracket-seeds` skill.
 
 ### Provider keys live only in ProviderMapping tables
 
