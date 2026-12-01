@@ -151,6 +151,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     mode: null,
     againstTheSpread: false,
     survivor: null,
+    voidedPicks: [],
     status: 'DRAFT',
     submittedAt: null,
     ownEntry: true,

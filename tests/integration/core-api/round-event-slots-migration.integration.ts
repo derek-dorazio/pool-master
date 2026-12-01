@@ -14,6 +14,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardo
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { linkTestSlot } from '../../support/test-slots';
+import { GAME_PICKS_TABLE_AS_BEFORE_RENAME } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -58,6 +59,11 @@ describe('the round slot migration', () => {
     const noSlot = await eventOf('No Slot Classic');
 
     const placed = await prisma.$transaction(async (tx) => {
+      // The game picks table under its name before the voided picks migration (#2016), which this migration clears by.
+      for (const statement of GAME_PICKS_TABLE_AS_BEFORE_RENAME) {
+        // poolmaster-allow-query-in-loop: the table's renames put back, in order
+        await tx.$executeRawUnsafe(statement);
+      }
       // The table as it was before the migration: rounds had no slot.
       await tx.$executeRawUnsafe('ALTER TABLE "sport_event_rounds" DROP CONSTRAINT "sport_event_rounds_event_slot_fkey"');
       await tx.$executeRawUnsafe('ALTER TABLE "sport_event_rounds" ALTER COLUMN "sport_event_slot_id" DROP NOT NULL');

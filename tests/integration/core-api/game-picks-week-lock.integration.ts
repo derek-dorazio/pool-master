@@ -15,10 +15,10 @@ import {
   contestEntrySlotStatus,
   entrySlotOfEvent,
 } from '@poolmaster/shared/domain';
-import type { ContestEntryMatchPredictionRepository } from '@poolmaster/shared/db';
+import type { ContestEntryRoundMatchPredictionRepository } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryMatchPredictionRepository,
+  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaParticipantContestScoringRuleRepository,
@@ -56,12 +56,13 @@ function gate() {
 /** A prediction service on the real adapters whose predictions wait for `before` ahead of each write. */
 function predictionService(before: () => Promise<void> = async () => {}) {
   const prisma = getPrisma();
-  const real = new PrismaContestEntryMatchPredictionRepository(prisma);
-  const predictions: ContestEntryMatchPredictionRepository = {
+  const real = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
+  const predictions: ContestEntryRoundMatchPredictionRepository = {
     findByEntryAndEvent: (...args) => real.findByEntryAndEvent(...args),
     findByEntriesAndEvent: (...args) => real.findByEntriesAndEvent(...args),
     findByEntriesAndEvents: (...args) => real.findByEntriesAndEvents(...args),
     hasAnyOnMatch: (...args) => real.hasAnyOnMatch(...args),
+    voidOnMatches: (...args) => real.voidOnMatches(...args),
     save: async (change) => {
       await before();
       return real.save(change);
@@ -127,7 +128,7 @@ async function seedPickedWeek() {
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: [{ contestSeasonSlotId, tiebreakerValue: 41 }] } },
   });
-  await prisma.contestEntryMatchPrediction.createMany({
+  await prisma.contestEntryRoundMatchPrediction.createMany({
     data: games.map((game) => ({
       contestEntryId: entry.id,
       sportEventRoundMatchId: game.id,
@@ -143,7 +144,7 @@ async function seedPickedWeek() {
     const after = expectDefined(await new PrismaContestEntryRepository(prisma).findByIdWithSquad(entry.id));
     return {
       status: contestEntrySlotStatus(after, contestSeasonSlotId),
-      pickedCount: await prisma.contestEntryMatchPrediction.count({ where: { contestEntryId: entry.id } }),
+      pickedCount: await prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } }),
     };
   };
   return { week, games, stored };

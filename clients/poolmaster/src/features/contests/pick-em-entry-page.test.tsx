@@ -359,6 +359,25 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByTestId('pick-em-game-1-1-schedule')).not.toBeInTheDocument();
   });
 
+  it('tells the entry which of its picks were voided and why, saying each no longer counts', async () => {
+    primeMocks({ week: pickEmWeekFixture({ voidedPicks: [
+      { sportEventRoundMatchId: 'game-moved', team: NFL_TEAMS.bills, reason: 'GAME_MOVED' },
+      { sportEventRoundMatchId: 'game-postponed', team: NFL_TEAMS.cowboys, reason: 'GAME_POSTPONED' },
+    ] }) });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-voided-pick-game-moved')).toHaveTextContent('Voided: your pick of Bills. Game moved to another week, so it doesn\'t count.');
+    expect(screen.getByTestId('pick-em-voided-pick-game-postponed')).toHaveTextContent('Voided: your pick of Cowboys. Game postponed, so it doesn\'t count.');
+  });
+
+  it('shows no voided-picks notice on a week with none', async () => {
+    primeMocks();
+    renderPickEmEntry();
+
+    await screen.findByTestId('pick-em-picks');
+    expect(screen.queryByTestId('pick-em-voided-picks')).not.toBeInTheDocument();
+  });
+
   it('shows each team\'s spread beside it in a pool scored against the spread, "PK" for a pick\'em game, and marks a game on the spread a push', async () => {
     const games = week1Games({
       1: { sides: awayAtHomeSides(NFL_TEAMS.bears, NFL_TEAMS.packers, { spread: 0 }) },

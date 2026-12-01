@@ -15,6 +15,7 @@ export const bracketPredictionEngine: PredictionEngine = {
   pickWindow: PickWindow.UNTIL_EVENT_START,
   onePickPerRound: false,
   readsEarlierWeeks: false,
+  voidsPicksOfUnplayedGames: false,
 
   tiebreakerGame({ games }) {
     return bracketTiebreakerGame(games);

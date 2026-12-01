@@ -3,7 +3,7 @@
  * `GamePicksView` in domain terms; the published `GamePicksResponse` is shaped here.
  */
 
-import type { ContestEntryMatchPredictionWrite } from '@poolmaster/shared/db';
+import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
 import { finalRoundsOfMatches, matchIsNeutralSite } from '@poolmaster/shared/domain';
 import {
   GAME_PICKS_TIEBREAKER_MAX,
@@ -75,11 +75,12 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     points: view.points,
     maxPossiblePoints: view.maxPossiblePoints,
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),
+    voidedPicks: view.voidedPicks,
   };
 }
 
 /** The picks a save request, or a preview's trial picks (#1612), name, with an omitted confidence as none. */
-export function toGamePickWrites(request: SaveGamePicksRequest | GamePickPreviewRequest): ContestEntryMatchPredictionWrite[] {
+export function toGamePickWrites(request: SaveGamePicksRequest | GamePickPreviewRequest): ContestEntryRoundMatchPredictionWrite[] {
   return request.picks.map((pick) => ({
     sportEventRoundMatchId: pick.sportEventRoundMatchId,
     sportEventParticipantId: pick.sportEventParticipantId,

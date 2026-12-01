@@ -6,7 +6,7 @@
  * through `survivorWeeksOf`.
  */
 import type {
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntryRepository,
   ContestEntrySeasonPrediction,
   ContestEntryWithSquad,
@@ -35,7 +35,7 @@ import { survivorRun, type SurvivorRun, type SurvivorWeek } from '../scoring-fam
 export interface SurvivorStandingsReadDeps {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'findByEntriesAndEvents'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>;
 }
 
@@ -168,7 +168,8 @@ export function survivorWeeksOf(
       submitted: contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED,
       games,
       pick,
-      pickedParticipantId: pick?.participantId ?? null,
+      // A voided pick's team is not used up (#2016).
+      pickedParticipantId: pick === null || pick.void !== null ? null : pick.participantId,
     };
   });
 }
@@ -176,7 +177,11 @@ export function survivorWeeksOf(
 /** A survivor pick read across the season, with the participant it names. */
 export type SurvivorSeasonPick = ContestEntrySeasonPrediction;
 
-/** Each entry's pick per week, by the week's covered slot: a survivor week holds one. A pick on a game no week has is left out. */
+/**
+ * Each entry's pick per week, by the week's covered slot: a survivor week holds one. A pick on a
+ * game no week has is left out. A pick that stands wins over one voided in the same week (#2016):
+ * an entry whose pick was voided before kickoff picks again.
+ */
 export function survivorPicksByEntry(
   predictions: readonly ContestEntrySeasonPrediction[],
   weeks: readonly SurvivorSeasonWeek[],
@@ -187,6 +192,7 @@ export function survivorPicksByEntry(
     const key = weekOfGame.get(prediction.sportEventRoundMatchId);
     if (key === undefined) continue;
     const picks = byEntry.get(prediction.contestEntryId) ?? new Map<string, SurvivorSeasonPick>();
+    if (prediction.void !== null && picks.has(key)) continue;
     picks.set(key, prediction);
     byEntry.set(prediction.contestEntryId, picks);
   }

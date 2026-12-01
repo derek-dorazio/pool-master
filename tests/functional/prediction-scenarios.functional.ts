@@ -116,7 +116,7 @@ async function cleanup(): Promise<void> {
     .map((row) => row.participantId);
   if (eventIds.length) {
     const field = { sportEventParticipant: { sportEventId: { in: eventIds } } };
-    await db.contestEntryMatchPrediction.deleteMany({ where: { sportEventRoundMatch: { sportEventId: { in: eventIds } } } });
+    await db.contestEntryRoundMatchPrediction.deleteMany({ where: { sportEventRoundMatch: { sportEventId: { in: eventIds } } } });
     await unlinkContestsFromSportEvents(db, eventIds);
     await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
     await db.sportEventParticipantStanding.deleteMany({ where: field });

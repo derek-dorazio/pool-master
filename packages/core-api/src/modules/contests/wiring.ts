@@ -7,7 +7,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaBackgroundJobRepository,
   PrismaContestConfigurationRepository,
-  PrismaContestEntryMatchPredictionRepository,
+  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryPickRepository,
   PrismaContestEntryRepository,
   PrismaContestEntrySlotStandingRepository,
@@ -48,7 +48,7 @@ function createContestLeaderboardReadDeps(
 ): BracketStandingsReadDeps & {
   eventParticipants: EventFieldReads;
   matches: PrismaSportEventRoundMatchRepository;
-  predictions: PrismaContestEntryMatchPredictionRepository;
+  predictions: PrismaContestEntryRoundMatchPredictionRepository;
 } {
   return {
     eventParticipants: createEventFieldReader(prisma),
@@ -56,7 +56,7 @@ function createContestLeaderboardReadDeps(
     scoringRules: new PrismaParticipantContestScoringRuleRepository(prisma),
     entries: new PrismaContestEntryRepository(prisma),
     picks: new PrismaContestEntryPickRepository(prisma),
-    predictions: new PrismaContestEntryMatchPredictionRepository(prisma),
+    predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
   };
 }

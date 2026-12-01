@@ -9,7 +9,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, withHomeAway, type HomeAwayFields } from '../../support/match-sides';
-import { slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
 // provider game id is the Game it is mapped to (#2007).
@@ -225,7 +225,7 @@ describe('writeGameScores', () => {
     ]);
   });
 
-  it('marks a scheduled game postponed when the provider postpones it, and scheduled again once the provider reschedules it', async () => {
+  it('marks a scheduled game postponed when the provider postpones it, voiding its picks, and scheduled again once the provider reschedules it', async () => {
     const matches = bracket();
     const { deps, applyStatuses, statusJobs } = writer(matches);
 
@@ -237,8 +237,9 @@ describe('writeGameScores', () => {
       [[{ id: 'm1', status: MatchStatus.POSTPONED }]],
       [[{ id: 'm1', status: MatchStatus.SCHEDULED }]],
     ]);
-    // Each status write carries the refresh of the event's slot statuses (#2013).
-    expect(statusJobs).toEqual([[slotStatusRefreshJob(EVENT_ID)], [slotStatusRefreshJob(EVENT_ID)]]);
+    // Each status write carries the refresh of the event's slot statuses (#2013); the postponement
+    // also voids the picks on the game (#2016), and the reschedule voids nothing more.
+    expect(statusJobs).toEqual([[slotStatusRefreshJob(EVENT_ID), voidUnplayedGamePicksJob(EVENT_ID)], [slotStatusRefreshJob(EVENT_ID)]]);
   });
 
   it('carries no slot status refresh on a sync that moves no match status', async () => {
@@ -319,7 +320,7 @@ describe('writeGameScores', () => {
     expect(result.gameFindings).toEqual([{ kind: 'GAME_MOVED', providerValue: 'p-1' }]);
   });
 
-  it('writes the job running the tiebreaker rule of the event a game moved out of, with the move, and none for a sync that moves nothing', async () => {
+  it('writes the jobs running the tiebreaker rule of the event a game moved out of and voiding the picks on it there, with the move, and none for a sync that moves nothing', async () => {
     const matches = bracket().map((match) => linked(match, null));
     const oldGame = { ...expectDefined(matches[0]?.games[0], 'Game 1'), id: 'week-11-g1', sportEventId: 'week-11' };
     const moving = writer(matches, [], [{ game: oldGame, externalId: 'p-1' }]);
@@ -328,7 +329,10 @@ describe('writeGameScores', () => {
     await writeGameScores(moving.deps, EVENT, [game('p-1', 'KC', 'BUF', null, null, ProviderGameState.SCHEDULED)]);
     await writeGameScores(still.deps, EVENT, [game('g1', 'KC', 'BUF', 7, 3, ProviderGameState.IN_PROGRESS)]);
 
-    expect(moving.applySync.mock.calls[0]?.[1]?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: 'week-11' }]]);
+    expect(moving.applySync.mock.calls[0]?.[1]?.map((job) => [job.type, job.payload])).toEqual([
+      [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: 'week-11' }],
+      [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId: 'week-11' }],
+    ]);
     expect(still.applySync.mock.calls.flatMap(([, jobs]) => jobs ?? [])).toEqual([]);
   });
 

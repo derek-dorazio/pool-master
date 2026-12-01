@@ -88,7 +88,7 @@ function setup() {
         games.predictions.set(`${entry.id}:${game.id}`, {
           id: `prediction-${entry.id}-${game.id}`, contestEntryId: entry.id, sportEventRoundMatchId: game.id,
           sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
-          confidence: null, pickedAt: T0, createdAt: T0, updatedAt: T0,
+          confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
         });
       }
     }
@@ -177,6 +177,35 @@ describe('loadPickEmWeekStandings', () => {
       ['Alice', 2, 40, '1'],
       ['Bob', 2, 50, '2'],
       ['Cara', 1, 41, '3'],
+    ]);
+  });
+});
+
+describe('loadPickEmWeekStandings — games the entry is not asked to pick (#2016)', () => {
+  it('scores and counts only the covered games still played in the week, and takes no tiebreaker total from a postponed game or one of a slot the contest does not cover', async () => {
+    const context = setup();
+    const { g1, g2, g3 } = context.week1Games;
+    context.play(g1, MatchSide.HOME, 24, 17);
+    // Monday's game, the slot's tiebreaker game, played but in a slot the contest leaves out: were
+    // it counted, Alice would score it and the tiebreaker total would be 50. Until the tiebreaker
+    // refresh chooses another game, the board has none.
+    context.play(g3, MatchSide.HOME, 30, 20);
+    const monday = expectDefined(context.games.matches.get(g3.id));
+    context.games.putMatches([
+      { ...expectDefined(context.games.matches.get(g2.id)), status: MatchStatus.POSTPONED },
+      { ...monday, slot: { ...monday.slot, slotDefinitionId: 'slot-definition-not-covered' } },
+    ]);
+
+    const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
+      predictions: context.games.predictionRepo(),
+      matches: context.games.matchRepo(),
+    }), context.contest, expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+
+    expect(week).toMatchObject({ gameCount: 1, tiebreakerTotalPoints: null });
+    expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.score.maxPossiblePoints, standing.displayPosition])).toEqual([
+      ['Alice', 1, 1, 'T1'],
+      ['Bob', 1, 1, 'T1'],
+      ['Cara', 0, 0, '3'],
     ]);
   });
 });
@@ -529,7 +558,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     games.predictions.set(`${second.id}:${g1.id}`, {
       id: `prediction-${second.id}-${g1.id}`, contestEntryId: second.id, sportEventRoundMatchId: g1.id,
       sportEventParticipantId: expectDefined(homeAwayOf(g1).awaySportEventParticipantId),
-      confidence: null, pickedAt: T0, createdAt: T0, updatedAt: T0,
+      confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
     });
     const thirdId = 'entry-alice-3';
     world.entries.set(thirdId, {

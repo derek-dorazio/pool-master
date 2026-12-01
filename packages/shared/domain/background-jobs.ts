@@ -129,6 +129,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.SCORE_GAME_PLAYERS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.RATE_LEAGUE_PLAYERS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: BackgroundJobKind.SYNC,

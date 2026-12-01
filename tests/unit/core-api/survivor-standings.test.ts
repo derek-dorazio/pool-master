@@ -1,9 +1,11 @@
 import { legacyMatch } from '../../support/match-sides';
 import { buildCoveredSlot } from '../../factories';
+import { expectDefined } from '../../support/expect-defined';
 import {
   ContestEntryStatus,
   MatchStatus,
   ContestType,
+  PredictionVoidReason,
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
@@ -118,5 +120,32 @@ describe('loadSurvivorSeason', () => {
       ['idle', 0, 'T1'],
       ['picker', 0, 'T1'],
     ]);
+  });
+
+  it.each([
+    ['before', ['voided', 'standing']],
+    ['after', ['standing', 'voided']],
+  ] as const)('keeps an entry\'s standing pick of a week, not its voided one, whether the voided pick is read %s it', async (_label, order) => {
+    const started = week('week-1', new Date('2026-09-13T17:00:00.000Z'), { status: SportEventStatus.IN_PROGRESS });
+    const picks = {
+      voided: {
+        id: 'voided', contestEntryId: 'picker', sportEventRoundMatchId: 'g1', sportEventId: 'week-1',
+        sportEventParticipantId: 'g1-home', participantId: 'postponed-team', confidence: null,
+        void: { at: NOW, reason: PredictionVoidReason.GAME_POSTPONED },
+      },
+      standing: {
+        id: 'standing', contestEntryId: 'picker', sportEventRoundMatchId: 'g2', sportEventId: 'week-1',
+        sportEventParticipantId: 'g2-home', participantId: 'played-team', confidence: null, void: null,
+      },
+    } as unknown as Record<'voided' | 'standing', ContestEntrySeasonPrediction>;
+
+    const season = await loadSurvivorSeason(
+      deps([started], [game('g1', 'week-1'), game('g2', 'week-1')], [entry('picker', 1, ['week-1'])], order.map((key) => picks[key])),
+      survivorContest(['week-1']),
+      NOW,
+      1,
+    );
+
+    expect([...expectDefined(season.entries[0]).picks.values()].map((pick) => pick.participantId)).toEqual(['played-team']);
   });
 });
