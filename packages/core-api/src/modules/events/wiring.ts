@@ -257,6 +257,7 @@ export function createSportEventServices(
     rounds,
     tiers,
     bracket,
+    seats,
     lifecycle,
     contests: new PrismaContestRepository(prisma),
     domainEvents,

@@ -324,6 +324,31 @@ describe('Provider game slate (#1728)', () => {
     expect(seats.map((seat) => seat.participantId)).toEqual([1, 2, 3, 4].map((seed) => participantOfRow.get(seedRow(seed) ?? '')));
   });
 
+  it('finds a series game that names no round by the stored match its two teams hold, moving that match\'s kickoff and mapping its game, and leaves a pair no match holds out rather than guessing its round', async () => {
+    const prisma = getPrisma();
+    const { event, externalId, team, row } = await seatedPlayoff();
+    // As the series leagues send them (#2182): no round, Game 1's home team at home.
+    const series = (id: string, home: number, away: number, at: Date): ProviderScheduledGame => ({
+      games: [{ providerGameId: id, gameNumber: 1 }], homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: at,
+    });
+    const { providerGames } = integrationSportEventServices();
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [series('g1', 2, 1, KICKOFF), series('g2', 4, 3, KICKOFF)] });
+    const later = new Date(KICKOFF.getTime() + 60 * 60 * 1000);
+
+    await expect(providerGames.afterFieldLoad({
+      sportEventId: event.id, providerId: PROVIDER, externalId, games: [series('g1', 2, 1, later), series('g2', 4, 3, KICKOFF), series('g3', 1, 3, later)],
+    // The seats' bracket loads with no kickoffs, so both semifinals take theirs now.
+    })).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }, { roundNumber: 1, matchNumber: 2 }] });
+
+    const first = await prisma.sportEventRoundMatch.findFirstOrThrow({
+      where: { sportEventId: event.id, sides: { some: { sportEventParticipantId: row.get(1) } }, sportEventRound: { roundNumber: 1 } },
+      select: { scheduledDate: true, games: { select: { providerMappings: { select: { externalId: true } } } } },
+    });
+    expect(first.scheduledDate).toEqual(later);
+    expect(first.games.flatMap((game) => game.providerMappings.map((mapping) => mapping.externalId))).toEqual(['g1']);
+    expect(await prisma.sportEventRoundMatchGameProviderMapping.count({ where: { game: { sportEventId: event.id }, externalId: 'g3' } })).toBe(0);
+  });
+
   it('keeps a BRACKET_SEATS_EMPTY warning open while seats the feed sends no seed for are empty, and loads the teams a root admin sets there, with their seats\' seeds on the field, on the next sync', async () => {
     const prisma = getPrisma();
     const { event, externalId, semifinal, team, row } = await seatedPlayoff(new Set([1, 2]));

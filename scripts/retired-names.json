@@ -236,7 +236,8 @@
     "PlayoffsBracketShape": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
     "DivisionBracketConference": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
     "toPlayoffsBracket": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
-    "hasWholeFirstRound": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted"
+    "hasWholeFirstRound": "#2182 (10h.2c.2): seeds come from the feed or a root admin's bracket seats; the computed series bracket is deleted",
+    "playoffSeries": "#2182 (10h.2c.3): a series' round comes from the bracket match its two teams hold, never counted from the games"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -473,5 +474,6 @@
   "PlayoffsBracketShape": 0,
   "DivisionBracketConference": 0,
   "toPlayoffsBracket": 0,
-  "hasWholeFirstRound": 0
+  "hasWholeFirstRound": 0,
+  "playoffSeries": 0
 }

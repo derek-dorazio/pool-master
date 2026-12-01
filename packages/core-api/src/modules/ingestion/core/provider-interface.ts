@@ -251,7 +251,11 @@ export interface ProviderScheduledGame {
    * a best-of series' games scheduled so far, Game 1 first. The schedule sync maps each to its Game.
    */
   games: ProviderScheduledGameId[];
-  roundNumber: number;
+  /**
+   * The round the feed names for the match; absent where it names none (a series playoffs',
+   * #2182): the match is then the stored one its two teams hold, never a round worked out.
+   */
+  roundNumber?: number;
   homeTeamExternalId: string;
   awayTeamExternalId: string;
   scheduledAt: Date | null;

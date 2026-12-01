@@ -3,7 +3,7 @@
  * the one writer, the empty-seat and unreadable-seat findings that follow them, and the refusals.
  */
 import { expect, jest } from '@jest/globals';
-import type { BracketSeatTeam, EventBracketSeats, FieldSeed } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, FieldSeed } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -43,7 +43,7 @@ const FIELD = ['a', 'b', 'c', 'd'].map((team) => ({ id: `row-${team}`, participa
 
 type FieldRow = { id: string; participantId: string; status: SportEventParticipantStatus; seedNumber?: number | null };
 
-function harness(options: { seats: EventBracketSeats | null; status?: SportEventStatus; field?: readonly FieldRow[] }) {
+function harness(options: { seats: EventBracketSeats | null; status?: SportEventStatus; field?: readonly FieldRow[]; holders?: readonly BracketMatchHolder[] }) {
   const written: BracketSeatTeam[][] = [];
   const seeded: FieldSeed[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
@@ -53,6 +53,7 @@ function harness(options: { seats: EventBracketSeats | null; status?: SportEvent
     sportEvents: { findById: () => Promise.resolve(event) },
     seats: {
       findForEvent: () => Promise.resolve(options.seats),
+      findMatchHolders: (seasonSlotIds, mappingId) => Promise.resolve((options.holders ?? []).filter((holder) => mappingId === 'mapping' && seasonSlotIds.includes(holder.seasonSlotId))),
       setTeams: (teams, seeds = []) => {
         written.push([...teams]);
         seeded.push([...seeds]);
@@ -75,6 +76,13 @@ function harness(options: { seats: EventBracketSeats | null; status?: SportEvent
 }
 
 describe('BracketSeatService', () => {
+  it('answers the teams holding each match of the asked slots, by their feed ids at the league\'s provider, for the events sync to place a series by', async () => {
+    const holders = [{ seasonSlotId: 'slot-1', teamFeedIds: ['1', '8'] as const }, { seasonSlotId: 'slot-9', teamFeedIds: ['2', '7'] as const }];
+    const { service } = harness({ seats: null, holders });
+
+    await expect(service.matchHolders(['slot-1'], 'mapping')).resolves.toEqual([holders[0]]);
+  });
+
   it('raises one BRACKET_SEATS_EMPTY warning while the field is known and seats the feed does not seed are empty', async () => {
     const { service, event, raised } = harness({ seats: playoff(EMPTY) });
 

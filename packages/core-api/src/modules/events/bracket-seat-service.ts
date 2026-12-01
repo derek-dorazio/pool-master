@@ -13,7 +13,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { BracketSeatRepository, BracketSeatTeam, EventBracketSeats, FieldSeed, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, FieldSeed, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus, type BracketSeat, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
@@ -22,7 +22,7 @@ import type { BracketMatchInput } from './sport-event-bracket-service';
 
 export interface BracketSeatServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
-  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams'>;
+  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
   logger?: FastifyBaseLogger;
@@ -141,6 +141,16 @@ export class BracketSeatService {
     await this.followEmptySeats(event, field.length > 0 ? seats.filter((seat) => seat.participantId === null).length : 0);
     this.deps.logger?.info({ action: 'events.bracketSeats.set', sportEventId, seasonSlotId, userId, seats: teams }, 'A root admin set bracket seats');
     return viewOf(event, { ...data, seats }, field, seasonSlotId);
+  }
+
+  /**
+   * Each match of these Season slots whose two teams are known, by the feed ids the league's
+   * selected provider mapping's provider has for them (#2182): a first-round match from its seats, a later one from its event's stored sides
+   * once its winners advance. The events sync places a game the feed names no round for in the
+   * slot of the match its two teams hold. A fixed number of reads.
+   */
+  async matchHolders(seasonSlotIds: readonly string[], sportLeagueProviderMappingId: string): Promise<BracketMatchHolder[]> {
+    return this.deps.seats.findMatchHolders(seasonSlotIds, sportLeagueProviderMappingId);
   }
 
   private async readSlot(sportEventId: string, seasonSlotId: string): Promise<{ event: SportEvent; data: EventBracketSeats | null; field: SeatChoiceRow[] }> {

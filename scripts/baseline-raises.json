@@ -1356,6 +1356,12 @@
       "key": "hasWholeFirstRound",
       "now": 0,
       "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "playoffSeries",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
     }
   ]
 }

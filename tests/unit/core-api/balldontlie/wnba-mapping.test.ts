@@ -33,16 +33,16 @@ describe('WNBA playoffs league', () => {
     expect(WNBA_PLAYOFFS.rounds.at(-1)).toMatchObject({ name: 'WNBA Finals', seriesLength: 7 });
   });
 
-  it('names its three rounds with each one\'s series length and count, which a real bracket fills exactly', () => {
+  it('names its three rounds with each one\'s series length and count, which a real postseason\'s series fill exactly', () => {
     const games = season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason);
-    const seriesByRound = WNBA_PLAYOFFS.rounds.map((_, index) => toPlayoffSeriesGames(games).filter((each) => each.roundNumber === index + 1).length);
+    const series = toPlayoffSeriesGames(games);
 
     expect(WNBA_PLAYOFFS.rounds.map((round) => [round.name, round.seriesLength, round.seriesCount])).toEqual([
       ['WNBA First Round', 3, 4],
       ['WNBA Semifinals', 5, 2],
       ['WNBA Finals', 7, 1],
     ]);
-    expect(seriesByRound).toEqual([4, 2, 1]);
+    expect(series).toHaveLength(WNBA_PLAYOFFS.rounds.reduce((total, round) => total + round.seriesCount, 0));
   });
 });
 

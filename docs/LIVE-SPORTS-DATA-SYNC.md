@@ -773,8 +773,13 @@ League notes that are not obvious from the code:
 - **Series playoffs** hand every postseason game over each sync, because the writer counts
   wins from the batch. Readers keep games by the vendor's `postseason` flag for the asked
   season, so every normalizer must read it.
-- **Round numbering** (`playoffSeries`): a team's first series is round 1, each later one is one
-  past the later of its teams' previous series, which puts MLB's bye teams in round 2.
+- **Series rounds come from the bracket** (#2182). The feeds name no round, so a series is sent
+  as a play with no code and its two teams. The events sync gives it the code of the Season slot
+  whose bracket match its teams hold (`codePlaysByBracket`, read by `BracketSeatService.matchHolders`):
+  a first-round match by its two seats, a later one by its stored sides once the winners advance.
+  A series no match holds yet stays unplaced and is placed on a later sync; no round is counted
+  from the games. Until a league's seats are set (the feed seeds only the WNBA), its postseason
+  event is not made. The slate finds a series' match by its two teams, with no round from the feed.
 - **Formula 1** (#2045). A Grand Prix weekend is one event, its slot code the event id, placed on
   its Season slot by the Grand Prix's name (`NAME_PATTERN`), as golf's tournaments are. The
   weekend lists every session (practice, qualifying, sprint, race); the league plays as Rounds

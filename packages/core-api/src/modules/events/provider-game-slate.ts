@@ -204,8 +204,8 @@ export class ProviderGameSlateService {
     fieldRowOf: (teamExternalId: string) => string,
     neutralRounds: ReadonlySet<number>,
   ): Promise<ProviderGameSlateOutcome> {
-    const slate = slateOf(input.games, fieldRowOf, neutralRounds);
     const stored = await this.deps.matches.findBySportEvent(event.id);
+    const slate = slateOf(input.games, fieldRowOf, neutralRounds, stored);
     const draft = event.status === SportEventStatus.DRAFT;
     if (draft) {
       // A seated postseason's bracket is its seats' (#2182), never the provider's. Games with no
@@ -376,23 +376,38 @@ function skipReason(event: SportEvent | null): Extract<ProviderGameSlateOutcome,
 }
 
 /** The provider's games as the event's matches, in round and kickoff order, numbered within each round (#2161). */
-function slateOf(games: readonly ProviderScheduledGame[], fieldRowOf: (teamExternalId: string) => string, neutralRounds: ReadonlySet<number>): BracketMatchInput[] {
+/**
+ * The provider's games as matches. A game whose feed names no round (a series playoffs', #2182)
+ * takes the round of the stored match its two teams hold; one no stored match holds yet is left
+ * out until its teams are placed, so no round is worked out from the games.
+ */
+function slateOf(
+  games: readonly ProviderScheduledGame[],
+  fieldRowOf: (teamExternalId: string) => string,
+  neutralRounds: ReadonlySet<number>,
+  stored: readonly SportEventRoundMatch[],
+): BracketMatchInput[] {
+  const storedRoundOf = new Map(stored.map((match) => [pairKey(match), match.roundNumber]));
   const numbered = new Map<number, number>();
-  return [...games]
-    .sort(byRoundThenKickoff)
-    .map((game) => {
-      const matchNumber = (numbered.get(game.roundNumber) ?? 0) + 1;
-      numbered.set(game.roundNumber, matchNumber);
-      return { game, matchNumber };
+  return games
+    .flatMap((game) => {
+      const roundNumber = game.roundNumber
+        ?? storedRoundOf.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) }));
+      return roundNumber === undefined ? [] : [{ game, roundNumber }];
     })
-    .map(({ game, matchNumber }) => ({
-      matchNumber,
-      roundNumber: game.roundNumber,
-      sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), neutralRounds.has(game.roundNumber)),
-      isNeutralSite: neutralRounds.has(game.roundNumber),
-      scheduledDate: game.scheduledAt,
-      advancesTo: null,
-    }));
+    .sort(byRoundThenKickoff)
+    .map(({ game, roundNumber }) => {
+      const matchNumber = (numbered.get(roundNumber) ?? 0) + 1;
+      numbered.set(roundNumber, matchNumber);
+      return {
+        matchNumber,
+        roundNumber,
+        sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), neutralRounds.has(roundNumber)),
+        isNeutralSite: neutralRounds.has(roundNumber),
+        scheduledDate: game.scheduledAt,
+        advancesTo: null,
+      };
+    });
 }
 
 /**
@@ -437,10 +452,10 @@ function bracketOf(bracket: readonly ProviderBracketMatch[], fieldRowOf: (teamEx
   }));
 }
 
-function byRoundThenKickoff(left: ProviderScheduledGame, right: ProviderScheduledGame): number {
+function byRoundThenKickoff(left: { game: ProviderScheduledGame; roundNumber: number }, right: { game: ProviderScheduledGame; roundNumber: number }): number {
   return left.roundNumber - right.roundNumber
-    || (left.scheduledAt?.getTime() ?? Number.MAX_SAFE_INTEGER) - (right.scheduledAt?.getTime() ?? Number.MAX_SAFE_INTEGER)
-    || gameOneId(left).localeCompare(gameOneId(right));
+    || (left.game.scheduledAt?.getTime() ?? Number.MAX_SAFE_INTEGER) - (right.game.scheduledAt?.getTime() ?? Number.MAX_SAFE_INTEGER)
+    || gameOneId(left.game).localeCompare(gameOneId(right.game));
 }
 
 /** The provider's id for the match's Game 1, which orders matches that kick off together. */
