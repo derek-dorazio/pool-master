@@ -143,7 +143,7 @@ describe('survivor week helpers', () => {
   });
 
   it('lets an entry that is out change nothing, and keeps a pick whose game has kicked off as the week\'s', () => {
-    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], roundWeeks: [{ roundNumber: 1, weekNumber: 1 }] } }))).toBe(false);
+    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], roundWeeks: [{ roundNumber: 1, weekNumber: 1 }], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1 }] } }))).toBe(false);
     const kickedOff = week1Games({ 2: { locked: true, pick: weekPick(NFL_TEAMS.chiefs) } });
     expect(canChangeWeek(survivorWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(false);
     expect(canChangeWeek(pickEmWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(true);

@@ -95,8 +95,8 @@ export class InMemoryGamePicks {
       id: `game-${matchNumber}`,
       sportEventId,
       roundNumber: 1,
-      // A football week's game, played in four quarters (#2047).
-      slot: { ...weekRoundSlot(), periods: { unit: PeriodUnit.QUARTER, count: 4 } },
+      // A football week's game, played in four quarters (#2047), in its event's Season slot (#2016).
+      slot: { ...weekRoundSlot(), seasonSlotId: this.world.seasonSlotIdsOfEvent(sportEventId).at(0) ?? weekRoundSlot().seasonSlotId, periods: { unit: PeriodUnit.QUARTER, count: 4 } },
       matchNumber,
       homeSportEventParticipantId: home.id,
       awaySportEventParticipantId: away.id,

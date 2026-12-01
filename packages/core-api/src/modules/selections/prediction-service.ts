@@ -210,6 +210,7 @@ export interface GamePicksSurvivorView {
   usedTeams: { participantId: string; weekNumber: number }[] | null;
   /** The week number of each of this event's rounds. */
   roundWeeks: { roundNumber: number; weekNumber: number }[];
+  slotWeeks: { contestSeasonSlotId: string; weekNumber: number }[];
 }
 
 /** A game setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
@@ -808,6 +809,7 @@ export class PredictionService {
       reuseTeamsOnceAllUsed ? await this.deps.field.countDistinctParticipants(contest.sportEventIds) : null,
     );
     const ownWeeks = weeks.filter((week) => week.event.id === sportEventId);
+    const outcomeOfSlot = new Map(run.weeks.map((result) => [result.contestSeasonSlotId, result.outcome]));
     const first = ownWeeks.at(0);
     return {
       // Season weeks are numbered from 1 in week order, one to each entry week.
@@ -818,7 +820,8 @@ export class PredictionService {
       firstRoundNumber: first?.roundNumber ?? 1,
       weekNumberOfRound: new Map(ownWeeks.map((week) => [week.roundNumber, week.weekNumber])),
       firstWeekNumber: first?.weekNumber ?? 1,
-      outcomeOfRound: new Map(run.weeks.filter((result) => result.sportEventId === sportEventId).map((result) => [result.roundNumber, result.outcome])),
+      outcomeOfRound: new Map(ownWeeks.map((week) => [week.roundNumber, outcomeOfSlot.get(week.contestSeasonSlotId) ?? null])),
+      weekNumberOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, week.weekNumber])),
     };
   }
 
@@ -867,6 +870,7 @@ export class PredictionService {
           ? [...context.season.usedTeamWeeks].map(([participantId, weekNumber]) => ({ participantId, weekNumber }))
           : null,
         roundWeeks: [...context.season.weekNumberOfRound].map(([roundNumber, weekNumber]) => ({ roundNumber, weekNumber })),
+        slotWeeks: [...context.season.weekNumberOfSlot].map(([contestSeasonSlotId, weekNumber]) => ({ contestSeasonSlotId, weekNumber })),
       },
       status,
       submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,

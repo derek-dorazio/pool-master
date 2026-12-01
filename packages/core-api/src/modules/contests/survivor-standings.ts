@@ -19,6 +19,7 @@ import {
   SportEventStatus,
   contestEntrySlotStatus,
   entrySlotOfEvent,
+  firstCoveredSlotOfEvent,
   hasSubmittedAnySlot,
   type Contest,
   type ContestEntry,
@@ -27,7 +28,7 @@ import {
   hasSportEventStarted,
   isSportEventStatusFinished,
 } from '@poolmaster/shared/domain';
-import { hasRoundMatchStarted } from './entry-window';
+import { hasRoundMatchStarted, openingRoundNumber } from './entry-window';
 import { survivorRun, type SurvivorRun, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
 
 export interface SurvivorStandingsReadDeps {
@@ -38,14 +39,17 @@ export interface SurvivorStandingsReadDeps {
 }
 
 /**
- * One week of the season: a round of one of its events, its place in the season and the round's
- * games, cancelled ones included. A regular-season week is an event of one round; a playoff
- * bracket's rounds are each a week (#785).
+ * One week of the season (#2016): a covered slot an event plays, its place in the season and the
+ * slot's games, cancelled ones included. A regular-season week is an event's one slot; a playoff's
+ * rounds are each a slot of its event, and so each a week (#785).
  */
 export interface SurvivorSeasonWeek {
+  /** The covered slot the week is: what its picks and results key by. */
+  contestSeasonSlotId: string;
   event: SportEvent;
   /** The covered slot whose entry row holds an entry's status for the week's event (#2016). */
   entrySlotId: string | null;
+  /** The round of the event its games are played in, for a round's label; 1 for a week with no game yet. */
   roundNumber: number;
   /** The event's rounds, for its round labels. */
   roundCount: number;
@@ -53,8 +57,8 @@ export interface SurvivorSeasonWeek {
   weekNumber: number;
   /**
    * Whether its first game has kicked off: picks lock then, and a week not started decides
-   * nothing. An event's first round starts with the event, so its submit closes then; a later
-   * round at its own first game.
+   * nothing. An event's first covered slot starts with the event, so its submit closes then; a
+   * later slot at its own first game.
    */
   started: boolean;
   /** A cancelled week counts for nothing (#743): nobody is out for it. */
@@ -65,7 +69,7 @@ export interface SurvivorSeasonWeek {
 export interface SurvivorEntryStanding {
   entry: ContestEntryWithSquad;
   run: SurvivorRun;
-  /** The entry's pick in each week, by week key (`survivorWeekKey`). */
+  /** The entry's pick in each week, by the week's covered slot. */
   picks: Map<string, SurvivorSeasonPick>;
   /**
    * Still standing: entries out in the same week share a place, below every entry still in.
@@ -82,15 +86,10 @@ export interface SurvivorSeasonStandings {
   entries: SurvivorEntryStanding[];
 }
 
-/** A week's key: its event and round. */
-export function survivorWeekKey(week: { sportEventId: string; roundNumber: number }): string {
-  return `${week.sportEventId}:${week.roundNumber}`;
-}
-
 /**
- * The contest's weeks, in start order, with their games: each event's rounds in round order. A
- * caller that already holds one event and its matches passes them in, and only the other events
- * are read (#1201).
+ * The contest's weeks, in play order (#2016): each covered slot an event plays, with the slot's
+ * games. A covered slot no event plays yet is not a week so far. A caller that already holds one
+ * event and its matches passes them in, and only the other events are read (#1201).
  */
 export async function loadSurvivorWeeks(
   deps: Pick<SurvivorStandingsReadDeps, 'sportEvents' | 'matches'>,
@@ -106,29 +105,30 @@ export async function loadSurvivorWeeks(
       deps.matches.findBySportEvents(otherIds),
     ]);
   const own = loaded && contest.sportEventIds.includes(loaded.sportEvent.id) ? loaded : undefined;
-  const events = own ? [...otherEvents, own.sportEvent] : otherEvents;
+  const eventsById = new Map((own ? [...otherEvents, own.sportEvent] : otherEvents).map((event) => [event.id, event]));
   const matches = own ? [...otherMatches, ...own.matches] : otherMatches;
-  const ordered = [...events]
-    .sort((left, right) => left.startDate.getTime() - right.startDate.getTime() || left.id.localeCompare(right.id));
-  const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = ordered.flatMap((event) => {
-    const games = matches.filter((match) => match.sportEventId === event.id);
-    const roundNumbers = [...new Set(games.map((match) => match.roundNumber))].sort((left, right) => left - right);
-    const firstRound = roundNumbers.at(0) ?? 1;
-    const cancelled = event.status === SportEventStatus.CANCELLED;
-    const entrySlotId = entrySlotOfEvent(contest, event.id);
-    return (roundNumbers.length > 0 ? roundNumbers : [firstRound]).map((roundNumber) => ({
+  const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = contest.coveredSlots.flatMap((slot) => {
+    const event = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
+    if (event === undefined) return [];
+    const eventGames = matches.filter((match) => match.sportEventId === event.id);
+    const games = eventGames.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId);
+    const openingRound = openingRoundNumber(eventGames);
+    const roundNumber = games.length === 0 ? 1 : Math.min(...games.map((match) => match.roundNumber));
+    return [{
+      contestSeasonSlotId: slot.contestSeasonSlotId,
       event,
-      entrySlotId,
+      entrySlotId: entrySlotOfEvent(contest, event.id),
       roundNumber,
-      roundCount: Math.max(event.roundCount, roundNumbers.at(-1) ?? 1),
-      // A later round starts at its first game's kickoff; its games with no time yet wait on theirs (#785).
-      started: roundNumber === firstRound
+      roundCount: Math.max(event.roundCount, 1, ...eventGames.map((match) => match.roundNumber)),
+      // The event's first covered slot starts with the event; a later slot at its first game, its
+      // games with no time yet waiting on theirs (#785).
+      started: firstCoveredSlotOfEvent(contest, event.id) === slot.contestSeasonSlotId
         ? hasSportEventStarted(event, now)
         : isSportEventStatusFinished(event.status)
-          || games.some((match) => match.roundNumber === roundNumber && match.status !== MatchStatus.CANCELLED && hasRoundMatchStarted(match, event, firstRound, now)),
-      cancelled,
-      games: games.filter((match) => match.roundNumber === roundNumber),
-    }));
+          || games.some((match) => match.status !== MatchStatus.CANCELLED && hasRoundMatchStarted(match, event, openingRound, now)),
+      cancelled: event.status === SportEventStatus.CANCELLED,
+      games,
+    }];
   });
   return weeks.map((week, index) => ({ ...week, weekNumber: index + 1 }));
 }
@@ -139,11 +139,11 @@ export function survivorWeeksOf(
   weeks: readonly SurvivorSeasonWeek[],
   picks: ReadonlyMap<string, SurvivorSeasonPick>,
 ): SurvivorWeek[] {
-  return weeks.map(({ event, entrySlotId, roundNumber, started, cancelled, games }) => {
-    const pick = picks.get(survivorWeekKey({ sportEventId: event.id, roundNumber })) ?? null;
+  return weeks.map(({ contestSeasonSlotId, event, entrySlotId, started, cancelled, games }) => {
+    const pick = picks.get(contestSeasonSlotId) ?? null;
     return {
+      contestSeasonSlotId,
       sportEventId: event.id,
-      roundNumber,
       started,
       cancelled,
       submitted: contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED,
@@ -154,15 +154,15 @@ export function survivorWeeksOf(
   });
 }
 
-/** Each entry's pick per week, by week key: a survivor week holds one. A pick on a game no week has is left out. */
 /** A survivor pick read across the season, with the participant it names. */
 export type SurvivorSeasonPick = ContestEntrySeasonPrediction;
 
+/** Each entry's pick per week, by the week's covered slot: a survivor week holds one. A pick on a game no week has is left out. */
 export function survivorPicksByEntry(
   predictions: readonly ContestEntrySeasonPrediction[],
   weeks: readonly SurvivorSeasonWeek[],
 ): Map<string, Map<string, SurvivorSeasonPick>> {
-  const weekOfGame = new Map(weeks.flatMap((week) => week.games.map((game) => [game.id, survivorWeekKey({ sportEventId: week.event.id, roundNumber: week.roundNumber })] as const)));
+  const weekOfGame = new Map(weeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const)));
   const byEntry = new Map<string, Map<string, SurvivorSeasonPick>>();
   for (const prediction of predictions) {
     const key = weekOfGame.get(prediction.sportEventRoundMatchId);

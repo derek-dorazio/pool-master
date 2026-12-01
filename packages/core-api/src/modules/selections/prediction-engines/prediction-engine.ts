@@ -61,6 +61,8 @@ export interface PredictionSeason {
   firstRoundNumber: number;
   /** Each of the event's rounds to its week number in the contest. */
   weekNumberOfRound: ReadonlyMap<number, number>;
+  /** Each of the event's covered slots (`contestSeasonSlotId`) to its week number in the contest (#2016). */
+  weekNumberOfSlot: ReadonlyMap<string, number>;
   /** The week number of the event's first round. */
   firstWeekNumber: number;
   /**
