@@ -12,7 +12,18 @@ export interface SyncedLeagueRef {
   sportLeagueProviderMappingId: string;
 }
 
-/** A Game whose box score is due (#2026): in a slot a contest picking players covers, in play or final until it settles. */
+/**
+ * A league whose box scores the tick reads (#2026), with the moment its stat correction window
+ * opens: a Game of a slot whose covering contest picking players settled at or after it is still read.
+ */
+export interface BoxScoreLeagueRef extends SyncedLeagueRef {
+  correctionsSince: Date;
+}
+
+/**
+ * A Game whose box score is due (#2026): in a slot a contest picking players covers, in play, or
+ * final while such a contest is open or live or settled within its league's correction window.
+ */
 export interface BoxScoreGameView {
   sportLeagueId: string;
   sportEventId: string;
@@ -79,9 +90,9 @@ export interface SyncDueWorkReader {
   findPlayerPickLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>>;
   /**
    * The Games whose box scores are due at `now` (#2026): of the leagues' linked events in a league
-   * offering a contest picking players, each Game in a slot such a contest covers while it is open
-   * or live, that is in play (`gameInPlayWhere`) or completed, so a final box score and its
-   * corrections are read until the contest settles. In one read.
+   * offering a contest picking players, each Game in play (`gameInPlayWhere`) or completed in a
+   * slot such a contest covers while it is open or live, or settled at or after its league's
+   * `correctionsSince`, so a final box score and its late corrections are read. In one read.
    */
-  findBoxScoreGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<BoxScoreGameView[]>;
+  findBoxScoreGames(input: { leagues: readonly BoxScoreLeagueRef[]; now: Date }): Promise<BoxScoreGameView[]>;
 }

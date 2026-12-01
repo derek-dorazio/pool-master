@@ -1,5 +1,5 @@
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
-import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications } from '../../../packages/core-api/src/modules/ingestion/notified-provider-cadence';
+import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours } from '../../../packages/core-api/src/modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -77,5 +77,19 @@ describe('whether each provider league is notified (#2045)', () => {
     expect(sendsNotifications(idOf('nfl'))).toBe(true);
     expect(sendsNotifications(idOf('f1'))).toBe(false);
     expect(sendsNotifications(idOf('mls'))).toBe(false);
+  });
+});
+
+describe('each provider league\'s stat correction window (#2026)', () => {
+  it('reads the hours from the league\'s row, so an edit on the Providers page changes it, and none for a league no row has', async () => {
+    const provider = balldontlieTestProvider();
+    const nfl = provider.leagues.find((league) => league.code === 'nfl');
+    const edited = { ...provider, leagues: provider.leagues.map((league) => (league.id === nfl?.id ? { ...league, statCorrectionHours: 72 } : league)) };
+    const store = new ProviderSettingsStore({ findAll: () => Promise.resolve([edited]) });
+    await store.load();
+    const hoursOf = providerLeagueStatCorrectionHours(store);
+
+    expect(hoursOf(nfl?.id ?? '')).toBe(72);
+    expect(hoursOf('no-such-league')).toBeUndefined();
   });
 });

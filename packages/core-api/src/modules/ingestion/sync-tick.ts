@@ -15,8 +15,8 @@
  *   provider's codes for its positions, its current Season's roster (`SYNC_LEAGUE_ROSTER`), on the
  *   ROSTER interval. It has no switch.
  * - BOX_SCORES (#2026): in each league offering a contest that picks players, the box scores of
- *   each event with a Game in a slot such a contest covers, in play or final until it settles
- *   (`findBoxScoreGames`), on the BOX_SCORES interval while that schedule is on. A league offering
+ *   each event with a Game in a slot such a contest covers, in play, or final until it settles and
+ *   for its provider league's `statCorrectionHours` after (`findBoxScoreGames`), on the BOX_SCORES interval while that schedule is on. A league offering
  *   one on a provider plan with no player stats queues nothing and raises PROVIDER_PLAN_HAS_NO_STATS
  *   each tick, which its first box score read that succeeds resolves.
  * - NO_PROVIDER_LIVE_SCORES (#2094): an event in play whose scores have not changed, nor its
@@ -90,6 +90,8 @@ export interface NotifiedProviderCadence {
 }
 
 const LOCK_KEY = 'sync-tick';
+/** One hour, for the stat correction window's hours. */
+const HOUR_MS = 60 * 60_000;
 
 export interface SyncTickOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
@@ -118,6 +120,12 @@ export interface SyncTickOptions {
    * has, whose Games are never judged overdue.
    */
   typicalGameMinutes: (providerLeagueId: string) => number | undefined;
+  /**
+   * How long after a contest picking players settles a provider league's (`providerLeagues.id`)
+   * box scores are still read, in hours: its Provider row's `statCorrectionHours`, read each tick
+   * (#2026). Undefined for a league no Provider row has, whose box scores stop at settlement.
+   */
+  statCorrectionHours: (providerLeagueId: string) => number | undefined;
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`, read each tick (#2026). */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
   /** The quiet live scores finding (#2094) and the two Game findings (#2013) are raised and resolved here. */
@@ -137,6 +145,8 @@ interface TickLeague extends SyncedLeagueRef {
   sendsNotifications: boolean;
   /** The provider league's typical game length, read once per tick; undefined when no Provider row has the league. */
   typicalGameMinutes: number | undefined;
+  /** The provider league's stat correction window in hours, read once per tick; undefined when no Provider row has the league. */
+  statCorrectionHours: number | undefined;
   /** Which of its kind's intervals each sync takes. */
   seasonState: SyncSeasonState;
 }
@@ -224,6 +234,7 @@ export class SyncTick {
         quietAfterMs: this.options.quietAfterMs(mapping.providerLeagueId),
         sendsNotifications: this.options.leagueSendsNotifications(mapping.providerLeagueId),
         typicalGameMinutes: this.options.typicalGameMinutes(mapping.providerLeagueId),
+        statCorrectionHours: this.options.statCorrectionHours(mapping.providerLeagueId),
       }];
     });
   }
@@ -267,7 +278,14 @@ export class SyncTick {
     const [withStats, withoutStats] = partition(leagues.filter((league) => offering.has(league.sportLeagueId)), (league) => this.options.providerHasPlayerStats(league.providerCode));
     await this.raisePlansWithoutStats(withoutStats);
     if (withStats.length === 0) return [];
-    const games = await this.options.dueWork.findBoxScoreGames({ leagues: withStats, now });
+    const games = await this.options.dueWork.findBoxScoreGames({
+      leagues: withStats.map((league) => ({
+        sportLeagueId: league.sportLeagueId,
+        sportLeagueProviderMappingId: league.sportLeagueProviderMappingId,
+        correctionsSince: new Date(now.getTime() - (league.statCorrectionHours ?? 0) * HOUR_MS),
+      })),
+      now,
+    });
     const gameIdsByEvent = new Map<string, { sportLeagueId: string; gameIds: string[] }>();
     for (const game of games) {
       const event = gameIdsByEvent.get(game.sportEventId) ?? { sportLeagueId: game.sportLeagueId, gameIds: [] };

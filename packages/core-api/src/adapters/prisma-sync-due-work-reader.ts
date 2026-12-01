@@ -5,7 +5,7 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { BoxScoreGameView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
+import type { BoxScoreGameView, BoxScoreLeagueRef, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
 import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 
@@ -22,11 +22,19 @@ function linkedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWh
 /** An active template of a contest type that picks players. */
 const PLAYER_PICK_TEMPLATE: Prisma.ContestConfigTemplateWhereInput = { contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true };
 
-/** A contest picking players that is open or live: its slots' box scores are still read. */
-const UNSETTLED_PLAYER_PICK_CONTEST: Prisma.ContestWhereInput = {
-  contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
-  status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
-};
+/**
+ * A contest picking players whose slots' box scores are still read: open or live, or settled
+ * (`endsAt` is when it settled) at or after the league's correction window opened.
+ */
+function boxScoreReadingContest(correctionsSince: Date): Prisma.ContestWhereInput {
+  return {
+    contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
+    OR: [
+      { status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] } },
+      { status: ContestStatus.COMPLETED, endsAt: { gte: correctionsSince } },
+    ],
+  };
+}
 
 export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
   constructor(private readonly prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeagueSeasonCompetitionSlot' | 'sportEventRoundMatchGame' | 'providerSyncRun' | 'sportLeaguePositionProviderMapping' | 'contestConfigTemplate'>) {}
@@ -41,17 +49,24 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     return new Set(rows.map((row) => row.sportLeagueId));
   }
 
-  async findBoxScoreGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<BoxScoreGameView[]> {
+  async findBoxScoreGames(input: { leagues: readonly BoxScoreLeagueRef[]; now: Date }): Promise<BoxScoreGameView[]> {
     if (input.leagues.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: {
         AND: [
           { OR: [gameInPlayWhere(input.now), { status: MatchStatus.COMPLETED }] },
           {
-            eventSlot: {
-              sportEvent: { AND: [linkedEventOf(input.leagues), { sportLeague: { contestConfigTemplates: { some: PLAYER_PICK_TEMPLATE } } }] },
-              seasonSlot: { contestSlots: { some: { contest: UNSETTLED_PLAYER_PICK_CONTEST } } },
-            },
+            // Each league with its own correction window.
+            OR: input.leagues.map((league) => ({
+              eventSlot: {
+                sportEvent: {
+                  sportLeagueId: league.sportLeagueId,
+                  providerMappings: { some: { sportLeagueProviderMappingId: league.sportLeagueProviderMappingId } },
+                  sportLeague: { contestConfigTemplates: { some: PLAYER_PICK_TEMPLATE } },
+                },
+                seasonSlot: { contestSlots: { some: { contest: boxScoreReadingContest(league.correctionsSince) } } },
+              },
+            })),
           },
         ],
       },

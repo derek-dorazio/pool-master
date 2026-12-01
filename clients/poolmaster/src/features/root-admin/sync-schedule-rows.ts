@@ -65,7 +65,7 @@ function whichEvents(kind: ProviderSyncKind): string {
     case ProviderSyncKind.ROSTER:
       return 'No events: each league\'s roster for its current Season, where its positions are mapped';
     case ProviderSyncKind.BOX_SCORES:
-      return 'Events with a game a player-pick contest covers, in play or final until it settles';
+      return 'Events with a game a player-pick contest covers, in play, or final until it settles and its stat correction window ends';
     default:
       return assertNever(kind);
   }

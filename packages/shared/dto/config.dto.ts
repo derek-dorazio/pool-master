@@ -89,7 +89,7 @@ export const IngestionScheduleConfigSchema = z.object({
     'The ROSTER sync: each synced sport league\'s roster for its current Season, in a league whose provider names its positions. It has no switch.',
   ),
   [ProviderSyncKind.BOX_SCORES]: IngestionFeedSchedulePolicySchema.describe(
-    'The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.',
+    'The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league\'s stat correction window after, in a league offering such a contest.',
   ),
 }).describe('Feed-aware ingestion scheduling configuration, one schedule for every sport league, keyed by sync kind.');
 export type IngestionScheduleConfig = z.infer<typeof IngestionScheduleConfigSchema>;

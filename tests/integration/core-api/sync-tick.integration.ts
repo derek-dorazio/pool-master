@@ -260,7 +260,7 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
     expect([...ids]).toEqual([offering.sportLeagueId]);
   });
 
-  it('reads a Game in play or final of a slot an open or live player-pick contest covers, and none due later, of a settled contest\'s slot, of an uncovered slot or of a league with no such template', async () => {
+  it('reads a Game in play or final of a slot an open or live player-pick contest covers, and none due later, of a contest\'s slot settled before the correction window, of an uncovered slot or of a league with no such template', async () => {
     const league = await syncedLeague();
     await playerPickTemplate(getPrisma(), league.sportLeagueId);
     const covered = await linkedEventStarting(league, at(-2 * HOUR));
@@ -270,16 +270,33 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
     await playerPickContestOn(covered.id, ContestStatus.ACTIVE);
     const settled = await linkedEventStarting(league, at(-26 * HOUR));
     await gameOf(settled, { status: MatchStatus.COMPLETED, scheduledDate: at(-26 * HOUR) });
-    await playerPickContestOn(settled.id, ContestStatus.COMPLETED);
+    const settledContest = await playerPickContestOn(settled.id, ContestStatus.COMPLETED);
+    await getPrisma().contest.update({ where: { id: settledContest.id }, data: { endsAt: at(-25 * HOUR) } });
     const uncovered = await linkedEventStarting(league, at(-HOUR));
     await gameOf(uncovered, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
     const other = await syncedLeague();
     const otherEvent = await linkedEventStarting(other, at(-HOUR));
     await gameOf(otherEvent, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
 
-    const games = await new PrismaSyncDueWorkReader(getAppPrisma()).findBoxScoreGames({ leagues: [league, other], now: NOW });
+    const games = await new PrismaSyncDueWorkReader(getAppPrisma()).findBoxScoreGames({ leagues: [league, other].map((each) => ({ ...each, correctionsSince: at(-24 * HOUR) })), now: NOW });
 
     expect(games).toEqual([inPlay.id, final.id].sort().map((sportEventRoundMatchGameId) => ({ sportLeagueId: league.sportLeagueId, sportEventId: covered.id, sportEventRoundMatchGameId })));
+  });
+
+  it("reads a final Game of a slot whose only covering player-pick contest settled inside its league's correction window, and not once the window has passed", async () => {
+    const league = await syncedLeague();
+    await playerPickTemplate(getPrisma(), league.sportLeagueId);
+    const event = await linkedEventStarting(league, at(-30 * HOUR));
+    const final = await gameOf(event, { status: MatchStatus.COMPLETED, scheduledDate: at(-30 * HOUR) });
+    const contest = await playerPickContestOn(event.id, ContestStatus.COMPLETED);
+    await getPrisma().contest.update({ where: { id: contest.id }, data: { endsAt: at(-20 * HOUR) } });
+    const reader = new PrismaSyncDueWorkReader(getAppPrisma());
+
+    const inside = await reader.findBoxScoreGames({ leagues: [{ ...league, correctionsSince: at(-24 * HOUR) }], now: NOW });
+    const past = await reader.findBoxScoreGames({ leagues: [{ ...league, correctionsSince: at(-12 * HOUR) }], now: NOW });
+
+    expect(inside).toEqual([{ sportLeagueId: league.sportLeagueId, sportEventId: event.id, sportEventRoundMatchGameId: final.id }]);
+    expect(past).toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the tick names no league', async () => {
@@ -305,6 +322,7 @@ describe('one sync tick', () => {
       quietAfterMs: () => 0,
       leagueSendsNotifications: () => true,
       typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
+      statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
       findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0) },
       jobLock: heldHere(),
@@ -459,6 +477,7 @@ describe('the Games that may be overdue (#2013)', () => {
       quietAfterMs: () => 0,
       leagueSendsNotifications: () => true,
       typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
+      statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
       findings,
       jobLock: heldHere(),

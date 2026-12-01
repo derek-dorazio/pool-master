@@ -1327,7 +1327,7 @@ export type IngestionScheduleConfig = {
         };
     };
     /**
-     * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+     * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
      */
     BOX_SCORES: {
         /**
@@ -21219,7 +21219,7 @@ export type SettingsGroup = {
             };
         };
         /**
-         * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
          */
         BOX_SCORES: {
             /**
@@ -21416,7 +21416,7 @@ export type SettingsGroup = {
             };
         };
         /**
-         * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
          */
         BOX_SCORES: {
             /**
@@ -22502,7 +22502,7 @@ export type SettingsGroupList = {
                 };
             };
             /**
-             * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
              */
             BOX_SCORES: {
                 /**
@@ -22699,7 +22699,7 @@ export type SettingsGroupList = {
                 };
             };
             /**
-             * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
              */
             BOX_SCORES: {
                 /**
@@ -23753,7 +23753,7 @@ export type SettingsGroupUpdateRequest = {
             };
         };
         /**
-         * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
          */
         BOX_SCORES: {
             /**
@@ -24375,7 +24375,7 @@ export type SettingsChange = {
             };
         };
         /**
-         * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
          */
         BOX_SCORES: {
             /**
@@ -24572,7 +24572,7 @@ export type SettingsChange = {
             };
         };
         /**
-         * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+         * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
          */
         BOX_SCORES: {
             /**
@@ -25614,7 +25614,7 @@ export type SettingsChangeList = {
                 };
             };
             /**
-             * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
              */
             BOX_SCORES: {
                 /**
@@ -25811,7 +25811,7 @@ export type SettingsChangeList = {
                 };
             };
             /**
-             * The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card.
+             * The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest.
              */
             BOX_SCORES: {
                 /**
@@ -33673,6 +33673,10 @@ export type ProviderLeagueDto = {
      */
     typicalGameMinutes: number;
     /**
+     * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+     */
+    statCorrectionHours: number;
+    /**
      * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
      */
     isEnabled: boolean;
@@ -33758,6 +33762,10 @@ export type ProviderSettingsDto = {
          * How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE).
          */
         typicalGameMinutes: number;
+        /**
+         * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+         */
+        statCorrectionHours: number;
         /**
          * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
          */
@@ -33890,6 +33898,10 @@ export type ProviderSummaryDto = {
              */
             typicalGameMinutes: number;
             /**
+             * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+             */
+            statCorrectionHours: number;
+            /**
              * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
              */
             isEnabled: boolean;
@@ -34001,6 +34013,10 @@ export type ProviderSettingsResponse = {
              */
             typicalGameMinutes: number;
             /**
+             * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+             */
+            statCorrectionHours: number;
+            /**
              * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
              */
             isEnabled: boolean;
@@ -34014,6 +34030,7 @@ export type ProviderSettingsResponse = {
 export type UpdateProviderLeagueRequest = {
     quietAfterMinutes?: number;
     typicalGameMinutes?: number;
+    statCorrectionHours?: number;
     isEnabled?: boolean;
 };
 
@@ -34053,6 +34070,10 @@ export type ProviderLeagueResponse = {
          * How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE).
          */
         typicalGameMinutes: number;
+        /**
+         * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+         */
+        statCorrectionHours: number;
         /**
          * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
          */
@@ -34094,6 +34115,19 @@ export type ProviderSettingRangesDto = {
      * A provider league's quietAfterMinutes and typicalGameMinutes.
      */
     leagueMinutes: {
+        /**
+         * The smallest value the API takes.
+         */
+        min: number;
+        /**
+         * The largest value the API takes.
+         */
+        max: number;
+    };
+    /**
+     * A provider league's statCorrectionHours.
+     */
+    statCorrectionHours: {
         /**
          * The smallest value the API takes.
          */
@@ -34231,6 +34265,10 @@ export type ProviderListResponse = {
                  */
                 typicalGameMinutes: number;
                 /**
+                 * How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT.
+                 */
+                statCorrectionHours: number;
+                /**
                  * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
                  */
                 isEnabled: boolean;
@@ -34271,6 +34309,19 @@ export type ProviderListResponse = {
          * A provider league's quietAfterMinutes and typicalGameMinutes.
          */
         leagueMinutes: {
+            /**
+             * The smallest value the API takes.
+             */
+            min: number;
+            /**
+             * The largest value the API takes.
+             */
+            max: number;
+        };
+        /**
+         * A provider league's statCorrectionHours.
+         */
+        statCorrectionHours: {
             /**
              * The smallest value the API takes.
              */

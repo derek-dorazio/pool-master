@@ -85,7 +85,7 @@ flowchart LR
 Each provider is a `Provider` row with its `ProviderLeague` rows (#1997), seeded by migration and
 edited on the root admin's Providers page: base URL, request rate, webhook switch, safety-net
 poll minutes, and per league its webhook event set, `quietAfterMinutes`,
-`typicalGameMinutes` and whether it is read. Each environment's database holds its own values; the
+`typicalGameMinutes`, `statCorrectionHours` (*Box scores* below) and whether it is read. Each environment's database holds its own values; the
 running tasks read the rows again every minute, so an edit needs no restart.
 `registerConfiguredProviders` (`ingestion/core/provider-bindings.ts`) registers each enabled row's
 adapter at startup, and reads only its enabled leagues. A sport league syncs from the provider
@@ -128,7 +128,7 @@ the league's Seasons on every tick).
 | `FIELD.intervals` | 6 h | 24 h | the Field sync of each event in the league's next slot (§3); it has no `enabled` switch and always runs (#2086) |
 | `SCORES.intervals` | 300 s | 300 s | the Scores sync of each event with a Game due or in play (§5); webhooks arrive between runs |
 | `ROSTER.intervals` | 24 h | 24 h | the Roster sync of each synced league whose provider mapping names position codes (*Rosters* below); no `enabled` switch, it always runs |
-| `BOX_SCORES.intervals` | 600 s | 600 s | the Box scores sync of each event with a Game a player-pick contest covers, in play or final until that contest settles (*Box scores* below); `enabled` switches it off |
+| `BOX_SCORES.intervals` | 600 s | 600 s | the Box scores sync of each event with a Game a player-pick contest covers, in play, or final until that contest settles and through its stat correction window (*Box scores* below); `enabled` switches it off |
 
 The sync tick reads the schedule every minute, so a saved change applies without a restart.
 The schedule read (`GET /api/v1/platform/ingestion-schedule`) answers each kind's policy with
@@ -445,7 +445,7 @@ never replace a multi-round event's bracket; a draft only takes their kickoffs.
 | Root admin event sync or field refresh | Field or scores for one event, one job per kind | `SYNC_EVENT_FIELD`, `SYNC_EVENT_SCORES` |
 | BALLDONTLIE webhook | Scores for the notified events | `SYNC_EVENT_SCORES` |
 | Schedule, roster policy | Roster sync of each synced league whose provider mapping names position codes | `SYNC_LEAGUE_ROSTER` |
-| Schedule, box scores policy | Box scores of each event's Games a player-pick contest covers, in play or final until it settles | `SYNC_EVENT_BOX_SCORES` |
+| Schedule, box scores policy | Box scores of each event's Games a player-pick contest covers, in play, or final until it settles and through its stat correction window | `SYNC_EVENT_BOX_SCORES` |
 | Hourly release sweep | Auto-release check | `RELEASE_SPORT_EVENT` |
 
 ### Rosters
@@ -515,10 +515,12 @@ league's box scores for the Games it is given, by each Game's provider id, and t
 
 **Which Games are read, and when** (#2026 part B, `ProviderSyncKind.BOX_SCORES`). The sync tick
 reads box scores only for leagues with an active template of a contest type that picks players
-(`PLAYER_PICK_CONTEST_TYPES`, the Clutch Card today), and in them only the Games of a slot an open
-or live such contest covers that are in play or final (`SyncDueWorkReader.findBoxScoreGames`). A
-final Game is read again on each interval until the covering contest settles, so a late stat
-correction lands before it does. It queues one `SYNC_EVENT_BOX_SCORES` job per event naming those
+(`PLAYER_PICK_CONTEST_TYPES`, the Clutch Card today), and in them only the Games in play or final
+of a slot such a contest covers (`SyncDueWorkReader.findBoxScoreGames`) while it is open or live,
+or settled within its provider league's **stat correction window** (`ProviderLeague.statCorrectionHours`,
+five days to start, edited on the Providers page; a contest's `endsAt` is when it settled). A final
+Game is read again on each interval through that window, so a late stat correction is seen, and
+one that lands after settlement raises `STATS_CHANGED_AFTER_SETTLEMENT`. It queues one `SYNC_EVENT_BOX_SCORES` job per event naming those
 Games, paced by the `BOX_SCORES` interval since the event's latest one; the job
 (`event-box-score-sync.ts`) records one `BOX_SCORES` sync run. A league whose provider's plan has
 no player stats queues nothing and raises `PROVIDER_PLAN_HAS_NO_STATS` on each tick, which its

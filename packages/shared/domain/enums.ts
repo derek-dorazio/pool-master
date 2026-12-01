@@ -897,8 +897,9 @@ export const ProviderSyncKind = {
   /** A sport league's roster for its current Season: each player's team and position (#2025). */
   ROSTER: 'ROSTER',
   /**
-   * One event's box scores (#2026): its Games in a slot a Clutch Card covers, while in play and
-   * until the covering contests settle, in a league whose templates include a Clutch Card.
+   * One event's box scores (#2026): its Games in a slot a contest that picks players covers, while
+   * in play, and final until the covering contests settle and for the provider league's stat
+   * correction window after, in a league offering such a contest (`PLAYER_PICK_CONTEST_TYPES`).
    */
   BOX_SCORES: 'BOX_SCORES',
 } as const;
@@ -2364,7 +2365,7 @@ export const BackgroundJobType = {
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
   REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
-  /** Reads one event's box scores from its provider for the Games a Clutch Card covers: queued by the sync tick (#2026). */
+  /** Reads one event's box scores from its provider for the Games a contest that picks players covers: queued by the sync tick (#2026). */
   SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];

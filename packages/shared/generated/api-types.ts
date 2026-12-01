@@ -4968,7 +4968,7 @@ export interface components {
                     };
                 };
             };
-            /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+            /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
             BOX_SCORES: {
                 /** @description Whether the sync is scheduled automatically. */
                 enabled: boolean;
@@ -20147,7 +20147,7 @@ export interface components {
                         };
                     };
                 };
-                /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                 BOX_SCORES: {
                     /** @description Whether the sync is scheduled automatically. */
                     enabled: boolean;
@@ -20256,7 +20256,7 @@ export interface components {
                         };
                     };
                 };
-                /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                 BOX_SCORES: {
                     /** @description Whether the sync is scheduled automatically. */
                     enabled: boolean;
@@ -20993,7 +20993,7 @@ export interface components {
                             };
                         };
                     };
-                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                     BOX_SCORES: {
                         /** @description Whether the sync is scheduled automatically. */
                         enabled: boolean;
@@ -21102,7 +21102,7 @@ export interface components {
                             };
                         };
                     };
-                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                     BOX_SCORES: {
                         /** @description Whether the sync is scheduled automatically. */
                         enabled: boolean;
@@ -21814,7 +21814,7 @@ export interface components {
                         };
                     };
                 };
-                /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                 BOX_SCORES: {
                     /** @description Whether the sync is scheduled automatically. */
                     enabled: boolean;
@@ -22232,7 +22232,7 @@ export interface components {
                         };
                     };
                 };
-                /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                 BOX_SCORES: {
                     /** @description Whether the sync is scheduled automatically. */
                     enabled: boolean;
@@ -22341,7 +22341,7 @@ export interface components {
                         };
                     };
                 };
-                /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                 BOX_SCORES: {
                     /** @description Whether the sync is scheduled automatically. */
                     enabled: boolean;
@@ -23050,7 +23050,7 @@ export interface components {
                             };
                         };
                     };
-                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                     BOX_SCORES: {
                         /** @description Whether the sync is scheduled automatically. */
                         enabled: boolean;
@@ -23159,7 +23159,7 @@ export interface components {
                             };
                         };
                     };
-                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card. */
+                    /** @description The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest. */
                     BOX_SCORES: {
                         /** @description Whether the sync is scheduled automatically. */
                         enabled: boolean;
@@ -28792,6 +28792,8 @@ export interface components {
             quietAfterMinutes: number;
             /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
             typicalGameMinutes: number;
+            /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+            statCorrectionHours: number;
             /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
             isEnabled: boolean;
         };
@@ -28853,6 +28855,8 @@ export interface components {
                 quietAfterMinutes: number;
                 /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
                 typicalGameMinutes: number;
+                /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                statCorrectionHours: number;
                 /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
                 isEnabled: boolean;
             }[];
@@ -28943,6 +28947,8 @@ export interface components {
                     quietAfterMinutes: number;
                     /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
                     typicalGameMinutes: number;
+                    /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                    statCorrectionHours: number;
                     /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
                     isEnabled: boolean;
                 }[];
@@ -29023,6 +29029,8 @@ export interface components {
                     quietAfterMinutes: number;
                     /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
                     typicalGameMinutes: number;
+                    /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                    statCorrectionHours: number;
                     /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
                     isEnabled: boolean;
                 }[];
@@ -29032,6 +29040,7 @@ export interface components {
         UpdateProviderLeagueRequest: {
             quietAfterMinutes?: number;
             typicalGameMinutes?: number;
+            statCorrectionHours?: number;
             isEnabled?: boolean;
         };
         /** @description A provider league as saved. */
@@ -29061,6 +29070,8 @@ export interface components {
                 quietAfterMinutes: number;
                 /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
                 typicalGameMinutes: number;
+                /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                statCorrectionHours: number;
                 /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
                 isEnabled: boolean;
             };
@@ -29083,6 +29094,13 @@ export interface components {
             };
             /** @description A provider league's quietAfterMinutes and typicalGameMinutes. */
             leagueMinutes: {
+                /** @description The smallest value the API takes. */
+                min: number;
+                /** @description The largest value the API takes. */
+                max: number;
+            };
+            /** @description A provider league's statCorrectionHours. */
+            statCorrectionHours: {
                 /** @description The smallest value the API takes. */
                 min: number;
                 /** @description The largest value the API takes. */
@@ -29176,6 +29194,8 @@ export interface components {
                         quietAfterMinutes: number;
                         /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
                         typicalGameMinutes: number;
+                        /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                        statCorrectionHours: number;
                         /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
                         isEnabled: boolean;
                     }[];
@@ -29199,6 +29219,13 @@ export interface components {
                 };
                 /** @description A provider league's quietAfterMinutes and typicalGameMinutes. */
                 leagueMinutes: {
+                    /** @description The smallest value the API takes. */
+                    min: number;
+                    /** @description The largest value the API takes. */
+                    max: number;
+                };
+                /** @description A provider league's statCorrectionHours. */
+                statCorrectionHours: {
                     /** @description The smallest value the API takes. */
                     min: number;
                     /** @description The largest value the API takes. */

@@ -100,6 +100,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string } = { shiftDays
     quietAfterMs: () => 0,
     leagueSendsNotifications: () => true,
     typicalGameMinutes: () => undefined,
+    statCorrectionHours: () => undefined,
     providerHasPlayerStats: () => true,
     findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0) },
     jobLock: heldHere(),

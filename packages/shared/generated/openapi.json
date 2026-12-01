@@ -2401,7 +2401,7 @@
               "intervals"
             ],
             "additionalProperties": false,
-            "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+            "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
           }
         },
         "required": [
@@ -48381,7 +48381,7 @@
                       "intervals"
                     ],
                     "additionalProperties": false,
-                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
@@ -48705,7 +48705,7 @@
                       "intervals"
                     ],
                     "additionalProperties": false,
-                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
@@ -50861,7 +50861,7 @@
                             "intervals"
                           ],
                           "additionalProperties": false,
-                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
@@ -51185,7 +51185,7 @@
                             "intervals"
                           ],
                           "additionalProperties": false,
-                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
@@ -53298,7 +53298,7 @@
                       "intervals"
                     ],
                     "additionalProperties": false,
-                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
@@ -54536,7 +54536,7 @@
                       "intervals"
                     ],
                     "additionalProperties": false,
-                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
@@ -54859,7 +54859,7 @@
                       "intervals"
                     ],
                     "additionalProperties": false,
-                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                    "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                   }
                 },
                 "required": [
@@ -56960,7 +56960,7 @@
                             "intervals"
                           ],
                           "additionalProperties": false,
-                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
@@ -57283,7 +57283,7 @@
                             "intervals"
                           ],
                           "additionalProperties": false,
-                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a Clutch Card covers, in play or final until the card settles, in a league whose templates include a Clutch Card."
+                          "description": "The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league's stat correction window after, in a league offering such a contest."
                         }
                       },
                       "required": [
@@ -79614,6 +79614,12 @@
             "maximum": 1440,
             "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
           },
+          "statCorrectionHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720,
+            "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+          },
           "isEnabled": {
             "type": "boolean",
             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -79627,6 +79633,7 @@
           "webhookEventSet",
           "quietAfterMinutes",
           "typicalGameMinutes",
+          "statCorrectionHours",
           "isEnabled"
         ],
         "additionalProperties": false,
@@ -79747,6 +79754,12 @@
                   "maximum": 1440,
                   "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                 },
+                "statCorrectionHours": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 720,
+                  "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                },
                 "isEnabled": {
                   "type": "boolean",
                   "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -79760,6 +79773,7 @@
                 "webhookEventSet",
                 "quietAfterMinutes",
                 "typicalGameMinutes",
+                "statCorrectionHours",
                 "isEnabled"
               ],
               "additionalProperties": false,
@@ -79974,6 +79988,12 @@
                       "maximum": 1440,
                       "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                     },
+                    "statCorrectionHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 720,
+                      "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -79987,6 +80007,7 @@
                     "webhookEventSet",
                     "quietAfterMinutes",
                     "typicalGameMinutes",
+                    "statCorrectionHours",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -80183,6 +80204,12 @@
                       "maximum": 1440,
                       "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                     },
+                    "statCorrectionHours": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 720,
+                      "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                    },
                     "isEnabled": {
                       "type": "boolean",
                       "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -80196,6 +80223,7 @@
                     "webhookEventSet",
                     "quietAfterMinutes",
                     "typicalGameMinutes",
+                    "statCorrectionHours",
                     "isEnabled"
                   ],
                   "additionalProperties": false,
@@ -80240,6 +80268,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1440
+          },
+          "statCorrectionHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720
           },
           "isEnabled": {
             "type": "boolean"
@@ -80306,6 +80339,12 @@
                 "maximum": 1440,
                 "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
               },
+              "statCorrectionHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 720,
+                "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+              },
               "isEnabled": {
                 "type": "boolean",
                 "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -80319,6 +80358,7 @@
               "webhookEventSet",
               "quietAfterMinutes",
               "typicalGameMinutes",
+              "statCorrectionHours",
               "isEnabled"
             ],
             "additionalProperties": false,
@@ -80402,12 +80442,36 @@
             ],
             "additionalProperties": false,
             "description": "A provider league's quietAfterMinutes and typicalGameMinutes."
+          },
+          "statCorrectionHours": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The smallest value the API takes."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The largest value the API takes."
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "A provider league's statCorrectionHours."
           }
         },
         "required": [
           "requestsPerMinute",
           "pollMinutes",
-          "leagueMinutes"
+          "leagueMinutes",
+          "statCorrectionHours"
         ],
         "additionalProperties": false,
         "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."
@@ -80606,6 +80670,12 @@
                             "maximum": 1440,
                             "description": "How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE)."
                           },
+                          "statCorrectionHours": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 720,
+                            "description": "How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT."
+                          },
                           "isEnabled": {
                             "type": "boolean",
                             "description": "Whether the provider's adapter reads the league. A change takes effect when the server tasks next start."
@@ -80619,6 +80689,7 @@
                           "webhookEventSet",
                           "quietAfterMinutes",
                           "typicalGameMinutes",
+                          "statCorrectionHours",
                           "isEnabled"
                         ],
                         "additionalProperties": false,
@@ -80732,12 +80803,36 @@
                 ],
                 "additionalProperties": false,
                 "description": "A provider league's quietAfterMinutes and typicalGameMinutes."
+              },
+              "statCorrectionHours": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The smallest value the API takes."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The largest value the API takes."
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "A provider league's statCorrectionHours."
               }
             },
             "required": [
               "requestsPerMinute",
               "pollMinutes",
-              "leagueMinutes"
+              "leagueMinutes",
+              "statCorrectionHours"
             ],
             "additionalProperties": false,
             "description": "The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself."

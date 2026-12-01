@@ -29,6 +29,7 @@ const SCHEDULE_ONLY_PROVIDER_LEAGUE = 'f1-provider-league';
 const UNKNOWN_PROVIDER_LEAGUE = 'unknown-provider-league';
 /** Every other provider league's typical game length. */
 const TYPICAL_GAME_MINUTES = 180;
+const STAT_CORRECTION_HOURS = 120;
 const seasonal = (inSeason: Record<string, number>, offseason: Record<string, number>) => ({ IN_SEASON: inSeason, OFFSEASON: offseason });
 
 const SCHEDULE = {
@@ -111,6 +112,7 @@ function tickOf(options: {
     quietAfterMs: (providerLeagueId) => (providerLeagueId === PGA_PROVIDER_LEAGUE ? minutes(240) : minutes(20)),
     leagueSendsNotifications: (providerLeagueId) => providerLeagueId !== SCHEDULE_ONLY_PROVIDER_LEAGUE,
     typicalGameMinutes: (providerLeagueId) => (providerLeagueId === UNKNOWN_PROVIDER_LEAGUE ? undefined : TYPICAL_GAME_MINUTES),
+    statCorrectionHours: (providerLeagueId) => (providerLeagueId === UNKNOWN_PROVIDER_LEAGUE ? undefined : STAT_CORRECTION_HOURS),
     providerHasPlayerStats: (providerCode) => !(options.noStatsProviders ?? []).includes(providerCode),
     findings,
     jobLock: options.lock === 'elsewhere' ? heldElsewhere() : heldHere(),
@@ -180,6 +182,21 @@ describe('SyncTick', () => {
       { sportLeagueId: nfl.id, sportEventId: eventB, sportEventRoundMatchGameIds: [game3] },
     ]);
     expect(dueWork.findBoxScoreGames).toHaveBeenCalledWith(expect.objectContaining({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id })] }));
+  });
+
+  it("reads each league's box scores with its provider league's stat correction window, opening that many hours before now, and none past settlement for a league no Provider row has", async () => {
+    const nfl = league();
+    const unknown = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: UNKNOWN_PROVIDER_LEAGUE }) });
+    const { tick, dueWork } = tickOf({ leagues: [nfl, unknown], playerPick: [nfl.id, unknown.id] });
+
+    await tick.tick();
+
+    expect(dueWork.findBoxScoreGames).toHaveBeenCalledWith(expect.objectContaining({
+      leagues: [
+        expect.objectContaining({ sportLeagueId: nfl.id, correctionsSince: new Date(NOW.getTime() - STAT_CORRECTION_HOURS * 3_600_000) }),
+        expect.objectContaining({ sportLeagueId: unknown.id, correctionsSince: NOW }),
+      ],
+    }));
   });
 
   it('reads no box scores where no league offers a contest that picks players, or while the box score schedule is off', async () => {

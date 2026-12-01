@@ -68,6 +68,7 @@ const settingRanges = {
   requestsPerMinute: { min: 2, max: 1000 },
   pollMinutes: { min: 1, max: 240 },
   leagueMinutes: { min: 5, max: 600 },
+  statCorrectionHours: { min: 1, max: 720 },
 };
 
 function seed({ providers = [provider(), provider({ providerId: 'mock', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
@@ -309,7 +310,7 @@ describe('RootAdminProvidersPage', () => {
     const boxScores = within(screen.getByTestId('root-admin-sync-schedule-BOX_SCORES'));
     expect(boxScores.getByText('Box scores')).toBeInTheDocument();
     expect(boxScores.getAllByText('5 min')).toHaveLength(2);
-    expect(boxScores.getByText('Events with a game a player-pick contest covers, in play or final until it settles')).toBeInTheDocument();
+    expect(boxScores.getByText('Events with a game a player-pick contest covers, in play, or final until it settles and its stat correction window ends')).toBeInTheDocument();
     const rosters = within(screen.getByTestId('root-admin-sync-schedule-ROSTER'));
     expect(rosters.getByText('Rosters')).toBeInTheDocument();
     expect(rosters.getAllByText('24 h')).toHaveLength(2);

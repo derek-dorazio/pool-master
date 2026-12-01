@@ -26,6 +26,7 @@ const league: ProviderLeagueRow = {
   webhookEventSet: 'GAME_PERIODS',
   quietAfterMinutes: 210,
   typicalGameMinutes: 180,
+  statCorrectionHours: 120,
   isEnabled: false,
 };
 
@@ -57,6 +58,22 @@ describe('ProviderLeagueDialog', () => {
 
     await waitFor(() => expect(updateProviderLeague).toHaveBeenCalledWith(expect.objectContaining({
       body: { isEnabled: true, quietAfterMinutes: 90 },
+    })));
+  });
+
+  it('shows the stat correction window in hours and saves only it when it is what changed', async () => {
+    updateProviderLeague.mockResolvedValue({ data: { league: providerSettingsFixture().leagues[1] } });
+    renderDialog();
+    expect(screen.getByTestId('root-admin-provider-league-dialog-corrections')).toHaveTextContent('120 hours');
+
+    await userEvent.click(screen.getByTestId('root-admin-provider-league-dialog-edit'));
+    const corrections = screen.getByTestId('root-admin-provider-league-dialog-corrections-input');
+    await userEvent.clear(corrections);
+    await userEvent.type(corrections, '72');
+    await userEvent.click(screen.getByTestId('root-admin-provider-league-dialog-save'));
+
+    await waitFor(() => expect(updateProviderLeague).toHaveBeenCalledWith(expect.objectContaining({
+      body: { statCorrectionHours: 72 },
     })));
   });
 

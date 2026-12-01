@@ -10,6 +10,7 @@ import type { ProviderCode, ProviderWebhookEventSet, Sport } from './enums';
 export const PROVIDER_REQUESTS_PER_MINUTE_RANGE = { min: 1, max: 6000 } as const;
 export const PROVIDER_POLL_MINUTES_RANGE = { min: 1, max: 240 } as const;
 export const PROVIDER_LEAGUE_MINUTES_RANGE = { min: 1, max: 1440 } as const;
+export const PROVIDER_STAT_CORRECTION_HOURS_RANGE = { min: 1, max: 720 } as const;
 
 /** One of a provider's own leagues. */
 export interface ProviderLeagueSettings {
@@ -25,6 +26,8 @@ export interface ProviderLeagueSettings {
   quietAfterMinutes: number;
   /** How long one of its games usually takes from its scheduled start, in minutes. */
   typicalGameMinutes: number;
+  /** How long after a contest picking players settles its Games' box scores are still read, in hours. */
+  statCorrectionHours: number;
   isEnabled: boolean;
 }
 
@@ -52,4 +55,4 @@ export type ProviderSettingsUpdate = Partial<Pick<ProviderSettings,
   'baseUrl' | 'requestsPerMinute' | 'webhooksEnabled' | 'webhookPollMinutes' | 'webhookRoundPollMinutes' | 'hasPlayerStats' | 'isEnabled'>>;
 
 /** What a root admin may change on one of a provider's leagues. */
-export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'isEnabled'>>;
+export type ProviderLeagueSettingsUpdate = Partial<Pick<ProviderLeagueSettings, 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'isEnabled'>>;

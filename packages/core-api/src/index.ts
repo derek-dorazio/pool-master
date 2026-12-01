@@ -64,7 +64,7 @@ import { PrismaGamePlayerScoreRepository } from './adapters/prisma-game-player-s
 import { PrismaGamePlayerStatRepository } from './adapters/prisma-game-player-stat-repository';
 import { GamePlayerScoreService } from './modules/player-scores/game-player-score-service';
 import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
-import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueTypicalGameMinutes } from './modules/ingestion/notified-provider-cadence';
+import { notifiedProviderCadenceOf, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from './modules/ingestion/notified-provider-cadence';
 import { ProviderSettingsStore } from './modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from './modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from './modules/ingestion/provider-lookup';
@@ -462,6 +462,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
     leagueSendsNotifications: providerLeagueSendsNotifications(providerSettings),
     typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
+    statCorrectionHours: providerLeagueStatCorrectionHours(providerSettings),
     providerHasPlayerStats: (providerCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true,
     findings: syncFindings,
     jobLock,
