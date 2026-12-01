@@ -382,6 +382,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     webhookProviderIds: providerRows.webhookProviderIds,
     slotTiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationSlotStatuses(prisma),
+    findings: integrationSyncFindings(prisma),
   });
   await app.ready();
 

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { getEvent, getEventBracket, listEventPlayerField, listEventSlotParticipants, listEventSlotTiebreakers, listEventSlotTiers } from '@/lib/api';
+import { getEvent, getEventBracket, getEventSlotBracketSeats, listEventPlayerField, listEventSlotParticipants, listEventSlotTiebreakers, listEventSlotTiers } from '@/lib/api';
 import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
 import type {
   SportEventDto,
   SportEventParticipantDto,
   SportEventPlayerFieldRowDto,
   SportEventRoundMatchDto,
+  SlotBracketSeatsDto,
   SportEventSlotTiebreakerDto,
   SportEventTierDto,
 } from '@/lib/api';
@@ -117,6 +118,22 @@ export function useSportEventSlotTiebreakersQuery(eventId: string) {
       return response.data.slots;
     },
     enabled: eventId !== '',
+    retry: false,
+  });
+}
+
+/** A slot's Season bracket seats (#2182) and the field rows each seed group's seats can take; empty for a slot with none. */
+export function useSlotBracketSeatsQuery(eventId: string, seasonSlotId: string) {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.manageSport.slotBracketSeats(eventId, seasonSlotId),
+    queryFn: async (): Promise<SlotBracketSeatsDto> => {
+      const response = await getEventSlotBracketSeats({ path: { eventId, seasonSlotId } });
+      if (!response.data?.slot) {
+        throwApiError(response.error, 'Slot bracket seats response is missing data.');
+      }
+      return response.data.slot;
+    },
+    enabled: eventId !== '' && seasonSlotId !== '',
     retry: false,
   });
 }

@@ -14,6 +14,7 @@ import {
   ReleaseCheckKey,
   type ReleaseCheck,
   type SportNoun,
+  type WindowedReleaseCheckKey,
 } from '@poolmaster/shared/domain';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 
@@ -42,12 +43,14 @@ export interface ReleaseCheckInputs {
   pairsBySeed: boolean;
   /** Active field participants with no seed. */
   unseededParticipantCount: number;
+  /** Seats of its Season's bracket that hold no team; null for an event whose slots have no seats. */
+  emptySeatCount: number | null;
 }
 
 type CheckOf<K extends ReleaseCheck['key']> = Extract<ReleaseCheck, { key: K }>;
 
 /** A check of a key whose hold is fixed: its verdict and value with that hold. */
-function check<K extends Exclude<ReleaseCheck['key'], typeof ReleaseCheckKey.SEEDS_PRESENT>>(
+function check<K extends Exclude<ReleaseCheck['key'], WindowedReleaseCheckKey>>(
   key: K,
   passed: boolean,
   value: CheckOf<K>['value'],
@@ -76,7 +79,16 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
       key: ReleaseCheckKey.SEEDS_PRESENT,
       passed: inputs.unseededParticipantCount === 0,
       value: inputs.unseededParticipantCount,
-      holds: seedsHold(inputs),
+      holds: windowedHold(inputs),
+    });
+  }
+  // Seats are judged once the field is known, as seeds are: the feed fills them from the field's seeds.
+  if (inputs.emptySeatCount !== null && inputs.participantCount > 0) {
+    checks.push({
+      key: ReleaseCheckKey.SEATS_FILLED,
+      passed: inputs.emptySeatCount === 0,
+      value: inputs.emptySeatCount,
+      holds: windowedHold(inputs),
     });
   }
   checks.push(check(ReleaseCheckKey.CONTEST_SETUPS_ON, inputs.contestSetupCount > 0, inputs.contestSetupCount));
@@ -84,11 +96,11 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
 }
 
 /**
- * What missing seeds hold (#2049): every release once the event is inside its league's automatic
- * release window, when the pairing must have them; before then only a warning. A league with
- * automatic release off has no window, so it is warned only.
+ * What missing seeds or empty seats hold (#2049, #2182): every release once the event is inside
+ * its league's automatic release window; before then only a warning. A league with automatic
+ * release off has no window, so it is warned only.
  */
-function seedsHold({ nextSlotStart, autoReleaseDays, now }: ReleaseCheckInputs): ReleaseCheckHold {
+function windowedHold({ nextSlotStart, autoReleaseDays, now }: ReleaseCheckInputs): ReleaseCheckHold {
   return autoReleaseDays !== null && isWithinAutoReleaseWindow(nextSlotStart, autoReleaseDays, now)
     ? ReleaseCheckHold.EVERY_RELEASE
     : ReleaseCheckHold.NOTHING;
@@ -124,6 +136,8 @@ export function describeFailedReleaseCheck(check: ReleaseCheck, participant: Spo
       return check.value;
     case ReleaseCheckKey.SEEDS_PRESENT:
       return [`${check.value} active participant(s) have no seed`];
+    case ReleaseCheckKey.SEATS_FILLED:
+      return [`${check.value} bracket seat(s) have no team`];
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return ['its sport league has no active contest setup'];
     default:

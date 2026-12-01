@@ -967,6 +967,12 @@ export const ReleaseCheckKey = {
    * (`pairingNeedsSeeds`, #2049). Only judged once its field is loaded. Value: how many have none.
    */
   SEEDS_PRESENT: 'SEEDS_PRESENT',
+  /**
+   * Every seat of its Season's bracket holds a team, on an event whose postseason has seats (#2182).
+   * Only judged once its field is loaded. The feed fills a seat where it sends seeds; a root admin
+   * fills the rest. Value: how many seats hold no team.
+   */
+  SEATS_FILLED: 'SEATS_FILLED',
   /** Its sport league offers at least one active contest setup, so a contest can be made on it. Value: how many. */
   CONTEST_SETUPS_ON: 'CONTEST_SETUPS_ON',
 } as const;
@@ -980,7 +986,8 @@ export const ReleaseCheckKeyOrder = explicitOrder<ReleaseCheckKey>({
   [ReleaseCheckKey.PRICES_ASSIGNED]: 4,
   [ReleaseCheckKey.BRACKET_COMPLETE]: 5,
   [ReleaseCheckKey.SEEDS_PRESENT]: 6,
-  [ReleaseCheckKey.CONTEST_SETUPS_ON]: 7,
+  [ReleaseCheckKey.SEATS_FILLED]: 7,
+  [ReleaseCheckKey.CONTEST_SETUPS_ON]: 8,
 });
 
 /**
@@ -1308,6 +1315,21 @@ export const ProviderSyncFindingKind = {
    * Subject: league, event, Provider and the provider's game id. A root admin resolves it.
    */
   STATS_CHANGED_AFTER_SETTLEMENT: 'STATS_CHANGED_AFTER_SETTLEMENT',
+  /**
+   * A draft postseason event's field is loaded while seats of its Season's bracket hold no team
+   * (#2182): the feed sends no seed for them, so a root admin sets them from the published bracket
+   * in the slot dialog. Seeds are never worked out. WARNING; the SEATS_FILLED ready check holds
+   * every release inside the league's automatic release window. Subject: league and event; no
+   * Provider. It resolves once every seat holds a team.
+   */
+  BRACKET_SEATS_EMPTY: 'BRACKET_SEATS_EMPTY',
+  /**
+   * A postseason event's seats make a bracket the advancement rule cannot read (#2182): a seat's
+   * match outside its round, or a round whose match count fits no rule. Its bracket is left
+   * unloaded. ERROR, since its migration has a fault. Subject: league and event; no Provider. It
+   * resolves once its seats are read again and fit.
+   */
+  BRACKET_SEATS_UNREADABLE: 'BRACKET_SEATS_UNREADABLE',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

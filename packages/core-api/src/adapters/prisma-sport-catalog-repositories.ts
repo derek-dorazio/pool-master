@@ -667,7 +667,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean }): Promise<SportEventReleaseFacts> {
-    const [scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount] = await Promise.all([
+    const [scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount, seats] = await Promise.all([
       this.prisma.sportEventRound.count({ where: { sportEventId: event.id } }),
       // The setups a commissioner could make a contest on the event from: every setup belongs to one sport league (#1825).
       this.prisma.contestConfigTemplate.count({ where: { active: true, sportLeagueId: event.sportLeagueId } }),
@@ -684,8 +684,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
       event.pairsBySeed
         ? this.prisma.sportEventParticipant.count({ where: { sportEventId: event.id, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, ...FIELD_ROWS } })
         : Promise.resolve(0),
+      // The Season seats on the event's slots (#2182): a postseason has a few dozen at most.
+      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { seasonSlot: { eventSlot: { sportEventId: event.id } } }, select: { participantId: true } }),
     ]);
-    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount };
+    const emptySeatCount = seats.length === 0 ? null : seats.filter((seat) => seat.participantId === null).length;
+    return { scheduledRoundCount, contestSetupCount, rosterSetupCount, unseededParticipantCount, emptySeatCount };
   }
 
   async findAutoReleaseCandidates(now: Date, horizon: Date): Promise<SportEventAutoReleaseCandidate[]> {

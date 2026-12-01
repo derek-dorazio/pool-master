@@ -1290,6 +1290,12 @@
       "key": "toNflSportEvent",
       "now": 0,
       "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/bracket-seats.dto.ts",
+      "now": 1,
+      "reason": "#2182: the slot bracket seats response schema is exported for its functional test's contract verification, as other DTO files' response schemas are"
     }
   ]
 }

@@ -488,9 +488,11 @@ export class IngestionPersistence {
     const onField = fieldFromFeed ? [...mapped] : [...mapped].filter(([participantId]) => existingByParticipantId.has(participantId));
     const plans = onField.map(([participantId, participant]) => {
       const existing = existingByParticipantId.get(participantId);
+      // A feed that sends no seed leaves the row's seed as it is, as ranking below: a bracket seat
+      // a root admin set gives its team its seed (#2182), which a sync must not wipe.
       const seedNumber = seedsLocked && existing
         ? existing.seedNumber
-        : participant.seed ?? null;
+        : participant.seed ?? existing?.seedNumber ?? null;
       // #384 — the field's own ranking wins. When the field gives none, the rank already on
       // the row stays rather than being blanked.
       const ranking = participant.ranking ?? existing?.ranking ?? null;

@@ -21,6 +21,8 @@ export function releaseCheckValueText(check: ReleaseCheckDto): string {
       return check.value.length === 0 ? 'Complete' : check.value.join(', ');
     case ReleaseCheckKey.SEEDS_PRESENT:
       return `${plural(check.value, 'participant')} without a seed`;
+    case ReleaseCheckKey.SEATS_FILLED:
+      return `${plural(check.value, 'bracket seat')} empty`;
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return `${plural(check.value, 'contest template')} on`;
     default:

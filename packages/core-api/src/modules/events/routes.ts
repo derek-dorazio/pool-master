@@ -39,6 +39,7 @@ import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
 export interface EventsModuleOptions {
   /** The app's one status-change path, with its follow-ups (#1946). */
@@ -62,6 +63,8 @@ export interface EventsModuleOptions {
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin's slot status (#2013), on the app's one slot status service. */
   slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
+  /** The app's findings, for the event services the module builds when none are passed. */
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
 }
 
 const TAGS = ['Events'];
@@ -112,7 +115,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
   const prisma = getAppPrisma(fastify);
   const eventLifecycle = opts.eventLifecycleService;
   const handler = createEventHandlers({
-    services: opts.services ?? createSportEventServices(prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents),
+    services: opts.services ?? createSportEventServices(prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings),
     ingestion: opts.ingestionService,
     leaderboards: opts.leaderboards,
     eventOverviews: new SportLeaguePageService({
@@ -348,6 +351,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       summary: 'Update a sport event\'s field',
       description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
+        + '409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event\'s seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.',
       operationId: 'updateEventParticipants',
       params: EVENT_PARAMS,
@@ -669,6 +673,48 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SportEventSlotTiebreakerResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.chooseEventSlotTiebreakerGame,
+  });
+
+  fastify.get('/:eventId/slots/:seasonSlotId/bracket-seats', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Get a slot\'s bracket seats',
+      description: 'The Season bracket seats on one of a postseason event\'s slots (#2182): each seat\'s seed group, seed, match and team, and the field rows each group\'s seats can take. '
+        + 'The feed fills a seat where it sends seeds; a root admin sets the rest from the published bracket. Seeds are never worked out. '
+        + 'Empty for an event whose slots have no seats, and for a slot of a seated event that has none (a later round). '
+        + 'A fixed number of reads however many seats. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot that is none of a seated event\'s rounds. Root admin only.',
+      operationId: 'getEventSlotBracketSeats',
+      params: {
+        type: 'object',
+        required: ['eventId', 'seasonSlotId'],
+        properties: { eventId: uuid, seasonSlotId: uuid },
+      },
+      response: { 200: schemaRef('SlotBracketSeatsResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.getEventSlotBracketSeats,
+  });
+
+  fastify.put('/:eventId/slots/:seasonSlotId/bracket-seats', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a slot\'s bracket seats',
+      description: 'A root admin sets seats on one of a draft postseason event\'s slots from the published bracket (#2182), all or none: each to a team of its seed group\'s `choices`, or empty. '
+        + 'Seats left out keep their team, and a seat the feed seeds later takes the feed\'s team. The event\'s bracket is built from its seats on its next field sync (Sync now runs it at once). '
+        + 'Its BRACKET_SEATS_EMPTY finding resolves once no seat is empty, and the SEATS_FILLED ready check passes. The change and who made it are logged. '
+        + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot or an event with no seats, BRACKET_SEAT_TEAM_NOT_IN_FIELD for a row that is not an active team of the field, '
+        + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the event\'s seats. Root admin only.',
+      operationId: 'setEventSlotBracketSeats',
+      params: {
+        type: 'object',
+        required: ['eventId', 'seasonSlotId'],
+        properties: { eventId: uuid, seasonSlotId: uuid },
+      },
+      body: schemaRef('SetSlotBracketSeatsRequest'),
+      response: { 200: schemaRef('SlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.setEventSlotBracketSeats,
   });
 
   fastify.post('/:eventId/slots/:seasonSlotId/status', {

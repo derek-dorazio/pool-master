@@ -215,6 +215,8 @@ export interface SportEventReleaseFacts {
   rosterSetupCount: number;
   /** Active field participants with no seed; 0 unless asked for an event that pairs by seed (#2049). */
   unseededParticipantCount: number;
+  /** Seats of the event's Season bracket holding no team; null when none of its slots has a seat (#2182). */
+  emptySeatCount: number | null;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */

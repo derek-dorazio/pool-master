@@ -922,6 +922,7 @@ export class SportEventService {
       autoReleaseDays: sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
       pairsBySeed,
       unseededParticipantCount: facts.unseededParticipantCount,
+      emptySeatCount: facts.emptySeatCount,
       scheduledRoundCount: facts.scheduledRoundCount,
       participantCount: summary.participantCount,
       untieredParticipantCount: summary.adminCounts.untieredParticipantCount,
