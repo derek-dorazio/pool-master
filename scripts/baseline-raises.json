@@ -1098,6 +1098,18 @@
       "key": "toEplMatchweekEvents",
       "now": 3,
       "reason": "retired by #2311"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNflPlayoffBracket",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "WILD_CARD_SEEDS",
+      "now": 0,
+      "reason": "retired by #2182"
     }
   ]
 }

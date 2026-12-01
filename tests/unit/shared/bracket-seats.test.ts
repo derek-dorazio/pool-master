@@ -4,7 +4,7 @@
  * rule cannot read.
  */
 import { expect } from '@jest/globals';
-import { bracketFromSeats, BracketShapeProblemKind, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type SeatedBracketMatch } from '@poolmaster/shared/domain';
+import { bracketFromSeats, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type SeatedBracketMatch } from '@poolmaster/shared/domain';
 
 const FIXED = SlotPairing.FIXED;
 const RESEEDED = SlotPairing.RESEEDED;
@@ -108,34 +108,34 @@ describe('bracketFromSeats', () => {
 
     it('names a slot whose match count is neither half nor the same as a fixed previous slot\'s', () => {
       const { matches, problems } = bracketFromSeats([roundOne, roundTwo, final], [...pairs('R1', 'G', EIGHT), seat('R2', 'G', 9, 1, 1), seat('R2', 'G', 10, 2, 1)]);
-      expect(problems).toEqual([{ kind: BracketShapeProblemKind.NEITHER_RATIO, slotId: 'R2', matchNumber: null }]);
+      expect(problems).toEqual([{ kind: 'NEITHER_RATIO', slotId: 'R2', matchNumber: null }]);
       expect(matches.map((match) => match.slotId)).toEqual(['R1', 'R1', 'R1', 'R1']);
     });
 
     it('names a slot with an odd number of entrants', () => {
       const { problems } = bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1)]);
-      expect(problems).toEqual([{ kind: BracketShapeProblemKind.NEITHER_RATIO, slotId: 'R1', matchNumber: null }]);
+      expect(problems).toEqual([{ kind: 'NEITHER_RATIO', slotId: 'R1', matchNumber: null }]);
     });
 
     it('names a same-size match with both sides seeded, which leaves its feeder nowhere to go', () => {
       const seats = [...pairs('R1', 'G', [[3, 6], [4, 5]]), seat('R2', 'G', 1, 1, 1), seat('R2', 'G', 2, 1, 2)];
       const { problems } = bracketFromSeats([roundOne, roundTwo], seats);
-      expect(problems).toEqual([{ kind: BracketShapeProblemKind.SAME_COUNT_NOT_ONE_UNSEEDED, slotId: 'R2', matchNumber: 1 }]);
+      expect(problems).toEqual([{ kind: 'SAME_COUNT_NOT_ONE_UNSEEDED', slotId: 'R2', matchNumber: 1 }]);
     });
 
     it('names a seat on a match number the slot does not have, and two seats on one side', () => {
-      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seat('R1', 'G', 2, 3, 1)]).problems).toEqual([{ kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: 'R1', matchNumber: 3 }]);
-      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seat('R1', 'G', 2, 1, 1)]).problems).toEqual([{ kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: 'R1', matchNumber: 1 }]);
+      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seat('R1', 'G', 2, 3, 1)]).problems).toEqual([{ kind: 'MATCH_NUMBER_INVALID', slotId: 'R1', matchNumber: 3 }]);
+      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seat('R1', 'G', 2, 1, 1)]).problems).toEqual([{ kind: 'MATCH_NUMBER_INVALID', slotId: 'R1', matchNumber: 1 }]);
     });
 
     it('names a seat with no match after a fixed slot, which nothing would place', () => {
       const { problems } = bracketFromSeats([roundOne, roundTwo], [...pairs('R1', 'G', [[3, 6], [4, 5]]), seat('R2', 'G', 1, null, null), seat('R2', 'G', 2, 2, 1)]);
-      expect(problems).toEqual([{ kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: 'R2', matchNumber: null }]);
+      expect(problems).toEqual([{ kind: 'SEAT_WITHOUT_MATCH', slotId: 'R2', matchNumber: null }]);
     });
 
     it('names a first-round side no seat holds', () => {
       const { problems } = bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seat('R1', 'G', 2, null, null)]);
-      expect(problems).toEqual([{ kind: BracketShapeProblemKind.SIDE_NEITHER_SEEDED_NOR_FED, slotId: 'R1', matchNumber: 1 }]);
+      expect(problems).toEqual([{ kind: 'SIDE_NEITHER_SEEDED_NOR_FED', slotId: 'R1', matchNumber: 1 }]);
     });
   });
 });

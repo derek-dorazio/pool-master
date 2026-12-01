@@ -4,7 +4,7 @@
  */
 import { expect } from '@jest/globals';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
-import { BracketShapeProblemKind, HomeAway, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
+import { HomeAway, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { seatTeamsFromField, seededBracketOf, withSeatTeams } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number | null, startingSideNumber: number | null, participantId: string | null = null): BracketSeat {
@@ -86,6 +86,6 @@ describe('seededBracketOf', () => {
 
   it('answers the problems, and no bracket, for seats whose shape the rule cannot read', () => {
     const data = playoff([seat('SF', 'EAST', 1, 1, 1)]);
-    expect(seededBracketOf(data, data.seats, FIELD, new Set())).toEqual({ problems: [{ kind: BracketShapeProblemKind.NEITHER_RATIO, slotId: 'SF', matchNumber: null }] });
+    expect(seededBracketOf(data, data.seats, FIELD, new Set())).toEqual({ problems: [{ kind: 'NEITHER_RATIO', slotId: 'SF', matchNumber: null }] });
   });
 });

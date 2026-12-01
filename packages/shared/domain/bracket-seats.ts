@@ -57,7 +57,7 @@ export interface SeatedBracketMatch {
 }
 
 /** A shape the rule cannot read (the bracket load raises a finding for it). */
-export const BracketShapeProblemKind = {
+const BracketShapeProblemKind = {
   /**
    * A slot's entrants are not even, or its match count is neither half nor the same as a FIXED
    * previous slot's. A seed seated on a slot that should halve the previous one counts as an
