@@ -29,8 +29,11 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { eventMatchRows } from './event-match-rows';
+import { EventSlotSeatsDialog } from './event-slot-seats-dialog';
+import { seatsFilledText } from './event-slot-seats-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import {
+  useSlotBracketSeatsQuery,
   useSportEventBracketQuery,
   useSportEventFieldQuery,
   useSportEventSlotTiebreakersQuery,
@@ -46,13 +49,16 @@ type TiebreakerValues = z.infer<typeof tiebreakerSchema>;
  * (#2048), the one game whose combined score every contest covering the slot guesses. Edit chooses
  * another of the slot's games until the chosen one starts; the API says which can be chosen. Its
  * Actions set the slot's status by hand (#2013), to each status the API allows now: start it,
- * complete it, or cancel it. The event follows from its slots.
+ * complete it, or cancel it. The event follows from its slots. A postseason slot with bracket
+ * seats (#2182) shows how many are set, and Set seeds fills those the feed sends no seed for.
  */
 export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; onClose: () => void; slot: SportLeagueSeasonSlotDto }) {
   const preferences = useDisplayPreferences();
   const tiebreakers = useSportEventSlotTiebreakersQuery(eventId);
   const bracket = useSportEventBracketQuery(eventId);
   const field = useSportEventFieldQuery(eventId);
+  const seats = useSlotBracketSeatsQuery(eventId, slot.id);
+  const [seatsOpen, setSeatsOpen] = useState(false);
   // poolmaster-allow-list-lookup: the event's slots' tiebreaker games come in one read, with no read of one slot's
   const tiebreaker = tiebreakers.data?.find((each) => each.seasonSlotId === slot.id);
   const matchLabel = new Map(eventMatchRows(bracket.data ?? [], field.data ?? []).map((row) => [row.id, row.pairingLabel]));
@@ -101,11 +107,24 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
     { id: 'test', label: 'Test label', value: slot.label ?? 'Synced slot', testId: `${testId}-label` },
     { id: 'tiebreaker', label: 'Tiebreaker game', value: tiebreakerText(tiebreaker, gameText), testId: `${testId}-tiebreaker` },
     { id: 'chosen', label: 'Chosen', value: chosenText(tiebreaker, preferences), testId: `${testId}-tiebreaker-chosen` },
+    ...(seats.data !== undefined && seats.data.seats.length > 0
+      ? [{ id: 'seeds', label: 'Seeds', value: seatsFilledText(seats.data), testId: `${testId}-seeds` }]
+      : []),
   ];
   const choosable = tiebreaker?.games.filter((game) => game.choosable || game.id === tiebreaker.tiebreakerGameId) ?? [];
   const canChoose = tiebreaker !== undefined && tiebreaker.editable && tiebreaker.games.some((game) => game.choosable);
   const modal = dialog.modalProps(saveMutation);
-  const actions: DetailAction[] = slot.allowedStatusMoves.map((toStatus) => ({
+  const seatsAction: DetailAction[] = seats.data?.editable === true && seats.data.seats.length > 0 ? [{
+    id: 'seeds',
+    name: 'Set seeds',
+    description: 'Fill the seeds the feed does not send from the league\'s published bracket. Seeds are never worked out.',
+    control: (
+      <Button data-testid={`${testId}-seeds-edit`} onClick={() => setSeatsOpen(true)} size="sm" variant="secondary">
+        Set
+      </Button>
+    ),
+  }] : [];
+  const actions: DetailAction[] = [...seatsAction, ...slot.allowedStatusMoves.map((toStatus) => ({
     id: `status-${toStatus}`,
     name: `Set to ${enumLabel('SeasonSlotStatus', toStatus)}`,
     description: 'The event follows from its slots, which can take contests live or settle them. Completed and Cancelled are final.',
@@ -114,7 +133,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
         Set
       </Button>
     ),
-  }));
+  }))];
 
   return (
     <>
@@ -125,7 +144,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
       errorFallback="We could not save the tiebreaker game."
       facts={facts}
       onEdit={canChoose ? modal.onEdit : undefined}
-      open={statusTarget === null}
+      open={statusTarget === null && !seatsOpen}
       saveLabel="Save tiebreaker game"
       testId={testId}
       title={dialog.mode === 'view' ? slotLabel(slot) : `${slotLabel(slot)} · Edit`}
@@ -141,6 +160,9 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
         </Select>
       </FormField>
     </DetailEditModal>
+    {seatsOpen && seats.data !== undefined ? (
+      <EventSlotSeatsDialog eventId={eventId} field={field.data ?? []} onClose={() => setSeatsOpen(false)} seats={seats.data} slotName={slotLabel(slot)} />
+    ) : null}
     <ConfirmDialog
       confirmLabel={statusTarget ? `Set to ${enumLabel('SeasonSlotStatus', statusTarget)}` : 'Confirm'}
       confirmTestId={`${testId}-status-confirm`}

@@ -278,7 +278,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
   const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger: app.log });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, providers);
+  const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, providers);
   const memberJoined = createMemberJoinedNotices(prisma, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log);
@@ -556,6 +556,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     webhookProviderIds,
     slotTiebreakers,
     slotStatuses,
+    findings: syncFindings,
   });
   app.register(sportsModule, { prefix: '/api/v1/sports' });
   app.register(sportLeaguesModule, {

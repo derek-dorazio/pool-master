@@ -585,6 +585,8 @@ enum PrismaProviderSyncFindingKind {
   FIELD_CONTEST_CANNOT_OPEN
   GAME_POSTPONED_NO_DATE
   SLOT_CHANGED_AFTER_COMPLETED
+  BRACKET_SEATS_EMPTY
+  BRACKET_SEATS_UNREADABLE
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -625,6 +627,7 @@ enum PrismaReleaseCheckKey {
   PRICES_ASSIGNED
   BRACKET_COMPLETE
   SEEDS_PRESENT
+  SEATS_FILLED
   CONTEST_SETUPS_ON
 }
 

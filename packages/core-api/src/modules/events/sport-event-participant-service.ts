@@ -30,6 +30,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   eventPlaysMatches,
+  isProviderSyncedEvent,
   SportEventStatus,
   tierSetSlotOf,
   type SportEvent,
@@ -158,18 +159,29 @@ export class SportEventParticipantService implements EventFieldReads {
    * stay editable after release; a price does not (409
    * SPORT_EVENT_TIERS_LOCKED, #431), and neither does a seed on an event played as a bracket,
    * whose upset bonus reads the seeds as they stood at release (409 SPORT_EVENT_SEEDS_LOCKED,
-   * #698). A seed sent unchanged is not a change.
+   * #698). A synced event's seeds come only from its feed (409 SPORT_EVENT_SEEDS_FROM_FEED,
+   * #2182). A seed sent unchanged is not a change.
    */
   async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[]): Promise<SportEventParticipantView[]> {
     const event = await this.requireEvent(sportEventId);
     const valued = await this.valuedSlot(event, updates);
     const field = await this.deps.field.findBySportEvent(sportEventId);
+    const seedById = new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null]));
+    const reseeded = updates.filter((update) => update.seedNumber !== undefined
+      && seedById.has(update.sportEventParticipantId)
+      && update.seedNumber !== seedById.get(update.sportEventParticipantId));
+    // A synced event's seeds come only from its feed (#2182); a seed the feed lacks is a bracket
+    // seat, which a root admin sets in the slot dialog. Seeds are never worked out or typed in.
+    if (reseeded.length > 0 && isProviderSyncedEvent(event)) {
+      this.deps.logger?.warn({ sportEventId, reseeded: reseeded.length }, 'Refused a seed change on a synced event: its seeds come from the feed');
+      throw new SportEventError(
+        `Sport event ${sportEventId} takes its seeds from its feed; set a missing seed as a bracket seat.`,
+        'SPORT_EVENT_SEEDS_FROM_FEED',
+        409,
+      );
+    }
     const seedsLocked = eventPlaysMatches(event) && event.status !== SportEventStatus.DRAFT;
     if (seedsLocked) {
-      const seedById = new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null]));
-      const reseeded = updates.filter((update) => update.seedNumber !== undefined
-        && seedById.has(update.sportEventParticipantId)
-        && update.seedNumber !== seedById.get(update.sportEventParticipantId));
       if (reseeded.length > 0) {
         this.deps.logger?.warn({ sportEventId, status: event.status, reseeded: reseeded.length }, 'Refused a seed change on a released bracket');
         throw new SportEventError(

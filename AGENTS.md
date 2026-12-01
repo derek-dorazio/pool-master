@@ -81,6 +81,7 @@ tells an agent what it is not allowed to know; a task tells it what order to do 
 | `add-sport` | Making contests possible for a new sport or scoring family: refine, registry entry, scoring family, then reflect on the skill |
 | `add-event-page` | Adding an event page and its link preview: settle the offers, seed them by migration, write the copy, draw the preview image, check it on QA |
 | `add-email` | Adding or redesigning a system email: settle audience and timing, the key and migration, the renderer from the shared pieces, the notice that queues it, tests, and a preview in a real inbox |
+| `set-bracket-seeds` | A postseason's seeds the feed does not send: read the empty seats, find each seed in the league's published bracket, write them through the root admin API, and check the finding and ready check clear |
 | `update-pictures` | Adding or changing a sport photo, a contest type picture or a link preview image: check, crop, note the source, redraw, and see it live on QA |
 | `release-check` | Before a push or PR, and when a gate fails |
 | `fix-broken-ci` | CI is red: find the run that matters, match the known causes, fix the cause |

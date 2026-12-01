@@ -270,6 +270,8 @@ export const QueryKeys = {
       // The Slots tab's tiebreaker games (#2048), under the event so any event write refreshes them.
       slotTiebreakers: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-tiebreakers'] as const,
+      slotBracketSeats: (eventId: QueryKeyId, seasonSlotId: QueryKeyId) =>
+        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'slot-bracket-seats', seasonSlotId] as const,
       field: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'field'] as const,
       // The field's player rows (#2025), under the event so any event write refreshes them.

@@ -34,6 +34,7 @@ const READY = {
   rosterSetupCount: 1,
   pairsBySeed: false,
   unseededParticipantCount: 0,
+  emptySeatCount: null,
 };
 
 describe('evaluateReleaseChecks (#1823, #2049)', () => {
@@ -116,6 +117,37 @@ describe('the seeds check (#2049)', () => {
   });
 });
 
+describe('the bracket seats check (#2182)', () => {
+  const seated = { ...READY, emptySeatCount: 0 };
+
+  it('passes an event whose Season seats all hold a team, judged after the seeds check', () => {
+    const checks = evaluateReleaseChecks(seated);
+
+    expect(checks.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)).toEqual({ key: 'SEATS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: 0 });
+    expect(checks.map((check) => check.key).slice(-2)).toEqual(['SEATS_FILLED', 'CONTEST_SETUPS_ON']);
+  });
+
+  it('holds every release, a root admin\'s too, when seats are empty inside the league\'s automatic release window', () => {
+    const checks = evaluateReleaseChecks({ ...seated, emptySeatCount: 3 });
+
+    expect(manualReleaseBlockers(checks)).toEqual([{ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: 3 }]);
+  });
+
+  it('only warns about empty seats before the window opens, or in a league with automatic release off', () => {
+    const early = evaluateReleaseChecks({ ...seated, emptySeatCount: 3, nextSlotStart: new Date(NOW.getTime() + 10 * DAY) });
+    const off = evaluateReleaseChecks({ ...seated, emptySeatCount: 3, autoReleaseDays: null });
+
+    expect(early.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)?.holds).toBe(ReleaseCheckHold.NOTHING);
+    expect(failedReleaseChecks(early)).toEqual([]);
+    expect(off.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)?.holds).toBe(ReleaseCheckHold.NOTHING);
+  });
+
+  it('leaves the seats check out of an event with no seats, and of one whose field is not loaded yet', () => {
+    expect(evaluateReleaseChecks(READY).map((check) => check.key)).not.toContain(ReleaseCheckKey.SEATS_FILLED);
+    expect(evaluateReleaseChecks({ ...seated, emptySeatCount: 3, participantCount: 0 }).map((check) => check.key)).not.toContain(ReleaseCheckKey.SEATS_FILLED);
+  });
+});
+
 describe('describeFailedReleaseCheck (#1823)', () => {
   const words = (check: ReleaseCheck) => describeFailedReleaseCheck(check, GOLFER);
   const held = ReleaseCheckHold.EVERY_RELEASE;
@@ -129,6 +161,7 @@ describe('describeFailedReleaseCheck (#1823)', () => {
     expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: held, value: 4 })).toEqual(['4 active participant(s) have no price']);
     expect(words({ key: ReleaseCheckKey.BRACKET_COMPLETE, passed: false, holds: held, value: ['its bracket is not loaded'] })).toEqual(['its bracket is not loaded']);
     expect(words({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: held, value: 2 })).toEqual(['2 active participant(s) have no seed']);
+    expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: 3 })).toEqual(['3 bracket seat(s) have no team']);
     expect(words({ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, holds: held, value: 0 })).toEqual(['its sport league has no active contest setup']);
   });
 });

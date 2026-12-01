@@ -61,8 +61,9 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SetSeasonSlotStatusRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SetSeasonSlotStatusRequest, SetSlotBracketSeatsRequest, SlotBracketSeatsResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
+import { toSlotBracketSeatsDto } from '../../mappers/bracket-seats.mapper';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto } from '../../mappers/sport-catalog.mapper';
@@ -430,6 +431,19 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
       await requireEvent(request.params.eventId);
       const slot = await slotTiebreakers.chooseTiebreakerGame(request.params.eventId, request.params.seasonSlotId, request.body.gameId, rootAdminUserId(request));
       return { slot: toSportEventSlotTiebreakerDto(slot) };
+    },
+
+    /** A slot's Season bracket seats (#2182), with the field rows each group's seats can take. */
+    getEventSlotBracketSeats: async (request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>): Promise<SlotBracketSeatsResponse> => {
+      return { slot: toSlotBracketSeatsDto(await services.seats.slotSeats(request.params.eventId, request.params.seasonSlotId)) };
+    },
+
+    /** A root admin sets a slot's Season bracket seats from the published bracket (#2182). */
+    setEventSlotBracketSeats: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string }; Body: SetSlotBracketSeatsRequest }>,
+    ): Promise<SlotBracketSeatsResponse> => {
+      const slot = await services.seats.setSlotSeats(request.params.eventId, request.params.seasonSlotId, request.body.seats, rootAdminUserId(request));
+      return { slot: toSlotBracketSeatsDto(slot) };
     },
 
     /** A root admin starts, completes or cancels one of the event's slots (#2013); answers the event as it stands after. */

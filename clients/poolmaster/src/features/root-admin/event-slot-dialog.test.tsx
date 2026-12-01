@@ -2,7 +2,7 @@ import { SlotKind } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SportEventRoundMatchDto, SportEventSlotTiebreakerDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
@@ -13,10 +13,10 @@ import { fieldEntryFixture, participantFixture, seasonSlotFixture } from './spor
 // A slot's dialog on the Event page's Slots tab, with its tiebreaker game (#2048): the game the
 // rule or a root admin chose, and Edit choosing another until it starts.
 
-const { chooseMock, listTiebreakersMock, mockLogger, setStatusMock } = vi.hoisted(() => {
+const { chooseMock, getSeatsMock, listTiebreakersMock, mockLogger, setSeatsMock, setStatusMock } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockReturnValue(logger);
-  return { chooseMock: vi.fn(), listTiebreakersMock: vi.fn(), mockLogger: logger, setStatusMock: vi.fn() };
+  return { chooseMock: vi.fn(), getSeatsMock: vi.fn(), listTiebreakersMock: vi.fn(), mockLogger: logger, setSeatsMock: vi.fn(), setStatusMock: vi.fn() };
 });
 
 const WEEK = seasonSlotFixture({ id: 'week-18', key: 'WEEK_18', slotKind: 'WEEK', weekNumber: 18, seriesGames: 1, label: null, isTestData: false });
@@ -31,6 +31,8 @@ bindApiMocks({
   listEventSlotTiebreakers: listTiebreakersMock,
   chooseEventSlotTiebreakerGame: chooseMock,
   setEventSlotStatus: setStatusMock,
+  getEventSlotBracketSeats: getSeatsMock,
+  setEventSlotBracketSeats: setSeatsMock,
   getEventBracket: vi.fn(() => ({
     data: {
       matches: [
@@ -49,6 +51,10 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 afterEach(() => vi.clearAllMocks());
+
+/** A slot with no bracket seats, as every slot but a seated postseason's answers. */
+const NO_SEATS = { seasonSlotId: 'week-18', editable: false, groups: [], seats: [] };
+beforeEach(() => getSeatsMock.mockImplementation(() => ({ data: { slot: NO_SEATS } })));
 
 function tiebreaker(overrides: Partial<SportEventSlotTiebreakerDto> = {}): SportEventSlotTiebreakerDto {
   return {
@@ -164,5 +170,50 @@ describe('EventSlotDialog, a slot\'s status set by hand', () => {
 
     expect(await screen.findByTestId(`${testId}-status-modal`)).toHaveTextContent('Reload to see its status');
     expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'event.slot.status.set.failed' }), expect.any(String));
+  });
+});
+
+describe('EventSlotDialog, a postseason slot\'s seeds', () => {
+  const SEMIFINAL = seasonSlotFixture({ id: 'sf', key: 'SEMIFINAL', slotKind: 'SEMIFINAL', seriesGames: 7, label: null, isTestData: false });
+  const seats = (editable: boolean) => ({
+    seasonSlotId: 'sf',
+    editable,
+    groups: [{ id: 'west', name: 'West', choices: ['owls', 'hawks'] }],
+    seats: [
+      { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, filled: true, sportEventParticipantId: 'owls' },
+      { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, filled: false, sportEventParticipantId: null },
+    ],
+  });
+
+  it('says how many of the slot\'s seats are set, and leaves the Seeds fact out of a slot with none', async () => {
+    getSeatsMock.mockImplementation(() => ({ data: { slot: seats(true) } }));
+    listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
+    renderDialog(SEMIFINAL);
+    expect(await screen.findByTestId(`${testId}-seeds`)).toHaveTextContent('1 of 2 set');
+  });
+
+  it('sets an empty seat to one of the teams its group allows, sending only the seat that changed', async () => {
+    getSeatsMock.mockImplementation(() => ({ data: { slot: seats(true) } }));
+    listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
+    setSeatsMock.mockImplementation(() => ({ data: { slot: seats(true) } }));
+    renderDialog(SEMIFINAL);
+
+    await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
+    const seatsDialog = await screen.findByTestId('root-admin-event-slot-seats-dialog');
+    const seat = within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-2');
+    expect(within(seat).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'Hawks']);
+    await userEvent.selectOptions(seat, 'hawks');
+    await userEvent.click(within(seatsDialog).getByRole('button', { name: 'Save seeds' }));
+
+    await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
+    expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { eventId: 'evt-1', seasonSlotId: 'sf' }, body: { seats: [{ seatId: 'seat-2', sportEventParticipantId: 'hawks' }] } });
+  });
+
+  it('offers no Set seeds once the event is released', async () => {
+    getSeatsMock.mockImplementation(() => ({ data: { slot: seats(false) } }));
+    listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
+    renderDialog(SEMIFINAL);
+    await screen.findByTestId(`${testId}-seeds`);
+    expect(screen.queryByTestId(`${testId}-seeds-edit`)).not.toBeInTheDocument();
   });
 });
