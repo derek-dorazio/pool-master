@@ -4,8 +4,6 @@ import {
   NBA_PLAYOFFS_SEASON_TYPE,
   nbaGameListSchema,
   nbaGameSchema,
-  nbaStandingListSchema,
-  nbaStandingSchema,
   nbaTeamListSchema,
   nbaTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
@@ -31,7 +29,6 @@ describe('BALLDONTLIE NBA fixtures', () => {
     ['games-2024-finals.json', '/nba/v1/games', nbaGameListSchema],
     ['games-2025-first-round-partial.json', '/nba/v1/games', nbaGameListSchema],
     ['games-2023-playoffs.json', '/nba/v1/games', nbaGameListSchema],
-    ['standings-2023.json', '/nba/v1/standings', nbaStandingListSchema],
   ];
 
   it.each(fixtures)('%s fits the vendor document\'s response schema for GET %s', (file, path) => {
@@ -51,7 +48,6 @@ describe('BALLDONTLIE NBA fields the adapter reads', () => {
   const pairs: Array<[component: string, adapterSchema: z.ZodType]> = [
     ['NBAGame', nbaGameSchema],
     ['NBATeam', nbaTeamSchema],
-    ['NBAStandings', nbaStandingSchema],
     ['Pagination', balldontliePaginationSchema],
   ];
 

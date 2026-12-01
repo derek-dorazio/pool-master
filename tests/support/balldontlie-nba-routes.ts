@@ -14,9 +14,6 @@ const gamesIn = (file: string) => z.object({ data: z.array(gameRow) }).parse(rea
 /** Every fixture game, the 2024 Finals' first. */
 export const nbaGames = [...gamesIn('games-2024-finals.json'), ...gamesIn('games-2025-first-round-partial.json'), ...gamesIn('games-2023-playoffs.json')];
 
-const standingRow = z.looseObject({ season: z.number() });
-const standings2023 = z.object({ data: z.array(standingRow) }).parse(readBalldontlieFixture('nba', 'standings-2023.json')).data;
-
 const emptyBracket: FakeRoute = () => ({ body: { data: [], meta: { per_page: 100 } } });
 const emptyTeams: FakeRoute = () => ({ body: { data: [] } });
 
@@ -26,8 +23,6 @@ export const nbaRoutes: Record<string, FakeRoute> = {
     return (seasons.length === 0 || seasons.includes(row.season)) && query.get('season_type') === 'playoffs';
   }),
   '/nba/v1/teams': () => ({ body: readBalldontlieFixture('nba', 'teams.json') }),
-  // Only the made-up 2023 bracket's season is ranked; any other season's standings are empty.
-  '/nba/v1/standings': ({ query }) => ({ body: { data: standings2023.filter((row) => row.season === Number(query.get('season'))) } }),
   '/ncaab/v1/bracket': emptyBracket,
   '/ncaab/v1/teams': emptyTeams,
   '/ncaaw/v1/bracket': emptyBracket,

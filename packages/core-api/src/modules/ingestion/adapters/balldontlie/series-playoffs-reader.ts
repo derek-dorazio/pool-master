@@ -11,21 +11,19 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { BalldontlieRequestError } from './balldontlie-client';
-import type { DateRange, ProviderBracketMatch, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { DateRange, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import {
-  BracketShapeKind,
   playoffsScopeId,
   toPlayoffsEvent,
   toPlayoffsEvents,
   toPlayoffsFieldParticipants,
   toPlayoffsGameScoreUpdates,
+  toPlayoffSeriesGames,
   toPlayoffsTeamParticipant,
   type PlayoffGame,
   type PlayoffsLeague,
   type PlayoffTeam,
 } from './series-playoffs';
-import { hasWholeFirstRound, toPlayoffsBracket, toPlayoffSeriesGames, type PlayoffSeedRanks } from './series-playoff-bracket';
-import { participantFeedId } from './participant-feed-id';
 
 /** A league's own reads, normalized. */
 export interface PlayoffsSource {
@@ -39,10 +37,12 @@ export interface PlayoffsSource {
   /** Every team of the league. */
   teams(): Promise<PlayoffTeam[]>;
   /**
-   * Each team's seed rank within its group for a season (`series-playoff-bracket.ts`), for a league
-   * with a bracket shape; a team the standings do not rank is left out.
+   * Each team's playoff seed as the league's feed sends it for a season, by the team's feed id
+   * (`participantFeedId`), for a league whose feed sends seeds (the WNBA's `playoff_seed`); a team it seeds nowhere is
+   * left out. A league whose feed sends none has no read here: a root admin sets its seeds as the
+   * Season's bracket seats (#2182). Seeds are never worked out from a rank or a record.
    */
-  seedRanks?(season: number): Promise<PlayoffSeedRanks>;
+  seeds?(season: number): Promise<ReadonlyMap<string, number>>;
 }
 
 /** A range spanning more seasons than this reads none. */
@@ -71,64 +71,42 @@ export class PlayoffsReader {
   }
 
   /**
-   * A season's playoffs with the teams in them; null when the vendor has no postseason game yet. A
-   * league with a bracket shape also gives each series as one game, and its whole bracket once the
-   * seeds place the first round.
+   * A season's playoffs with the teams in them, each series as one game of the slate; null when
+   * the vendor has no postseason game yet. Its bracket is the Season's seats (#2182), which the
+   * field's seeds fill where the feed sends them.
    */
   async eventDetails(season: number): Promise<SportEventDetail | null> {
     const games = await this.postseasonGames(season);
     if (games.length === 0) return null;
     const { league } = this.source;
-    const participants = toPlayoffsFieldParticipants(league, games);
-    const event = { ...toPlayoffsEvent(league, season, games), participants };
-    // A league whose bracket is not built from its seeds gives no games: an admin builds its
-    // bracket, and series games alone would not keep one.
-    if (league.bracket === undefined || this.source.seedRanks === undefined) return event;
-    const readRanks = this.source.seedRanks.bind(this.source);
-    // The standings are read only once the whole first round is out, when they can seed it.
-    const ranks = hasWholeFirstRound(league, games) ? await this.unlessRefused(season, 'standings', () => readRanks(season)) : null;
-    // A bye bracket's top seeds play no first-round game, so they come from the league's teams.
-    const needsTeams = ranks !== null && ranks.size > 0 && league.bracket.kind === BracketShapeKind.BYES;
-    const byeTeams = needsTeams ? await this.unlessRefused(season, 'teams', () => this.source.teams()) : [];
-    const teams = byeTeams ?? [];
-    let bracket: ProviderBracketMatch[] | null = null;
-    // A refused read has said why already; anything else that leaves the bracket out says so here.
-    if (ranks !== null && byeTeams !== null) {
-      bracket = toPlayoffsBracket(league, games, ranks, teams);
-      if (bracket === null) {
-        this.logger?.warn(
-          { action: 'balldontlie.playoffs.bracketUnplaced', league: league.key, season, rankedTeams: ranks.size, teams: teams.length },
-          'The standings did not place a series playoffs\' whole first round, so it loads without a bracket; an admin builds it',
-        );
-      }
-    }
-    const named = new Set(bracket?.flatMap((match) => [match.homeTeamExternalId, match.awayTeamExternalId]));
-    const inField = new Set(participants.map((participant) => participant.externalId));
-    const byes = teams.filter((team) => named.has(participantFeedId(team.id)) && !inField.has(participantFeedId(team.id)));
-    const field = [...participants, ...byes.map((team) => toPlayoffsTeamParticipant(league, team))];
+    const readSeeds = this.source.seeds?.bind(this.source);
+    const seeds = readSeeds === undefined ? null : await this.unlessRefused(season, () => readSeeds(season));
+    const participants = toPlayoffsFieldParticipants(league, games)
+      .map((participant) => {
+        const seed = seeds?.get(participant.externalId);
+        return seed === undefined ? participant : { ...participant, seed };
+      });
     return {
-      ...event,
-      participants: field,
+      ...toPlayoffsEvent(league, season, games),
+      participants,
       rounds: league.rounds.length,
-      games: toPlayoffSeriesGames(games, bracket),
-      ...(bracket !== null && { bracket }),
+      games: toPlayoffSeriesGames(games),
     };
   }
 
   /**
-   * A read the bracket needs (the standings, or a bye bracket's teams), or null when the plan does
-   * not include it (a 401 or 403): the bracket is the one thing that needs it, and an admin builds
-   * it without, so the field and the series games still load. Any other failure is thrown, so an
-   * outage still shows.
+   * The feed's seeds, or null when the plan does not include the standings (a 401 or 403): the
+   * field and the series games still load, and the empty seats wait for a root admin. Any other
+   * failure is thrown, so an outage still shows.
    */
-  private async unlessRefused<Value>(season: number, what: 'standings' | 'teams', read: () => Promise<Value>): Promise<Value | null> {
+  private async unlessRefused<Value>(season: number, read: () => Promise<Value>): Promise<Value | null> {
     try {
       return await read();
     } catch (error) {
       if (!(error instanceof BalldontlieRequestError) || (error.status !== 401 && error.status !== 403)) throw error;
       this.logger?.warn(
-        { action: `balldontlie.playoffs.${what}Refused`, league: this.source.league.key, season, path: error.path, status: error.status },
-        `Read a series playoffs without its ${what}, which the plan does not include; an admin builds its bracket`,
+        { action: 'balldontlie.playoffs.standingsRefused', league: this.source.league.key, season, path: error.path, status: error.status },
+        'Read a series playoffs without its standings, which the plan does not include; a root admin sets its seeds',
       );
       return null;
     }

@@ -11,14 +11,11 @@ import {
   NBA_CONFERENCES,
   NBA_PLAYOFFS_SEASON_TYPE,
   nbaGameListSchema,
-  nbaStandingListSchema,
   nbaTeamListSchema,
-  type NbaStanding,
   type NbaGame,
   type NbaTeam,
 } from './nba-contract';
-import type { PlayoffSeedRanks } from './series-playoff-bracket';
-import { BracketShapeKind, type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
+import { type PlayoffGame, type PlayoffsLeague, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource } from './series-playoffs-reader';
 import { teamConference } from './team-conference';
 
@@ -35,13 +32,10 @@ export const NBA_PLAYOFFS: PlayoffsLeague = {
   // The 2025 season opens in October 2025; its playoffs run from April into June 2026.
   playoffYearOffset: 1,
   // September, ahead of October's opening night.
-  // Each conference seeds its own half; the West's is listed first, as an admin loads it.
-  bracket: { kind: BracketShapeKind.SEEDED, groups: ['West', 'East'] },
 };
 
 const GAMES_PATH = '/nba/v1/games';
 const TEAMS_PATH = '/nba/v1/teams';
-const STANDINGS_PATH = '/nba/v1/standings';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -86,19 +80,7 @@ export function toNbaPlayoffGame(game: NbaGame): PlayoffGame {
   };
 }
 
-/**
- * Each team's rank in its conference, the seed of the 1 to 6 seeds; the 7 and 8 seeds come from
- * the play-in, so their ranks are not their seeds, and the bracket reads them from who they meet.
- */
-export function toNbaSeedRanks(standings: readonly NbaStanding[]): PlayoffSeedRanks {
-  return new Map(standings.flatMap((standing) => {
-    const id = standing.team?.id;
-    const rank = standing.conference_rank;
-    return id === undefined || rank === undefined ? [] : [[id, rank] as const];
-  }));
-}
-
-/** The NBA's reads: a season's playoff games (never the play-in), every team, and the standings. */
+/** The NBA's reads: a season's playoff games (never the play-in) and every team. Its feed sends no seed: a root admin sets them (#2182). */
 export function nbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
   return {
     league: NBA_PLAYOFFS,
@@ -109,10 +91,6 @@ export function nbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
     async teams() {
       const page = await client.get(TEAMS_PATH, {}, nbaTeamListSchema);
       return toNbaPlayoffTeams(page.data);
-    },
-    async seedRanks(season) {
-      const page = await client.get(STANDINGS_PATH, { season }, nbaStandingListSchema);
-      return toNbaSeedRanks(page.data);
     },
   };
 }
