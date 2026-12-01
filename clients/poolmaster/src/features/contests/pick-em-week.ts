@@ -12,6 +12,7 @@ import { billedPickSides } from '@/lib/match-sides';
 
 type EntryGame = GamePicksResponse['games'][number];
 type CoveredSlot = ContestDto['coveredSlots'][number];
+type SlotWeek = NonNullable<GamePicksResponse['survivor']>['slotWeeks'][number];
 
 /**
  * A game as the pick screens read it: an entry's, or a setup's before it is saved (#1612), whose
@@ -228,12 +229,11 @@ export function weekSubmitHint(
   return null;
 }
 
-/** One week of an event: a covered slot of it (#2016), the Season slot its games are played in, and its week number. */
-export type EventWeek = Pick<CoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId'> & {
-  weekNumber: number;
-  /** The covered slot as the contest reads it, for its name (`slotLabel`). */
-  slot: CoveredSlot;
-};
+/**
+ * One week of an event: a covered slot of it (#2016) as the API names and numbers it, and the
+ * Season slot its games are played in.
+ */
+export type EventWeek = SlotWeek & Pick<CoveredSlot, 'seasonSlotId'>;
 
 /**
  * The event's weeks, in play order: each covered slot of it the survivor season counts (#2016).
@@ -241,15 +241,15 @@ export type EventWeek = Pick<CoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId'
  * of its own. Empty outside a survivor pool.
  */
 export function eventWeeks(contest: Pick<ContestDto, 'coveredSlots'>, gamePicks: Pick<GamePicksResponse, 'survivor'>): EventWeek[] {
-  return (gamePicks.survivor?.slotWeeks ?? []).flatMap(({ contestSeasonSlotId, weekNumber }) => {
-    const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-    return slot === undefined ? [] : [{ contestSeasonSlotId, seasonSlotId: slot.seasonSlotId, weekNumber, slot }];
+  return (gamePicks.survivor?.slotWeeks ?? []).flatMap((week) => {
+    const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === week.contestSeasonSlotId);
+    return slot === undefined ? [] : [{ ...week, seasonSlotId: slot.seasonSlotId }];
   });
 }
 
-/** Whether the week is a survivor pool's playoff (#785): several covered slots of one event, a pick in each. */
+/** Whether the week is a survivor pool's playoff (#785): its weeks are rounds of one event, as the API flags them. */
 export function isPlayoffSurvivor(gamePicks: Pick<GamePicksResponse, 'contestType' | 'survivor'>): boolean {
-  return isSurvivorWeek(gamePicks) && (gamePicks.survivor?.slotWeeks.length ?? 0) > 1;
+  return isSurvivorWeek(gamePicks) && (gamePicks.survivor?.slotWeeks.some((week) => week.roundOfEvent) ?? false);
 }
 
 /**

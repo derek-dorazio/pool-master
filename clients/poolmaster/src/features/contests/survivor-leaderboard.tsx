@@ -1,6 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
 import { Lock, X } from 'lucide-react';
-import { slotLabel } from '@poolmaster/shared/display-strings';
 import { ContestEntryStatus, SportEventStatus, SurvivorWeekOutcome, describeSurvivorRules } from '@poolmaster/shared/domain';
 import type { ContestDto, GamePicksResponse } from '@/lib/api';
 import { Chip, DetailsPeek, PeekCard, Text, cn, formatCount, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
@@ -15,7 +14,6 @@ import {
   survivorCurrentWeek,
   survivorDetailWeeks,
   survivorEarlierLabel,
-  isRoundOfEvent,
   survivorGameLine,
   survivorPickOf,
   survivorResultLine,
@@ -67,7 +65,7 @@ function useOwnWeekTeams(contest: ContestDto, ownEntryIds: readonly string[], we
     }
     const weeks = eventWeeks(contest, picks);
     const slot = weeks.find((each) => each.contestSeasonSlotId === week.contestSeasonSlotId);
-    return survivorPickTeam(weeks.length > 1 && slot !== undefined ? slotWeek(picks, slot, weeks) : picks)?.name ?? null;
+    return survivorPickTeam(slot?.roundOfEvent === true ? slotWeek(picks, slot, weeks) : picks)?.name ?? null;
   };
   return new Map(ownEntryIds.flatMap((entryId, index) => {
     const team = teamOf(reads[index]?.data);
@@ -164,11 +162,8 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
   const { leagueCode, viewer } = useContestLeague(contest.leagueId);
   const mySquadId = viewer.mySquadId;
   const board = leaderboardQuery.data;
-  // A playoff's rounds (#785) are each a covered slot of its event, named by the slot (#2016).
-  const weekName: SurvivorWeekName = (week) => {
-    const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === week.contestSeasonSlotId);
-    return slot !== undefined && isRoundOfEvent(week, board?.weeks ?? []) ? slotLabel(slot) : week.name;
-  };
+  // The API names each week, a playoff's rounds by their slots (#785, #2016).
+  const weekName: SurvivorWeekName = (week) => week.name;
   const current = survivorCurrentWeek(board?.weeks ?? []);
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
   const ownTeams = useOwnWeekTeams(contest, current.week && current.week.status !== SportEventStatus.COMPLETED ? ownEntryIds : [], current.week);
@@ -206,7 +201,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
       };
     });
     if (earlier.length > 0) {
-      const label = survivorEarlierLabel(earlier.map((detail) => detail.week), board.weeks);
+      const label = survivorEarlierLabel(earlier.map((detail) => detail.week));
       rows.push({
         id: 'earlier',
         testId: `${TEST_ID}-detail-earlier-${entry.entryId}`,

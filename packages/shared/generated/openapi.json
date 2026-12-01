@@ -45358,7 +45358,11 @@
                 },
                 "name": {
                   "type": "string",
-                  "description": "The event's name. A week that is one of several covered slots of its event (a playoff round) is named by its slot, which the contest's `coveredSlots` describes."
+                  "description": "What the week is called: the event's name, or for one of several covered slots of its event (a playoff round), its slot's label (\"Divisional Round\")."
+                },
+                "roundOfEvent": {
+                  "type": "boolean",
+                  "description": "Whether the week is one of several covered slots of its event (#785, #2016): a playoff's round, shown as a round rather than a week."
                 },
                 "startDate": {
                   "type": "string",
@@ -45391,6 +45395,7 @@
                 "sportEventId",
                 "weekNumber",
                 "name",
+                "roundOfEvent",
                 "startDate",
                 "status",
                 "started",
@@ -46230,11 +46235,21 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "1 for the contest's first week."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "What the week is called, as on the survivor leaderboard: its slot's label for a playoff round, else the event's name."
+                    },
+                    "roundOfEvent": {
+                      "type": "boolean",
+                      "description": "Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard."
                     }
                   },
                   "required": [
                     "contestSeasonSlotId",
-                    "weekNumber"
+                    "weekNumber",
+                    "name",
+                    "roundOfEvent"
                   ],
                   "additionalProperties": false
                 },

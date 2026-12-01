@@ -65,6 +65,8 @@ export interface PredictionSeason {
   firstSlotId: string | null;
   /** Each of the event's covered slots to its week number in the contest (#2016). */
   weekNumberOfSlot: ReadonlyMap<string, number>;
+  /** The event's weeks in play order, each named and flagged as the survivor season decides (#2016). */
+  slotWeeks: readonly SurvivorSlotWeek[];
   /** The week number of the event's first covered slot. */
   firstWeekNumber: number;
   /**
@@ -73,6 +75,14 @@ export interface PredictionSeason {
    * a week that has not started, is cancelled, or comes after the entry went out.
    */
   outcomeOfSlot: ReadonlyMap<string, SurvivorWeekOutcome | null>;
+}
+
+/** One of an event's survivor weeks as its pick screen names it (#2016). */
+export interface SurvivorSlotWeek {
+  contestSeasonSlotId: string;
+  weekNumber: number;
+  name: string;
+  roundOfEvent: boolean;
 }
 
 /** One pick as the week's rules read it: the team it says wins (#2016: no tie picks). */

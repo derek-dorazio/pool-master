@@ -32,7 +32,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   ContestEntryStatus,
   ContestStatus,
-  MatchStatus,
   PickEmMode,
   ContestType,
   contestEntrySlotStatus,
@@ -85,6 +84,7 @@ import {
   type PicksScore,
   type PredictionIssue,
   type PredictionSeason,
+  type SurvivorSlotWeek,
   type WeekPrediction,
 } from './prediction-engines/prediction-engine';
 import { selectionErrors, type SelectionError } from './selection-errors';
@@ -209,7 +209,7 @@ export interface GamePicksSurvivorView {
   /** The teams, by participant, the entry picked in its other submitted weeks, each with the week number it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
   usedTeams: { participantId: string; weekNumber: number }[] | null;
   /** The week number of each of this event's covered slots, in play order (#2016). */
-  slotWeeks: { contestSeasonSlotId: string; weekNumber: number }[];
+  slotWeeks: SurvivorSlotWeek[];
 }
 
 /** A game setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
@@ -745,7 +745,7 @@ export class PredictionService {
 
   /**
    * What a game setup's rules make of an event: the games an entry picks (never a cancelled
-   * game, and in a bracket only its covered rounds', #2014), the mode and spread, whether ties may be picked, the
+   * game, and only its covered slots', #2014, #2016), the mode and spread, whether ties may be picked, the
    * window the picks close on, the seeds and withdrawals a bracket resolves with, and the
    * tiebreaker game. A saved week and a setup's preview both start here.
    */
@@ -756,9 +756,9 @@ export class PredictionService {
     matches: SportEventRoundMatch[],
     field: SportEventParticipant[],
   ): WeekSetup {
-    const games = rules.contestType === ContestType.BRACKET
-      ? contestBracketGames(matches, coverage)
-      : matches.filter((match) => match.status !== MatchStatus.CANCELLED);
+    // Every contest type picks only its covered slots' games (#2014, #2016): a survivor pick on a
+    // play-in the template leaves out would count toward no week and still use its team up.
+    const games = contestBracketGames(matches, coverage);
     const engine = getPredictionEngine(rules.contestType);
     return {
       engine,
@@ -819,6 +819,7 @@ export class PredictionService {
       slotOfGame: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const))),
       firstSlotId: first?.contestSeasonSlotId ?? null,
       weekNumberOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, week.weekNumber])),
+      slotWeeks: ownWeeks.map(({ contestSeasonSlotId, weekNumber, name, roundOfEvent }) => ({ contestSeasonSlotId, weekNumber, name, roundOfEvent })),
       firstWeekNumber: first?.weekNumber ?? 1,
       outcomeOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, outcomeOfRun.get(week.contestSeasonSlotId) ?? null])),
     };
@@ -868,7 +869,7 @@ export class PredictionService {
         usedTeams: ownEntry
           ? [...context.season.usedTeamWeeks].map(([participantId, weekNumber]) => ({ participantId, weekNumber }))
           : null,
-        slotWeeks: [...context.season.weekNumberOfSlot].map(([contestSeasonSlotId, weekNumber]) => ({ contestSeasonSlotId, weekNumber })),
+        slotWeeks: [...context.season.slotWeeks],
       },
       status,
       submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,

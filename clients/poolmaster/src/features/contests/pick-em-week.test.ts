@@ -18,6 +18,7 @@ import {
 } from './pick-em-week';
 import { NFL_TEAMS, WEEK_1_START, pickEmWeekFixture, playoffSurvivorContestFixture, playoffSurvivorFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { awayAtHomeSides, neutralSides } from './test/game-pick-sides';
+import { PLAYOFF_ROUND_SLOTS } from './test/round-slots';
 
 const id = (team: { sportEventParticipantId: string }) => team.sportEventParticipantId;
 
@@ -149,7 +150,7 @@ describe('survivor week helpers', () => {
   });
 
   it('lets an entry that is out change nothing, and keeps a pick whose game has kicked off as the week\'s', () => {
-    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1 }] } }))).toBe(false);
+    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }] } }))).toBe(false);
     const kickedOff = week1Games({ 2: { locked: true, pick: weekPick(NFL_TEAMS.chiefs) } });
     expect(canChangeWeek(survivorWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(false);
     expect(canChangeWeek(pickEmWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(true);
@@ -157,16 +158,16 @@ describe('survivor week helpers', () => {
 });
 
 describe('playoff survivor helpers', () => {
-  it('reads a survivor event with several rounds as a playoff, and a one-round week as a regular week', () => {
+  it('reads a survivor event whose weeks the API flags as rounds as a playoff, and a regular week as a week', () => {
     expect(isPlayoffSurvivor(playoffSurvivorFixture())).toBe(true);
     expect(isPlayoffSurvivor(survivorWeekFixture())).toBe(false);
   });
 
-  it('reads each covered slot of the event as a week, in the order the survivor season counts them, named by its slot', () => {
+  it('reads each covered slot of the event as a week, in the order and by the names the API gives, with the Season slot its games are played in', () => {
     const weeks = eventWeeks(playoffSurvivorContestFixture(), playoffSurvivorFixture());
-    expect(weeks.map((week) => [week.contestSeasonSlotId, week.weekNumber, week.slot.name])).toEqual([
-      ['slot-round-1', 1, 'Conference Championship'],
-      ['slot-round-2', 2, 'Super Bowl'],
+    expect(weeks.map((week) => [week.contestSeasonSlotId, week.weekNumber, week.name, week.seasonSlotId])).toEqual([
+      ['slot-round-1', 1, 'Conference Championship', PLAYOFF_ROUND_SLOTS[0].seasonSlotId],
+      ['slot-round-2', 2, 'Super Bowl', PLAYOFF_ROUND_SLOTS[1].seasonSlotId],
     ]);
     expect(eventWeeks(playoffSurvivorContestFixture(), pickEmWeekFixture())).toEqual([]);
   });

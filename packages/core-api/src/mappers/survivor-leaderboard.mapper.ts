@@ -12,6 +12,8 @@ export interface SurvivorLeaderboardWeekRow {
   sportEventId: string;
   weekNumber: number;
   name: string;
+  /** Whether the week is one of several covered slots of its event (a playoff round). */
+  roundOfEvent: boolean;
   startDate: Date;
   status: SportEventStatus;
   started: boolean;

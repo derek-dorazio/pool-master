@@ -49,8 +49,11 @@ const later = (when: Date, hours: number) => new Date(when.getTime() + hours * H
 type Team = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6' | 'T7' | 'T8';
 type Name = 'Alice' | 'Bob' | 'Cara' | 'Dan';
 
-/** `untimedLaterRounds`: the later rounds' games have no time yet, as before their round is set. */
-function setup(options: { untimedLaterRounds?: boolean } = {}) {
+/**
+ * `untimedLaterRounds`: the later rounds' games have no time yet, as before their round is set.
+ * `leaveOutRound1`: the contest covers rounds 2 and 3 only, as a template that leaves a play-in out.
+ */
+function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean } = {}) {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
   const league = world.addLeague();
@@ -67,13 +70,18 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
     [2, world.addSeasonSlot(playoffs.id, { startsAt: ROUND_2, status: SeasonSlotStatus.SCHEDULED })],
     [3, world.addSeasonSlot(playoffs.id, { startsAt: FINAL, status: SeasonSlotStatus.SCHEDULED })],
   ]);
+  /** A later round's Season slot and the slot definition it plays. */
+  const laterSlot = (roundNumber: number) => {
+    const seasonSlotId = expectDefined(roundSlotIds.get(roundNumber));
+    return { seasonSlotId, slotDefinitionId: expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId };
+  };
   /** A later-round game, its teams not yet known, in its round's Season slot. */
   const laterGame = (matchNumber: number, roundNumber: number, kickoff: Date): SportEventRoundMatch => withHomeAway({
     ...round1[0],
     id: `game-${matchNumber}`,
     matchNumber,
     roundNumber,
-    slot: { ...round1[0].slot, seasonSlotId: expectDefined(roundSlotIds.get(roundNumber)) },
+    slot: { ...round1[0].slot, ...laterSlot(roundNumber) },
     scheduledDate: options.untimedLaterRounds === true ? null : kickoff,
   }, { homeSportEventParticipantId: null, awaySportEventParticipantId: null, homeScore: null, awayScore: null });
   const g5 = laterGame(5, 2, ROUND_2);
@@ -86,6 +94,9 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
     status: ContestStatus.OPEN,
     contestType: ContestType.SURVIVOR,
     sportEventIds: [playoffs.id],
+    ...(options.leaveOutRound1 === true
+      ? { coveredSeasonSlotIds: world.coverageOfEvents([playoffs.id]).coveredSeasonSlotIds.filter((id) => id !== round1[0].slot.seasonSlotId) }
+      : {}),
   });
   world.addConfiguration(contest.id, {
     configJson: { contestType: ContestType.SURVIVOR },
@@ -208,6 +219,12 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
     expect(submitted.status).toBe(ContestEntryStatus.SUBMITTED);
   });
 
+  it('refuses a pick on a game of a round the contest leaves out, such as a play-in, so it counts toward no week and uses up no team', async () => {
+    const context = setup({ leaveOutRound1: true });
+    await expectRefused(context.save('Alice', 2, 'T3'), 'PREDICTION_GAME_NOT_FOUND', 404);
+    expect(context.storedPicks('Alice')).toEqual([]);
+  });
+
   it('refuses a later round\'s pick before that round\'s teams are placed', async () => {
     const context = setup();
     await expectRefused(context.save('Alice', 5, 'T1'), 'PREDICTION_TEAM_NOT_IN_GAME', 400);
@@ -262,7 +279,7 @@ describe('Playoff survivor rounds whose games have no time yet', () => {
 });
 
 describe('Playoff survivor leaderboard and settlement', () => {
-  it('shows a week per covered round, and ranks entries by rounds survived: a round started with no pick, even for want of an unused team, puts the entry out', async () => {
+  it('shows a week per covered round, each flagged a round of the playoffs and named by its slot, and ranks entries by rounds survived: a round started with no pick, even for want of an unused team, puts the entry out', async () => {
     const context = setup();
     await context.playRound1();
     await playOut(context);
@@ -270,6 +287,9 @@ describe('Playoff survivor leaderboard and settlement', () => {
 
     expect(board.weeks.map((week) => week.weekNumber)).toEqual([1, 2, 3]);
     expect(new Set(board.weeks.map((week) => week.contestSeasonSlotId)).size).toBe(3);
+    // Each is a round of the playoffs, so each is flagged so and named by its slot, never the event.
+    expect(board.weeks.map((week) => week.roundOfEvent)).toEqual([true, true, true]);
+    expect(board.weeks.filter((week) => week.name === 'Playoffs')).toEqual([]);
     expect(board.weeks.map((week) => week.aliveCount)).toEqual([3, 2, 1]);
     const rows = Object.fromEntries(board.entries.map((entry) => [entry.entryName, entry]));
     expect(Object.fromEntries(Object.entries(rows).map(([name, entry]) => [name, [entry.alive, entry.eliminatedInWeek, entry.weeksSurvived, entry.displayPosition]])))

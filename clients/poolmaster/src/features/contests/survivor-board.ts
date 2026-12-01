@@ -20,14 +20,6 @@ const SCORE_DASH = '–⁠';
 /** How many of an opened entry's weeks show; earlier ones open from one line. */
 export const SURVIVOR_SHOWN_WEEKS = 6;
 
-/**
- * Whether the week is one of several of its event's (#785): a playoff's covered rounds, each a
- * week, named by its slot rather than by the event.
- */
-export function isRoundOfEvent(week: Pick<SurvivorWeek, 'sportEventId'>, weeks: readonly Pick<SurvivorWeek, 'sportEventId'>[]): boolean {
-  return weeks.filter((each) => each.sportEventId === week.sportEventId).length > 1;
-}
-
 /** The entry's pick for a week of the board, if it has a cell there. */
 export function survivorPickOf(entry: SurvivorRow, week: Pick<SurvivorWeek, 'contestSeasonSlotId'>): SurvivorPick | undefined {
   return entry.weeks.find((cell) => cell.contestSeasonSlotId === week.contestSeasonSlotId);
@@ -171,12 +163,9 @@ export function survivorDetailWeeks(entry: SurvivorRow, weeks: readonly Survivor
   return played.reverse();
 }
 
-/**
- * The line that opens an entry's earlier weeks: "Weeks 1–6", or a playoff's "Earlier rounds".
- * `allWeeks` are the board's, which tell a playoff's rounds.
- */
-export function survivorEarlierLabel(weeks: readonly SurvivorWeek[], allWeeks: readonly SurvivorWeek[]): string {
-  if (weeks.some((week) => isRoundOfEvent(week, allWeeks))) {
+/** The line that opens an entry's earlier weeks: "Weeks 1–6", or a playoff's "Earlier rounds". */
+export function survivorEarlierLabel(weeks: readonly SurvivorWeek[]): string {
+  if (weeks.some((week) => week.roundOfEvent)) {
     return displayString('word.earlierRounds');
   }
   const numbers = weeks.map((week) => week.weekNumber);

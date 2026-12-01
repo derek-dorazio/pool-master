@@ -30,7 +30,7 @@
  * whose places each email records for the next.
  */
 
-import { roundLabels, slotLabel } from '@poolmaster/shared/display-strings';
+import { roundLabels } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntrySlotStandingRepository,
@@ -496,7 +496,7 @@ export class LiveStandings implements DueNotifications {
       outThisWeek.set(entry.entryId, {
         entryName: entry.entryName,
         team: entry.weeks.find((candidate) => candidate.contestSeasonSlotId === week.contestSeasonSlotId)?.team ?? null,
-        roundName: eventWeeks.length > 1 ? slotNameOf(contest, week.contestSeasonSlotId) : null,
+        roundName: week.roundOfEvent ? week.name : null,
       });
     }
     return {
@@ -661,8 +661,3 @@ function cutNews(
   });
 }
 
-/** What a covered slot is called (a playoff round's week): its label, or null when the contest does not cover it. */
-function slotNameOf(contest: Pick<Contest, 'coveredSlots'>, contestSeasonSlotId: string): string | null {
-  const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-  return slot === undefined ? null : slotLabel(slot);
-}

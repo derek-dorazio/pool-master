@@ -1564,11 +1564,12 @@ export class ContestService {
 
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
-      weeks: season.weeks.map(({ contestSeasonSlotId, event, weekNumber, started, cancelled }, index) => ({
+      weeks: season.weeks.map(({ contestSeasonSlotId, event, weekNumber, name, roundOfEvent, started, cancelled }, index) => ({
         contestSeasonSlotId,
         sportEventId: event.id,
         weekNumber,
-        name: event.name,
+        name,
+        roundOfEvent,
         startDate: event.startDate,
         status: event.status,
         started,

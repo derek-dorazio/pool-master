@@ -584,6 +584,7 @@ describe('LiveStandings.queueDue', () => {
         contestSeasonSlotId: `slot-${sportEventId}`,
         sportEventId,
         name: `Week ${String(index + 1)}`,
+        roundOfEvent: false,
         startDate: new Date(0),
         status: index === 0 ? SportEventStatus.COMPLETED : SportEventStatus.SCHEDULED,
         started: index === 0,
@@ -685,6 +686,7 @@ describe('LiveStandings.queueDue', () => {
         sportEventId,
         weekNumber: index + 1,
         name: `Week ${String(index + 1)}`,
+        roundOfEvent: false,
         startDate: new Date(0),
         status: index === 0 ? SportEventStatus.COMPLETED : SportEventStatus.SCHEDULED,
         started: index === 0,
@@ -1048,13 +1050,10 @@ describe('LiveStandings.queueDue', () => {
       { entryId: 'e1', squad: ben.squad, position: 1, weeksSurvived: 1 },
       { entryId: 'e2', squad: ben.squad, position: 2, weeksSurvived: 0, outInWeek1: { team: 'Chicago Bears' } },
     ]);
-    // Week 1's event plays a second covered slot (a playoff's next round), so the week is named by its slot.
-    const covered = expectDefined(contest.coveredSlots.find((each) => each.sportEventId === week1.id));
-    const slot = { ...covered, name: 'Divisional Round' };
-    world.contests.set(contest.id, { ...contest, coveredSlots: contest.coveredSlots.map((each) => (each === covered ? slot : each)) });
-    board.weeks[0] = { ...board.weeks[0], contestSeasonSlotId: slot.contestSeasonSlotId };
-    board.weeks[1] = { ...board.weeks[1], sportEventId: week1.id };
-    board.entries[1] = { ...board.entries[1], weeks: board.entries[1].weeks.map((week, index) => (index === 0 ? { ...week, contestSeasonSlotId: slot.contestSeasonSlotId } : week)) };
+    // Week 1's event plays a second covered slot (a playoff's next round), so the board names the
+    // week by its slot and flags it a round of its event: the email reads both as they are.
+    board.weeks[0] = { ...board.weeks[0], name: 'Divisional Round', roundOfEvent: true };
+    board.weeks[1] = { ...board.weeks[1], sportEventId: week1.id, roundOfEvent: true };
     survivorBoards.set(contest.id, board);
 
     await standings().queueDue(after(settledAt, 31));

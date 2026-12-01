@@ -200,7 +200,7 @@ describe('Survivor contest leaderboard', () => {
 
   it('lists an opened entry\'s latest six weeks and opens its earlier weeks from one line', async () => {
     const weeks = Array.from({ length: 8 }, (_, index) => ({
-      contestSeasonSlotId: `slot-week-${index + 1}`, sportEventId: `week-${index + 1}`, weekNumber: index + 1, roundNumber: 1, roundCount: 1, name: `Week ${index + 1}`,
+      contestSeasonSlotId: `slot-week-${index + 1}`, sportEventId: `week-${index + 1}`, weekNumber: index + 1, name: `Week ${index + 1}`, roundOfEvent: false,
       startDate: '2026-09-10T00:00:00.000Z', status: 'COMPLETED' as const, started: true, aliveCount: 1,
     }));
     const board = survivorLeaderboardFixture();
@@ -210,7 +210,7 @@ describe('Survivor contest leaderboard', () => {
       entries: [{
         ...morgan,
         weeksSurvived: 8,
-        weeks: weeks.map((week) => ({ contestSeasonSlotId: `slot-${week.sportEventId}`, sportEventId: week.sportEventId, roundNumber: 1, outcome: 'SURVIVED' as const, team: 'Chiefs', teamShortName: 'KC', game: null })),
+        weeks: weeks.map((week) => ({ contestSeasonSlotId: `slot-${week.sportEventId}`, sportEventId: week.sportEventId, outcome: 'SURVIVED' as const, team: 'Chiefs', teamShortName: 'KC', game: null })),
       }],
     }));
     renderLeaderboard();

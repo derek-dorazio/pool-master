@@ -33,7 +33,7 @@ function game(overrides: Partial<NonNullable<Pick['game']>> = {}): NonNullable<P
 
 function week(weekNumber: number, overrides: Partial<Week> = {}): Week {
   return {
-    contestSeasonSlotId: `slot-week-${weekNumber}`, sportEventId: `week-${weekNumber}`, weekNumber, name: `Week ${weekNumber}`,
+    contestSeasonSlotId: `slot-week-${weekNumber}`, sportEventId: `week-${weekNumber}`, weekNumber, name: `Week ${weekNumber}`, roundOfEvent: false,
     startDate: '2026-09-01T00:00:00.000Z', status: 'COMPLETED', started: true, aliveCount: 2, ...overrides,
   };
 }
@@ -155,12 +155,10 @@ describe('survivorDetailWeeks', () => {
 
 describe('survivorEarlierLabel', () => {
   it('names a run of earlier weeks by their numbers, and a playoff\'s earlier rounds as rounds', () => {
-    const season = [week(1), week(2), week(6)];
-    expect(survivorEarlierLabel([week(6), week(1)], season)).toBe('Weeks 1–6');
-    expect(survivorEarlierLabel([week(1)], season)).toBe('Week 1');
-    // A playoff's rounds are covered slots of one event, each a week of its own.
-    const playoff = [1, 2, 3].map((weekNumber) => week(weekNumber, { sportEventId: 'playoffs' }));
-    expect(survivorEarlierLabel(playoff.slice(0, 2).reverse(), playoff)).toBe('Earlier rounds');
+    expect(survivorEarlierLabel([week(6), week(1)])).toBe('Weeks 1–6');
+    expect(survivorEarlierLabel([week(1)])).toBe('Week 1');
+    // A playoff's rounds are covered slots of one event, each a week the API flags a round.
+    expect(survivorEarlierLabel([week(2, { roundOfEvent: true }), week(1, { roundOfEvent: true })])).toBe('Earlier rounds');
   });
 });
 

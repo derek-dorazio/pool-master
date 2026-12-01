@@ -1,4 +1,4 @@
-import { displayString, enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
@@ -134,15 +134,15 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const kickoff = firstKickoff(gamePicks.games);
   const isSurvivor = isSurvivorWeek(gamePicks);
   const eliminatedInWeek = gamePicks.survivor?.eliminatedInWeek ?? null;
-  // A week that is one of this playoff's covered slots is named by its slot; any other by its number.
+  // A week that is one of this playoff's covered slots goes by the name the API gives it; any other by its number.
   const weekOfNumber = (weekNumber: number | null) => (isPlayoff ? weeks.find((each) => each.weekNumber === weekNumber) ?? null : null);
   const eliminatedWeek = weekOfNumber(eliminatedInWeek);
   // A used team names the week it was picked in.
   const usedWeekName = (weekNumber: number) => {
     const used = weekOfNumber(weekNumber);
-    return used === null ? displayString('word.weekNumber', { n: weekNumber }) : slotLabel(used.slot);
+    return used === null ? displayString('word.weekNumber', { n: weekNumber }) : used.name;
   };
-  const eliminatedIn = eliminatedWeek !== null ? `the ${slotLabel(eliminatedWeek.slot)}` : `week ${eliminatedInWeek ?? ''}`;
+  const eliminatedIn = eliminatedWeek !== null ? `the ${eliminatedWeek.name}` : `week ${eliminatedInWeek ?? ''}`;
   const roundNeedsPick = isPlayoff && week !== weeks.at(0) && canChangeWeek(gamePicks) && gamePicks.pickedCount === 0;
   const survivorTeam = isSurvivor ? survivorPickTeam(gamePicks) : null;
 
@@ -231,7 +231,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
         <FormField className="max-w-md" label="Round">
           <Select data-testid="survivor-round-switcher" onChange={(event) => setRequestedSlotId(event.target.value)} value={week?.contestSeasonSlotId ?? ''}>
             {weeks.map((each) => (
-              <option key={each.contestSeasonSlotId} value={each.contestSeasonSlotId}>{slotLabel(each.slot)}</option>
+              <option key={each.contestSeasonSlotId} value={each.contestSeasonSlotId}>{each.name}</option>
             ))}
           </Select>
         </FormField>

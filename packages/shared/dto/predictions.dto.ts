@@ -89,6 +89,8 @@ export const GamePicksSurvivorDtoSchema = z.object({
   slotWeeks: z.array(z.object({
     contestSeasonSlotId: z.uuid().describe('A covered slot of this event (#2016).'),
     weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
+    name: z.string().describe('What the week is called, as on the survivor leaderboard: its slot\'s label for a playoff round, else the event\'s name.'),
+    roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard.'),
   })).describe('The week number each of this event\'s covered slots is (#2016): a regular-season week\'s one slot, or each round of a playoff, in play order.'),
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
@@ -220,7 +222,8 @@ export const SurvivorLeaderboardWeekDtoSchema = z.object({
   contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry\'s weeks and a screen\'s week key by.'),
   sportEventId: z.uuid(),
   weekNumber: z.number().int().describe('1 for the contest\'s first week, by start date.'),
-  name: z.string().describe('The event\'s name. A week that is one of several covered slots of its event (a playoff round) is named by its slot, which the contest\'s `coveredSlots` describes.'),
+  name: z.string().describe('What the week is called: the event\'s name, or for one of several covered slots of its event (a playoff round), its slot\'s label ("Divisional Round").'),
+  roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (#785, #2016): a playoff\'s round, shown as a round rather than a week.'),
   startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
   status: z.enum(SportEventStatus),
   started: z.boolean().describe('Whether the week\'s first game has kicked off: an entry not submitted by then is out.'),

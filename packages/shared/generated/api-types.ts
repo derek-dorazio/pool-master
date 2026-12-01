@@ -19227,8 +19227,10 @@ export interface components {
                 sportEventId: string;
                 /** @description 1 for the contest's first week, by start date. */
                 weekNumber: number;
-                /** @description The event's name. A week that is one of several covered slots of its event (a playoff round) is named by its slot, which the contest's `coveredSlots` describes. */
+                /** @description What the week is called: the event's name, or for one of several covered slots of its event (a playoff round), its slot's label ("Divisional Round"). */
                 name: string;
+                /** @description Whether the week is one of several covered slots of its event (#785, #2016): a playoff's round, shown as a round rather than a week. */
+                roundOfEvent: boolean;
                 /**
                  * Format: date-time
                  * @description The week's first kickoff.
@@ -19514,6 +19516,10 @@ export interface components {
                     contestSeasonSlotId: string;
                     /** @description 1 for the contest's first week. */
                     weekNumber: number;
+                    /** @description What the week is called, as on the survivor leaderboard: its slot's label for a playoff round, else the event's name. */
+                    name: string;
+                    /** @description Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard. */
+                    roundOfEvent: boolean;
                 }[];
             } | null;
             /**

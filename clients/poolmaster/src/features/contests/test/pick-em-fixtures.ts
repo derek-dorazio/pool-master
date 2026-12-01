@@ -219,7 +219,7 @@ export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}):
   return pickEmWeekFixture({
     contestType: 'SURVIVOR',
     mode: null,
-    survivor: { eliminatedInWeek: null, usedTeams: [{ participantId: NFL_TEAMS.bills.participantId, weekNumber: 1 }], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 2 }] },
+    survivor: { eliminatedInWeek: null, usedTeams: [{ participantId: NFL_TEAMS.bills.participantId, weekNumber: 1 }], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 2, name: 'Week 2', roundOfEvent: false }] },
     tiebreakerMatchId: null,
     points: null,
     maxPossiblePoints: null,
@@ -235,8 +235,8 @@ export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboar
   return {
     contestId: 'contest-1',
     weeks: [
-      { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', weekNumber: 1, name: 'Week 1', startDate: WEEK_1_START, status: 'COMPLETED', started: true, aliveCount: 2 },
-      { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', weekNumber: 2, name: 'Week 2', startDate: WEEK_2_START, status: 'IN_PROGRESS', started: true, aliveCount: 1 },
+      { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false, startDate: WEEK_1_START, status: 'COMPLETED', started: true, aliveCount: 2 },
+      { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', weekNumber: 2, name: 'Week 2', roundOfEvent: false, startDate: WEEK_2_START, status: 'IN_PROGRESS', started: true, aliveCount: 1 },
     ],
     entries: [
       {
@@ -277,7 +277,7 @@ export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {
     sportEventId: 'playoffs',
     status: 'SUBMITTED',
     submittedAt: '2099-09-01T12:00:00.000Z',
-    survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1 }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2 }] },
+    survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] },
     games,
     ...overrides,
   });
@@ -305,7 +305,9 @@ export function playoffSurvivorContestFixture(overrides: Partial<ContestDto> = {
  */
 export function playoffSurvivorLeaderboardFixture(): SurvivorLeaderboardResponse {
   const week = (roundNumber: number, aliveCount: number, started: boolean) => ({
-    contestSeasonSlotId: `slot-round-${String(roundNumber)}`, sportEventId: 'playoffs', weekNumber: roundNumber, name: 'Playoffs',
+    contestSeasonSlotId: `slot-round-${String(roundNumber)}`, sportEventId: 'playoffs', weekNumber: roundNumber,
+    // Each round of the playoff is a week of its own, named by its slot.
+    name: PLAYOFF_ROUND_SLOTS[roundNumber - 1]?.name ?? 'Playoffs', roundOfEvent: true,
     startDate: WEEK_1_START, status: 'IN_PROGRESS' as const, started, aliveCount,
   });
   return survivorLeaderboardFixture({
