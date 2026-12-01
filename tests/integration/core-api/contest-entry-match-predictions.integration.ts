@@ -110,8 +110,8 @@ async function createWeek(label: string, startDate: Date) {
   return { event, game };
 }
 
-/** A league with a squad, a PICK_EM contest over `sportEventIds`, and one entry in it. */
-async function createPickEmEntry(sportEventIds: string[]) {
+/** A league with a squad, a contest over `sportEventIds` (pick'em unless named), and one entry in it. */
+async function createPickEmEntry(sportEventIds: string[], selectionType: 'PICK_EM' | 'SURVIVOR' | 'TIERED' = 'PICK_EM') {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const owner = await createTestUser({ displayName: `Pickem Repo ${suffix}` });
@@ -127,7 +127,7 @@ async function createPickEmEntry(sportEventIds: string[]) {
     sportEventIds,
     name: `Confidence ${suffix}`,
     status: ContestStatus.OPEN,
-    selectionType: 'PICK_EM',
+    selectionType,
   });
   for (const sportEventId of sportEventIds) slotOfEvent.set(sportEventId, expectDefined(entrySlotOfEvent(contest, sportEventId) ?? undefined));
   const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });
@@ -720,5 +720,140 @@ describe('the no tie picks migration (#2016)', () => {
       { column_name: 'sport_event_participant_id', is_nullable: 'NO' },
       { column_name: 'sport_event_round_match_side_id', is_nullable: 'NO' },
     ]);
+  });
+});
+
+describe('the contest entry slots migration (#2016)', () => {
+  const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218034800_contest_entry_slots/migration.sql');
+  /** The tables as they were before the migration: an entry's state per event, and a roster entry's own guess. */
+  const PUT_BACK = [
+    'DROP TABLE "contest_entry_slots"',
+    'DROP INDEX "contest_season_slots_contest_id_id_key"',
+    'ALTER TABLE "contest_entries" ADD COLUMN "tiebreaker_value" INTEGER',
+    `CREATE TABLE "contest_entry_events" (
+      "id" UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+      "contest_entry_id" UUID NOT NULL REFERENCES "contest_entries"("id") ON DELETE CASCADE,
+      "sport_event_id" UUID NOT NULL REFERENCES "sport_events"("id"),
+      "status" "PrismaContestEntryStatus" NOT NULL DEFAULT 'DRAFT',
+      "submitted_at" TIMESTAMPTZ,
+      "tiebreaker_value" INTEGER,
+      "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+  ];
+  class Rollback extends Error {}
+  type OldEventRow = { entryId: string; sportEventId: string; status: ContestEntryStatus; submittedAt: Date | null; tiebreakerValue: number | null };
+  type SlotRow = { entry: string; slot: string; status: string; submittedAt: Date | null; tiebreakerValue: number | null };
+
+  /** The migration's statements in order; a DO block's own semicolons stay inside it. */
+  function migrationStatements(): string[] {
+    const text = readFileSync(MIGRATION, 'utf8').replace(/^\s*--.*$/gm, '');
+    const statements: string[] = [];
+    let current = '';
+    let inBlock = false;
+    for (const line of text.split('\n')) {
+      current += `${line}\n`;
+      if (line.includes('$$')) inBlock = (line.match(/\$\$/g) ?? []).length % 2 === 1 ? !inBlock : inBlock;
+      if (!inBlock && /;\s*$/.test(line)) {
+        statements.push(current.trim().replace(/;$/, ''));
+        current = '';
+      }
+    }
+    return statements.filter((statement) => statement.length > 0);
+  }
+
+  /** Puts the old tables back, writes the old rows, runs the migration and reads the new rows, then rolls it all back. */
+  async function migrate(options: { oldRows: OldEventRow[]; entryGuesses?: { entryId: string; tiebreakerValue: number }[]; uncover?: string[] }): Promise<SlotRow[]> {
+    return getPrisma().$transaction(async (tx) => {
+      for (const statement of PUT_BACK) {
+        // poolmaster-allow-query-in-loop: the statements putting the old tables back, in order
+        await tx.$executeRawUnsafe(statement);
+      }
+      for (const contestId of options.uncover ?? []) {
+        // poolmaster-allow-query-in-loop: a contest from before coverage, one at a time
+        await tx.$executeRaw`${uncachedStatement()} DELETE FROM "contest_season_slots" WHERE "contest_id" = ${contestId}::uuid`;
+      }
+      for (const guess of options.entryGuesses ?? []) {
+        // poolmaster-allow-query-in-loop: the old rows, one at a time
+        await tx.$executeRaw`${uncachedStatement()} UPDATE "contest_entries" SET "tiebreaker_value" = ${guess.tiebreakerValue} WHERE "id" = ${guess.entryId}::uuid`;
+      }
+      for (const row of options.oldRows) {
+        // poolmaster-allow-query-in-loop: the old rows, one at a time
+        await tx.$executeRaw`${uncachedStatement()} INSERT INTO "contest_entry_events" ("contest_entry_id", "sport_event_id", "status", "submitted_at", "tiebreaker_value")
+          VALUES (${row.entryId}::uuid, ${row.sportEventId}::uuid, ${row.status}::"PrismaContestEntryStatus", ${row.submittedAt}, ${row.tiebreakerValue})`;
+      }
+      for (const statement of migrationStatements()) {
+        // poolmaster-allow-query-in-loop: the migration's own statements, in order
+        await tx.$executeRawUnsafe(statement);
+      }
+      const rows = await tx.$queryRaw<SlotRow[]>`${uncachedStatement()} SELECT "contest_entry_id"::text AS "entry", "contest_season_slot_id"::text AS "slot", "status"::text AS "status", "submitted_at" AS "submittedAt", "tiebreaker_value" AS "tiebreakerValue"
+        FROM "contest_entry_slots" ORDER BY "contest_entry_id", "contest_season_slot_id"`;
+      throw new Rollback(JSON.stringify(rows));
+    }, { timeout: 30_000 }).catch((error: unknown) => {
+      if (error instanceof Rollback) {
+        return (JSON.parse(error.message) as SlotRow[]).map((row) => ({ ...row, submittedAt: row.submittedAt === null ? null : new Date(row.submittedAt) }));
+      }
+      throw error;
+    });
+  }
+
+  const SUBMITTED_AT = new Date('2026-09-07T12:00:00.000Z');
+  const LATER_SUBMIT = new Date('2026-09-14T12:00:00.000Z');
+
+  it('gives a pick\'em and a survivor entry a row per covered week with that week\'s status, submit time and guess, and a draft row for a week with none', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const week2 = await createWeek('Week 2', new Date(AT.getTime() + 7 * 24 * 60 * 60 * 1000));
+    const pickEm = await createPickEmEntry([week1.event.id, week2.event.id]);
+    const survivor = await createPickEmEntry([week1.event.id, week2.event.id], 'SURVIVOR');
+    const pickEmSlots = entrySlotIdsOf(pickEm.contest);
+    const survivorSlots = entrySlotIdsOf(survivor.contest);
+
+    const rows = await migrate({
+      oldRows: [
+        { entryId: pickEm.entry.id, sportEventId: week1.event.id, status: ContestEntryStatus.SUBMITTED, submittedAt: SUBMITTED_AT, tiebreakerValue: 41 },
+        { entryId: pickEm.entry.id, sportEventId: week2.event.id, status: ContestEntryStatus.DRAFT, submittedAt: null, tiebreakerValue: 38 },
+        { entryId: survivor.entry.id, sportEventId: week1.event.id, status: ContestEntryStatus.SUBMITTED, submittedAt: SUBMITTED_AT, tiebreakerValue: null },
+      ],
+    });
+
+    const of = (entryId: string, slot: string | undefined) => rows.find((row) => row.entry === entryId && row.slot === slot);
+    expect(rows.filter((row) => row.entry === pickEm.entry.id)).toHaveLength(2);
+    expect(of(pickEm.entry.id, pickEmSlots[0])).toMatchObject({ status: 'SUBMITTED', submittedAt: SUBMITTED_AT, tiebreakerValue: 41 });
+    expect(of(pickEm.entry.id, pickEmSlots[1])).toMatchObject({ status: 'DRAFT', submittedAt: null, tiebreakerValue: 38 });
+    expect(of(survivor.entry.id, survivorSlots[0])).toMatchObject({ status: 'SUBMITTED', submittedAt: SUBMITTED_AT, tiebreakerValue: null });
+    expect(of(survivor.entry.id, survivorSlots[1])).toMatchObject({ status: 'DRAFT', submittedAt: null, tiebreakerValue: null });
+  });
+
+  it('gives a roster entry one row on its first covered slot: SUBMITTED at its earliest submit if it submitted any event, with its own guess when no event has one', async () => {
+    const week1 = await createWeek('Major 1', AT);
+    const week2 = await createWeek('Major 2', new Date(AT.getTime() + 7 * 24 * 60 * 60 * 1000));
+    const laterOnly = await createPickEmEntry([week1.event.id, week2.event.id], 'TIERED');
+    const ownGuess = await createPickEmEntry([week1.event.id], 'TIERED');
+
+    const rows = await migrate({
+      oldRows: [
+        { entryId: laterOnly.entry.id, sportEventId: week1.event.id, status: ContestEntryStatus.DRAFT, submittedAt: null, tiebreakerValue: null },
+        { entryId: laterOnly.entry.id, sportEventId: week2.event.id, status: ContestEntryStatus.SUBMITTED, submittedAt: LATER_SUBMIT, tiebreakerValue: null },
+        { entryId: ownGuess.entry.id, sportEventId: week1.event.id, status: ContestEntryStatus.DRAFT, submittedAt: null, tiebreakerValue: null },
+      ],
+      entryGuesses: [{ entryId: ownGuess.entry.id, tiebreakerValue: -12 }],
+    });
+
+    expect(rows.filter((row) => row.entry === laterOnly.entry.id)).toEqual([
+      { entry: laterOnly.entry.id, slot: entrySlotIdsOf(laterOnly.contest)[0], status: 'SUBMITTED', submittedAt: LATER_SUBMIT, tiebreakerValue: null },
+    ]);
+    expect(rows.filter((row) => row.entry === ownGuess.entry.id)).toEqual([
+      { entry: ownGuess.entry.id, slot: entrySlotIdsOf(ownGuess.contest)[0], status: 'DRAFT', submittedAt: null, tiebreakerValue: -12 },
+    ]);
+  });
+
+  it('stops, dropping nothing, when an entry of a contest covering no slot has state the migration would drop, and passes one with none', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const stateful = await createPickEmEntry([week1.event.id], 'TIERED');
+    const empty = await createPickEmEntry([week1.event.id], 'TIERED');
+
+    await expect(migrate({ oldRows: [], entryGuesses: [{ entryId: stateful.entry.id, tiebreakerValue: 5 }], uncover: [stateful.contest.id] }))
+      .rejects.toThrow(/would be dropped/);
+    await expect(migrate({ oldRows: [], uncover: [empty.contest.id] })).resolves.toEqual(expect.not.arrayContaining([expect.objectContaining({ entry: empty.entry.id })]));
   });
 });

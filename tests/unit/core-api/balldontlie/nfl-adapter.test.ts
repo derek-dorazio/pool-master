@@ -141,7 +141,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(requestLine(harness.api)).toEqual([]);
     });
 
-    it('gives a postseason with each conference\'s seven seeds as its field, its games in their rounds and its whole bracket', async () => {
+    it('gives a postseason with each conference\'s seven seeds as its field and its games in their rounds, and no bracket: the bracket is the Season\'s seats', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -151,8 +151,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(detail?.participants).toHaveLength(14);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', 1], ['3', 2]]);
       expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.roundNumber])).toEqual([['403601', 1], ['403602', 1], ['403603', 2]]);
-      expect(detail?.bracket).toHaveLength(13);
-      expect(detail?.bracket?.[2]).toMatchObject({ matchNumber: 3, homeTeamExternalId: '13', awayTeamExternalId: '18', scheduledAt: new Date('2027-01-16T21:30:00.000Z') });
+      expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api)).toEqual([
         '/nfl/v1/games?seasons[]=2026&season_types[]=3&per_page=100',
         '/nfl/v1/standings?season=2026',
@@ -223,13 +222,14 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(none.category === 'GAME' ? none.games : null).toEqual([]);
     });
 
-    it('reads a postseason, one event over its rounds, by its id with its seeds and bracket, until its bracket moves into the model (10h-2)', async () => {
+    it('reads a postseason, one event over its rounds, by its id with its seeds, sending no bracket of its own', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('nfl-2026-postseason', { ...WEEK_12, providerSlotCodes: ['POST:1'], eventGrouping: EventGrouping.ONE_EVENT });
 
-      expect(detail?.bracket).toBeDefined();
+      expect(detail?.participants.slice(0, 2).map((team) => team.seed)).toEqual([1, 2]);
+      expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api).at(0)).toBe('/nfl/v1/games?seasons[]=2026&season_types[]=3&per_page=100');
     });
   });

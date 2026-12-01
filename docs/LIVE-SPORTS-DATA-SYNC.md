@@ -413,14 +413,15 @@ earliest one.
 
 | Event status | Effect |
 |---|---|
-| `DRAFT` | When the provider's pairings or bracket differ (or none is stored), they replace the stored ones through `loadBracket`. Otherwise matches are kept and take the provider's kickoff, and where each side plays Game 1. |
+| `DRAFT`, seated postseason | When the event's Season slots have bracket seats (#2182), the bracket is the seats', never the provider's. Each seat takes the field team whose feed seed is its seed, in its seed group's conference (any team for a league-wide group); a seat no field team or more than one claims keeps what it holds. `bracketFromSeats` lays the seats onto the event's rounds: the better seed on side 1 and hosting Game 1 (neither side at a neutral-site slot), a FIXED round with half the matches fed 2n-1 and 2n into n, a same-count round fed into its open side, RESEEDED rounds, play-ins and third place left unlinked. Seats the rule cannot read are logged and nothing loads. Seeds are never derived: where the feed sends none, a root admin sets them (10h.2c). |
+| `DRAFT`, other | When the provider's pairings or bracket differ (or none is stored), they replace the stored ones through `loadBracket`. Otherwise matches are kept and take the provider's kickoff, and where each side plays Game 1. |
 | Released, not finished | Pairings stay fixed. Unstarted matches take moved kickoffs. A reseeded round is placed by the server's own reseed when the provider pairs the same teams. Anything else is logged for an admin. |
 | `COMPLETED`, `CANCELLED` | Nothing. |
 
 | League | Shape the provider gives |
 |---|---|
 | NFL weeks, Premier League matchweeks | One round of games. |
-| NFL postseason | Full bracket: seeds 1–7 per conference from `/nfl/v1/standings`, 13 matches over four rounds (`toNflPlayoffBracket`). |
+| NFL postseason | Games, and its field with seeds 1–7 per conference from `/nfl/v1/standings` (`playoff_seed`); the bracket is the Season's seats, which those seeds fill. |
 | NCAA men's tournament | Full bracket from `/ncaab/v1/bracket`; the First Four is round 1, each game's winner advancing into its round of 64 side (#2184). **Which regions meet in the semifinals is read from `region_id` order, which the vendor does not promise**: check it before a live tournament (`crossRegionPairings` log, `EVENT-SETUP-PROCEDURES.md` *Knockout brackets*). |
 | NCAA women's, College Football Playoff | Games only: the women's bracket has no region and the CFP feed has no committee seeds, so an admin builds the bracket and the sync only links games to open matches. |
 | NBA, WNBA playoffs | Each series as one game; once the first round is out, a fixed bracket seeded from standings (`series-playoff-bracket.ts`). |
