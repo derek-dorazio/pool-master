@@ -1,5 +1,5 @@
 import { ContestEntryStatus, PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
-import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
+import type { ContestDto, GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
 
@@ -11,6 +11,7 @@ import { billedPickSides } from '@/lib/match-sides';
  */
 
 type EntryGame = GamePicksResponse['games'][number];
+type CoveredSlot = ContestDto['coveredSlots'][number];
 
 /**
  * A game as the pick screens read it: an entry's, or a setup's before it is saved (#1612), whose
@@ -227,27 +228,37 @@ export function weekSubmitHint(
   return null;
 }
 
-/**
- * The event's rounds, in order. A regular-season week has one; a survivor pool on a playoff
- * bracket (#785) picks each round as a week of its own.
- */
-export function weekRounds(gamePicks: Pick<GamePicksResponse, 'games'>): number[] {
-  return [...new Set(gamePicks.games.map((game) => game.roundNumber))].sort((left, right) => left - right);
-}
-
-/** Whether the week is a survivor pool's playoff bracket (#785): several rounds, a pick in each. */
-export function isPlayoffSurvivor(gamePicks: Pick<GamePicksResponse, 'games' | 'contestType'>): boolean {
-  return isSurvivorWeek(gamePicks) && weekRounds(gamePicks).length > 1;
-}
+/** One week of an event: a covered slot of it (#2016), the Season slot its games are played in, and its week number. */
+export type EventWeek = Pick<CoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId'> & {
+  weekNumber: number;
+  /** The covered slot as the contest reads it, for its name (`slotLabel`). */
+  slot: CoveredSlot;
+};
 
 /**
- * The round a playoff survivor screen opens on: the first with a game still to kick off, else
- * the last.
+ * The event's weeks, in play order: each covered slot of it the survivor season counts (#2016).
+ * A regular-season week has one; a survivor pool on a playoff picks each covered round as a week
+ * of its own. Empty outside a survivor pool.
  */
-export function currentWeekRound(gamePicks: Pick<GamePicksResponse, 'games'>): number {
-  const rounds = weekRounds(gamePicks);
-  // poolmaster-allow-position: weekRounds sorts round numbers ascending: the highest is the last round
-  return rounds.find((round) => gamePicks.games.some((game) => game.roundNumber === round && !game.locked)) ?? rounds.at(-1) ?? 1;
+export function eventWeeks(contest: Pick<ContestDto, 'coveredSlots'>, gamePicks: Pick<GamePicksResponse, 'survivor'>): EventWeek[] {
+  return (gamePicks.survivor?.slotWeeks ?? []).flatMap(({ contestSeasonSlotId, weekNumber }) => {
+    const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
+    return slot === undefined ? [] : [{ contestSeasonSlotId, seasonSlotId: slot.seasonSlotId, weekNumber, slot }];
+  });
+}
+
+/** Whether the week is a survivor pool's playoff (#785): several covered slots of one event, a pick in each. */
+export function isPlayoffSurvivor(gamePicks: Pick<GamePicksResponse, 'contestType' | 'survivor'>): boolean {
+  return isSurvivorWeek(gamePicks) && (gamePicks.survivor?.slotWeeks.length ?? 0) > 1;
+}
+
+/**
+ * The week a playoff survivor screen opens on: the first with a game still to kick off, else the
+ * last. Null with no week.
+ */
+export function currentEventWeek(gamePicks: Pick<GamePicksResponse, 'games'>, weeks: readonly EventWeek[]): EventWeek | null {
+  const open = weeks.find((week) => gamePicks.games.some((game) => game.slot.seasonSlotId === week.seasonSlotId && !game.locked));
+  return open ?? weeks.at(-1) ?? null;
 }
 
 /** The participant the game's pick names, or null with none shown. */
@@ -257,19 +268,19 @@ function pickedParticipantId(game: PickEmGame): string | null {
 }
 
 /**
- * One round of a playoff survivor pool (#785) as its own week: that round's games, its picks
- * counted, and the teams picked in the event's other rounds added to the teams already used, so
- * the week's screen reads it as it reads a regular-season week.
+ * One covered slot of a playoff survivor pool (#785, #2016) as its own week: that slot's games,
+ * its picks counted, and the teams picked in the event's other weeks added to the teams already
+ * used, so the week's screen reads it as it reads a regular-season week.
  */
-export function roundWeek(gamePicks: GamePicksResponse, roundNumber: number): GamePicksResponse {
-  const games = gamePicks.games.filter((game) => game.roundNumber === roundNumber);
+export function slotWeek(gamePicks: GamePicksResponse, week: Pick<EventWeek, 'seasonSlotId'>, weeks: readonly EventWeek[]): GamePicksResponse {
+  const games = gamePicks.games.filter((game) => game.slot.seasonSlotId === week.seasonSlotId);
   const { survivor } = gamePicks;
-  const weekOfRound = new Map(survivor?.roundWeeks.map((week) => [week.roundNumber, week.weekNumber]));
-  const otherRounds = gamePicks.games
-    .filter((game) => game.roundNumber !== roundNumber)
+  const weekOfSlot = new Map(weeks.map((each) => [each.seasonSlotId, each.weekNumber]));
+  const otherWeeks = gamePicks.games
+    .filter((game) => game.slot.seasonSlotId !== week.seasonSlotId)
     .flatMap((game) => {
       const participantId = pickedParticipantId(game);
-      const weekNumber = weekOfRound.get(game.roundNumber);
+      const weekNumber = weekOfSlot.get(game.slot.seasonSlotId);
       return participantId === null || weekNumber === undefined ? [] : [{ participantId, weekNumber }];
     });
   return {
@@ -281,7 +292,7 @@ export function roundWeek(gamePicks: GamePicksResponse, roundNumber: number): Ga
       ...survivor,
       usedTeams: survivor.usedTeams && [
         ...survivor.usedTeams,
-        ...otherRounds.filter((used) => !survivor.usedTeams?.some((known) => known.participantId === used.participantId)),
+        ...otherWeeks.filter((used) => !survivor.usedTeams?.some((known) => known.participantId === used.participantId)),
       ],
     },
   };

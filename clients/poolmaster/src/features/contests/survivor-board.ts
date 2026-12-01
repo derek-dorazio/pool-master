@@ -21,16 +21,16 @@ const SCORE_DASH = '–⁠';
 export const SURVIVOR_SHOWN_WEEKS = 6;
 
 /**
- * A week's key on the board: its event, and its round when the event is a playoff of several
- * rounds (#785), each of which is a week.
+ * Whether the week is one of several of its event's (#785): a playoff's covered rounds, each a
+ * week, named by its slot rather than by the event.
  */
-export function survivorWeekKey(week: Pick<SurvivorWeek, 'roundCount' | 'roundNumber' | 'sportEventId'>): string {
-  return week.roundCount > 1 ? `${week.sportEventId}-round-${week.roundNumber}` : week.sportEventId;
+export function isRoundOfEvent(week: Pick<SurvivorWeek, 'sportEventId'>, weeks: readonly Pick<SurvivorWeek, 'sportEventId'>[]): boolean {
+  return weeks.filter((each) => each.sportEventId === week.sportEventId).length > 1;
 }
 
 /** The entry's pick for a week of the board, if it has a cell there. */
-export function survivorPickOf(entry: SurvivorRow, week: Pick<SurvivorWeek, 'roundNumber' | 'sportEventId'>): SurvivorPick | undefined {
-  return entry.weeks.find((cell) => cell.sportEventId === week.sportEventId && cell.roundNumber === week.roundNumber);
+export function survivorPickOf(entry: SurvivorRow, week: Pick<SurvivorWeek, 'contestSeasonSlotId'>): SurvivorPick | undefined {
+  return entry.weeks.find((cell) => cell.contestSeasonSlotId === week.contestSeasonSlotId);
 }
 
 /**
@@ -171,9 +171,12 @@ export function survivorDetailWeeks(entry: SurvivorRow, weeks: readonly Survivor
   return played.reverse();
 }
 
-/** The line that opens an entry's earlier weeks: "Weeks 1–6", or a playoff's "Earlier rounds". */
-export function survivorEarlierLabel(weeks: readonly SurvivorWeek[]): string {
-  if (weeks.some((week) => week.roundCount > 1)) {
+/**
+ * The line that opens an entry's earlier weeks: "Weeks 1–6", or a playoff's "Earlier rounds".
+ * `allWeeks` are the board's, which tell a playoff's rounds.
+ */
+export function survivorEarlierLabel(weeks: readonly SurvivorWeek[], allWeeks: readonly SurvivorWeek[]): string {
+  if (weeks.some((week) => isRoundOfEvent(week, allWeeks))) {
     return displayString('word.earlierRounds');
   }
   const numbers = weeks.map((week) => week.weekNumber);

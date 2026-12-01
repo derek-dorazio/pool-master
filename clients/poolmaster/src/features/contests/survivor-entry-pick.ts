@@ -30,6 +30,6 @@ export function useSurvivorEntryPick(
     return null;
   }
   const name = namesQuery.data?.get(team.sportEventParticipantId) ?? team.name;
-  const weekNumber = picks.survivor?.roundWeeks.at(0)?.weekNumber;
+  const weekNumber = picks.survivor?.slotWeeks.at(0)?.weekNumber;
   return weekNumber === undefined ? name : `${displayString('word.weekNumber', { n: weekNumber })}: ${name}`;
 }

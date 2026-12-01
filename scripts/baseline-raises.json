@@ -1296,6 +1296,48 @@
       "key": "own:packages/shared/dto/bracket-seats.dto.ts",
       "now": 1,
       "reason": "#2182: the slot bracket seats response schema is exported for its functional test's contract verification, as other DTO files' response schemas are"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundWeeks",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "survivorWeekKey",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "weekRounds",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "currentWeekRound",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "roundWeek",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "weekNumberOfRound",
+      "now": 0,
+      "reason": "retired by #2016"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "outcomeOfRound",
+      "now": 0,
+      "reason": "retired by #2016"
     }
   ]
 }

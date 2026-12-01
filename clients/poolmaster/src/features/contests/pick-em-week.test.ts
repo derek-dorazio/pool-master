@@ -3,22 +3,28 @@ import {
   canChangeWeek,
   confidenceOptions,
   confidencePicks,
-  currentWeekRound,
+  currentEventWeek,
   describeMatchup,
+  eventWeeks,
   firstKickoff,
   isPlayoffSurvivor,
   teamUsedInWeek,
   missedWeek,
-  roundWeek,
+  slotWeek,
   survivorPickTeam,
   tiebreakerGame,
   teamSpread,
   weekSubmitHint,
 } from './pick-em-week';
-import { NFL_TEAMS, WEEK_1_START, pickEmWeekFixture, playoffSurvivorFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
+import { NFL_TEAMS, WEEK_1_START, pickEmWeekFixture, playoffSurvivorContestFixture, playoffSurvivorFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { awayAtHomeSides, neutralSides } from './test/game-pick-sides';
 
 const id = (team: { sportEventParticipantId: string }) => team.sportEventParticipantId;
+
+function expectWeek<Week>(week: Week | undefined): Week {
+  if (week === undefined) throw new Error('expected the week');
+  return week;
+}
 
 describe('pick\'em week helpers', () => {
   it('names a game away team first, "at" the home team, or "vs" at a neutral site', () => {
@@ -143,7 +149,7 @@ describe('survivor week helpers', () => {
   });
 
   it('lets an entry that is out change nothing, and keeps a pick whose game has kicked off as the week\'s', () => {
-    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], roundWeeks: [{ roundNumber: 1, weekNumber: 1 }], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1 }] } }))).toBe(false);
+    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1 }] } }))).toBe(false);
     const kickedOff = week1Games({ 2: { locked: true, pick: weekPick(NFL_TEAMS.chiefs) } });
     expect(canChangeWeek(survivorWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(false);
     expect(canChangeWeek(pickEmWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(true);
@@ -156,15 +162,28 @@ describe('playoff survivor helpers', () => {
     expect(isPlayoffSurvivor(survivorWeekFixture())).toBe(false);
   });
 
+  it('reads each covered slot of the event as a week, in the order the survivor season counts them, named by its slot', () => {
+    const weeks = eventWeeks(playoffSurvivorContestFixture(), playoffSurvivorFixture());
+    expect(weeks.map((week) => [week.contestSeasonSlotId, week.weekNumber, week.slot.name])).toEqual([
+      ['slot-round-1', 1, 'Conference Championship'],
+      ['slot-round-2', 2, 'Super Bowl'],
+    ]);
+    expect(eventWeeks(playoffSurvivorContestFixture(), pickEmWeekFixture())).toEqual([]);
+  });
+
   it('opens on the first round with a game still to kick off, and on the last round once every game has', () => {
     const playoff = playoffSurvivorFixture();
-    expect(currentWeekRound(playoff)).toBe(2);
-    expect(currentWeekRound({ games: playoff.games.map((game) => ({ ...game, locked: true })) })).toBe(2);
-    expect(currentWeekRound({ games: playoff.games.map((game) => ({ ...game, locked: false })) })).toBe(1);
+    const weeks = eventWeeks(playoffSurvivorContestFixture(), playoff);
+    expect(currentEventWeek(playoff, weeks)?.contestSeasonSlotId).toBe('slot-round-2');
+    expect(currentEventWeek({ games: playoff.games.map((game) => ({ ...game, locked: true })) }, weeks)?.contestSeasonSlotId).toBe('slot-round-2');
+    expect(currentEventWeek({ games: playoff.games.map((game) => ({ ...game, locked: false })) }, weeks)?.contestSeasonSlotId).toBe('slot-round-1');
+    expect(currentEventWeek(playoff, [])).toBeNull();
   });
 
   it('shows one round as its own week, counting its picks and marking teams picked in other rounds as used in that round\'s week', () => {
-    const round2 = roundWeek(playoffSurvivorFixture(), 2);
+    const playoff = playoffSurvivorFixture();
+    const weeks = eventWeeks(playoffSurvivorContestFixture(), playoff);
+    const round2 = slotWeek(playoff, expectWeek(weeks[1]), weeks);
     expect(round2.games.map((game) => game.sportEventRoundMatchId)).toEqual(['match-2', 'match-3']);
     expect(round2.gameCount).toBe(2);
     expect(round2.pickedCount).toBe(0);
@@ -172,7 +191,7 @@ describe('playoff survivor helpers', () => {
     expect(teamUsedInWeek(round2, NFL_TEAMS.bears)).toBeNull();
     expect(round2.survivor?.usedTeams).toEqual([{ participantId: NFL_TEAMS.bills.participantId, weekNumber: 1 }]);
 
-    const round1 = roundWeek(playoffSurvivorFixture(), 1);
+    const round1 = slotWeek(playoff, expectWeek(weeks[0]), weeks);
     expect(round1.pickedCount).toBe(1);
     expect(teamUsedInWeek(round1, NFL_TEAMS.bills)).toBeNull();
   });

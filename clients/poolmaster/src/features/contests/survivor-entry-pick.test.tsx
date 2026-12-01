@@ -28,7 +28,7 @@ describe('useSurvivorEntryPick', () => {
   });
 
   it('falls back to the team\'s own name while the field is not read, and leaves out a week the picks name none for', () => {
-    const noWeek = survivorWeekFixture({ games: picked, survivor: { eliminatedInWeek: null, usedTeams: [], roundWeeks: [], slotWeeks: [] } });
+    const noWeek = survivorWeekFixture({ games: picked, survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [] } });
     expect(pickOf(noWeek, { field: false })).toBe('Eagles');
   });
 

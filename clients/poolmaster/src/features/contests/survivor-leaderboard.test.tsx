@@ -16,7 +16,6 @@ import {
   weekPick,
 } from './test/pick-em-fixtures';
 import type { SurvivorLeaderboardResponse } from '@/lib/api';
-import { eventRoundsResponse, PLAYOFF_ROUND_SLOTS } from './test/round-slots';
 
 type SurvivorPick = SurvivorLeaderboardResponse['entries'][number]['weeks'][number];
 
@@ -100,8 +99,6 @@ function primeMocks(
   getSurvivorLeaderboardMock.mockResolvedValue({ data: board });
   getLeagueMock.mockResolvedValue({ data: bracketLeagueContextFixture() });
   getGamePicksMock.mockResolvedValue({ data: survivorWeekFixture({ sportEventId: 'week-2', status: 'DRAFT' }) });
-  // A playoff's rounds are named by their slots.
-  listEventRoundsMock.mockResolvedValue(eventRoundsResponse('playoffs', PLAYOFF_ROUND_SLOTS));
 }
 
 /** The headers of the board's columns, as read. */
@@ -122,7 +119,7 @@ describe('Survivor contest leaderboard', () => {
     primeMocks({ ...board, weeks: [{ ...board.weeks[0], status: 'CANCELLED' }, ...board.weeks.slice(1)] });
     renderLeaderboard();
 
-    expect(await screen.findByTestId('survivor-leaderboard-week-week-1-schedule')).toHaveTextContent('Cancelled');
+    expect(await screen.findByTestId('survivor-leaderboard-week-slot-week-1-schedule')).toHaveTextContent('Cancelled');
     expect(screen.queryByText(/\(cancelled\)/)).not.toBeInTheDocument();
   });
 
@@ -152,13 +149,13 @@ describe('Survivor contest leaderboard', () => {
     renderLeaderboard();
 
     await screen.findByTestId('survivor-leaderboard-table');
-    const survived = screen.getByTestId('survivor-leaderboard-week-week-1-entry-1');
+    const survived = screen.getByTestId('survivor-leaderboard-week-slot-week-1-entry-1');
     expect(survived).toHaveTextContent('Chiefs');
     expect(survived).toHaveAttribute('data-state', 'survived');
-    const lost = screen.getByTestId('survivor-leaderboard-week-week-2-entry-2');
+    const lost = screen.getByTestId('survivor-leaderboard-week-slot-week-2-entry-2');
     expect(lost).toHaveTextContent('Bears');
     expect(lost).toHaveAttribute('data-state', 'lost');
-    const hidden = screen.getByTestId('survivor-leaderboard-week-week-2-entry-1');
+    const hidden = screen.getByTestId('survivor-leaderboard-week-slot-week-2-entry-1');
     expect(hidden).toHaveAttribute('data-state', 'hidden');
     expect(within(hidden).getByLabelText('Hidden until kickoff')).toBeInTheDocument();
   });
@@ -170,8 +167,8 @@ describe('Survivor contest leaderboard', () => {
     });
     renderLeaderboard();
 
-    await waitFor(() => expect(screen.getByTestId('survivor-leaderboard-week-week-2-entry-1')).toHaveTextContent('Eagles'));
-    expect(screen.getByTestId('survivor-leaderboard-week-week-2-entry-1')).toHaveAttribute('data-state', 'pending');
+    await waitFor(() => expect(screen.getByTestId('survivor-leaderboard-week-slot-week-2-entry-1')).toHaveTextContent('Eagles'));
+    expect(screen.getByTestId('survivor-leaderboard-week-slot-week-2-entry-1')).toHaveAttribute('data-state', 'pending');
     expect(getGamePicksMock).toHaveBeenCalledTimes(1);
     expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-2' } }));
   });
@@ -184,8 +181,8 @@ describe('Survivor contest leaderboard', () => {
       status: 'COMPLETED' as const, teamScore, opponentScore,
     });
     const chalkWeeks: SurvivorPick[] = [
-      { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', roundNumber: 1, outcome: 'SURVIVED', team: 'Bills', teamShortName: 'BUF', game: game('HOME', 27, 20) },
-      { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', roundNumber: 1, outcome: 'ELIMINATED', team: 'Bears', teamShortName: 'CHI', game: game('AWAY', 20, 24) },
+      { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', outcome: 'SURVIVED', team: 'Bills', teamShortName: 'BUF', game: game('HOME', 27, 20) },
+      { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', outcome: 'ELIMINATED', team: 'Bears', teamShortName: 'CHI', game: game('AWAY', 20, 24) },
     ];
     primeMocks(survivorLeaderboardFixture({ entries: [morgan, { ...chalk, weeks: chalkWeeks }] as typeof board.entries }));
     renderLeaderboard();
@@ -194,11 +191,11 @@ describe('Survivor contest leaderboard', () => {
     await waitFor(() => expect(screen.getByTestId('survivor-leaderboard-toggle-entry-1')).toHaveAttribute('aria-expanded', 'true'));
     fireEvent.click(screen.getByTestId('survivor-leaderboard-toggle-entry-2'));
 
-    const rows = screen.getAllByTestId(/^survivor-leaderboard-detail-week-\d-entry-2$/).map((row) => row.getAttribute('data-testid'));
-    expect(rows).toEqual(['survivor-leaderboard-detail-week-2-entry-2', 'survivor-leaderboard-detail-week-1-entry-2']);
-    expect(screen.getByTestId('survivor-leaderboard-game-week-2-entry-2')).toHaveTextContent('CHI at GB✗ Lost 20–⁠24 · Out');
-    expect(screen.getByTestId('survivor-leaderboard-game-week-1-entry-2')).toHaveTextContent('BUF v GB✓ Won 27–⁠20');
-    expect(screen.getByTestId('survivor-leaderboard-week-week-1-entry-2')).toHaveTextContent('BUF');
+    const rows = screen.getAllByTestId(/^survivor-leaderboard-detail-slot-week-\d-entry-2$/).map((row) => row.getAttribute('data-testid'));
+    expect(rows).toEqual(['survivor-leaderboard-detail-slot-week-2-entry-2', 'survivor-leaderboard-detail-slot-week-1-entry-2']);
+    expect(screen.getByTestId('survivor-leaderboard-game-slot-week-2-entry-2')).toHaveTextContent('CHI at GB✗ Lost 20–⁠24 · Out');
+    expect(screen.getByTestId('survivor-leaderboard-game-slot-week-1-entry-2')).toHaveTextContent('BUF v GB✓ Won 27–⁠20');
+    expect(screen.getByTestId('survivor-leaderboard-week-slot-week-1-entry-2')).toHaveTextContent('BUF');
   });
 
   it('lists an opened entry\'s latest six weeks and opens its earlier weeks from one line', async () => {
@@ -219,9 +216,9 @@ describe('Survivor contest leaderboard', () => {
     renderLeaderboard();
 
     // The viewer's own entry starts open.
-    expect(await screen.findAllByTestId(/^survivor-leaderboard-detail-week-\d-entry-1$/)).toHaveLength(6);
-    expect(screen.getByTestId('survivor-leaderboard-detail-week-3-entry-1')).toBeInTheDocument();
-    expect(screen.queryByTestId('survivor-leaderboard-detail-week-2-entry-1')).not.toBeInTheDocument();
+    expect(await screen.findAllByTestId(/^survivor-leaderboard-detail-slot-week-\d-entry-1$/)).toHaveLength(6);
+    expect(screen.getByTestId('survivor-leaderboard-detail-slot-week-3-entry-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('survivor-leaderboard-detail-slot-week-2-entry-1')).not.toBeInTheDocument();
     expect(screen.getByTestId('survivor-leaderboard-earlier-entry-1')).toHaveTextContent('Weeks 1–2 ›');
   });
 
@@ -229,39 +226,18 @@ describe('Survivor contest leaderboard', () => {
     primeMocks(playoffSurvivorLeaderboardFixture(), playoffSurvivorContestFixture());
     renderLeaderboard();
 
-    // The round names come with the event's rounds, a read of their own that can land after the board's.
-    await screen.findByRole('columnheader', { name: /Super Bowl/ });
     expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Super Bowl', 'Conference ChampionshipLive']);
     expect(screen.getByTestId('survivor-leaderboard-standing-entry-2')).toHaveTextContent('Out · Conference Championship');
-    expect(screen.getByTestId('survivor-leaderboard-week-playoffs-round-1-entry-1')).toHaveTextContent('Bills');
+    expect(screen.getByTestId('survivor-leaderboard-week-slot-round-1-entry-1')).toHaveTextContent('Bills');
   });
 
-  it('shows the loading state, never "Round 1" and "Round 2", until a playoff pool\'s round names have loaded', async () => {
+  it('names a playoff pool\'s rounds by the contest\'s covered slots, with no read of the event\'s rounds', async () => {
     primeMocks(playoffSurvivorLeaderboardFixture(), playoffSurvivorContestFixture());
-    let releaseRounds: () => void = () => undefined;
-    listEventRoundsMock.mockImplementation(() => new Promise((resolve) => {
-      releaseRounds = () => resolve(eventRoundsResponse('playoffs', PLAYOFF_ROUND_SLOTS));
-    }));
     renderLeaderboard();
 
-    await waitFor(() => expect(getSurvivorLeaderboardMock).toHaveBeenCalled());
-    await waitFor(() => expect(listEventRoundsMock).toHaveBeenCalled());
-    expect(screen.getByText('Loading contest leaderboard...')).toBeInTheDocument();
-    expect(screen.queryByTestId('survivor-leaderboard-table')).not.toBeInTheDocument();
+    expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Super Bowl', 'Conference ChampionshipLive']);
     expect(screen.queryByText('Round 1')).not.toBeInTheDocument();
-
-    releaseRounds();
-
-    expect(await screen.findByRole('columnheader', { name: /Super Bowl/ })).toBeInTheDocument();
-  });
-
-  it('heads a playoff pool\'s weeks "Round 1" and "Round 2" when its rounds cannot be read, rather than loading for ever', async () => {
-    primeMocks(playoffSurvivorLeaderboardFixture(), playoffSurvivorContestFixture());
-    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'rounds unavailable' } } });
-    renderLeaderboard();
-
-    await screen.findByRole('columnheader', { name: /Round 2/ });
-    expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Round 2', 'Round 1Live']);
+    expect(listEventRoundsMock).not.toHaveBeenCalled();
   });
 
   it('reads "In · 1 life left" for an entry that lost a life it stays in with, and shows that week red as lost', async () => {
@@ -274,8 +250,8 @@ describe('Survivor contest leaderboard', () => {
           livesLeft: 1,
           livesLost: 1,
           weeks: [
-            { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', roundNumber: 1, outcome: 'LIFE_LOST', team: 'Chiefs', teamShortName: null, game: null },
-            { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', roundNumber: 1, outcome: 'PENDING', team: null, teamShortName: null, game: null },
+            { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', outcome: 'LIFE_LOST', team: 'Chiefs', teamShortName: null, game: null },
+            { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', outcome: 'PENDING', team: null, teamShortName: null, game: null },
           ],
         },
         chalk,
@@ -285,7 +261,7 @@ describe('Survivor contest leaderboard', () => {
 
     await screen.findByTestId('survivor-leaderboard-table');
     expect(screen.getByTestId('survivor-leaderboard-standing-entry-1')).toHaveTextContent('In · 1 life left');
-    expect(screen.getByTestId('survivor-leaderboard-week-week-1-entry-1')).toHaveAttribute('data-state', 'lost');
+    expect(screen.getByTestId('survivor-leaderboard-week-slot-week-1-entry-1')).toHaveAttribute('data-state', 'lost');
   });
 
   it('reads "In · 2 lives" for an entry in a two-life contest that has lost no week', async () => {
