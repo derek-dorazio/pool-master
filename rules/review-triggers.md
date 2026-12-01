@@ -481,9 +481,9 @@ Read every added or changed line for these, and report each one found:
     row with no composite key enforcing it; a pair of columns carried past a table that
     already holds that pair (a seat naming (season, team) instead of the Season's team row).
     A scoped key (the target's `id` plus a shared scope column) is fine only where no such
-    table exists. For each new composite unique constraint, index or foreign key, check the
-    plan or PR says whether the combination is a missing level, and whether it holds data of
-    its own (`domain-model-conventions-rules.md` §9 *A foreign key points at one table's own
+    table exists. For each new composite unique constraint, index (not a speed-only index) or
+    foreign key, check the plan or PR says whether the combination is a missing level, and
+    whether it holds data of its own (`domain-model-conventions-rules.md` §9 *A foreign key points at one table's own
     id*, *A composite key may be a missing level* and *Season-scoped rows point at
     Season-scoped rows*).
 12. **An admin choice list drawn from what the feed or the entry creates** — a root admin
