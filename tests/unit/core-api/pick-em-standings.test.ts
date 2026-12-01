@@ -180,6 +180,19 @@ describe('loadPickEmWeekStandings', () => {
   });
 });
 
+describe('loadPickEmWeekStandings — a week the contest does not cover', () => {
+  it('lists no entry, since no entry has a row for the week to submit it on', async () => {
+    const context = setup();
+    context.playWeek1();
+    const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
+      predictions: context.games.predictionRepo(),
+      matches: context.games.matchRepo(),
+    }), { ...context.contest, coveredSlots: [] }, expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+
+    expect(week.entries).toEqual([]);
+  });
+});
+
 describe('loadPickEmWeekStandings — an entry with no picks', () => {
   it('scores an entry that submitted the week without a pick 0, placed after every entry that scored', async () => {
     const context = setup();

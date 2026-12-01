@@ -6,7 +6,7 @@
 -- that one row.
 
 -- Composite key, so an entry slot's covered slot is one of its own contest's.
-CREATE UNIQUE INDEX "contest_season_slots_id_contest_id_key" ON "contest_season_slots"("id", "contest_id");
+CREATE UNIQUE INDEX "contest_season_slots_contest_id_id_key" ON "contest_season_slots"("contest_id", "id");
 
 CREATE TABLE "contest_entry_slots" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
@@ -29,7 +29,7 @@ CREATE INDEX "contest_entry_slots_contest_id_contest_season_slot_id_idx" ON "con
 CREATE UNIQUE INDEX "contest_entry_slots_contest_entry_id_contest_season_slot_id_key" ON "contest_entry_slots"("contest_entry_id", "contest_season_slot_id");
 
 ALTER TABLE "contest_entry_slots" ADD CONSTRAINT "contest_entry_slots_entry_fkey" FOREIGN KEY ("contest_entry_id", "contest_id") REFERENCES "contest_entries"("id", "contest_id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "contest_entry_slots" ADD CONSTRAINT "contest_entry_slots_contest_season_slot_fkey" FOREIGN KEY ("contest_season_slot_id", "contest_id") REFERENCES "contest_season_slots"("id", "contest_id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "contest_entry_slots" ADD CONSTRAINT "contest_entry_slots_contest_season_slot_fkey" FOREIGN KEY ("contest_id", "contest_season_slot_id") REFERENCES "contest_season_slots"("contest_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- Each contest's covered slots with their event and play order.
 CREATE TEMPORARY TABLE "covered_slot_order" AS

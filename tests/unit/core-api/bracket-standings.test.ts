@@ -161,6 +161,15 @@ describe('loadBracketStandings', () => {
     expect(standings).toMatchObject({ finalTotalPoints: null, gameCount: 7 });
   });
 
+  it('lists no entry for an event the contest does not cover, since no entry has a row to submit it on', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK);
+
+    const standings = await loadBracketStandings(context.deps, { ...context.contest, coveredSlots: [] }, context.sportEvent);
+
+    expect(standings.entries).toEqual([]);
+  });
+
   it('scores an entry that submitted with no picks 0 with nothing possible, and reads a configuration without bracket rules as starting at round 1', async () => {
     const context = setup();
     const empty: ContestEntry = {

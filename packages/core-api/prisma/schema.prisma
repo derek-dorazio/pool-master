@@ -1712,7 +1712,7 @@ model ContestSeasonSlot {
 
   @@unique([contestId, sportLeagueSeasonCompetitionSlotId])
   /// The key an entry slot's (slot, contest) foreign key names, so its slot is its contest's.
-  @@unique([id, contestId])
+  @@unique([contestId, id])
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId])
   @@map("contest_season_slots")
 }
@@ -1927,7 +1927,7 @@ model ContestEntrySlot {
   updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
 
   contestEntry      ContestEntry      @relation(fields: [contestEntryId, contestId], references: [id, contestId], onDelete: Cascade, map: "contest_entry_slots_entry_fkey")
-  contestSeasonSlot ContestSeasonSlot @relation(fields: [contestSeasonSlotId, contestId], references: [id, contestId], onDelete: Cascade, map: "contest_entry_slots_contest_season_slot_fkey")
+  contestSeasonSlot ContestSeasonSlot @relation(fields: [contestId, contestSeasonSlotId], references: [contestId, id], onDelete: Cascade, map: "contest_entry_slots_contest_season_slot_fkey")
 
   @@unique([contestEntryId, contestSeasonSlotId])
   @@index([contestSeasonSlotId])
