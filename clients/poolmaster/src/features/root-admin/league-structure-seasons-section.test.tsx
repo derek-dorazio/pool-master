@@ -179,6 +179,17 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
   });
 
+  it('shows a released slot\'s seats read-only, with no seat to change and nothing to save', async () => {
+    getSeatsMock.mockImplementation(() => ({ data: { slot: { ...seats, editable: false } } }));
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} />);
+
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+
+    expect(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1')).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Save seeds' })).toBeDisabled();
+  });
+
   it('shows the read\'s failure in place of the seats dialog', async () => {
     getSeatsMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Season slot round-1 was not found.' } }, response: { status: 404 } }));
     renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} />);

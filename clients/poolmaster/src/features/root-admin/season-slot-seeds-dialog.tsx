@@ -1,4 +1,5 @@
 import { slotLabel } from '@poolmaster/shared/display-strings';
+import { QueryKeys } from '@/lib/query-keys';
 import { QueryState } from '@/features/shared/ui';
 import type { SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
 import { SeasonSlotSeatsDialog } from './season-slot-seats-dialog';
@@ -13,7 +14,14 @@ export function SeasonSlotSeedsDialog({ onClose, slot }: { onClose: () => void; 
   const seats = useSeasonSlotBracketSeatsQuery(slot.id);
   return (
     <QueryState error="We could not load the seeds." query={seats} testId="root-admin-season-slot-seeds">
-      {(data) => <SeasonSlotSeatsDialog onClose={onClose} seats={data} slotName={slotLabel(slot)} />}
+      {(data) => (
+        <SeasonSlotSeatsDialog
+          invalidates={slot.sportEventId === null ? [] : [QueryKeys.rootAdmin.manageSport.event(slot.sportEventId)]}
+          onClose={onClose}
+          seats={data}
+          slotName={slotLabel(slot)}
+        />
+      )}
     </QueryState>
   );
 }

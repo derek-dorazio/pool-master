@@ -50,7 +50,7 @@ export interface BracketMatchHolder {
   teamFeedIds: readonly [string, string];
 }
 
-/** A team of the Season a seat can take, with its Season conference (null where it has none). */
+/** A team of the Season a seat can take, with its Season conference. */
 export interface SeasonSeatTeam {
   participantId: string;
   name: string;

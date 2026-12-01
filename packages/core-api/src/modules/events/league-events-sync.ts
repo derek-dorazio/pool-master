@@ -165,13 +165,15 @@ export class LeagueEventsSync {
 
     const synced: SeasonSync[] = [];
     try {
-      // The league's teams, read once for every Season the run reads: each Season's team list.
-      const teams = seasons.length === 0 ? [] : await this.options.seasonSchedule.listLeagueTeams(sportLeague.id);
+      // The league's teams as the provider lists them today, with no Season of their own: the
+      // current Season's team list alone, never a past or next Season's.
+      const readsCurrent = seasons.some((season) => season.id === sportLeague.currentSeasonId);
+      const teams = readsCurrent ? await this.options.seasonSchedule.listLeagueTeams(sportLeague.id) : [];
       for (const [index, season] of seasons.entries()) {
         // A Season's reads can wait on the provider's rate limit, so each later Season starts on a
         // fresh lease; a try whose job another task has claimed stops here.
         if (index > 0 && !await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
-        synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season, teams));
+        synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season, season.id === sportLeague.currentSeasonId ? teams : []));
         // poolmaster-allow-query-in-loop: the run's progress after each Season
         await this.options.syncRuns.update(run.id, {
           status: ProviderSyncRunStatus.IN_PROGRESS,

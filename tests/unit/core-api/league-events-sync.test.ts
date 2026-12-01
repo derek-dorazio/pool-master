@@ -290,7 +290,7 @@ describe('LeagueEventsSync', () => {
   });
 
   describe('the job', () => {
-    it('reads the league\'s teams once per run and writes them as each read Season\'s team list before that Season\'s slate, so seats can be set with no event yet', async () => {
+    it('reads the league\'s teams once and writes them as the current Season\'s team list before its slate, so seats can be set with no event yet, and writes none into the next Season', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const nba = syncedLeague(seasons, { name: 'NBA' }, own);
@@ -309,9 +309,22 @@ describe('LeagueEventsSync', () => {
       expect(seasonSchedule.listLeagueTeams.mock.calls).toEqual([[nba.id]]);
       expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written, scope]) => [written, scope])).toEqual([
         [teams, { sportLeagueSeasonId: own.current.id, providerId: nba.selectedProviderMapping?.providerId }],
-        [teams, { sportLeagueSeasonId: own.next.id, providerId: nba.selectedProviderMapping?.providerId }],
+        [[], { sportLeagueSeasonId: own.next.id, providerId: nba.selectedProviderMapping?.providerId }],
       ]);
       expect(order).toEqual([`teams ${own.current.id}`, 'slate 2026', `teams ${own.next.id}`, 'slate 2027']);
+    });
+
+    it('reads and writes no teams when an admin syncs a past Season by its id, so the provider\'s teams of today never land in it', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const { sync, seasonSchedule, seasonTeams } = build({ leagues: [nba], seasons, teams: [] });
+
+      await sync.run({ sportLeagueId: nba.id, sportLeagueSeasonId: own.last.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(seasonSchedule.listSeasonEvents.mock.calls.map(([, providerSeasonId]) => providerSeasonId)).toEqual(['2025']);
+      expect(seasonSchedule.listLeagueTeams).not.toHaveBeenCalled();
+      expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written]) => written)).toEqual([[]]);
     });
 
     it('imports and keeps current the current Season\'s and each later Season\'s provider events, asked for by the provider\'s Season id, the import first; last Season is not read', async () => {

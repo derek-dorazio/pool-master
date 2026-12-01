@@ -586,12 +586,6 @@ export class SportEventService {
   }
 
   /**
-   * The name step of a Season import (#2011): each provider event of one play that no code places
-   * is placed by its normalized name (`placeSlotsByName`), the slots it places are written, and
-   * the Season's slots read again so the import matches them by code. Nothing is read or written
-   * for a league with no NAME_PATTERN mapping.
-   */
-  /**
    * Codes each game the feed names no round for by the bracket (#2182): a series playoffs' game
    * takes the slot of the match its two teams hold, a first-round match by its seats and a later
    * one by its stored sides. One read, and none when no game lacks a code.
@@ -607,6 +601,12 @@ export class SportEventService {
     return providerEvents.map((providerEvent) => ({ ...providerEvent, providerSlots: codePlaysByBracket(providerEvent.providerSlots, holders, coded) }));
   }
 
+  /**
+   * The name step of a Season import (#2011): each provider event of one play that no code places
+   * is placed by its normalized name (`placeSlotsByName`), the slots it places are written, and
+   * the Season's slots read again so the import matches them by code. Nothing is read or written
+   * for a league with no NAME_PATTERN mapping.
+   */
   private async placeByName(
     input: { sportLeagueId: string; sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: ReadonlyArray<ProviderEventDetail & { externalId: string }> },
     seasonSlots: SyncSeasonSlot[],

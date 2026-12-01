@@ -375,9 +375,9 @@ function skipReason(event: SportEvent | null): Extract<ProviderGameSlateOutcome,
   return null;
 }
 
-/** The provider's games as the event's matches, in round and kickoff order, numbered within each round (#2161). */
 /**
- * The provider's games as matches. A game whose feed names no round (a series playoffs', #2182)
+ * The provider's games as the event's matches, in round and kickoff order, numbered within each
+ * round (#2161). A game whose feed names no round (a series playoffs', #2182)
  * takes the round of the stored match its two teams hold; one no stored match holds yet is left
  * out until its teams are placed, so no round is worked out from the games.
  */

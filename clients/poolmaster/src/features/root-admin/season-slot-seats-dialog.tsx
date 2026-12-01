@@ -12,8 +12,8 @@ const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
 
 /**
  * A Season slot's bracket seats (#2182, #2053), set from the published bracket where the feed sends
- * no seed: each seat takes one of the Season's teams the API says its seed group allows, or stays
- * empty. Set before the postseason's event exists, they let the sync place its first round; once
+ * no seed: each seat takes one of the Season's teams, or stays empty. Once the slot's event is
+ * released the seats are read-only. Set before the postseason's event exists, they let the sync place its first round; once
  * the event exists, its bracket follows on its next field sync.
  */
 export function SeasonSlotSeatsDialog({
@@ -46,7 +46,7 @@ export function SeasonSlotSeatsDialog({
 
   return (
     <FormModal
-      canSave={form.formState.isDirty && seatChanges(form.getValues(), current).length > 0}
+      canSave={seats.editable && form.formState.isDirty && seatChanges(form.getValues(), current).length > 0}
       error={saveMutation.error}
       errorFallback="We could not save the seeds."
       isPending={saveMutation.isPending}
@@ -65,7 +65,7 @@ export function SeasonSlotSeatsDialog({
         </Text>
         {seats.seats.map((seat) => (
           <FormField key={seat.id} label={seatLabel(seat, groupOf.get(seat.seedGroupId))}>
-            <Select data-testid={`${testId}-seat-${seat.id}`} {...form.register(seat.id)}>
+            <Select data-testid={`${testId}-seat-${seat.id}`} disabled={!seats.editable} {...form.register(seat.id)}>
               <option value="">Empty</option>
               {seats.teams.map((team) => <option key={team.participantId} value={team.participantId}>{team.name}</option>)}
             </Select>
