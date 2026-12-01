@@ -2210,7 +2210,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport event's field
-         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.
+         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.
          */
         patch: operations["updateEventParticipants"];
         trace?: never;
@@ -2576,6 +2576,30 @@ export interface paths {
          * @description A root admin chooses which of the slot's Games every contest covering it guesses the combined score of (#2048), on a synced or a test event alike. The choice and who made it are kept and logged, and the rule leaves it alone until it starts; a cancelled or moved game is replaced by the rule's choice with a finding. Choosing the game already chosen records the choice. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 422 TIEBREAKER_GAME_NOT_IN_SLOT for a Game played elsewhere, TIEBREAKER_GAME_NOT_ELIGIBLE for one cancelled, moved or with no start. 409 TIEBREAKER_GAME_STARTED once the slot's game, or the one asked for, has started. Root admin only.
          */
         put: operations["chooseEventSlotTiebreakerGame"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/slots/{seasonSlotId}/bracket-seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a slot's bracket seats
+         * @description The Season bracket seats on one of a postseason event's slots (#2182): each seat's seed group, seed, match and team, and the field rows each group's seats can take. The feed fills a seat where it sends seeds; a root admin sets the rest from the published bracket. Seeds are never worked out. Empty for an event whose slots have no seats, and for a slot of a seated event that has none (a later round). A fixed number of reads however many seats. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot that is none of a seated event's rounds. Root admin only.
+         */
+        get: operations["getEventSlotBracketSeats"];
+        /**
+         * Set a slot's bracket seats
+         * @description A root admin sets seats on one of a draft postseason event's slots from the published bracket (#2182), all or none: each to a team of its seed group's `choices`, or empty. Seats left out keep their team, and a seat the feed seeds later takes the feed's team. The event's bracket is built from its seats on its next field sync (Sync now runs it at once). Its BRACKET_SEATS_EMPTY finding resolves once no seat is empty, and the SEATS_FILLED ready check passes. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot or an event with no seats, BRACKET_SEAT_TEAM_NOT_IN_FIELD for a row that is not an active team of the field, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the event's seats. Root admin only.
+         */
+        put: operations["setEventSlotBracketSeats"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9674,7 +9698,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                 }[];
             })[];
             /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
@@ -9799,7 +9823,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                     }[];
                 })[];
                 /** @description The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events. */
@@ -9958,7 +9982,7 @@ export interface components {
                 /** @enum {string} */
                 outcome: "RELEASED" | "HELD";
                 /** @description The ready checks that held it, in check order; empty when released. */
-                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
             } | null;
             /** @description How many participants its field holds; null until a field loads. */
             fieldSize: number | null;
@@ -10039,7 +10063,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                 }[];
             })[];
             /**
@@ -10097,7 +10121,7 @@ export interface components {
                     /** @enum {string} */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when released. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                 } | null;
                 /** @description How many participants its field holds; null until a field loads. */
                 fieldSize: number | null;
@@ -10178,7 +10202,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                     }[];
                 })[];
                 /**
@@ -10329,7 +10353,7 @@ export interface components {
                         id: string;
                     };
                     /** @description The ready checks that held it, in check order. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                 }[];
             })[];
             /**
@@ -10502,7 +10526,7 @@ export interface components {
                             id: string;
                         };
                         /** @description The ready checks that held it, in check order. */
-                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                        failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                     }[];
                 })[];
                 /**
@@ -12189,6 +12213,18 @@ export interface components {
             value: number;
         } | {
             /** @enum {string} */
+            key: "SEATS_FILLED";
+            /** @description Whether the check passed. */
+            passed: boolean;
+            /**
+             * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+             * @enum {string}
+             */
+            holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+            /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+            value: number;
+        } | {
+            /** @enum {string} */
             key: "CONTEST_SETUPS_ON";
             /** @description Whether the check passed. */
             passed: boolean;
@@ -12231,7 +12267,7 @@ export interface components {
              */
             outcome: "RELEASED" | "HELD";
             /** @description The ready checks that held it, in check order; empty when RELEASED. */
-            failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+            failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
         };
         /** @description The provider's id for an event, written by the events sync when it created the event from the provider's schedule. (Admin-only: operational detail no member surface reads.) */
         SportEventProviderMappingDto: {
@@ -12717,6 +12753,18 @@ export interface components {
                 value: number;
             } | {
                 /** @enum {string} */
+                key: "SEATS_FILLED";
+                /** @description Whether the check passed. */
+                passed: boolean;
+                /**
+                 * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                 * @enum {string}
+                 */
+                holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                value: number;
+            } | {
+                /** @enum {string} */
                 key: "CONTEST_SETUPS_ON";
                 /** @description Whether the check passed. */
                 passed: boolean;
@@ -12741,7 +12789,7 @@ export interface components {
                  */
                 outcome: "RELEASED" | "HELD";
                 /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
             } | null;
             /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
             adminCounts: {
@@ -13193,6 +13241,18 @@ export interface components {
                     value: number;
                 } | {
                     /** @enum {string} */
+                    key: "SEATS_FILLED";
+                    /** @description Whether the check passed. */
+                    passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                    /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                    value: number;
+                } | {
+                    /** @enum {string} */
                     key: "CONTEST_SETUPS_ON";
                     /** @description Whether the check passed. */
                     passed: boolean;
@@ -13217,7 +13277,7 @@ export interface components {
                      */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                 } | null;
                 /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
                 adminCounts: {
@@ -13648,6 +13708,18 @@ export interface components {
                     value: number;
                 } | {
                     /** @enum {string} */
+                    key: "SEATS_FILLED";
+                    /** @description Whether the check passed. */
+                    passed: boolean;
+                    /**
+                     * @description Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.
+                     * @enum {string}
+                     */
+                    holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
+                    /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                    value: number;
+                } | {
+                    /** @enum {string} */
                     key: "CONTEST_SETUPS_ON";
                     /** @description Whether the check passed. */
                     passed: boolean;
@@ -13672,7 +13744,7 @@ export interface components {
                      */
                     outcome: "RELEASED" | "HELD";
                     /** @description The ready checks that held it, in check order; empty when RELEASED. */
-                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "CONTEST_SETUPS_ON")[];
+                    failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON")[];
                 } | null;
                 /** @description The root admin's counts: release readiness and the contest count across every league. Null for anyone but a root admin, whose reads alone count them. */
                 adminCounts: {
@@ -17604,7 +17676,7 @@ export interface components {
              */
             startingSlotId?: string;
         };
-        /** @description One Season slot a contest covers (#2014): what a screen names it by, its status and the event that plays it. */
+        /** @description One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016). */
         ContestCoveredSlotDto: {
             /**
              * Format: uuid
@@ -17656,6 +17728,15 @@ export interface components {
             competitionCode: string;
             /** @description That competition's name, such as "Bowls", when it has one. */
             competitionName: string | null;
+            /**
+             * Format: date-time
+             * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+             */
+            closesAt?: string | null;
+            /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+            isOpen?: boolean;
+            /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+            isRevealed?: boolean;
         };
         /** @description Request payload for setting how much a contest counts toward its cup and the championship. */
         SetContestCupWeightRequest: {
@@ -17812,6 +17893,15 @@ export interface components {
                 competitionCode: string;
                 /** @description That competition's name, such as "Bowls", when it has one. */
                 competitionName: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                 */
+                closesAt?: string | null;
+                /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+                isOpen?: boolean;
+                /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+                isRevealed?: boolean;
             }[];
             /**
              * Format: uuid
@@ -17828,6 +17918,8 @@ export interface components {
             enteredSquadCount?: number;
             /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
             allEntryCount?: number;
+            /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
+            isPickingOver?: boolean;
             /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
             myEntryIds?: string[];
             /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
@@ -18518,6 +18610,15 @@ export interface components {
                     competitionCode: string;
                     /** @description That competition's name, such as "Bowls", when it has one. */
                     competitionName: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                     */
+                    closesAt?: string | null;
+                    /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+                    isOpen?: boolean;
+                    /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+                    isRevealed?: boolean;
                 }[];
                 /**
                  * Format: uuid
@@ -18534,6 +18635,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
+                isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
@@ -18679,6 +18782,15 @@ export interface components {
                     competitionCode: string;
                     /** @description That competition's name, such as "Bowls", when it has one. */
                     competitionName: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When the slot's picks close and are revealed (#2016): its first covered Game's start, or a squares grid's own Game's kickoff. A contest picked slot by slot (pick'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot's under the whole contest's cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.
+                     */
+                    closesAt?: string | null;
+                    /** @description Whether the slot takes picks now (#2016): the contest takes picks and has dealt no draw, the slot's matchups are known (every side of its games decided; a slot played as a field at once), and its picks have not closed. Present on the one-contest read only. */
+                    isOpen?: boolean;
+                    /** @description Whether the slot's picks are shown to the whole league (#2016): from its close once the contest is live, at once after a draw, and on a final contest. Present on the one-contest read only. */
+                    isRevealed?: boolean;
                 }[];
                 /**
                  * Format: uuid
@@ -18695,6 +18807,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
+                isPickingOver?: boolean;
                 /** @description The requester's own squad's entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only. */
                 myEntryIds?: string[];
                 /** @description How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only. */
@@ -24269,6 +24383,151 @@ export interface components {
                     choosable: boolean;
                 }[];
             };
+        };
+        /** @description One seed group of a slot's seats. */
+        SlotSeatGroupDto: {
+            /**
+             * Format: uuid
+             * @description The seed group: a conference of the competition, or the whole league.
+             */
+            id: string;
+            /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
+            name: string;
+            /** @description The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order. */
+            choices: string[];
+        };
+        /** @description One seat of a slot. */
+        SlotSeatDto: {
+            /**
+             * Format: uuid
+             * @description The Season seat: what a root admin sets.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its seed group, one of the slot's `groups`.
+             */
+            seedGroupId: string;
+            /** @description The seed it holds in its group. */
+            seed: number;
+            /** @description The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds). */
+            matchNumber: number | null;
+            /** @description Whether a team holds it. */
+            filled: boolean;
+            /**
+             * Format: uuid
+             * @description The field row of the team that holds it; null while it is empty, or while its team is not in the field.
+             */
+            sportEventParticipantId: string | null;
+        };
+        /** @description A slot's bracket seats. */
+        SlotBracketSeatsDto: {
+            /**
+             * Format: uuid
+             * @description The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /** @description Whether a root admin can set its seats now: only while the event is a draft. */
+            editable: boolean;
+            /** @description The seed groups of its seats, in bracket order. */
+            groups: {
+                /**
+                 * Format: uuid
+                 * @description The seed group: a conference of the competition, or the whole league.
+                 */
+                id: string;
+                /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
+                name: string;
+                /** @description The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order. */
+                choices: string[];
+            }[];
+            /** @description Its seats, by group and seed. */
+            seats: {
+                /**
+                 * Format: uuid
+                 * @description The Season seat: what a root admin sets.
+                 */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Its seed group, one of the slot's `groups`.
+                 */
+                seedGroupId: string;
+                /** @description The seed it holds in its group. */
+                seed: number;
+                /** @description The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds). */
+                matchNumber: number | null;
+                /** @description Whether a team holds it. */
+                filled: boolean;
+                /**
+                 * Format: uuid
+                 * @description The field row of the team that holds it; null while it is empty, or while its team is not in the field.
+                 */
+                sportEventParticipantId: string | null;
+            }[];
+        };
+        SlotBracketSeatsResponse: {
+            /** @description A slot's bracket seats. */
+            slot: {
+                /**
+                 * Format: uuid
+                 * @description The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /** @description Whether a root admin can set its seats now: only while the event is a draft. */
+                editable: boolean;
+                /** @description The seed groups of its seats, in bracket order. */
+                groups: {
+                    /**
+                     * Format: uuid
+                     * @description The seed group: a conference of the competition, or the whole league.
+                     */
+                    id: string;
+                    /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
+                    name: string;
+                    /** @description The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order. */
+                    choices: string[];
+                }[];
+                /** @description Its seats, by group and seed. */
+                seats: {
+                    /**
+                     * Format: uuid
+                     * @description The Season seat: what a root admin sets.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Its seed group, one of the slot's `groups`.
+                     */
+                    seedGroupId: string;
+                    /** @description The seed it holds in its group. */
+                    seed: number;
+                    /** @description The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds). */
+                    matchNumber: number | null;
+                    /** @description Whether a team holds it. */
+                    filled: boolean;
+                    /**
+                     * Format: uuid
+                     * @description The field row of the team that holds it; null while it is empty, or while its team is not in the field.
+                     */
+                    sportEventParticipantId: string | null;
+                }[];
+            };
+        };
+        SetSlotBracketSeatsRequest: {
+            /** @description The seats to set, each once; seats left out keep their team. */
+            seats: {
+                /**
+                 * Format: uuid
+                 * @description One of the slot's seats (SlotSeatDto.id).
+                 */
+                seatId: string;
+                /**
+                 * Format: uuid
+                 * @description One of the seat's group `choices`, or null to empty the seat.
+                 */
+                sportEventParticipantId: string | null;
+            }[];
         };
         /** @description A claimed box of the grid. A box not listed is empty. */
         SquaresBoxDto: {
@@ -30100,7 +30359,7 @@ export interface components {
              * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              * @enum {string}
              */
-            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "PLAYER_RATING_HISTORY_MISSING";
+            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING";
             /**
              * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              * @enum {string}
@@ -30227,7 +30486,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "PLAYER_RATING_HISTORY_MISSING";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -30309,7 +30568,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "PLAYER_RATING_HISTORY_MISSING";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -39140,6 +39399,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SportEventSlotTiebreakerResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getEventSlotBracketSeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotBracketSeatsResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setEventSlotBracketSeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSlotBracketSeatsRequest"];
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotBracketSeatsResponse"];
                 };
             };
             /** @description Standard API error envelope. */

@@ -179,7 +179,10 @@ function toContestSportEventDto(
   };
 }
 
-function toContestCoveredSlotDto(slot: ContestCoveredSlot): ContestCoveredSlotDto {
+/** One covered slot's pick window as the single-contest read shows it (#2016). */
+export interface SlotPickWindowRow { closesAt: Date | null; isOpen: boolean; isRevealed: boolean }
+
+function toContestCoveredSlotDto(slot: ContestCoveredSlot, pickWindow: SlotPickWindowRow | undefined): ContestCoveredSlotDto {
   return {
     contestSeasonSlotId: slot.contestSeasonSlotId,
     seasonSlotId: slot.seasonSlotId,
@@ -194,6 +197,11 @@ function toContestCoveredSlotDto(slot: ContestCoveredSlot): ContestCoveredSlotDt
     sportEventId: slot.sportEventId,
     competitionCode: slot.competitionCode,
     competitionName: slot.competitionName,
+    ...(pickWindow === undefined ? {} : {
+      closesAt: pickWindow.closesAt?.toISOString() ?? null,
+      isOpen: pickWindow.isOpen,
+      isRevealed: pickWindow.isRevealed,
+    }),
   };
 }
 
@@ -215,7 +223,7 @@ export function toContestDto(
       const event = eventsById.get(sportEventId);
       return event ? [toContestSportEventDto(event, contest, opts.tierSetSeasonSlots)] : [];
     }),
-    coveredSlots: contest.coveredSlots.map(toContestCoveredSlotDto),
+    coveredSlots: contest.coveredSlots.map((slot) => toContestCoveredSlotDto(slot, opts.detail?.pickWindows?.get(slot.contestSeasonSlotId))),
     currentSlotId: opts.currentSlotId,
     sport: contest.sport ?? null,
     sportUrlSegment: contest.sportUrlSegment ?? null,
@@ -223,6 +231,7 @@ export function toContestDto(
     enteredSquadCount: opts.detail?.totals.enteredSquadCount,
     allEntryCount: opts.detail?.totals.allEntryCount ?? opts.allEntryCount,
     myEntryIds: opts.detail?.myEntryIds,
+    ...(opts.detail?.isPickingOver === undefined ? {} : { isPickingOver: opts.detail.isPickingOver }),
     ...(opts.progress === undefined ? {} : { progress: opts.progress }),
     entriesPerContest: opts.entriesPerContest,
     startsAt: opts.startsAt?.toISOString() ?? null,
@@ -235,12 +244,17 @@ export function toContestDto(
 
 /**
  * What the single-contest read adds (#1197): the contest's entry totals and the viewer's entry
- * ids, and the Season slot whose set each event's picks come from (#2044), by event id.
+ * ids, the Season slot whose set each event's picks come from (#2044), by event id, and each
+ * covered slot's pick window with whether picking is over (#2016).
  */
 export interface ContestEntrySummaryRow {
   totals: ContestEntryTotals;
   myEntryIds: string[];
   tierSetSeasonSlots?: ReadonlyMap<string, string>;
+  /** Each covered slot's pick window, by `contestSeasonSlotId` (#2016). */
+  pickWindows?: ReadonlyMap<string, SlotPickWindowRow>;
+  /** Whether the contest takes no more picks on any slot (#2016). */
+  isPickingOver?: boolean;
 }
 
 /** One contest; the single-contest read passes its entry summary (#1197), the writes do not. */

@@ -124,6 +124,22 @@ describe('IngestionPersistence', () => {
     await expect(rebuildJobs()).resolves.toBe(0);
   });
 
+  it('leaves the seed a root admin\'s bracket seat gave a draft\'s team unchanged when a sync\'s feed sends that team none, and queues no rebuild for it', async () => {
+    const detail = await linkedField('integration-admin-seed', 'ingestion-admin-seed-1');
+    const persistence = withRebuilds();
+    await persistLinked(persistence, detail);
+    const sportEventId = await eventIdOf(detail.externalId);
+    const rebuildJobs = () => getPrisma().backgroundJob.count({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+    // The seat write gives the team its seat's seed (#2182); the feed sends it none.
+    await getPrisma().sportEventParticipant.updateMany({ where: { sportEventId }, data: { seedNumber: 3 } });
+    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: eventRebuildJob(sportEventId).dedupeKey } });
+
+    await persistLinked(persistence, detail);
+
+    await expect(getPrisma().sportEventParticipant.findMany({ where: { sportEventId }, select: { seedNumber: true } })).resolves.toEqual([{ seedNumber: 3 }]);
+    await expect(rebuildJobs()).resolves.toBe(0);
+  });
+
   it('writes none of the field when its rebuild job cannot be written, so the next sync writes it again (#1466)', async () => {
     const detail = await linkedField('integration-rebuild-fail', 'ingestion-rebuild-2');
 

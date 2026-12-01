@@ -33,6 +33,14 @@ export function entryOnlySlotOf(contest: EntrySlotContest): string | null {
   return contest.coveredSlots.at(0)?.contestSeasonSlotId ?? null;
 }
 
+/**
+ * Whether the contest's entries pick and submit slot by slot (`EVERY_SLOT`, #2016): each covered
+ * slot is then its own pick window. Otherwise the contest has one window, over all its slots.
+ */
+export function picksSlotBySlot(contest: Pick<Contest, 'contestType'>): boolean {
+  return ENTRY_SLOT_ROWS_BY_CONTEST_TYPE[contest.contestType] === 'EVERY_SLOT';
+}
+
 /** The covered slots (`contestSeasonSlotId`) an entry of the contest has a row for, in play order. */
 export function entrySlotIdsOf(contest: EntrySlotContest): string[] {
   if (ENTRY_SLOT_ROWS_BY_CONTEST_TYPE[contest.contestType] === 'EVERY_SLOT') return contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);

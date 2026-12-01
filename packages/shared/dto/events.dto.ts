@@ -77,6 +77,7 @@ export const ReleaseCheckDtoSchema = z.discriminatedUnion('key', [
   releaseCheck(ReleaseCheckKey.PRICES_ASSIGNED, z.number().int().nullable(), 'PRICES_ASSIGNED: how many active field participants have no price, or null while prices have not been assigned; 0 passes.'),
   releaseCheck(ReleaseCheckKey.BRACKET_COMPLETE, z.array(z.string()), 'BRACKET_COMPLETE, only on an event played as matches: what its bracket still lacks, in words; none passes.'),
   releaseCheck(ReleaseCheckKey.SEEDS_PRESENT, z.number().int(), 'SEEDS_PRESENT, only on an event a slot of which pairs its winners by seed, once its field is loaded: how many active field participants have no seed; 0 passes. It holds every release inside its sport league\'s automatic release window before the next slot to start, and is a warning before then.'),
+  releaseCheck(ReleaseCheckKey.SEATS_FILLED, z.number().int(), 'SEATS_FILLED, only on an event whose Season\'s postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league\'s automatic release window before the next slot to start, and is a warning before then.'),
   releaseCheck(ReleaseCheckKey.CONTEST_SETUPS_ON, z.number().int(), 'CONTEST_SETUPS_ON: how many active contest setups the event\'s sport league offers; at least one passes.'),
 ]).describe('One ready check of a draft event\'s release, keyed by which check it is.');
 export type ReleaseCheckDto = z.infer<typeof ReleaseCheckDtoSchema>;

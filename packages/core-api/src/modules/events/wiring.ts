@@ -51,6 +51,7 @@ import { SportEventContestService } from './sport-event-contest-service';
 import { PrismaSportEventContestReader } from '../../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
+import { BracketSeatService } from './bracket-seat-service';
 import { SportEventTierService } from './sport-event-tier-service';
 
 export function createSportEventTierService(prisma: PrismaClient, logger?: FastifyBaseLogger): SportEventTierService {
@@ -139,6 +140,8 @@ export interface SportEventServices {
   providerGames: ProviderGameSlateService;
   /** The customer contests on an event, for the root admin (#1889). */
   contests: SportEventContestService;
+  /** A postseason's Season bracket seats (#2182): the feed's and a root admin's one writer. */
+  seats: BracketSeatService;
 }
 
 export function createMatchResultService(
@@ -226,6 +229,8 @@ export function createSportEventServices(
   lifecycle: EventLifecycleService,
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect'>,
+  /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>,
   /**
    * The provider leagues a sport league's event sync may name, and which providers run here (ADR
    * 0011, #1997). Pass the app's lookup wherever a sport league is updated; omitted, there are none,
@@ -240,6 +245,13 @@ export function createSportEventServices(
   const rounds = new SportEventRoundService({ rounds: new PrismaSportEventRoundRepository(prisma), logger });
   const tiers = createSportEventTierService(prisma, logger);
   const bracket = createSportEventBracketService(prisma, domainEvents, logger);
+  const seats = new BracketSeatService({
+    sportEvents: events,
+    seats: new PrismaBracketSeatRepository(prisma),
+    field: new PrismaSportEventParticipantRepository(prisma),
+    findings,
+    logger,
+  });
   const sportEventService = new SportEventService({
     sportEvents: events,
     sportLeagues,
@@ -266,11 +278,12 @@ export function createSportEventServices(
       games: new PrismaSportEventRoundMatchGameRepository(prisma),
       field: new PrismaSportEventParticipantRepository(prisma),
       mappings: new PrismaParticipantProviderMappingRepository(prisma),
-      seats: new PrismaBracketSeatRepository(prisma),
+      seats,
       bracket,
       rounds,
       logger,
     }),
+    seats,
     strokePlayResults: createStrokePlayResultService(prisma, domainEvents, logger),
     raceResults: createRaceResultService(prisma, domainEvents, logger),
     matchResults: createMatchResultService(prisma, domainEvents, lifecycle, logger),

@@ -29,6 +29,12 @@ export interface EventBracketSeats {
   teamConferences: { participantId: string; conferenceId: string }[];
 }
 
+/** A field row's seed as its seat gives it: the seat's seed, or null once its team holds no seat. */
+export interface FieldSeed {
+  sportEventParticipantId: string;
+  seedNumber: number | null;
+}
+
 /** One seat's team: a participant, or null to clear it. */
 export interface BracketSeatTeam {
   seatId: string;
@@ -38,6 +44,9 @@ export interface BracketSeatTeam {
 export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
-  /** Sets each seat's team, all or none. */
-  setTeams(teams: readonly BracketSeatTeam[]): Promise<void>;
+  /**
+   * Sets each seat's team and each field row's seed, all or none: a seated team's field seed is
+   * its seat's, which seed tiers, the upset bonus and SEEDS_PRESENT read.
+   */
+  setTeams(teams: readonly BracketSeatTeam[], seeds?: readonly FieldSeed[]): Promise<void>;
 }

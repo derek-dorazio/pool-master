@@ -57,7 +57,7 @@ afterAll(async () => {
 });
 
 /** A released race in the series with the six drivers ranked, tiered and priced. */
-async function releasedRace(client: Client, sportLeagueId: string, driverIds: readonly string[], name: string, startDate: string): Promise<string> {
+async function releasedRace(client: Client, sportLeagueId: string, driverIds: readonly string[], name: string, startDate: string, driverSuffix = RUN): Promise<string> {
   const race = await createTestEvent({
     client,
     body: { sportLeagueId, championshipYear: 2099, name: `${name} ${RUN}`, startDate, autoLifecycleEnabled: false },
@@ -69,7 +69,7 @@ async function releasedRace(client: Client, sportLeagueId: string, driverIds: re
   const upload = await setFieldRows({
     client,
     path: { eventId },
-    body: { rows: DRIVERS.map((driver, index) => ({ playerName: `${driver} ${RUN}`, ranking: index + 1 })) },
+    body: { rows: DRIVERS.map((driver, index) => ({ playerName: `${driver} ${driverSuffix}`, ranking: index + 1 })) },
   });
   expect(upload.response?.status).toBe(200);
   expect((await autoAssignEventSlotTiers({ client, path: await tierSetSlotPath(client, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
@@ -129,5 +129,41 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
     expect(refused.response?.status).toBe(409);
     expect(refused.error).toMatchObject({ error: { code: CONTEST_EVENTS_LOCKED } });
     expect(await coverageOf()).toEqual([rightRace]);
+  });
+
+  it('shows each covered slot\'s pick window on the contest read: closed in Set up, open once the contest opens, closing at the race\'s start and hidden until then (#2016)', async () => {
+    const admin = await buildRegisteredUser({ displayName: 'Race Steward' });
+    await promoteToRootAdmin(admin);
+    const a = admin.client;
+    const series = expectDefined((await listSportLeagues({ client: a, query: { sport: Sport.AUTO_RACING } })).data).sportLeagues;
+    const nascar = expectDefined(series.find((league) => league.name === 'NASCAR Cup Series'));
+    const driverIds: string[] = [];
+    for (const driver of DRIVERS) {
+      const participant = await createParticipant({ client: a, body: { sportLeagueId: nascar.id, participantType: 'INDIVIDUAL', name: `${driver} window ${RUN}` } });
+      const id = expectDefined(participant.data).participant.id;
+      created.participantIds.add(id);
+      driverIds.push(id);
+    }
+    const raceStart = '2099-03-01T19:30:00.000Z';
+    const race = await releasedRace(a, nascar.id, driverIds, 'Window 300', raceStart, `window ${RUN}`);
+    const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Window Chief', leagueName: `Window Row ${RUN}` });
+    const c = commissioner.client;
+    const template = expectDefined(expectDefined((await listContestConfigTemplates({ client: c, query: { sportLeagueId: nascar.id, active: true } })).data)
+      .templates.find((candidate) => candidate.isDefault && candidate.contestFormat === ContestFormat.ROSTER));
+    const draft = await createContest({
+      client: c,
+      path: { id: league.id },
+      body: { name: `Window ${RUN}`, sportEventIds: [race], contestType: ContestType.TIERED, templateId: template.id },
+    });
+    const contestId = expectDefined(draft.data).contest.id;
+    const windowOf = async () => {
+      const { contest } = expectDefined((await getContest({ client: c, path: { contestId } })).data);
+      return { isPickingOver: contest.isPickingOver, slots: contest.coveredSlots.map(({ closesAt, isOpen, isRevealed }) => ({ closesAt, isOpen, isRevealed })) };
+    };
+
+    expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceStart, isOpen: false, isRevealed: false }] });
+
+    expect((await openContest({ client: c, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
+    expect(await windowOf()).toEqual({ isPickingOver: false, slots: [{ closesAt: raceStart, isOpen: true, isRevealed: false }] });
   });
 });
