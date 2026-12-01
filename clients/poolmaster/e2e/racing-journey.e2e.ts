@@ -8,6 +8,7 @@ import {
 import { correctFieldParticipant } from './helpers/event-field';
 import { setEventSlotsInSlotsTab } from './helpers/event-slots';
 import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
+import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { createTestEvent, findSeededSportLeague } from './helpers/test-event';
 import { addTestParticipants } from './helpers/test-participants';
@@ -378,7 +379,7 @@ test('act 3: a new member joins by the link and submits one driver from each tie
       page,
       'contest-entry-submit',
       'POST',
-      `/api/v1/selections/${state.contestId}/entries/${state.entryId}/events/${state.raceId}/submit`,
+      `${await entrySlotRoute(page.request, state.contestId, state.entryId, state.raceId)}/submit`,
     );
     await expect(page.getByTestId(`contest-board-entry-${state.entryId}`)).toBeVisible();
   });
