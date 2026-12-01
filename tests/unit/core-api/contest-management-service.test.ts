@@ -204,6 +204,9 @@ function templateIdFor(contestType: ContestType): string {
   return `template-${contestType.toLowerCase()}`;
 }
 
+/** A pick'em setup whose config scores against the spread: the one kind of template that offers it (#2016). */
+const PICK_EM_ATS_TEMPLATE_ID = 'template-pick_em-against-the-spread';
+
 /**
  * The Season slots a test contest's coverage resolves from: one per definition asked for, on the
  * test event (every event the reader answers is that one).
@@ -248,8 +251,15 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null 
     updatedAt: new Date('2026-04-07T12:00:00.000Z'),
   };
 
-  // A fixture template id names its contest type; any other id is the golf tiered template.
+  // A fixture template id names its contest type; the pick'em setup against the spread offers
+  // the spread (#2016); any other id is the golf tiered template.
   const templateOf = (id: string) => {
+    if (id === PICK_EM_ATS_TEMPLATE_ID) {
+      return {
+        ...template, id, contestType: ContestType.PICK_EM, templateKey: id,
+        configJson: { maxEntriesPerSquad: 1, contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true },
+      };
+    }
     const contestType = Object.values(ContestType).find((type) => templateIdFor(type) === id);
     return contestType === undefined ? template : { ...template, id, contestType, templateKey: id };
   };
@@ -2933,7 +2943,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   it('creates a pick\'em contest against the spread on a released week whose games all have a spread, storing the option', async () => {
     const { contestConfigurationRepo, reader, service } = pickEmService({ gameCount: 3 });
 
-    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, againstTheSpread: true } }));
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: { ...pickEmRules, againstTheSpread: true } }));
 
     expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111');
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
@@ -2944,14 +2954,15 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   it('refuses a pick\'em contest against the spread on a released week with a game lacking a spread with 422 CONTEST_EVENT_SPREAD_MISSING, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3, gamesWithoutSpreadCount: 1 });
 
-    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, againstTheSpread: true } })))
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: { ...pickEmRules, againstTheSpread: true } })))
       .rejects.toMatchObject({ code: CONTEST_EVENT_SPREAD_MISSING, statusCode: 422 });
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  // #792: soccer's pick'em takes draw picks but has no spread, so a pool against it is refused.
-  it('refuses a soccer pick\'em contest against the spread with 422 CONTEST_SPREAD_NOT_OFFERED, never reading spreads or writing anything', async () => {
-    const { contestCoreRepo, reader, service } = pickEmService({ gameCount: 3, sport: Sport.SOCCER });
+  // Whether a spread is offered is the template's config (#2016), whatever the sport: a football
+  // setup that is not against the spread cannot be turned into one.
+  it('refuses a pick\'em contest against the spread from a template that does not offer the spread with 422 CONTEST_SPREAD_NOT_OFFERED, never reading spreads or writing anything', async () => {
+    const { contestCoreRepo, reader, service } = pickEmService({ gameCount: 3 });
 
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, againstTheSpread: true } })))
       .rejects.toMatchObject({ code: CONTEST_SPREAD_NOT_OFFERED, statusCode: 422 });

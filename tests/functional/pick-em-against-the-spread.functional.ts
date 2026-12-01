@@ -202,11 +202,24 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       body: {
         name: `Against the Spread ${RUN}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM),
+        // A pool against the spread is made from a setup that offers it (#2016).
+        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM, { againstTheSpread: true }),
         contestType: ContestType.PICK_EM,
         configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
       },
     });
+    // The league's straight-up setup offers no spread, so a pool made from it cannot be against one.
+    expectFunctionalError(await createContest({
+      client: alice.client,
+      path: { id: league.id },
+      body: {
+        name: `Not Against the Spread ${RUN}`,
+        sportEventIds: [eventId],
+        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM, { againstTheSpread: false }),
+        contestType: ContestType.PICK_EM,
+        configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
+      },
+    }), { status: 422, code: 'CONTEST_SPREAD_NOT_OFFERED' });
     expectFunctionalError(await createAts(), { status: 422, code: 'CONTEST_EVENT_SPREAD_MISSING' });
     const levelSpread = expectDefined((await setSpread(4, 0)).data).match;
     // Side 1 holds the spread (#2184): a pick'em even game is 0 either way.

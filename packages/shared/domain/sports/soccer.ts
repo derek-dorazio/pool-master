@@ -22,7 +22,6 @@ export const soccerSportDefinition: SportDefinition = {
   ],
   scoringDefinitions: ['KNOCKOUT_ROUND_POINTS'],
   // Soccer has no spread to pick against.
-  pickEm: { againstTheSpread: false },
   // A four-round knockout reads Round of 16, Quarter-finals, Semi-finals, Final; a five-round one
   // starts at the Round of 32.
 };

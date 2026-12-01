@@ -35,6 +35,12 @@ naming, `status` vs `isActive`, and the rest. Read it before proposing a change,
 What the entity you are changing *means* — its place in the chain, its on-screen name, what
 it is easily confused with — is `rules/domain-model-concepts.md` §2 *Vocabulary*.
 
+Two checks catch the most common miss: a new Season-scoped row points at the Season's own
+rows, and every foreign key points at its target's `id` (`rules/domain-model-conventions-rules.md`
+§9 *Season-scoped rows point at Season-scoped rows* and *A foreign key points at one table's
+own id*). And a model change proposed to answer a timing or feed problem is checked first:
+`rules/workflow-rules.md` §1 *Name the kind of every question*.
+
 When you present the change, say:
 
 - which conventions it follows,

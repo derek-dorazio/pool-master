@@ -337,20 +337,25 @@ describe('EntryReminders.queueDue', () => {
     expect(outbox.rows[0]?.textBody).toContain('Your The Masters entry is a draft with 4 of 6 picked.');
   });
 
-  it('says how far along a pick\'em week\'s draft is, counting games not cancelled', async () => {
+  it('says how far along a pick\'em week\'s draft is, counting only its covered slots\' games not cancelled', async () => {
     const league = world.addLeague();
     const week = world.addSportEvent({ name: 'Week 7', startDate: CLOSES_AT });
     const contest = world.addContest(league.id, { contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
     world.addConfiguration(contest.id, {
       configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', againstTheSpread: false },
     });
+    // The week's games play its Season slot, which the contest covers.
+    const seasonSlotId = expectDefined(world.seasonSlotIdsOfEvent(week.id).at(0));
+    const slotDefinitionId = expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId;
     matches = [1, 2, 3].map((matchNumber) => legacyMatch({
       id: `game-${String(matchNumber)}`,
       sportEventId: week.id,
-      roundNumber: 1, slot: slotOfRound(1),
+      roundNumber: 1, slot: { ...slotOfRound(1), seasonSlotId, slotDefinitionId },
       matchNumber,
       status: matchNumber === 3 ? MatchStatus.CANCELLED : MatchStatus.SCHEDULED,
     }));
+    // A game of a slot the contest leaves out, such as a play-in, is no pick of the week.
+    matches.push(legacyMatch({ id: 'game-uncovered', sportEventId: week.id, roundNumber: 1, slot: slotOfRound(1), matchNumber: 4, status: MatchStatus.SCHEDULED }));
     const dana = member(league.id, 'Dana');
     const entry = await enter(contest.id, dana.squad.id);
     predictions = [pick(entry.id, week.id, 'game-1', 'bears')];
