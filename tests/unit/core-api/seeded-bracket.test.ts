@@ -46,6 +46,20 @@ describe('seatTeamsFromField', () => {
     expect(seatTeamsFromField(data, FIELD.map((row) => ({ id: row.id, participantId: row.participantId })))).toEqual([]);
   });
 
+  it('clears a seat whose team the feed has moved to another seed, so the team never holds two seats of one slot', () => {
+    const data = playoff([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2)]);
+    expect(seatTeamsFromField(data, [{ id: 'row-bos', participantId: 'bos', seedNumber: 2 }])).toEqual([
+      { seatId: 'SF-EAST-1', participantId: null }, { seatId: 'SF-EAST-2', participantId: 'bos' },
+    ]);
+  });
+
+  it('clears a seat whose team the feed seeds in another conference, and keeps a seated team the feed gives no seed', () => {
+    const data = playoff([seat('SF', 'EAST', 1, 1, 1, 'okc'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2)]);
+    expect(seatTeamsFromField(data, [{ id: 'row-okc', participantId: 'okc', seedNumber: 1 }, { id: 'row-nyk', participantId: 'nyk' }])).toEqual([
+      { seatId: 'SF-EAST-1', participantId: null }, { seatId: 'SF-WEST-1', participantId: 'okc' },
+    ]);
+  });
+
   it('seats any field team with the seed in a league-wide group, and none when two teams claim it', () => {
     const data: EventBracketSeats = { ...playoff([seat('SF', 'ALL', 1, 1, 1)]), seedGroups: [{ id: 'ALL', name: 'League', conferenceId: null }] };
     expect(seatTeamsFromField(data, [{ id: 'row-okc', participantId: 'okc', seedNumber: 1 }])).toEqual([{ seatId: 'SF-ALL-1', participantId: 'okc' }]);

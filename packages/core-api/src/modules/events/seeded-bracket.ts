@@ -16,23 +16,28 @@ const BETTER_SEED_SIDE = 1;
 export interface SeatFieldRow {
   id: string;
   participantId: string;
-  seedNumber?: number;
+  seedNumber?: number | null;
 }
 
 /**
  * The seat teams the field's seeds call for, each a change from what the seat holds: a seat takes
  * the field team with its seed in its group's conference (any team, for a league-wide group). A
- * seat whose seed no field team holds, or more than one does, keeps its team: the feed names no
- * one, and a seed set by hand stands.
+ * seat whose seed no field team holds, or more than one does, names no one from the feed: it keeps
+ * its team while the feed gives that team no seed (a seed set by hand stands), and lets it go once
+ * the feed seeds the team elsewhere, so a team never holds two seats.
  */
 export function seatTeamsFromField(data: EventBracketSeats, field: readonly SeatFieldRow[]): BracketSeatTeam[] {
   const conferenceOf = new Map(data.teamConferences.map((team) => [team.participantId, team.conferenceId]));
   const groupConference = new Map(data.seedGroups.map((group) => [group.id, group.conferenceId]));
-  return data.seats.flatMap((seat) => {
+  const feedSeedOf = new Map(field.flatMap((row) => (row.seedNumber === undefined || row.seedNumber === null ? [] : [[row.participantId, row.seedNumber] as const])));
+  return data.seats.flatMap((seat): BracketSeatTeam[] => {
     const conference = groupConference.get(seat.seedGroupId) ?? null;
-    const holders = field.filter((row) => row.seedNumber === seat.seed && (conference === null || conferenceOf.get(row.participantId) === conference));
-    if (holders.length !== 1 || holders[0].participantId === seat.participantId) return [];
-    return [{ seatId: seat.seatId, participantId: holders[0].participantId }];
+    const fits = (participantId: string, seed: number | undefined) => seed === seat.seed && (conference === null || conferenceOf.get(participantId) === conference);
+    const holders = field.filter((row) => fits(row.participantId, row.seedNumber ?? undefined));
+    if (holders.length === 1) return holders[0].participantId === seat.participantId ? [] : [{ seatId: seat.seatId, participantId: holders[0].participantId }];
+    const held = seat.participantId;
+    if (held === null || !feedSeedOf.has(held) || fits(held, feedSeedOf.get(held))) return [];
+    return [{ seatId: seat.seatId, participantId: null }];
   });
 }
 

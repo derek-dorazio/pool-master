@@ -88,8 +88,21 @@ const byKind = compareByEnumOrder(SlotKindOrder);
 const SIDES = [1, 2] as const;
 
 /** Whether a slot kind is in the chain of rounds the rule links. */
+const IS_CHAIN_ROUND: Record<SlotKind, boolean> = {
+  [SlotKind.WEEK]: false,
+  [SlotKind.PLAY_IN]: false,
+  [SlotKind.ROUND_OF_64]: true,
+  [SlotKind.ROUND_OF_32]: true,
+  [SlotKind.ROUND_OF_16]: true,
+  [SlotKind.QUARTERFINAL]: true,
+  [SlotKind.SEMIFINAL]: true,
+  [SlotKind.THIRD_PLACE]: false,
+  [SlotKind.FINAL]: true,
+  [SlotKind.TOURNAMENT]: false,
+};
+
 function isChainRound(kind: SlotKind): boolean {
-  return kind !== SlotKind.PLAY_IN && kind !== SlotKind.THIRD_PLACE && kind !== SlotKind.WEEK && kind !== SlotKind.TOURNAMENT;
+  return IS_CHAIN_ROUND[kind];
 }
 
 interface MutableMatch {
