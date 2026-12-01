@@ -171,7 +171,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       const detail = await harness.adapter.getEventDetails('ncaaw-2025-tournament', null);
 
       expect(detail?.bracket).toBeUndefined();
-      expect(detail?.games?.every((game) => game.roundNumber >= 1)).toBe(true);
+      expect(detail?.games?.every((game) => (game.roundNumber ?? 0) >= 1)).toBe(true);
     });
 
     it('gives nothing for a season whose bracket the vendor has not published', async () => {

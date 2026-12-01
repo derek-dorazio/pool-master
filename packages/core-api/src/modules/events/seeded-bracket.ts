@@ -5,9 +5,9 @@
  * published format.
  */
 
-import type { BracketSeatTeam, EventBracketSeats } from '@poolmaster/shared/db';
+import type { BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import { bracketFromSeats, HomeAway, SportEventParticipantStatus, type BracketSeat, type BracketShapeProblem } from '@poolmaster/shared/domain';
+import { bracketFromSeats, HomeAway, type BracketSeat, type BracketShapeProblem } from '@poolmaster/shared/domain';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 
 /** The side a seeded match's better seed starts on, as the seats are set (#2182). */
@@ -20,21 +20,18 @@ export interface SeatFieldRow {
   seedNumber?: number | null;
 }
 
-/** A field row as a root admin's seat choice reads it: its team, and whether it still competes. */
-export interface SeatChoiceRow extends SeatFieldRow {
-  status: SportEventParticipantStatus;
-}
-
 /**
  * Whether a team may hold a seat of a group: any team for a league-wide group, otherwise only a
  * team whose Season conference is the group's. The one rule the feed's seeds and a root admin's
  * choices are both held to.
  */
-function groupMembership(data: EventBracketSeats): (seedGroupId: string, participantId: string) => boolean {
+function groupMembership(data: Pick<EventBracketSeats, 'seedGroups' | 'teamConferences'>): (seedGroupId: string, participantId: string) => boolean {
   const conferenceOf = new Map(data.teamConferences.map((team) => [team.participantId, team.conferenceId]));
   const groupConference = new Map(data.seedGroups.map((group) => [group.id, group.conferenceId]));
   return (seedGroupId, participantId) => {
     const conference = groupConference.get(seedGroupId) ?? null;
+    // Only a Season team can hold a seat (#2053): a league-wide group takes any of them.
+    if (!conferenceOf.has(participantId)) return false;
     return conference === null || conferenceOf.get(participantId) === conference;
   };
 }
@@ -59,53 +56,50 @@ export function seatTeamsFromField(data: EventBracketSeats, field: readonly Seat
   });
 }
 
-/** Each seed group of the event's competition with the active field rows its seats can take, in field order. */
-export function seatGroupChoices(data: EventBracketSeats, field: readonly SeatChoiceRow[]): { id: string; name: string; choices: string[] }[] {
-  const inGroup = groupMembership(data);
-  const active = field.filter((row) => row.status === SportEventParticipantStatus.ACTIVE);
-  return data.seedGroups.map((group) => ({ id: group.id, name: group.name, choices: active.filter((row) => inGroup(group.id, row.participantId)).map((row) => row.id) }));
-}
-
 /** Why a root admin's seat changes cannot be written: its code and its words. */
 export interface SeatChangeProblem {
-  code: Extract<ApiErrorCode, 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_TEAM_NOT_IN_FIELD' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_TAKEN'>;
+  code: Extract<ApiErrorCode, 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' | 'BRACKET_SEAT_TEAM_TAKEN'>;
   message: string;
 }
 
+/** A root admin's change to one Season seat: the Season team that takes it, or null to empty it. */
+export interface SeasonSeatChange {
+  seatId: string;
+  participantId: string | null;
+}
+
 /**
- * The first reason a root admin's changes to one slot's seats cannot stand, or null when they can:
- * every seat is the slot's, every team an active team of the field in the seat's group, and after
- * the changes no team holds two of the event's seats.
+ * The first reason a root admin's changes to a Season slot's seats cannot stand, or null when they
+ * can (#2053): every seat is the slot's, every team one of the Season's in the seat's group, and
+ * after the changes no team holds two of the competition's seats. The same rule as an event's
+ * seats, over the Season's teams rather than an event's field.
  */
-export function seatChangeProblem(
-  data: EventBracketSeats,
-  field: readonly SeatChoiceRow[],
-  seasonSlotId: string,
-  changes: readonly { seatId: string; sportEventParticipantId: string | null }[],
-): SeatChangeProblem | null {
+export function seasonSeatChangeProblem(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[]): SeatChangeProblem | null {
   const seatOf = new Map(data.seats.map((seat) => [seat.seatId, seat]));
-  const rowOf = new Map(field.map((row) => [row.id, row]));
-  const inGroup = groupMembership(data);
-  const teams: BracketSeatTeam[] = [];
+  const seasonTeams = new Set(data.teams.map((team) => team.participantId));
+  const inGroup = groupMembership(seasonMembership(data));
   for (const change of changes) {
     const seat = seatOf.get(change.seatId);
-    if (seat?.slotId !== seasonSlotId) return { code: 'BRACKET_SEAT_NOT_IN_SLOT', message: `Seat ${change.seatId} is not on Season slot ${seasonSlotId}.` };
-    if (change.sportEventParticipantId === null) {
-      teams.push({ seatId: seat.seatId, participantId: null });
-      continue;
+    if (seat?.slotId !== data.seasonSlotId) return { code: 'BRACKET_SEAT_NOT_IN_SLOT', message: `Seat ${change.seatId} is not on Season slot ${data.seasonSlotId}.` };
+    if (change.participantId === null) continue;
+    if (!seasonTeams.has(change.participantId)) {
+      return { code: 'BRACKET_SEAT_TEAM_NOT_IN_SEASON', message: `Participant ${change.participantId} is not one of the Season's teams.` };
     }
-    const row = rowOf.get(change.sportEventParticipantId);
-    if (row?.status !== SportEventParticipantStatus.ACTIVE) {
-      return { code: 'BRACKET_SEAT_TEAM_NOT_IN_FIELD', message: `Field row ${change.sportEventParticipantId} is not an active team of the event's field.` };
+    if (!inGroup(seat.seedGroupId, change.participantId)) {
+      return { code: 'BRACKET_SEAT_TEAM_NOT_IN_GROUP', message: `Participant ${change.participantId} is not in the conference seat ${seat.seatId} seeds.` };
     }
-    if (!inGroup(seat.seedGroupId, row.participantId)) {
-      return { code: 'BRACKET_SEAT_TEAM_NOT_IN_GROUP', message: `Field row ${row.id}'s team is not in the conference seat ${seat.seatId} seeds.` };
-    }
-    teams.push({ seatId: seat.seatId, participantId: row.participantId });
   }
-  const held = withSeatTeams(data.seats, teams).flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId]));
+  const held = withSeatTeams(data.seats, changes).flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId]));
   const taken = held.find((participantId, index) => held.indexOf(participantId) !== index);
-  return taken === undefined ? null : { code: 'BRACKET_SEAT_TEAM_TAKEN', message: `Participant ${taken} would hold two of the event's seats.` };
+  return taken === undefined ? null : { code: 'BRACKET_SEAT_TEAM_TAKEN', message: `Participant ${taken} would hold two of the competition's seats.` };
+}
+
+/** A Season's teams as the group rule reads them: each team's Season conference. */
+function seasonMembership(data: SeasonSlotBracketSeats): Pick<EventBracketSeats, 'seedGroups' | 'teamConferences'> {
+  return {
+    seedGroups: data.seedGroups,
+    teamConferences: data.teams.map((team) => ({ participantId: team.participantId, conferenceId: team.conferenceId })),
+  };
 }
 
 /** The seats with the given team changes applied. */

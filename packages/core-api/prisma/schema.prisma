@@ -1530,10 +1530,12 @@ model SportLeagueSeasonTeamConference {
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  season     SportLeagueSeason              @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_team_conferences_season_fkey")
-  team       Participant                    @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_team_conferences_team_fkey")
-  conference SportLeagueConference          @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], map: "sport_league_season_team_conferences_conference_fkey")
-  division   SportLeagueConferenceDivision? @relation(fields: [sportLeagueId, conferenceId, divisionId], references: [sportLeagueId, conferenceId, id], map: "sport_league_season_team_conferences_division_fkey")
+  season       SportLeagueSeason                             @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_team_conferences_season_fkey")
+  team         Participant                                   @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_team_conferences_team_fkey")
+  conference   SportLeagueConference                         @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], map: "sport_league_season_team_conferences_conference_fkey")
+  division     SportLeagueConferenceDivision?                @relation(fields: [sportLeagueId, conferenceId, divisionId], references: [sportLeagueId, conferenceId, id], map: "sport_league_season_team_conferences_division_fkey")
+  /// The bracket seats this Season team holds (#2053).
+  bracketSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
 
   /// One row per Season and team.
   @@unique([sportLeagueSeasonId, participantId], map: "sport_league_season_team_conferences_season_team_key")
@@ -2885,26 +2887,26 @@ model Provider {
 /// and how its webhooks behave. Seeded by migration with the provider; SportLeagueProviderMapping
 /// links a sport league to one.
 model ProviderLeague {
-  id                 String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  providerId         String                        @map("provider_id") @db.Uuid
+  id                  String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId          String                        @map("provider_id") @db.Uuid
   /// The provider's own code for the league, as its API names it.
-  code               String                        @db.VarChar(50)
+  code                String                        @db.VarChar(50)
   /// The provider's own name for the league, shown beside its code.
-  name               String                        @db.VarChar(100)
-  sportId            String                        @map("sport_id") @db.Uuid
-  webhookEventSet    PrismaProviderWebhookEventSet @map("webhook_event_set")
+  name                String                        @db.VarChar(100)
+  sportId             String                        @map("sport_id") @db.Uuid
+  webhookEventSet     PrismaProviderWebhookEventSet @map("webhook_event_set")
   /// How long a game may go between two of the league's notifications in normal play, in
   /// minutes, with room for overtime and breaks: past it, the webhook may have stopped.
-  quietAfterMinutes  Int                           @map("quiet_after_minutes")
+  quietAfterMinutes   Int                           @map("quiet_after_minutes")
   /// How long one of its games usually takes from its scheduled start, in minutes: a Game's start
   /// plus this is when it should have ended (GAME_OVERDUE, #2013).
-  typicalGameMinutes Int                           @map("typical_game_minutes")
+  typicalGameMinutes  Int                           @map("typical_game_minutes")
   /// How long after a contest picking players settles its Games' box scores are still read, in
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
-  statCorrectionHours Int                          @map("stat_correction_hours")
-  isEnabled          Boolean                       @default(true) @map("is_enabled")
-  createdAt          DateTime                      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
+  statCorrectionHours Int                           @map("stat_correction_hours")
+  isEnabled           Boolean                       @default(true) @map("is_enabled")
+  createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 
   provider     Provider                     @relation(fields: [providerId], references: [id], onDelete: Restrict)
   sport        Sport                        @relation(fields: [sportId], references: [id], onDelete: Restrict)
@@ -3647,6 +3649,8 @@ model SportLeagueSeasonCompetitionSlot {
   /// The target of a Season bracket seat's composite key, which keeps the seat's definition seat on
   /// the Season slot's own definition.
   @@unique([sportLeagueCompetitionSlotId, id], map: "sport_league_season_competition_slots_definition_id_key")
+  /// The bracket seats' Season slot key: a seat's Season slot is its definition's in its Season.
+  @@unique([sportLeagueSeasonId, sportLeagueCompetitionSlotId, id], map: "sport_league_season_competition_slots_season_definition_id_key")
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionId], map: "sport_league_season_competition_slots_season_competition_idx")
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
@@ -3664,6 +3668,8 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   sportLeagueCompetitionId           String   @map("sport_league_competition_id") @db.Uuid
   sportLeagueCompetitionSlotId       String   @map("sport_league_competition_slot_id") @db.Uuid
   sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
+  /// The Season slot's Season, so the seat's team is one of that Season's teams (#2053).
+  sportLeagueSeasonId                String   @map("sport_league_season_id") @db.Uuid
   /// The definition seat this is the Season's copy of.
   definitionSeatId                   String   @map("definition_seat_id") @db.Uuid
   seedGroupId                        String   @map("seed_group_id") @db.Uuid
@@ -3674,26 +3680,30 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   matchNumber                        Int?     @map("match_number")
   /// Which side of that match the seat starts on (the side sense, never home or away).
   startingSideNumber                 Int?     @map("starting_side_number")
-  /// The team holding the seed this Season; null until the feed, a root admin or a skill sets it.
+  /// The team holding the seed this Season, one of the Season's teams; null until the feed, a
+  /// root admin or a skill sets it.
   participantId                      String?  @map("participant_id") @db.Uuid
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  /// Through the definition slot, so the Season slot is one of that definition's.
-  seasonSlot     SportLeagueSeasonCompetitionSlot      @relation(fields: [sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueCompetitionSlotId, id], onDelete: Cascade, map: "sport_league_season_slot_bracket_seats_season_slot_fkey")
+  /// Through the Season and the definition slot, so the Season slot is one of that definition's in the seat's Season.
+  seasonSlot     SportLeagueSeasonCompetitionSlot      @relation(fields: [sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, sportLeagueCompetitionSlotId, id], onDelete: Cascade, map: "sport_league_season_slot_bracket_seats_season_slot_fkey")
   /// Through the competition and definition slot, so the definition seat is on the same slot.
   definitionSeat SportLeagueCompetitionSlotBracketSeat @relation(fields: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId, definitionSeatId], references: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_definition_seat_fkey")
   /// Through the competition, so the group is the slot's own competition's.
   seedGroup      SportLeagueCompetitionSeedGroup       @relation(fields: [sportLeagueCompetitionId, seedGroupId], references: [sportLeagueCompetitionId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_seed_group_fkey")
   /// Through the league, so the team is one of the league's own.
   team           Participant?                          @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_team_fkey")
+  /// Through the Season's teams, so a seat only ever holds one of its Season's teams (#2053).
+  seasonTeam     SportLeagueSeasonTeamConference?      @relation(fields: [sportLeagueSeasonId, participantId], references: [sportLeagueSeasonId, participantId], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_season_team_fkey")
 
   @@unique([sportLeagueSeasonCompetitionSlotId, definitionSeatId], map: "sport_league_season_slot_bracket_seats_definition_key")
   @@unique([sportLeagueSeasonCompetitionSlotId, seedGroupId, seed], map: "sport_league_season_slot_bracket_seats_seed_key")
   @@unique([sportLeagueSeasonCompetitionSlotId, matchNumber, startingSideNumber], map: "sport_league_season_slot_bracket_seats_side_key")
   @@unique([sportLeagueSeasonCompetitionSlotId, participantId], map: "sport_league_season_slot_bracket_seats_team_key")
   @@index([sportLeagueCompetitionId, sportLeagueCompetitionSlotId, definitionSeatId], map: "sport_league_season_slot_bracket_seats_definition_seat_idx")
-  @@index([sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], map: "sport_league_season_slot_bracket_seats_season_slot_idx")
+  @@index([sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], map: "sport_league_season_slot_bracket_seats_season_slot_idx")
+  @@index([sportLeagueSeasonId, participantId], map: "sport_league_season_slot_bracket_seats_season_team_idx")
   @@index([sportLeagueCompetitionId, seedGroupId], map: "sport_league_season_slot_bracket_seats_seed_group_idx")
   @@index([sportLeagueId, participantId], map: "sport_league_season_slot_bracket_seats_team_idx")
   @@map("sport_league_season_competition_slot_bracket_seats")

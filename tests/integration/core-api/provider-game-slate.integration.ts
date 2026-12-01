@@ -13,7 +13,7 @@ import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
-import { SlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
+import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 
@@ -102,9 +102,12 @@ async function seatedPlayoff(feedSeeds: ReadonlySet<number> = new Set([1, 2, 3, 
     });
     await syncLeagueTo(prisma, sportLeague.id, 'nfl');
     const externalId = `nfl-2026-postseason-${randomUUID().slice(0, 6)}`;
+    const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2026);
+    // The Season's teams, each in its conference, are the teams a root admin can seat (#2053).
+    const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId: sportLeague.id, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
     const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
       sportLeagueId: sportLeague.id,
-      sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
+      sportLeagueSeasonId,
       providerRef: { providerId: PROVIDER, externalId },
       name: 'Seated Playoffs',
       startDate: KICKOFF,
@@ -129,6 +132,7 @@ async function seatedPlayoff(feedSeeds: ReadonlySet<number> = new Set([1, 2, 3, 
     // Four seats unless asked for more, 1 v 2 and 3 v 4, the better seed on side 1; the field's seeds are the feed's.
     const team = (seed: number) => `${externalId}-seed-${String(seed)}`;
     const row = new Map<number, string>();
+    const participantOf = new Map<number, string>();
     for (const seed of Array.from({ length: seatCount }, (_, index) => index + 1)) {
       // poolmaster-allow-query-in-loop: a test fixture's seats
       const definitionSeat = await prisma.sportLeagueCompetitionSlotBracketSeat.create({
@@ -137,7 +141,7 @@ async function seatedPlayoff(feedSeeds: ReadonlySet<number> = new Set([1, 2, 3, 
       // poolmaster-allow-query-in-loop: a test fixture's seats
       await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {
-          sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: semifinal.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: semifinal.id,
+          sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: semifinal.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: semifinal.id, sportLeagueSeasonId,
           definitionSeatId: definitionSeat.id, seedGroupId: group.id, seed, matchNumber: definitionSeat.matchNumber, startingSideNumber: definitionSeat.startingSideNumber,
         },
       });
@@ -146,9 +150,12 @@ async function seatedPlayoff(feedSeeds: ReadonlySet<number> = new Set([1, 2, 3, 
       // poolmaster-allow-query-in-loop: a test fixture's teams
       await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: team(seed) } });
       // poolmaster-allow-query-in-loop: a test fixture's teams
+      await prisma.sportLeagueSeasonTeamConference.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, participantId: participant.id, conferenceId: conference.id } });
+      participantOf.set(seed, participant.id);
+      // poolmaster-allow-query-in-loop: a test fixture's teams
       row.set(seed, (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id, ...(feedSeeds.has(seed) && { seedNumber: seed }) } })).id);
     }
-  return { event, externalId, semifinal, team, row };
+  return { event, externalId, semifinal, team, row, participantOf };
 }
 
 describe('Provider game slate (#1728)', () => {
@@ -351,7 +358,7 @@ describe('Provider game slate (#1728)', () => {
 
   it('keeps a BRACKET_SEATS_EMPTY warning open while seats the feed sends no seed for are empty, and loads the teams a root admin sets there, with their seats\' seeds on the field, on the next sync', async () => {
     const prisma = getPrisma();
-    const { event, externalId, semifinal, team, row } = await seatedPlayoff(new Set([1, 2]));
+    const { event, externalId, semifinal, team, row, participantOf } = await seatedPlayoff(new Set([1, 2]));
     const games: ProviderScheduledGame[] = [[2, 1], [4, 3]].map(([home, away], index) => ({
       games: [{ providerGameId: `s${String(index)}`, gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: KICKOFF,
     }));
@@ -361,10 +368,10 @@ describe('Provider game slate (#1728)', () => {
     await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
     expect(await openWarnings()).toBe(1);
 
-    const slot = await seats.slotSeats(event.id, semifinal.id);
+    const slot = await seats.seasonSlotSeats(semifinal.id);
     const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
-    await seats.setSlotSeats(event.id, semifinal.id, [
-      { seatId: seatOf(3), sportEventParticipantId: row.get(3) ?? '' }, { seatId: seatOf(4), sportEventParticipantId: row.get(4) ?? '' },
+    await seats.setSeasonSlotSeats(semifinal.id, [
+      { seatId: seatOf(3), participantId: participantOf.get(3) ?? '' }, { seatId: seatOf(4), participantId: participantOf.get(4) ?? '' },
     ], 'root-admin');
     expect(await openWarnings()).toBe(0);
 
@@ -384,12 +391,12 @@ describe('Provider game slate (#1728)', () => {
     expect(await prisma.sportEventParticipant.count({ where: { sportEventId: event.id, seedNumber: null } })).toBe(0);
   });
 
-  it('reads a slot\'s seats in the same number of statements for 2 seats as for 20: the event, its seats and its field each one read', async () => {
+  it('reads a Season slot\'s seats in the same number of statements for 2 seats and teams as for 20: the slot, its seats, its seed groups and the Season\'s teams each one read', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/events/{eventId}/slots/{seasonSlotId}/bracket-seats',
+      route: 'GET /api/v1/events/season-slots/{seasonSlotId}/bracket-seats',
       seed: async (rows) => ({ ...(await seatedPlayoff(new Set(), rows)), rootAdmin: await createTestUser({ isRootAdmin: true }) }),
-      call: ({ event, semifinal, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${semifinal.id}/bracket-seats`, rootAdmin),
-      rowsShown: (response) => okBody(response, SlotBracketSeatsResponseSchema).slot.seats.length,
+      call: ({ semifinal, rootAdmin }) => get(`/api/v1/events/season-slots/${semifinal.id}/bracket-seats`, rootAdmin),
+      rowsShown: (response) => okBody(response, SeasonSlotBracketSeatsResponseSchema).slot.seats.length,
     });
   });
 });

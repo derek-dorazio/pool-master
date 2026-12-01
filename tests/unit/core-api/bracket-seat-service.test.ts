@@ -3,7 +3,7 @@
  * the one writer, the empty-seat and unreadable-seat findings that follow them, and the refusals.
  */
 import { expect, jest } from '@jest/globals';
-import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, FieldSeed } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, FieldSeed, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -33,7 +33,7 @@ function playoff(seats: BracketSeat[]): EventBracketSeats {
     ],
     seats,
     seedGroups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }],
-    teamConferences: [],
+    teamConferences: ['a', 'b', 'c', 'd'].map((participantId) => ({ participantId, conferenceId: 'conf-all' })),
   };
 }
 
@@ -43,17 +43,24 @@ const FIELD = ['a', 'b', 'c', 'd'].map((team) => ({ id: `row-${team}`, participa
 
 type FieldRow = { id: string; participantId: string; status: SportEventParticipantStatus; seedNumber?: number | null };
 
-function harness(options: { seats: EventBracketSeats | null; status?: SportEventStatus; field?: readonly FieldRow[]; holders?: readonly BracketMatchHolder[] }) {
+const TEAMS = ['a', 'b', 'c', 'd'].map((team) => ({ participantId: team, name: team.toUpperCase(), conferenceId: 'conf-all' }));
+
+/** Season slot SF's seats as the Season route reads them, with the event playing it, if any. */
+function season(seats: BracketSeat[], event: SeasonSlotBracketSeats['event']): SeasonSlotBracketSeats {
+  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, event, seats, seedGroups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }], teams: TEAMS };
+}
+
+function harness(options: { seats: EventBracketSeats | null; field?: readonly FieldRow[]; holders?: readonly BracketMatchHolder[]; season?: SeasonSlotBracketSeats }) {
   const written: BracketSeatTeam[][] = [];
   const seeded: FieldSeed[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string }[] = [];
-  const event = { id: EVENT_ID, sportLeagueId: LEAGUE_ID, status: options.status ?? SportEventStatus.DRAFT } as SportEvent;
+  const event = { id: EVENT_ID, sportLeagueId: LEAGUE_ID, status: SportEventStatus.DRAFT } as SportEvent;
   const service = new BracketSeatService({
-    sportEvents: { findById: () => Promise.resolve(event) },
     seats: {
       findForEvent: () => Promise.resolve(options.seats),
-      findMatchHolders: (seasonSlotIds, mappingId) => Promise.resolve((options.holders ?? []).filter((holder) => mappingId === 'mapping' && seasonSlotIds.includes(holder.seasonSlotId))),
+      findForSeasonSlot: (seasonSlotId) => Promise.resolve(options.season?.seasonSlotId === seasonSlotId ? options.season : null),
+      findMatchHolders: (seasonId, seasonSlotIds, mappingId) => Promise.resolve((options.holders ?? []).filter((holder) => seasonId === 'season' && mappingId === 'mapping' && seasonSlotIds.includes(holder.seasonSlotId))),
       setTeams: (teams, seeds = []) => {
         written.push([...teams]);
         seeded.push([...seeds]);
@@ -80,7 +87,7 @@ describe('BracketSeatService', () => {
     const holders = [{ seasonSlotId: 'slot-1', teamFeedIds: ['1', '8'] as const }, { seasonSlotId: 'slot-9', teamFeedIds: ['2', '7'] as const }];
     const { service } = harness({ seats: null, holders });
 
-    await expect(service.matchHolders(['slot-1'], 'mapping')).resolves.toEqual([holders[0]]);
+    await expect(service.matchHolders('season', ['slot-1'], 'mapping')).resolves.toEqual([holders[0]]);
   });
 
   it('raises one BRACKET_SEATS_EMPTY warning while the field is known and seats the feed does not seed are empty', async () => {
@@ -115,53 +122,81 @@ describe('BracketSeatService', () => {
     expect(raised.map((each) => [each.kind, each.severity])).toContainEqual([ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, ProviderSyncFindingSeverity.ERROR]);
   });
 
-  it('reads none for an event whose slots have no seats, and offers an empty slot to the dialog', async () => {
+  it('reads none for an event whose slots have no seats', async () => {
     const { service, event } = harness({ seats: null });
 
     expect(await service.seatedBracket(event, new Set())).toEqual({ kind: 'NONE' });
-    expect(await service.slotSeats(EVENT_ID, 'SF')).toEqual({ seasonSlotId: 'SF', editable: false, groups: [], seats: [] });
   });
 
-  it('writes a root admin\'s seats by the teams of the chosen field rows, answers the slot as it now stands, and resolves the warning once none is empty', async () => {
-    const held: BracketSeat[] = EMPTY.map((each, index) => (each.seed === 3 ? each : { ...each, participantId: FIELD[index].participantId }));
-    const { service, written, resolved } = harness({ seats: playoff(held) });
+  it('offers every Season team for a slot whose postseason has no event yet, and writes a root admin\'s seats with no field seeds and no finding', async () => {
+    const { service, written, seeded, raised, resolved } = harness({ seats: null, season: season(EMPTY, null) });
 
-    const slot = await service.setSlotSeats(EVENT_ID, 'SF', [{ seatId: 'SF-LEAGUE-3', sportEventParticipantId: 'row-d' }], 'admin-1');
+    expect(await service.seasonSlotSeats('SF')).toEqual({
+      seasonSlotId: 'SF',
+      editable: true,
+      sportEventId: null,
+      groups: [{ id: 'LEAGUE', name: 'League' }],
+      teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),
+      seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, participantId: null })),
+    });
 
-    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-3', participantId: 'd' }]]);
-    expect(slot.seats.find((each) => each.id === 'SF-LEAGUE-3')).toEqual({ id: 'SF-LEAGUE-3', seedGroupId: 'LEAGUE', seed: 3, matchNumber: 2, filled: true, sportEventParticipantId: 'row-d' });
-    expect(slot.groups).toEqual([{ id: 'LEAGUE', name: 'League', choices: ['row-a', 'row-b', 'row-c', 'row-d'] }]);
-    expect(resolved.map((subject) => subject.kind)).toEqual([ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]);
+    const slot = await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a' }], 'admin-1');
+
+    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: 'a' }]]);
+    expect(seeded).toEqual([[]]);
+    expect(slot.seats.find((each) => each.id === 'SF-LEAGUE-1')?.participantId).toBe('a');
+    expect([...raised, ...resolved]).toEqual([]);
   });
 
-  it('gives each team an admin seats the seed of its seat on its field row, so seed tiers, the upset bonus and SEEDS_PRESENT read it', async () => {
+  it('offers every Season team for any seat, and refuses a team from another conference for a conference\'s seat, or a team outside the Season', async () => {
+    const conferenceSeats = [seat('SF', 'EAST', 1, 1, 1), seat('SF', 'WEST', 1, 2, 1)];
+    const data = {
+      ...season(conferenceSeats, null),
+      seedGroups: [{ id: 'EAST', name: 'East', conferenceId: 'conf-east' }, { id: 'WEST', name: 'West', conferenceId: 'conf-west' }],
+      teams: [{ participantId: 'a', name: 'A', conferenceId: 'conf-east' }, { participantId: 'b', name: 'B', conferenceId: 'conf-west' }],
+    };
+    const { service, written } = harness({ seats: null, season: data });
+
+    // The picker offers every Season team; the server holds a conference seat to its conference.
+    expect((await service.seasonSlotSeats('SF')).teams.map((team) => team.participantId)).toEqual(['a', 'b']);
+    await expect(service.setSeasonSlotSeats('SF', [{ seatId: 'SF-EAST-1', participantId: 'b' }], 'admin-1')).rejects.toMatchObject({ code: 'BRACKET_SEAT_TEAM_NOT_IN_GROUP', statusCode: 422 });
+    await expect(service.setSeasonSlotSeats('SF', [{ seatId: 'SF-EAST-1', participantId: 'z' }], 'admin-1')).rejects.toMatchObject({ code: 'BRACKET_SEAT_TEAM_NOT_IN_SEASON', statusCode: 422 });
+    expect(written).toEqual([]);
+  });
+
+  it('writes a root admin\'s Season seats on a draft\'s slot with their seeds on its field rows, and resolves the warning once none is empty', async () => {
     const held: BracketSeat[] = EMPTY.map((each, index) => (each.seed === 3 ? each : { ...each, participantId: FIELD[index].participantId }));
     const field = FIELD.map((row) => ({ ...row, seedNumber: row.participantId === 'a' ? 1 : null }));
-    const { service, written, seeded } = harness({ seats: playoff(held), field });
+    const filled = EMPTY.map((each, index) => ({ ...each, participantId: FIELD[index].participantId }));
+    const { service, written, seeded, resolved } = harness({ seats: playoff(filled), field, season: season(held, { id: EVENT_ID, isDraft: true }) });
 
-    await service.setSlotSeats(EVENT_ID, 'SF', [{ seatId: 'SF-LEAGUE-3', sportEventParticipantId: 'row-d' }], 'admin-1');
+    const slot = await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-3', participantId: 'd' }], 'admin-1');
 
+    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-3', participantId: 'd' }]]);
     // One write: the seat's team and every seated row whose seed differs from its seat's (row-a already holds 1).
-    expect(written).toHaveLength(1);
     expect(seeded).toEqual([[
       { sportEventParticipantId: 'row-b', seedNumber: 4 },
       { sportEventParticipantId: 'row-c', seedNumber: 2 },
       { sportEventParticipantId: 'row-d', seedNumber: 3 },
     ]]);
+    expect(slot.seats.find((each) => each.id === 'SF-LEAGUE-3')?.participantId).toBe('d');
+    expect(resolved.map((subject) => subject.kind)).toEqual([ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]);
   });
 
-  it('clears the field seed of a team an admin takes out of its seat, and moves a team\'s seed with it to its new seat', async () => {
+  it('clears the field seed of a team a root admin takes out of its seat, and moves a team\'s seed with it to its new seat', async () => {
     const held: BracketSeat[] = EMPTY.map((each, index) => ({ ...each, participantId: FIELD[index].participantId }));
     const field = FIELD.map((row) => ({ ...row, seedNumber: held.find((each) => each.participantId === row.participantId)?.seed ?? null }));
-    const { service, seeded } = harness({ seats: playoff(held), field });
+    const draft = { id: EVENT_ID, isDraft: true };
 
-    // Seat 1 (row-a) is emptied; row-a was seed 1 and now holds no seat.
-    await service.setSlotSeats(EVENT_ID, 'SF', [{ seatId: 'SF-LEAGUE-1', sportEventParticipantId: null }], 'admin-1');
-    expect(seeded.at(-1)).toEqual([{ sportEventParticipantId: 'row-a', seedNumber: null }]);
+    // Seat 1 (a) is emptied; a was seed 1 and now holds no seat.
+    const emptied = harness({ seats: playoff(held), field, season: season(held, draft) });
+    await emptied.service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: null }], 'admin-1');
+    expect(emptied.seeded).toEqual([[{ sportEventParticipantId: 'row-a', seedNumber: null }]]);
 
-    // row-b (seed 4) moves to seat 1, emptying seat 4: its seed follows it.
-    await service.setSlotSeats(EVENT_ID, 'SF', [{ seatId: 'SF-LEAGUE-4', sportEventParticipantId: null }, { seatId: 'SF-LEAGUE-1', sportEventParticipantId: 'row-b' }], 'admin-1');
-    expect(seeded.at(-1)).toEqual([{ sportEventParticipantId: 'row-a', seedNumber: null }, { sportEventParticipantId: 'row-b', seedNumber: 1 }]);
+    // b (seed 4) moves to seat 1, emptying seat 4: its seed follows it.
+    const moved = harness({ seats: playoff(held), field, season: season(held, draft) });
+    await moved.service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-4', participantId: null }, { seatId: 'SF-LEAGUE-1', participantId: 'b' }], 'admin-1');
+    expect(moved.seeded).toEqual([[{ sportEventParticipantId: 'row-a', seedNumber: null }, { sportEventParticipantId: 'row-b', seedNumber: 1 }]]);
   });
 
   it('puts back a hand-set seat\'s seed on its team\'s field row on a sync whose feed sends that team none', async () => {
@@ -179,20 +214,21 @@ describe('BracketSeatService', () => {
     ]]);
   });
 
-  it('refuses seats on a released event, a slot that is none of the event\'s rounds, and a team that would hold two seats, writing nothing', async () => {
-    const released = harness({ seats: playoff(EMPTY), status: SportEventStatus.SCHEDULED });
-    await expect(released.service.setSlotSeats(EVENT_ID, 'SF', [{ seatId: 'SF-LEAGUE-1', sportEventParticipantId: 'row-a' }], 'admin-1'))
+  it('refuses Season seats once the slot\'s event is released, for an unknown slot, a seat of another slot and a team that would hold two seats, writing nothing', async () => {
+    const released = harness({ seats: playoff(EMPTY), season: season(EMPTY, { id: EVENT_ID, isDraft: false }) });
+    expect((await released.service.seasonSlotSeats('SF')).editable).toBe(false);
+    await expect(released.service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a' }], 'admin-1'))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_BRACKET_LOCKED', statusCode: 409 });
 
-    const draft = harness({ seats: playoff(EMPTY) });
-    await expect(draft.service.slotSeats(EVENT_ID, 'QF')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(draft.service.setSlotSeats(EVENT_ID, 'SF', [
-      { seatId: 'SF-LEAGUE-1', sportEventParticipantId: 'row-a' }, { seatId: 'SF-LEAGUE-2', sportEventParticipantId: 'row-a' },
-    ], 'admin-1')).rejects.toMatchObject({ code: 'BRACKET_SEAT_TEAM_TAKEN', statusCode: 422 });
-    expect([...released.written, ...draft.written]).toEqual([]);
+    const missing = harness({ seats: null });
+    await expect(missing.service.seasonSlotSeats('QF')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
 
-    const unseated = harness({ seats: null });
-    await expect(unseated.service.setSlotSeats(EVENT_ID, 'SF', [{ seatId: 'SF-LEAGUE-1', sportEventParticipantId: 'row-a' }], 'admin-1'))
+    const open = harness({ seats: null, season: season([...EMPTY, seat('F', 'LEAGUE', 1, 1, 1)], null) });
+    await expect(open.service.setSeasonSlotSeats('SF', [{ seatId: 'F-LEAGUE-1', participantId: 'a' }], 'admin-1'))
       .rejects.toMatchObject({ code: 'BRACKET_SEAT_NOT_IN_SLOT', statusCode: 422 });
+    await expect(open.service.setSeasonSlotSeats('SF', [
+      { seatId: 'SF-LEAGUE-1', participantId: 'a' }, { seatId: 'SF-LEAGUE-2', participantId: 'a' },
+    ], 'admin-1')).rejects.toMatchObject({ code: 'BRACKET_SEAT_TEAM_TAKEN', statusCode: 422 });
+    expect([...released.written, ...open.written]).toEqual([]);
   });
 });

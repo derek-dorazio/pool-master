@@ -393,7 +393,7 @@ export class SportEventService {
     const playedSessionTypes = new Set(sessionTypes);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
     const slots = named.slots;
-    const providerEvents = await this.placeByBracket(input.sportLeagueProviderMappingId, input.providerEvents, slots);
+    const providerEvents = await this.placeByBracket(input, slots);
     // A provider event's games can reach several competitions, each with its own event (#2154).
     const linkedIdsByExternalId = new Map<string, string[]>();
     for (const event of linkedEvents) {
@@ -596,11 +596,14 @@ export class SportEventService {
    * takes the slot of the match its two teams hold, a first-round match by its seats and a later
    * one by its stored sides. One read, and none when no game lacks a code.
    */
-  private async placeByBracket<Event extends ProviderEventDetail>(sportLeagueProviderMappingId: string, providerEvents: readonly Event[], slots: readonly SyncSeasonSlot[]): Promise<Event[]> {
+  private async placeByBracket<Event extends ProviderEventDetail>(
+    { sportLeagueSeasonId, sportLeagueProviderMappingId, providerEvents }: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly Event[] },
+    slots: readonly SyncSeasonSlot[],
+  ): Promise<Event[]> {
     const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.code === null && play.teams?.length === 2));
     const coded = slots.filter((slot) => slot.providerCode !== null);
     if (!uncoded || coded.length === 0) return [...providerEvents];
-    const holders = await this.deps.seats.matchHolders(coded.map((slot) => slot.seasonSlotId), sportLeagueProviderMappingId);
+    const holders = await this.deps.seats.matchHolders(sportLeagueSeasonId, coded.map((slot) => slot.seasonSlotId), sportLeagueProviderMappingId);
     return providerEvents.map((providerEvent) => ({ ...providerEvent, providerSlots: codePlaysByBracket(providerEvent.providerSlots, holders, coded) }));
   }
 

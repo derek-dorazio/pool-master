@@ -1362,6 +1362,66 @@
       "key": "playoffSeries",
       "now": 0,
       "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getEventSlotBracketSeats",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "setEventSlotBracketSeats",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "setSlotSeats",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "seatChangeProblem",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "seatGroupChoices",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toSlotBracketSeatsDto",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotBracketSeatsResponseSchema",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useSlotBracketSeatsQuery",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EventSlotSeatsDialog",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BRACKET_SEAT_TEAM_NOT_IN_FIELD",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.3)"
     }
   ]
 }

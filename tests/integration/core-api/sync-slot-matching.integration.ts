@@ -667,16 +667,19 @@ describe('The events sync places a series playoffs\' games by the bracket match 
       });
       const seat = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {
-          sportLeagueId, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: firstRound.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: firstRoundId,
+          sportLeagueId, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: firstRound.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: firstRoundId, sportLeagueSeasonId: fixture.seasonId,
           definitionSeatId: definitionSeat.id, seedGroupId: group.id, seed, matchNumber: definitionSeat.matchNumber, startingSideNumber: definitionSeat.startingSideNumber,
         },
       });
       seatIds.push(seat.id);
     }
     const participantOf = new Map<string, string>();
+    // The Season's teams, each in its conference: the teams a root admin can seat (#2053).
+    const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
     for (const externalId of teams) {
       const team = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
       await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
+      await prisma.sportLeagueSeasonTeamConference.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
       participantOf.set(externalId, team.id);
     }
     /** Seats each feed id's team in the seat of its seed, 1 first, as a root admin does from the published bracket. */
@@ -704,14 +707,20 @@ describe('The events sync places a series playoffs\' games by the bracket match 
       .resolves.toEqual({ startsAt: new Date('2027-04-18T19:00:00Z'), endsAt: new Date('2027-05-01T23:00:00Z') });
   });
 
-  it('makes no event while the seats are empty, then makes it and places round 1 on the sync after the seats are set', async () => {
+  it('makes no event while the seats are empty, then makes it and places round 1 on the sync after a root admin sets the Season\'s seats before any event exists', async () => {
     const league = await seriesLeague(1, ['1', '2']);
     const sync = buildSync({ events: [slate([series(['2', '1'], '2027-04-18T19:00:00Z')])] });
 
     await runSync(sync, league.sportLeagueId);
     expect(await eventSlots(league.sportLeagueId)).toEqual([]);
 
-    await league.seat(['1', '2']);
+    // The Season route: no event plays the slot yet, so its choices are the Season's teams.
+    const { seats } = integrationSportEventServices(getAppPrisma());
+    const firstRoundId = league.slotIds.get('POST:1') ?? '';
+    const open = await seats.seasonSlotSeats(firstRoundId);
+    expect(open.editable).toBe(true);
+    expect(new Set(open.teams.map((team) => team.participantId))).toEqual(new Set([league.participantOf.get('1'), league.participantOf.get('2')]));
+    await seats.setSeasonSlotSeats(firstRoundId, open.seats.map((each) => ({ seatId: each.id, participantId: league.participantOf.get(String(each.seed)) ?? null })), 'root-admin');
     await runSync(sync, league.sportLeagueId);
     expect(await eventSlots(league.sportLeagueId)).toContain(league.slotIds.get('POST:1'));
   });

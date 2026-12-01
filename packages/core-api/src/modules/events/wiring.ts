@@ -243,7 +243,6 @@ export function createSportEventServices(
   const tiers = createSportEventTierService(prisma, logger);
   const bracket = createSportEventBracketService(prisma, domainEvents, logger);
   const seats = new BracketSeatService({
-    sportEvents: events,
     seats: new PrismaBracketSeatRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     findings,

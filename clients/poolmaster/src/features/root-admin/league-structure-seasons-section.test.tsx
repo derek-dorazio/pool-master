@@ -1,8 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SportLeagueSeasonDto } from '@/lib/api';
+import { bindApiMocks } from '@/test/msw-api';
 import { LeagueStructureSeasonSlotsSection, LeagueStructureSeasonsSection } from './league-structure-seasons-section';
 
 function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDto> = {}): SportLeagueSeasonDto {
@@ -27,7 +29,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
   return {
     id, slotDefinitionId: `def-${id}`, key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, name: null,
     startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: false, needsDates: false, ...overrides,
+    isTestData: false, label: null, window: null, sportEventId: null, takesTestEvent: false, placedByWindow: false, needsDates: false, bracketSeatCount: 0, ...overrides,
   };
 }
 
@@ -38,8 +40,12 @@ const CURRENT = season('s2026', 2026, {
 });
 const EARLIER = season('s2025', 2025);
 
+const { getSeatsMock, setSeatsMock } = vi.hoisted(() => ({ getSeatsMock: vi.fn(), setSeatsMock: vi.fn() }));
+bindApiMocks({ getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock });
+
 function renderIn(node: React.ReactNode) {
-  return render(<MemoryRouter>{node}</MemoryRouter>);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={queryClient}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
 }
 
 describe('LeagueStructureSeasonsSection', () => {
@@ -133,5 +139,52 @@ describe('LeagueStructureSeasonSlotsSection', () => {
 
     renderIn(<LeagueStructureSeasonSlotsSection seasons={[]} />);
     expect(screen.getByText('No Season slots for this league.')).toBeInTheDocument();
+  });
+});
+
+describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
+  const seeded = season('s2026', 2026, {
+    isCurrent: true,
+    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', competitions: [competition('PLAYOFFS', [
+      slot('round-1', { key: 'ROUND_1', slotKind: 'QUARTERFINAL', weekNumber: null, bracketSeatCount: 2 }),
+      slot('final', { key: 'FINAL', slotKind: 'FINAL', weekNumber: null }),
+    ])] }],
+  });
+  const seats = {
+    seasonSlotId: 'round-1',
+    editable: true,
+    groups: [{ id: 'league', name: 'League' }],
+    teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
+    seats: [
+      { id: 'seat-1', seedGroupId: 'league', seed: 1, matchNumber: 1, participantId: null },
+      { id: 'seat-2', seedGroupId: 'league', seed: 2, matchNumber: 1, participantId: null },
+    ],
+  };
+
+  it('offers Seeds only on a slot with bracket seats, and sets a seat to one of the Season\'s teams its group allows before any event exists', async () => {
+    getSeatsMock.mockImplementation(() => ({ data: { slot: seats } }));
+    setSeatsMock.mockImplementation(() => ({ data: { slot: seats } }));
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} />);
+
+    expect(screen.queryByTestId('root-admin-league-structure-season-slot-final-seeds')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    const seat = within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1');
+    expect(within(seat).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'Hawks']);
+    await userEvent.selectOptions(seat, 'p-owls');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save seeds' }));
+
+    await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
+    expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { seasonSlotId: 'round-1' }, body: { seats: [{ seatId: 'seat-1', participantId: 'p-owls' }] } });
+    await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
+  });
+
+  it('shows the read\'s failure in place of the seats dialog', async () => {
+    getSeatsMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Season slot round-1 was not found.' } }, response: { status: 404 } }));
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} />);
+
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+
+    expect(await screen.findByTestId('root-admin-season-slot-seeds-error')).toHaveTextContent('We could not load the seeds.');
   });
 });

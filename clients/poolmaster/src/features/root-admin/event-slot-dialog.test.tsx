@@ -31,8 +31,8 @@ bindApiMocks({
   listEventSlotTiebreakers: listTiebreakersMock,
   chooseEventSlotTiebreakerGame: chooseMock,
   setEventSlotStatus: setStatusMock,
-  getEventSlotBracketSeats: getSeatsMock,
-  setEventSlotBracketSeats: setSeatsMock,
+  getSeasonSlotBracketSeats: getSeatsMock,
+  setSeasonSlotBracketSeats: setSeatsMock,
   getEventBracket: vi.fn(() => ({
     data: {
       matches: [
@@ -53,7 +53,7 @@ vi.mock('@/lib/logger', () => ({
 afterEach(() => vi.clearAllMocks());
 
 /** A slot with no bracket seats, as every slot but a seated postseason's answers. */
-const NO_SEATS = { seasonSlotId: 'week-18', editable: false, groups: [], seats: [] };
+const NO_SEATS = { seasonSlotId: 'week-18', editable: false, groups: [], teams: [], seats: [] };
 beforeEach(() => getSeatsMock.mockImplementation(() => ({ data: { slot: NO_SEATS } })));
 
 function tiebreaker(overrides: Partial<SportEventSlotTiebreakerDto> = {}): SportEventSlotTiebreakerDto {
@@ -178,10 +178,11 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
   const seats = (editable: boolean) => ({
     seasonSlotId: 'sf',
     editable,
-    groups: [{ id: 'west', name: 'West', choices: ['owls', 'hawks'] }],
+    groups: [{ id: 'west', name: 'West' }],
+    teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
-      { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, filled: true, sportEventParticipantId: 'owls' },
-      { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, filled: false, sportEventParticipantId: null },
+      { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'p-owls' },
+      { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, participantId: null },
     ],
   });
 
@@ -199,14 +200,14 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     renderDialog(SEMIFINAL);
 
     await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
-    const seatsDialog = await screen.findByTestId('root-admin-event-slot-seats-dialog');
-    const seat = within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-2');
+    const seatsDialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    const seat = within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-2');
     expect(within(seat).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'Hawks']);
-    await userEvent.selectOptions(seat, 'hawks');
+    await userEvent.selectOptions(seat, 'p-hawks');
     await userEvent.click(within(seatsDialog).getByRole('button', { name: 'Save seeds' }));
 
     await waitFor(() => expect(setSeatsMock).toHaveBeenCalledTimes(1));
-    expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { eventId: 'evt-1', seasonSlotId: 'sf' }, body: { seats: [{ seatId: 'seat-2', sportEventParticipantId: 'hawks' }] } });
+    expect(setSeatsMock.mock.calls[0]?.[0]).toMatchObject({ path: { seasonSlotId: 'sf' }, body: { seats: [{ seatId: 'seat-2', participantId: 'p-hawks' }] } });
   });
 
   it('shows the API\'s refusal of the seeds and keeps the seats dialog open, and closes it on Cancel without saving', async () => {
@@ -216,31 +217,29 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     renderDialog(SEMIFINAL);
 
     await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
-    const seatsDialog = await screen.findByTestId('root-admin-event-slot-seats-dialog');
-    await userEvent.selectOptions(within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-2'), 'owls');
+    const seatsDialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    await userEvent.selectOptions(within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-2'), 'p-owls');
     await userEvent.click(within(seatsDialog).getByRole('button', { name: 'Save seeds' }));
 
-    expect(await screen.findByTestId('root-admin-event-slot-seats-dialog')).toHaveTextContent('That team already holds another seat.');
-    expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'event.slot.seats.set.failed' }), expect.any(String));
-    await userEvent.click(within(screen.getByTestId('root-admin-event-slot-seats-dialog')).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByTestId('root-admin-event-slot-seats-dialog')).not.toBeInTheDocument());
+    expect(await screen.findByTestId('root-admin-season-slot-seats-dialog')).toHaveTextContent('That team already holds another seat.');
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'season.slot.seats.set.failed' }), expect.any(String));
+    await userEvent.click(within(screen.getByTestId('root-admin-season-slot-seats-dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
     expect(setSeatsMock).toHaveBeenCalledTimes(1);
   });
 
-  it('offers only Empty for a seat whose group the API did not list, and names a choice outside the field by its row', async () => {
+  it('offers only Empty for a seat whose group the API did not list, and labels its seat by its seed alone', async () => {
     const slot = seats(true);
     getSeatsMock.mockImplementation(() => ({ data: { slot: {
       ...slot,
-      groups: [{ id: 'west', name: 'West', choices: ['owls', 'gone'] }],
-      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', seed: 1, matchNumber: 2, filled: false, sportEventParticipantId: null }],
+      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', seed: 1, matchNumber: 2, participantId: null }],
     } } }));
     listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
     renderDialog(SEMIFINAL);
 
     await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));
-    const seatsDialog = await screen.findByTestId('root-admin-event-slot-seats-dialog');
-    expect(within(within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-3')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty']);
-    expect(within(within(seatsDialog).getByTestId('root-admin-event-slot-seats-dialog-seat-seat-2')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'gone']);
+    const seatsDialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    expect(within(within(seatsDialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-3')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty']);
     expect(seatsDialog).toHaveTextContent('Seed 1');
   });
 
