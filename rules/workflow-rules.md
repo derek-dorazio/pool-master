@@ -192,6 +192,31 @@ The PR body repeats the list and ticks each line with the file or commit that do
 links the ticket that takes it. The reviewer checks every line
 (`review-triggers.md` §10 *Reviewing against the ticket: omissions and leftovers*).
 
+### Name the kind of every question
+
+Every question or issue raised to the owner, in a plan, a plan review, a PR or an
+escalation, says which of four kinds it is, and holds one issue only. In one seeded-bracket
+slice a timing problem (a Season's team list filled too late) was answered with a model
+change, then a workaround, then another, each raised as part of one question; the owner could
+not tell what was being asked, and each answer moved further from the settled design.
+
+| Kind | It says | Example |
+|---|---|---|
+| **Model** | A table, column, key or enum is wrong or missing | "The Season seat points at the league-wide `Participant`; it should point at the Season's team row." |
+| **Logic/API** | The model is right; code or a route does the wrong thing with it | "The seat route lists the event's field instead of the Season's teams." |
+| **Feed** | The provider does not send a fact the model holds | "The feed sends no MLB seeds, so a root admin enters them." |
+| **Timing** | The data exists in the model but is filled too late, or in the wrong order, for its reader | "The Season's teams are written only by the event field sync, which runs after the admin must set seeds." |
+
+- **One issue per question.** A question that needs a second kind to explain it is two
+  questions; raise them separately, each with its own recommendation.
+- **Fix within the kind.** A timing issue is fixed by when or what fills the data; a feed
+  issue by an admin entry or a skill (`domain-model-conventions-rules.md` §17 *Real-world
+  facts are fed or entered, never inferred*); a logic issue in the code. None of them is
+  fixed by changing the model unless the question shows, as its own Model issue, that the
+  model is wrong.
+- The escalation format (ticket, description, issue, options, recommendation) gains a
+  **Kind** line after the ticket.
+
 ### Raising a gap in a settled plan or model
 
 Plans and the agreed model have real holes, and finding them is part of the job: a gap that

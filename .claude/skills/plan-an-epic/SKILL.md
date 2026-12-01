@@ -65,7 +65,11 @@ two. A review that cites no code has not done the job; send it back. A missed re
 fact with no home is shown by its code reference. A claim that a settled decision cannot
 express a real case is traced first (`rules/workflow-rules.md` §1 *Raising
 a gap in a settled plan or model*); an untraced one is
-traced or withdrawn before anyone weighs its fix. Reviewers write their
+traced or withdrawn before anyone weighs its fix. Every question for the owner names its
+kind (Model, Logic/API, Feed or Timing), holds one issue, and is fixed within its kind
+(`rules/workflow-rules.md` §1 *Name the kind of every question*). Check each new
+Season-scoped table's references and each admin entry's choice list against
+`rules/review-triggers.md` §9 items 11 and 12. Reviewers write their
 findings as proposed edits to the ticket bodies.
 
 ## Step 6 — fold, then re-map

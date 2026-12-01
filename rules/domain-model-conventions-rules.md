@@ -429,6 +429,43 @@ column and widens every reader.
   whose field row is not known yet (an undecided bracket place). The rule is about choosing
   *between* parents, not about a parent that may be missing.
 
+### A foreign key points at one table's own id
+
+A row that refers to another thing points at that thing's definitive table by its single
+primary key, `id`. It never refers to it by a natural key of several columns that only finds
+the row by what it holds, such as (season, team), and it never keeps a second column beside
+the foreign key that repeats what the referenced row already says.
+
+- **Smell:** a relation over `[seasonId, participantId]` to find "the Season's team"; a
+  `participantId` kept on a row that already points at a row carrying that `participantId`;
+  a lookup by two or three columns where the target has an `id`.
+- **Instead:** point at the `id`, and read the team, conference or name through it. If the
+  thing has no table with its own `id`, that is a model gap: raise it, and do not stand in a
+  composite key for it.
+- **Not this rule:** the form `(sportLeagueId, id)` used on relations inside one sport
+  league. It still references the target's `id`; `sportLeagueId` is there so the
+  database refuses a row whose parts belong to different sport leagues.
+
+### Season-scoped rows point at Season-scoped rows
+
+A row that repeats each Season (a Season slot, a Season bracket seat, a Season team's
+conference) records facts about that Season. When it names a thing as it is in that Season,
+it points at the Season's own row for that thing, never at the league-wide row the Season row
+copies or belongs to.
+
+- **Example:** the Season copy of a bracket seat records which team holds it this year. It
+  points at the Season's team row (one row per Season and team, with its own `id`), not at
+  the league-wide `Participant`. A team that is in the league but not in that Season cannot
+  then be seated, and the team's conference that Season comes with the row.
+- **Smell:** a table whose name holds `Season` with a foreign key to `Participant`, a
+  league-wide definition row, or an event row, for a fact that belongs to one Season.
+- **Allowed:** a Season row's link to the definition it is a copy of (a Season slot's
+  definition slot, a Season seat's definition seat). That link says what the row copies, not
+  which thing it names this Season.
+- If the Season has no row for the thing yet, that is a model gap: raise it
+  (`workflow-rules.md` §1 *Raising a gap in a settled plan or model*), and do not point at the
+  league-wide row instead.
+
 ---
 
 ## 10. Naming Disambiguation
@@ -921,6 +958,25 @@ never works one out from other data, however reliable the inference looks.
   (`toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks`) and the bracket built from them were
   deleted by #2182. A seed is the feed's (NFL, WNBA `playoff_seed`) or a root admin's, through
   the `set-bracket-seeds` skill.
+
+### An admin entry draws its choices from data that exists before it
+
+When a root admin (or a skill through the admin API) enters a fact the feed does not send,
+the choices offered come from data that exists independently, before the entry. They never
+come from data that only the feed creates, and never from data the entry itself is meant to
+create. Otherwise the list is empty exactly when the admin needs it.
+
+- **Example:** setting a postseason's bracket seats. The seat picker lists every team of the
+  Season, from the Season's team rows. It does not list the playoff event's field: the feed
+  builds that field only once the event exists, and the seeds the admin is entering are what
+  would tell anyone who is in it.
+- **Smell:** a picker over an event's field, matches or sides to enter a fact the feed does
+  not send; a choice list filtered by the very column the admin is about to fill; an admin
+  route keyed by a row the feed may not have created yet.
+- **Instead:** key the route and the list by the scope that owns the fact (the Season, the
+  league) and list from its definitive rows. If those rows are not filled in time, that is a
+  timing question about when they are filled (`workflow-rules.md` §1 *Name the kind of every
+  question*), not a reason to list from something else.
 
 ### Provider keys live only in ProviderMapping tables
 
