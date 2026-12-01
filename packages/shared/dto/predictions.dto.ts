@@ -77,12 +77,11 @@ export const GamePickGameDtoSchema = z.object({
 }).describe('One game of the event with the entry\'s pick on it.');
 export type GamePickGameDto = z.infer<typeof GamePickGameDtoSchema>;
 
-export const VoidedGamePickDtoSchema = z.object({
+const VoidedGamePickDtoSchema = z.object({
   sportEventRoundMatchId: z.uuid().describe('The game the pick was on, no longer one of this week\'s `games`.'),
   team: GamePickTeamDtoSchema.nullable().describe('The team picked; null when it is no longer in the event\'s field.'),
   reason: z.enum(PredictionVoidReason).describe('Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.'),
 }).describe('A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used.');
-export type VoidedGamePickDto = z.infer<typeof VoidedGamePickDtoSchema>;
 
 export const GamePicksUsedTeamDtoSchema = z.object({
   participantId: z.uuid().describe('The team, by participant: the same team in every week\'s field.'),
