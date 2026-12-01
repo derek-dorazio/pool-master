@@ -113,7 +113,8 @@ export async function loadSurvivorWeeks(
     const eventGames = matches.filter((match) => match.sportEventId === event.id);
     const games = eventGames.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId);
     const openingRound = openingRoundNumber(eventGames);
-    // The slot playing the event's opening round; with no game yet, the event's first covered slot.
+    // The slot playing the event's opening round. An event with no games yet opens with its first
+    // covered slot, which then starts with the event.
     const opensEvent = eventGames.length === 0
       ? firstCoveredSlotOfEvent(contest, event.id) === slot.contestSeasonSlotId
       : games.some((match) => match.roundNumber === openingRound);
