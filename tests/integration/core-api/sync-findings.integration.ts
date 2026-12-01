@@ -3,7 +3,7 @@
  * raises it, what a raise does to a resolved or waived finding, the retention cleanup, the startup
  * webhook check, and the root admin's routes over them. No mocks.
  */
-import { testDomainEvents } from '../../support/domain-events';
+import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
@@ -267,6 +267,7 @@ describe('the startup webhook check', () => {
     const provider = await balldontlie();
     const synced = await getPrisma().sportLeague.findMany({ where: { id: league.id }, select: { id: true } });
     const service = new ProviderSyncFindingService({
+      jobs: testJobQueue(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
@@ -293,6 +294,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
     await syncLeagueTo(getPrisma(), dropped.id, 'pga');
     const provider = await balldontlie();
     const service = new ProviderSyncFindingService({
+      jobs: testJobQueue(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
@@ -323,6 +325,7 @@ describe('the rate-limit finding', () => {
     let clock = NOW.getTime();
     const watch = new ProviderRateLimitWatch({
       findings: new ProviderSyncFindingService({
+        jobs: testJobQueue(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
         providers,
         participants: new ParticipantService(new PrismaParticipantRepository(getPrisma()), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents()),
@@ -563,6 +566,7 @@ describe('the failed sync finding (#2092)', () => {
     const provider = await balldontlie();
     const syncRuns = new PrismaProviderSyncRunRepository(prisma);
     const findings = new ProviderSyncFindingService({
+      jobs: testJobQueue(),
       repository: new PrismaProviderSyncFindingRepository(prisma),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),

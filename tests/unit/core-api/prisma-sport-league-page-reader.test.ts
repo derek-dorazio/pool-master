@@ -157,18 +157,26 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
     await expect(new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readParticipants('missing')).resolves.toBeNull();
   });
 
-  it('names a player\'s team and position on the current Season\'s roster, and none for one not on it', async () => {
+  it('names a player\'s team, position and rating on the current Season\'s roster with the slot it is as of, and none for one not on it', async () => {
     const prisma = prismaDouble();
-    prisma.participant.findMany.mockResolvedValue([{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'Beta' }]);
+    prisma.participant.findMany.mockResolvedValue([{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'Beta' }, { id: 'p3', name: 'Gamma' }]);
     prisma.sportLeagueSeasonParticipantTeam.findMany.mockResolvedValue([
-      { participantId: 'p1', teamParticipantId: 't1', lastSeenAt: NOW, team: { name: 'Kansas City Chiefs' }, position: { code: 'QB' } },
+      {
+        participantId: 'p1', teamParticipantId: 't1', lastSeenAt: NOW, rating: 18.5, team: { name: 'Kansas City Chiefs' }, position: { code: 'QB' },
+        ratingAsOf: { id: 'slot-5', label: null, definition: { name: null, slotKind: SlotKind.WEEK, weekNumber: 5 } },
+      },
+      { participantId: 'p3', teamParticipantId: 't1', lastSeenAt: NOW, rating: null, team: { name: 'Kansas City Chiefs' }, position: { code: 'TE' }, ratingAsOf: null },
     ]);
 
     const rows = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readParticipants('tour');
 
     expect(rows?.map((row) => [row.participant.id, row.roster])).toEqual([
-      ['p1', { teamParticipantId: 't1', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: NOW }],
+      ['p1', {
+        teamParticipantId: 't1', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: NOW, rating: 18.5,
+        ratingAsOf: { seasonSlotId: 'slot-5', name: null, slotKind: SlotKind.WEEK, weekNumber: 5 },
+      }],
       ['p2', null],
+      ['p3', { teamParticipantId: 't1', teamName: 'Kansas City Chiefs', positionCode: 'TE', lastSeenAt: NOW, rating: null, ratingAsOf: null }],
     ]);
   });
 

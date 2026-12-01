@@ -36,6 +36,7 @@ import type {
   SportLeagueRepository,
   SportRepository,
   PlatformPricingProfileRepository,
+  PlayerRatingRepository,
   PlatformTierProfileRepository,
   AutoLifecycleCandidate,
 } from '@poolmaster/shared/db';
@@ -371,7 +372,7 @@ export class InMemorySportEvents {
 
   addSportLeague(sportId: string, name = 'PGA Tour'): SportLeague {
     const play = sportPlay(this.sports.find((row) => row.id === sportId)?.sport ?? Sport.GOLF);
-    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, selectedProviderMapping: null, autoReleaseDaysBeforeStart: 7 });
+    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, selectedProviderMapping: null, autoReleaseDaysBeforeStart: 7 });
     this.sportLeagues.push(sportLeague);
     return sportLeague;
   }
@@ -981,6 +982,18 @@ export class InMemorySportEvents {
     return {
       findBySportLeague: async (sportLeagueId) => this.profileOf(this.platformPricingProfiles, sportLeagueId, 'platformPricingProfileId'),
       findById: async (id) => this.platformPricingProfiles.find((row) => row.id === id) ?? null,
+    };
+  }
+
+  /** The players' stored ratings (#2028), by participant: what a RATING field order reads. A test sets them. */
+  readonly playerRatings = new Map<string, number>();
+
+  ratingRepo(): Pick<PlayerRatingRepository, 'findFieldRatings'> {
+    return {
+      findFieldRatings: async (_sportEventId, participantIds) => new Map(participantIds.flatMap((id) => {
+        const rating = this.playerRatings.get(id);
+        return rating === undefined ? [] : [[id, rating] as const];
+      })),
     };
   }
 

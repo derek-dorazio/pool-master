@@ -114,6 +114,7 @@ describe('findTierLayoutProblem — a tier layout\'s values agree', () => {
   it.each([
     ['takes seed 1, seeds 2 to 4 and the rest, by seed first', SEED_RANGES, null],
     ['orders by odds first, which no range holds', { ...SEED_RANGES, sources: ODDS_FIRST }, 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.'],
+    ['orders by player rating first, which no range holds', { ...SEED_RANGES, sources: [FieldOrderBasis.RATING, FieldOrderBasis.SEED] }, 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.'],
     ['lists its tiers out of order', { ...SEED_RANGES, ranges: [SEED_RANGES.ranges[1], SEED_RANGES.ranges[0], SEED_RANGES.ranges[2]] }, 'List the ranges by tier, from tier 1, one each.'],
     ['ends a range before it starts', { ...SEED_RANGES, ranges: [range(1, 3, 1), range(2, 4, 4), range(3, 5, null)] }, 'Tier 1\'s range ends before it starts.'],
     ['leaves a gap between two tiers', { ...SEED_RANGES, ranges: [range(1, 1, 1), range(2, 3, 4), range(3, 5, null)] }, 'Tier 2 must start right after tier 1 ends, with no gap or overlap.'],

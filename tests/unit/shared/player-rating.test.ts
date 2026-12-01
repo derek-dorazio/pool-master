@@ -36,4 +36,9 @@ describe('playerRating', () => {
   it('keeps at least one value, however many the profile drops', () => {
     expect(playerRating({ scores: [7, 9], baselineRating: 0, profile: { gamesCounted: 2, lowestDropped: 5, baselineFillPercent: 100 } })).toBe(9);
   });
+
+  it('keeps a rating to two decimal places, so the stored value reads back equal and an unchanged rating is not written again', () => {
+    expect(playerRating({ scores: [0, 12, 10, 10], baselineRating: 10, profile: STANDARD })).toBe(10.67);
+    expect(playerRating({ scores: [1, 1, 2, 3], baselineRating: 10, profile: STANDARD })).toBe(2);
+  });
 });

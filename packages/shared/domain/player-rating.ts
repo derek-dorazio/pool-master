@@ -20,7 +20,8 @@ export interface RatingProfileNumbers {
  * The rating of one player, from their scores in their team's latest completed Games, newest
  * first, at most `gamesCounted` of them: a Game they did not play is a 0 in `scores`. A history
  * shorter than the window is filled with the position's baseline (`baselineFillPercent` of it);
- * the lowest `lowestDropped` values are dropped and the rest averaged. No position multiplier.
+ * the lowest `lowestDropped` values are dropped and the rest averaged, to two decimal places. No
+ * position multiplier.
  */
 export function playerRating(input: {
   scores: readonly number[];
@@ -33,7 +34,15 @@ export function playerRating(input: {
   const window = [...played, ...Array.from({ length: gamesCounted - played.length }, () => fill)];
   const kept = [...window].sort((left, right) => left - right).slice(Math.min(lowestDropped, window.length - 1));
   if (kept.length === 0) return 0;
-  return kept.reduce((total, value) => total + value, 0) / kept.length;
+  return roundRating(kept.reduce((total, value) => total + value, 0) / kept.length);
+}
+
+/** The places a rating is kept to: what the database gives back exactly, so an unchanged rating reads back equal and is not written again. */
+const RATING_DECIMAL_PLACES = 2;
+
+function roundRating(value: number): number {
+  const scale = 10 ** RATING_DECIMAL_PLACES;
+  return Math.round(value * scale) / scale;
 }
 
 /**

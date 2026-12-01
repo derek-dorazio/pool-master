@@ -17,7 +17,7 @@ import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
-import { testDomainEvents } from '../../support/domain-events';
+import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -459,6 +459,7 @@ describe('the Games that may be overdue (#2013)', () => {
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     let now = NOW;
     const findings = new ProviderSyncFindingService({
+      jobs: testJobQueue(),
       repository: new PrismaProviderSyncFindingRepository(getAppPrisma()),
       providers: { all: () => [{ ...provider, leagues: [] }] },
       participants: new ParticipantService(new PrismaParticipantRepository(getAppPrisma()), new PrismaParticipantProviderMappingRepository(getAppPrisma()), testDomainEvents()),

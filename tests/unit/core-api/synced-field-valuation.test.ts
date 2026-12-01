@@ -35,6 +35,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     participants: store.participantRepo(),
     platformTierProfiles: store.platformTierProfileRepo(),
     platformPricingProfiles: store.platformPricingProfileRepo(),
+    ratings: store.ratingRepo(),
   });
   const valuation = new SyncedFieldValuationService({ sportEvents: store.sportEventRepo(), tiers });
   return { store, event, tiers, valuation, league };
@@ -91,6 +92,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(),
       platformPricingProfiles: store.platformPricingProfileRepo(),
+      ratings: store.ratingRepo(),
     });
 
     const outcome = await watched.valueSyncedField(expectDefined(await store.sportEventRepo().findById(event.id)));

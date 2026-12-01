@@ -52,6 +52,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   19: '11a6c0a22e4a9e0b6cd7c4fc6bbe48c41fb427aa83f85491b37498b6987901b8',
   // #2016: a pick'em board's missed and current-week picks always name a team (no tie picks).
   20: 'c84d49bc8ce69808f29f07e8b6654166b1666b9fdd82b2a66e8bc5468451a872',
+  // #2028: a field row's price source takes AUTO_RATING, a price ordered by player rating.
+  21: '94638422661e8258b1e3213051db7310f14742a7d7138747497e96766eada0a4',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

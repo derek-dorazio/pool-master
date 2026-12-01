@@ -1,0 +1,267 @@
+/**
+ * Player ratings (#2028) against real Postgres: the rating job's reads of a league's completed
+ * Games, box scores and roster, the ratings it stores with their as-of slot, the missing-history
+ * findings it raises and resolves, the scoring it queues for Games its composite never scored, and
+ * the statement counts of its reads. No mocks of the database.
+ */
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import {
+  BackgroundJobType,
+  MatchStatus,
+  ParticipantType,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  ProviderSyncFindingStatus,
+  SeasonSlotStatus,
+  Sport,
+  SportStat,
+} from '@poolmaster/shared/domain';
+import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
+import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
+import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
+import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
+import { testDomainEvents } from '../../support/domain-events';
+import { expectDefined } from '../../support/expect-defined';
+import { freshEventEdition } from '../../support/event-edition';
+import { createMatchRow } from '../../support/match-rows';
+import { insertTestSportLeague } from '../../support/test-sport-league';
+import { oneEventSlotId } from '../../support/test-slots';
+import { expectSameStatementCount } from '../query-scaling';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+const YEAR = 2026;
+const FIRST_KICKOFF = new Date('2026-09-10T18:00:00Z');
+const DAY_MS = 24 * 60 * 60_000;
+
+const scoringProfileId = async (code: string) => (await getPrisma().platformScoringProfile.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
+
+/**
+ * A football league of the test's own, rated by the STANDARD profile (latest 4 Games, lowest 1
+ * dropped, a short history filled at the full baseline) and valued by the REDZONE composite: `teams`
+ * teams (an even number) of `playersPerTeam` rostered players each, at a position whose baseline is
+ * 10, and `weeks` completed weeks in which team 2k played team 2k+1, each week a completed Season
+ * slot the sync keeps. No box score yet: `boxScore` writes one.
+ */
+async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks: number }) {
+  const prisma = getPrisma();
+  const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Ratings ${randomUUID().slice(0, 8)}`, championshipYear: YEAR });
+  const composite = await scoringProfileId('REDZONE');
+  const standard = await prisma.platformRatingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } });
+  await prisma.sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: composite, platformRatingProfileId: standard.id } });
+  const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: YEAR });
+  const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'WR', displayOrder: 1, isFieldEligible: true, baselineRating: 10 } });
+  const teams = await prisma.participant.createManyAndReturn({
+    data: Array.from({ length: input.teams }, (_, index) => ({ sportLeagueId: league.id, name: `Team ${String(index)}`, participantType: ParticipantType.TEAM })),
+    select: { id: true, name: true },
+  });
+  const players = await prisma.participant.createManyAndReturn({
+    data: teams.flatMap((_team, teamIndex) => Array.from({ length: input.playersPerTeam }, (_, index) => ({
+      sportLeagueId: league.id, name: `Player ${String(teamIndex)}-${String(index)}`, participantType: ParticipantType.INDIVIDUAL,
+    }))),
+    select: { id: true, name: true },
+  });
+  const teamOfPlayer = new Map(players.map((player, index) => [player.id, teams[Math.floor(index / input.playersPerTeam)]?.id ?? '']));
+  await prisma.sportLeagueSeasonParticipantTeam.createMany({
+    data: players.map((player) => ({
+      sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id,
+      teamParticipantId: teamOfPlayer.get(player.id) ?? '', sportLeaguePositionId: position.id, lastSeenAt: new Date(),
+    })),
+  });
+
+  const weeks: { seasonSlotId: string; games: { id: string; matchId: string; sportEventId: string; sideOfTeam: Map<string, string> }[] }[] = [];
+  for (let week = 1; week <= input.weeks; week += 1) {
+    const startDate = new Date(FIRST_KICKOFF.getTime() + (week - 1) * 7 * DAY_MS);
+    // poolmaster-allow-query-in-loop: fixture weeks
+    const event = await prisma.sportEvent.create({ data: { ...edition, name: `Week ${String(week)} ${randomUUID().slice(0, 8)}`, startDate, status: 'COMPLETED' } });
+    // poolmaster-allow-query-in-loop: fixture weeks
+    const eventSlotId = await oneEventSlotId(prisma, event.id);
+    // poolmaster-allow-query-in-loop: fixture weeks
+    const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: eventSlotId, roundNumber: 1, scheduledDate: startDate } });
+    // poolmaster-allow-query-in-loop: fixture weeks
+    const field = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })) });
+    const games = [];
+    for (let pair = 0; pair < teams.length / 2; pair += 1) {
+      const fieldRow = (team: { id: string } | undefined) => field.find((row) => row.participantId === team?.id)?.id ?? null;
+      const pairTeams = [fieldRow(teams[pair * 2]), fieldRow(teams[pair * 2 + 1])] as const;
+      // poolmaster-allow-query-in-loop: fixture matches
+      const match = await createMatchRow(prisma, {
+        sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: eventSlotId, matchNumber: pair + 1, teams: pairTeams, isNeutralSite: false, scheduledDate: startDate,
+      });
+      // poolmaster-allow-query-in-loop: fixture matches
+      const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
+      // poolmaster-allow-query-in-loop: fixture matches
+      const sides = await prisma.sportEventRoundMatchSide.findMany({ where: { sportEventRoundMatchId: match.id }, select: { id: true, sportEventParticipant: { select: { participantId: true } } } });
+      games.push({ id: game.id, matchId: match.id, sportEventId: event.id, sideOfTeam: new Map(sides.map((side) => [side.sportEventParticipant?.participantId ?? '', side.id])) });
+    }
+    // poolmaster-allow-query-in-loop: fixture weeks
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: event.id }, data: { status: MatchStatus.COMPLETED } });
+    // poolmaster-allow-query-in-loop: fixture weeks
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: eventSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    // poolmaster-allow-query-in-loop: fixture weeks
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+    weeks.push({ seasonSlotId, games });
+  }
+
+  /**
+   * Writes a week's box score: a stat row for each player `scoreOf` gives a value, and that value
+   * as their REDZONE score unless `scored` is false (a composite changed since).
+   */
+  const boxScore = async (week: number, scoreOf: (player: { id: string; name: string }) => number | null, scored = true) => {
+    const rows = (weeks[week - 1]?.games ?? []).flatMap((game) => players.flatMap((player) => {
+      const sideId = game.sideOfTeam.get(teamOfPlayer.get(player.id) ?? '');
+      const value = scoreOf(player);
+      return sideId === undefined || value === null ? [] : [{ game, player, sideId, value }];
+    }));
+    await prisma.sportEventRoundMatchGamePlayerStat.createMany({
+      data: rows.map(({ game, player, sideId, value }) => ({
+        sportLeagueId: league.id, sportEventRoundMatchId: game.matchId, sportEventRoundMatchGameId: game.id, sportEventRoundMatchSideId: sideId, participantId: player.id, stat: SportStat.RECEPTIONS, value,
+      })),
+    });
+    if (!scored) return;
+    await prisma.sportEventRoundMatchGamePlayerScore.createMany({
+      data: rows.map(({ game, player, value }) => ({
+        sportLeagueId: league.id, sportEventRoundMatchId: game.matchId, sportEventRoundMatchGameId: game.id, participantId: player.id, platformScoringProfileId: composite, value,
+      })),
+    });
+  };
+
+  return { league, teams, players, weeks, boxScore, sportEventIdOf: (week: number) => weeks[week - 1]?.games[0]?.sportEventId ?? '' };
+}
+
+function service() {
+  return new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(getAppPrisma()), domainEvents: testDomainEvents(), findings: integrationSyncFindings() });
+}
+
+const ratingsOf = async (sportLeagueId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({
+  where: { sportLeagueId },
+  select: { player: { select: { name: true } }, rating: true, ratingAsOfSeasonSlotId: true, ratedAt: true },
+  orderBy: { player: { name: 'asc' } },
+})).map((row) => ({ name: row.player.name, rating: row.rating, asOf: row.ratingAsOfSeasonSlotId, ratedAt: row.ratedAt }));
+
+const historyFindings = (sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
+  where: { sportLeagueId, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING },
+  select: { id: true, status: true, severity: true, providerValue: true, providerValueName: true },
+  orderBy: { providerValueName: 'asc' },
+});
+
+describe('rating a league\'s players', () => {
+  it('stores each player\'s rating from their team\'s latest four Games, the lowest dropped, as of the latest completed slot, and writes nothing on a run that changes nothing', async () => {
+    const { league, weeks, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks: 5 });
+    // Player 0-0 scores the week number; Player 0-1 sits out week 5; team 1 scores 2 every week.
+    for (let week = 1; week <= 5; week += 1) {
+      // poolmaster-allow-query-in-loop: fixture box scores
+      await boxScore(week, (player) => (player.name === 'Player 0-0' ? week : player.name === 'Player 0-1' ? (week === 5 ? null : 6) : 2));
+    }
+
+    await expect(service().rateLeague(league.id)).resolves.toEqual({ playersRated: 4, ratingsChanged: 4, teamsMissingHistory: 0, gamesQueuedForScoring: 0 });
+
+    const latestSlot = weeks[4]?.seasonSlotId;
+    const first = await ratingsOf(league.id);
+    // 0-0: weeks 5, 4, 3, 2 with the 2 dropped. 0-1: 0, 6, 6, 6 with the 0 dropped.
+    expect(first.map(({ name, rating, asOf }) => [name, rating, asOf])).toEqual([
+      ['Player 0-0', 4, latestSlot],
+      ['Player 0-1', 6, latestSlot],
+      ['Player 1-0', 2, latestSlot],
+      ['Player 1-1', 2, latestSlot],
+    ]);
+
+    await expect(service().rateLeague(league.id)).resolves.toMatchObject({ ratingsChanged: 0 });
+    expect(await ratingsOf(league.id)).toEqual(first);
+  });
+
+  it('counts a completed Game with no box score as 0 and raises one WARNING for its team, keyed by the team; a run after the box score arrives resolves it', async () => {
+    const { league, teams, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
+    await boxScore(1, () => 12);
+
+    await expect(service().rateLeague(league.id)).resolves.toMatchObject({ teamsMissingHistory: 2 });
+    // 0, 12, 10, 10 with the 0 dropped.
+    expect((await ratingsOf(league.id)).map((row) => row.rating)).toEqual([10.67, 10.67]);
+    expect(await historyFindings(league.id)).toEqual(teams.map((team) => expect.objectContaining({
+      status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, providerValue: team.id, providerValueName: team.name,
+    })));
+
+    await boxScore(2, () => 12);
+    await expect(service().rateLeague(league.id)).resolves.toMatchObject({ teamsMissingHistory: 0 });
+
+    expect((await historyFindings(league.id)).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.RESOLVED]);
+    expect((await ratingsOf(league.id)).map((row) => row.rating)).toEqual([11.33, 11.33]);
+  });
+
+  it('a root admin\'s Re-run on a missing history finding queues one rating of the league, held to one waiting', async () => {
+    const { league } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
+    await service().rateLeague(league.id);
+    const finding = expectDefined((await historyFindings(league.id)).at(0), 'finding');
+    const ratingJobs = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: league.id }, select: { payload: true } });
+
+    await integrationSyncFindings().rerunRatings(finding.id, { userId: randomUUID() });
+    await integrationSyncFindings().rerunRatings(finding.id, { userId: randomUUID() });
+
+    expect((await ratingJobs()).map((job) => job.payload)).toEqual([{ sportLeagueId: league.id }]);
+  });
+
+  it('counts a Game whose box score the composite never scored as 0, raises nothing, and writes one scoring of those Games with the ratings', async () => {
+    const { league, boxScore, sportEventIdOf } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
+    await boxScore(1, () => 9, false);
+
+    await expect(service().rateLeague(league.id)).resolves.toMatchObject({ teamsMissingHistory: 0, gamesQueuedForScoring: 1 });
+
+    expect(await historyFindings(league.id)).toEqual([]);
+    const scoringJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SCORE_GAME_PLAYERS, sportEventId: sportEventIdOf(1) }, select: { payload: true } });
+    expect(scoringJobs.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id, sportEventId: sportEventIdOf(1), sportEventRoundMatchGameIds: [expect.any(String)] }]);
+  });
+
+  it('scoring a completed slot\'s Games under the composite writes a rating of the league with the scores, so the queued scoring closes the loop', async () => {
+    const { league, weeks, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
+    await boxScore(1, () => 9, false);
+    const scores = new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma()), domainEvents: testDomainEvents() });
+
+    await expect(scores.scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: (weeks[0]?.games ?? []).map((game) => game.id) })).resolves.toMatchObject({ gamesScored: 1 });
+
+    const ratingJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: league.id }, select: { payload: true } });
+    expect(ratingJobs.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id }]);
+  });
+
+  it('rates a league in the same statements for 2 teams as for 20', async () => {
+    await expectSameStatementCount({
+      seed: async (teams) => {
+        const fixture = await ratedLeague({ teams, playersPerTeam: 2, weeks: 2 });
+        // Every player scores the same, so the write is one statement whatever the roster's size.
+        for (const week of [1, 2]) {
+          // poolmaster-allow-query-in-loop: fixture box scores
+          await fixture.boxScore(week, () => 5);
+        }
+        return fixture;
+      },
+      call: async ({ league }) => {
+        await service().rateLeague(league.id);
+        return ratingsOf(league.id);
+      },
+      rowsShown: (rows) => rows.filter((row) => row.rating !== null).length,
+    });
+  });
+});
+
+describe('a field\'s stored ratings', () => {
+  it('reads the rated players of an event\'s Season in one statement for 2 players as for 20, leaving out a team and an unrated player', async () => {
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    await expectSameStatementCount({
+      seed: async (playersPerTeam) => {
+        const fixture = await ratedLeague({ teams: 2, playersPerTeam, weeks: 1 });
+        await fixture.boxScore(1, () => 7);
+        await service().rateLeague(fixture.league.id);
+        return fixture;
+      },
+      call: async ({ players, teams, sportEventIdOf }) => ratings.findFieldRatings(sportEventIdOf(1), [...players, ...teams].map((row) => row.id)),
+      rowsShown: (rated) => rated.size,
+    });
+  });
+});
