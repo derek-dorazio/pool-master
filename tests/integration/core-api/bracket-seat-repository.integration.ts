@@ -118,4 +118,19 @@ describe('PrismaBracketSeatRepository', () => {
     const held = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({ where: { sportLeagueSeasonCompetitionSlotId: playoff.semifinalId }, select: { seed: true, participantId: true }, orderBy: { seed: 'asc' } });
     expect(held).toEqual([{ seed: 1, participantId: teamB }, { seed: 2, participantId: teamA }]);
   });
+
+  it('reads nothing for an event that does not exist, writes nothing for no changes, and clears a seat whose team is set to none', async () => {
+    const prisma = getPrisma();
+    const repository = new PrismaBracketSeatRepository(prisma);
+    await expect(repository.findForEvent(randomUUID())).resolves.toBeNull();
+    const playoff = await seatedPlayoff(1);
+    const [first] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => left.seed - right.seed);
+    await repository.setTeams([{ seatId: first.seatId, participantId: playoff.teams[0] }]);
+
+    const { statements } = await recordStatements(() => repository.setTeams([]));
+    await repository.setTeams([{ seatId: first.seatId, participantId: null }]);
+
+    expect(statements).toHaveLength(0);
+    await expect(prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findUniqueOrThrow({ where: { id: first.seatId }, select: { participantId: true } })).resolves.toEqual({ participantId: null });
+  });
 });
