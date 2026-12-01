@@ -1460,25 +1460,35 @@ enum PrismaTierProfileType {
 /// database check keeps the EQUAL_GROUPS columns set on EQUAL_GROUPS rows and null on RANGES rows.
 /// On EQUAL_GROUPS, a field too small to reach the last tier is split evenly over the tiers, a
 /// rule fixed in code.
+/// Definitive for: how an event's field is split into tiers (a tier profile).
 model PlatformTierProfile {
   id          String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key (#2000): migrations, seed scripts and test data find a profile by it, never
   /// by its name. Upper case letters, digits and underscores; set when the profile is made.
+  /// A root admin's edit replaces it with the rest of the profile (see the findings).
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   code        String                             @unique @db.VarChar(50)
   /// The root admin's name for the profile. Screens read the display strings keyed by `code`
   /// (`tierProfile.<CODE>.name`) and fall back to it only until a change seeds them (#2194).
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   name        String                             @unique @db.VarChar(50)
   /// Plain English for agents and root admins: what the profile is and why it exists. Not
   /// translated and not shown to commissioners or members (#2194).
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   description String                             @db.VarChar(500)
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   type        PrismaTierProfileType
   /// EQUAL_GROUPS only: how many tiers a new event starts with. A RANGES profile has one per range.
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   tierCount   Int?                               @map("tier_count")
   /// EQUAL_GROUPS only: participants auto-tiering puts in each tier before the last.
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   tierSize    Int?                               @map("tier_size")
   /// EQUAL_GROUPS only.
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   lastTier    PrismaPlatformTierProfileLastTier? @map("last_tier")
   /// EQUAL_GROUPS only: the most the last tier takes when it is CAPPED; null when it takes all remaining.
+  /// Source: MIGRATION | ADMIN (tier profiles screen). Write: UPDATED.
   lastTierMax Int?                               @map("last_tier_max")
   createdAt   DateTime                           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime                           @updatedAt @map("updated_at") @db.Timestamptz
@@ -1493,11 +1503,15 @@ model PlatformTierProfile {
 
 /// One value a tier profile orders the field by (#2160), at its place in the profile's list: the
 /// first every participant has orders the field, and the later ones break ties.
+/// Definitive for: the order of a tier profile's field-ordering values.
 model PlatformTierProfileSource {
   id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (PlatformTierProfile). Write: ONCE.
   platformTierProfileId String                @map("platform_tier_profile_id") @db.Uuid
   /// The source's place in the list, from 0.
+  /// Source: MIGRATION | ADMIN (tier profiles screen; rows replaced on each save). Write: ONCE.
   orderIndex            Int                   @map("order_index")
+  /// Source: MIGRATION | ADMIN (tier profiles screen; rows replaced on each save). Write: ONCE.
   basis                 PrismaFieldOrderBasis
 
   platformTierProfile PlatformTierProfile @relation(fields: [platformTierProfileId], references: [id], onDelete: Cascade)
@@ -1509,12 +1523,17 @@ model PlatformTierProfileSource {
 
 /// One tier of a RANGES tier profile (#2160): the seeds or ranks, in its first source's values,
 /// the tier takes.
+/// Definitive for: the seeds or ranks one tier of a RANGES tier profile takes.
 model PlatformTierProfileRange {
   id                    String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (PlatformTierProfile). Write: ONCE.
   platformTierProfileId String @map("platform_tier_profile_id") @db.Uuid
+  /// Source: MIGRATION | ADMIN (tier profiles screen; rows replaced on each save). Write: ONCE.
   tierNumber            Int    @map("tier_number")
+  /// Source: MIGRATION | ADMIN (tier profiles screen; rows replaced on each save). Write: ONCE.
   fromValue             Int    @map("from_value")
   /// Null: everyone from `fromValue` on, which only the last tier may be.
+  /// Source: MIGRATION | ADMIN (tier profiles screen; rows replaced on each save). Write: ONCE.
   toValue               Int?   @map("to_value")
 
   platformTierProfile PlatformTierProfile @relation(fields: [platformTierProfileId], references: [id], onDelete: Cascade)
@@ -1526,23 +1545,36 @@ model PlatformTierProfileRange {
 /// A set of budget pricing values (#93), defined once for the platform (#1844): each sport league
 /// names one, which prices its events' fields after a sync. Replaced the Budget pricing app
 /// settings list.
+/// Definitive for: how an event's field is priced for budget contests (a pricing profile).
 model PlatformPricingProfile {
   id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key (#2000): migrations, seed scripts and test data find a profile by it, never
   /// by its name. Upper case letters, digits and underscores; set when the profile is made.
+  /// A root admin's edit replaces it with the rest of the profile (see the findings).
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   code              String   @unique @db.VarChar(50)
   /// The root admin's name for the profile. Screens read the display strings keyed by `code`
   /// (`pricingProfile.<CODE>.name`) and fall back to it only until a change seeds them (#2194).
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   name              String   @unique @db.VarChar(50)
   /// Plain English for agents and root admins: what the profile is and why it exists. Not
   /// translated and not shown to commissioners or members (#2194).
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   description       String   @db.VarChar(500)
   /// Whole dollars: the cap prices are a share of.
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   salaryCap         Int      @map("salary_cap")
   /// Whole dollars: every price is rounded to a multiple of it.
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   unit              Int
+  /// The share of the cap the top-ordered participant costs.
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   topSharePercent   Float    @map("top_share_percent")
+  /// The share of the cap the cheapest participant costs.
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   floorSharePercent Float    @map("floor_share_percent")
+  /// The curve from the top share to the floor down the ordered field: share = floor + (top - floor) * (1 - x) ^ steepness (`budget-pricing.ts`).
+  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
   steepness         Float
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -1554,28 +1586,29 @@ model PlatformPricingProfile {
   @@map("platform_pricing_profiles")
 }
 
-/// One value a pricing profile orders the field by before pricing it (#2160), at its place in the
-/// profile's list: the first every participant has orders the field, and the later ones break ties.
-/// A composite: how a player's Game is scored from their box score (#2027, plan §5), as weights
-/// per stat. Platform-level definition rows, seeded by migration and never edited in the app:
-/// a weight change would change what every past score means. Each sport league picks one.
 /// A platform rating profile (#2028, plan §5): the numbers of a player's rating, which player tiers
 /// and prices order by. One is seeded; each sport league that rates players picks one.
+/// Definitive for: the numbers a player rating is worked out with (a rating profile).
 model PlatformRatingProfile {
   id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key: migrations, test data and display strings (`ratingProfile.<CODE>`) find it
   /// by this, never by a name. Upper case letters, digits and underscores.
+  /// Source: MIGRATION. Write: ONCE.
   code                String   @unique @db.VarChar(50)
   /// Plain English for agents and root admins: what the profile is and why. Not translated and not
   /// shown to commissioners or members.
+  /// Source: MIGRATION. Write: ONCE.
   description         String   @db.VarChar(500)
   /// How many of the team's latest completed Games the rating looks at.
+  /// Source: MIGRATION | ADMIN (rating profile numbers). Write: UPDATED.
   gamesCounted        Int      @map("games_counted")
   /// How many of the lowest values in that window are dropped before averaging; fewer than
   /// `gamesCounted`, so one always counts.
+  /// Source: MIGRATION | ADMIN (rating profile numbers). Write: UPDATED.
   lowestDropped       Int      @map("lowest_dropped")
   /// The baseline blend: a Game missing from a short history counts as this percent of the
   /// player's position's `baselineRating`.
+  /// Source: MIGRATION | ADMIN (rating profile numbers). Write: UPDATED.
   baselineFillPercent Int      @map("baseline_fill_percent")
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -1585,13 +1618,19 @@ model PlatformRatingProfile {
   @@map("platform_rating_profiles")
 }
 
+/// A composite: how a player's Game is scored from their box score (#2027, plan §5), as weights
+/// per stat. Platform-level definition rows, seeded by migration and never edited in the app:
+/// a weight change would change what every past score means. Each sport league picks one.
+/// Definitive for: a composite that scores a player's Game from a box score (a scoring profile).
 model PlatformScoringProfile {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key: migrations, test data and display strings (`scoringProfile.<CODE>`) find
   /// it by this, never by a name. Upper case letters, digits and underscores.
+  /// Source: MIGRATION. Write: ONCE.
   code        String   @unique @db.VarChar(50)
   /// Plain English for agents and root admins: what the composite counts and why. Not
   /// translated and not shown to commissioners or members.
+  /// Source: MIGRATION. Write: ONCE.
   description String   @db.VarChar(500)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -1607,14 +1646,20 @@ model PlatformScoringProfile {
 /// One stat a composite counts: `points` for every `perUnits` of the stat ("6 points per
 /// touchdown", "1 point per 10 yards"). A Game's score is the sum over its weights, rounded down
 /// to a whole number.
+/// Definitive for: one stat's weight in a scoring profile.
 model PlatformScoringProfileWeight {
   id                       String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (PlatformScoringProfile). Write: ONCE.
   platformScoringProfileId String          @map("platform_scoring_profile_id") @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
   stat                     PrismaSportStat
+  /// Source: MIGRATION. Write: ONCE.
   points                   Int
   /// How many of the stat earn `points`; at least 1.
+  /// Source: MIGRATION. Write: ONCE.
   perUnits                 Int             @default(1) @map("per_units")
   /// Where the stat is listed in the profile, from 1: the order a box score lists them.
+  /// Source: MIGRATION. Write: ONCE.
   orderIndex               Int             @map("order_index")
 
   platformScoringProfile PlatformScoringProfile @relation(fields: [platformScoringProfileId], references: [id], onDelete: Cascade)
@@ -1624,11 +1669,17 @@ model PlatformScoringProfileWeight {
   @@map("platform_scoring_profile_weights")
 }
 
+/// One value a pricing profile orders the field by before pricing it (#2160), at its place in the
+/// profile's list: the first every participant has orders the field, and the later ones break ties.
+/// Definitive for: the order of a pricing profile's field-ordering values.
 model PlatformPricingProfileSource {
   id                       String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (PlatformPricingProfile). Write: ONCE.
   platformPricingProfileId String                @map("platform_pricing_profile_id") @db.Uuid
   /// The source's place in the list, from 0.
+  /// Source: MIGRATION | ADMIN (pricing profiles screen; rows replaced on each save). Write: ONCE.
   orderIndex               Int                   @map("order_index")
+  /// Source: MIGRATION | ADMIN (pricing profiles screen; rows replaced on each save). Write: ONCE.
   basis                    PrismaFieldOrderBasis
 
   platformPricingProfile PlatformPricingProfile @relation(fields: [platformPricingProfileId], references: [id], onDelete: Cascade)
@@ -3088,23 +3139,33 @@ enum PrismaProviderWebhookEventSet {
 /// the Providers page. Seeded by migration. The API key and webhook secret stay in Secrets
 /// Manager. Provider and ProviderLeague are the provider's own lists, so they are the stated
 /// exception to the rule that provider codes live only in *ProviderMapping tables.
+/// Definitive for: a data provider and its environment settings (rate, webhooks, plan).
 model Provider {
   id                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
   code                    PrismaProviderCode @unique
+  /// Source: MIGRATION. Write: ONCE.
   name                    String             @db.VarChar(100)
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   baseUrl                 String             @map("base_url") @db.VarChar(500)
   /// The provider plan's request limit a minute, which every sync service holds its calls to.
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   requestsPerMinute       Int                @map("requests_per_minute")
   /// Whether the provider's webhook notifications are taken: only while its signing secret is
   /// set too. A notified event's scores are polled only at the safety-net pace below.
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   webhooksEnabled         Boolean            @default(false) @map("webhooks_enabled")
   /// How often a notified event's scores are polled anyway while it is in play, in minutes.
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   webhookPollMinutes      Int                @map("webhook_poll_minutes")
   /// How often a notified event played in rounds is polled while a round is under way, in
   /// minutes, since the provider does not notify each hole.
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   webhookRoundPollMinutes Int                @map("webhook_round_poll_minutes")
   /// Whether its plan includes player box scores.
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   hasPlayerStats          Boolean            @default(false) @map("has_player_stats")
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   isEnabled               Boolean            @default(true) @map("is_enabled")
   createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz
@@ -3123,24 +3184,34 @@ model Provider {
 /// One of a provider's own leagues (#1997): its code for the league (`nfl`), the sport it plays
 /// and how its webhooks behave. Seeded by migration with the provider; SportLeagueProviderMapping
 /// links a sport league to one.
+/// Definitive for: one of a provider's own leagues and how its feed behaves.
 model ProviderLeague {
   id                  String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Provider). Write: ONCE.
   providerId          String                        @map("provider_id") @db.Uuid
   /// The provider's own code for the league, as its API names it.
+  /// Source: MIGRATION. Write: ONCE.
   code                String                        @db.VarChar(50)
   /// The provider's own name for the league, shown beside its code.
+  /// Source: MIGRATION. Write: ONCE.
   name                String                        @db.VarChar(100)
+  /// Source: FK (Sport). Write: ONCE.
   sportId             String                        @map("sport_id") @db.Uuid
+  /// Source: MIGRATION. Write: ONCE.
   webhookEventSet     PrismaProviderWebhookEventSet @map("webhook_event_set")
   /// How long a game may go between two of the league's notifications in normal play, in
   /// minutes, with room for overtime and breaks: past it, the webhook may have stopped.
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   quietAfterMinutes   Int                           @map("quiet_after_minutes")
   /// How long one of its games usually takes from its scheduled start, in minutes: a Game's start
   /// plus this is when it should have ended (GAME_OVERDUE, #2013).
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   typicalGameMinutes  Int                           @map("typical_game_minutes")
   /// How long after a contest picking players settles its Games' box scores are still read, in
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   statCorrectionHours Int                           @map("stat_correction_hours")
+  /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   isEnabled           Boolean                       @default(true) @map("is_enabled")
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
@@ -3156,9 +3227,13 @@ model ProviderLeague {
 
 /// Links a sport league to one provider's league (#1997): a league may be mapped to more than
 /// one provider, and `SportLeague.selectedProviderMappingId` picks the one its sync reads.
+/// Definitive for: none, a link between a SportLeague and a ProviderLeague.
 model SportLeagueProviderMapping {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId    String   @map("sport_league_id") @db.Uuid
+  /// Made by migration, or when a root admin picks a provider league to sync from.
+  /// Source: FK (ProviderLeague). Write: ONCE.
   providerLeagueId String   @map("provider_league_id") @db.Uuid
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3186,19 +3261,25 @@ model SportLeagueProviderMapping {
 /// One of a sport league's playing positions (#2001, plans/league-model-redesign.md §1): the NFL's
 /// QB or K. Timeless, one set per league, set by migration. Only a field-eligible position's
 /// players are kept on a Season's roster; the roster sync drops the rest while reading.
+/// Definitive for: a sport league's playing position, whether it can be picked, and its baseline rating.
 model SportLeaguePosition {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId   String   @map("sport_league_id") @db.Uuid
   /// The position's key within its league, capital letters, digits and underscores: QB. Screens
   /// read its words from the display strings by this code.
+  /// Source: MIGRATION. Write: ONCE.
   code            String   @db.VarChar(20)
   /// Where the position sits when a league's positions are listed. Display only: never used to
   /// find a position or to order play.
+  /// Source: MIGRATION. Write: ONCE.
   displayOrder    Int      @map("display_order")
   /// Whether the position's players can be picked into an event's field.
+  /// Source: MIGRATION. Write: ONCE.
   isFieldEligible Boolean  @map("is_field_eligible")
   /// A typical rating of a player at the position (#2028), in the league's composite points per
   /// Game: fills a rating's window when the team's history is short. Set by migration.
+  /// Source: MIGRATION. Write: ONCE.
   baselineRating  Float    @default(0) @map("baseline_rating")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3216,12 +3297,17 @@ model SportLeaguePosition {
 /// A provider's code for one of a sport league's positions (#2001): BALLDONTLIE's NFL
 /// `position_abbreviation` QB. Inclusion only: a code with no row is not one of the league's
 /// positions. Several codes may name one position. Set by migration.
+/// Definitive for: none, a provider mapping of SportLeaguePosition.
 model SportLeaguePositionProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeaguePosition). Write: ONCE.
   sportLeaguePositionId        String   @map("sport_league_position_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own code for the position, exactly as its feed sends it.
+  /// Source: MIGRATION. Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(50)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3240,19 +3326,25 @@ model SportLeaguePositionProviderMapping {
 /// One of a sport league's conferences (#2052, plans/league-model-redesign.md §4): the NFL's AFC,
 /// MLB's American League, NCAA's Big Ten. Timeless, one set per league, set by migration. A league
 /// with none (soccer, golf) has no rows. Each Season's team rows say which teams are in it.
+/// Definitive for: a sport league's conference.
 model SportLeagueConference {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId String   @map("sport_league_id") @db.Uuid
   /// The conference's key within its league, capital letters, digits and underscores: AFC.
   /// Typed into migrations; nothing builds or parses it.
+  /// Source: MIGRATION. Write: ONCE.
   code          String   @db.VarChar(40)
   /// The conference's proper name: American Football Conference. A proper name is data, so it is
   /// a column, never translated (rules/domain-model-conventions-rules.md §17).
+  /// Source: MIGRATION. Write: ONCE.
   name          String   @db.VarChar(100)
   /// Plain English for agents and root admins: what the conference is. Not translated and not
   /// shown to commissioners or members.
+  /// Source: MIGRATION. Write: ONCE.
   description   String   @db.VarChar(500)
   /// Where the conference sits when the league's conferences are listed. Display only.
+  /// Source: MIGRATION. Write: ONCE.
   displayOrder  Int      @map("display_order")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3273,17 +3365,24 @@ model SportLeagueConference {
 
 /// One division of a conference (#2052): the AFC's East, MLB's American League Central. Set by
 /// migration. A league whose conferences have none (WNBA, NCAA) has no rows.
+/// Definitive for: a conference's division.
 model SportLeagueConferenceDivision {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueConference). Write: ONCE.
   conferenceId  String   @map("conference_id") @db.Uuid
   /// The division's key within its conference: EAST. Typed into migrations.
+  /// Source: MIGRATION. Write: ONCE.
   code          String   @db.VarChar(40)
   /// The division's proper name: AFC East. Never translated.
+  /// Source: MIGRATION. Write: ONCE.
   name          String   @db.VarChar(100)
   /// Plain English for agents and root admins: what the division is.
+  /// Source: MIGRATION. Write: ONCE.
   description   String   @db.VarChar(500)
   /// Where the division sits when its conference's divisions are listed. Display only.
+  /// Source: MIGRATION. Write: ONCE.
   displayOrder  Int      @map("display_order")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3303,12 +3402,17 @@ model SportLeagueConferenceDivision {
 /// AFC, its NCAA basketball `conference_id` 7. Where the vendor numbers its conferences the code is
 /// that id, never the name. Inclusion only: a code with no row is not one of the league's
 /// conferences, and a team the feed puts in it raises CONFERENCE_UNMAPPED.
+/// Definitive for: none, a provider mapping of SportLeagueConference.
 model SportLeagueConferenceProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueConference). Write: ONCE.
   conferenceId                 String   @map("conference_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own code for the conference, exactly as its feed sends it.
+  /// Source: MIGRATION. Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3326,13 +3430,19 @@ model SportLeagueConferenceProviderMapping {
 /// A provider's code for a division within one conference (#2052): BALLDONTLIE's NFL `division`
 /// EAST, which names the AFC East only with the team's AFC. Inclusion only: a code with no row
 /// raises DIVISION_UNMAPPED, and the team is written with its conference alone.
+/// Definitive for: none, a provider mapping of SportLeagueConferenceDivision.
 model SportLeagueConferenceDivisionProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueConference). Write: ONCE.
   conferenceId                 String   @map("conference_id") @db.Uuid
+  /// Source: FK (SportLeagueConferenceDivision). Write: ONCE.
   divisionId                   String   @map("division_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own code for the division, exactly as its feed sends it.
+  /// Source: MIGRATION. Write: ONCE.
   providerCode                 String   @map("provider_code") @db.VarChar(100)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3352,11 +3462,15 @@ model SportLeagueConferenceDivisionProviderMapping {
 /// F1 `Race`, so a Grand Prix's one Round is its race and its practice, qualifying and sprint are
 /// not synced. Inclusion only: a session of a type with no row is not played. A league whose feed
 /// lists no sessions (golf's rounds, a game's periods) has none. Set by migration.
+/// Definitive for: which of a provider's session types a sport league plays as Rounds.
 model SportLeagueProviderSessionTypeMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own session type, exactly as its feed sends it.
+  /// Source: MIGRATION. Write: ONCE.
   providerSessionType          String   @map("provider_session_type") @db.VarChar(50)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -3987,34 +4101,51 @@ model SportLeagueSeasonCompetitionSlotGameProviderMapping {
   @@map("sport_league_season_competition_slot_game_provider_mappings")
 }
 
+/// One run of a provider sync: what it read, what it changed and how it ended.
+/// Definitive for: a sync run and its diagnostics.
 model ProviderSyncRun {
   id              String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The provider the run read (#2040).
+  /// Source: FK (Provider). Write: ONCE.
   providerId      String                      @map("provider_id") @db.Uuid
   /// What the run syncs and what started it (#1819).
+  /// Source: SYSTEM (the sync job). Write: ONCE.
   kind            PrismaProviderSyncKind
+  /// Source: SYSTEM (the sync job). Write: ONCE.
   trigger         PrismaJobTrigger
   /// The run's scope in PoolMaster's own ids (#1819): the sport league of an EVENTS run; the
   /// event of a FIELD or SCORES run and that event's sport league (#1847). Null where the run's
   /// provider event is linked to no event of ours.
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId   String?                     @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportEvent). Write: ONCE.
   sportEventId    String?                     @map("sport_event_id") @db.Uuid
   /// The background job that ran it, so Activity opens a job's runs (#1819). Kept after the job is deleted.
+  /// A job id with no foreign key, so the run outlives its job.
+  /// Source: SYSTEM (the sync job). Write: ONCE.
   backgroundJobId String?                     @map("background_job_id") @db.Uuid
+  /// Source: SYSTEM (the sync run). Write: UPDATED.
   status          PrismaProviderSyncRunStatus
+  /// Source: SYSTEM (the sync run). Write: ONCE.
   startedAt       DateTime?                   @map("started_at") @db.Timestamptz
+  /// Source: SYSTEM (the sync run). Write: ONCE.
   completedAt     DateTime?                   @map("completed_at") @db.Timestamptz
   /// What the run did, in one line for the sync history (#1999).
+  /// Source: SYSTEM (the sync run). Write: UPDATED.
   summary         String                      @default("")
   /// Its numeric counts by name, for the root admin's diagnostics. Display only: nothing reads a count from it.
+  /// Source: SYSTEM (the sync run). Write: UPDATED.
   stats           Json                        @default("{}")
   /// The rows it created or updated; null until it completes, or when it counted none.
+  /// Source: SYSTEM (the sync run). Write: UPDATED.
   changedCount    Int?                        @map("changed_count")
   /// The errors it hit; a FAILED run has at least one.
+  /// Source: SYSTEM (the sync run). Write: UPDATED.
   errorCount      Int                         @default(0) @map("error_count")
   /// The run's detailed diagnostics: the changed rows, the job record and the raw provider
   /// payload. Read one run at a time; the nightly cleanup clears it 30 days after submission
   /// and deletes the run after a year (#1174).
+  /// Source: SYSTEM (the sync run; cleared by the nightly cleanup). Write: UPDATED.
   detailsJson     Json?                       @map("details_json")
   createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz
 
@@ -4042,30 +4173,47 @@ model ProviderSyncRun {
 /// one NULLS NOT DISTINCT unique index in the migration keeps it to one row, which
 /// Prisma cannot declare. `providerValue` is the stated exception to "provider keys live only in
 /// ProviderMapping tables": it is what the feed sent that nothing maps.
+/// Definitive for: a problem a sync found, and its status.
 model ProviderSyncFinding {
   id                    String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: SYSTEM (the sync that raises it). Write: ONCE.
   kind                  PrismaProviderSyncFindingKind
+  /// Source: SYSTEM (the sync that raises it, again on each raise). Write: UPDATED.
   severity              PrismaProviderSyncFindingSeverity
+  /// Source: SYSTEM (raised, reopened, resolved by the sync) | ADMIN (waive, resolve). Write: UPDATED.
   status                PrismaProviderSyncFindingStatus   @default(OPEN)
+  /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId         String                            @map("sport_league_id") @db.Uuid
+  /// Source: FK (SportEvent). Write: ONCE.
   sportEventId          String?                           @map("sport_event_id") @db.Uuid
+  /// Source: FK (Provider). Write: ONCE.
   providerId            String?                           @map("provider_id") @db.Uuid
   /// What the feed sent that nothing maps (a participant id). Part of the subject.
+  /// Source: FEED (the unmapped value as sent). Write: ONCE.
   providerValue         String?                           @map("provider_value") @db.VarChar(255)
   /// The feed's own name for that value, when it sent one. Not part of the subject.
+  /// Source: FEED (the provider's name for the value). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
+  /// Source: SYSTEM (the sync that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
   /// The latest run that raised it (a SYNC_FAILED finding's failed run). Not part of the subject.
+  /// Source: FK (ProviderSyncRun). Write: UPDATED.
   syncRunId             String?                           @map("sync_run_id") @db.Uuid
   /// Why an admin waived it; required while WAIVED (a check in the migration).
+  /// Source: ADMIN (waive). Write: UPDATED.
   waiveNote             String?                           @map("waive_note")
+  /// Source: SYSTEM. Write: ONCE.
   firstSeenAt           DateTime                          @map("first_seen_at") @db.Timestamptz
+  /// Source: SYSTEM (each raise). Write: UPDATED.
   lastSeenAt            DateTime                          @map("last_seen_at") @db.Timestamptz
   /// How many sync passes have raised it.
+  /// Source: SYSTEM (each raise). Write: UPDATED.
   seenCount             Int                               @default(1) @map("seen_count")
+  /// Source: SYSTEM. Write: UPDATED.
   statusChangedAt       DateTime                          @map("status_changed_at") @db.Timestamptz
   /// The root admin who last set its status; null when the sync did.
+  /// Source: FK (User). Write: UPDATED.
   statusChangedByUserId String?                           @map("status_changed_by_user_id") @db.Uuid
   createdAt             DateTime                          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime                          @updatedAt @map("updated_at") @db.Timestamptz
