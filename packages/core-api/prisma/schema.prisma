@@ -2028,7 +2028,7 @@ model ContestEntrySlotStanding {
   @@map("contest_entry_slot_standings")
 }
 
-/// A contest's leaderboard as last computed (#1435), one row per contest and shown event,
+/// A contest's leaderboard as last computed (#1435), one row per contest and shown slot,
 /// overwritten in place. Rebuilt a few seconds after a write changes what it is computed from
 /// (a score save, a sync, a settlement), so every viewer's poll is one read of this row instead of
 /// a computation from every entry, pick and field row. No history is kept: the row goes with its
@@ -2038,7 +2038,9 @@ model ContestLeaderboardSnapshot {
   contestId           String    @map("contest_id") @db.Uuid
   /// The covered slot whose picks it shows (#2016), or null for the board a viewer gets when
   /// naming none (the latest slot whose picks are revealed). The (contest, slot) unique key is
-  /// NULLS NOT DISTINCT (set in the migration), so a contest has one default board.
+  /// NULLS NOT DISTINCT (set in the migration), so a contest has one default board. Prisma cannot
+  /// say NULLS NOT DISTINCT: if a generated migration ever recreates this index, add the clause
+  /// back to it by hand.
   contestSeasonSlotId String?   @map("contest_season_slot_id") @db.Uuid
   /// Goes up by one on every write: what a poll's ETag is built from (#1436).
   version             Int       @default(1)
