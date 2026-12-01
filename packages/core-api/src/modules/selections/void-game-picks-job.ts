@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
@@ -28,3 +29,14 @@ export const voidUnplayedGamePicksHandler: DomainEventHandler<typeof DomainEvent
   queues: [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS],
   jobs: (event, { queue }) => [voidUnplayedGamePicksJob(queue, event.sportEventId)],
 };
+
+/**
+ * The job's handler over `PredictionService.voidUnplayedGamePicks`: a run that voided nothing, as
+ * most do after a status change that postponed nothing, is discarded and leaves no row on Activity.
+ */
+export function voidUnplayedGamePicksJobHandler(predictions: { voidUnplayedGamePicks(sportEventId: string): Promise<{ voidedCount: number; reopenedCount: number }> }) {
+  return async (payload: z.infer<typeof VoidUnplayedGamePicksJobPayloadSchema>): Promise<BackgroundJobAnswer> => {
+    const { voidedCount, reopenedCount } = await predictions.voidUnplayedGamePicks(payload.sportEventId);
+    return voidedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: voidedCount, result: { reopenedCount } };
+  };
+}

@@ -111,6 +111,7 @@ import { EventLifecycleScheduler } from './modules/events/event-lifecycle-schedu
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
+import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
@@ -167,7 +168,6 @@ import {
   BackgroundJobQueue,
   BackgroundJobRetention,
   BackgroundJobRunner,
-  DISCARD_BACKGROUND_JOB,
   readBackgroundJobPollMs,
 } from './modules/background-jobs';
 
@@ -527,11 +527,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
-      VOID_UNPLAYED_GAME_PICKS: async (payload) => {
-        const { voidedCount, reopenedCount } = await gamePickVoids.voidUnplayedGamePicks(payload.sportEventId);
-        // Most runs follow a status change that postponed nothing: they leave no row on Activity.
-        return voidedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount: voidedCount, result: { reopenedCount } };
-      },
+      VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
       REFRESH_SLOT_STATUS: (payload) => slotStatuses.refreshSlots(payload.sportEventId),
