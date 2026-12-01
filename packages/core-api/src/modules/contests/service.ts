@@ -1547,13 +1547,12 @@ export class ContestService {
         livesLost: run.livesLost,
         position: frozen?.position ?? position,
         displayPosition: frozen?.displayPosition ?? displayPosition,
-        weeks: season.weeks.map(({ contestSeasonSlotId, event, roundNumber }, index) => {
+        weeks: season.weeks.map(({ contestSeasonSlotId, event }, index) => {
           const pick = shownPick(entry, event.id, picks.get(contestSeasonSlotId));
           const team = pick === undefined ? undefined : participantById.get(pick.participantId);
           return {
             contestSeasonSlotId,
             sportEventId: event.id,
-            roundNumber,
             outcome: run.weeks[index]?.outcome ?? null,
             team: team?.name ?? null,
             teamShortName: team?.shortName ?? null,
@@ -1565,12 +1564,10 @@ export class ContestService {
 
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
-      weeks: season.weeks.map(({ contestSeasonSlotId, event, roundNumber, roundCount, weekNumber, started, cancelled }, index) => ({
+      weeks: season.weeks.map(({ contestSeasonSlotId, event, weekNumber, started, cancelled }, index) => ({
         contestSeasonSlotId,
         sportEventId: event.id,
         weekNumber,
-        roundNumber,
-        roundCount,
         name: event.name,
         startDate: event.startDate,
         status: event.status,

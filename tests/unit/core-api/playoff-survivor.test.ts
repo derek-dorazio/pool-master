@@ -262,13 +262,14 @@ describe('Playoff survivor rounds whose games have no time yet', () => {
 });
 
 describe('Playoff survivor leaderboard and settlement', () => {
-  it('shows a week per round, and ranks entries by rounds survived: a round started with no pick, even for want of an unused team, puts the entry out', async () => {
+  it('shows a week per covered round, and ranks entries by rounds survived: a round started with no pick, even for want of an unused team, puts the entry out', async () => {
     const context = setup();
     await context.playRound1();
     await playOut(context);
     const board = await context.leaderboard();
 
-    expect(board.weeks.map((week) => [week.weekNumber, week.roundNumber, week.roundCount])).toEqual([[1, 1, 3], [2, 2, 3], [3, 3, 3]]);
+    expect(board.weeks.map((week) => week.weekNumber)).toEqual([1, 2, 3]);
+    expect(new Set(board.weeks.map((week) => week.contestSeasonSlotId)).size).toBe(3);
     expect(board.weeks.map((week) => week.aliveCount)).toEqual([3, 2, 1]);
     const rows = Object.fromEntries(board.entries.map((entry) => [entry.entryName, entry]));
     expect(Object.fromEntries(Object.entries(rows).map(([name, entry]) => [name, [entry.alive, entry.eliminatedInWeek, entry.weeksSurvived, entry.displayPosition]])))
@@ -278,10 +279,11 @@ describe('Playoff survivor leaderboard and settlement', () => {
         Dan: [false, 2, 1, '3'],
         Cara: [false, 1, 0, '4'],
       });
-    expect(expectDefined(rows['Bob']).weeks.map((week) => [week.roundNumber, week.outcome])).toEqual([
-      [1, SurvivorWeekOutcome.SURVIVED],
-      [2, SurvivorWeekOutcome.SURVIVED],
-      [3, SurvivorWeekOutcome.ELIMINATED],
+    const [round1, round2, final] = board.weeks.map((week) => week.contestSeasonSlotId);
+    expect(expectDefined(rows['Bob']).weeks.map((week) => [week.contestSeasonSlotId, week.outcome])).toEqual([
+      [round1, SurvivorWeekOutcome.SURVIVED],
+      [round2, SurvivorWeekOutcome.SURVIVED],
+      [final, SurvivorWeekOutcome.ELIMINATED],
     ]);
   });
 

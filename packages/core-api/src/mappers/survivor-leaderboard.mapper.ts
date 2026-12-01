@@ -11,9 +11,6 @@ export interface SurvivorLeaderboardWeekRow {
   contestSeasonSlotId: string;
   sportEventId: string;
   weekNumber: number;
-  /** The round of the event the week is; 1 for a regular-season week. */
-  roundNumber: number;
-  roundCount: number;
   name: string;
   startDate: Date;
   status: SportEventStatus;
@@ -39,7 +36,6 @@ export interface SurvivorLeaderboardEntryWeekRow {
   /** The covered slot the week is (#2016). */
   contestSeasonSlotId: string;
   sportEventId: string;
-  roundNumber: number;
   outcome: SurvivorWeekOutcome | null;
   team: string | null;
   teamShortName: string | null;

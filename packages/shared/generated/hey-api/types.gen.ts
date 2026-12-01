@@ -19931,15 +19931,7 @@ export type SurvivorLeaderboardResponse = {
          */
         weekNumber: number;
         /**
-         * The round of the event the week is (#785): 1 for a regular-season week, which is an event of one round; each round of a playoff bracket is a week of its own.
-         */
-        roundNumber: number;
-        /**
-         * The event's number of rounds, for the round's name: 1 for a regular-season week.
-         */
-        roundCount: number;
-        /**
-         * The event's name; a playoff round is named by its round number and the event's round names.
+         * The event's name. A week that is one of several covered slots of its event (a playoff round) is named by its slot, which the contest's `coveredSlots` describes.
          */
         name: string;
         /**
@@ -20002,10 +19994,6 @@ export type SurvivorLeaderboardResponse = {
              */
             contestSeasonSlotId: string;
             sportEventId: string;
-            /**
-             * The round of the event the week is, as on the contest's weeks.
-             */
-            roundNumber: number;
             /**
              * SURVIVED when the picked team won or its game was cancelled. After a loss, a tie or a week not submitted by its first kickoff: LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry's last. PENDING while the game is unplayed. Null before the week starts, for a cancelled week, and for weeks after the entry went out.
              */
@@ -20308,16 +20296,6 @@ export type GamePicksResponse = {
              */
             weekNumber: number;
         }> | null;
-        /**
-         * The week number each of this event's rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week.
-         */
-        roundWeeks: Array<{
-            roundNumber: number;
-            /**
-             * 1 for the contest's first week.
-             */
-            weekNumber: number;
-        }>;
         /**
          * The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order.
          */

@@ -27,18 +27,18 @@ export const survivorPredictionEngine: PredictionEngine = {
 
   resolvePicks({ games, predictions }) {
     const sides = new Map(games.map((game) => [game.id, realSides(game)]));
-    const roundOf = new Map(games.map((game) => [game.id, game.roundNumber]));
+    const slotOf = new Map(games.map((game) => [game.id, game.slot.seasonSlotId]));
     const valid = (prediction: (typeof predictions)[number]) => {
       const game = sides.get(prediction.sportEventRoundMatchId);
       return game !== undefined
         && predictedSideOf(game, prediction.sportEventParticipantId) !== null;
     };
-    // Each round holds one pick: the latest valid one stands, and any other is cleared.
-    const latestByRound = new Map<number, (typeof predictions)[number]>();
+    // Each slot (a week, or a playoff's round) holds one pick: the latest valid one stands, and any other is cleared.
+    const latestBySlot = new Map<string, (typeof predictions)[number]>();
     for (const prediction of predictions.filter(valid)) {
-      latestByRound.set(roundOf.get(prediction.sportEventRoundMatchId) ?? 0, prediction);
+      latestBySlot.set(slotOf.get(prediction.sportEventRoundMatchId) ?? '', prediction);
     }
-    const kept = predictions.filter((prediction) => [...latestByRound.values()].includes(prediction));
+    const kept = predictions.filter((prediction) => [...latestBySlot.values()].includes(prediction));
     return { sides, kept, stranded: predictions.filter((prediction) => !kept.includes(prediction)) };
   },
 
@@ -59,16 +59,18 @@ export const survivorPredictionEngine: PredictionEngine = {
     }
     const games = new Set(gameMatchIds);
     const picked = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId));
-    // The event's first round needs its one pick to submit; a later round holds at most one.
-    const byRound = new Map<number, number>();
+    // The event's first covered slot needs its one pick to submit; a later one holds at most one.
+    // With no season read (a preview), the week is one slot; a game in no covered slot is no week's.
+    const ONE_SLOT = '';
+    const bySlot = new Map<string, number>();
     for (const pick of picked) {
-      const round = season?.roundOf.get(pick.sportEventRoundMatchId) ?? 1;
-      byRound.set(round, (byRound.get(round) ?? 0) + 1);
+      const slot = season ? season.slotOfGame.get(pick.sportEventRoundMatchId) : ONE_SLOT;
+      if (slot !== undefined) bySlot.set(slot, (bySlot.get(slot) ?? 0) + 1);
     }
-    const firstRoundCount = byRound.get(season?.firstRoundNumber ?? 1) ?? 0;
-    const crowded = [...byRound.values()].find((count) => count > 1);
-    if (firstRoundCount !== 1 || crowded !== undefined) {
-      issues.push({ kind: PredictionIssueKind.ONE_PICK_REQUIRED, pickedCount: crowded ?? firstRoundCount });
+    const firstSlotCount = bySlot.get(season ? season.firstSlotId ?? ONE_SLOT : ONE_SLOT) ?? 0;
+    const crowded = [...bySlot.values()].find((count) => count > 1);
+    if (firstSlotCount !== 1 || crowded !== undefined) {
+      issues.push({ kind: PredictionIssueKind.ONE_PICK_REQUIRED, pickedCount: crowded ?? firstSlotCount });
     }
     const seen = new Set<string>();
     for (const pick of picked) {

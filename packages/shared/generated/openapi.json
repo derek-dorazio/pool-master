@@ -45356,21 +45356,9 @@
                   "maximum": 9007199254740991,
                   "description": "1 for the contest's first week, by start date."
                 },
-                "roundNumber": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "The round of the event the week is (#785): 1 for a regular-season week, which is an event of one round; each round of a playoff bracket is a week of its own."
-                },
-                "roundCount": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "The event's number of rounds, for the round's name: 1 for a regular-season week."
-                },
                 "name": {
                   "type": "string",
-                  "description": "The event's name; a playoff round is named by its round number and the event's round names."
+                  "description": "The event's name. A week that is one of several covered slots of its event (a playoff round) is named by its slot, which the contest's `coveredSlots` describes."
                 },
                 "startDate": {
                   "type": "string",
@@ -45402,8 +45390,6 @@
                 "contestSeasonSlotId",
                 "sportEventId",
                 "weekNumber",
-                "roundNumber",
-                "roundCount",
                 "name",
                 "startDate",
                 "status",
@@ -45493,12 +45479,6 @@
                       "sportEventId": {
                         "type": "string",
                         "format": "uuid"
-                      },
-                      "roundNumber": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991,
-                        "description": "The round of the event the week is, as on the contest's weeks."
                       },
                       "outcome": {
                         "description": "SURVIVED when the picked team won or its game was cancelled. After a loss, a tie or a week not submitted by its first kickoff: LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry's last. PENDING while the game is unplayed. Null before the week starts, for a cancelled week, and for weeks after the entry went out.",
@@ -45615,7 +45595,6 @@
                     "required": [
                       "contestSeasonSlotId",
                       "sportEventId",
-                      "roundNumber",
                       "outcome",
                       "team",
                       "teamShortName",
@@ -46236,31 +46215,6 @@
                   "description": "A team a survivor entry has already used (#1757)."
                 }
               },
-              "roundWeeks": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "roundNumber": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "weekNumber": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "1 for the contest's first week."
-                    }
-                  },
-                  "required": [
-                    "roundNumber",
-                    "weekNumber"
-                  ],
-                  "additionalProperties": false
-                },
-                "description": "The week number each of this event's rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week."
-              },
               "slotWeeks": {
                 "type": "array",
                 "items": {
@@ -46290,7 +46244,6 @@
             "required": [
               "eliminatedInWeek",
               "usedTeams",
-              "roundWeeks",
               "slotWeeks"
             ],
             "additionalProperties": false

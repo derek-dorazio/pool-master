@@ -53,6 +53,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   // #2016: a pick'em board's missed and current-week picks always name a team (no tie picks).
   20: 'c84d49bc8ce69808f29f07e8b6654166b1666b9fdd82b2a66e8bc5468451a872',
   21: '0cfd54d998428d1bbd8fb919423861432b217d8db203176f85fc76235b73a6cf',
+  // #2016: a survivor week and an entry's week are a covered slot, with no round number or count.
+  22: 'edd96511b398f7e1f2abdd3787552a407bc6b7734eda85e17cbe99d939615fa4',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

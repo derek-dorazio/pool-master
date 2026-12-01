@@ -30,7 +30,7 @@
  * whose places each email records for the next.
  */
 
-import { roundLabels } from '@poolmaster/shared/display-strings';
+import { roundLabels, slotLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntrySlotStandingRepository,
@@ -495,8 +495,8 @@ export class LiveStandings implements DueNotifications {
       if (week?.sportEventId !== sportEvent.id) continue;
       outThisWeek.set(entry.entryId, {
         entryName: entry.entryName,
-        team: entry.weeks.find((candidate) => candidate.sportEventId === week.sportEventId && candidate.roundNumber === week.roundNumber)?.team ?? null,
-        roundNumber: week.roundCount > 1 ? week.roundNumber : null,
+        team: entry.weeks.find((candidate) => candidate.contestSeasonSlotId === week.contestSeasonSlotId)?.team ?? null,
+        roundName: eventWeeks.length > 1 ? slotNameOf(contest, week.contestSeasonSlotId) : null,
       });
     }
     return {
@@ -659,4 +659,10 @@ function cutNews(
     });
     return names.length > 0 ? [{ entryName: row.entryName, entryUrl: entryUrlOf(row.entryId), names }] : [];
   });
+}
+
+/** What a covered slot is called (a playoff round's week): its label, or null when the contest does not cover it. */
+function slotNameOf(contest: Pick<Contest, 'coveredSlots'>, contestSeasonSlotId: string): string | null {
+  const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
+  return slot === undefined ? null : slotLabel(slot);
 }
