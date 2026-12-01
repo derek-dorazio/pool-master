@@ -635,6 +635,8 @@ describe('Finishing an event (#1355, #1448)', () => {
       { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       { type: 'REFRESH_EVENT_STATUS', payload: { sportEventId: eventId } },
       { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', payload: { sportEventId: eventId, seasonSlotId: expect.any(String) } },
+      // The completed slot asks for its league's player ratings again (#2028).
+      { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -656,6 +658,8 @@ describe('Finishing an event (#1355, #1448)', () => {
       { type: 'REFRESH_EVENT_STATUS', status: 'QUEUED' },
       { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', status: 'SUCCEEDED' },
       { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', status: 'SUCCEEDED' },
+      // This app runs no rating either, so the completed slot's rating of its league waits.
+      { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });

@@ -1,26 +1,28 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { type ParticipantAddedBy, ParticipantAddedByOrder, ParticipantType } from '@poolmaster/shared/domain';
 import { Text } from '@/features/shared/ui';
 import type { SportLeagueParticipantOverviewDto } from '@/lib/api';
+import { RatingCell } from './rating-cell';
 
 type ParticipantRow = SportLeagueParticipantOverviewDto;
 
 const columnHelper = createColumnHelper<ParticipantRow>();
 
 /** The participant columns a league can show beyond its name and when it was added. */
-export type ParticipantColumnId = 'ranking' | 'feedId' | 'lastInFeedAt' | 'nationality' | 'shortName' | 'abbreviation' | 'team' | 'position';
+export type ParticipantColumnId = 'ranking' | 'feedId' | 'lastInFeedAt' | 'nationality' | 'shortName' | 'abbreviation' | 'team' | 'position' | 'rating' | 'ratingAsOf';
 
 /**
  * Which columns a league's Participants grid shows (the League page spec): Rank, Feed id and Last
  * in feed on every league, Country for individual players, Short name and Abbreviation for
- * teams, and Team and Position for a player on the current Season's roster (#2025). A column no participant has a value for is left out, so none is
+ * teams, Team and Position for a player on the current Season's roster (#2025), and Rating and
+ * Rated as of for a rated player (#2028). A column no participant has a value for is left out, so none is
  * ever blank for the whole league.
  */
 export function leagueParticipantColumnIds(
   participants: readonly ParticipantRow[],
 ): ParticipantColumnId[] {
-  const hasValue = (key: Exclude<ParticipantColumnId, 'team' | 'position'>, of: (participant: ParticipantRow) => boolean = () => true) =>
+  const hasValue = (key: Exclude<ParticipantColumnId, 'team' | 'position' | 'rating' | 'ratingAsOf'>, of: (participant: ParticipantRow) => boolean = () => true) =>
     participants.some((participant) => of(participant) && participant[key] !== null);
   const isIndividual = (participant: ParticipantRow) => participant.participantType === ParticipantType.INDIVIDUAL;
   const isTeam = (participant: ParticipantRow) => participant.participantType === ParticipantType.TEAM;
@@ -31,6 +33,8 @@ export function leagueParticipantColumnIds(
     ['abbreviation', hasValue('abbreviation', isTeam)],
     ['team', participants.some((participant) => participant.roster !== null)],
     ['position', participants.some((participant) => participant.roster !== null)],
+    ['rating', participants.some((participant) => participant.roster?.rating != null)],
+    ['ratingAsOf', participants.some((participant) => participant.roster?.ratingAsOf != null)],
     ['feedId', hasValue('feedId')],
     ['lastInFeedAt', hasValue('lastInFeedAt')],
   ];
@@ -63,6 +67,18 @@ const OPTIONAL_COLUMNS = {
     id: 'position',
     header: 'Position',
     meta: { info: 'The player\'s position in the current Season, as the roster sync last read it.', type: { kind: 'text' } },
+  }),
+  rating: columnHelper.accessor((participant) => participant.roster?.rating ?? null, {
+    id: 'rating',
+    header: 'Rating',
+    meta: { info: 'The player\'s rating: their average score over their team\'s latest completed games, as the league\'s rating profile counts it. What player tiers and prices order by.', type: { kind: 'number' } },
+    // One decimal place reads cleanly; the stored rating keeps two.
+    cell: ({ getValue }) => <RatingCell rating={getValue()} />,
+  }),
+  ratingAsOf: columnHelper.accessor((participant) => (participant.roster?.ratingAsOf == null ? null : slotLabel(participant.roster.ratingAsOf)), {
+    id: 'ratingAsOf',
+    header: 'Rated as of',
+    meta: { info: 'The latest completed slot the rating counts.', type: { kind: 'text' } },
   }),
   feedId: columnHelper.accessor('feedId', {
     header: 'Feed id',

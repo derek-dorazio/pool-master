@@ -190,7 +190,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/participants/overview', () =
 
     const participants = SportLeagueParticipantOverviewListResponseSchema.parse(response.json()).participants;
     expect(participants.find((participant) => participant.id === mahomes.id)?.roster).toEqual({
-      teamParticipantId: chiefs.id, teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: seenAt.toISOString(),
+      teamParticipantId: chiefs.id, teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: seenAt.toISOString(), rating: null, ratingAsOf: null,
     });
     expect(participants.find((participant) => participant.id === retired.id)?.roster).toBeNull();
     expect(participants.find((participant) => participant.id === chiefs.id)?.roster).toBeNull();

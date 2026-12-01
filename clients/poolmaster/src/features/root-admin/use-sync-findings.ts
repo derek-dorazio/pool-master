@@ -3,6 +3,7 @@ import {
   changeProviderSyncFindingStatus,
   getProviderSyncFinding,
   linkProviderSyncFindingSlot,
+  rerunProviderSyncFindingRatings,
   listProviderSyncFindings,
   listProviderSyncFindingSlotChoices,
   mapProviderSyncFindingParticipant,
@@ -93,6 +94,22 @@ export function useLinkSyncFindingSlot(findingId: string, options: { onSuccess?:
       return response.data.finding;
     },
     invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.syncFindingSlotChoices(findingId), QueryKeys.rootAdmin.manageSport.leagues],
+    onSuccess: options.onSuccess,
+  });
+}
+
+/**
+ * Re-run ratings on a rating history finding (#2028): queues its league's rating job. The finding
+ * stays open until a run finds the history, so only the list is read again.
+ */
+export function useRerunSyncFindingRatings(findingId: string, options: { onSuccess?: (finding: ProviderSyncFindingDto) => void } = {}) {
+  return useInvalidatingMutation({
+    mutationFn: async (): Promise<ProviderSyncFindingDto> => {
+      const response = await rerunProviderSyncFindingRatings({ path: { findingId } });
+      if (!response.data?.finding) throwApiError(response.error, 'Re-run ratings response is missing data.');
+      return response.data.finding;
+    },
+    invalidates: FINDING_CHANGE_INVALIDATES,
     onSuccess: options.onSuccess,
   });
 }

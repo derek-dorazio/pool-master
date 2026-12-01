@@ -17,6 +17,7 @@ const {
   getSportLeagueMock,
   listPlatformPricingProfilesMock,
   listPlatformScoringProfilesMock,
+  listPlatformRatingProfilesMock,
   listProvidersMock,
   listSportLeagueOverviewsMock,
   listPlatformTierProfilesMock,
@@ -30,6 +31,7 @@ const {
     getSportLeagueMock: vi.fn(),
     listPlatformPricingProfilesMock: vi.fn(),
     listPlatformScoringProfilesMock: vi.fn(),
+    listPlatformRatingProfilesMock: vi.fn(),
     listProvidersMock: vi.fn(),
     listSportLeagueOverviewsMock: vi.fn(),
     listPlatformTierProfilesMock: vi.fn(),
@@ -43,6 +45,7 @@ bindApiMocks({
   getSportLeague: getSportLeagueMock,
   listPlatformPricingProfiles: listPlatformPricingProfilesMock,
   listPlatformScoringProfiles: listPlatformScoringProfilesMock,
+  listPlatformRatingProfiles: listPlatformRatingProfilesMock,
   listProviders: listProvidersMock,
   listSportLeagueOverviews: listSportLeagueOverviewsMock,
   listPlatformTierProfiles: listPlatformTierProfilesMock,
@@ -58,6 +61,8 @@ vi.mock('@/lib/logger', () => ({
 const PLATFORM_TIER_PROFILE_ID = '00000000-0000-4000-8000-0000000000a1';
 const OTHER_PLATFORM_TIER_PROFILE_ID = '00000000-0000-4000-8000-0000000000a2';
 const BOX_SCORE_ID = '00000000-0000-4000-8000-0000000000c4';
+const STANDARD_RATING_ID = '00000000-0000-4000-8000-0000000000d1';
+const RATING_RANGES = { gamesCounted: { min: 1, max: 20 }, lowestDropped: { min: 0, max: 19 }, baselineFillPercent: { min: 0, max: 100 } };
 
 function overview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueOverviewDto {
   const sportRow = SPORTS_FIXTURE.find((row) => row.sport === (overrides.sport ?? 'BASEBALL'));
@@ -143,6 +148,7 @@ function rowNames(): string[] {
 describe('RootAdminSportsPage', () => {
   beforeEach(() => {
     listPlatformScoringProfilesMock.mockResolvedValue({ data: { platformScoringProfiles: [] } });
+    listPlatformRatingProfilesMock.mockResolvedValue({ data: { platformRatingProfiles: [], numberRanges: RATING_RANGES } });
   });
 
   afterEach(() => {
@@ -353,6 +359,30 @@ describe('RootAdminSportsPage', () => {
     await waitFor(() => expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { sportLeagueId: 'mlb' },
       body: { platformScoringProfileId: null },
+    })));
+  });
+
+  it('shows the league\'s rating profile as none, and picking one sends its id and nothing else', async () => {
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB' });
+    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: mlb } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
+    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPlatformRatingProfilesMock.mockResolvedValue({
+      data: { platformRatingProfiles: [{ id: STANDARD_RATING_ID, code: 'STANDARD', description: 'The latest four games.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100, sportLeagueCount: 0 }], numberRanges: RATING_RANGES },
+    });
+    updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { ...mlb, platformRatingProfileId: STANDARD_RATING_ID } } });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
+    expect(await screen.findByTestId('root-admin-sport-league-settings-rating-profile')).toHaveTextContent('None');
+    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-edit'));
+    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-rating-profile-input'), 'Standard');
+    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
+
+    await waitFor(() => expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { sportLeagueId: 'mlb' },
+      body: { platformRatingProfileId: STANDARD_RATING_ID },
     })));
   });
 

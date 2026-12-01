@@ -81,6 +81,8 @@ export class SlotStatusService {
       const followUps = await this.deps.domainEvents.collect({
         type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
         sportEventId,
+        sportLeagueId: slot.sportLeagueId,
+        isTestSlot: slot.isTestData,
         seasonSlotId: slot.seasonSlotId,
         from: slot.status,
         to,
@@ -123,6 +125,8 @@ export class SlotStatusService {
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
       sportEventId,
+      sportLeagueId: slot.sportLeagueId,
+      isTestSlot: slot.isTestData,
       seasonSlotId,
       from: slot.status,
       to: toStatus,

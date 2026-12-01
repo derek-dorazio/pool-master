@@ -1,0 +1,97 @@
+/**
+ * What the player rating job reads and writes (#2028, plans/league-model-redesign.md §5): a
+ * league's rating settings, its current Season's roster rows, its teams' completed Games with their
+ * box score state and composite scores, and the rating stored on each roster row. Plus the rating
+ * profiles the root admin reads and edits.
+ */
+
+import type { BackgroundJobRequest, PlatformRatingProfile, RatingProfileNumbers } from '../domain';
+
+/** A league as the rating job reads it. */
+export interface RatingLeague {
+  sportLeagueId: string;
+  /** Its current Season; null for a league with none. */
+  currentSeasonId: string | null;
+  /** Its rating profile; null for a league never rated. */
+  ratingProfile: RatingProfileNumbers | null;
+  /** The composite a player's Game is valued by; null for a league with no player stats. */
+  platformScoringProfileId: string | null;
+}
+
+/** One roster row of the current Season, with its position's baseline. */
+export interface RatingRosterRow {
+  rosterRowId: string;
+  participantId: string;
+  teamParticipantId: string;
+  teamName: string;
+  baselineRating: number;
+  /** As stored now, so only a changed rating is written. */
+  rating: number | null;
+  ratingAsOfSeasonSlotId: string | null;
+}
+
+/** A completed Game of a completed, non-test Season slot, with the teams that played it. */
+export interface RatingWindowGame {
+  sportEventRoundMatchGameId: string;
+  sportEventId: string;
+  /** The TEAM participants on its sides. */
+  teamParticipantIds: readonly string[];
+}
+
+/** The box score state of a window's Games under one composite. */
+export interface RatingGameScores {
+  /** Games with any stat row. */
+  gameIdsWithStats: ReadonlySet<string>;
+  /** Games with any score row under the composite. */
+  gameIdsScored: ReadonlySet<string>;
+  /** Each player's score in each scored Game, by Game then player. */
+  scoreByGameAndPlayer: ReadonlyMap<string, ReadonlyMap<string, number>>;
+}
+
+/** One roster row's new rating. */
+export interface RatingWrite {
+  rosterRowId: string;
+  rating: number;
+}
+
+export interface PlayerRatingRepository {
+  /** The league's rating settings; null for no such league. One read. */
+  findLeague(sportLeagueId: string): Promise<RatingLeague | null>;
+  /** The league's latest COMPLETED Season slot that is not test data; null before any. One read. */
+  findAsOfSeasonSlotId(sportLeagueId: string): Promise<string | null>;
+  /** The Season's roster rows with their positions' baselines. One read. */
+  findRosterRows(sportLeagueSeasonId: string): Promise<RatingRosterRow[]>;
+  /**
+   * The league's completed Games in its COMPLETED, non-test Season slots of the current Season and
+   * the one before it, newest first, each with its teams: a window reaches across one Season
+   * boundary and no further, which bounds the read. Two reads.
+   */
+  findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowGame[]>;
+  /** Which of the Games have stat rows and score rows under the composite, and the scores. Two reads. */
+  findGameScores(sportEventRoundMatchGameIds: readonly string[], platformScoringProfileId: string): Promise<RatingGameScores>;
+  /**
+   * Stores the ratings, all as of one slot and time, with the write's follow-up `jobs`, in one
+   * transaction: rows sharing a rating are written together.
+   */
+  writeRatings(input: { writes: readonly RatingWrite[]; ratingAsOfSeasonSlotId: string | null; ratedAt: Date; jobs: readonly BackgroundJobRequest[] }): Promise<void>;
+  /**
+   * The stored rating of each of these participants on the event's Season roster, by participant;
+   * one not rated, or on no roster (a team), is left out. One read, however many.
+   */
+  findFieldRatings(sportEventId: string, participantIds: readonly string[]): Promise<Map<string, number>>;
+}
+
+/** A rating profile as the root admin's list shows it, with how many sport leagues name it. */
+export interface PlatformRatingProfileSummary extends PlatformRatingProfile {
+  sportLeagueCount: number;
+}
+
+export interface PlatformRatingProfileRepository {
+  /** Every profile, by code, each with its sport league count. Two reads, however many. */
+  findAll(): Promise<PlatformRatingProfileSummary[]>;
+  findById(id: string): Promise<PlatformRatingProfileSummary | null>;
+  /** Whether a profile with this id exists. */
+  exists(id: string): Promise<boolean>;
+  /** Sets one profile's numbers; null when there is no such profile. */
+  updateNumbers(id: string, numbers: RatingProfileNumbers): Promise<PlatformRatingProfileSummary | null>;
+}

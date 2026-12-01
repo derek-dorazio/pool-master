@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   listPlatformPricingProfiles,
+  listPlatformRatingProfiles,
   listPlatformScoringProfiles,
   listPlatformTierProfiles,
   type PlatformPricingProfileDto,
+  type PlatformRatingProfileListResponse,
   type PlatformScoringProfileDto,
   type PlatformTierProfileDto,
 } from '@/lib/api';
@@ -50,6 +52,21 @@ export function usePlatformScoringProfilesQuery() {
         throwApiError(response.error, 'Scoring profiles response is missing data.');
       }
       return response.data.platformScoringProfiles;
+    },
+    retry: false,
+  });
+}
+
+/** The platform's rating profiles (#2028), by code, and the ranges their numbers are held to. */
+export function usePlatformRatingProfilesQuery() {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.platformRatingProfiles,
+    queryFn: async (): Promise<PlatformRatingProfileListResponse> => {
+      const response = await listPlatformRatingProfiles();
+      if (!response.data) {
+        throwApiError(response.error, 'Rating profiles response is missing data.');
+      }
+      return response.data;
     },
     retry: false,
   });

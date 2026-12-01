@@ -16,8 +16,9 @@ import {
 } from '@/features/shared/ui';
 import { displayString, profileWords } from '@poolmaster/shared/display-strings';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
-import { usePlatformPricingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
+import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 import { useProvidersQuery } from './use-providers-query';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useUpdateSportLeague } from './use-update-sport-league';
@@ -37,6 +38,8 @@ function settingsSchemaFor({ min, max }: SportLeagueDto['autoReleaseDaysRange'])
     platformPricingProfileId: z.string().min(1),
     /** The scoring profile its players' games are scored by; empty is none. */
     platformScoringProfileId: z.string(),
+    /** The rating profile its players are rated by; empty is none. */
+    platformRatingProfileId: z.string(),
   });
 }
 
@@ -50,6 +53,7 @@ function valuesOf(sportLeague: SportLeagueDto): SettingsValues {
     platformTierProfileId: sportLeague.platformTierProfileId,
     platformPricingProfileId: sportLeague.platformPricingProfileId,
     platformScoringProfileId: sportLeague.platformScoringProfileId ?? '',
+    platformRatingProfileId: sportLeague.platformRatingProfileId ?? '',
   };
 }
 
@@ -96,6 +100,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   const platformTierProfilesQuery = usePlatformTierProfilesQuery();
   const platformPricingProfilesQuery = usePlatformPricingProfilesQuery();
   const platformScoringProfilesQuery = usePlatformScoringProfilesQuery();
+  const platformRatingProfilesQuery = usePlatformRatingProfilesQuery();
   const current = valuesOf(sportLeague);
 
   const form = useForm<SettingsValues>({
@@ -127,6 +132,9 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
       ...(values.platformScoringProfileId !== current.platformScoringProfileId && {
         platformScoringProfileId: values.platformScoringProfileId === '' ? null : values.platformScoringProfileId,
       }),
+      ...(values.platformRatingProfileId !== current.platformRatingProfileId && {
+        platformRatingProfileId: values.platformRatingProfileId === '' ? null : values.platformRatingProfileId,
+      }),
     }),
   });
 
@@ -147,6 +155,11 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   const platformScoringProfileName = sportLeague.platformScoringProfileId === null
     ? 'None'
     : platformScoringProfile ? scoringProfileWords(platformScoringProfile).name : '…';
+  const platformRatingProfiles = platformRatingProfilesQuery.data?.platformRatingProfiles ?? [];
+  const platformRatingProfile = platformRatingProfiles.find((profile) => profile.id === sportLeague.platformRatingProfileId);
+  const platformRatingProfileName = sportLeague.platformRatingProfileId === null
+    ? 'None'
+    : platformRatingProfile ? ratingProfileWords(platformRatingProfile).name : '…';
 
   const facts: Fact[] = [
     { id: 'status', label: 'Status', value: sportLeague.isActive ? 'On' : 'Off', testId: 'root-admin-sport-league-settings-status' },
@@ -155,6 +168,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     { id: 'platformTierProfile', label: 'Tier profile', value: platformTierProfileName, testId: 'root-admin-sport-league-settings-tier-profile' },
     { id: 'platformPricingProfile', label: 'Pricing profile', value: platformPricingProfileName, testId: 'root-admin-sport-league-settings-pricing-profile' },
     { id: 'platformScoringProfile', label: 'Scoring profile', value: platformScoringProfileName, testId: 'root-admin-sport-league-settings-scoring-profile' },
+    { id: 'platformRatingProfile', label: 'Rating profile', value: platformRatingProfileName, testId: 'root-admin-sport-league-settings-rating-profile' },
   ];
 
   // The league's two profiles must start with the same source (#2160): the refusal shows under the
@@ -240,6 +254,17 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
               : null}
             {(platformScoringProfilesQuery.data ?? []).map((profile) => (
               <option key={profile.id} value={profile.id}>{scoringProfileWords(profile).name}</option>
+            ))}
+          </Select>
+        </FormField>
+        <FormField label="Rating profile">
+          <Select data-testid="root-admin-sport-league-settings-rating-profile-input" {...form.register('platformRatingProfileId')}>
+            <option value="">None</option>
+            {current.platformRatingProfileId !== '' && platformRatingProfiles.length === 0
+              ? <option value={current.platformRatingProfileId}>{platformRatingProfileName}</option>
+              : null}
+            {platformRatingProfiles.map((profile) => (
+              <option key={profile.id} value={profile.id}>{ratingProfileWords(profile).name}</option>
             ))}
           </Select>
         </FormField>

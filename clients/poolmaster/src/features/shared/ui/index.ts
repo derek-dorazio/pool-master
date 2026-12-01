@@ -51,6 +51,7 @@ export {
   formatCount,
   formatCupPoints,
   formatCupPointsCount,
+  formatRating,
   formatEntryInitials,
   formatMoneyCents,
   formatNumber,

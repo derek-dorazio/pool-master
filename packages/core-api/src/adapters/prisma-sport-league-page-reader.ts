@@ -255,7 +255,16 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       // The players' roster rows in the league's current Season (#2025).
       this.prisma.sportLeagueSeasonParticipantTeam.findMany({
         where: { sportLeagueId, season: { currentOf: { is: { id: sportLeagueId } } } },
-        select: { participantId: true, teamParticipantId: true, lastSeenAt: true, team: { select: { name: true } }, position: { select: { code: true } } },
+        select: {
+          participantId: true,
+          teamParticipantId: true,
+          lastSeenAt: true,
+          rating: true,
+          team: { select: { name: true } },
+          position: { select: { code: true } },
+          // The slot the stored rating is as of (#2028), named as every screen names a slot.
+          ratingAsOf: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
+        },
       }),
     ]);
     if (league === null) return null;
@@ -270,6 +279,13 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       teamName: row.team.name,
       positionCode: row.position.code,
       lastSeenAt: row.lastSeenAt,
+      rating: row.rating,
+      ratingAsOf: row.ratingAsOf === null ? null : {
+        seasonSlotId: row.ratingAsOf.id,
+        name: row.ratingAsOf.definition.name ?? row.ratingAsOf.label,
+        slotKind: row.ratingAsOf.definition.slotKind,
+        weekNumber: row.ratingAsOf.definition.weekNumber,
+      },
     }]));
     return participants.map((participant) => ({
       participant,

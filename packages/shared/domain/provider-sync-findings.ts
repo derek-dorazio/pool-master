@@ -111,6 +111,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [],
   [ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]: [],
   [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
+  [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: [ProviderSyncFindingAction.RERUN_RATINGS],
 };
 
 /**

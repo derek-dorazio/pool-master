@@ -102,6 +102,7 @@ export const SportLeagueDtoSchema = z.object({
   platformTierProfileId: z.uuid().describe('The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.'),
   platformPricingProfileId: z.uuid().describe('The pricing profile the sport league names (PlatformPricingProfileDto): a synced field of the league never priced before is priced with its values.'),
   platformScoringProfileId: z.uuid().nullable().describe('The scoring profile the sport league names (PlatformScoringProfileDto): each player\'s Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.'),
+  platformRatingProfileId: z.uuid().nullable().describe('The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team\'s latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.'),
   noun: z.enum(SportLeagueNoun).nullable().describe('What screens call the sport league, when not what its sport calls one: LEAGUE for the NCAA Division I tennis championships, where the ATP and the WTA are tours. Null takes the sport\'s noun. Set with the league\'s reference data, never by a request.'),
   participantType: z.enum(ParticipantType).describe('Who competes in the sport league\'s events: teams or individuals. Set when the league is created, never changed.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the sport league\'s events are scored. Set when the league is created, never changed.'),
@@ -143,6 +144,7 @@ export const UpdateSportLeagueRequestSchema = z.object({
   syncProviderLeagueId: z.uuid().nullable().optional().describe('Turns the sport league\'s event sync on with that provider league (a ProviderLeagueDto id), mapping the sport league to it when it is not yet, or off with null, which keeps the mapping. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when its provider or the league is switched off or not running.'),
   platformTierProfileId: z.uuid().optional().describe('Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist. An event already made keeps its tiers; its next auto-tiering uses the new profile.'),
   platformScoringProfileId: z.uuid().nullable().optional().describe('Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.'),
+  platformRatingProfileId: z.uuid().nullable().optional().describe('Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.'),
   platformPricingProfileId: z.uuid().optional().describe('Names another pricing profile. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist. A field already priced keeps its values; a field never priced is priced with the new profile.'),
 }).describe('Changes to a sport league; omitted fields are left alone.');
 export type UpdateSportLeagueRequest = z.infer<typeof UpdateSportLeagueRequestSchema>;
@@ -286,7 +288,14 @@ const SportLeagueRosterRowDtoSchema = z.object({
   teamName: z.string().describe('The team\'s name.'),
   positionCode: z.string().describe('The player\'s position\'s code in the league (QB). Screens read its words by this code.'),
   lastSeenAt: DateTimeSchema.describe('When the roster sync last saw the player on the roster.'),
-}).describe('A player\'s roster row in a Season: their team and position.');
+  rating: z.number().nullable().describe('The player\'s rating (#2028), in their league\'s composite points per Game: what player tiers and prices order by. Null until the rating job has rated them.'),
+  ratingAsOf: z.object({
+    seasonSlotId: z.uuid(),
+    name: z.string().nullable().describe('The league\'s proper name for the slot, or a test slot\'s label; null: screens use the word for its kind.'),
+    slotKind: z.enum(SlotKind).describe('What kind of slot it is, for the word a screen shows when it has no name.'),
+    weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
+  }).nullable().describe('The latest completed Season slot the rating counts; null before any slot completed, or until rated.'),
+}).describe('A player\'s roster row in a Season: their team, position and rating.');
 export type SportLeagueRosterRowDto = z.infer<typeof SportLeagueRosterRowDtoSchema>;
 
 export const SportLeagueParticipantOverviewDtoSchema = z.object({

@@ -27,6 +27,7 @@ function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
     platformTierProfileId: 'tier-profile-1',
     platformPricingProfileId: 'pricing-profile-1',
     platformScoringProfileId: null,
+    platformRatingProfileId: null,
     ...sportPlay(Sport.GOLF),
     noun: null,
     displayOrder: null,
@@ -81,6 +82,7 @@ function buildService(overrides: {
   platformTierProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformScoringProfiles?: { exists: jest.Mock };
+  platformRatingProfiles?: { exists: jest.Mock };
 } = {}) {
   const deps = {
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
@@ -105,6 +107,7 @@ function buildService(overrides: {
       ...overrides.platformPricingProfiles,
     },
     platformScoringProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformScoringProfiles },
+    platformRatingProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformRatingProfiles },
   };
   return { service: new SportLeagueService(deps), deps };
 }
