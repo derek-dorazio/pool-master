@@ -5,7 +5,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { ContestFormat, getSportDefinition, SelectionType, type Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, getSportDefinition, ContestType, type Sport } from '@poolmaster/shared/domain';
 import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/shared/generated/hey-api';
 import { AppEnvironment } from '../../src/core/config';
 
@@ -49,7 +49,7 @@ export function testLeagueName(sport: Sport, sportLeagueName: string): string {
  */
 export function chooseContestTemplate(templates: readonly Template[]): Template | null {
   const pickable = templates.filter((template) => template.contestFormat === ContestFormat.ROSTER
-    && template.selectionType !== SelectionType.RANDOM_DRAW);
+    && template.contestType !== ContestType.RANDOM_DRAW);
   const ranked = [...pickable].sort((left, right) => Number(right.isDefault) - Number(left.isDefault) || left.sortOrder - right.sortOrder);
   return ranked.at(0) ?? null;
 }
@@ -65,7 +65,7 @@ export function choosePicks(state: SelectionStateResponse, playerIndex: number):
   const open = (group: SelectionGroup): GroupParticipant[] => group.participants.filter((row) => row.isAvailable && row.isSelected !== true);
   const rotate = <T>(rows: readonly T[], by: number): T[] => (rows.length === 0 ? [] : [...rows.slice(by % rows.length), ...rows.slice(0, by % rows.length)]);
 
-  if (state.selectionType === SelectionType.BUDGET_PICK) {
+  if (state.contestType === ContestType.BUDGET_PICK) {
     const summary = state.lineupSummary;
     const slots = summary?.openSlots ?? 0;
     if (slots === 0) return [];

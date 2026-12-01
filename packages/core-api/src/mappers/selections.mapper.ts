@@ -98,7 +98,7 @@ export function toSelectionStateResponse(view: SelectionView): SelectionStateRes
     contestName: view.contest.name,
     sportEventId: view.sportEventId,
     acceptsPicks: view.acceptsPicks,
-    selectionType: view.contest.selectionType,
+    contestType: view.contest.contestType,
     drawnAt: view.contest.drawnAt?.toISOString() ?? null,
     isCommissioner: view.isCommissioner,
     rosterSize: view.rosterSize,
@@ -132,7 +132,7 @@ export function toSelectionPickResponse(result: SelectionPickResult): SelectionP
 export function toRosterPickPreviewResponse(preview: LineupPreview): RosterPickPreviewResponse {
   return {
     sportEventId: preview.sportEventId,
-    selectionType: preview.selectionType,
+    contestType: preview.contestType,
     rosterSize: preview.rosterSize,
     selectionGroups: preview.selectionGroups.map(toSelectionGroupDto),
     availableParticipantIds: preview.availableSportEventParticipantIds,

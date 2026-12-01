@@ -10,7 +10,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   PickEmMode,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
 } from '@poolmaster/shared/domain';
@@ -91,14 +91,14 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
       ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
       name: `Majors ${seeded.suffix}`,
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
       participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
     },
   });
@@ -148,7 +148,7 @@ async function seedMyEntries({ contests, events }: { contests: number; events: n
         ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
         name: `Contest ${seeded.suffix} ${index}`,
         status: ContestStatus.OPEN,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         entries: { create: { squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: majors.map(({ event }) => ({ sportEventId: event.id })) } } },
       },
     });
@@ -183,14 +183,14 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
         ...(await contestOnEvents(prisma, majors.map(({ event }) => event.id))),
         name: `Live ${seeded.suffix} ${index}`,
         status: ContestStatus.ACTIVE,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
       },
     });
     await prisma.contestConfiguration.create({
       data: {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
+        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
         participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
@@ -250,13 +250,13 @@ async function seedContestsInSportLeagues(
         ...(await contestOnEvents(prisma, [event.id])),
         name: `Contest ${seeded.suffix} ${index}`,
         status,
-        selectionType: bracket ? SelectionType.BRACKET : SelectionType.TIERED,
+        contestType: bracket ? ContestType.BRACKET : ContestType.TIERED,
         entries: { create: { squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: { sportEventId: event.id } } } },
       },
     });
     if (bracket) {
       await prisma.contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.BRACKET } },
+        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.BRACKET } },
       });
     }
     events.push({ ...event, championshipYear: contest.championshipYear });
@@ -277,7 +277,7 @@ async function seedFinishedYears(years: number) {
         ...await anySeason(prisma, year),
         name: `Final ${seeded.suffix} ${String(year)}`,
         status: ContestStatus.COMPLETED,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         endsAt: new Date(`${String(year)}-06-15T16:00:00.000Z`),
       },
     });
@@ -294,12 +294,12 @@ async function seedTemplates(templates: number) {
     data: Array.from({ length: templates }, (_, index) => ({
       sportLeagueId,
       coverageMode: 'ONE_SLOT' as const,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       templateKey: `${SCALING_TEMPLATE_KEY}-${String(index)}`,
       name: `Scaling Template ${String(index)}`,
       description: 'A query-scaling fixture.',
       sortOrder: index,
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
     })),
   });
   return { sportLeagueId, viewer: await createTestUser() };
@@ -307,11 +307,11 @@ async function seedTemplates(templates: number) {
 
 const SCALING_TEMPLATE_KEY = 'query-scaling';
 
-type PredictionType = typeof SelectionType.PICK_EM | typeof SelectionType.SURVIVOR;
+type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
 
 const RULES_OF: Record<PredictionType, object> = {
-  [SelectionType.PICK_EM]: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
-  [SelectionType.SURVIVOR]: { selectionType: SelectionType.SURVIVOR },
+  [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+  [ContestType.SURVIVOR]: { contestType: ContestType.SURVIVOR },
 };
 
 /**
@@ -321,7 +321,7 @@ const RULES_OF: Record<PredictionType, object> = {
  * the home teams winning, and settled: a pick'em week's entry standings frozen. The last is under
  * way with its first game played.
  */
-async function seedPredictionContest(selectionType: PredictionType, { entries, weeks, games = 3 }: { entries: number; weeks: number; games?: number }) {
+async function seedPredictionContest(contestType: PredictionType, { entries, weeks, games = 3 }: { entries: number; weeks: number; games?: number }) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(entries);
   const season = [];
@@ -340,10 +340,10 @@ async function seedPredictionContest(selectionType: PredictionType, { entries, w
       ...(await contestOnEvents(prisma, season.map(({ event }) => event.id))),
       name: `Season ${seeded.suffix}`,
       status: ContestStatus.ACTIVE,
-      selectionType,
+      contestType,
     },
   });
-  await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: RULES_OF[selectionType] } });
+  await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: RULES_OF[contestType] } });
   const predictions = new PrismaContestEntryMatchPredictionRepository(getAppPrisma());
   const settledAt = new Date();
   const contestEntries = [];
@@ -352,7 +352,7 @@ async function seedPredictionContest(selectionType: PredictionType, { entries, w
       data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: season.map(({ event }) => ({ sportEventId: event.id })) } },
     });
     for (const week of season) {
-      const picked = selectionType === SelectionType.SURVIVOR ? week.games.slice(0, 1) : week.games;
+      const picked = contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games;
       await writePicks(predictions, {
         contestEntryId: entry.id,
         sportEventId: week.event.id,
@@ -367,7 +367,7 @@ async function seedPredictionContest(selectionType: PredictionType, { entries, w
         at: new Date(week.event.startDate.getTime() - HOUR),
       });
     }
-    if (selectionType === SelectionType.PICK_EM) {
+    if (contestType === ContestType.PICK_EM) {
       await prisma.contestEntryEventStanding.createMany({
         data: season.slice(0, -1).map(({ event }) => ({
           contestId: contest.id, contestEntryId: entry.id, sportEventId: event.id, position: 1, displayPosition: 'T1',
@@ -409,14 +409,14 @@ async function seedBracketContest(entries: number) {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Bracket ${seeded.suffix}`,
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.BRACKET,
+      contestType: ContestType.BRACKET,
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { selectionType: SelectionType.BRACKET },
+      configJson: { contestType: ContestType.BRACKET },
       participantScoringRules: {
         create: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', sortOrder: 1, config: { roundValues: [1, 2], upsetBonus: { rule: 'NONE' } } },
       },
@@ -456,11 +456,11 @@ async function seedSquaresContest(entries: number) {
       squaresGame: await squaresGameCreate(prisma, expectDefined(game).id),
       name: `Squares ${seeded.suffix}`,
       status: ContestStatus.OPEN,
-      selectionType: SelectionType.SQUARES,
+      contestType: ContestType.SQUARES,
     },
   });
   await prisma.contestConfiguration.create({
-    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } },
+    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } },
   });
   for (const [index, squad] of seeded.squads.entries()) {
     const entry = await prisma.contestEntry.create({
@@ -673,7 +673,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it("GET a pick'em leaderboard: the same statements for 2 entries as for 20 (#1162)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/pick-em-leaderboard',
-      seed: (entries) => seedPredictionContest(SelectionType.PICK_EM, { entries, weeks: 2 }),
+      seed: (entries) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/pick-em-leaderboard`, commissioner),
       rowsShown: (response) => okBody(response, PickEmLeaderboardResponseSchema).entries.length,
     });
@@ -682,7 +682,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it("GET a pick'em leaderboard: the same statements for 2 weeks as for 20 (#1162)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/pick-em-leaderboard',
-      seed: (weeks) => seedPredictionContest(SelectionType.PICK_EM, { entries: 2, weeks }),
+      seed: (weeks) => seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/pick-em-leaderboard`, commissioner),
       rowsShown: (response) => okBody(response, PickEmLeaderboardResponseSchema).weeks.length,
     });
@@ -691,7 +691,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it('GET a survivor leaderboard: the same statements for 2 entries as for 20 (#1162)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/survivor-leaderboard',
-      seed: (entries) => seedPredictionContest(SelectionType.SURVIVOR, { entries, weeks: 2 }),
+      seed: (entries) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/survivor-leaderboard`, commissioner),
       rowsShown: (response) => okBody(response, SurvivorLeaderboardResponseSchema).entries.length,
     });
@@ -700,7 +700,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it('GET a survivor leaderboard: the same statements for 2 weeks as for 20 (#1162)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/contests/{contestId}/survivor-leaderboard',
-      seed: (weeks) => seedPredictionContest(SelectionType.SURVIVOR, { entries: 2, weeks }),
+      seed: (weeks) => seedPredictionContest(ContestType.SURVIVOR, { entries: 2, weeks }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/survivor-leaderboard`, commissioner),
       rowsShown: (response) => okBody(response, SurvivorLeaderboardResponseSchema).weeks.length,
     });
@@ -709,7 +709,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it("GET an entry's game picks for a week: the same statements for 2 games as for 20 (#1201)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/selections/{contestId}/entries/{entryId}/events/{sportEventId}/game-picks',
-      seed: (games) => seedPredictionContest(SelectionType.PICK_EM, { entries: 1, weeks: 1, games }),
+      seed: (games) => seedPredictionContest(ContestType.PICK_EM, { entries: 1, weeks: 1, games }),
       call: ({ contest, entries, season, commissioner }) => get(
         `/api/v1/selections/${contest.id}/entries/${expectDefined(entries[0]).id}/events/${expectDefined(season[0]).event.id}/game-picks`,
         commissioner,
@@ -740,8 +740,8 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 describe('A poll of a stored prediction leaderboard (#1435)', () => {
   it.each([
     ['bracket', 'bracket-leaderboard', () => seedBracketContest(3)],
-    ['survivor', 'survivor-leaderboard', () => seedPredictionContest(SelectionType.SURVIVOR, { entries: 3, weeks: 2 })],
-    ['pick\'em', 'pick-em-leaderboard', () => seedPredictionContest(SelectionType.PICK_EM, { entries: 3, weeks: 2 })],
+    ['survivor', 'survivor-leaderboard', () => seedPredictionContest(ContestType.SURVIVOR, { entries: 3, weeks: 2 })],
+    ['pick\'em', 'pick-em-leaderboard', () => seedPredictionContest(ContestType.PICK_EM, { entries: 3, weeks: 2 })],
   ])('answers a %s board from the stored snapshot in a pinned count, reading no entries, picks or games', async (_kind, path, seed) => {
     const { contest, commissioner } = await seed();
     const url = `/api/v1/contests/${contest.id}/${path}`;
@@ -763,8 +763,8 @@ describe('A poll of a stored prediction leaderboard (#1435)', () => {
 
   it.each([
     ['bracket', 'bracket-leaderboard', () => seedBracketContest(3)],
-    ['survivor', 'survivor-leaderboard', () => seedPredictionContest(SelectionType.SURVIVOR, { entries: 3, weeks: 2 })],
-    ['pick\'em', 'pick-em-leaderboard', () => seedPredictionContest(SelectionType.PICK_EM, { entries: 3, weeks: 2 })],
+    ['survivor', 'survivor-leaderboard', () => seedPredictionContest(ContestType.SURVIVOR, { entries: 3, weeks: 2 })],
+    ['pick\'em', 'pick-em-leaderboard', () => seedPredictionContest(ContestType.PICK_EM, { entries: 3, weeks: 2 })],
   ])('answers a %s poll that holds the stored board\'s tag with 304 and no body (#1436)', async (_kind, path, seed) => {
     const { contest, commissioner } = await seed();
     const url = `/api/v1/contests/${contest.id}/${path}`;

@@ -4,9 +4,9 @@
  * Fastify validates request bodies with Ajv `removeAdditional`, and our Zod unions publish as
  * plain `anyOf`. Ajv tries the branches in order: a branch whose `required` keys are all
  * present strips every property its `additionalProperties: false` does not list, and only
- * then fails on the `selectionType` enum. The next branch sees the stripped payload. That is
+ * then fails on the `contestType` enum. The next branch sees the stripped payload. That is
  * how the squares create request lost `maxSquaresPerEntry` to the Survivor branch, which
- * requires only `selectionType`; the fix put Survivor last (`rules/service-rules.md` §4).
+ * requires only `contestType`; the fix put Survivor last (`rules/service-rules.md` §4).
  *
  * The scan derives everything from the committed `openapi.json`, which `api:check` keeps in
  * step with the route schemas, so a new union or a new light branch is covered without
@@ -104,17 +104,17 @@ function branchesOf(schema: JsonSchema): JsonSchema[] {
   return Array.isArray(schema.anyOf) ? schema.anyOf.filter(isSchema) : [];
 }
 
-function selectionTypeOf(branch: JsonSchema): unknown {
+function contestTypeOf(branch: JsonSchema): unknown {
   const properties = isSchema(branch.properties) ? branch.properties : {};
-  const selectionType = isSchema(properties['selectionType']) ? properties['selectionType'] : {};
-  return stringList(selectionType.enum)[0];
+  const contestType = isSchema(properties['contestType']) ? properties['contestType'] : {};
+  return stringList(contestType.enum)[0];
 }
 
 /** The contest configuration union with its Survivor branch moved to the front. */
 function survivorFirst(): JsonSchema {
   const branches = branchesOf(contestConfiguration);
-  const survivor = branches.filter((branch) => selectionTypeOf(branch) === 'SURVIVOR');
-  const rest = branches.filter((branch) => selectionTypeOf(branch) !== 'SURVIVOR');
+  const survivor = branches.filter((branch) => contestTypeOf(branch) === 'SURVIVOR');
+  const rest = branches.filter((branch) => contestTypeOf(branch) !== 'SURVIVOR');
   return { ...contestConfiguration, anyOf: [...survivor, ...rest] };
 }
 
@@ -123,16 +123,16 @@ describe('anyOf branch order in the published contract', () => {
     expect(findStrippingPairs(openapi)).toEqual([]);
   });
 
-  it('scans the contest configuration union, which carries a Survivor branch that requires only selectionType', () => {
-    const survivor = branchesOf(contestConfiguration).find((branch) => selectionTypeOf(branch) === 'SURVIVOR');
+  it('scans the contest configuration union, which carries a Survivor branch that requires only contestType', () => {
+    const survivor = branchesOf(contestConfiguration).find((branch) => contestTypeOf(branch) === 'SURVIVOR');
 
-    expect(survivor?.required).toEqual(['selectionType']);
+    expect(survivor?.required).toEqual(['contestType']);
     expect(survivor?.additionalProperties).toBe(false);
   });
 
   it('reports Survivor ahead of Squares as stripping maxSquaresPerEntry', () => {
     const reordered = { components: { schemas: { ContestConfigurationRequest: survivorFirst() } } };
-    const squares = branchesOf(survivorFirst()).findIndex((branch) => selectionTypeOf(branch) === 'SQUARES');
+    const squares = branchesOf(survivorFirst()).findIndex((branch) => contestTypeOf(branch) === 'SQUARES');
 
     expect(findStrippingPairs(reordered)).toContainEqual({
       path: '#/components/schemas/ContestConfigurationRequest',
@@ -152,7 +152,7 @@ describe('Fastify validation of the contest configuration union', () => {
     return response;
   }
 
-  const squaresPayload = { selectionType: 'SQUARES', maxSquaresPerEntry: 10 };
+  const squaresPayload = { contestType: 'SQUARES', maxSquaresPerEntry: 10 };
 
   it('keeps maxSquaresPerEntry on a squares configuration with the published branch order', async () => {
     const response = await echo(contestConfiguration, squaresPayload);

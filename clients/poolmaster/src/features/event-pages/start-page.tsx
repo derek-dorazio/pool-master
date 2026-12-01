@@ -51,7 +51,7 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
 
   const existing = offer
     // poolmaster-allow-list-lookup: the league's current contests (#1161), checked for one already made
-    ? (contestsQuery.data ?? []).find((contest) => contest.selectionType === offer.template.selectionType
+    ? (contestsQuery.data ?? []).find((contest) => contest.contestType === offer.template.contestType
       && contest.sportEvents.some((event) => event.sportEventId === offer.nextSlot.sportEventId))
     : undefined;
   // The API answers whether the offer's sports league would put the year over the plan's cap.
@@ -63,7 +63,7 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
       ? ['Checking this league...', null]
       : existing && offer
         ? [
-          `Already has a ${eventPageOfferCopy(copy, offer).contestType} on ${copy.name}`,
+          `Already has a ${eventPageOfferCopy(copy, offer).contestTypeName} on ${copy.name}`,
           <LinkButton data-testid={`${testId}-view`} key="view" size="sm" to={buildLeagueAdminContestPath(league.leagueCode, existing.id)} variant="secondary">View</LinkButton>,
         ]
         : isCapped
@@ -146,7 +146,7 @@ function StartForUser({ request }: { request: StartRequest }) {
     return <Navigate replace to={buildStartDestination(runs[0].leagueCode, request, offer)} />;
   }
 
-  const offerLabel = offer ? `${eventPageOfferCopy(copy, offer).contestType}: ${offer.template.name}` : copy.name;
+  const offerLabel = offer ? `${eventPageOfferCopy(copy, offer).contestTypeName}: ${offer.template.name}` : copy.name;
   // A new visitor goes straight to naming their league; one with leagues chooses first.
   const showCreate = isCreating ?? leagues.length === 0;
 
@@ -183,7 +183,7 @@ function StartForUser({ request }: { request: StartRequest }) {
       </Tile>
       <CreateLeagueModal
         isOpen={showCreate}
-        nextStep={offer ? `your ${eventPageOfferCopy(copy, offer).contestType} for ${copy.name}` : `contests for ${copy.name}`}
+        nextStep={offer ? `your ${eventPageOfferCopy(copy, offer).contestTypeName} for ${copy.name}` : `contests for ${copy.name}`}
         onClose={() => setIsCreating(false)}
         onCreated={(leagueCode) => void navigate(buildStartDestination(leagueCode, request, offer), { replace: true })}
       />

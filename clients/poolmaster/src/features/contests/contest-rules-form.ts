@@ -1,4 +1,4 @@
-import { PickEmMode, SelectionType, type SportNoun, pluralize } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, type SportNoun, pluralize } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { z } from 'zod';
 import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
@@ -24,8 +24,8 @@ function outOfRange(label: string, max: number | undefined) {
   return max === undefined ? `${label} must be a positive whole number.` : `${label} must be between 1 and ${String(max)}.`;
 }
 
-/** The selection types the rules fields can edit: one arm each of the configuration request. */
-export type EditableSelectionType = ContestConfigurationRequest['selectionType'];
+/** The contest types the rules fields can edit: one arm each of the configuration request. */
+export type EditableContestType = ContestConfigurationRequest['contestType'];
 
 /**
  * The rules fields as the form holds them: text from the inputs, and the No limit box. Every
@@ -108,7 +108,7 @@ function parseTieredRules(values: ContestRulesValues, choices: readonly TieredRo
         : `Scores that count must be between 1 and the ${countOf(choice.rosterSize, participant)} picked.`,
     };
   }
-  return withEntryLimit(values, { selectionType: SelectionType.TIERED, picksPerTier, countedScores });
+  return withEntryLimit(values, { contestType: ContestType.TIERED, picksPerTier, countedScores });
 }
 
 /** The budget rules (#93). The salary cap is the event's, so it is not part of them. */
@@ -121,7 +121,7 @@ function parseBudgetRules(values: ContestRulesValues, limits: ContestRulesLimits
   if (countedScores === null || countedScores > rosterSize) {
     return { configuration: null, error: `Scores that count must be between 1 and the ${countOf(rosterSize, participant)} picked.` };
   }
-  return withEntryLimit(values, { selectionType: SelectionType.BUDGET_PICK, rosterSize, countedScores });
+  return withEntryLimit(values, { contestType: ContestType.BUDGET_PICK, rosterSize, countedScores });
 }
 
 /** The random-draw rules: how many participants the draw deals each entry, and the scores that count. */
@@ -134,13 +134,13 @@ function parseRandomDrawRules(values: ContestRulesValues, limits: ContestRulesLi
   if (countedScores === null || countedScores > picksPerEntry) {
     return { configuration: null, error: `Scores that count must be between 1 and the ${countOf(picksPerEntry, participant)} dealt.` };
   }
-  return withEntryLimit(values, { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry, countedScores });
+  return withEntryLimit(values, { contestType: ContestType.RANDOM_DRAW, picksPerEntry, countedScores });
 }
 
 /** The pick'em rules (#716): the mode, straight up or confidence, and whether against the spread (#720). */
 function parsePickEmRules(values: ContestRulesValues): RulesResult {
   return withEntryLimit(values, {
-    selectionType: SelectionType.PICK_EM,
+    contestType: ContestType.PICK_EM,
     mode: values.pickEmMode,
     againstTheSpread: values.pickEmAgainstTheSpread,
   });
@@ -148,13 +148,13 @@ function parsePickEmRules(values: ContestRulesValues): RulesResult {
 
 /** The bracket rules (#721): the entry limit; the scoring is set apart. */
 function parseBracketRules(values: ContestRulesValues): RulesResult {
-  return withEntryLimit(values, { selectionType: SelectionType.BRACKET });
+  return withEntryLimit(values, { contestType: ContestType.BRACKET });
 }
 
 /** The survivor rules (#719): whether teams can be picked again once all are used (#787), the lives (#1754), and the entry limit. */
 function parseSurvivorRules(values: ContestRulesValues): RulesResult {
   return withEntryLimit(values, {
-    selectionType: SelectionType.SURVIVOR,
+    contestType: ContestType.SURVIVOR,
     reuseTeamsOnceAllUsed: values.survivorReuseTeams,
     ...(values.survivorLives === null ? {} : { lives: values.survivorLives }),
   });
@@ -169,7 +169,7 @@ function parseSquaresRules(values: ContestRulesValues, limits: ContestRulesLimit
   if (maxSquaresPerEntry === null || (limits !== null && maxSquaresPerEntry > limits.maxSquaresPerEntryMax)) {
     return { configuration: null, error: outOfRange('Boxes per entry', limits?.maxSquaresPerEntryMax) };
   }
-  return { configuration: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry, maxEntriesPerSquad: 1 }, error: null };
+  return { configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry, maxEntriesPerSquad: 1 }, error: null };
 }
 
 /**
@@ -178,24 +178,24 @@ function parseSquaresRules(values: ContestRulesValues, limits: ContestRulesLimit
  */
 export function parseContestRules(
   values: ContestRulesValues,
-  selectionType: EditableSelectionType,
+  contestType: EditableContestType,
   bounds: ContestRulesBounds,
   participant: SportNoun,
 ): RulesResult {
-  switch (selectionType) {
-    case SelectionType.TIERED:
+  switch (contestType) {
+    case ContestType.TIERED:
       return parseTieredRules(values, bounds.tieredRosterChoices, participant);
-    case SelectionType.BUDGET_PICK:
+    case ContestType.BUDGET_PICK:
       return parseBudgetRules(values, bounds.limits, participant);
-    case SelectionType.RANDOM_DRAW:
+    case ContestType.RANDOM_DRAW:
       return parseRandomDrawRules(values, bounds.limits, participant);
-    case SelectionType.PICK_EM:
+    case ContestType.PICK_EM:
       return parsePickEmRules(values);
-    case SelectionType.BRACKET:
+    case ContestType.BRACKET:
       return parseBracketRules(values);
-    case SelectionType.SURVIVOR:
+    case ContestType.SURVIVOR:
       return parseSurvivorRules(values);
-    case SelectionType.SQUARES:
+    case ContestType.SQUARES:
       return parseSquaresRules(values, bounds.limits);
   }
 }
@@ -231,20 +231,20 @@ export function toContestRulesValues(
     maxEntriesPerTeam: configuration.maxEntriesPerSquad == null ? '1' : String(configuration.maxEntriesPerSquad),
     unlimitedEntries: configuration.maxEntriesPerSquad == null,
   };
-  switch (configuration.selectionType) {
-    case SelectionType.TIERED:
+  switch (configuration.contestType) {
+    case ContestType.TIERED:
       return { ...rules, ...entryLimit, countedScores: String(configuration.countedScores), picksPerTier: String(configuration.picksPerTier) };
-    case SelectionType.BUDGET_PICK:
+    case ContestType.BUDGET_PICK:
       return { ...rules, ...entryLimit, countedScores: String(configuration.countedScores), rosterSize: String(configuration.rosterSize) };
-    case SelectionType.RANDOM_DRAW:
+    case ContestType.RANDOM_DRAW:
       return { ...rules, ...entryLimit, countedScores: String(configuration.countedScores), picksPerEntry: String(configuration.picksPerEntry) };
-    case SelectionType.PICK_EM:
+    case ContestType.PICK_EM:
       return { ...rules, ...entryLimit, pickEmMode: configuration.mode, pickEmAgainstTheSpread: configuration.againstTheSpread };
-    case SelectionType.BRACKET:
+    case ContestType.BRACKET:
       return { ...rules, ...entryLimit };
-    case SelectionType.SURVIVOR:
+    case ContestType.SURVIVOR:
       return { ...rules, ...entryLimit, survivorReuseTeams: configuration.reuseTeamsOnceAllUsed ?? true, survivorLives: configuration.lives ?? null };
-    case SelectionType.SQUARES:
+    case ContestType.SQUARES:
       return { ...rules, ...entryLimit, maxSquaresPerEntry: String(configuration.maxSquaresPerEntry) };
   }
 }

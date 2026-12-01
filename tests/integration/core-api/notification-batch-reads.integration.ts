@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, LeagueRole, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, LeagueRole, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryStandingRepository,
   PrismaContestRepository,
@@ -35,7 +35,7 @@ async function contestOn(leagueId: string, sportEventIds: readonly string[], sta
       ...(await contestOnEvents(getPrisma(), sportEventIds)),
       name: `Batch ${randomUUID().slice(0, 8)}`,
       status,
-      selectionType: SelectionType.PICK_EM,
+      contestType: ContestType.PICK_EM,
     },
   });
 }

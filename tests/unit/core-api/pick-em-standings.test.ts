@@ -16,7 +16,7 @@ import {
   MatchSide,
   MatchStatus,
   PickEmMode,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   type ContestEntry,
   type SportEventRoundMatch,
@@ -58,11 +58,11 @@ function setup() {
   const contest = world.addContest(league.id, {
     name: 'Office pick\'em',
     status: ContestStatus.ACTIVE,
-    selectionType: SelectionType.PICK_EM,
+    contestType: ContestType.PICK_EM,
     sportEventIds: [week1.id, week2.id],
   });
   world.addConfiguration(contest.id, {
-    configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+    configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
   });
   const viewer = world.addUser({ email: 'viewer@example.com' });
   world.addMember(league.id, viewer.id);
@@ -415,7 +415,7 @@ describe('ContestService.getPickEmLeaderboard', () => {
 
   it('refuses a contest that is not pick\'em with CONTEST_FORMAT_MISMATCH', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.BRACKET });
+    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.BRACKET });
 
     const error = await context.leaderboard().then(() => undefined, (caught: unknown) => caught);
     expect(error).toBeInstanceOf(ContestOperationError);

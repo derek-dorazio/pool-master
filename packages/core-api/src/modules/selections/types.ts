@@ -6,12 +6,12 @@
 
 import type {
   Contest,
-  RosterSelectionType,
+  RosterContestType,
   ContestConfiguration,
   ContestEntry,
   ContestEntryStatus,
   SelectionStatus,
-  SelectionType,
+  ContestType,
   SportEvent,
   SquadMembership,
 } from '@poolmaster/shared/domain';
@@ -58,8 +58,8 @@ export interface ParticipantValuation {
  */
 export interface SelectionContext {
   contest: Contest;
-  /** The contest's selection type: the room serves roster contests only (#716). */
-  selectionType: RosterSelectionType;
+  /** The contest's type: the room serves roster contests only (#716). */
+  contestType: RosterContestType;
   /**
    * The contest event the operation is about (#713): its field, tiers and prices are the ones
    * below, and only its picks count. A contest of one event always has that one.
@@ -169,7 +169,7 @@ export interface SelectionView {
  */
 export interface LineupPreview {
   sportEventId: string;
-  selectionType: typeof SelectionType.TIERED | typeof SelectionType.BUDGET_PICK;
+  contestType: typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK;
   rosterSize: number;
   selectionGroups: SelectionGroup[];
   availableSportEventParticipantIds: string[];
@@ -224,7 +224,7 @@ export interface FieldGroup {
  * when the field cannot fill them; the page warns with it and never blocks a pick.
  */
 export interface BudgetLineupSummary {
-  selectionType: typeof SelectionType.BUDGET_PICK;
+  contestType: typeof ContestType.BUDGET_PICK;
   salaryCap: number;
   spent: number;
   remaining: number;
@@ -233,7 +233,7 @@ export interface BudgetLineupSummary {
   cheapestFill: number | null;
 }
 
-/** What the room says about the viewed lineup beyond its picks, one shape per selection type. */
+/** What the room says about the viewed lineup beyond its picks, one shape per contest type. */
 export type LineupSummary = BudgetLineupSummary;
 
 /**

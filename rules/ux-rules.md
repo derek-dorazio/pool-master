@@ -481,13 +481,13 @@ administration area (root admin included), reusing the same shared components.
    Contests, Activity, and Tools only when no provider syncs its league. Its
    scoring family's results panel sits on Rounds and matches.
 10. **Actions are named for what they do, never "draft".** "Draft" is a contest
-    status and also the snake-draft selection type, so no button or link uses
+    status and also the snake-draft contest type, so no button or link uses
     it as a verb or noun: **Create contest**, **Save**, **Delete contest**,
     **Open to league**, **Finish setup**. The status label itself stays as
     `contestStatusLabel` gives it. A list row has one action naming the next
     step (Finish setup before a contest opens, Manage after).
 11. **Formats and tiers in plain words.** A contest's format is its name
-    ("Tiered", from `formatSelectionTypeName`) and its rules one sentence
+    ("Tiered", from `formatContestTypeName`) and its rules one sentence
     (`formatContestRules`), never raw enums such as `TIERED · STROKE_PLAY`. An
     event's tiers read **Tier 1**, **Tier 2**, … from `tierNumber`, one per
     row with Tier 1 on top.
@@ -495,7 +495,7 @@ administration area (root admin included), reusing the same shared components.
     league's contest templates as choices by their own `name` and
     `description`, so both are product copy. A name reads
     `<Format>: <how you pick>, <how it scores>`, the format named as
-    `formatSelectionTypeName` names it ("Tiered: 1 golfer per tier, best 4
+    `formatContestTypeName` names it ("Tiered: 1 golfer per tier, best 4
     count", "Bracket: full bracket, doubling + upset bonus"), with digits, the
     sport's own noun, under 60 characters and no full stop; a template whose
     coverage is narrower than its format suggests puts its scope after the
@@ -507,7 +507,7 @@ administration area (root admin included), reusing the same shared components.
     (`coverageMode`: one listed slot, all listed slots of one event, or every
     listed slot from a chosen one on), and Create contest offers the templates
     covering a slot the chosen event plays. Every sport league has exactly one
-    default for each format (selection type), so setup never starts blank; a
+    default for each format (contest type), so setup never starts blank; a
     variation is added only where there is something to vary (an upset bonus,
     where the field has seeds), never for its own sake. Which formats and
     variations to offer a league is guidance, not a rule: the recommendations
@@ -673,7 +673,7 @@ Play until the Clutch Card returns as a contest type (#2054).
    league named in its "not affiliated" footer, and each offer's card (contest type, one line,
    two facts, when it opens) are in `EVENT_PAGE_COPY`, keyed by the sport's and the page's stored
    URL segments. A page without copy still renders, its name from its URL segment, its hook from its sport's
-   How to Play line and each card from the selection type's name and the template's
+   How to Play line and each card from the contest type's name and the template's
    description, but a page ships with copy.
 4. **Real names on our pages, generic names in ads.** Our pages name the real event. Copy
    anywhere, ads included, never says "fantasy", "bet", "odds", "props", "win cash" or "prizes",

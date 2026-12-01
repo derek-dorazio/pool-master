@@ -36,7 +36,7 @@ async function createLeagueAndContest() {
     data: { leagueId: league.id, userId: payer.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date() },
   });
   const contest = await prisma.contest.create({
-    data: { leagueId: league.id, ...await anySeason(prisma, 2026), name: 'Masters Pool', selectionType: 'TIERED' },
+    data: { leagueId: league.id, ...await anySeason(prisma, 2026), name: 'Masters Pool', contestType: 'TIERED' },
   });
   return { league, contest, payer: payer.user };
 }

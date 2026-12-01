@@ -55,7 +55,7 @@ function rosterPreview(selected: readonly string[] = []): RosterPickPreviewRespo
   });
   return {
     sportEventId: golfEvent.id,
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     rosterSize: 2,
     selectionGroups: [
       tier(1, [['sep-scheffler', 'Scottie Scheffler'], ['sep-mcilroy', 'Rory McIlroy']]),
@@ -74,7 +74,7 @@ const chiefs = { sportEventParticipantId: 'sep-chiefs', participantId: 'p-chiefs
 function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTeam: typeof bills | null = null): GamePickPreviewResponse {
   return {
     sportEventId: nflEvent.id,
-    selectionType: 'PICK_EM',
+    contestType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: true,
     pickedCount: pickedTeam ? 1 : 0,
@@ -109,13 +109,13 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <PickPreviewAction
-          configuration={{ selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 }}
+          configuration={{ contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }}
           contestName="Masters Pool"
           event={golfEvent}
           leagueId="league-1"
           participant={golfer}
           rulesError={null}
-          selectionType="TIERED"
+          contestType="TIERED"
           tierCount={2}
           {...overrides}
         />
@@ -145,7 +145,7 @@ describe('Preview contest entry', () => {
     expect(await within(dialog).findByText('Scottie Scheffler')).toBeInTheDocument();
     expect(previewRosterPicksMock).toHaveBeenCalledWith({
       path: { id: 'league-1' },
-      body: { sportEventId: golfEvent.id, rules: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 2 }, sportEventParticipantIds: [] },
+      body: { sportEventId: golfEvent.id, rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }, sportEventParticipantIds: [] },
     });
   });
 
@@ -185,11 +185,11 @@ describe('Preview contest entry', () => {
     previewGamePicksMock.mockImplementation(({ body }: { body: { picks: unknown[] } }) =>
       Promise.resolve({ data: gamesPreview({}, body.picks.length ? bills : null) }));
     renderAction({
-      configuration: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: true },
+      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: true },
       contestName: 'Week 12 Pick\'em',
       event: nflEvent,
       participant: team,
-      selectionType: 'PICK_EM',
+      contestType: 'PICK_EM',
       tierCount: 0,
     });
     openPreview();
@@ -203,7 +203,7 @@ describe('Preview contest entry', () => {
       path: { id: 'league-1' },
       body: {
         sportEventId: nflEvent.id,
-        rules: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: true },
+        rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: true },
         picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' }],
       },
     }));
@@ -213,10 +213,10 @@ describe('Preview contest entry', () => {
   it('takes a pick\'em preview\'s tiebreaker as typed, with no Save button and nothing reading "saved"', async () => {
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview() });
     renderAction({
-      configuration: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false },
+      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false },
       event: nflEvent,
       participant: team,
-      selectionType: 'PICK_EM',
+      contestType: 'PICK_EM',
       tierCount: 0,
     });
     openPreview();
@@ -232,20 +232,20 @@ describe('Preview contest entry', () => {
 
   it('draws a bracket setup on the bracket board from its starting round', async () => {
     getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'sl-nfl', name: 'NFL' } } });
-    previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ selectionType: 'BRACKET', mode: null, againstTheSpread: false }) });
+    previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ contestType: 'BRACKET', mode: null, againstTheSpread: false }) });
     renderAction({
-      configuration: { selectionType: 'BRACKET' },
+      configuration: { contestType: 'BRACKET' },
       contestName: 'Playoff Bracket',
       event: nflEvent,
       participant: team,
-      selectionType: 'BRACKET',
+      contestType: 'BRACKET',
       tierCount: 0,
     });
     openPreview();
 
     expect(await screen.findByTestId('bracket-board')).toBeInTheDocument();
     expect(previewGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ rules: { selectionType: 'BRACKET' } }) as unknown,
+      body: expect.objectContaining({ rules: { contestType: 'BRACKET' } }) as unknown,
     }));
   });
 
@@ -258,7 +258,7 @@ describe('Preview contest entry', () => {
   });
 
   it('keeps the button off for a random draw, which has no picks page', () => {
-    renderAction({ configuration: { selectionType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, selectionType: 'RANDOM_DRAW' });
+    renderAction({ configuration: { contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, contestType: 'RANDOM_DRAW' });
 
     expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
   });

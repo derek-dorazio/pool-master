@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus, SelectionType, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, sportVocabulary } from '@poolmaster/shared/domain';
 import type { ContestDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import {
   buildLeagueContestPath,
@@ -49,7 +49,7 @@ function NotOpenCard({
             leagueId={contest.leagueId}
             participant={sportVocabulary(event.sport).participant}
             rulesError={null}
-            selectionType={configuration.selectionType}
+            contestType={configuration.contestType}
             surface="inverse"
             tierCount={tierCount}
           />
@@ -265,7 +265,7 @@ export function ContestStatusCard({
         />
       );
     case ContestStatus.OPEN:
-      return contest.selectionType === SelectionType.RANDOM_DRAW
+      return contest.contestType === ContestType.RANDOM_DRAW
         ? <DrawOpenCard contest={contest} event={event} leagueCode={leagueCode} />
         : (
           <OpenCard

@@ -1,6 +1,6 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../support/balldontlie-provider-rows';
 import { randomUUID } from 'node:crypto';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import {
   deleteUser,
   disableUser,
@@ -454,10 +454,10 @@ describe('SDK Functional: Root Admin', () => {
       throw new Error('Expected at least one contest template');
     }
     if (
-      template.configuration.selectionType === SelectionType.PICK_EM
-      || template.configuration.selectionType === SelectionType.BRACKET
-      || template.configuration.selectionType === SelectionType.SURVIVOR
-      || template.configuration.selectionType === SelectionType.SQUARES
+      template.configuration.contestType === ContestType.PICK_EM
+      || template.configuration.contestType === ContestType.BRACKET
+      || template.configuration.contestType === ContestType.SURVIVOR
+      || template.configuration.contestType === ContestType.SQUARES
     ) {
       throw new Error('Expected a golf template to be a roster template');
     }
@@ -546,7 +546,7 @@ describe('SDK Functional: Root Admin', () => {
     );
 
     const escalating = await templateOf('nfl-bracket-doubling');
-    const oldDefault = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: nfl.id, selectionType: escalating.selectionType, isDefault: true } });
+    const oldDefault = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: nfl.id, contestType: escalating.contestType, isDefault: true } });
     expect(oldDefault.id).not.toBe(escalating.id);
     try {
       const moved = await updateContestConfigTemplate({ client: user.client, path: { templateId: escalating.id }, body: { isDefault: true } });

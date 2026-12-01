@@ -4,7 +4,7 @@
  * (#721), whose later games offer the entry's own picked winners and which needs a tiebreaker.
  */
 import { expect } from '@jest/globals';
-import { MatchSide, PickEmMode, PickOutcome, SelectionType, SlotKind, UpsetBonusRule, type ContestScoringSettings } from '@poolmaster/shared/domain';
+import { MatchSide, PickEmMode, PickOutcome, ContestType, SlotKind, UpsetBonusRule, type ContestScoringSettings } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../../packages/core-api/src/modules/contests/entry-window';
 import { bracketPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/bracket';
 import { pickEmPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/pick-em';
@@ -14,8 +14,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { homeAndAwayOf } from '../../support/match-sides';
 import { EIGHT_SEEDS, NONE_WITHDRAWN, bracketPick, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 
-const STRAIGHT_UP = { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false };
-const CONFIDENCE = { selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false };
+const STRAIGHT_UP = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false };
+const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false };
 const GAMES = ['game-1', 'game-2', 'game-3'];
 
 function picks(...confidences: Array<number | null>) {
@@ -24,7 +24,7 @@ function picks(...confidences: Array<number | null>) {
 
 describe('pick\'em engine — registry and pick window', () => {
   it('serves PICK_EM from the prediction registry, locking each pick at its own game\'s kickoff', () => {
-    expect(getPredictionEngine(SelectionType.PICK_EM)).toBe(pickEmPredictionEngine);
+    expect(getPredictionEngine(ContestType.PICK_EM)).toBe(pickEmPredictionEngine);
     expect(pickEmPredictionEngine.pickWindow).toBe(PickWindow.UNTIL_MATCH_START);
   });
 });
@@ -168,7 +168,7 @@ describe('bracket engine', () => {
   ].map((each) => ({ ...each, confidence: null }));
 
   it('serves BRACKET from the registry, locking every pick at the event\'s start, with the final as its tiebreaker game', () => {
-    expect(getPredictionEngine(SelectionType.BRACKET)).toBe(bracketPredictionEngine);
+    expect(getPredictionEngine(ContestType.BRACKET)).toBe(bracketPredictionEngine);
     expect(bracketPredictionEngine.pickWindow).toBe(PickWindow.UNTIL_EVENT_START);
   });
 

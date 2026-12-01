@@ -24,7 +24,7 @@ import {
   formatSpread,
   type League,
   PickEmMode,
-  SelectionType,
+  ContestType,
   type SportEvent,
   type SportEventRoundMatch,
   type SportLeague,
@@ -246,8 +246,8 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   private receiptOf(view: GamePicksView, sportEvent: SportEvent): EntryReceipt {
     // A pick names its team (#2016); one whose team the game no longer shows is left off.
     const picked = view.games.filter((game) => pickedTeam(game) !== null);
-    switch (view.selectionType) {
-      case SelectionType.PICK_EM:
+    switch (view.contestType) {
+      case ContestType.PICK_EM:
         return {
           kind: EntryReceiptKind.GAME_PICKS,
           eventName: sportEvent.name,
@@ -261,7 +261,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
             }];
           }),
         };
-      case SelectionType.BRACKET:
+      case ContestType.BRACKET:
         return {
           kind: EntryReceiptKind.BRACKET,
           eventName: sportEvent.name,
@@ -269,7 +269,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
           // A bracket's picks lock together, at the event's start.
           changeUntil: view.picksCloseAt,
         };
-      case SelectionType.SURVIVOR:
+      case ContestType.SURVIVOR:
         return {
           kind: EntryReceiptKind.SURVIVOR,
           eventName: sportEvent.name,

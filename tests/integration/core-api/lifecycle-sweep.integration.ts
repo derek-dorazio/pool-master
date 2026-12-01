@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, PickEmMode, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
@@ -117,7 +117,7 @@ async function contestOn(leagueId: string, sportEventIds: readonly string[], sta
       ...(await contestOnEvents(getPrisma(), sportEventIds)),
       name: `Sweep ${randomUUID().slice(0, 8)}`,
       status,
-      selectionType: SelectionType.PICK_EM,
+      contestType: ContestType.PICK_EM,
       // Opened long ago, and due a look from the entry reminder sweep, as opening it leaves it (#1170).
       ...(status === ContestStatus.DRAFT ? {} : { openedAt: new Date(0), nextReminderAt: new Date(0) }),
     },
@@ -164,7 +164,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       data: await Promise.all([season, reminded].map(async (contest) => ({
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
       }))),
     });
     const seasonEntries = await getPrisma().contestEntry.findMany({ where: { contestId: season.id }, orderBy: { name: 'asc' } });

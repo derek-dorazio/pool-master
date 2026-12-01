@@ -20,7 +20,7 @@ import {
   ContestFormat,
   ContestStatus,
   PARTICIPANT_SCORING_DEFINITIONS,
-  SelectionType,
+  ContestType,
   Sport,
   compareScores,
 } from '@poolmaster/shared/domain';
@@ -45,23 +45,23 @@ import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 
-// One journey for every sport x selection type (#748), through the SDK. Each row loads one played
+// One journey for every sport x contest type (#748), through the SDK. Each row loads one played
 // event of its sport from a test seed (golf's strokes are made up; the other sports' results are
-// the real ones), creates a contest from the sport league's preset for that selection type, enters
-// two teams, picks for each the way the selection type picks (a lineup within the tiers, a lineup
+// the real ones), creates a contest from the sport league's preset for that contest type, enters
+// two teams, picks for each the way the contest type picks (a lineup within the tiers, a lineup
 // within the salary cap, or the commissioner's draw), submits, plays the event out and settles it.
 // The settled board must rank the two entries by their totals, and each total must be the sum of
 // the entry's best N picks under the contest's counting rule.
 //
 // The seeds are dated from today by the loader, so no row depends on today's date. Each row loads
-// its own copy of the event, tagged with this run and the selection type, so the rows never share
+// its own copy of the event, tagged with this run and the contest type, so the rows never share
 // a field or a contest. League presets are each checked on their own by the preset invariant in
 // contest-template-reference-data.integration; this suite proves one preset per sport and type
 // end to end. The prediction types run on the playoff seeds in prediction-scenarios (bracket and
 // survivor on every playoff league), squares in squares, and pick'em on the NFL weeks seed in prediction-scenarios too.
 
 const RUN = `scenario-${Date.now()}`;
-const SELECTION_TYPES = [SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW] as const;
+const CONTEST_TYPES = [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW] as const;
 
 interface SportScenario {
   sport: Sport;
@@ -123,18 +123,18 @@ const SPORTS: readonly SportScenario[] = [
 ];
 
 /**
- * Each selection type's rows load into an event year of their own. The loader takes a stored event
+ * Each contest type's rows load into an event year of their own. The loader takes a stored event
  * of the same league and year that starts within a few days for the file's event renamed, and the
  * three rows of a sport load the same event on the same dates; a year apiece keeps them apart,
  * and far from any year another suite loads.
  */
-const SEASON_OF: Readonly<Record<(typeof SELECTION_TYPES)[number], number>> = {
-  [SelectionType.TIERED]: 2091,
-  [SelectionType.BUDGET_PICK]: 2092,
-  [SelectionType.RANDOM_DRAW]: 2093,
+const SEASON_OF: Readonly<Record<(typeof CONTEST_TYPES)[number], number>> = {
+  [ContestType.TIERED]: 2091,
+  [ContestType.BUDGET_PICK]: 2092,
+  [ContestType.RANDOM_DRAW]: 2093,
 };
 
-const SCENARIOS = SPORTS.flatMap((scenario) => SELECTION_TYPES.map((selectionType) => ({ ...scenario, selectionType })));
+const SCENARIOS = SPORTS.flatMap((scenario) => CONTEST_TYPES.map((contestType) => ({ ...scenario, contestType })));
 
 async function cleanup(): Promise<void> {
   const db = getFunctionalPrisma();
@@ -210,7 +210,7 @@ async function loadEvent(scenario: SportScenario, tag: string, season: number) {
  */
 function lineupFor(room: SelectionStateResponse, order: 'FIRST' | 'SECOND'): string[] {
   const groups = expectDefined(room.selectionGroups, 'selection groups');
-  if (room.selectionType === SelectionType.TIERED) {
+  if (room.contestType === ContestType.TIERED) {
     return groups.flatMap((group) => {
       const available = group.participants.filter((row) => row.isAvailable);
       const ordered = order === 'FIRST' ? available : [...available].reverse();
@@ -243,12 +243,12 @@ function expectedTotal(entry: ContestEntryStandingDto, count: number, direction:
     .reduce((sum, score) => sum + score, 0);
 }
 
-describe('SDK Functional: one journey per sport and selection type', () => {
-  it.each(SCENARIOS.map((scenario) => [scenario.sport, scenario.selectionType, scenario] as const))(
+describe('SDK Functional: one journey per sport and contest type', () => {
+  it.each(SCENARIOS.map((scenario) => [scenario.sport, scenario.contestType, scenario] as const))(
     '%s, %s: a contest from the league preset enters two teams, settles when the event completes and ranks them by the sum of each one\'s best counting picks',
-    async (sport, selectionType, scenario) => {
-      const tag = `${RUN}-${sport}-${selectionType}`.toLowerCase();
-      const { sportLeague, event } = await loadEvent(scenario, tag, SEASON_OF[selectionType]);
+    async (sport, contestType, scenario) => {
+      const tag = `${RUN}-${sport}-${contestType}`.toLowerCase();
+      const { sportLeague, event } = await loadEvent(scenario, tag, SEASON_OF[contestType]);
 
       // --- A league of two teams, and a contest from the sport league's preset for the type ------
       const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Scenario Commissioner', leagueName: `Scenario ${tag}` });
@@ -261,15 +261,15 @@ describe('SDK Functional: one journey per sport and selection type', () => {
         query: { sportLeagueId: sportLeague.id, active: true },
       })).data).templates
         .filter((template) => template.contestFormat === ContestFormat.ROSTER)
-        .filter((template) => template.selectionType === selectionType)
+        .filter((template) => template.contestType === contestType)
         .sort((left, right) => left.sortOrder - right.sortOrder);
-      const preset = expectDefined(templates.at(0), `a ${selectionType} preset for ${sportLeague.name}`);
+      const preset = expectDefined(templates.at(0), `a ${contestType} preset for ${sportLeague.name}`);
       await placeEventsForTemplate([event.id], preset.id);
 
       const contest = await createContest({
         client: commissioner.client,
         path: { id: league.id },
-        body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], selectionType, templateId: preset.id },
+        body: { name: `Scenario Pool ${tag}`, sportEventIds: [event.id], contestType, templateId: preset.id },
       });
       expect([contest.response?.status, contest.error]).toEqual([201, undefined]);
       const contestId = expectDefined(contest.data).contest.id;
@@ -283,7 +283,7 @@ describe('SDK Functional: one journey per sport and selection type', () => {
       for (const entrant of entrants) {
         entryIds.push(expectDefined((await enterContest({ client: entrant.client, path: { contestId } })).data).entry.id);
       }
-      if (selectionType === SelectionType.RANDOM_DRAW) {
+      if (contestType === ContestType.RANDOM_DRAW) {
         const drawn = expectMatchesSchema(SelectionStateResponseSchema, (await runContestDraw({ client: commissioner.client, path: { contestId } })).data);
         expect(drawn.entries.map((entry) => entry.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
         drawnRosterSize = drawn.rosterSize;
@@ -302,7 +302,7 @@ describe('SDK Functional: one journey per sport and selection type', () => {
         }
       }
 
-      if (selectionType === SelectionType.BUDGET_PICK) {
+      if (contestType === ContestType.BUDGET_PICK) {
         expect([...lineups.values()][1].slice().sort()).not.toEqual([...lineups.values()][0].slice().sort());
       }
 

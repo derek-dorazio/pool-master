@@ -83,7 +83,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       select: {
         id: true,
         name: true,
-        selectionType: true,
+        contestType: true,
         endsAt: true,
         championshipYear: true,
         // A contest's Season names its sports league (#2014).
@@ -93,7 +93,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
-      selectionType: row.selectionType,
+      contestType: row.contestType,
       sportLeagueName: row.sportLeagueSeason.sportLeague.name,
       completedAt: row.endsAt,
       championshipYear: row.championshipYear,
@@ -105,7 +105,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       where: { leagueId, status: ContestStatus.COMPLETED },
       select: {
         id: true,
-        selectionType: true,
+        contestType: true,
         cupWeight: true,
         endsAt: true,
         sportLeagueSeason: { select: { championshipYear: true, sportLeague: { select: { name: true } } } },
@@ -154,7 +154,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     }
     return contests.map(({ row, event }) => ({
       id: row.id,
-      selectionType: row.selectionType,
+      contestType: row.contestType,
       cupWeight: row.cupWeight,
       ...coveredDefinitions(event.slots.map(({ seasonSlot }) => ({ ...seasonSlot.definition, ...slotPlaceOf(seasonSlot.definition) }))),
       eventName: event.name,

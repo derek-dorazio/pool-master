@@ -44,12 +44,12 @@ import type {
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
-  isRosterSelectionType,
+  isRosterContestType,
   ContestStatus,
   LeagueRole,
   PickOutcome,
   PARTICIPANT_SCORING_DEFINITIONS,
-  SelectionType,
+  ContestType,
   finalRoundsOfMatches,
   SportEventStatus,
   type Contest,
@@ -155,10 +155,10 @@ export class LiveStandings implements DueNotifications {
 
   async queueDue(now: Date): Promise<void> {
     const contests = (await this.deps.contests.findByStatuses([ContestStatus.ACTIVE]))
-      .filter((contest) => isRosterSelectionType(contest.selectionType)
-        || contest.selectionType === SelectionType.PICK_EM
-        || contest.selectionType === SelectionType.SURVIVOR
-        || contest.selectionType === SelectionType.BRACKET);
+      .filter((contest) => isRosterContestType(contest.contestType)
+        || contest.contestType === ContestType.PICK_EM
+        || contest.contestType === ContestType.SURVIVOR
+        || contest.contestType === ContestType.BRACKET);
     if (contests.length === 0) return;
     const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
     const sportEvents = new Map((await this.deps.sportEvents.findByIds(
@@ -184,12 +184,12 @@ export class LiveStandings implements DueNotifications {
         const contestEvents = contest.sportEventIds
           .map((id) => sportEvents.get(id))
           .filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
-        const due = isRosterSelectionType(contest.selectionType)
+        const due = isRosterContestType(contest.contestType)
           ? [
             ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
             ...await this.dueEventResults(contest, contestEvents, isDue),
           ]
-          : contest.selectionType === SelectionType.BRACKET
+          : contest.contestType === ContestType.BRACKET
             ? await this.dueBracketRound(contest, contestEvents, isDue)
             : await this.dueWeekResults(contest, contestEvents, isDue);
         for (const standings of due) {
@@ -278,7 +278,7 @@ export class LiveStandings implements DueNotifications {
       about: `${contest.id}:${latest.id}:week`,
       board: (lastPositions, league) => {
         const picksUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-        return contest.selectionType === SelectionType.SURVIVOR
+        return contest.contestType === ContestType.SURVIVOR
           ? this.survivorBoard(contest, latest, nextWeek, picksUrl, lastPositions)
           : this.pickEmBoard(contest, latest, nextWeek, picksUrl, lastPositions);
       },

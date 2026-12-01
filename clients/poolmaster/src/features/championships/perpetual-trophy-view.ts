@@ -1,10 +1,10 @@
-import { formatSelectionTypeName } from '@poolmaster/shared/domain';
+import { formatContestTypeName } from '@poolmaster/shared/domain';
 import type { PerpetualTrophyDto, PerpetualTrophyPlateDto } from '@/lib/api';
 import { joinNames } from './cup-view';
 
 /** A perpetual trophy's name, from what it is run on and its way of picking: "Super Bowl Squares". */
-export function perpetualTrophyName(trophy: Pick<PerpetualTrophyDto, 'name' | 'selectionType'>): string {
-  return `${trophy.name} ${formatSelectionTypeName(trophy.selectionType)}`;
+export function perpetualTrophyName(trophy: Pick<PerpetualTrophyDto, 'name' | 'contestType'>): string {
+  return `${trophy.name} ${formatContestTypeName(trophy.contestType)}`;
 }
 
 /**

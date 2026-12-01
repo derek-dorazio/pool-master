@@ -1502,7 +1502,7 @@ ruleTester.run('no-enum-string-literals', noEnumStringLiterals, {
   ],
   invalid: [
     { code: "if (contest.status === 'OPEN') {}", errors: [{ messageId: 'enumLiteral' }] },
-    // SelectionType's members carry doc comments; its values are found all the same.
+    // ContestType's members carry doc comments; its values are found all the same.
     { code: "type Mode = 'PICK_EM' | 'SURVIVOR';", errors: [{ messageId: 'enumLiteral' }, { messageId: 'enumLiteral' }] },
     // Optional chains and plain variables, which no-bare-enum-literals does not see.
     { code: "if (a?.status !== 'COMPLETED') {}", errors: [{ messageId: 'enumLiteral' }] },

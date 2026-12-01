@@ -1,5 +1,5 @@
 import type { ParticipantScoringDefinitionId } from '../contest-scoring';
-import type { SelectionType, Sport } from '../enums';
+import type { ContestType, Sport } from '../enums';
 
 /** A noun in its singular and plural, as the audience says it, read from the display strings. */
 export interface SportNoun {
@@ -22,12 +22,12 @@ export interface SportDefinition {
   sport: Sport;
   /** The sport's name as a heading or menu entry reads it: "Golf", "Horse racing". */
   name: string;
-  /** Selection types a commissioner may choose for this sport. Each has an engine. */
-  selectionTypes: readonly [SelectionType, ...SelectionType[]];
+  /** Contest types a commissioner may choose for this sport. Each has an engine. */
+  contestTypes: readonly [ContestType, ...ContestType[]];
   /** Scoring definitions a contest in this sport may rank by; the first is the default. */
   scoringDefinitions: readonly [ParticipantScoringDefinitionId, ...ParticipantScoringDefinitionId[]];
   /**
-   * What the sport's pick'em pools can be (#792). Present exactly when `selectionTypes` offers
+   * What the sport's pick'em pools can be (#792). Present exactly when `contestTypes` offers
    * PICK_EM: contest setup refuses a spread pool where it says no.
    */
   pickEm?: SportPickEm;

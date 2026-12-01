@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import {
   listEventSlotParticipants,
   listEventSlotTiers,
@@ -63,18 +63,18 @@ function useSlotTiersQuery(sportEventId: string, seasonSlotId: string, enabled: 
  * than holding the picks back.
  */
 export function useLineupPickValues(
-  selectionType: ContestDto['selectionType'] | undefined,
+  contestType: ContestDto['contestType'] | undefined,
   sportEventId: string,
   seasonSlotId: string,
   enabled: boolean,
 ): LineupPickValues | undefined {
-  const isTiered = selectionType === SelectionType.TIERED;
-  const isBudget = selectionType === SelectionType.BUDGET_PICK;
+  const isTiered = contestType === ContestType.TIERED;
+  const isBudget = contestType === ContestType.BUDGET_PICK;
   const fieldQuery = useSlotFieldQuery(sportEventId, seasonSlotId, enabled && (isTiered || isBudget));
   const tiersQuery = useSlotTiersQuery(sportEventId, seasonSlotId, enabled && isTiered);
   const eventQuery = useQuery({ ...sportEventQueryOptions(sportEventId), enabled: enabled && isBudget && sportEventId !== '' });
 
-  if (!selectionType) {
+  if (!contestType) {
     return undefined;
   }
   if ((!isTiered && !isBudget) || seasonSlotId === '') {

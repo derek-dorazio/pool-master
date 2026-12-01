@@ -2,7 +2,7 @@ import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { BackgroundJobType, ContestStatus, MatchSide, PeriodUnit, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, MatchSide, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import type {
   ContestResponse,
   LeagueContextResponse,
@@ -327,7 +327,7 @@ async function tieredGolfEvent(name: string, contestMadeOnIt: boolean) {
       status: 'SCHEDULED',
     },
   });
-  if (contestMadeOnIt) await templateForEvent(prisma, event.id, SelectionType.TIERED);
+  if (contestMadeOnIt) await templateForEvent(prisma, event.id, ContestType.TIERED);
   const tiers = [];
   for (const [index, tierKey] of TIER_KEYS.entries()) {
     tiers.push(await prisma.sportEventSlotTier.create({ data: { sportEventSlotId: (await tierSetSlot(prisma, event.id)).id, tierKey, tierNumber: index + 1 } }));
@@ -356,9 +356,9 @@ describe('Opening a contest (#1355)', () => {
       payload: {
         name: 'Read Once Picks',
         sportEventIds: [first.id],
-        selectionType: 'TIERED',
-        templateId: await templateForEvent(getPrisma(), first.id, SelectionType.TIERED),
-        configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+        contestType: 'TIERED',
+        templateId: await templateForEvent(getPrisma(), first.id, ContestType.TIERED),
+        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
     expect(created.statusCode).toBe(201);
@@ -477,7 +477,7 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
         squaresGame: await squaresGameCreate(prisma, game.id),
         name: `Read Once Squares ${suffix} ${number}`,
         status: 'ACTIVE',
-        selectionType: 'SQUARES',
+        contestType: 'SQUARES',
       },
     });
     const entry = await prisma.contestEntry.create({
@@ -749,7 +749,7 @@ async function openContestsOnScheduledEvent(options: { contests: 1 | 3 }) {
         ...(await contestOnEvents(prisma, [event.id, nextWeek.id])),
         name: `Read Once Changed ${suffix} ${number}`,
         status: 'OPEN',
-        selectionType: SelectionType.PICK_EM,
+        contestType: ContestType.PICK_EM,
         openedAt: new Date(),
       },
     });

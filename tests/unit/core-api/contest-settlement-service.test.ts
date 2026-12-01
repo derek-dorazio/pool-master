@@ -16,7 +16,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ContestStatus,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
   parseContestScoringSettings,
@@ -89,16 +89,16 @@ function entry(id: string, entryNumber: number, submitted: readonly string[]): C
  * against +2), so B wins the contest on the sum (-9 against -4). One counted golfer per event.
  */
 function world({
-  configJson = { selectionType: 'TIERED', picksPerTier: 1, countedScores: 1 },
+  configJson = { contestType: 'TIERED', picksPerTier: 1, countedScores: 1 },
   scoringRules = [parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8 })],
   contestCount = 1,
-  selectionType,
+  contestType,
   configurationReadFails = false,
 }: {
   configJson?: Record<string, unknown>;
   scoringRules?: ReturnType<typeof parseContestScoringSettings>[];
   contestCount?: number;
-  selectionType?: SelectionType;
+  contestType?: ContestType;
   configurationReadFails?: boolean;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
@@ -110,7 +110,7 @@ function world({
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], status: ContestStatus.ACTIVE, ...(selectionType && { selectionType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], status: ContestStatus.ACTIVE, ...(contestType && { contestType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);
@@ -196,7 +196,7 @@ function world({
       findByContest: configurationReadFails ? jest.fn().mockRejectedValue(new Error('database unavailable')) : jest.fn().mockResolvedValue({
         id: 'config-majors',
         contestId: 'majors',
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         configJson,
         createdAt: T,
         updatedAt: T,
@@ -397,7 +397,7 @@ describe('ContestSettlementService — a contest it cannot score', () => {
   // Settling under a guessed rule would pay the wrong entries, so each case skips the contest:
   // no standings, and the contest stays live to be settled again once its configuration is fixed.
   it.each([
-    ['no counting rule (countedScores missing)', { configJson: { selectionType: 'TIERED', picksPerTier: 1 } }],
+    ['no counting rule (countedScores missing)', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
     ['no participant scoring rule', { scoringRules: [] }],
     ['a scoring rule whose settings are invalid for its definition', { scoringRules: [parseContestScoringSettings('KNOCKOUT_ROUND_POINTS', { roundValues: 'not a table' })] }],
   ])('skips a contest with %s: no event or contest standings are written and it stays ACTIVE', async (_case, options) => {
@@ -515,15 +515,15 @@ describe('ContestSettlementService — edge cases', () => {
     await expect(w.service.settleFinishedGame(MASTERS, 'no-such-match')).resolves.toBe(0);
   });
 
-  it.each([SelectionType.BRACKET, SelectionType.PICK_EM])('fails the settlement of a %s contest when its rules cannot be read, rather than skipping it as unscorable', async (selectionType) => {
-    const w = world({ selectionType, configurationReadFails: true });
+  it.each([ContestType.BRACKET, ContestType.PICK_EM])('fails the settlement of a %s contest when its rules cannot be read, rather than skipping it as unscorable', async (contestType) => {
+    const w = world({ contestType, configurationReadFails: true });
     w.complete(MASTERS);
 
     await expect(w.service.settleFinishedSportEvent(MASTERS, { completedAt: T })).rejects.toThrow('database unavailable');
   });
 
-  it.each([SelectionType.BRACKET, SelectionType.SQUARES])('counts a %s contest settled but not completed when another settle completed it first', async (selectionType) => {
-    const w = world({ selectionType });
+  it.each([ContestType.BRACKET, ContestType.SQUARES])('counts a %s contest settled but not completed when another settle completed it first', async (contestType) => {
+    const w = world({ contestType });
     w.cancel(MASTERS);
     w.cancel(PGA);
     w.championship.beforeRecord = () => w.contests.set('majors', { ...w.contest(), status: ContestStatus.COMPLETED });
@@ -534,7 +534,7 @@ describe('ContestSettlementService — edge cases', () => {
   });
 
   it('hands the championship only the entries the final standings place', async () => {
-    const w = world({ selectionType: SelectionType.BRACKET });
+    const w = world({ contestType: ContestType.BRACKET });
     w.standings.push(
       { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', countingPickLimit: 1, scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T },
       { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, countingPickLimit: 1, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T },

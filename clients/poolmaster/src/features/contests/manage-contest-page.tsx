@@ -3,9 +3,9 @@ import {
   countParticipants,
   formatContestRules,
   formatEntriesPerTeam,
-  formatSelectionTypeName,
+  formatContestTypeName,
   PlanFeature,
-  SelectionType,
+  ContestType,
   type SportNoun,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
@@ -156,7 +156,7 @@ export function ManageContestPage() {
   }
 
   const isNotOpen = contest.status === ContestStatus.DRAFT;
-  const isTiered = contest.selectionType === SelectionType.TIERED;
+  const isTiered = contest.contestType === ContestType.TIERED;
   const activeTeamCount = leagueQuery.data?.activeTeamCount ?? 0;
   const { configuration } = managedContest;
   // Every event of a tiered contest has the same number of tiers; the server checks it.
@@ -169,7 +169,7 @@ export function ManageContestPage() {
   );
   const eventLabel = event.venue ? `${event.name} · ${event.venue}` : event.name;
   const isMultiEvent = contest.sportEvents.length > 1;
-  const canChangeEvent = !isMultiEvent && contest.selectionType !== SelectionType.SQUARES;
+  const canChangeEvent = !isMultiEvent && contest.contestType !== ContestType.SQUARES;
   const eventNamesById = new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, sportEvent.name]));
 
   return (
@@ -245,7 +245,7 @@ export function ManageContestPage() {
                 <Text as="div" variant="caption">
                   {isMultiEvent ? 'The first event starts ' : 'Starts '}
                   <DateDisplay tone="inherit" value={event.startDate} />.
-                  {contest.selectionType === SelectionType.RANDOM_DRAW
+                  {contest.contestType === ContestType.RANDOM_DRAW
                     ? ' Entries close when you run the draw, which must be before then.'
                     : ' Entries close then.'}
                 </Text>
@@ -257,7 +257,7 @@ export function ManageContestPage() {
             aside={isNotOpen ? <FixedNote /> : undefined}
             name="Format"
             testId="manage-contest-format"
-            value={formatSelectionTypeName(contest.selectionType)}
+            value={formatContestTypeName(contest.contestType)}
           />
           <SectionRow layout="setting" name="Rules" testId="manage-contest-rules" value={rules} />
           <SectionRow

@@ -229,14 +229,14 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
   });
 
   await test.step('create the squares contest on that game', async () => {
-    const created = await submitAndRead<{ contest: { id: string; contestFormat: string; selectionType: string } }>(
+    const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
       'create-contest-submit',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
     expect(created.contest.contestFormat).toBe('SQUARES');
-    expect(created.contest.selectionType).toBe('SQUARES');
+    expect(created.contest.contestType).toBe('SQUARES');
     state.contestId = created.contest.id;
     await expect(page.getByTestId('manage-contest-page')).toBeVisible();
   });

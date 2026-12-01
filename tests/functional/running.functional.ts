@@ -18,7 +18,7 @@ import {
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -162,7 +162,7 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
       body: {
         name: `Harbour Marathon Picks ${RUN}`,
         sportEventIds: [eventId],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         templateId: tieredTemplate.id,
       },
     });

@@ -9,7 +9,7 @@ import {
   getTieredRosterSize,
   PARTICIPANT_SCORING_DEFINITIONS,
   rankSortedScores,
-  SelectionType,
+  ContestType,
   UpsetBonusRule,
   type ContestRoundCoverage,
   type ContestScoringSettings,
@@ -38,7 +38,7 @@ export interface ContestLeaderboardCountingRule extends ContestCountingRule {
 
 /** What the leaderboard reads off a contest's configuration: its counting inputs and its scoring rules. */
 export interface ContestScoringConfigurationRow {
-  /** The contest's typed rules; every selection type's carry `countedScores` (#93). */
+  /** The contest's typed rules; every contest type's carry `countedScores` (#93). */
   configJson: ContestRules | null;
   /** The rounds the contest covers (#2014), from its template's listed slots. */
   coverage: ContestRoundCoverage;
@@ -120,20 +120,20 @@ export function resolveLineupSize(
   configJson: ContestRules | null | undefined,
   field: readonly Pick<SportEventParticipantView, 'valuation'>[],
 ): number | null {
-  switch (configJson?.selectionType) {
-    case SelectionType.BUDGET_PICK:
+  switch (configJson?.contestType) {
+    case ContestType.BUDGET_PICK:
       return configJson.rosterSize;
-    case SelectionType.RANDOM_DRAW:
+    case ContestType.RANDOM_DRAW:
       return configJson.picksPerEntry;
-    case SelectionType.TIERED: {
+    case ContestType.TIERED: {
       const tierCount = new Set(field.flatMap((row) => (row.valuation?.sportEventSlotTierId ? [row.valuation.sportEventSlotTierId] : []))).size;
       return tierCount === 0 ? null : getTieredRosterSize(tierCount, configJson.picksPerTier);
     }
     // Game-pick contests hold no lineup, so there is no "of M" to state.
-    case SelectionType.PICK_EM:
-    case SelectionType.BRACKET:
-    case SelectionType.SURVIVOR:
-    case SelectionType.SQUARES:
+    case ContestType.PICK_EM:
+    case ContestType.BRACKET:
+    case ContestType.SURVIVOR:
+    case ContestType.SQUARES:
     case undefined:
       return null;
   }

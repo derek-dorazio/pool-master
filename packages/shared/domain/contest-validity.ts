@@ -1,4 +1,4 @@
-import { ContestFormat, MatchFormat, ParticipantType, SelectionType } from './enums';
+import { ContestFormat, MatchFormat, ParticipantType, ContestType } from './enums';
 import { ScoringFamily } from './sports/scoring-family';
 
 /**
@@ -39,38 +39,38 @@ export function isContestFormatValidForEvent(playsMatches: boolean, contestForma
 }
 
 /**
- * The contest format each selection type plays (#716): a roster type picks field members, a
+ * The contest format each contest type plays (#716): a roster type picks field members, a
  * prediction type picks the winners of games, and squares (#711) claims boxes of a grid on one
  * game. A contest's two values always agree.
  */
-export const CONTEST_FORMAT_BY_SELECTION_TYPE = {
-  [SelectionType.TIERED]: ContestFormat.ROSTER,
-  [SelectionType.BUDGET_PICK]: ContestFormat.ROSTER,
-  [SelectionType.RANDOM_DRAW]: ContestFormat.ROSTER,
-  [SelectionType.PICK_EM]: ContestFormat.PREDICTION,
-  [SelectionType.BRACKET]: ContestFormat.PREDICTION,
-  [SelectionType.SURVIVOR]: ContestFormat.PREDICTION,
-  [SelectionType.SQUARES]: ContestFormat.SQUARES,
-} as const satisfies Record<SelectionType, ContestFormat>;
+export const CONTEST_FORMAT_BY_CONTEST_TYPE = {
+  [ContestType.TIERED]: ContestFormat.ROSTER,
+  [ContestType.BUDGET_PICK]: ContestFormat.ROSTER,
+  [ContestType.RANDOM_DRAW]: ContestFormat.ROSTER,
+  [ContestType.PICK_EM]: ContestFormat.PREDICTION,
+  [ContestType.BRACKET]: ContestFormat.PREDICTION,
+  [ContestType.SURVIVOR]: ContestFormat.PREDICTION,
+  [ContestType.SQUARES]: ContestFormat.SQUARES,
+} as const satisfies Record<ContestType, ContestFormat>;
 
-/** The selection types that pick field members. */
-export type RosterSelectionType = {
-  [Type in SelectionType]: (typeof CONTEST_FORMAT_BY_SELECTION_TYPE)[Type] extends typeof ContestFormat.ROSTER ? Type : never
-}[SelectionType];
-/** The selection types that pick the winners of games. */
-export type PredictionSelectionType = {
-  [Type in SelectionType]: (typeof CONTEST_FORMAT_BY_SELECTION_TYPE)[Type] extends typeof ContestFormat.PREDICTION ? Type : never
-}[SelectionType];
+/** The contest types that pick field members. */
+export type RosterContestType = {
+  [Type in ContestType]: (typeof CONTEST_FORMAT_BY_CONTEST_TYPE)[Type] extends typeof ContestFormat.ROSTER ? Type : never
+}[ContestType];
+/** The contest types that pick the winners of games. */
+export type PredictionContestType = {
+  [Type in ContestType]: (typeof CONTEST_FORMAT_BY_CONTEST_TYPE)[Type] extends typeof ContestFormat.PREDICTION ? Type : never
+}[ContestType];
 
-export function contestFormatForSelectionType(selectionType: SelectionType): ContestFormat {
-  return CONTEST_FORMAT_BY_SELECTION_TYPE[selectionType];
+export function contestFormatForContestType(contestType: ContestType): ContestFormat {
+  return CONTEST_FORMAT_BY_CONTEST_TYPE[contestType];
 }
 
-export function isPredictionSelectionType(selectionType: SelectionType): selectionType is PredictionSelectionType {
-  return contestFormatForSelectionType(selectionType) === ContestFormat.PREDICTION;
+export function isPredictionContestType(contestType: ContestType): contestType is PredictionContestType {
+  return contestFormatForContestType(contestType) === ContestFormat.PREDICTION;
 }
 
-/** Whether the selection type picks a lineup from the field: neither a prediction type nor squares. */
-export function isRosterSelectionType(selectionType: SelectionType): selectionType is RosterSelectionType {
-  return contestFormatForSelectionType(selectionType) === ContestFormat.ROSTER;
+/** Whether the contest type picks a lineup from the field: neither a prediction type nor squares. */
+export function isRosterContestType(contestType: ContestType): contestType is RosterContestType {
+  return contestFormatForContestType(contestType) === ContestFormat.ROSTER;
 }

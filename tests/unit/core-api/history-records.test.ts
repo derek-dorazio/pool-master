@@ -2,7 +2,7 @@
  * The record book (#873): each record ranked from the league's counted contest finishes and its
  * championships of years over, with every holder on a tie and the next best.
  */
-import { CupWeight, RecordType, SelectionType, isHallOfLameRecord, type LeagueYearFinish } from '@poolmaster/shared/domain';
+import { CupWeight, RecordType, ContestType, isHallOfLameRecord, type LeagueYearFinish } from '@poolmaster/shared/domain';
 import type { PerpetualTrophy } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { rankRecords, type RankedRecord } from '../../../packages/core-api/src/modules/history/records';
 
@@ -115,7 +115,7 @@ describe('rankRecords', () => {
       trophyId: 'masters',
       name: 'Masters Tournament',
       sportLeagueName: 'PGA Tour',
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       plates: plates.map(([year, contestId, winnerSquadIds]) => ({ year, contestId, winnerSquadIds })),
     });
     const repeat = (trophies: PerpetualTrophy[]) => record(rankRecords([], [], trophies, { hallOfLame: false }), RecordType.REPEAT_WINNER);
@@ -136,7 +136,7 @@ describe('rankRecords', () => {
     it('breaks a run on a year the league did not run the contest, and keeps wins of different trophies apart', () => {
       const best = repeat([
         trophy([[2026, 'masters-2026', ['eagles']], [2024, 'masters-2024', ['eagles']]]),
-        { ...trophy([[2026, 'bowl-2026', ['birdies']], [2025, 'bowl-2025', ['birdies']]]), trophyId: 'super-bowl', selectionType: SelectionType.SQUARES },
+        { ...trophy([[2026, 'bowl-2026', ['birdies']], [2025, 'bowl-2025', ['birdies']]]), trophyId: 'super-bowl', contestType: ContestType.SQUARES },
         { ...trophy([[2025, 'open-2025', ['eagles']]]), trophyId: 'us-open' },
       ]);
 

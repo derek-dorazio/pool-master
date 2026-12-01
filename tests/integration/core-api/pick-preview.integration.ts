@@ -3,7 +3,7 @@
  * answer their published shape, are for the league's commissioners, write nothing, and cost the
  * same SQL statements for a field (or a week) of 2 as of 20.
  */
-import { PickEmMode, SelectionType, SportEventStatus } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { expectDefined } from '../../support/expect-defined';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -25,9 +25,9 @@ beforeEach(() => cleanupTestData());
 
 type Viewer = Awaited<ReturnType<typeof seedLeagueWithTeams>>['commissioner'];
 
-const TIERED = { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 2 } as const;
-const BUDGET = { selectionType: SelectionType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } as const;
-const CONFIDENCE = { selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
+const TIERED = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 } as const;
+const BUDGET = { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } as const;
+const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false } as const;
 
 function preview(kind: 'roster' | 'games', leagueId: string, viewer: Viewer, payload: object) {
   return getApp().inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/pick-preview/${kind}`, headers: viewer.headers, payload });
@@ -69,7 +69,7 @@ describe('POST /leagues/:id/pick-preview/roster', () => {
     expect(parsed.success).toBe(true);
     const body = expectDefined(parsed.data);
 
-    expect(body).toMatchObject({ selectionType: SelectionType.TIERED, rosterSize: 2, pickCount: 2, isComplete: true, lineupSummary: null });
+    expect(body).toMatchObject({ contestType: ContestType.TIERED, rosterSize: 2, pickCount: 2, isComplete: true, lineupSummary: null });
     expect(body.selectionGroups).toHaveLength(2);
     expect(await storedRows()).toEqual(before);
   });
@@ -129,7 +129,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
     expect(parsed.success).toBe(true);
     const body = expectDefined(parsed.data);
 
-    expect(body).toMatchObject({ selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, gameCount: 2, pickedCount: 1 });
+    expect(body).toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, gameCount: 2, pickedCount: 1 });
     expect(body.games[0]?.pick).toEqual({ sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), sideNumber: AWAY_SIDE, confidence: 2 });
     expect(body.games.every((game) => !game.locked)).toBe(true);
     expect(await storedRows()).toEqual(before);

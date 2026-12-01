@@ -622,7 +622,7 @@ describe('My team › Trophies and past years', () => {
       trophyId: '11111111-1111-4111-8111-111111111111',
       name: 'Super Bowl',
       sportLeagueName: 'NFL',
-      selectionType: 'SQUARES',
+      contestType: 'SQUARES',
       plates: [
         { year: 2025, contestId: 'bowl-2025', winners: [mine, rival] },
         { year: 2024, contestId: 'bowl-2024', winners: [rival] },

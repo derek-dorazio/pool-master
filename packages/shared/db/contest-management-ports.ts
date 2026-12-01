@@ -35,7 +35,7 @@ export interface ContestConfigTemplateRepository {
   }): Promise<ContestConfigTemplate[]>;
   /**
    * Updates the template in one transaction. `slotDefinitionIds` replaces the slots it covers;
-   * `isDefault: true` first unsets the default of its sport league and selection type (#2010).
+   * `isDefault: true` first unsets the default of its sport league and contest type (#2010).
    */
   update(id: string, updates: ContestConfigTemplateUpdate): Promise<ContestConfigTemplate>;
   /** The sport league's slot definitions with these ids, as a template lists them (#2010); another league's are left out. */

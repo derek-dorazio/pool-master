@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { ContestStatus, SelectionType } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -88,7 +88,7 @@ describe('isContestPickingOver', () => {
   const started = { sportEventId: 'event-1', name: 'Event', startDate: '2026-01-10T18:00:00.000Z', endDate: null, status: 'IN_PROGRESS' as const, participantType: 'INDIVIDUAL' as const, scoringFamily: 'STROKE_PLAY' as const };
 
   it('calls a live lineup contest over once its events have started, and never one with no events at all', () => {
-    expect(isContestPickingOver({ selectionType: SelectionType.TIERED, status: ContestStatus.ACTIVE, sportEvents: [started] })).toBe(true);
-    expect(isContestPickingOver({ selectionType: SelectionType.TIERED, status: ContestStatus.ACTIVE, sportEvents: [] })).toBe(false);
+    expect(isContestPickingOver({ contestType: ContestType.TIERED, status: ContestStatus.ACTIVE, sportEvents: [started] })).toBe(true);
+    expect(isContestPickingOver({ contestType: ContestType.TIERED, status: ContestStatus.ACTIVE, sportEvents: [] })).toBe(false);
   });
 });

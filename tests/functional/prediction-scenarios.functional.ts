@@ -16,7 +16,7 @@ import {
   saveGamePicks,
   submitGamePicks,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestEntryStatus, ContestStatus, MatchSide, PickEmMode, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, MatchSide, PickEmMode, ContestType, Sport } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
@@ -102,10 +102,10 @@ const LEAGUES: readonly PlayoffLeague[] = [
  * league and year that starts within a few days for the file's event renamed, so the played copy
  * and the two contests' copies must never share a year, nor share one with another suite.
  */
-const SEASON = { played: 2095, [SelectionType.BRACKET]: 2096, [SelectionType.SURVIVOR]: 2097, [SelectionType.PICK_EM]: 2098 } as const;
+const SEASON = { played: 2095, [ContestType.BRACKET]: 2096, [ContestType.SURVIVOR]: 2097, [ContestType.PICK_EM]: 2098 } as const;
 
-const PREDICTION_TYPES = [SelectionType.BRACKET, SelectionType.SURVIVOR] as const;
-const ROWS = LEAGUES.flatMap((league) => PREDICTION_TYPES.map((selectionType) => ({ ...league, selectionType })));
+const PREDICTION_TYPES = [ContestType.BRACKET, ContestType.SURVIVOR] as const;
+const ROWS = LEAGUES.flatMap((league) => PREDICTION_TYPES.map((contestType) => ({ ...league, contestType })));
 
 async function cleanup(): Promise<void> {
   const db = getFunctionalPrisma();
@@ -203,12 +203,12 @@ async function playedResults(row: PlayoffLeague, tag: string) {
 type Team = NonNullable<GamePicksResponse['games'][number]['sides'][number]['predictedTeam']>;
 
 describe('SDK Functional: a bracket pool and a playoff survivor pool on every playoff league\'s test seed', () => {
-  it.each(ROWS.map((row) => [row.event, row.selectionType, row] as const))(
+  it.each(ROWS.map((row) => [row.event, row.contestType, row] as const))(
     '%s, %s: the entry that picks the real winners takes every point or survives every round, and the other is scored by the knockout rule',
-    async (_event, selectionType, row) => {
-      const tag = `${RUN}-${row.event}-${selectionType}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    async (_event, contestType, row) => {
+      const tag = `${RUN}-${row.event}-${contestType}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
       const played = await playedResults(row, tag);
-      const { eventId, field } = await loadCopy(row, tag, SEASON[selectionType], true);
+      const { eventId, field } = await loadCopy(row, tag, SEASON[contestType], true);
       const seed = playedSeedEvent(row.file, row.league, row.event);
       const a = admin.client;
       const nameOfRow = (rowId: string) => expectDefined(field.find((each) => each.id === rowId), rowId).participant.name;
@@ -227,15 +227,15 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
         body: {
           name: `Playoff Scenario ${tag}`,
           sportEventIds: [eventId],
-          templateId: await contestTemplateFor([eventId], selectionType),
-          selectionType,
-          configuration: selectionType === SelectionType.BRACKET
+          templateId: await contestTemplateFor([eventId], contestType),
+          contestType,
+          configuration: contestType === ContestType.BRACKET
             ? {
-              selectionType,
+              contestType,
               maxEntriesPerSquad: 1,
               scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues, upsetBonus: { rule: 'NONE' } } },
             }
-            : { selectionType, maxEntriesPerSquad: 1 },
+            : { contestType, maxEntriesPerSquad: 1 },
         },
       });
       expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
@@ -247,7 +247,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       const view = async (entrant: typeof perfect) =>
         expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data);
 
-      if (selectionType === SelectionType.BRACKET) {
+      if (contestType === ContestType.BRACKET) {
         // --- Both brackets filled in round by round, each round's games built on the picks before ---
         const fill = async (entrant: typeof perfect, choose: (roundNumber: number, sides: Team[]) => Team, tiebreakerValue: number) => {
           for (let roundNumber = 1; roundNumber <= played.rounds; roundNumber += 1) {
@@ -334,10 +334,10 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
   it('scores a point for each game an entry called on week 1 as played: every point to the entry that picked the winners, the home teams\' wins to the other', async () => {
     const week: PlayoffLeague = { sport: Sport.FOOTBALL, file: 'american-football-2025-nfl-weeks-test.json', league: 'NFL', event: 'NFL Week 1' };
     const tag = `${RUN}-nfl-week-1-pick-em`;
-    const { eventId, field } = await loadCopy(week, tag, SEASON[SelectionType.PICK_EM], true);
+    const { eventId, field } = await loadCopy(week, tag, SEASON[ContestType.PICK_EM], true);
     const seed = playedSeedEvent(week.file, week.league, week.event);
     const nameOfRow = (rowId: string) => expectDefined(field.find((each) => each.id === rowId), rowId).participant.name;
-    const players = new Map(oneEventOf(week.file, week.league, week.event)(tag, SEASON[SelectionType.PICK_EM]).sportLeagues[0].players
+    const players = new Map(oneEventOf(week.file, week.league, week.event)(tag, SEASON[ContestType.PICK_EM]).sportLeagues[0].players
       .map((player) => [player.key.replace(`${tag}-`, ''), player.name]));
     const matches = seed.matches ?? [];
     const winnerName = (matchNumber: number) => {
@@ -358,9 +358,9 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
       body: {
         name: `Pick'em Scenario ${tag}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], SelectionType.PICK_EM),
-        selectionType: SelectionType.PICK_EM,
-        configuration: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, maxEntriesPerSquad: 1 },
+        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM),
+        contestType: ContestType.PICK_EM,
+        configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, maxEntriesPerSquad: 1 },
       },
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
@@ -427,7 +427,7 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
     '%s, pick\'em: there are no draw picks, so the entry that calls every winner scores a point for each decided game and nothing for a draw, and the entry that picks every home team only for home wins',
     async (_event, week) => {
       const tag = `${RUN}-${week.event}-pick-em`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
-      const { eventId, seed, matches, nameOfRow, winnerName, commissioner, other, league } = await soccerWeek(week, tag, SEASON[SelectionType.PICK_EM]);
+      const { eventId, seed, matches, nameOfRow, winnerName, commissioner, other, league } = await soccerWeek(week, tag, SEASON[ContestType.PICK_EM]);
       const draws = matches.filter((match) => expectDefined(match.result).winnerSideNumber === null).length;
       const homeWins = matches.filter((match) => fileWinnerSide(match) === MatchSide.HOME).length;
       expect(draws).toBeGreaterThan(0);
@@ -438,9 +438,9 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
         body: {
           name: `Soccer Week ${tag}`,
           sportEventIds: [eventId],
-          templateId: await contestTemplateFor([eventId], SelectionType.PICK_EM),
-          selectionType: SelectionType.PICK_EM,
-          configuration: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, maxEntriesPerSquad: 1 },
+          templateId: await contestTemplateFor([eventId], ContestType.PICK_EM),
+          contestType: ContestType.PICK_EM,
+          configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, maxEntriesPerSquad: 1 },
         },
       });
       expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
@@ -485,16 +485,16 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
   it('Premier League Matchweek 1, Last Man Standing: a pick that wins survives the week, and a pick on a team that drew is out', async () => {
     const week = SOCCER_WEEKS[0];
     const tag = `${RUN}-premier-league-matchweek-1-survivor`;
-    const { eventId, seed, matches, nameOfRow, winnerName, commissioner, other, league } = await soccerWeek(week, tag, SEASON[SelectionType.SURVIVOR]);
+    const { eventId, seed, matches, nameOfRow, winnerName, commissioner, other, league } = await soccerWeek(week, tag, SEASON[ContestType.SURVIVOR]);
     const contest = await createContest({
       client: commissioner.client,
       path: { id: league.id },
       body: {
         name: `Soccer Week ${tag}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], SelectionType.SURVIVOR),
-        selectionType: SelectionType.SURVIVOR,
-        configuration: { selectionType: SelectionType.SURVIVOR, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 },
+        templateId: await contestTemplateFor([eventId], ContestType.SURVIVOR),
+        contestType: ContestType.SURVIVOR,
+        configuration: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 },
       },
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);

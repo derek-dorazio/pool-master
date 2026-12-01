@@ -58,7 +58,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     entryId: view.entryId,
     entryName: view.entryName,
     sportEventId: view.sportEventId,
-    selectionType: view.selectionType,
+    contestType: view.contestType,
     mode: view.mode,
     againstTheSpread: view.againstTheSpread,
     survivor: view.survivor,
@@ -115,7 +115,7 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
   const finalRounds = finalRoundsOfMatches(preview.games.map(({ match }) => match));
   return {
     sportEventId: preview.sportEventId,
-    selectionType: preview.selectionType,
+    contestType: preview.contestType,
     mode: preview.mode,
     againstTheSpread: preview.againstTheSpread,
     pickedCount: preview.pickedCount,

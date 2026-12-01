@@ -23,7 +23,7 @@ import type {
   ErrorEnvelope,
   LeagueContextResponse,
 } from '@poolmaster/shared/dto';
-import { ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -147,8 +147,8 @@ describe('Contest management integration', () => {
     sportEventId = sportEvent.id;
     // Every contest is made from a template and covers a slot it lists (#2014): the event plays one.
     templateIds = {
-      TIERED: await templateForEvent(prisma, sportEventId, SelectionType.TIERED),
-      BUDGET_PICK: await templateForEvent(prisma, sportEventId, SelectionType.BUDGET_PICK),
+      TIERED: await templateForEvent(prisma, sportEventId, ContestType.TIERED),
+      BUDGET_PICK: await templateForEvent(prisma, sportEventId, ContestType.BUDGET_PICK),
     };
 
     const topEventParticipant = await prisma.sportEventParticipant.create({
@@ -214,11 +214,11 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Masters Pick 6',
         sportEventIds: [sportEventId],
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateId: templateIds.TIERED,
         configuration: {
           maxEntriesPerSquad: 3,
-          selectionType: SelectionType.TIERED,
+          contestType: ContestType.TIERED,
           picksPerTier: 1,
           countedScores: 4,
         },
@@ -241,7 +241,7 @@ describe('Contest management integration', () => {
     expect(getRes.statusCode).toBe(200);
     const managedContest = getRes.json<ContestManagementResponse>().contest;
     expect(managedContest.id).toBe(contestId);
-    expect(managedContest.configuration).toMatchObject({ selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 });
+    expect(managedContest.configuration).toMatchObject({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
 
     // #117 — a draft takes no entries, not even its commissioner's.
     const draftEntryRes = await getApp().inject({
@@ -259,7 +259,7 @@ describe('Contest management integration', () => {
       headers: ownerHeaders,
       payload: {
         maxEntriesPerSquad: null,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         picksPerTier: 1,
         countedScores: 5,
       },
@@ -267,7 +267,7 @@ describe('Contest management integration', () => {
 
     expect(updateRes.statusCode).toBe(200);
     const updatedContest = updateRes.json<ContestManagementResponse>().contest;
-    expect(updatedContest.configuration).toMatchObject({ selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 5 });
+    expect(updatedContest.configuration).toMatchObject({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 5 });
     expect(updatedContest.configuration.maxEntriesPerSquad).toBeNull();
 
     const configuration = await getPrisma().contestConfiguration.findUniqueOrThrow({
@@ -321,7 +321,7 @@ describe('Contest management integration', () => {
       headers: ownerHeaders,
       payload: {
         maxEntriesPerSquad: null,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         picksPerTier: 1,
         countedScores: 4,
       },
@@ -355,7 +355,7 @@ describe('Contest management integration', () => {
     expect(templateRes.statusCode).toBe(200);
     const templates = templateRes.json<ContestConfigTemplateListResponse>().templates;
     expect(templates.length).toBeGreaterThan(0);
-    expect(templates[0].selectionType).toBe('TIERED');
+    expect(templates[0].contestType).toBe('TIERED');
 
     const defaultTemplate = templates.find(
       (template) => template.isDefault,
@@ -369,7 +369,7 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Masters Template Contest',
         sportEventIds: [sportEventId],
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateId: defaultTemplate.id,
       },
     });
@@ -377,14 +377,14 @@ describe('Contest management integration', () => {
     expect(createRes.statusCode).toBe(201);
     const createdContest = createRes.json<ContestResponse>().contest;
     expect(createdContest.status).toBe(ContestStatus.DRAFT);
-    expect(defaultTemplate.configuration.selectionType).toBe(SelectionType.TIERED);
+    expect(defaultTemplate.configuration.contestType).toBe(ContestType.TIERED);
 
     const configuration = await getPrisma().contestConfiguration.findUniqueOrThrow({
       where: { contestId: createdContest.id },
     });
     expect(configuration.configJson).toMatchObject({
-      selectionType: SelectionType.TIERED,
-      picksPerTier: defaultTemplate.configuration.selectionType === SelectionType.TIERED ? defaultTemplate.configuration.picksPerTier : undefined,
+      contestType: ContestType.TIERED,
+      picksPerTier: defaultTemplate.configuration.contestType === ContestType.TIERED ? defaultTemplate.configuration.picksPerTier : undefined,
     });
     expect(configuration.templateId).toBe(defaultTemplate.id);
   });
@@ -397,10 +397,10 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Invalid Masters Pick 6',
         sportEventIds: [sportEventId],
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateId: templateIds.TIERED,
         configuration: {
-          selectionType: 'BUDGET_PICK',
+          contestType: 'BUDGET_PICK',
         },
       },
     });
@@ -418,7 +418,7 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Empty Create',
         sportEventIds: [sportEventId],
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
       },
     });
 
@@ -428,8 +428,8 @@ describe('Contest management integration', () => {
     expect(body.error.code).toBe('CONTEST_CONFIGURATION_REQUIRED');
   });
 
-  // #245 — a selection type with no typed configuration yet is refused at the schema.
-  it('refuses a selection type that is not one of the enum\'s values with 400', async () => {
+  // #245 — a contest type with no typed configuration yet is refused at the schema.
+  it('refuses a contest type that is not one of the enum\'s values with 400', async () => {
     const createRes = await getApp().inject({
       method: 'POST',
       url: API_ROUTES.leagues.contests(leagueId),
@@ -437,9 +437,9 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Last Man Standing Create',
         sportEventIds: [sportEventId],
-        selectionType: 'LAST_MAN_STANDING',
+        contestType: 'LAST_MAN_STANDING',
         templateId: templateIds.TIERED,
-        configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
 
@@ -447,7 +447,7 @@ describe('Contest management integration', () => {
     expect(ErrorEnvelopeSchema.safeParse(createRes.json()).success).toBe(true);
   });
 
-  it('refuses PICK_EM sent with a tiered template as a ROSTER contest with 422 CONTEST_CONFIGURATION_INVALID, the template being for another selection type, creating nothing', async () => {
+  it('refuses PICK_EM sent with a tiered template as a ROSTER contest with 422 CONTEST_CONFIGURATION_INVALID, the template being for another contest type, creating nothing', async () => {
     const createRes = await getApp().inject({
       method: 'POST',
       url: API_ROUTES.leagues.contests(leagueId),
@@ -455,9 +455,9 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Pick Em As Roster',
         sportEventIds: [sportEventId],
-        selectionType: 'PICK_EM',
+        contestType: 'PICK_EM',
         templateId: templateIds.TIERED,
-        configuration: { selectionType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false },
+        configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', againstTheSpread: false },
       },
     });
 
@@ -466,7 +466,7 @@ describe('Contest management integration', () => {
     await expect(getPrisma().contest.count({ where: { leagueId, name: 'Pick Em As Roster' } })).resolves.toBe(0);
   });
 
-  it('refuses a budget contest whose rules are tiered with 422 CONTEST_RULES_SELECTION_TYPE_MISMATCH', async () => {
+  it('refuses a budget contest whose rules are tiered with 422 CONTEST_RULES_CONTEST_TYPE_MISMATCH', async () => {
     const createRes = await getApp().inject({
       method: 'POST',
       url: API_ROUTES.leagues.contests(leagueId),
@@ -474,14 +474,14 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Budget Create',
         sportEventIds: [sportEventId],
-        selectionType: 'BUDGET_PICK',
+        contestType: 'BUDGET_PICK',
         templateId: templateIds.BUDGET_PICK,
-        configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
 
     expect(createRes.statusCode).toBe(422);
-    expect(createRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_RULES_SELECTION_TYPE_MISMATCH');
+    expect(createRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_RULES_CONTEST_TYPE_MISMATCH');
   });
 
   it("refuses a contest from another sport league's own template with 422 CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH, and lists that template only for its league", async () => {
@@ -493,12 +493,12 @@ describe('Contest management integration', () => {
       data: {
         sportLeagueId: otherLeague.id,
         coverageMode: 'ONE_SLOT',
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateKey: `itest-league-${randomUUID().slice(0, 8)}`,
         name: 'LPGA-style preset',
         description: 'Another league\'s own template',
         sortOrder: 99,
-        configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       },
     });
     try {
@@ -509,7 +509,7 @@ describe('Contest management integration', () => {
         payload: {
           name: 'Other League Template',
           sportEventIds: [sportEventId],
-          selectionType: 'TIERED',
+          contestType: 'TIERED',
           templateId: leagueTemplate.id,
         },
       });
@@ -540,9 +540,9 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Unpriced Budget Create',
         sportEventIds: [sportEventId],
-        selectionType: 'BUDGET_PICK',
+        contestType: 'BUDGET_PICK',
         templateId: templateIds.BUDGET_PICK,
-        configuration: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
+        configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       },
     });
 
@@ -570,10 +570,10 @@ describe('Contest management integration', () => {
       payload: {
         name: 'Masters Template Override',
         sportEventIds: [sportEventId],
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateId: defaultTemplate.id,
         configuration: {
-          selectionType: SelectionType.TIERED,
+          contestType: ContestType.TIERED,
           picksPerTier: 1,
           countedScores: 3,
         },
@@ -586,7 +586,7 @@ describe('Contest management integration', () => {
     });
     expect(configuration.templateId).toBe(defaultTemplate.id);
     expect(configuration.configJson).toEqual({
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       picksPerTier: 1,
       countedScores: 3,
     });
@@ -603,9 +603,9 @@ describe('Contest management integration', () => {
         payload: {
           name,
           sportEventIds: [sportEventId],
-          selectionType: 'TIERED',
+          contestType: 'TIERED',
           templateId: templateIds.TIERED,
-          configuration: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+          configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
         },
       });
       expect(createRes.statusCode).toBe(201);

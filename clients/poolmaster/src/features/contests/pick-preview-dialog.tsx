@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { SelectionType, type Sport, type SportNoun } from '@poolmaster/shared/domain';
+import { ContestType, type Sport, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { useRef, useState } from 'react';
 import {
@@ -87,7 +87,7 @@ function RosterPickPreview({
     return <PreviewPending query={previewQuery} />;
   }
   const { selectionGroups } = preview;
-  const isBudget = preview.selectionType === SelectionType.BUDGET_PICK;
+  const isBudget = preview.contestType === ContestType.BUDGET_PICK;
   const expandedGroupId = chosenGroupId !== undefined ? chosenGroupId : getNextIncompleteGroupId(selectionGroups);
   return (
     <div className="space-y-4">
@@ -157,7 +157,7 @@ function GamePickPreview({
   const error = previewQuery.isError
     ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: PREVIEW_ERROR })}</Notice>
     : null;
-  if (preview.selectionType === SelectionType.BRACKET) {
+  if (preview.contestType === ContestType.BRACKET) {
     return (
       <div className="space-y-4">
         {error}
@@ -210,7 +210,7 @@ export function PickPreviewAction({
   leagueId,
   participant,
   rulesError,
-  selectionType,
+  contestType,
   surface = 'default',
   tierCount,
 }: {
@@ -221,14 +221,14 @@ export function PickPreviewAction({
   leagueId: string;
   participant: SportNoun;
   rulesError: string | null;
-  selectionType: SelectionType;
+  contestType: ContestType;
   /** `inverse` on a navy panel, such as a set-up contest's status panel. */
   surface?: 'default' | 'inverse';
   tierCount: number;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const previewRules = configuration ? previewRulesFor(configuration) : null;
-  const reason = pickPreviewUnavailableReason({ event, participant, rulesError, selectionType, tierCount })
+  const reason = pickPreviewUnavailableReason({ event, participant, rulesError, contestType, tierCount })
     ?? (previewRules === null ? 'Finish the rules to preview the picks page.' : null);
   const shownName = contestName.trim() || 'Untitled contest';
   const title = event === null || shownName.toLowerCase().includes(event.name.trim().toLowerCase())

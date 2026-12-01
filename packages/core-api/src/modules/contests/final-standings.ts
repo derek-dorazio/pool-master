@@ -1,5 +1,5 @@
 import type { ContestEntryRepository, ContestEntryStandingRepository } from '@poolmaster/shared/db';
-import { isRosterSelectionType, type Contest, type ParticipantScoringDefinitionId } from '@poolmaster/shared/domain';
+import { isRosterContestType, type Contest, type ParticipantScoringDefinitionId } from '@poolmaster/shared/domain';
 import { loadContestScoringConfiguration, type ContestLeaderboardReadDeps } from './contest-leaderboard-reads';
 import { resolveContestScoringDefinition } from './contest-leaderboard-calculator';
 
@@ -29,7 +29,7 @@ export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: 
     deps.entries.findByContestWithSquad(contest.id),
   ]);
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
-  const scoring = isRosterSelectionType(contest.selectionType) && standings.length > 0
+  const scoring = isRosterContestType(contest.contestType) && standings.length > 0
     ? resolveContestScoringDefinition(await loadContestScoringConfiguration(deps, contest))
     : null;
   return {

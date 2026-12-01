@@ -1,4 +1,4 @@
-import { SelectionType, Sport } from '../enums';
+import { ContestType, Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 
 /**
@@ -14,7 +14,7 @@ import type { SportDefinition } from './sport-definition';
 export const runningSportDefinition: SportDefinition = {
   sport: Sport.RUNNING,
   name: 'Running',
-  selectionTypes: [SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW],
+  contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW],
   scoringDefinitions: ['FINISH_POSITION_POINTS'],
   // An event run as several numbered races would read "Race 2".
 };

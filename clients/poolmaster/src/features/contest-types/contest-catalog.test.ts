@@ -17,14 +17,14 @@ function template(templateKey: string, overrides: Partial<ContestConfigTemplateD
     coverageMode: 'ALL_LISTED',
     slots: [],
     contestFormat: 'ROSTER',
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     templateKey,
     name: templateKey,
     description: `${templateKey}.`,
     sortOrder: 1,
     isDefault: false,
     active: true,
-    configuration: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
+    configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     rulesLimits: RULES_LIMITS,
     ...overrides,
   };
@@ -38,12 +38,12 @@ function golfCopies(templateKey: string, overrides: Partial<ContestConfigTemplat
 const TEMPLATES = [
   template('nfl-tiered-doubling-upset-bonus', { sortOrder: 2 }),
   template('nfl-tiered-doubling', { isDefault: true }),
-  template('nfl-survivor', { selectionType: 'SURVIVOR', isDefault: true, sortOrder: 4 }),
-  template('nfl-playoff-survivor', { selectionType: 'SURVIVOR', isDefault: true, sortOrder: 11 }),
-  template('nfl-squares', { selectionType: 'SQUARES', contestFormat: 'SQUARES', isDefault: true, sortOrder: 10 }),
+  template('nfl-survivor', { contestType: 'SURVIVOR', isDefault: true, sortOrder: 4 }),
+  template('nfl-playoff-survivor', { contestType: 'SURVIVOR', isDefault: true, sortOrder: 11 }),
+  template('nfl-squares', { contestType: 'SQUARES', contestFormat: 'SQUARES', isDefault: true, sortOrder: 10 }),
   template('cfp-tiered-doubling', { sportLeagueId: CFP, isDefault: true }),
   ...golfCopies('golf-tiered-pick-6', { isDefault: true }),
-  ...golfCopies('golf-budget-pick-6-best-4', { selectionType: 'BUDGET_PICK', isDefault: true, sortOrder: 3 }),
+  ...golfCopies('golf-budget-pick-6-best-4', { contestType: 'BUDGET_PICK', isDefault: true, sortOrder: 3 }),
   template('golf-tiered-top-four-tiers', { sportLeagueId: LPGA, sortOrder: 5 }),
 ];
 
@@ -89,7 +89,7 @@ describe('the contest types catalog', () => {
   it('gives a league with only formats every league of its sport plays a section of its own', () => {
     const catalog = buildLeagueContestCatalog([
       template('horse-racing-tiered', { sportLeagueId: 'us-thoroughbred', isDefault: true }),
-      template('horse-racing-budget', { sportLeagueId: 'us-thoroughbred', selectionType: 'BUDGET_PICK', isDefault: true }),
+      template('horse-racing-budget', { sportLeagueId: 'us-thoroughbred', contestType: 'BUDGET_PICK', isDefault: true }),
     ], [sportLeagueFixture({ id: 'us-thoroughbred', sport: 'HORSE_RACING', name: 'US Thoroughbred', displayOrder: 10 })]);
 
     expect(catalog.map(({ sport, groups }) => [sport, groups.map(({ name, urlSegment, tiles }) => [name, urlSegment, tiles.length])])).toEqual([
@@ -141,7 +141,7 @@ describe('the contest types catalog', () => {
   });
 
   it('lists a sport\'s leagues on the public page in their display order, the NFL before the College Football Playoff, with unordered leagues after them by name', () => {
-    const everyFootballLeague = [XFL, 'arena'].map((sportLeagueId) => template('football-pickem', { id: `pickem-${sportLeagueId}`, sportLeagueId, selectionType: 'PICK_EM' }));
+    const everyFootballLeague = [XFL, 'arena'].map((sportLeagueId) => template('football-pickem', { id: `pickem-${sportLeagueId}`, sportLeagueId, contestType: 'PICK_EM' }));
     const catalog = buildPublicContestCatalog([...TEMPLATES, ...everyFootballLeague], [
       sportLeagueFixture({ id: CFP, sport: 'FOOTBALL', name: 'NCAA Men\'s Football', displayOrder: 20 }),
       sportLeagueFixture({ id: XFL, sport: 'FOOTBALL', name: 'XFL', displayOrder: null }),
@@ -186,7 +186,7 @@ describe('the contest types catalog', () => {
 
   it('builds a sport\'s format tiles on the public page from its active leagues\' setups, never a switched-off league\'s', () => {
     const catalog = buildPublicContestCatalog([
-      template('f1-budget', { sportLeagueId: 'f1', selectionType: 'BUDGET_PICK', isDefault: true }),
+      template('f1-budget', { sportLeagueId: 'f1', contestType: 'BUDGET_PICK', isDefault: true }),
       template('nascar-tiered', { sportLeagueId: 'nascar', isDefault: true }),
     ], [
       sportLeagueFixture({ id: 'f1', sport: 'AUTO_RACING', name: 'Formula 1' }),

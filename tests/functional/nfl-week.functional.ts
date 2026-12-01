@@ -20,7 +20,7 @@ import {
 
   MatchSide,
   MatchStatus,
-  SelectionType,
+  ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
 import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
@@ -175,11 +175,11 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
       body: {
         name: `Week Knockout ${RUN}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], SelectionType.TIERED),
-        selectionType: SelectionType.TIERED,
+        templateId: await contestTemplateFor([eventId], ContestType.TIERED),
+        contestType: ContestType.TIERED,
         configuration: {
           maxEntriesPerSquad: 1,
-          selectionType: SelectionType.TIERED,
+          contestType: ContestType.TIERED,
           picksPerTier: 1,
           countedScores: 2,
           scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS', config: { roundValues: [1], upsetBonus: { rule: 'NONE' } } },

@@ -18,7 +18,7 @@ import {
   type Contest,
   LeagueMembershipStatus,
   LeagueRole,
-  SelectionType,
+  ContestType,
   SquadMembershipStatus,
 } from '@poolmaster/shared/domain';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
@@ -647,7 +647,7 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     const live = world.addContest(league.id, { status: ContestStatus.OPEN });
     world.addConfiguration(live.id);
     const mine = await service.createEntry(live.id, owner.id);
-    world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE, selectionType: SelectionType.SQUARES });
+    world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE, contestType: ContestType.SQUARES });
 
     const result = await service.listMyLeagueEntries(league.id, owner.id);
 

@@ -4,7 +4,7 @@ import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
 import {
   ParticipantScoringDefinitionIdSchema,
-  SelectionType,
+  ContestType,
   Sport,
   type SportDefinition,
   type SportNoun,
@@ -12,48 +12,48 @@ import {
   eventSportDefinition,
   getSportDefinition,
 } from '@poolmaster/shared/domain';
-import { hasWebEntryScreen, type WebEnterableSelectionType } from '../contest-entry-screens';
+import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
-import { SELECTION_TYPE_ICONS } from '../selection-type-icons';
+import { CONTEST_TYPE_ICONS } from '../contest-type-icons';
 
 /**
  * The ways of picking Create contest can offer: the ones the create contract accepts whose
  * entries have a screen to pick on here.
  */
-export type CreatableSelectionType = Extract<CreateContestRequest['selectionType'], WebEnterableSelectionType>;
+export type CreatableContestType = Extract<CreateContestRequest['contestType'], WebEnterableContestType>;
 
 /**
  * The ways of picking Create contest offers, one card each, with its own rules fields. A `Record`
  * over the creatable types, so a type that gains an entry screen must gain a card. Each card says
  * what it means in the sport's words.
  */
-export const FORMAT_CHOICES: Record<CreatableSelectionType, { describe: (participant: SportNoun) => string; icon: LucideIcon }> = {
-  [SelectionType.TIERED]: {
-    icon: SELECTION_TYPE_ICONS.TIERED,
+export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participant: SportNoun) => string; icon: LucideIcon }> = {
+  [ContestType.TIERED]: {
+    icon: CONTEST_TYPE_ICONS.TIERED,
     describe: ({ many }) => `Pick ${many} from each of the event's tiers, so the favorites are spread across every entry.`,
   },
-  [SelectionType.BUDGET_PICK]: {
-    icon: SELECTION_TYPE_ICONS.BUDGET_PICK,
+  [ContestType.BUDGET_PICK]: {
+    icon: CONTEST_TYPE_ICONS.BUDGET_PICK,
     describe: ({ one }) => `Every ${one} has a price. Pick a roster whose prices fit under the salary cap.`,
   },
-  [SelectionType.RANDOM_DRAW]: {
-    icon: SELECTION_TYPE_ICONS.RANDOM_DRAW,
+  [ContestType.RANDOM_DRAW]: {
+    icon: CONTEST_TYPE_ICONS.RANDOM_DRAW,
     describe: ({ many }) => `A sweepstake: nobody picks. Once entries are in, you run the draw and each entry is dealt ${many} at random.`,
   },
-  [SelectionType.PICK_EM]: {
-    icon: SELECTION_TYPE_ICONS.PICK_EM,
+  [ContestType.PICK_EM]: {
+    icon: CONTEST_TYPE_ICONS.PICK_EM,
     describe: () => 'Pick the winner of every game, week by week, straight up or ranked by confidence. Add the season\'s other weeks once the contest is created.',
   },
-  [SelectionType.BRACKET]: {
-    icon: SELECTION_TYPE_ICONS.BRACKET,
+  [ContestType.BRACKET]: {
+    icon: CONTEST_TYPE_ICONS.BRACKET,
     describe: () => 'Pick the winner of every game, all the way to the final: the whole bracket before it starts, or a second-chance bracket from a later round.',
   },
-  [SelectionType.SURVIVOR]: {
-    icon: SELECTION_TYPE_ICONS.SURVIVOR,
+  [ContestType.SURVIVOR]: {
+    icon: CONTEST_TYPE_ICONS.SURVIVOR,
     describe: () => 'Pick one team to win each week, never the same team twice. A loss puts the entry out; the last ones standing win. Add the season\'s other weeks once the contest is created.',
   },
-  [SelectionType.SQUARES]: {
-    icon: SELECTION_TYPE_ICONS.SQUARES,
+  [ContestType.SQUARES]: {
+    icon: CONTEST_TYPE_ICONS.SQUARES,
     describe: () => 'A 10x10 grid on one game. Members claim boxes, the numbers are drawn when the grid fills or 5 minutes before kickoff, and the box matching each team\'s last digit wins each quarter and the final score.',
   },
 };
@@ -69,18 +69,18 @@ export function definitionOfEvent(sport: Sport, events: readonly SportEventDto[]
  * screen to pick on here.
  */
 export function formatChoicesFor(sport: SportDefinition) {
-  return sport.selectionTypes
+  return sport.contestTypes
     .filter(hasWebEntryScreen)
-    .map((selectionType) => ({ selectionType, ...FORMAT_CHOICES[selectionType] }));
+    .map((contestType) => ({ contestType, ...FORMAT_CHOICES[contestType] }));
 }
 
-export const creatableSelectionTypes = Object.values(SelectionType).filter(hasWebEntryScreen) as [
-  CreatableSelectionType,
-  ...CreatableSelectionType[],
+export const creatableContestTypes = Object.values(ContestType).filter(hasWebEntryScreen) as [
+  CreatableContestType,
+  ...CreatableContestType[],
 ];
 
-export function isCreatableSelectionType(selectionType: SelectionType): selectionType is CreatableSelectionType {
-  return creatableSelectionTypes.some((creatable) => creatable === selectionType);
+export function isCreatableContestType(contestType: ContestType): contestType is CreatableContestType {
+  return creatableContestTypes.some((creatable) => creatable === contestType);
 }
 
 export const createContestFormSchema = z.object({
@@ -91,7 +91,7 @@ export const createContestFormSchema = z.object({
   roundValues: z.string(),
   scoringDefinitionId: ParticipantScoringDefinitionIdSchema,
   selectedTemplateId: z.string(),
-  selectionType: z.enum(creatableSelectionTypes),
+  contestType: z.enum(creatableContestTypes),
   sport: z.enum(Sport),
   sportEventId: z.string().min(1, 'Choose an event for the contest.'),
   /** The game a squares contest is played on (#711); empty for every other format. */
@@ -118,12 +118,12 @@ export function defaultPresetOf<Preset extends Pick<ContestConfigTemplateDto, 'i
  */
 export function leagueStartingFormatOf(
   templates: ContestConfigTemplateDto[],
-  isAvailable: (format: CreatableSelectionType) => boolean,
-): CreatableSelectionType | null {
+  isAvailable: (format: CreatableContestType) => boolean,
+): CreatableContestType | null {
   const formats = templates
     .filter((template) => template.isDefault)
     .sort((left, right) => left.sortOrder - right.sortOrder)
-    .map((template) => template.selectionType)
-    .filter((format): format is CreatableSelectionType => hasWebEntryScreen(format) && isAvailable(format));
+    .map((template) => template.contestType)
+    .filter((format): format is CreatableContestType => hasWebEntryScreen(format) && isAvailable(format));
   return formats.at(0) ?? null;
 }

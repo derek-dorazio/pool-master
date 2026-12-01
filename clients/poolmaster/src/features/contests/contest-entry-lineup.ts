@@ -1,6 +1,6 @@
 import {
-  type RosterSelectionType,
-  SelectionType,
+  type RosterContestType,
+  ContestType,
   formatDollars,
   toCents,
 } from '@poolmaster/shared/domain';
@@ -164,8 +164,8 @@ function respend(summary: BudgetLineupSummary, group: SelectionGroup): BudgetLin
 }
 
 /** Each roster type's lineup rules. A prediction contest has no lineup: its entries pick games. */
-export const LINEUP_RULES: Record<RosterSelectionType, LineupRules> & Partial<Record<SelectionType, LineupRules>> = {
-  [SelectionType.TIERED]: {
+export const LINEUP_RULES: Record<RosterContestType, LineupRules> & Partial<Record<ContestType, LineupRules>> = {
+  [ContestType.TIERED]: {
     applySelection: (selectionState, participantId, entryId) => {
       const pickedAtById = buildPickedAtById(selectionState, entryId);
       return withGroupSelection(selectionState, participantId, (group) =>
@@ -173,7 +173,7 @@ export const LINEUP_RULES: Record<RosterSelectionType, LineupRules> & Partial<Re
     },
     submitBlockedReason: () => null,
   },
-  [SelectionType.BUDGET_PICK]: {
+  [ContestType.BUDGET_PICK]: {
     applySelection: (selectionState, participantId) => {
       const next = withGroupSelection(selectionState, participantId, (group) =>
         getNextBudgetSelectedParticipantIds(group, participantId));
@@ -188,17 +188,17 @@ export const LINEUP_RULES: Record<RosterSelectionType, LineupRules> & Partial<Re
   },
   // Nobody picks in a random draw: the commissioner's draw deals every entry's golfers and
   // submits the entry, so a tap changes nothing and there is never anything to submit by hand.
-  [SelectionType.RANDOM_DRAW]: {
+  [ContestType.RANDOM_DRAW]: {
     applySelection: (selectionState) => selectionState,
     submitBlockedReason: () => 'Picks in this contest are dealt by the commissioner’s draw, so there is nothing to submit.',
   },
 };
 
 /**
- * The lineup rules for a contest's selection type, or null for a prediction type, whose entries
+ * The lineup rules for a contest's type, or null for a prediction type, whose entries
  * pick the winners of games rather than a lineup from the field.
  */
-export function lineupRulesFor(selectionType: SelectionType): LineupRules | null {
-  return LINEUP_RULES[selectionType] ?? null;
+export function lineupRulesFor(contestType: ContestType): LineupRules | null {
+  return LINEUP_RULES[contestType] ?? null;
 }
 

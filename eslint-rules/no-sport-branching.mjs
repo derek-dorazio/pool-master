@@ -2,7 +2,7 @@
  * Banned: deciding behaviour by comparing a sport to a value (#602).
  *
  * What differs between sports lives in one of two places: the sport registry
- * (`packages/shared/domain/sports/`, data such as vocabulary and allowed selection types) or
+ * (`packages/shared/domain/sports/`, data such as vocabulary and allowed contest types) or
  * the sport's scoring family (behaviour such as storing and scoring results). A comparison
  * like `event.sport === Sport.GOLF` anywhere else is a guard the next sport has to find by
  * hand; before #602 there were fifteen of them. `rules/architecture-rules.md` §4

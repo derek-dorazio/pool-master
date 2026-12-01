@@ -1,6 +1,6 @@
 import type { ContestConfigTemplateDto } from '@/lib/api';
-import { formatSelectionTypeName } from '@poolmaster/shared/domain';
-import { SELECTION_TYPE_ICONS } from '@/features/contests/selection-type-icons';
+import { formatContestTypeName } from '@poolmaster/shared/domain';
+import { CONTEST_TYPE_ICONS } from '@/features/contests/contest-type-icons';
 import { Eyebrow, Heading, HelpTip, LinkButton, Text, Tile } from '@/features/shared/ui';
 import type { ContestTypeTile } from './contest-catalog';
 
@@ -17,14 +17,14 @@ interface ContestTypeTileCardProps {
 
 /** A contest type: its format, its default template by name and description, and its variations. */
 export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestTypeTileCardProps) {
-  const Icon = SELECTION_TYPE_ICONS[tile.selectionType];
+  const Icon = CONTEST_TYPE_ICONS[tile.contestType];
   const { featured, variations } = tile;
   const featuredPath = createPathFor?.(featured);
   return (
     <Tile className="flex h-full flex-col gap-3" data-testid={`${testId}-${featured.templateKey}`} padding="sm">
       <Eyebrow className="flex items-center gap-2" tone="muted">
         <Icon aria-hidden="true" className="h-4 w-4" />
-        {formatSelectionTypeName(tile.selectionType)}
+        {formatContestTypeName(tile.contestType)}
       </Eyebrow>
       <div className="space-y-1">
         <Heading level={4} variant="subtitle">{featured.name}</Heading>

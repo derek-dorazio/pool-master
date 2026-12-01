@@ -69,7 +69,7 @@ checked, return typed error codes rather than free-text reasons, and need no pre
 in-memory snapshot of every tier, entry and pick. Do not reintroduce that shape — pure rule
 functions belong as helpers inside the service #324 creates.
 
-Each selection type has its engine in an exhaustive registry keyed by `SelectionType`
+Each contest type has its engine in an exhaustive registry keyed by `ContestType`
 (`selection-engines/registry.ts`): `TIERED`, `BUDGET_PICK` and `RANDOM_DRAW`, and the type
 system refuses a value with no engine. The random-draw engine refuses every selection; its picks
 come from the draw (`dealRandomDraw`, a seeded and replayable round-robin deal), which
@@ -180,7 +180,7 @@ paces (`notified-provider-cadence.ts`).
 | Layer | Files | Purpose |
 |-------|-------|---------|
 | `domain/` | `enums.ts`, `types.ts`, `contest-scoring.ts`, `contest-management-types.ts` | Domain interfaces, enum types, and the participant scoring definitions (direction, unit, format) |
-| `domain/sports/` | `registry.ts`, `golf.ts`, `horse-racing.ts` | The sport registry: one `SportDefinition` per sport (scoring family, selection types, default rounds and tier layout, vocabulary, round labels). See `rules/architecture-rules.md` §4 *Sport extension* |
+| `domain/sports/` | `registry.ts`, `golf.ts`, `horse-racing.ts` | The sport registry: one `SportDefinition` per sport (scoring family, contest types, default rounds and tier layout, vocabulary, round labels). See `rules/architecture-rules.md` §4 *Sport extension* |
 | `db/` | `ports.ts` | 25+ repository port interfaces (hexagonal architecture) |
 
 ### Key Domain Concepts
@@ -188,7 +188,7 @@ paces (`notified-provider-cadence.ts`).
 | Concept | Values |
 |---------|--------|
 | **Sports** | GOLF (a Postgres enum since #603; a sport is added with the code that serves it) |
-| **Selection Types** | TIERED, BUDGET_PICK, RANDOM_DRAW |
+| **Contest Types** | TIERED, BUDGET_PICK, RANDOM_DRAW |
 | **Contest Lifecycle** | DRAFT → OPEN → ACTIVE → COMPLETED |
 
 ---

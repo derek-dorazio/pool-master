@@ -9,7 +9,7 @@ import {
   submitContestEntry,
   unselectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture, contestTemplateFor } from './builders';
 import {
   cleanupFunctionalData,
@@ -161,7 +161,7 @@ async function seedRoomGuardFixture() {
 
   const { contestId } = await seedContestFixture(league.id, {
     name: 'Draft Functional Contest',
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
   });
 
   const commissionerEntry = await enterContest({
@@ -236,10 +236,10 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
 
   const { contestId } = await seedContestFixture(league.id, {
     name: 'Budget Functional Contest',
-    selectionType: SelectionType.BUDGET_PICK,
+    contestType: ContestType.BUDGET_PICK,
     configuration: {
       configJson: {
-        selectionType: SelectionType.BUDGET_PICK,
+        contestType: ContestType.BUDGET_PICK,
         rosterSize: options.rosterSize ?? 1,
         countedScores: 1,
       },
@@ -363,10 +363,10 @@ async function seedTieredDraftFixture(options: {
   });
   const { contestId } = await seedContestFixture(league.id, {
     name: 'Tiered Draft Functional Contest',
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
     configuration: {
       // The contest's picks per tier, which every event tier takes (#479).
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: picksFromTier, countedScores: 1 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: picksFromTier, countedScores: 1 },
     },
   });
 
@@ -579,7 +579,7 @@ describe('SDK Functional: Roster Selection', () => {
 
     expect(stateResponse.data).toBeDefined();
     expect(stateResponse.data?.contestId).toBe(fixture.contestId);
-    expect(stateResponse.data?.selectionType).toBe(SelectionType.BUDGET_PICK);
+    expect(stateResponse.data?.contestType).toBe(ContestType.BUDGET_PICK);
     expect(stateResponse.data?.myEntryId).toBe(fixture.commissionerEntryId);
     expect(stateResponse.data?.rosterSize).toBe(1);
     expect(stateResponse.data?.pickHistories).toHaveLength(0);
@@ -643,7 +643,7 @@ describe('SDK Functional: Roster Selection', () => {
     const fullRoom = await pickFor(fixture.firstEventParticipantId);
     expect(fullRoom.response?.status).toBe(200);
     expect(fullRoom.data?.lineupSummary).toEqual({
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
       salaryCap,
       spent: 8300,
       remaining: salaryCap - 8300,
@@ -755,7 +755,7 @@ describe('SDK Functional: Roster Selection', () => {
 
     expect(stateResponse.data).toBeDefined();
     expect(stateResponse.data?.contestId).toBe(fixture.contestId);
-    expect(stateResponse.data?.selectionType).toBe(SelectionType.TIERED);
+    expect(stateResponse.data?.contestType).toBe(ContestType.TIERED);
     expect(stateResponse.data?.myEntryId).toBe(fixture.entryId);
     expect(stateResponse.data?.selectedEntryId).toBe(fixture.entryId);
     expect(stateResponse.data?.selectionGroups).toHaveLength(1);
@@ -893,9 +893,9 @@ describe('SDK Functional: Roster Selection', () => {
       body: {
         name: 'Two Per Tier Contest',
         sportEventIds: [event.sportEventId],
-        templateId: await contestTemplateFor([event.sportEventId], SelectionType.TIERED),
-        selectionType: SelectionType.TIERED,
-        configuration: { maxEntriesPerSquad: 1, selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 4 },
+        templateId: await contestTemplateFor([event.sportEventId], ContestType.TIERED),
+        contestType: ContestType.TIERED,
+        configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 },
       },
     });
     expect(created.response?.status).toBe(201);

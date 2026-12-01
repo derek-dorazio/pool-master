@@ -497,7 +497,7 @@ export interface EmailEventHeader {
 
 /** A contest's way to play, on its card: "Tiered" and its How to Play picture. */
 export interface EmailContestFormat {
-  /** As formatSelectionTypeName names it. */
+  /** As formatContestTypeName names it. */
   name: string;
   /** From buildEmailFormatImageUrl. */
   imageUrl: string;
@@ -505,7 +505,7 @@ export interface EmailContestFormat {
 
 /** A default contest setup offered on an event, drawn as a tile that is one link. */
 export interface ContestSetupTile {
-  /** Its way to play, as formatSelectionTypeName names it: "Tiered". */
+  /** Its way to play, as formatContestTypeName names it: "Tiered". */
   formatName: string;
   /** The setup's name, "Tiered: 1 golfer per tier, best 4 count"; the tile leaves out the format. */
   name: string;

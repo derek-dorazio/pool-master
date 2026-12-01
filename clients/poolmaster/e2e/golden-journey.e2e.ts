@@ -467,13 +467,13 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
       await page.getByTestId('contest-name').fill(e2eName('Budget', run.runId));
       await page.getByTestId('contest-budget-roster-size').fill(String(BUDGET_ROSTER_SIZE));
       await page.getByTestId('contest-budget-counted-scores').fill(String(BUDGET_ROSTER_SIZE));
-      const created = await submitAndRead<{ contest: { id: string; selectionType: string } }>(
+      const created = await submitAndRead<{ contest: { id: string; contestType: string } }>(
         page,
         'create-contest-submit',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contests`,
       );
-      expect(created.contest.selectionType).toBe('BUDGET_PICK');
+      expect(created.contest.contestType).toBe('BUDGET_PICK');
       state.budgetContestId = created.contest.id;
 
       await expect(page.getByTestId('manage-contest-page')).toBeVisible();
@@ -1482,7 +1482,7 @@ async function readManagedContest(page: Page, leagueId: string, contestId: strin
 type ManagedContestRead = {
   contest: {
     status: string;
-    /** The stored rules, one shape per selection type (#93), with the configuration's ids. */
+    /** The stored rules, one shape per contest type (#93), with the configuration's ids. */
     configuration: { id: string; contestId: string } & Record<string, unknown>;
   };
 };

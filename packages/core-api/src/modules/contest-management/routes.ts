@@ -72,7 +72,7 @@ export function contestManagementModule(
         },
         422: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_RULES_SELECTION_TYPE_MISMATCH — the rules are of another selection type than the contest\'s. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event\'s tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.',
+          description: 'CONTEST_RULES_CONTEST_TYPE_MISMATCH — the rules are of another contest type than the contest\'s. CONTEST_TIER_FIELD_OUT_OF_RANGE — the tiered rules do not fit the event\'s tiers. CONTEST_BUDGET_FIELD_OUT_OF_RANGE — counted scores above the roster size.',
         },
       },
     },
@@ -102,7 +102,7 @@ export function contestManagementModule(
         },
         422: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event\'s tiers; edit the draft first. CONTEST_RULES_SELECTION_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their selection type\'s checks. CONTEST_SELECTION_TYPE_NOT_ALLOWED — the event\'s sport no longer offers the contest\'s selection type.',
+          description: 'CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event\'s tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type\'s checks. CONTEST_TYPE_NOT_ALLOWED — the event\'s sport no longer offers the contest\'s type.',
         },
       },
     },

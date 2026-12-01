@@ -12,7 +12,7 @@ import {
   CupTrophy,
   CupWeight,
   SummaryTile,
-  SelectionType,
+  ContestType,
   TeamIconKey,
   TrophyKind,
   type LeagueYearFinish,
@@ -68,7 +68,7 @@ function build({ hallOfLameVisible = true }: { hallOfLameVisible?: boolean } = {
       contest: {
         id,
         name: id,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         sportLeagueName: 'PGA Tour',
         completedAt: completedAt === null ? null : new Date(completedAt),
         championshipYear: completedAt === null ? 2026 : new Date(completedAt).getUTCFullYear(),
@@ -122,7 +122,7 @@ describe('HistoryService (#837)', () => {
     for (const year of [2024, 2025]) {
       finishes.seriesContests.push({ leagueId: LEAGUE, contest: {
         id: `masters-${year}`,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         cupWeight: CupWeight.NORMAL,
         slotDefinitionIds: ['masters'],
         eventName: 'Masters Tournament',
@@ -149,7 +149,7 @@ describe('HistoryService (#837)', () => {
       contest(`masters-${year}`, `${year}-04-14T00:00:00.000Z`, { name: `Masters Pick 6 ${year}` });
       finishes.seriesContests.push({ leagueId: LEAGUE, contest: {
         id: `masters-${year}`,
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         cupWeight: CupWeight.NORMAL,
         slotDefinitionIds: ['masters'],
         eventName: 'Masters Tournament',

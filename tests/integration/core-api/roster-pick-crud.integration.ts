@@ -19,7 +19,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { ParticipantType, SelectionType } from '@poolmaster/shared/domain';
+import { ParticipantType, ContestType } from '@poolmaster/shared/domain';
 import type {
   ContestEntryResponse,
   ContestResponse,
@@ -90,7 +90,7 @@ describe('RosterPick CRUD integration', () => {
       },
     });
     sportEventParticipantId = sportEventParticipant.id;
-    const templateId = await templateForEvent(prisma, sportEvent.id, SelectionType.TIERED);
+    const templateId = await templateForEvent(prisma, sportEvent.id, ContestType.TIERED);
 
     const contestRes = await getApp().inject({
       method: 'POST',
@@ -99,11 +99,11 @@ describe('RosterPick CRUD integration', () => {
       payload: {
         name: 'Roster Pick CRUD Contest',
         sportEventIds: [sportEvent.id],
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateId,
         configuration: {
           maxEntriesPerSquad: 1,
-          selectionType: SelectionType.TIERED,
+          contestType: ContestType.TIERED,
           picksPerTier: 1,
           countedScores: 1,
         },

@@ -1,5 +1,5 @@
 import { getChampionshipCalendar } from '@poolmaster/shared/generated/hey-api';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -25,9 +25,9 @@ describe('SDK Functional: the championship calendar (#2021)', () => {
     const earliestCurrentSeason = Math.min(...currentSeasons.map((row) => expectDefined(row.currentSeason).championshipYear));
     expect(await calendar()).toEqual({ currentYear: earliestCurrentSeason, years: [{ championshipYear: earliestCurrentSeason, isClosed: false, closesAfter: [], unfinishedContests: [] }] });
 
-    const { contestId: openId } = await seedContestFixture(league.id, { name: 'Open 2026 pool', selectionType: SelectionType.TIERED });
+    const { contestId: openId } = await seedContestFixture(league.id, { name: 'Open 2026 pool', contestType: ContestType.TIERED });
     const later = await anySeason(prisma, 2027);
-    const liveLater = await prisma.contest.create({ data: { leagueId: league.id, ...later, name: 'Live 2027 pool', status: 'ACTIVE', selectionType: 'TIERED' } });
+    const liveLater = await prisma.contest.create({ data: { leagueId: league.id, ...later, name: 'Live 2027 pool', status: 'ACTIVE', contestType: 'TIERED' } });
     const opened = await calendar();
     expect(opened.currentYear).toBe(2027);
     expect(opened.years.map((year) => [year.championshipYear, year.isClosed, year.unfinishedContests])).toEqual([

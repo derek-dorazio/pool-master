@@ -110,7 +110,7 @@ async function seedFixture(): Promise<FormatFixture> {
       ...(await contestOnEvents(prisma, [sportEvent.id])),
       name: `Invariant Contest ${suffix}`,
       status: 'OPEN',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
     },
   });
   const entry = await prisma.contestEntry.create({

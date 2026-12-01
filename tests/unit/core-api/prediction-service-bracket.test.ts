@@ -13,7 +13,7 @@ import {
   MatchSide,
   SportEventParticipantStatus,
   PickOutcome,
-  SelectionType,
+  ContestType,
   UpsetBonusRule,
   contestEntryEventStatus,
   contestEntryEventTiebreaker,
@@ -69,11 +69,11 @@ function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<
   const contest = world.addContest(league.id, {
     name: 'Bracket pool',
     status: ContestStatus.OPEN,
-    selectionType: SelectionType.BRACKET,
+    contestType: ContestType.BRACKET,
     sportEventIds: [sportEvent.id],
   });
   const configuration = world.addConfiguration(contest.id, {
-    configJson: { selectionType: SelectionType.BRACKET },
+    configJson: { contestType: ContestType.BRACKET },
   });
   const rules = [knockoutScoringRule(configuration.id, {
     roundValues: [1, 2, 4, 8],
@@ -143,7 +143,7 @@ describe('PredictionService on a bracket — filling it in', () => {
     const context = setup();
     const view = await context.service.getGamePicks(context.input);
 
-    expect(view).toMatchObject({ selectionType: SelectionType.BRACKET, mode: null, gameCount: 7, pickedCount: 0, tiebreakerValue: null, canSubmit: false });
+    expect(view).toMatchObject({ contestType: ContestType.BRACKET, mode: null, gameCount: 7, pickedCount: 0, tiebreakerValue: null, canSubmit: false });
     expect(predicted(view, 1)).toEqual(['T1', 'T8']);
     expect(predicted(view, 5)).toEqual([null, null]);
     expect(game(view, 5).sides.map((side) => side.team)).toEqual([null, null]);
@@ -448,7 +448,7 @@ describe('PredictionService on a bracket — a team withdrawn after the draw (#7
 });
 
 describe('PredictionService.previewGames on a bracket setup, before it is saved', () => {
-  const BRACKET_RULES = { selectionType: SelectionType.BRACKET } as const;
+  const BRACKET_RULES = { contestType: ContestType.BRACKET } as const;
   const eventId = (context: ReturnType<typeof setup>) => context.input.sportEventId;
   const previewed = (games: readonly Pick<GamePickGame, 'match' | 'sides'>[], matchNumber: number) => {
     const each = expectDefined(games.find((row) => row.match.matchNumber === matchNumber));
@@ -460,7 +460,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
 
     const preview = await context.service.previewGames({ sportEventId: eventId(context), rules: BRACKET_RULES, picks: CHALK.slice(0, 2) });
 
-    expect(preview.selectionType).toBe(SelectionType.BRACKET);
+    expect(preview.contestType).toBe(ContestType.BRACKET);
     expect(preview.gameCount).toBe(7);
     expect(preview.pickedCount).toBe(2);
     expect(previewed(preview.games, 5)).toEqual(['T1', 'T4']);

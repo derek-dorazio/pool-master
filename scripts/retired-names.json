@@ -1,5 +1,5 @@
 {
-  "$comment": "Retired names and how many uses production source still has (scripts/check-retired-names.mjs; rules/review-triggers.md §10). Counts only go down: run the check with --update after a cleanup. When a plan or code pass retires a name, add it with its owner ticket under $owners and declare the new entry in scripts/baseline-raises.json (reason \"retired by #N\").",
+  "$comment": "Retired names and how many uses production source still has (scripts/check-retired-names.mjs; rules/review-triggers.md \u00a710). Counts only go down: run the check with --update after a cleanup. When a plan or code pass retires a name, add it with its owner ticket under $owners and declare the new entry in scripts/baseline-raises.json (reason \"retired by #N\").",
   "$owners": {
     "ROUND_NAMES_FROM_FINAL": "#2006 (9): slot definition name, or the display string for its kind",
     "roundLabel": "#2006 (9): slot name or slot kind word; SportDefinition.roundLabel deleted",
@@ -181,7 +181,7 @@
     "blocksManualRelease": "#2049 (14b): each release check's holds (ReleaseCheckHold) on the API",
     "AUTO_RELEASE_DAYS_MAX": "#2049 (14b): AUTO_RELEASE_DAYS_RANGE, sent as the league's autoReleaseDaysRange",
     "templateVersion": "#2051 (15c): the template a contest was made from is its templateId; no version kept",
-    "PrismaContestFormat": "#2051 (15c): the contest format follows from the selection type (contestFormatForSelectionType)",
+    "PrismaContestFormat": "#2051 (15c): the contest format follows from the selection type (contestFormatForContestType)",
     "PredictedResult": "#2016 (17 A): no tie picks; a pick names its team and side",
     "predictedResult": "#2016 (17 A): no tie picks; a pick names its team and side",
     "PrismaPredictedResult": "#2016 (17 A): no tie picks; the column and type are dropped",
@@ -199,7 +199,10 @@
     "matchesByMatchweek": "#2311 (10h-1d): matches are placed by their slot's code (gameSlotCodeOf)",
     "NflScopeKind": "#2311 (10h-1d): a regular-season week is read by its slot's code; only the postseason has an id",
     "scopeOfGame": "#2311 (10h-1d): a game is placed by its slot's code (gameSlotCodeOf)",
-    "seasonTypeOf": "#2311 (10h-1d): only the postseason is read by its id"
+    "seasonTypeOf": "#2311 (10h-1d): only the postseason is read by its id",
+    "SelectionType": "#2192 (15.d): ContestType, one value per contest we offer",
+    "selectionType": "#2192 (15.d): contestType",
+    "selection_type": "#2192 (15.d): contest_type"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -399,5 +402,8 @@
   "matchesByMatchweek": 0,
   "NflScopeKind": 0,
   "scopeOfGame": 0,
-  "seasonTypeOf": 0
+  "seasonTypeOf": 0,
+  "SelectionType": 0,
+  "selectionType": 0,
+  "selection_type": 0
 }

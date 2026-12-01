@@ -1,10 +1,10 @@
-import type { ChampionshipCalendarInput, CupWeight, LeagueYearFinish, LeagueYearReview, SelectionType } from '../domain';
+import type { ChampionshipCalendarInput, CupWeight, LeagueYearFinish, LeagueYearReview, ContestType } from '../domain';
 
 /** A contest that went final, as a year's contest list names it (#837). */
 export interface FinalContest {
   id: string;
   name: string;
-  selectionType: SelectionType;
+  contestType: ContestType;
   /** The sports league its events are in, such as "PGA Tour". */
   sportLeagueName: string;
   /** When it went final; null for a contest completed before the time was kept. */
@@ -23,11 +23,11 @@ export type FinalContestFilter = { championshipYear: number; finishedSince?: Dat
 /**
  * A final contest of exactly one event (#874): what a perpetual trophy is built from. Until #2024
  * a trophy is keyed by the slot definitions the event covers (#2010): each Season has a slot of
- * each, so the same definitions and selection type again is the same contest run again.
+ * each, so the same definitions and contest type again is the same contest run again.
  */
 export interface SeriesContest {
   id: string;
-  selectionType: SelectionType;
+  contestType: ContestType;
   cupWeight: CupWeight;
   /** The slot definitions of the event's Season slots, in play order; empty for an event with none. */
   slotDefinitionIds: string[];

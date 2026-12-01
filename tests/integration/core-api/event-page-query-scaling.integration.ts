@@ -9,7 +9,7 @@
  * Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { SelectionType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
@@ -48,11 +48,11 @@ function removeScalingPages() {
 async function nflOfferTemplates() {
   const templates = await getPrisma().contestConfigTemplate.findMany({
     where: { templateKey: { in: ['nfl-squares', 'nfl-bracket-doubling'] } },
-    select: { id: true, sportLeagueId: true, selectionType: true },
+    select: { id: true, sportLeagueId: true, contestType: true },
   });
-  return [SelectionType.SQUARES, SelectionType.BRACKET].map((selectionType) => {
-    const template = templates.find((each) => each.selectionType === selectionType);
-    if (template === undefined) throw new Error(`The NFL has no seeded ${selectionType} template.`);
+  return [ContestType.SQUARES, ContestType.BRACKET].map((contestType) => {
+    const template = templates.find((each) => each.contestType === contestType);
+    if (template === undefined) throw new Error(`The NFL has no seeded ${contestType} template.`);
     return { sportLeagueId: template.sportLeagueId, templateId: template.id };
   });
 }

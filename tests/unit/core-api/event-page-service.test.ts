@@ -8,7 +8,7 @@ import {
   ContestOpening,
   ContestOpeningReason,
   EventPageOfferState,
-  SelectionType,
+  ContestType,
   Sport,
   TemplateCoverageMode,
   type ContestConfigTemplate,
@@ -28,7 +28,7 @@ function template(id: string, configJson: ContestConfigTemplate['configJson']): 
     sportLeagueId: 'nfl',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     slots: [],
-    selectionType: configJson.selectionType,
+    contestType: configJson.contestType,
     templateKey: id,
     name: id,
     description: id,
@@ -48,7 +48,7 @@ function offer(id: string, overrides: Partial<EventPageOffer>): EventPageOffer {
   return {
     id,
     eventPageId: PAGE.id,
-    template: template(`${id}-template`, { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 }),
+    template: template(`${id}-template`, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }),
     sortOrder: 1,
     isPrimary: false,
     ...overrides,
@@ -56,11 +56,11 @@ function offer(id: string, overrides: Partial<EventPageOffer>): EventPageOffer {
 }
 
 const TIERED = offer('tiered', {
-  template: template('cw-tiered', { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 }),
+  template: template('cw-tiered', { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
   isPrimary: true,
 });
 const BRACKET = offer('bracket', {
-  template: template('nfl-bracket', { selectionType: SelectionType.BRACKET }),
+  template: template('nfl-bracket', { contestType: ContestType.BRACKET }),
   sortOrder: 2,
 });
 const SQUARES = offer('squares', { sortOrder: 3 });
@@ -95,8 +95,8 @@ function build(options: {
       reads.openings += 1;
       return (sportEventId, setup) => {
         asked.push({ sportEventId, setup });
-        // Keyed by the event, or by the event and the setup's selection type for one setup alone.
-        const key = `${sportEventId}:${setup.selectionType}`;
+        // Keyed by the event, or by the event and the setup's contest type for one setup alone.
+        const key = `${sportEventId}:${setup.contestType}`;
         const opening = options.openings?.[key] ?? options.openings?.[sportEventId] ?? ContestOpening.OPEN;
         const closesAt = opening === ContestOpening.CLOSED ? null : options.closesAt?.[key] ?? options.closesAt?.[sportEventId] ?? DEFAULT_CLOSES_AT;
         // A NOT_YET offer waits for release here; the reason is passed through as the API gives it.
@@ -166,15 +166,15 @@ describe('EventPageService', () => {
     expect(eventPagesChangeAt([{ page: PAGE, offers: [] }])).toBeNull();
   });
 
-  it('asks about each offer by its template\'s selection type and the Season slot it would start at (#2015)', async () => {
+  it('asks about each offer by its template\'s contest type and the Season slot it would start at (#2015)', async () => {
     const { service, asked } = build({ slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] } });
 
     await service.getPage('football', 'championship-weekend');
 
     expect(asked.map((each) => each.setup)).toEqual([
-      { selectionType: SelectionType.TIERED, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { selectionType: SelectionType.BRACKET, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { selectionType: SelectionType.SQUARES, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.TIERED, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.BRACKET, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.SQUARES, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
     ]);
   });
 

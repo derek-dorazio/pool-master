@@ -1,4 +1,4 @@
-import { ContestStatus, isPredictionSelectionType, MatchStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, isPredictionContestType, MatchStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type { Contest, SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
 
 /** What a live contest's progress counts: its one event's games, or its weeks or events. */
@@ -17,14 +17,14 @@ export type ContestProgress = { played: number; total: number; unit: ContestProg
  * `games` are the contest's one event's games; only a one-event prediction contest reads them.
  */
 export function describeContestProgress(
-  contest: Pick<Contest, 'selectionType' | 'status'>,
+  contest: Pick<Contest, 'contestType' | 'status'>,
   events: readonly Pick<SportEvent, 'status'>[],
   games: readonly Pick<SportEventRoundMatch, 'status'>[],
 ): ContestProgress | null {
   if (contest.status !== ContestStatus.ACTIVE) {
     return null;
   }
-  const isPrediction = isPredictionSelectionType(contest.selectionType);
+  const isPrediction = isPredictionContestType(contest.contestType);
   if (events.length > 1) {
     const counted = events.filter((event) => event.status !== SportEventStatus.CANCELLED);
     if (counted.length === 0) {
@@ -47,6 +47,6 @@ export function describeContestProgress(
 }
 
 /** Whether a contest's progress counts its one event's games, which the list then reads. */
-export function countsEventGames(contest: Pick<Contest, 'selectionType' | 'sportEventIds' | 'status'>): boolean {
-  return contest.status === ContestStatus.ACTIVE && isPredictionSelectionType(contest.selectionType) && contest.sportEventIds.length === 1;
+export function countsEventGames(contest: Pick<Contest, 'contestType' | 'sportEventIds' | 'status'>): boolean {
+  return contest.status === ContestStatus.ACTIVE && isPredictionContestType(contest.contestType) && contest.sportEventIds.length === 1;
 }

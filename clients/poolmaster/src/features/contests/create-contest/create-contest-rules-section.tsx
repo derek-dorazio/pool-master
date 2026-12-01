@@ -18,6 +18,7 @@ export function CreateContestRulesSection({
   salaryCap,
   ScoringFields,
   scoringError,
+  scoresPicks,
   sportDefinition,
   tierCount,
   values,
@@ -30,6 +31,8 @@ export function CreateContestRulesSection({
   /** The scoring definition's own inputs, or null when it takes none. */
   ScoringFields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
   scoringError: string | null;
+  /** Whether the contest type scores an entry's picks, as the API says (`contestFormat`). */
+  scoresPicks: boolean;
   sportDefinition: SportDefinition;
   tierCount: number;
   values: CreateContestFormValues;
@@ -46,7 +49,7 @@ export function CreateContestRulesSection({
         onChange={onChange}
         participant={sportVocabulary(sportDefinition).participant}
         salaryCap={salaryCap}
-        selectionType={values.selectionType}
+        contestType={values.contestType}
         tierCount={tierCount}
         values={values}
       />
@@ -54,7 +57,7 @@ export function CreateContestRulesSection({
       {ScoringFields ? (
         <ScoringFields
           onChange={onChange}
-          selectionType={values.selectionType}
+          scoresPicks={scoresPicks}
           values={values}
           vocabulary={sportVocabulary(sportDefinition)}
         />

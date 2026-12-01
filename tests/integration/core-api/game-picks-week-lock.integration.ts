@@ -10,7 +10,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   PickEmMode,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   contestEntryEventStatus,
 } from '@poolmaster/shared/domain';
@@ -111,14 +111,14 @@ async function seedPickedWeek() {
       ...(await contestOnEvents(prisma, [event.id])),
       name: `Week lock ${seeded.suffix}`,
       status: ContestStatus.OPEN,
-      selectionType: SelectionType.PICK_EM,
+      contestType: ContestType.PICK_EM,
     },
   });
   await prisma.contestConfiguration.create({
     data: {
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
     },
   });
   const entry = await prisma.contestEntry.create({

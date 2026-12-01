@@ -153,7 +153,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
       data: {
         sportLeagueId,
         coverageMode: 'ONE_SLOT',
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateKey: `delete-guard-${randomUUID()}`,
         name: 'Delete Guard Setup',
         description: 'A setup that keeps its sport league.',

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { getSelectionState, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { ContestEntryStatus, SelectionType } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { getLogger } from '@/lib/logger';
 import { ErrorState, formatDateTimeDisplay, LoadingState, Notice, refetchFailed, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
@@ -295,7 +295,7 @@ export function RosterContestEntryPage() {
       await queryClient.cancelQueries({ queryKey: selectionStateQueryKey });
       const previousSelectionState = queryClient.getQueryData<SelectionState>(selectionStateQueryKey);
 
-      const lineupRules = previousSelectionState ? lineupRulesFor(previousSelectionState.selectionType) : null;
+      const lineupRules = previousSelectionState ? lineupRulesFor(previousSelectionState.contestType) : null;
       if (previousSelectionState && lineupRules) {
         queryClient.setQueryData<SelectionState>(
           selectionStateQueryKey,
@@ -419,7 +419,7 @@ export function RosterContestEntryPage() {
   const entrySummary = entryQuery.data?.entry ?? null;
   const myEntryIds = contest.myEntryIds ?? [];
   const isMyEntry = myEntryIds.includes(entryId);
-  const isRandomDraw = contest.selectionType === SelectionType.RANDOM_DRAW;
+  const isRandomDraw = contest.contestType === ContestType.RANDOM_DRAW;
   const shownEventId = selectionState.sportEventId;
   const shownEvent = contest.sportEvents.find((sportEvent) => sportEvent.sportEventId === shownEventId) ?? null;
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
@@ -452,11 +452,11 @@ export function RosterContestEntryPage() {
     && selectedTiebreakerValue !== null
     && Number.isFinite(selectedTiebreakerValue)
     && tiebreaker.options.includes(selectedTiebreakerValue);
-  const isBudget = contest.selectionType === SelectionType.BUDGET_PICK;
+  const isBudget = contest.contestType === ContestType.BUDGET_PICK;
   const lineupSummary = picksHidden ? null : selectionState.lineupSummary ?? null;
   const submitBlockedReason = picksHidden
     ? null
-    : lineupRulesFor(contest.selectionType)?.submitBlockedReason(selectionState) ?? null;
+    : lineupRulesFor(contest.contestType)?.submitBlockedReason(selectionState) ?? null;
   const finalSubmitDisabled =
     !isMyEntry
     || !isEditable
@@ -576,7 +576,7 @@ export function RosterContestEntryPage() {
           help: isBudget
             ? `Tap ${participantNoun.many} to add them to your lineup, keeping the total under the salary cap. Picks save as you tap and lock when the event starts.`
             : `Open each tier and tap the ${participantNoun.many} you want, up to the tier's picks. Picks save as you tap and lock when the event starts.`,
-          link: { label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.selectionType) },
+          link: { label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) },
         } : null}
         isBudget={isBudget}
         isBusy={pickChangeMutation.isPending}

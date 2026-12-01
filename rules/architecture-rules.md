@@ -470,7 +470,7 @@ family, never by finding guards scattered through the code:
 - **The sport registry is frozen and shrinking.** `packages/shared/domain/sports/` is what is
   left of the old design, which kept per-sport facts in code: default tournament format,
   default round count, round labels and round-name arrays, period layouts, pick'em and
-  shoot-out flags, selection types and scoring definitions. Each is a model column or row in
+  shoot-out flags, contest types and scoring definitions. Each is a model column or row in
   the league model plan, and the slice that owns it deletes it from the registry
   (`scripts/retired-names.json` names the owner of each). Until then **nothing is added**: no
   `SportDefinition` field and no new export from the folder (`rules:check:sport-registry-frozen`

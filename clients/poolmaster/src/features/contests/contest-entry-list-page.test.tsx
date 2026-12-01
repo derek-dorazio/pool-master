@@ -194,7 +194,7 @@ function primeMocks(opts?: {
   entriesPerContest?: number;
   /** The league plan's entries per contest; the contest's own cap unless given. */
   planEntriesPerContest?: number;
-  selectionType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SQUARES' | 'SURVIVOR';
+  contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SQUARES' | 'SURVIVOR';
   allEntryCount?: number;
   /** The event's field rows' tier ids and prices, by field row id; none unless given. */
   field?: Record<string, { tierId?: string; price?: number }>;
@@ -215,8 +215,8 @@ function primeMocks(opts?: {
         id: 'contest-1',
         name: 'Masters Pick 6',
         status: contestStatus,
-        contestFormat: opts?.selectionType === 'PICK_EM' || opts?.selectionType === 'BRACKET' || opts?.selectionType === 'SURVIVOR' ? 'PREDICTION' : 'ROSTER',
-        selectionType: opts?.selectionType ?? 'TIERED',
+        contestFormat: opts?.contestType === 'PICK_EM' || opts?.contestType === 'BRACKET' || opts?.contestType === 'SURVIVOR' ? 'PREDICTION' : 'ROSTER',
+        contestType: opts?.contestType ?? 'TIERED',
         leagueId: 'league-1',
         sport: 'GOLF',
         sportUrlSegment: 'golf',
@@ -510,7 +510,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('shows a budget entry\'s picks dearest first with their prices, and what they cost of the cap on its status line', async () => {
-    primeMocks({ entries: [MINE], selectionType: 'BUDGET_PICK', field: { 'sep-1': { price: 12_000 }, 'sep-2': { price: 9_500 } }, salaryCap: 50_000 });
+    primeMocks({ entries: [MINE], contestType: 'BUDGET_PICK', field: { 'sep-1': { price: 12_000 }, 'sep-2': { price: 9_500 } }, salaryCap: 50_000 });
 
     renderContestBoard();
 
@@ -525,7 +525,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('shows a random draw entry\'s drawn picks by name with nothing beside them, reading nothing of the event', async () => {
-    primeMocks({ entries: [MINE], selectionType: 'RANDOM_DRAW' });
+    primeMocks({ entries: [MINE], contestType: 'RANDOM_DRAW' });
 
     renderContestBoard();
 
@@ -586,7 +586,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('opens the viewer\'s pick\'em entry to every game of the week, each with its kickoff and the entry\'s pick, with ✎ to its pick screen', async () => {
-    primeMocks({ selectionType: 'PICK_EM', entries: [MINE] });
+    primeMocks({ contestType: 'PICK_EM', entries: [MINE] });
     listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
     getEventBracketMock.mockResolvedValue({ data: { matches: week2EventGamesFixture() } });
     getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({
@@ -609,7 +609,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('leaves a pick\'em entry\'s status line at "Submitted", naming no team, even with its week\'s picks already loaded', async () => {
-    primeMocks({ selectionType: 'PICK_EM', entries: [MINE] });
+    primeMocks({ contestType: 'PICK_EM', entries: [MINE] });
     listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
     getEventBracketMock.mockResolvedValue({ data: { matches: week2EventGamesFixture() } });
     getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({
@@ -624,7 +624,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('names the team on the status line of the viewer\'s own survivor entry, by the week it is picked for, and another team\'s pick nowhere', async () => {
-    primeMocks({ selectionType: 'SURVIVOR', entries: [MINE, THEIRS] });
+    primeMocks({ contestType: 'SURVIVOR', entries: [MINE, THEIRS] });
     listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
     getGamePicksMock.mockResolvedValue({ data: survivorWeekFixture({
       status: 'SUBMITTED',
@@ -641,7 +641,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('shows a squares contest\'s board as its entry list, with no Entries section below it, since every entry is on the board by its boxes', async () => {
-    primeMocks({ selectionType: 'SQUARES', entries: [MINE, THEIRS] });
+    primeMocks({ contestType: 'SQUARES', entries: [MINE, THEIRS] });
     getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
 
     renderContestBoard();
@@ -656,7 +656,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function scrollIntoView(this: Element) {
       scrolled.push(this);
     });
-    primeMocks({ selectionType: 'SQUARES', entries: [MINE, THEIRS] });
+    primeMocks({ contestType: 'SQUARES', entries: [MINE, THEIRS] });
     getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
 
     renderContestBoard('?entry=entry-1');
@@ -669,7 +669,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('shades nothing for another team\'s squares entry a link names before lock', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
-    primeMocks({ selectionType: 'SQUARES', entries: [MINE, buildEntry({ id: 'entry-2', squadId: 'squad-other', squadName: 'Other Team', name: 'Other Team 1' })] });
+    primeMocks({ contestType: 'SQUARES', entries: [MINE, buildEntry({ id: 'entry-2', squadId: 'squad-other', squadName: 'Other Team', name: 'Other Team 1' })] });
     getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
 
     renderContestBoard('?entry=entry-2');
@@ -683,7 +683,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('opens another team\'s squares entry a commissioner\'s link names, shading its boxes and claiming for it until they choose another', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
-    primeMocks({ role: 'COMMISSIONER', selectionType: 'SQUARES', entries: [MINE, buildEntry({ id: 'entry-2', squadId: 'squad-other', squadName: 'Other Team', name: 'Other Team 1' })] });
+    primeMocks({ role: 'COMMISSIONER', contestType: 'SQUARES', entries: [MINE, buildEntry({ id: 'entry-2', squadId: 'squad-other', squadName: 'Other Team', name: 'Other Team 1' })] });
     getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
 
     renderContestBoard('?entry=entry-2');
@@ -694,7 +694,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('gives a bracket entry of the viewer\'s a bracket icon before its name, "Edit bracket" to its pick page, in place of ✎, and another team\'s entry none', async () => {
-    primeMocks({ selectionType: 'BRACKET', entries: [MINE, THEIRS] });
+    primeMocks({ contestType: 'BRACKET', entries: [MINE, THEIRS] });
 
     renderContestBoard();
 
@@ -799,7 +799,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   it('tells a commissioner a squares board appears once the contest opens', async () => {
-    primeMocks({ contestStatus: 'DRAFT', role: 'COMMISSIONER', selectionType: 'SQUARES' });
+    primeMocks({ contestStatus: 'DRAFT', role: 'COMMISSIONER', contestType: 'SQUARES' });
 
     renderContestBoard();
 

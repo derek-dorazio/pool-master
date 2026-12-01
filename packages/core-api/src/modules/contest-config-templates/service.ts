@@ -26,10 +26,10 @@ export class ContestConfigTemplateNotFoundError extends Error {
   }
 }
 
-/** A template's rules must be its own selection type's shape (#93). */
+/** A template's rules must be its own contest type's shape (#93). */
 export class ContestConfigTemplateRulesMismatchError extends Error {
-  constructor(templateSelectionType: string, rulesSelectionType: string) {
-    super(`This template is ${templateSelectionType}, so its configuration must be ${templateSelectionType} rules, not ${rulesSelectionType}.`);
+  constructor(templateContestType: string, rulesContestType: string) {
+    super(`This template is ${templateContestType}, so its configuration must be ${templateContestType} rules, not ${rulesContestType}.`);
     this.name = 'ContestConfigTemplateRulesMismatchError';
   }
 }
@@ -116,20 +116,20 @@ export class ContestConfigTemplateService {
     if (!existing) {
       throw new ContestConfigTemplateNotFoundError(templateId);
     }
-    if (input.configuration && input.configuration.selectionType !== existing.selectionType) {
+    if (input.configuration && input.configuration.contestType !== existing.contestType) {
       this.logger.warn({
         templateId,
-        templateSelectionType: existing.selectionType,
-        rulesSelectionType: input.configuration.selectionType,
-      }, 'contest template admin update refused for rules of another selection type');
-      throw new ContestConfigTemplateRulesMismatchError(existing.selectionType, input.configuration.selectionType);
+        templateContestType: existing.contestType,
+        rulesContestType: input.configuration.contestType,
+      }, 'contest template admin update refused for rules of another contest type');
+      throw new ContestConfigTemplateRulesMismatchError(existing.contestType, input.configuration.contestType);
     }
 
     await this.assertCoverageFits(existing, input);
 
     // Only an active template can be the default: deactivating one takes its default off, and
     // an inactive one cannot take the default from an active one. Taking the default unsets the
-    // one its sport league and selection type had, in the same write (#2010).
+    // one its sport league and contest type had, in the same write (#2010).
     const nextIsDefault = (input.active ?? existing.active)
       ? input.isDefault ?? existing.isDefault
       : false;
@@ -158,7 +158,7 @@ export class ContestConfigTemplateService {
 
   /**
    * Refuses an edit whose slots do not fit (#2010): every listed definition its own sport league's,
-   * and the listed slots fitting the coverage mode, the selection type and the knockout round
+   * and the listed slots fitting the coverage mode, the contest type and the knockout round
    * values (#2177), whichever of them the edit changes. An edit of none is
    * checked too, so a template already out of line cannot be saved again as it is.
    */
@@ -172,7 +172,7 @@ export class ContestConfigTemplateService {
     }
     const problem = templateCoverageProblem({
       coverageMode: input.coverageMode ?? existing.coverageMode,
-      selectionType: existing.selectionType,
+      contestType: existing.contestType,
       configJson: input.configuration ?? existing.configJson,
     }, slots);
     if (problem !== null) {

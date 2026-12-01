@@ -1,5 +1,5 @@
 import { FormField, Input, Select } from '@/features/shared/ui';
-import { isPredictionSelectionType, UpsetBonusRule } from '@poolmaster/shared/domain';
+import { UpsetBonusRule } from '@poolmaster/shared/domain';
 import type { ScoringSettingsFieldsProps } from './contest-scoring-settings';
 
 /** A finish-position contest's points table and its "did not finish" value (#622). */
@@ -39,10 +39,9 @@ export function FinishPositionPointsFields({ onChange, values, vocabulary }: Sco
  * A knockout contest's points for a win in each round and its upset bonus (#699). In a bracket
  * (#721) the same settings score the entry's correct picks rather than the teams it holds.
  */
-export function KnockoutRoundPointsFields({ onChange, selectionType, values, vocabulary }: ScoringSettingsFieldsProps) {
+export function KnockoutRoundPointsFields({ onChange, scoresPicks, values, vocabulary }: ScoringSettingsFieldsProps) {
   const team = vocabulary.participant.one;
   const round = vocabulary.round.one;
-  const scoresPicks = isPredictionSelectionType(selectionType);
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <FormField

@@ -20,7 +20,7 @@ import {
   ContestStatus,
   MatchSide,
   MatchStatus,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   SurvivorWeekOutcome,
   type ContestEntry,
@@ -76,11 +76,11 @@ function setup(options: { untimedLaterRounds?: boolean } = {}) {
   const contest = world.addContest(league.id, {
     name: 'Playoff survivor',
     status: ContestStatus.OPEN,
-    selectionType: SelectionType.SURVIVOR,
+    contestType: ContestType.SURVIVOR,
     sportEventIds: [playoffs.id],
   });
   world.addConfiguration(contest.id, {
-    configJson: { selectionType: SelectionType.SURVIVOR },
+    configJson: { contestType: ContestType.SURVIVOR },
   });
 
   const users = new Map<Name, string>();

@@ -2,7 +2,7 @@
  * The league championship against Postgres (#863): the queries the championship reads.
  */
 import { randomUUID } from 'node:crypto';
-import { CupWeight, SelectionType } from '@poolmaster/shared/domain';
+import { CupWeight, ContestType } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaChampionshipRepository, PrismaLeagueYearReviewRepository } from '../../../packages/core-api/src/adapters';
 import {
@@ -57,7 +57,7 @@ async function seedLeague() {
         status: options.status ?? 'COMPLETED',
         cupWeight: options.cupWeight ?? 'NORMAL',
         endsAt: options.endsAt ?? null,
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
       },
     });
     return { ...created, sportEventIds };
@@ -147,8 +147,8 @@ describe('PrismaChampionshipRepository (#863)', () => {
 
     const contests = await repo.findFinalContests(league.id, { championshipYear: 2025 });
 
-    expect(contests.map((row) => [row.name, row.completedAt?.toISOString() ?? null, row.sportLeagueName, row.selectionType, row.championshipYear])).toEqual([
-      ['Super Bowl', '2026-02-09T04:00:00.000Z', sportLeague.sportLeague.name, SelectionType.TIERED, 2025],
+    expect(contests.map((row) => [row.name, row.completedAt?.toISOString() ?? null, row.sportLeagueName, row.contestType, row.championshipYear])).toEqual([
+      ['Super Bowl', '2026-02-09T04:00:00.000Z', sportLeague.sportLeague.name, ContestType.TIERED, 2025],
     ]);
     await expect(repo.findFinalContests(league.id, { contestIds: [masters.id] })).resolves.toEqual([expect.objectContaining({ name: 'Masters', championshipYear: 2026 })]);
     await expect(repo.findFinalContests(randomUUID(), { championshipYear: 2025 })).resolves.toEqual([]);
@@ -206,7 +206,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
       eventName: event.name,
       slotName: null,
       sportLeagueName: event.sportLeague.name,
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
     });
     await expect(repo.findSeriesContests(randomUUID())).resolves.toEqual([]);
   });

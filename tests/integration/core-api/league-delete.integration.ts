@@ -62,7 +62,7 @@ describe('Deleting an inactive league', () => {
 
     // A contest and a league invitation, so every league-owned table the delete clears has a row.
     const contest = await getPrisma().contest.create({
-      data: { leagueId: league.id, ...await anySeason(getPrisma(), 2026), name: 'Doomed Contest', selectionType: 'TIERED' },
+      data: { leagueId: league.id, ...await anySeason(getPrisma(), 2026), name: 'Doomed Contest', contestType: 'TIERED' },
     });
     // An expansion and its payment history line (#980), which go with the league.
     const payment = await getPrisma().leaguePayment.create({

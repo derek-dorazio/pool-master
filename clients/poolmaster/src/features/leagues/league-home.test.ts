@@ -11,7 +11,7 @@ function contestFixture(overrides: Partial<ContestDto> & { id: string }): Contes
     name: `Contest ${overrides.id}`,
     status: 'OPEN',
     contestFormat: 'ROSTER',
-    selectionType: 'TIERED',
+    contestType: 'TIERED',
     leagueId: 'league-1',
     entriesPerContest: null,
     sportEvents: [],

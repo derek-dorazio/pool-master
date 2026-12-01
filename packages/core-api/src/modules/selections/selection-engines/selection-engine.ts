@@ -1,7 +1,7 @@
 /**
- * The selection-engine seam (#198): what differs between selection types, and nothing else.
+ * The selection-engine seam (#198): what differs between contest types, and nothing else.
  *
- * `SelectionService` is the one shared handler. It owns everything every selection type does the
+ * `SelectionService` is the one shared handler. It owns everything every contest type does the
  * same way: auth and entry ownership, the pick window, participant-in-event, availability,
  * exclusivity across entries, persistence through `ContestEntryPickService`, and what it
  * answers with. An engine supplies only the rules that vary by type: how many picks a roster
@@ -16,7 +16,7 @@
  * (#1259), so `evaluate` only ever sees a golfer the entry does not hold.
  */
 
-import type { ContestConfiguration, RosterSelectionType } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, RosterContestType } from '@poolmaster/shared/domain';
 import type { FieldGroup, LineupIssue, LineupSummary, SelectionTierConfig, SelectionParticipant } from '../types';
 import { LineupIssueKind } from '../types';
 
@@ -112,7 +112,7 @@ export interface LineupInput {
 }
 
 export interface SelectionEngine {
-  readonly selectionType: RosterSelectionType;
+  readonly contestType: RosterContestType;
 
   /** How many picks a full roster holds. 0 means the contest cannot take picks. */
   rosterSize(input: {

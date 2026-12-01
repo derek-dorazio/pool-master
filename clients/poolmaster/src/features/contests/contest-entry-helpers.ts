@@ -1,4 +1,4 @@
-import { ContestStatus, SelectionType, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { ContestDto, SelectionStateResponse } from '@/lib/api';
 import type { StatStripItem } from '@/features/shared/ui';
@@ -8,9 +8,9 @@ import type { SelectionGroup } from './contest-entry-selection';
  * The entry page says what an open contest means for this entry; every other status reads as it
  * does on every contest page.
  */
-export function getContestPhaseLabel(contest: Pick<ContestDto, 'selectionType' | 'status'>, entriesOpen: boolean): string {
+export function getContestPhaseLabel(contest: Pick<ContestDto, 'contestType' | 'status'>, entriesOpen: boolean): string {
   if (entriesOpen) {
-    return contest.selectionType === SelectionType.RANDOM_DRAW
+    return contest.contestType === ContestType.RANDOM_DRAW
       ? 'Open until the draw'
       : 'Editable until the event starts';
   }

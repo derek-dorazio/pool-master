@@ -32,7 +32,7 @@ import {
   MatchStatus,
   PickEmMode,
   PickOutcome,
-  SelectionType,
+  ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
 import {
@@ -235,10 +235,10 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       body: {
         name: `Season Confidence ${RUN}`,
         sportEventIds: [week1.eventId, week2.eventId],
-        templateId: await contestTemplateFor([week1.eventId, week2.eventId], SelectionType.PICK_EM),
-        selectionType: SelectionType.PICK_EM,
+        templateId: await contestTemplateFor([week1.eventId, week2.eventId], ContestType.PICK_EM),
+        contestType: ContestType.PICK_EM,
         configuration: {
-          selectionType: SelectionType.PICK_EM,
+          contestType: ContestType.PICK_EM,
           mode: PickEmMode.CONFIDENCE,
           againstTheSpread: false,
           maxEntriesPerSquad: 1,

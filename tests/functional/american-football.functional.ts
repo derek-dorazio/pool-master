@@ -25,7 +25,7 @@ import {
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report';
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { parseSportDataFile } from '../../packages/core-api/scripts/seed-golf/sport-data-file';
@@ -213,13 +213,13 @@ describe('SDK Functional: American football', () => {
       'nfl-random-draw-doubling', 'nfl-random-draw-doubling-upset-bonus', 'nfl-random-draw-straight-up',
       'nfl-tiered-pick-3',
     ]);
-    const tiered = expectDefined(templates.find((template) => template.isDefault && template.selectionType === SelectionType.TIERED), 'the NFL tiered default');
+    const tiered = expectDefined(templates.find((template) => template.isDefault && template.contestType === ContestType.TIERED), 'the NFL tiered default');
     expect(tiered.templateKey).toBe('nfl-tiered-pick-3');
 
     const contest = await createContest({
       client: commissioner.client,
       path: { id: league.id },
-      body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], selectionType: SelectionType.TIERED, templateId: tiered.id },
+      body: { name: `Playoff Pool ${RUN}`, sportEventIds: [event.id], contestType: ContestType.TIERED, templateId: tiered.id },
     });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;

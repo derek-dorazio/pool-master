@@ -10,8 +10,8 @@ import {
   ContestOpeningReason,
   eventPlaysMatches,
   eventSportDefinition,
-  isRosterSelectionType,
-  SelectionType,
+  isRosterContestType,
+  ContestType,
   SportEventStatus,
   type SportLeagueEvent,
   type SportEvent,
@@ -22,7 +22,7 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
 
 /** The setup asked about: how its entries pick, and the Season slot it would start at, when known. */
 export interface ContestOpeningSetup {
-  selectionType: SelectionType;
+  contestType: ContestType;
   /** The Season slot a contest of the setup would start at (an event page's next slot), with its definition; omitted, its event's own. */
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };
 }
@@ -59,22 +59,22 @@ export interface EventOpeningState {
 /** The reasons the event-level rule gives, from the event row alone. */
 export type EventOpeningReason = typeof ContestOpeningReason.EVENT_NOT_RELEASED | typeof ContestOpeningReason.FIELD_NOT_LOADED | typeof ContestOpeningReason.EVENT_STARTED;
 
-/** Whether a contest of one selection type can be created on an event, and why not. */
+/** Whether a contest of one contest type can be created on an event, and why not. */
 export interface EventContestOpening {
-  selectionType: SelectionType;
+  contestType: ContestType;
   opening: ContestOpening;
   /** Why it is NOT_YET or CLOSED; null when OPEN. */
   reason: EventOpeningReason | null;
 }
 
 /**
- * The one event-level rule (#1929, #1932): whether a selection type can start a contest on the
+ * The one event-level rule (#1929, #1932): whether a contest type can start a contest on the
  * event now, from the event row alone. A contest-ready event opens to every one. A knockout under
  * way (released, field loaded, played as matches, in progress) still opens to squares, which closes
  * at its own game's kickoff (#711). Otherwise a started event is closed, and an event not started
  * waits to be released, then for its field.
  */
-export function eventOpening(event: EventOpeningState, selectionType: SelectionType, now: Date): EventContestOpening {
+export function eventOpening(event: EventOpeningState, contestType: ContestType, now: Date): EventContestOpening {
   const { readinessReasons, contestEligible } = evaluateEventOperationalState({
     status: event.status,
     startDate: event.startDate,
@@ -84,14 +84,14 @@ export function eventOpening(event: EventOpeningState, selectionType: SelectionT
   const knockoutUnderWay = event.playsMatches
     && event.status === SportEventStatus.IN_PROGRESS
     && readinessReasons.every((reason) => reason === 'EVENT_STARTED');
-  if (contestEligible || (knockoutUnderWay && selectionType === SelectionType.SQUARES)) {
-    return { selectionType, opening: ContestOpening.OPEN, reason: null };
+  if (contestEligible || (knockoutUnderWay && contestType === ContestType.SQUARES)) {
+    return { contestType, opening: ContestOpening.OPEN, reason: null };
   }
   if (readinessReasons.includes('EVENT_STARTED')) {
-    return { selectionType, opening: ContestOpening.CLOSED, reason: ContestOpeningReason.EVENT_STARTED };
+    return { contestType, opening: ContestOpening.CLOSED, reason: ContestOpeningReason.EVENT_STARTED };
   }
   const reason = readinessReasons.includes('EVENT_NOT_RELEASED') ? ContestOpeningReason.EVENT_NOT_RELEASED : ContestOpeningReason.FIELD_NOT_LOADED;
-  return { selectionType, opening: ContestOpening.NOT_YET, reason };
+  return { contestType, opening: ContestOpening.NOT_YET, reason };
 }
 
 /** An event that no longer exists: nothing opens on it, and it has no wait or start to name. */
@@ -117,12 +117,12 @@ export async function contestOpening(
   if (sportEvent === null) {
     return CLOSED_UNKNOWN;
   }
-  const eventRow = eventOpening(sportEvent, setup.selectionType, now);
+  const eventRow = eventOpening(sportEvent, setup.contestType, now);
   if (eventRow.opening === ContestOpening.CLOSED) {
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
   }
   let closesAt: Date;
-  if (setup.selectionType === SelectionType.SQUARES) {
+  if (setup.contestType === ContestType.SQUARES) {
     // A squares contest's cutoff is its own game's kickoff, which the commissioner picks later.
     const kickoff = await reader.nextSquaresKickoff(sportEvent, now);
     if (kickoff === null) {
@@ -139,12 +139,12 @@ export async function contestOpening(
   }
   // A contest picking from the field waits for every team of the slot it starts at (#2015);
   // brackets and pick'em pick sides, which can be "winner of", so they open earlier.
-  if (isRosterSelectionType(setup.selectionType) && setup.startSlot !== undefined
+  if (isRosterContestType(setup.contestType) && setup.startSlot !== undefined
     && slotWaitsForFeedingGames(sportEvent, setup.startSlot.slotDefinitionId)
     && !await reader.isSlotFieldDecided(sportEvent.id, setup.startSlot.seasonSlotId)) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED, closesAt };
   }
-  if (setup.selectionType === SelectionType.BRACKET && await reader.findBracketProblem(sportEvent.id) !== null) {
+  if (setup.contestType === ContestType.BRACKET && await reader.findBracketProblem(sportEvent.id) !== null) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.BRACKET_NOT_SET, closesAt };
   }
   return { opening: ContestOpening.OPEN, reason: null, closesAt };
@@ -158,11 +158,11 @@ export interface EventOpeningFacts extends SportLeagueEvent, Pick<SportEvent, 's
 }
 
 /**
- * Whether each selection type the event's definition offers can start a contest on it now (#1929),
+ * Whether each contest type the event's definition offers can start a contest on it now (#1929),
  * by the event-level rule, so the event list answers it for every event with no further read.
  * Create contest checks the chosen game's own cutoff when it takes the contest.
  */
 export function eventContestOpenings(event: EventOpeningFacts, now: Date): EventContestOpening[] {
   const state: EventOpeningState = { ...event, playsMatches: eventPlaysMatches(event) };
-  return eventSportDefinition(event).selectionTypes.map((selectionType) => eventOpening(state, selectionType, now));
+  return eventSportDefinition(event).contestTypes.map((contestType) => eventOpening(state, contestType, now));
 }

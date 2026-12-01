@@ -94,7 +94,7 @@ function renderLeaderboard(search = '') {
 
 function primeMocks(
   board = survivorLeaderboardFixture(),
-  contest = pickEmContestFixture({ status: 'ACTIVE', selectionType: 'SURVIVOR' }),
+  contest = pickEmContestFixture({ status: 'ACTIVE', contestType: 'SURVIVOR' }),
 ) {
   getContestMock.mockResolvedValue({ data: { contest } });
   getSurvivorLeaderboardMock.mockResolvedValue({ data: board });

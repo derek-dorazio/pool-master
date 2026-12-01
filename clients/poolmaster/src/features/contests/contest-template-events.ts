@@ -1,9 +1,9 @@
-import { ContestOpening, type SelectionType } from '@poolmaster/shared/domain';
+import { ContestOpening, type ContestType } from '@poolmaster/shared/domain';
 import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
 
-/** The API's word on whether a contest of this selection type can start on the event now (#1929). */
-function eventOpening(event: SportEventDto, selectionType: SelectionType) {
-  return event.contestOpenings.find((row) => row.selectionType === selectionType) ?? null;
+/** The API's word on whether a contest of this contest type can start on the event now (#1929). */
+function eventOpening(event: SportEventDto, contestType: ContestType) {
+  return event.contestOpenings.find((row) => row.contestType === contestType) ?? null;
 }
 
 /**
@@ -11,8 +11,8 @@ function eventOpening(event: SportEventDto, selectionType: SelectionType) {
  * squares that includes a knockout under way (#711), and an event offers only
  * its own definition's formats (#936).
  */
-export function contestEventsFor(events: readonly SportEventDto[], selectionType: SelectionType) {
-  return events.filter((event) => eventOpening(event, selectionType)?.opening === ContestOpening.OPEN);
+export function contestEventsFor(events: readonly SportEventDto[], contestType: ContestType) {
+  return events.filter((event) => eventOpening(event, contestType)?.opening === ContestOpening.OPEN);
 }
 
 /**
@@ -26,8 +26,8 @@ function coversEvent(template: Pick<ContestConfigTemplateDto, 'slots'>, event: S
 /** The events a contest can be created on from this template (#803), soonest first as given. */
 export function contestEventsForTemplate(
   events: readonly SportEventDto[],
-  template: Pick<ContestConfigTemplateDto, 'slots' | 'selectionType'>,
+  template: Pick<ContestConfigTemplateDto, 'slots' | 'contestType'>,
 ) {
-  return contestEventsFor(events, template.selectionType)
+  return contestEventsFor(events, template.contestType)
     .filter((event) => coversEvent(template, event));
 }

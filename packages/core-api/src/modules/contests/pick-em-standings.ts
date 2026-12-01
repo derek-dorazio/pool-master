@@ -7,7 +7,7 @@
 import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
 import {
   MatchStatus,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   contestEntryEventTiebreaker,
   type ContestEntryMatchPrediction,
@@ -54,7 +54,7 @@ export async function loadPickEmScoring(
   contestId: string,
 ): Promise<GamePickScoring> {
   const rules = (await deps.configurations.findByContest(contestId))?.configJson;
-  if (rules?.selectionType !== SelectionType.PICK_EM) {
+  if (rules?.contestType !== ContestType.PICK_EM) {
     throw new PickEmRulesMissingError(contestId);
   }
   return { mode: rules.mode, againstTheSpread: rules.againstTheSpread };

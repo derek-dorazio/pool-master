@@ -90,7 +90,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     entryId: 'entry-1',
     entryName: 'Morgan’s Picks',
     sportEventId: 'week-1',
-    selectionType: 'PICK_EM',
+    contestType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
     survivor: null,
@@ -120,7 +120,7 @@ export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): Conte
     name: 'Big Dawgs Pick’em',
     status: 'OPEN',
     contestFormat: 'PREDICTION',
-    selectionType: 'PICK_EM',
+    contestType: 'PICK_EM',
     myEntryIds: ['entry-1'],
     sportEvents: [
       { sportEventId: 'week-1', name: 'Week 1', startDate: WEEK_1_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
@@ -216,7 +216,7 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
  */
 export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
   return pickEmWeekFixture({
-    selectionType: 'SURVIVOR',
+    contestType: 'SURVIVOR',
     mode: null,
     survivor: { eliminatedInWeek: null, usedTeams: [{ participantId: NFL_TEAMS.bills.participantId, weekNumber: 1 }], roundWeeks: [{ roundNumber: 1, weekNumber: 2 }] },
     tiebreakerMatchId: null,
@@ -285,7 +285,7 @@ export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {
 /** A survivor contest on one playoff event (#785). */
 export function playoffSurvivorContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return pickEmContestFixture({
-    selectionType: 'SURVIVOR',
+    contestType: 'SURVIVOR',
     status: 'ACTIVE',
     sportEvents: [{ sportEventId: 'playoffs', name: 'Playoffs', startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,

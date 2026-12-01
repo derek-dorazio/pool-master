@@ -1,4 +1,4 @@
-import { ContestStatus, SelectionType } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import {
   getCompletionStats,
@@ -8,13 +8,13 @@ import {
 
 describe('contest entry helpers', () => {
   it('reads an open roster contest as editable until the event starts and an open random draw as open until the draw', () => {
-    expect(getContestPhaseLabel({ selectionType: SelectionType.TIERED, status: ContestStatus.OPEN }, true)).toBe('Editable until the event starts');
-    expect(getContestPhaseLabel({ selectionType: SelectionType.RANDOM_DRAW, status: ContestStatus.OPEN }, true)).toBe('Open until the draw');
+    expect(getContestPhaseLabel({ contestType: ContestType.TIERED, status: ContestStatus.OPEN }, true)).toBe('Editable until the event starts');
+    expect(getContestPhaseLabel({ contestType: ContestType.RANDOM_DRAW, status: ContestStatus.OPEN }, true)).toBe('Open until the draw');
   });
 
   it('reads a contest still open past its start as entries closed, and any later status by its usual label', () => {
-    expect(getContestPhaseLabel({ selectionType: SelectionType.TIERED, status: ContestStatus.OPEN }, false)).toBe('Entries closed');
-    expect(getContestPhaseLabel({ selectionType: SelectionType.TIERED, status: ContestStatus.ACTIVE }, false)).toBe('Live');
+    expect(getContestPhaseLabel({ contestType: ContestType.TIERED, status: ContestStatus.OPEN }, false)).toBe('Entries closed');
+    expect(getContestPhaseLabel({ contestType: ContestType.TIERED, status: ContestStatus.ACTIVE }, false)).toBe('Live');
   });
 
   it('counts full tiers, picks made and picks needed across the lineup', () => {

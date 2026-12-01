@@ -16,7 +16,7 @@ import type {
   PendingDrawReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { ContestStatus, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type SelectionType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
@@ -168,7 +168,7 @@ export class PrismaContestRepository implements ContestRepository {
           leagueId: contest.leagueId,
           name: contest.name,
           status: contest.status,
-          selectionType: contest.selectionType,
+          contestType: contest.contestType,
           sportLeagueSeasonId: contest.sportLeagueSeasonId,
           championshipYear: contest.championshipYear,
           // The covered slots are written once, here (#2014): no later write adds one.
@@ -493,7 +493,7 @@ function mapToContest(row: {
   seasonSlots: { sportLeagueSeasonCompetitionSlotId: string; seasonSlot: CoveredSeasonSlotRow }[];
   name: string;
   status: ContestStatus;
-  selectionType: SelectionType;
+  contestType: ContestType;
   draw?: { drawnAt: Date } | null;
   squaresGame?: { sportEventRoundMatchGameId: string; game: { sportEventRoundMatchId: string } } | null;
   squaresDraw?: { drawnAt: Date } | null;
@@ -514,7 +514,7 @@ function mapToContest(row: {
     coveredSlots: row.seasonSlots.map(({ sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(sportLeagueSeasonCompetitionSlotId, seasonSlot)),
     name: row.name,
     status: row.status,
-    selectionType: row.selectionType,
+    contestType: row.contestType,
     sport: sport.sport,
     sportUrlSegment: sport.urlSegment,
     openedAt: row.openedAt ?? undefined,

@@ -6,7 +6,7 @@
  * enforced three rules where the live route enforced ten, and disagreed with it on the
  * central one. The good half of those engines was always the arithmetic, and it belongs in
  * pure functions that can be called and tested without an HTTP request or a database. What
- * differs by selection type (roster size, where a pick lands, lineup completeness) lives in
+ * differs by contest type (roster size, where a pick lands, lineup completeness) lives in
  * `selection-engines/` (#198), behind one interface; what stays here is shared by every type.
  */
 

@@ -92,7 +92,7 @@ async function seedSquaresContest(): Promise<SquaresFixture> {
       squaresGame: { create: { sportEventRoundMatchGameId: gameOne.id } },
       name: `Squares Contest ${suffix}`,
       status: 'OPEN',
-      selectionType: 'SQUARES',
+      contestType: 'SQUARES',
     },
   });
   const entries = await Promise.all(squads.map((squad, index) => prisma.contestEntry.create({

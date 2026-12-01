@@ -15,7 +15,7 @@
  * covers the changes no write signals.
  */
 import type { ContestLeaderboardSnapshot } from '@poolmaster/shared/db';
-import { SelectionType, type Contest, type SportEvent, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { ContestType, type Contest, type SportEvent, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { readMillisecondsSetting } from '../../core/read-cache';
 
 /** Which leaderboard a stored board is: each contest has one, by how its entries pick. */
@@ -29,19 +29,19 @@ export const LeaderboardKind = {
 export type LeaderboardKind = (typeof LeaderboardKind)[keyof typeof LeaderboardKind];
 
 /** The contest's leaderboard; none for squares, whose grid is its board. */
-export function leaderboardKindOf(contest: Pick<Contest, 'selectionType'>): LeaderboardKind | null {
-  switch (contest.selectionType) {
-    case SelectionType.TIERED:
-    case SelectionType.BUDGET_PICK:
-    case SelectionType.RANDOM_DRAW:
+export function leaderboardKindOf(contest: Pick<Contest, 'contestType'>): LeaderboardKind | null {
+  switch (contest.contestType) {
+    case ContestType.TIERED:
+    case ContestType.BUDGET_PICK:
+    case ContestType.RANDOM_DRAW:
       return LeaderboardKind.ROSTER;
-    case SelectionType.BRACKET:
+    case ContestType.BRACKET:
       return LeaderboardKind.BRACKET;
-    case SelectionType.PICK_EM:
+    case ContestType.PICK_EM:
       return LeaderboardKind.PICK_EM;
-    case SelectionType.SURVIVOR:
+    case ContestType.SURVIVOR:
       return LeaderboardKind.SURVIVOR;
-    case SelectionType.SQUARES:
+    case ContestType.SQUARES:
       return null;
   }
 }

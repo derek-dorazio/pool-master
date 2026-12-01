@@ -4,7 +4,7 @@
  */
 import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { LeaguePhase, MatchFormat, SelectionType, SlotKind, TemplateCoverageMode, UpsetBonusRule } from '@poolmaster/shared/domain';
+import { LeaguePhase, MatchFormat, ContestType, SlotKind, TemplateCoverageMode, UpsetBonusRule } from '@poolmaster/shared/domain';
 import {
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateNotFoundError,
@@ -27,14 +27,14 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
     sportLeagueId: 'pga-league',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     slots: [slot({ id: 'masters' })],
-    selectionType: SelectionType.TIERED,
+    contestType: ContestType.TIERED,
     templateKey: 'golf-tiered',
     name: 'Pick 6, count 4',
     description: 'Tiered golf',
     sortOrder: 1,
     isDefault: false,
     active: true,
-    configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 },
+    configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
@@ -44,7 +44,7 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
 /**
  * Mirrors PrismaContestConfigTemplateRepository: the list matches a template covering any of the
  * asked slot definitions, and a sport league only its own; an update takes the default off the
- * other template of its sport league and selection type, and replaces the slots it is given.
+ * other template of its sport league and contest type, and replaces the slots it is given.
  * `definitions` are the slot definitions each sport league has.
  */
 function templateStore(rows: ContestConfigTemplate[], definitions: Record<string, ContestTemplateSlot[]> = {}) {
@@ -63,7 +63,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
       if (!existing) throw new Error(`Record to update not found: template ${id}`);
       if (updates.isDefault === true) {
         for (const other of store.values()) {
-          if (other.id !== id && other.sportLeagueId === existing.sportLeagueId && other.selectionType === existing.selectionType) {
+          if (other.id !== id && other.sportLeagueId === existing.sportLeagueId && other.contestType === existing.contestType) {
             store.set(other.id, { ...other, isDefault: false });
           }
         }
@@ -94,7 +94,7 @@ describe('ContestConfigTemplateService.listTemplates', () => {
 
     expect(listed.map((row) => row.id)).toEqual(['every-tournament', 'masters-special']);
     expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [{ id: 'open' }, { id: 'masters' }] });
-    expect(listed[0].configuration).toEqual({ selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 4 });
+    expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
   });
 });
 
@@ -119,21 +119,21 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
       name: 'Pick 8, count 5',
       description: 'Bigger roster',
       sortOrder: 4,
-      configuration: { maxEntriesPerSquad: null, selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 5 },
+      configuration: { maxEntriesPerSquad: null, contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 5 },
     });
 
     expect(store.get('t1')).toMatchObject({
       name: 'Pick 8, count 5',
       description: 'Bigger roster',
       sortOrder: 4,
-      configJson: { selectionType: SelectionType.TIERED, picksPerTier: 2, countedScores: 5 },
+      configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 5 },
       active: true,
       isDefault: false,
     });
     expect(dto.name).toBe('Pick 8, count 5');
   });
 
-  it('makes a template the default and takes the default off the other template of its sport league and selection type', async () => {
+  it('makes a template the default and takes the default off the other template of its sport league and contest type', async () => {
     const { store, service } = templateStore([
       template({ id: 'old-default', isDefault: true }),
       template({ id: 'new-default' }),
@@ -145,13 +145,13 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     expect(store.get('old-default')?.isDefault).toBe(false);
   });
 
-  it('keeps another selection type\'s default when a default is set, so every way of picking starts on its own default', async () => {
+  it('keeps another contest type\'s default when a default is set, so every way of picking starts on its own default', async () => {
     const { store, service } = templateStore([
-      template({ id: 'tiered-default', selectionType: SelectionType.TIERED, isDefault: true }),
+      template({ id: 'tiered-default', contestType: ContestType.TIERED, isDefault: true }),
       template({
         id: 'budget',
-        selectionType: SelectionType.BUDGET_PICK,
-        configJson: { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
+        contestType: ContestType.BUDGET_PICK,
+        configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       }),
     ]);
 
@@ -175,13 +175,13 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     expect(store.get('indycar-tiered')?.isDefault).toBe(true);
   });
 
-  it('keeps the LPGA Tour\'s default when PGA TOUR\'s copy of the same setup family takes a new default, so one league\'s change leaves the other\'s and another selection type\'s alone', async () => {
+  it('keeps the LPGA Tour\'s default when PGA TOUR\'s copy of the same setup family takes a new default, so one league\'s change leaves the other\'s and another contest type\'s alone', async () => {
     const { store, service } = templateStore([
       template({ id: 'pga-pick-6', templateKey: 'golf-tiered-pick-6', sportLeagueId: 'pga-league', isDefault: true }),
       template({ id: 'pga-pick-12', templateKey: 'golf-tiered-pick-12', sportLeagueId: 'pga-league' }),
       template({ id: 'lpga-pick-6', templateKey: 'golf-tiered-pick-6', sportLeagueId: 'lpga-league', isDefault: true }),
       template({ id: 'nascar-tiered', sportLeagueId: 'nascar', isDefault: true }),
-      template({ id: 'pga-budget', sportLeagueId: 'pga-league', selectionType: SelectionType.BUDGET_PICK, isDefault: true }),
+      template({ id: 'pga-budget', sportLeagueId: 'pga-league', contestType: ContestType.BUDGET_PICK, isDefault: true }),
     ]);
 
     await service.updateTemplate('pga-pick-12', { isDefault: true });
@@ -220,9 +220,9 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
       .rejects.toBeInstanceOf(ContestConfigTemplateNotFoundError);
   });
 
-  it('refuses rules of another selection type with ContestConfigTemplateRulesMismatchError, naming both, and stores nothing', async () => {
+  it('refuses rules of another contest type with ContestConfigTemplateRulesMismatchError, naming both, and stores nothing', async () => {
     const { store, service } = templateStore([template({ id: 't1' })]);
-    const budgetRules = { selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } as unknown as ContestConfigTemplate['configJson'];
+    const budgetRules = { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } as unknown as ContestConfigTemplate['configJson'];
 
     const failure = service.updateTemplate('t1', { configuration: budgetRules });
 
@@ -303,8 +303,8 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
     it('refuses a bracket listing a regular-season week with CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT, where a side need not advance', async () => {
       const bracket = template({
-        id: 'bracket', sportLeagueId: 'nfl', selectionType: SelectionType.BRACKET, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
-        configJson: { selectionType: SelectionType.BRACKET },
+        id: 'bracket', sportLeagueId: 'nfl', contestType: ContestType.BRACKET, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
+        configJson: { contestType: ContestType.BRACKET },
       });
       const { store, service } = templateStore([bracket], { nfl });
 
@@ -315,13 +315,13 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
     describe('knockout round values', () => {
       const rules = (roundValues: number[]) => ({
-        selectionType: SelectionType.RANDOM_DRAW,
+        contestType: ContestType.RANDOM_DRAW,
         picksPerEntry: 1,
         countedScores: 1,
         scoring: { participantScoringDefinitionId: 'KNOCKOUT_ROUND_POINTS' as const, config: { roundValues, upsetBonus: { rule: UpsetBonusRule.NONE } } },
       }) as unknown as ContestConfigTemplate['configJson'];
       const draw = () => template({
-        id: 'draw', sportLeagueId: 'nfl', selectionType: SelectionType.RANDOM_DRAW, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
+        id: 'draw', sportLeagueId: 'nfl', contestType: ContestType.RANDOM_DRAW, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
         configJson: rules([1, 2]),
       });
 

@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { PlanFeature, SelectionType } from '@poolmaster/shared/domain';
+import { PlanFeature, ContestType } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -179,7 +179,7 @@ describe('Commissioner tools › Contests › one contest', () => {
   it('previews a contest not yet open as an entry in a dialog from its saved rules, staying on the page, and Close returns to it', async () => {
     primeMocks();
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
-      sportEventId: 'event-1', selectionType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
+      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
     }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -195,7 +195,7 @@ describe('Commissioner tools › Contests › one contest', () => {
       path: { id: 'league-1' },
       body: expect.objectContaining({
         sportEventId: 'event-1',
-        rules: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 4 },
+        rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
         sportEventParticipantIds: [],
       }) as unknown,
     })));
@@ -210,13 +210,13 @@ describe('Commissioner tools › Contests › one contest', () => {
 
   it('keeps Preview contest entry off, with why behind a (?), for a set-up random draw, which has no picks page', async () => {
     primeMocks({
-      contest: buildContest({ selectionType: SelectionType.RANDOM_DRAW }),
+      contest: buildContest({ contestType: ContestType.RANDOM_DRAW }),
       managedContest: buildManagedContest({
         configuration: {
           id: 'config-contest-1',
           contestId: 'contest-1',
           maxEntriesPerSquad: 1,
-          selectionType: SelectionType.RANDOM_DRAW,
+          contestType: ContestType.RANDOM_DRAW,
           picksPerEntry: 3,
           countedScores: 2,
         },
@@ -559,14 +559,14 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
   function primeDrawMocks(drawnAt: string | null = null) {
     primeMocks({
       // Two entries, both drafts until the draw deals them their picks.
-      contest: buildContest({ name: 'Masters Sweepstake', selectionType: SelectionType.RANDOM_DRAW, status: 'OPEN', drawnAt, allEntryCount: 2 }),
+      contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt, allEntryCount: 2 }),
       managedContest: buildManagedContest({
         status: 'OPEN',
         configuration: {
           id: 'config-contest-1',
           contestId: 'contest-1',
           maxEntriesPerSquad: 1,
-          selectionType: SelectionType.RANDOM_DRAW,
+          contestType: ContestType.RANDOM_DRAW,
           picksPerEntry: 3,
           countedScores: 2,
         },
@@ -583,7 +583,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
 
     expect(await screen.findByText('2 entries waiting for the draw')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Run draw' })).toBeInTheDocument();
-    expect(screen.getByTestId('manage-contest-format')).toHaveTextContent(enumLabel('SelectionType', SelectionType.RANDOM_DRAW));
+    expect(screen.getByTestId('manage-contest-format')).toHaveTextContent(enumLabel('ContestType', ContestType.RANDOM_DRAW));
     expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('The draw deals each entry 3 golfers at random. The best 2 scores count.');
     expect(screen.getByTestId('manage-contest-event-row')).toHaveTextContent('Entries close when you run the draw');
   });
@@ -601,7 +601,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
     expect(runContestDrawMock).not.toHaveBeenCalled();
 
     getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({
-      name: 'Masters Sweepstake', selectionType: SelectionType.RANDOM_DRAW, status: 'OPEN', drawnAt: DRAWN_AT,
+      name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt: DRAWN_AT,
     }) }));
     fireEvent.click(dialog.getByTestId('contest-run-draw-confirm'));
 
@@ -660,19 +660,19 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
 
 describe('Commissioner tools › Contests › one contest › what it covers', () => {
   it.each([
-    ['tiered', SelectionType.TIERED, buildManagedContest()],
-    ['budget', SelectionType.BUDGET_PICK, buildManagedContest({
+    ['tiered', ContestType.TIERED, buildManagedContest()],
+    ['budget', ContestType.BUDGET_PICK, buildManagedContest({
       configuration: {
         id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1,
-        selectionType: SelectionType.BUDGET_PICK, rosterSize: 6, countedScores: 4,
+        contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4,
       },
       salaryCap: 50_000,
     })],
-    ['bracket', SelectionType.BRACKET, buildManagedContest({
-      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, selectionType: SelectionType.BRACKET },
+    ['bracket', ContestType.BRACKET, buildManagedContest({
+      configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.BRACKET },
     })],
-  ] as const)('offers a set-up %s contest\'s event a Change button, since its event can change until it opens', async (_label, selectionType, managedContest) => {
-    primeMocks({ contest: buildContest({ selectionType }), managedContest });
+  ] as const)('offers a set-up %s contest\'s event a Change button, since its event can change until it opens', async (_label, contestType, managedContest) => {
+    primeMocks({ contest: buildContest({ contestType }), managedContest });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
@@ -683,9 +683,9 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
 
   it('marks a set-up squares contest\'s event Fixed, with no Change, since its event came with its game', async () => {
     primeMocks({
-      contest: buildContest({ contestFormat: 'SQUARES', selectionType: SelectionType.SQUARES }),
+      contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES }),
       managedContest: buildManagedContest({
-        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 },
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
       }),
     });
 
@@ -791,7 +791,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
     const [round] = buildContest().coveredSlots;
     primeMocks({
       contest: buildContest({
-        selectionType: SelectionType.BRACKET,
+        contestType: ContestType.BRACKET,
         coveredSlots: [
           { ...round, seasonSlotId: 'slot-r16', key: 'ROUND_OF_16', name: null, slotKind: 'ROUND_OF_16' },
           { ...round, seasonSlotId: 'slot-qf', key: 'QUARTERFINAL', name: null, slotKind: 'QUARTERFINAL' },
@@ -926,7 +926,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
   it('saves the name and rules together, previewing what members will see as they change, then returns to the contest page', async () => {
     primeMocks({
       managedContest: buildManagedContest({
-        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, selectionType: 'TIERED', picksPerTier: 1, countedScores: 4 },
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
       }),
     });
     updateContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({ name: 'Masters Best Four' }) }));
@@ -950,7 +950,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         path: { id: 'league-1', contestId: 'contest-1' },
-        body: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 3 },
+        body: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 },
       }),
     ));
     expect(updateContestMock).toHaveBeenCalledWith(
@@ -962,11 +962,11 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
   it('previews the picks page from the rules as edited, unsaved, beside the form\'s buttons, and saves nothing', async () => {
     primeMocks({
       managedContest: buildManagedContest({
-        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, selectionType: 'TIERED', picksPerTier: 1, countedScores: 4 },
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
       }),
     });
     previewRosterPicksMock.mockResolvedValue(apiSuccess({
-      sportEventId: 'event-1', selectionType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
+      sportEventId: 'event-1', contestType: 'TIERED', rosterSize: 6, selectionGroups: [], availableParticipantIds: [], pickCount: 0, isComplete: false, lineupSummary: null,
     }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
@@ -979,7 +979,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     expect(await screen.findByTestId('pick-preview-ribbon')).toBeInTheDocument();
     await waitFor(() => expect(previewRosterPicksMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
-      body: expect.objectContaining({ rules: { selectionType: 'TIERED', picksPerTier: 1, countedScores: 3 }, sportEventParticipantIds: [] }) as unknown,
+      body: expect.objectContaining({ rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 }, sportEventParticipantIds: [] }) as unknown,
     })));
     expect(updateContestConfigurationMock).not.toHaveBeenCalled();
     expect(updateContestMock).not.toHaveBeenCalled();
@@ -987,11 +987,11 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
   it('edits a budget contest\'s golfers per entry under the event\'s cap, which it shows but does not send', async () => {
     primeMocks({
-      contest: buildContest({ selectionType: 'BUDGET_PICK' }),
+      contest: buildContest({ contestType: 'BUDGET_PICK' }),
       managedContest: buildManagedContest({
         configuration: {
           id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1,
-          selectionType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4,
+          contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4,
         },
         salaryCap: 50_000,
       }),
@@ -1008,7 +1008,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: { selectionType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1 },
+        body: { contestType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1 },
       }),
     ));
   });
@@ -1060,7 +1060,7 @@ function bracketContest(overrides: Partial<ContestDto> = {}) {
     name: 'March Madness Bracket',
     sport: 'BASKETBALL',
     contestFormat: 'PREDICTION',
-    selectionType: SelectionType.BRACKET,
+    contestType: ContestType.BRACKET,
     sportEvents: [buildContestSportEvent({ name: 'March Madness' })],
     ...overrides,
   });
@@ -1068,7 +1068,7 @@ function bracketContest(overrides: Partial<ContestDto> = {}) {
 
 function bracketManagedContest() {
   return buildManagedContest({
-    configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, selectionType: SelectionType.BRACKET },
+    configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.BRACKET },
   });
 }
 
@@ -1102,7 +1102,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { selectionType: 'BRACKET', maxEntriesPerSquad: 2 },
+      body: { contestType: 'BRACKET', maxEntriesPerSquad: 2 },
     })));
   });
 });

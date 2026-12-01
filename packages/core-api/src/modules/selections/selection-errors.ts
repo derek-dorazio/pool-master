@@ -9,7 +9,7 @@
  * contract change wearing a refactor's clothes.
  */
 
-import type { ContestStatus, SelectionType } from '@poolmaster/shared/domain';
+import type { ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import type { LineupShortfall } from './types';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
@@ -222,9 +222,9 @@ export const selectionErrors = {
     ),
 
   /** Only a random-draw contest has a draw to run (#601). */
-  notRandomDraw: (contestId: string, selectionType: SelectionType) =>
+  notRandomDraw: (contestId: string, contestType: ContestType) =>
     new SelectionError(
-      `Contest ${contestId} is ${selectionType}; only a random-draw contest runs a draw`,
+      `Contest ${contestId} is ${contestType}; only a random-draw contest runs a draw`,
       'CONTEST_NOT_RANDOM_DRAW',
       409,
     ),

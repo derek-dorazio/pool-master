@@ -46,7 +46,7 @@ import type {
 } from '@poolmaster/shared/dto';
 import {
   PickEmMode,
-  SelectionType,
+  ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
@@ -430,7 +430,7 @@ describe('Contract verification (web)', () => {
       });
       expect(event?.readinessReasons).toContain('FIELD_NOT_LOADED');
       // The API, not the web, says which formats can start on the event and whether its tiers are locked (#1929).
-      expect(event?.contestOpenings.map((row) => [row.selectionType, row.opening])).toEqual([
+      expect(event?.contestOpenings.map((row) => [row.contestType, row.opening])).toEqual([
         ['TIERED', 'NOT_YET'],
         ['BUDGET_PICK', 'NOT_YET'],
         ['RANDOM_DRAW', 'NOT_YET'],
@@ -633,7 +633,7 @@ describe('Contract verification (web)', () => {
       payload: {
         name: 'Contract Managed Contest',
         sportEventIds: [sportEvent.id],
-        selectionType: 'TIERED',
+        contestType: 'TIERED',
         templateId: defaultTemplate.id,
       },
     });
@@ -828,7 +828,7 @@ describe('Contract verification (web)', () => {
         championshipYear: await seasonYearOf(getPrisma(), edition.sportLeagueSeasonId),
         name: 'Contract Draft Contest',
         status: 'DRAFT',
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
       },
     });
     await getPrisma().contestConfiguration.create({
@@ -890,7 +890,7 @@ describe('Contract verification (web)', () => {
         championshipYear: await seasonYearOf(getPrisma(), edition.sportLeagueSeasonId),
         name: 'Contract Draw Contest',
         status: 'OPEN',
-        selectionType: SelectionType.RANDOM_DRAW,
+        contestType: ContestType.RANDOM_DRAW,
       },
     });
     await prisma.contestConfiguration.create({
@@ -898,7 +898,7 @@ describe('Contract verification (web)', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,
-        configJson: { selectionType: SelectionType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
+        configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
       },
     });
     // Entered before the contest has an event, so the entry does not wait on a loaded field.
@@ -964,7 +964,7 @@ describe('Contract verification (web)', () => {
         championshipYear: await seasonYearOf(getPrisma(), edition.sportLeagueSeasonId),
         name: 'Contract Pickem Contest',
         status: 'OPEN',
-        selectionType: SelectionType.PICK_EM,
+        contestType: ContestType.PICK_EM,
       },
     });
     await prisma.contestConfiguration.create({
@@ -972,7 +972,7 @@ describe('Contract verification (web)', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,
-        configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
+        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
       },
     });
     // Entered before the contest has an event, so the entry does not wait on a loaded field.

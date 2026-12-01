@@ -28,7 +28,7 @@ import {
   ParticipantStandingStatus,
   PickEmMode,
   PickOutcome,
-  SelectionType,
+  ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
 import {
@@ -201,9 +201,9 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       body: {
         name: `Against the Spread ${RUN}`,
         sportEventIds: [eventId],
-        templateId: await contestTemplateFor([eventId], SelectionType.PICK_EM),
-        selectionType: SelectionType.PICK_EM,
-        configuration: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
+        templateId: await contestTemplateFor([eventId], ContestType.PICK_EM),
+        contestType: ContestType.PICK_EM,
+        configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
       },
     });
     expectFunctionalError(await createAts(), { status: 422, code: 'CONTEST_EVENT_SPREAD_MISSING' });

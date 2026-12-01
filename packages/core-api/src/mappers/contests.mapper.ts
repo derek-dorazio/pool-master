@@ -27,9 +27,9 @@ import {
   type ContestCoveredSlot,
   type ContestEntry,
   type ContestStatus,
-  contestFormatForSelectionType,
+  contestFormatForContestType,
   type ParticipantScoringDefinitionId,
-  type SelectionType,
+  type ContestType,
   type SportEventStatus,
 } from '@poolmaster/shared/domain';
 import {
@@ -48,7 +48,7 @@ interface ContestRow {
   championshipYear: number;
   name: string;
   status: ContestStatus;
-  selectionType: SelectionType;
+  contestType: ContestType;
   sport?: Contest['sport'] | null;
   sportUrlSegment?: string | null;
   endsAt?: Date | null;
@@ -199,8 +199,8 @@ export function toContestDto(
     id: contest.id,
     name: contest.name,
     status: contest.status,
-    contestFormat: contestFormatForSelectionType(contest.selectionType),
-    selectionType: contest.selectionType,
+    contestFormat: contestFormatForContestType(contest.contestType),
+    contestType: contest.contestType,
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {

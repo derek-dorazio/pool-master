@@ -11,7 +11,7 @@ import {
   releaseEvent,
   setContestCoverage,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestFormat, ContestStatus, SelectionType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { CONTEST_EVENTS_LOCKED } from '@poolmaster/shared/dto';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
@@ -107,7 +107,7 @@ describe('SDK Functional: a contest\'s event changes only in Set up', () => {
       body: {
         name: `Wrong race ${RUN}`,
         sportEventIds: [wrongRace],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         templateId: template.id,
       },
     });

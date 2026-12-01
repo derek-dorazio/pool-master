@@ -1,5 +1,5 @@
 import { sportEventSlots } from '../../support/sport-play';
-import { SelectionStatus, SelectionType, Sport, isPredictionSelectionType, isRosterSelectionType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { SelectionStatus, ContestType, Sport, isPredictionContestType, isRosterContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -413,25 +413,25 @@ describe('#324 draft rules — tier lookups', () => {
 });
 
 // A compile-time anchor rather than a behavioural one: the two reads the room makes of a
-// contest are typed off the domain Contest. A contest's selection type reaches the roster engine
-// registry only once it is narrowed to a roster type (#716), so a selection type added to the
+// contest are typed off the domain Contest. A contest's type reaches the roster engine
+// registry only once it is narrowed to a roster type (#716), so a contest type added to the
 // enum fails the typecheck until it is placed in a contest format and given an engine.
 describe('#324 draft rules — contest shape', () => {
-  it('narrows a roster contest\'s selection type to its roster engine, and reads OPEN as LIVE', () => {
-    const contest = { selectionType: SelectionType.TIERED, status: 'OPEN' } as Contest;
-    const { selectionType } = contest;
-    if (!isRosterSelectionType(selectionType)) {
+  it('narrows a roster contest\'s type to its roster engine, and reads OPEN as LIVE', () => {
+    const contest = { contestType: ContestType.TIERED, status: 'OPEN' } as Contest;
+    const { contestType } = contest;
+    if (!isRosterContestType(contestType)) {
       throw new Error('a TIERED contest must be a roster contest');
     }
 
-    expect(getSelectionEngine(selectionType).selectionType).toBe(SelectionType.TIERED);
+    expect(getSelectionEngine(contestType).contestType).toBe(ContestType.TIERED);
     expect(mapContestStatusToSelectionStatus(contest.status, false)).toBe(SelectionStatus.LIVE);
   });
 
   it('classes PICK_EM as a prediction type, which the roster engine registry never serves', () => {
-    expect(isPredictionSelectionType(SelectionType.PICK_EM)).toBe(true);
-    expect(isPredictionSelectionType(SelectionType.TIERED)).toBe(false);
-    expect(isPredictionSelectionType(SelectionType.BUDGET_PICK)).toBe(false);
-    expect(isPredictionSelectionType(SelectionType.RANDOM_DRAW)).toBe(false);
+    expect(isPredictionContestType(ContestType.PICK_EM)).toBe(true);
+    expect(isPredictionContestType(ContestType.TIERED)).toBe(false);
+    expect(isPredictionContestType(ContestType.BUDGET_PICK)).toBe(false);
+    expect(isPredictionContestType(ContestType.RANDOM_DRAW)).toBe(false);
   });
 });

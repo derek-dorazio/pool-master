@@ -28,12 +28,12 @@ export function OpensSoonCard({ leagueCode }: { leagueCode: string }) {
   return offer.state === EventPageOfferState.OPEN ? (
     <Notice data-testid="league-opens-soon" title={`${copy.name} is open for contests`} tone="info">
       <LinkButton className="mt-3" data-testid="league-opens-soon-set-up" size="sm" to={buildStartDestination(leagueCode, request, offer)}>
-        {`Set up your ${offerCopy.contestType}`}
+        {`Set up your ${offerCopy.contestTypeName}`}
       </LinkButton>
     </Notice>
   ) : (
     <Notice data-testid="league-opens-soon" title={`${copy.name} opens for contests ${offerCopy.opensWhen}`} tone="info">
-      <p>{`We'll email you when your ${offerCopy.contestType} can be set up.`}</p>
+      <p>{`We'll email you when your ${offerCopy.contestTypeName} can be set up.`}</p>
     </Notice>
   );
 }

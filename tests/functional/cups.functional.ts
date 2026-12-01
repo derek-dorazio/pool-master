@@ -35,7 +35,7 @@ import {
   selectContestPick,
   updateLeagueCupSettings,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, CupWeight, RecordType, SelectionType, Sport, TrophyKind } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupContestCount, SummaryTile, CupPointsScale, CupStatus, CupTrophy, CupWeight, RecordType, ContestType, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipResponseSchema,
   ContestManagementResponseSchema,
@@ -206,7 +206,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       const contestId = expectDefined((await createContest({
         client: commissioner.client,
         path: { id: league.id },
-        body: { name, sportEventIds: [eventId], selectionType: SelectionType.TIERED, templateId: tieredTemplate.id },
+        body: { name, sportEventIds: [eventId], contestType: ContestType.TIERED, templateId: tieredTemplate.id },
       })).data).contest.id;
       await openContest({ client: commissioner.client, path: { id: league.id, contestId } });
       return contestId;
@@ -498,7 +498,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const trophies = await perpetual();
     expect(trophies).toHaveLength(1);
     const trophy = expectDefined(trophies[0]);
-    expect([trophy.name, trophy.selectionType]).toEqual([`Harbour Marathon ${RUN}`, SelectionType.TIERED]);
+    expect([trophy.name, trophy.contestType]).toEqual([`Harbour Marathon ${RUN}`, ContestType.TIERED]);
     // The commissioner's Tola 3rd wins the second year; the member won the first.
     expect(trophy.plates.map((plate) => [plate.year, plate.contestId, plate.winners.map((squad) => squad.squadId === memberSquadId)])).toEqual([
       [SEASON + 1, harbourAgainContest, [false]],

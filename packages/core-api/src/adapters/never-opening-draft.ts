@@ -5,7 +5,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import { ContestStatus, FINISHED_SPORT_EVENT_STATUSES, SeasonSlotStatus, SelectionType, SportEventStatus, STARTED_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, FINISHED_SPORT_EVENT_STATUSES, SeasonSlotStatus, ContestType, SportEventStatus, STARTED_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 
 /**
  * A draft past every cutoff: one with an event finished or cancelled, which is past every cutoff,
@@ -27,7 +27,7 @@ export function neverOpeningDraft(now: Date): Prisma.ContestWhereInput {
         { isTestData: true, eventSlot: { sportEvent: { OR: [{ startDate: { lte: now } }, { status: SportEventStatus.IN_PROGRESS }] } } },
       ].map((started) => ({
         seasonSlots: { some: { seasonSlot: started } },
-        NOT: { selectionType: SelectionType.SQUARES, squaresGame: { isNot: null } },
+        NOT: { contestType: ContestType.SQUARES, squaresGame: { isNot: null } },
       })),
     ],
   };

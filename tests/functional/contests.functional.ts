@@ -21,7 +21,7 @@ import {
   ContestStatus,
 
   ParticipantType,
-  SelectionType,
+  ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
 import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture, placedTemplate } from './builders';
@@ -253,7 +253,7 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: `${league.name} Managed Masters Functional Event`,
         sportEventIds: [importedEvent.sportEventId],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         templateId: await placedTemplate([importedEvent.sportEventId], defaultTemplate?.id),
       },
     });
@@ -263,7 +263,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(createResponse.response?.status).toBe(201);
     expect(createResponse.data?.contest.id).toBeTruthy();
     expect(createResponse.data?.contest.status).toBe(ContestStatus.DRAFT);
-    expect(createResponse.data?.contest.selectionType).toBe(SelectionType.TIERED);
+    expect(createResponse.data?.contest.contestType).toBe(ContestType.TIERED);
 
     const contestId = createResponse.data?.contest.id as string;
     const configurationResponse = await getContestConfiguration({
@@ -279,12 +279,12 @@ describe('SDK Functional: Contests and Entries', () => {
     // A draft on an event still to start, picking from a loaded field, has nothing holding Open back (#2015).
     expect(configurationResponse.data?.contest.openBlockedBy).toBeNull();
     const templateRules = expectDefined(defaultTemplate).configuration;
-    if (templateRules.selectionType === SelectionType.PICK_EM || templateRules.selectionType === SelectionType.BRACKET || templateRules.selectionType === SelectionType.SURVIVOR
-      || templateRules.selectionType === SelectionType.SQUARES) {
+    if (templateRules.contestType === ContestType.PICK_EM || templateRules.contestType === ContestType.BRACKET || templateRules.contestType === ContestType.SURVIVOR
+      || templateRules.contestType === ContestType.SQUARES) {
       throw new Error('the default golf template is a roster template');
     }
     expect(configurationResponse.data?.contest.configuration).toMatchObject({
-      selectionType: templateRules.selectionType,
+      contestType: templateRules.contestType,
       countedScores: templateRules.countedScores,
     });
     expect(configurationResponse.data?.contest.sportEvents.map((event) => event.sportEventId)).toEqual([
@@ -361,11 +361,11 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: `${league.name} Managed Selection Event`,
         sportEventIds: [importedEvent.sportEventId],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         templateId: await placedTemplate([importedEvent.sportEventId], defaultTemplate?.id),
         configuration: {
           maxEntriesPerSquad: 3,
-          selectionType: SelectionType.TIERED,
+          contestType: ContestType.TIERED,
           picksPerTier: 1,
           countedScores: 1,
         },
@@ -500,7 +500,7 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: 'Missing Template Contest',
         sportEventIds: [importedEvent.sportEventId],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
         templateId: '00000000-0000-4000-8000-000000000000',
       },
     });
@@ -519,7 +519,7 @@ describe('SDK Functional: Contests and Entries', () => {
       body: {
         name: 'Empty Create Contest',
         sportEventIds: [importedEvent.sportEventId],
-        selectionType: SelectionType.TIERED,
+        contestType: ContestType.TIERED,
       },
     });
 
@@ -537,7 +537,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Functional Contest',
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
       status: 'DRAFT',
     });
 
@@ -567,7 +567,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(detailResponse.data?.contest.name).toBe('Functional Contest');
     expect(detailResponse.data?.contest.status).toBe('DRAFT');
     expect(detailResponse.data?.contest.leagueId).toBe(league.id);
-    expect(detailResponse.data?.contest.selectionType).toBe('BUDGET_PICK');
+    expect(detailResponse.data?.contest.contestType).toBe('BUDGET_PICK');
 
     const updateResponse = await updateContest({
       client: commissioner.client,
@@ -613,7 +613,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Entry Lifecycle Contest',
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
     });
 
     const enterResponse = await enterContest({
@@ -725,7 +725,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Multi Entry Contest',
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
       configuration: { maxEntriesPerSquad: 2 },
     });
     await enterContest({ client: commissioner.client, path: { contestId } });
@@ -749,7 +749,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Rename Contest',
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
     });
 
     expect(contestId).toBeTruthy();
@@ -832,7 +832,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Tiebreaker Contest',
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
     });
 
     expect(contestId).toBeTruthy();
@@ -891,7 +891,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Entry Detail Contest',
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
     });
 
     expect(contestId).toBeTruthy();
@@ -989,7 +989,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Outsider Contest',
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
     });
 
     expect(contestId).toBeTruthy();
@@ -1039,14 +1039,14 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId: lockedContestId } = await seedContestFixture(league.id, {
       name: 'Locked Contest',
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
     });
 
     const { contestId: selectableContestId } = await seedContestFixture(league.id, {
       name: 'Selection Contest',
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
       configuration: {
-        configJson: { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 },
+        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
       },
     });
 
@@ -1195,7 +1195,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'Visibility Contest',
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
     });
 
     expect(contestId).toBeTruthy();
@@ -1338,7 +1338,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     const { contestId } = await seedContestFixture(league.id, {
       name: 'List Visibility Contest',
-      selectionType: SelectionType.TIERED,
+      contestType: ContestType.TIERED,
     });
     expect(contestId).toBeTruthy();
 

@@ -203,7 +203,7 @@ describe('the tier set migration', () => {
       }
       await tx.contestConfigTemplate.create({
         data: {
-          sportLeagueId: tournament.sportLeagueId, coverageMode: 'FROM_SLOT', selectionType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
+          sportLeagueId: tournament.sportLeagueId, coverageMode: 'FROM_SLOT', contestType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
           sortOrder: 1, configJson: {}, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } },
         },
       });

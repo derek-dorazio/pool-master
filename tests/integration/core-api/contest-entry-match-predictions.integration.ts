@@ -127,7 +127,7 @@ async function createPickEmEntry(sportEventIds: string[]) {
     sportEventIds,
     name: `Confidence ${suffix}`,
     status: ContestStatus.OPEN,
-    selectionType: 'PICK_EM',
+    contestType: 'PICK_EM',
   });
   const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', tiebreakerValue: null }, { entriesPerContest: () => null });
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);

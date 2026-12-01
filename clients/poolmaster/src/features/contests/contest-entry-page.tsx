@@ -1,5 +1,5 @@
 import { Navigate, useParams } from 'react-router';
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { buildLeagueContestEntryLinkPath } from '@/features/leagues/league-routing';
 import { LoadingState } from '@/features/shared/ui';
 import { BracketEntryPage } from './bracket-entry-page';
@@ -26,16 +26,16 @@ export function ContestEntryPage() {
   if (contestQuery.data && isContestPickingOver(contestQuery.data)) {
     return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;
   }
-  if (contestQuery.data?.selectionType === SelectionType.BRACKET) {
+  if (contestQuery.data?.contestType === ContestType.BRACKET) {
     return <BracketEntryPage contest={contestQuery.data} />;
   }
   // A survivor week is picked on the pick'em week screen (#719).
-  if (contestQuery.data?.selectionType === SelectionType.PICK_EM || contestQuery.data?.selectionType === SelectionType.SURVIVOR) {
+  if (contestQuery.data?.contestType === ContestType.PICK_EM || contestQuery.data?.contestType === ContestType.SURVIVOR) {
     return <PickEmEntryPage contest={contestQuery.data} />;
   }
   // A squares entry's boxes are claimed on the contest page's board (#1758, #1766), which shades
   // the linked entry's boxes.
-  if (contestQuery.data?.selectionType === SelectionType.SQUARES) {
+  if (contestQuery.data?.contestType === ContestType.SQUARES) {
     return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;
   }
   // Keyed by the entry, so opening another entry starts from that entry's own name and tiebreaker.

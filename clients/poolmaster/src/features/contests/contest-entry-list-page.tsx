@@ -2,9 +2,9 @@ import {
   ContestEntryStatus,
   ContestFormat,
   ContestStatus,
-  SelectionType,
+  ContestType,
   formatDollars,
-  formatSelectionTypeName,
+  formatContestTypeName,
 } from '@poolmaster/shared/domain';
 import { Pencil } from 'lucide-react';
 import { useEffect } from 'react';
@@ -51,7 +51,7 @@ import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { MineMarker } from './mine-marker';
 import { isContestFull } from './my-contest-entry';
 import { areContestEntriesOpen } from './contest-status';
-import { SELECTION_TYPE_ICONS } from './selection-type-icons';
+import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
 import { StartEntryButton } from './start-entry-button';
 import { contestSchedule } from './use-contest-schedule';
@@ -61,7 +61,7 @@ import { useLiveContestQuery } from './use-contest-query';
 import { PickEmEntryPicks } from './pick-em-entry-picks';
 import { useSurvivorEntryPick } from './survivor-entry-pick';
 
-const BracketIcon = SELECTION_TYPE_ICONS[SelectionType.BRACKET];
+const BracketIcon = CONTEST_TYPE_ICONS[ContestType.BRACKET];
 
 /**
  * Whether an entry row of this contest opens to its picks on the entry list. A lineup's does, and
@@ -69,8 +69,8 @@ const BracketIcon = SELECTION_TYPE_ICONS[SelectionType.BRACKET];
  * status line (#1757), and bracket and squares rows are still in design (#1739), so the viewer's
  * own open their pick screen through ✎ instead.
  */
-function opensToPicks(contest: Pick<ContestDto, 'contestFormat' | 'selectionType'>) {
-  return contest.contestFormat === ContestFormat.ROSTER || contest.selectionType === SelectionType.PICK_EM;
+function opensToPicks(contest: Pick<ContestDto, 'contestFormat' | 'contestType'>) {
+  return contest.contestFormat === ContestFormat.ROSTER || contest.contestType === ContestType.PICK_EM;
 }
 
 /**
@@ -126,11 +126,11 @@ function EntryRow({
 }) {
   const picks = picksInEvent(entry, currentEventId);
   // A survivor entry of the viewer's names its team on its status line (#1757).
-  const survivorPick = useSurvivorEntryPick(contest, entry.id, currentEventId, isMine && contest.selectionType === SelectionType.SURVIVOR);
+  const survivorPick = useSurvivorEntryPick(contest, entry.id, currentEventId, isMine && contest.contestType === ContestType.SURVIVOR);
   const entryPath = buildLeagueContestEntryPath(leagueCode, contest.id, entry.id);
   // A bracket's own entries open their bracket from the icon before the name (#1753); the other
   // formats keep ✎ at the row's end.
-  const editsFromIcon = isMine && canEdit && contest.selectionType === SelectionType.BRACKET;
+  const editsFromIcon = isMine && canEdit && contest.contestType === ContestType.BRACKET;
   const summary = (
     <div className="flex items-center justify-between gap-3">
       <span className="block min-w-0">
@@ -204,7 +204,7 @@ function EntryRow({
           summary={summary}
           toggleTestId={`contest-board-toggle-${entry.id}`}
         >
-          {contest.selectionType === SelectionType.PICK_EM ? (
+          {contest.contestType === ContestType.PICK_EM ? (
             currentEventId ? <PickEmEntryPicks contest={contest} entryId={entry.id} sportEventId={currentEventId} /> : null
           ) : (
             <EntryLineupPicks entryId={entry.id} noun={contestRosterParticipantNoun(contest)} picks={picks} values={lineupValues} />
@@ -282,7 +282,7 @@ export function ContestEntryListPage() {
   const currentEvent = contestQuery.data ? eventOfCurrentSlot(contestQuery.data) : null;
   const currentEventId = currentEvent?.sportEventId;
   const lineupValues = useLineupPickValues(
-    contestQuery.data?.selectionType,
+    contestQuery.data?.contestType,
     currentEventId ?? '',
     currentEvent?.tierSetSeasonSlotId ?? '',
     contestQuery.data !== undefined && opensToPicks(contestQuery.data) && myEntryIds.length > 0,
@@ -314,7 +314,7 @@ export function ContestEntryListPage() {
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
   // A squares board lands on its own linked entry once its boxes load.
-  landOn(contest.selectionType === SelectionType.SQUARES ? null : linkedMineId, () => {
+  landOn(contest.contestType === ContestType.SQUARES ? null : linkedMineId, () => {
     if (linkedMineId !== null && expandableIds.includes(linkedMineId)) {
       openRows.open(linkedMineId);
     }
@@ -345,14 +345,14 @@ export function ContestEntryListPage() {
       summary={(
         <>
           <span className="inline-flex items-center" data-testid="contest-page-summary">
-            {formatSelectionTypeName(contest.selectionType)}
+            {formatContestTypeName(contest.contestType)}
             <HelpTip
               className="-my-2"
-              label={`How ${formatSelectionTypeName(contest.selectionType)} works`}
-              learnMore={{ label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.selectionType) }}
+              label={`How ${formatContestTypeName(contest.contestType)} works`}
+              learnMore={{ label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) }}
               testId="contest-how-to-play"
             >
-              {`How a ${formatSelectionTypeName(contest.selectionType)} contest is played and scored.`}
+              {`How a ${formatContestTypeName(contest.contestType)} contest is played and scored.`}
             </HelpTip>
           </span>
           {schedule ? (
@@ -398,10 +398,10 @@ export function ContestEntryListPage() {
 
       {/* A contest being set up has nobody to list (#1768); a squares board waits for it to open. */}
       {isSetUp ? (
-        contest.selectionType === SelectionType.SQUARES ? (
+        contest.contestType === ContestType.SQUARES ? (
           <ContestEntryListSquaresPendingSection />
         ) : null
-      ) : contest.selectionType === SelectionType.SQUARES ? (
+      ) : contest.contestType === ContestType.SQUARES ? (
         <SquaresBoardView
           canManage={viewer.isCommissioner || viewer.isRootAdmin}
           contest={contest}

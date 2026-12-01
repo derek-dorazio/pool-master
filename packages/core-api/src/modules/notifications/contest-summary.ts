@@ -18,7 +18,7 @@ import {
   formatContestRules,
   formatEntriesPerTeamSentence,
   pluralize,
-  SelectionType,
+  ContestType,
   type SportEvent,
   type SportEventRoundMatch,
   sportVocabulary,
@@ -92,13 +92,13 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     sportLeagueName: sportLeague?.name ?? '',
     rules: formatContestRules(
       rules,
-      rules.selectionType === SelectionType.TIERED
+      rules.contestType === ContestType.TIERED
         // The set the contest picks from: the first slot it covers holding one (#2044).
         ? (await deps.tiers.getEffectiveTiersForSportEvent(first.id, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds })).length
         : 0,
       sportVocabulary(eventSportDefinition(first)).participant,
       // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.
-      rules.selectionType === SelectionType.BUDGET_PICK
+      rules.contestType === ContestType.BUDGET_PICK
         ? (await deps.tiers.salaryCaps([first.id], { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds })).get(first.id) ?? null
         : null,
     ),

@@ -92,7 +92,7 @@ async function seedLeagueWithContestHistory() {
       ...(await contestOnEvents(prisma, [sportEvent.id])),
       name: `Delete Team Contest ${suffix}`,
       status: 'OPEN',
-      selectionType: 'TIERED',
+      contestType: 'TIERED',
     },
   });
   const seedEntry = async (squadId: string) => {

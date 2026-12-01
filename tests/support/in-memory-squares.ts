@@ -17,7 +17,7 @@ import {
   ContestStatus,
   isMatchUnplayed,
   MatchStatus,
-  SelectionType,
+  ContestType,
   type SportEventRoundMatch,
   type ContestEntrySquare,
   type ContestSquaresDraw,
@@ -71,7 +71,7 @@ export class InMemorySquares {
   /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off by `kickoffBy`, or whose board is full. */
   private findDueForAutoDraw(kickoffBy: Date): string[] {
     return [...this.world.contests.values()]
-      .filter((contest) => contest.selectionType === SelectionType.SQUARES
+      .filter((contest) => contest.contestType === ContestType.SQUARES
         && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
         && !this.draws.has(contest.id))
       .filter((contest) => {

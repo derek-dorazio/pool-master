@@ -104,15 +104,15 @@ async function seedLeague() {
   await putEventInSlot(prisma, event.id, otherDefinitionId);
   const template = await prisma.contestConfigTemplate.create({
     data: {
-      sportLeagueId: sportLeague.id, selectionType: 'TIERED', templateKey: 'coverage-tiered', name: 'Coverage Tiered',
-      description: 'A template listing one of the event\'s two slots.', sortOrder: 1, isDefault: true, configJson: { selectionType: 'TIERED' },
+      sportLeagueId: sportLeague.id, contestType: 'TIERED', templateKey: 'coverage-tiered', name: 'Coverage Tiered',
+      description: 'A template listing one of the event\'s two slots.', sortOrder: 1, isDefault: true, configJson: { contestType: 'TIERED' },
       coverageMode: 'ALL_LISTED', slots: { create: { sportLeagueCompetitionSlotId: listedDefinitionId } },
     },
   });
   const league = await prisma.league.create({ data: { cupName: 'Coverage Cup', leagueCode: `COV${suffix.toUpperCase()}`, name: `Coverage League ${suffix}` } });
   const contest = async (name: string, covered: readonly string[]) => (await prisma.contest.create({
     data: {
-      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name, status: 'OPEN', selectionType: 'TIERED',
+      leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name, status: 'OPEN', contestType: 'TIERED',
       seasonSlots: { create: covered.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
       configuration: { create: { templateId: template.id } },
     },

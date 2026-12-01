@@ -1,5 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { type ContestEntryStatus, ContestStatus, SelectionType } from '@poolmaster/shared/domain';
+import { type ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@poolmaster/shared/dto';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import { hasContestEventStarted } from './contest-events';
@@ -54,13 +54,13 @@ export function areContestEntriesOpen(
  * they keep their pick screens until the contest is final.
  */
 export function isContestPickingOver(
-  contest: Pick<ContestDto, 'selectionType' | 'status' | 'sportEvents'>,
+  contest: Pick<ContestDto, 'contestType' | 'status' | 'sportEvents'>,
   now: Date = new Date(),
 ) {
   if (contest.status === ContestStatus.COMPLETED) {
     return true;
   }
-  if (contest.selectionType === SelectionType.PICK_EM || contest.selectionType === SelectionType.SURVIVOR) {
+  if (contest.contestType === ContestType.PICK_EM || contest.contestType === ContestType.SURVIVOR) {
     return false;
   }
   // A contest with no events has nothing started, so it is never over on that count (#1775).

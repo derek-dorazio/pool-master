@@ -39,7 +39,7 @@ export function toCupDto(view: CupView): CupDto {
       contestId: row.contest.id,
       name: row.contest.name,
       status: row.contest.status,
-      selectionType: row.contest.selectionType,
+      contestType: row.contest.contestType,
       cupWeight: row.weight,
       count: row.count,
       firstEventStartsAt: row.contest.firstEventStartsAt.toISOString(),

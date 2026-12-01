@@ -42,7 +42,7 @@ import {
   EventEmailDelivery,
   type EventPage,
   eventSportDefinition,
-  formatSelectionTypeName,
+  formatContestTypeName,
   isWeekEvent,
   type League,
   type SportEvent,
@@ -407,10 +407,10 @@ export class CommissionerNotices implements DueNotifications {
 
   private setupTile(template: ContestConfigTemplate, url: string): ContestSetupTile {
     return {
-      formatName: formatSelectionTypeName(template.selectionType),
+      formatName: formatContestTypeName(template.contestType),
       name: template.name,
       description: template.description,
-      imageUrl: buildEmailFormatImageUrl(this.deps.appBaseUrl, template.selectionType),
+      imageUrl: buildEmailFormatImageUrl(this.deps.appBaseUrl, template.contestType),
       url,
     };
   }

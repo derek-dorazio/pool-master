@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, SelectionType } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestType } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { JobLeaderboardRebuilds, leaderboardChangesOf, LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import {
@@ -131,14 +131,14 @@ describe('nextKickoffAfter', () => {
 
 describe('leaderboardKindOf', () => {
   it('stores lineup contests as the roster board, each prediction format as its own, and squares as none', () => {
-    expect(Object.fromEntries(Object.values(SelectionType).map((selectionType) => [selectionType, leaderboardKindOf({ selectionType })]))).toEqual({
-      [SelectionType.TIERED]: LeaderboardKind.ROSTER,
-      [SelectionType.BUDGET_PICK]: LeaderboardKind.ROSTER,
-      [SelectionType.RANDOM_DRAW]: LeaderboardKind.ROSTER,
-      [SelectionType.BRACKET]: LeaderboardKind.BRACKET,
-      [SelectionType.PICK_EM]: LeaderboardKind.PICK_EM,
-      [SelectionType.SURVIVOR]: LeaderboardKind.SURVIVOR,
-      [SelectionType.SQUARES]: null,
+    expect(Object.fromEntries(Object.values(ContestType).map((contestType) => [contestType, leaderboardKindOf({ contestType })]))).toEqual({
+      [ContestType.TIERED]: LeaderboardKind.ROSTER,
+      [ContestType.BUDGET_PICK]: LeaderboardKind.ROSTER,
+      [ContestType.RANDOM_DRAW]: LeaderboardKind.ROSTER,
+      [ContestType.BRACKET]: LeaderboardKind.BRACKET,
+      [ContestType.PICK_EM]: LeaderboardKind.PICK_EM,
+      [ContestType.SURVIVOR]: LeaderboardKind.SURVIVOR,
+      [ContestType.SQUARES]: null,
     });
   });
 });

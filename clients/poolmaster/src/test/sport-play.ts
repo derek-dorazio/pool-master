@@ -1,4 +1,4 @@
-import { ParticipantType, ScoringFamily, Sport, getSportDefinition, type SelectionType } from '@poolmaster/shared/domain';
+import { ParticipantType, ScoringFamily, Sport, getSportDefinition, type ContestType } from '@poolmaster/shared/domain';
 
 /**
  * Who competes in a sport's leagues and how they are scored, as the leagues are seeded (#2001).
@@ -25,7 +25,7 @@ export function sportPlay(sport: Sport): { participantType: ParticipantType; sco
 }
 
 /** A sport league's sport name and formats as the API sends them (#2107), for a test fixture. */
-export function sportFacts(sport: Sport): { sportName: string; selectionTypes: SelectionType[] } {
+export function sportFacts(sport: Sport): { sportName: string; contestTypes: ContestType[] } {
   const definition = getSportDefinition(sport);
-  return { sportName: definition.name, selectionTypes: [...definition.selectionTypes] };
+  return { sportName: definition.name, contestTypes: [...definition.contestTypes] };
 }

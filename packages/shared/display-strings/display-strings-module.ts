@@ -53,7 +53,7 @@ export type SharedEnums = {
   RaceResultOrderError: Enums.RaceResultOrderError;
   RaceResultChange: Enums.RaceResultChange;
   GolfRoundScoreChange: Enums.GolfRoundScoreChange;
-  SelectionType: Enums.SelectionType;
+  ContestType: Enums.ContestType;
   TemplateCoverageMode: Enums.TemplateCoverageMode;
   PickEmMode: Enums.PickEmMode;
   PickOutcome: Enums.PickOutcome;

@@ -4,7 +4,7 @@
  * JPG or PNG file, and email links to it by absolute URL on the web host. One copy of each path,
  * so the web app's render script, the email renderers and the event page cannot disagree.
  */
-import type { SelectionType } from './enums';
+import type { ContestType } from './enums';
 
 /**
  * A sport's picture at the top of an email about one of its events, and of its event pages, 1200
@@ -18,6 +18,6 @@ export function sportHeaderImagePath(sportUrlSegment: string): string {
 }
 
 /** A way to play's How to Play picture, rendered to PNG at twice its 160 by 100 size. */
-export function emailFormatImagePath(selectionType: SelectionType): string {
-  return `/email/formats/${selectionType.toLowerCase().replace(/_/g, '-')}.png`;
+export function emailFormatImagePath(contestType: ContestType): string {
+  return `/email/formats/${contestType.toLowerCase().replace(/_/g, '-')}.png`;
 }

@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { PickEmMode, SelectionType } from './enums';
+import { PickEmMode, ContestType } from './enums';
 import { ContestScoringSettingsSchema } from './contest-scoring';
 
 /**
- * A contest's rules (#93): one shape per selection type, told apart by `selectionType`, which
- * always matches the contest's own. A new selection type adds its own arm here.
+ * A contest's rules (#93): one shape per contest type, told apart by `contestType`, which
+ * always matches the contest's own. A new contest type adds its own arm here.
  *
  * - **Tiered:** the entry picks `picksPerTier` golfers from each of the event's tiers, so its
  *   roster is the event's tier count times `picksPerTier` (see tiered-roster.ts).
@@ -35,7 +35,7 @@ const countedScoresSchema = z.number().int().min(1)
   .describe('How many golfer scores count toward the entry total, best first. At most the roster size.');
 
 export const TieredContestRulesSchema = z.object({
-  selectionType: z.literal(SelectionType.TIERED),
+  contestType: z.literal(ContestType.TIERED),
   picksPerTier: z.number().int().min(1)
     .describe("How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this."),
   countedScores: countedScoresSchema,
@@ -43,7 +43,7 @@ export const TieredContestRulesSchema = z.object({
 export type TieredContestRules = z.infer<typeof TieredContestRulesSchema>;
 
 export const BudgetContestRulesSchema = z.object({
-  selectionType: z.literal(SelectionType.BUDGET_PICK),
+  contestType: z.literal(ContestType.BUDGET_PICK),
   rosterSize: z.number().int().min(1).max(BUDGET_ROSTER_SIZE_MAX)
     .describe('How many golfers an entry picks, from anywhere in the field.'),
   countedScores: countedScoresSchema,
@@ -54,7 +54,7 @@ export type BudgetContestRules = z.infer<typeof BudgetContestRulesSchema>;
 const RANDOM_DRAW_PICKS_PER_ENTRY_MAX = BUDGET_ROSTER_SIZE_MAX;
 
 export const RandomDrawContestRulesSchema = z.object({
-  selectionType: z.literal(SelectionType.RANDOM_DRAW),
+  contestType: z.literal(ContestType.RANDOM_DRAW),
   picksPerEntry: z.number().int().min(1).max(RANDOM_DRAW_PICKS_PER_ENTRY_MAX)
     .describe('How many members of the field the draw deals each entry.'),
   countedScores: countedScoresSchema,
@@ -62,7 +62,7 @@ export const RandomDrawContestRulesSchema = z.object({
 export type RandomDrawContestRules = z.infer<typeof RandomDrawContestRulesSchema>;
 
 export const PickEmContestRulesSchema = z.object({
-  selectionType: z.literal(SelectionType.PICK_EM),
+  contestType: z.literal(ContestType.PICK_EM),
   mode: z.enum(PickEmMode)
     .describe('STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.'),
   againstTheSpread: z.boolean()
@@ -71,7 +71,7 @@ export const PickEmContestRulesSchema = z.object({
 export type PickEmContestRules = z.infer<typeof PickEmContestRulesSchema>;
 
 export const BracketContestRulesSchema = z.object({
-  selectionType: z.literal(SelectionType.BRACKET),
+  contestType: z.literal(ContestType.BRACKET),
 }).describe('Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game.');
 export type BracketContestRules = z.infer<typeof BracketContestRulesSchema>;
 
@@ -80,7 +80,7 @@ export const SURVIVOR_LIVES_DEFAULT = 1;
 export const SURVIVOR_LIVES_MAX = 2;
 
 export const SurvivorContestRulesSchema = z.object({
-  selectionType: z.literal(SelectionType.SURVIVOR),
+  contestType: z.literal(ContestType.SURVIVOR),
   lives: z.number().int().min(1).max(SURVIVOR_LIVES_MAX).optional()
     .describe('How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.'),
   reuseTeamsOnceAllUsed: z.boolean().optional()
@@ -94,7 +94,7 @@ export const SQUARES_GRID_SIZE = 10;
 export const SQUARES_PER_ENTRY_MAX = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
 
 export const SquaresContestRulesSchema = z.object({
-  selectionType: z.literal(SelectionType.SQUARES),
+  contestType: z.literal(ContestType.SQUARES),
   maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_PER_ENTRY_MAX)
     .describe('How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.'),
 }).describe('Squares rules: claim boxes of a 10x10 grid on one game; the digits are drawn along each side, and the box at each scoring moment\'s last digits wins it.');
@@ -113,7 +113,7 @@ export const CONTEST_RULES_LIMITS = {
 } as const;
 
 /**
- * A selection type's rules with more fields, keeping the rules' own description. Zod's
+ * A contest type's rules with more fields, keeping the rules' own description. Zod's
  * `.extend()` builds a new schema, and a description set with `.describe()` stays on the old
  * one, so the API document would lose the text that says what each rules shape is.
  */
@@ -126,15 +126,15 @@ export function extendRules<RulesShape extends z.ZodRawShape, Shape extends z.Zo
 }
 
 /**
- * Every union of the selection types' rules lists survivor, then bracket, last. Their rules require
- * nothing but `selectionType`, and the API validates a union as an `anyOf` with Fastify's
+ * Every union of the contest types' rules lists survivor, then bracket, last. Their rules require
+ * nothing but `contestType`, and the API validates a union as an `anyOf` with Fastify's
  * `removeAdditional`: a branch whose required fields all match goes on to strip every field it
  * does not know, so a survivor or bracket branch tried before another type removes that type's
  * rules (a squares contest's box limit) before its own branch is reached (#711). Bracket comes
  * after survivor because its fields are a subset of survivor's, so survivor strips none of them.
  */
 /** The rules a commissioner chooses, and a template presets. */
-export const ContestRulesSchema = z.discriminatedUnion('selectionType', [
+export const ContestRulesSchema = z.discriminatedUnion('contestType', [
   TieredContestRulesSchema,
   BudgetContestRulesSchema,
   RandomDrawContestRulesSchema,
@@ -148,10 +148,10 @@ export type ContestRules = z.infer<typeof ContestRulesSchema>;
 
 /**
  * A contest's survivor lives from its rules (#1754): 1 when they name none, as every contest
- * before lives did, and for rules of any other selection type.
+ * before lives did, and for rules of any other contest type.
  */
 export function survivorLivesOf(rules: ContestRules | null | undefined): number {
-  return rules?.selectionType === SelectionType.SURVIVOR ? rules.lives ?? SURVIVOR_LIVES_DEFAULT : SURVIVOR_LIVES_DEFAULT;
+  return rules?.contestType === ContestType.SURVIVOR ? rules.lives ?? SURVIVOR_LIVES_DEFAULT : SURVIVOR_LIVES_DEFAULT;
 }
 
 const maxEntriesPerSquadSchema = z.number().int().min(1).nullable().optional()
@@ -167,7 +167,7 @@ const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema, scoring: 
  * presets, and what a commissioner sends when creating a contest or changing its rules. The
  * scoring settings are stored as the contest's participant scoring rule, not in its rules.
  */
-export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('selectionType', [
+export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestType', [
   extendRules(TieredContestRulesSchema, withEntryLimit),
   extendRules(BudgetContestRulesSchema, withEntryLimit),
   extendRules(RandomDrawContestRulesSchema, withEntryLimit),

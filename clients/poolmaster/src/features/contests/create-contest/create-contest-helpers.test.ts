@@ -1,17 +1,17 @@
 import {
   getSportDefinition,
-  SelectionType,
+  ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
 import {
   createContestFormSchema,
-  creatableSelectionTypes,
+  creatableContestTypes,
   defaultPresetOf,
   definitionOfEvent,
   formatChoicesFor,
-  isCreatableSelectionType,
+  isCreatableContestType,
   leagueStartingFormatOf,
 } from './create-contest-helpers';
 
@@ -22,7 +22,7 @@ function event(fields: Pick<SportEventDto, 'id' | 'sport'> & Partial<Pick<SportE
 
 type Preset = Pick<ContestConfigTemplateDto, 'id' | 'isDefault'>;
 
-function template(fields: Pick<ContestConfigTemplateDto, 'isDefault' | 'selectionType' | 'sortOrder' | 'sportLeagueId'>): ContestConfigTemplateDto {
+function template(fields: Pick<ContestConfigTemplateDto, 'isDefault' | 'contestType' | 'sortOrder' | 'sportLeagueId'>): ContestConfigTemplateDto {
   return fields as ContestConfigTemplateDto;
 }
 
@@ -37,7 +37,7 @@ describe('formatChoicesFor', () => {
   it('offers the sport\'s formats in its definition\'s order, each with its card\'s icon and description', () => {
     const choices = formatChoicesFor(getSportDefinition(Sport.GOLF));
 
-    expect(choices.map((choice) => choice.selectionType)).toEqual([SelectionType.TIERED, SelectionType.BUDGET_PICK, SelectionType.RANDOM_DRAW]);
+    expect(choices.map((choice) => choice.contestType)).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]);
     expect(choices[0]?.describe({ one: 'golfer', many: 'golfers' })).toBe(
       'Pick golfers from each of the event\'s tiers, so the favorites are spread across every entry.',
     );
@@ -45,24 +45,24 @@ describe('formatChoicesFor', () => {
   });
 
   it('offers every format a sport with an entry screen for each one plays, squares and survivor included', () => {
-    expect(formatChoicesFor(getSportDefinition(Sport.FOOTBALL)).map((choice) => choice.selectionType)).toEqual([
-      SelectionType.TIERED,
-      SelectionType.BUDGET_PICK,
-      SelectionType.RANDOM_DRAW,
-      SelectionType.PICK_EM,
-      SelectionType.BRACKET,
-      SelectionType.SURVIVOR,
-      SelectionType.SQUARES,
+    expect(formatChoicesFor(getSportDefinition(Sport.FOOTBALL)).map((choice) => choice.contestType)).toEqual([
+      ContestType.TIERED,
+      ContestType.BUDGET_PICK,
+      ContestType.RANDOM_DRAW,
+      ContestType.PICK_EM,
+      ContestType.BRACKET,
+      ContestType.SURVIVOR,
+      ContestType.SQUARES,
     ]);
   });
 });
 
-describe('isCreatableSelectionType', () => {
+describe('isCreatableContestType', () => {
   it('accepts exactly the formats the page has a card for', () => {
-    for (const selectionType of Object.values(SelectionType)) {
-      expect(isCreatableSelectionType(selectionType)).toBe(creatableSelectionTypes.includes(selectionType as never));
+    for (const contestType of Object.values(ContestType)) {
+      expect(isCreatableContestType(contestType)).toBe(creatableContestTypes.includes(contestType as never));
     }
-    expect(isCreatableSelectionType(SelectionType.TIERED)).toBe(true);
+    expect(isCreatableContestType(ContestType.TIERED)).toBe(true);
   });
 });
 
@@ -83,21 +83,21 @@ describe('defaultPresetOf', () => {
 describe('leagueStartingFormatOf', () => {
   it('starts on the format of the sport league\'s first default by sort order', () => {
     const templates = [
-      template({ isDefault: true, selectionType: SelectionType.TIERED, sortOrder: 2, sportLeagueId: 'f1' }),
-      template({ isDefault: true, selectionType: SelectionType.BUDGET_PICK, sortOrder: 1, sportLeagueId: 'f1' }),
-      template({ isDefault: false, selectionType: SelectionType.PICK_EM, sortOrder: 0, sportLeagueId: 'f1' }),
+      template({ isDefault: true, contestType: ContestType.TIERED, sortOrder: 2, sportLeagueId: 'f1' }),
+      template({ isDefault: true, contestType: ContestType.BUDGET_PICK, sortOrder: 1, sportLeagueId: 'f1' }),
+      template({ isDefault: false, contestType: ContestType.PICK_EM, sortOrder: 0, sportLeagueId: 'f1' }),
     ];
 
-    expect(leagueStartingFormatOf(templates, () => true)).toBe(SelectionType.BUDGET_PICK);
+    expect(leagueStartingFormatOf(templates, () => true)).toBe(ContestType.BUDGET_PICK);
   });
 
   it('skips a format the event cannot take, and keeps the chosen format when the league has no default left', () => {
     const templates = [
-      template({ isDefault: true, selectionType: SelectionType.BUDGET_PICK, sortOrder: 1, sportLeagueId: 'f1' }),
-      template({ isDefault: true, selectionType: SelectionType.TIERED, sortOrder: 2, sportLeagueId: 'f1' }),
+      template({ isDefault: true, contestType: ContestType.BUDGET_PICK, sortOrder: 1, sportLeagueId: 'f1' }),
+      template({ isDefault: true, contestType: ContestType.TIERED, sortOrder: 2, sportLeagueId: 'f1' }),
     ];
 
-    expect(leagueStartingFormatOf(templates, (format) => format !== SelectionType.BUDGET_PICK)).toBe(SelectionType.TIERED);
+    expect(leagueStartingFormatOf(templates, (format) => format !== ContestType.BUDGET_PICK)).toBe(ContestType.TIERED);
     expect(leagueStartingFormatOf(templates, () => false)).toBeNull();
     expect(leagueStartingFormatOf([], () => true)).toBeNull();
   });

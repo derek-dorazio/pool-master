@@ -8,8 +8,8 @@ import {
   emailFormatImagePath,
   sportHeaderImagePath,
   type EventPageAddress,
-  formatSelectionTypeName,
-  type SelectionType,
+  formatContestTypeName,
+  type ContestType,
   type SportEvent,
   type User,
 } from '@poolmaster/shared/domain';
@@ -120,13 +120,13 @@ export function buildEmailEventHeader(
 }
 
 /** A contest's way to play, on its card in a member email. */
-export function buildEmailContestFormat(appBaseUrl: string, selectionType: SelectionType): EmailContestFormat {
-  return { name: formatSelectionTypeName(selectionType), imageUrl: buildEmailFormatImageUrl(appBaseUrl, selectionType) };
+export function buildEmailContestFormat(appBaseUrl: string, contestType: ContestType): EmailContestFormat {
+  return { name: formatContestTypeName(contestType), imageUrl: buildEmailFormatImageUrl(appBaseUrl, contestType) };
 }
 
 /** A way to play's How to Play picture, on its contest type tile. */
-export function buildEmailFormatImageUrl(appBaseUrl: string, selectionType: SelectionType): string {
-  return `${appBaseUrl.replace(/\/+$/, '')}${emailFormatImagePath(selectionType)}`;
+export function buildEmailFormatImageUrl(appBaseUrl: string, contestType: ContestType): string {
+  return `${appBaseUrl.replace(/\/+$/, '')}${emailFormatImagePath(contestType)}`;
 }
 
 /** One contest's commissioner page, where it is opened. */

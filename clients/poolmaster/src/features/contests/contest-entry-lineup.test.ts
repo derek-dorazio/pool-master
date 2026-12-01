@@ -1,4 +1,4 @@
-import { SelectionType } from '@poolmaster/shared/domain';
+import { ContestType } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
@@ -21,7 +21,7 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
   const prices: Record<string, number> = { a: 50, b: 40.01, c: 10 };
   const spent = selected.reduce((sum, id) => sum + (prices[id] ?? 0), 0);
   return {
-    selectionType: SelectionType.BUDGET_PICK,
+    contestType: ContestType.BUDGET_PICK,
     selectionGroups: [{
       groupId: 'field',
       groupName: 'Field',
@@ -32,7 +32,7 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
     }],
     isComplete: selected.length >= 2,
     lineupSummary: {
-      selectionType: SelectionType.BUDGET_PICK,
+      contestType: ContestType.BUDGET_PICK,
       salaryCap: 100,
       spent,
       remaining: 100 - spent,
@@ -43,7 +43,7 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
   } as unknown as SelectionStateResponse;
 }
 
-const budget = LINEUP_RULES[SelectionType.BUDGET_PICK];
+const budget = LINEUP_RULES[ContestType.BUDGET_PICK];
 
 describe('budget lineup rules on the entry page', () => {
   it('adds a golfer and recounts the spend in cents, keeping the server\'s cheapest fill', () => {
@@ -79,16 +79,16 @@ describe('budget lineup rules on the entry page', () => {
 });
 
 describe('random-draw lineup rules on the entry page', () => {
-  const draw = LINEUP_RULES[SelectionType.RANDOM_DRAW];
+  const draw = LINEUP_RULES[ContestType.RANDOM_DRAW];
 
   it('leaves the room unchanged on a tap, since the draw deals every golfer and nobody picks', () => {
-    const room = { ...budgetRoom(['a']), selectionType: SelectionType.RANDOM_DRAW, lineupSummary: undefined };
+    const room = { ...budgetRoom(['a']), contestType: ContestType.RANDOM_DRAW, lineupSummary: undefined };
 
     expect(draw.applySelection(room, 'b', 'entry-1')).toBe(room);
   });
 
   it('always blocks submitting by hand, saying the commissioner\'s draw deals the golfers', () => {
-    const room = { ...budgetRoom(['a', 'b']), selectionType: SelectionType.RANDOM_DRAW, lineupSummary: undefined };
+    const room = { ...budgetRoom(['a', 'b']), contestType: ContestType.RANDOM_DRAW, lineupSummary: undefined };
 
     expect(draw.submitBlockedReason(room)).toBe(
       'Picks in this contest are dealt by the commissioner’s draw, so there is nothing to submit.',
@@ -96,12 +96,12 @@ describe('random-draw lineup rules on the entry page', () => {
   });
 });
 
-describe('lineup rules by selection type', () => {
+describe('lineup rules by contest type', () => {
   it('has lineup rules for every roster type and none for pick\'em, whose entries pick games rather than a lineup', () => {
-    expect(lineupRulesFor(SelectionType.TIERED)).toBe(LINEUP_RULES[SelectionType.TIERED]);
-    expect(lineupRulesFor(SelectionType.BUDGET_PICK)).toBe(LINEUP_RULES[SelectionType.BUDGET_PICK]);
-    expect(lineupRulesFor(SelectionType.RANDOM_DRAW)).toBe(LINEUP_RULES[SelectionType.RANDOM_DRAW]);
-    expect(lineupRulesFor(SelectionType.PICK_EM)).toBeNull();
+    expect(lineupRulesFor(ContestType.TIERED)).toBe(LINEUP_RULES[ContestType.TIERED]);
+    expect(lineupRulesFor(ContestType.BUDGET_PICK)).toBe(LINEUP_RULES[ContestType.BUDGET_PICK]);
+    expect(lineupRulesFor(ContestType.RANDOM_DRAW)).toBe(LINEUP_RULES[ContestType.RANDOM_DRAW]);
+    expect(lineupRulesFor(ContestType.PICK_EM)).toBeNull();
   });
 });
 

@@ -14,7 +14,7 @@ import {
   ContestStatus,
   LeagueRole,
   MatchStatus,
-  SelectionType,
+  ContestType,
   Sport,
   SportEventStatus,
   squaresScoringMoments,
@@ -54,12 +54,12 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   const contest = world.addContest(league.id, {
     name: 'Office squares',
     status: options.status ?? ContestStatus.OPEN,
-    selectionType: SelectionType.SQUARES,
+    contestType: ContestType.SQUARES,
     sportEventIds: [superBowl.id],
     squaresGame: squaresGameOf(game.id),
   });
   world.addConfiguration(contest.id, {
-    configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: options.maxSquaresPerEntry ?? 10 },
+    configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: options.maxSquaresPerEntry ?? 10 },
   });
 
   const commissioner = world.addUser({ email: 'carol@example.com' });
@@ -591,12 +591,12 @@ describe('SquaresAutoDrawScheduler', () => {
     const contest = context.world.addContest(context.contest.leagueId, {
       name: `Squares ${matchNumber}`,
       status: ContestStatus.OPEN,
-      selectionType: SelectionType.SQUARES,
+      contestType: ContestType.SQUARES,
       sportEventIds: [context.superBowl.id],
       squaresGame: squaresGameOf(game.id),
     });
     context.world.addConfiguration(contest.id, {
-      configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 },
+      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     });
     return contest;
   };
@@ -811,12 +811,12 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second squares',
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.SQUARES,
+      contestType: ContestType.SQUARES,
       sportEventIds: [context.superBowl.id],
       squaresGame: squaresGameOf(context.game.id),
     });
     context.world.addConfiguration(second.id, {
-      configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 },
+      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.drawInOrder();

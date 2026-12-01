@@ -16,7 +16,7 @@ import {
   MatchFormat,
   RandomDrawContestRulesSchema,
   PickEmContestRulesSchema,
-  SelectionType,
+  ContestType,
   SlotKind,
   SurvivorContestRulesSchema,
   SquaresContestRulesSchema,
@@ -24,7 +24,7 @@ import {
   TieredContestRulesSchema,
 } from '@poolmaster/shared/domain';
 
-const selectionTypeValues = Object.values(SelectionType) as [SelectionType, ...SelectionType[]];
+const contestTypeValues = Object.values(ContestType) as [ContestType, ...ContestType[]];
 const contestFormatValues = Object.values(ContestFormat) as [
   ContestFormat,
   ...ContestFormat[],
@@ -73,10 +73,10 @@ export type GolfCategoryDefinitionDto = z.infer<typeof GolfCategoryDefinitionSch
 
 /**
  * The rules a commissioner sends when creating a contest or changing its rules, and a template
- * presets (#93): one shape per selection type, whose `selectionType` must match the contest's. A
+ * presets (#93): one shape per contest type, whose `contestType` must match the contest's. A
  * budget contest's salary cap is not part of it: the contest takes its event's.
  */
-export const ContestConfigurationRequestSchema = ContestRulesWithEntryLimitSchema.describe('Contest rules and entries-per-team limit, one shape per selection type. `selectionType` must match the contest\'s.');
+export const ContestConfigurationRequestSchema = ContestRulesWithEntryLimitSchema.describe('Contest rules and entries-per-team limit, one shape per contest type. `contestType` must match the contest\'s.');
 export type ContestConfigurationRequest = z.infer<
   typeof ContestConfigurationRequestSchema
 >;
@@ -102,8 +102,8 @@ export const CONTEST_DRAW_FIELD_OUT_OF_RANGE = 'CONTEST_DRAW_FIELD_OUT_OF_RANGE'
  */
 export const CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH = 'CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH';
 
-/** Error code for rules of another selection type than the contest's (#93). */
-export const CONTEST_RULES_SELECTION_TYPE_MISMATCH = 'CONTEST_RULES_SELECTION_TYPE_MISMATCH';
+/** Error code for rules of another contest type than the contest's (#93). */
+export const CONTEST_RULES_CONTEST_TYPE_MISMATCH = 'CONTEST_RULES_CONTEST_TYPE_MISMATCH';
 
 /** Error code for a scoring definition the event's sport does not offer (#622). */
 export const CONTEST_SCORING_DEFINITION_NOT_ALLOWED = 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED';
@@ -120,8 +120,8 @@ export const CONTEST_SCORING_SETTINGS_REQUIRED = 'CONTEST_SCORING_SETTINGS_REQUI
  */
 export const CONTEST_SCORING_ROUNDS_MISMATCH = 'CONTEST_SCORING_ROUNDS_MISMATCH';
 
-/** Error code for a selection type the event's sport does not offer (#602). */
-export const CONTEST_SELECTION_TYPE_NOT_ALLOWED = 'CONTEST_SELECTION_TYPE_NOT_ALLOWED';
+/** Error code for a contest type the event's sport does not offer (#602). */
+export const CONTEST_TYPE_NOT_ALLOWED = 'CONTEST_TYPE_NOT_ALLOWED';
 
 /** Error code for a pick'em pool against the spread in a sport whose pools have no spread (#792): soccer. */
 export const CONTEST_SPREAD_NOT_OFFERED = 'CONTEST_SPREAD_NOT_OFFERED';
@@ -206,7 +206,7 @@ export const CONTEST_SQUARES_GAME_REQUIRED = 'CONTEST_SQUARES_GAME_REQUIRED';
 
 /**
  * Error code for a squares game that cannot be played on (#711): not a game of the contest's event,
- * or cancelled. A game named for a contest of another selection type is refused with it too.
+ * or cancelled. A game named for a contest of another contest type is refused with it too.
  */
 export const CONTEST_SQUARES_GAME_INVALID = 'CONTEST_SQUARES_GAME_INVALID';
 
@@ -225,7 +225,7 @@ const persistedConfigurationFields = {
   maxEntriesPerSquad: nullablePositiveIntSchema,
 };
 
-export const ContestConfigurationDtoSchema = z.discriminatedUnion('selectionType', [
+export const ContestConfigurationDtoSchema = z.discriminatedUnion('contestType', [
   extendRules(TieredContestRulesSchema, persistedConfigurationFields),
   extendRules(BudgetContestRulesSchema, persistedConfigurationFields),
   extendRules(RandomDrawContestRulesSchema, persistedConfigurationFields),
@@ -234,7 +234,7 @@ export const ContestConfigurationDtoSchema = z.discriminatedUnion('selectionType
   // Last, with bracket, as in every rules union: see the note above `ContestRulesSchema`.
   extendRules(SurvivorContestRulesSchema, persistedConfigurationFields),
   extendRules(BracketContestRulesSchema, persistedConfigurationFields),
-]).describe('Persisted commissioner-managed contest rules, one shape per selection type.');
+]).describe('Persisted commissioner-managed contest rules, one shape per contest type.');
 export type ContestConfigurationDto = z.infer<typeof ContestConfigurationDtoSchema>;
 
 const ContestRulesLimitsDtoSchema = registerSchema('ContestRulesLimitsDto', z.object({
@@ -266,8 +266,8 @@ export const ContestConfigTemplateDtoSchema = z.object({
   ),
   coverageMode: z.enum(TemplateCoverageMode).describe('How a contest from the template covers its slots (#2010): ONE_SLOT, the one slot chosen; ALL_LISTED, every listed slot of the chosen event; FROM_SLOT, the chosen slot and every later listed slot of its Season.'),
   slots: z.array(ContestTemplateSlotDtoSchema).describe('The slot definitions the template covers, in play order. It is offered on an event that has a Season slot of one of them.'),
-  contestFormat: z.enum(contestFormatValues).describe('The format a contest made from the template plays: follows from its selection type (#2051), never stored.'),
-  selectionType: z.enum(selectionTypeValues).describe('How an entry picks in a contest created from this template.'),
+  contestFormat: z.enum(contestFormatValues).describe('The format a contest made from the template plays: follows from its contest type (#2051), never stored.'),
+  contestType: z.enum(contestTypeValues).describe('How an entry picks in a contest created from this template.'),
   templateKey: z.string().describe('Stable machine key for the template.'),
   name: z.string().describe('Commissioner-facing template label.'),
   description: z.string().describe('Commissioner-facing template description.'),
@@ -301,7 +301,7 @@ export const UpdateContestConfigTemplateRequestSchema = z.object({
   name: z.string().min(1).max(120).optional().describe('Updated template display name.'),
   description: z.string().min(1).max(500).optional().describe('Updated template description.'),
   sortOrder: z.number().int().min(0).max(1000).optional().describe('Updated sort order for the template within its create-flow group.'),
-  isDefault: z.boolean().optional().describe('Whether this template should be the default choice for future create flows of its sport league and selection type. Setting it unsets the one that was the default.'),
+  isDefault: z.boolean().optional().describe('Whether this template should be the default choice for future create flows of its sport league and contest type. Setting it unsets the one that was the default.'),
   active: z.boolean().optional().describe('Whether commissioners can select this template in future create flows.'),
   configuration: ContestConfigurationRequestSchema.optional().describe('Updated persisted configuration payload copied into future contests when this template is selected.'),
   coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots.'),

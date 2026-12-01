@@ -21,7 +21,7 @@ import {
   HomeAway,
   MatchSide,
   MatchStatus,
-  SelectionType,
+  ContestType,
   SportEventStatus,
   SurvivorWeekOutcome,
   type ContestEntry,
@@ -86,11 +86,11 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   const contest = world.addContest(league.id, {
     name: 'Office survivor',
     status: ContestStatus.ACTIVE,
-    selectionType: SelectionType.SURVIVOR,
+    contestType: ContestType.SURVIVOR,
     sportEventIds: [week1.id, week2.id, week3.id],
   });
   world.addConfiguration(contest.id, {
-    configJson: { selectionType: SelectionType.SURVIVOR, ...rules },
+    configJson: { contestType: ContestType.SURVIVOR, ...rules },
   });
 
   /** The field row the team plays the game from. */
@@ -352,7 +352,7 @@ describe('survivorPredictionEngine', () => {
     };
     const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
       survivorPredictionEngine.findWeekIssues({
-        configuration: { selectionType: SelectionType.SURVIVOR },
+        configuration: { contestType: ContestType.SURVIVOR },
         gameMatchIds: ['a', 'b'],
         predictions: predictions.map((prediction) => ({ ...prediction, confidence: null })),
         tiebreakerValue: null,
@@ -691,7 +691,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
 
   it('refuses a contest that is not a survivor contest', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, selectionType: SelectionType.PICK_EM });
+    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
     await expect(context.leaderboard()).rejects.toBeInstanceOf(ContestOperationError);
   });
 });
@@ -786,11 +786,11 @@ describe('ContestSettlementService — a survivor contest', () => {
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second survivor',
       status: ContestStatus.ACTIVE,
-      selectionType: SelectionType.SURVIVOR,
+      contestType: ContestType.SURVIVOR,
       sportEventIds: [context.week1.id, context.week2.id, context.week3.id],
     });
     context.world.addConfiguration(second.id, {
-      configJson: { selectionType: SelectionType.SURVIVOR },
+      configJson: { contestType: ContestType.SURVIVOR },
     });
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));

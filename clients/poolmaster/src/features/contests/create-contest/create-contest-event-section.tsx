@@ -2,7 +2,7 @@ import {
   countParticipants,
   getSportDefinition,
   pluralize,
-  SelectionType,
+  ContestType,
   type Sport,
   type SportDefinition,
   sportVocabulary,
@@ -30,15 +30,15 @@ import { SquaresGamePicker } from '../squares-game-picker';
 import type { useSquaresGameChoices } from '../use-squares-game-choices';
 
 /** How the events on offer are chosen and when entries close, by format: behind the (?). */
-function eventSectionHelp(selectionType: SelectionType, sport: SportDefinition) {
+function eventSectionHelp(contestType: ContestType, sport: SportDefinition) {
   const { event, eventStart } = sportVocabulary(sport);
-  if (selectionType === SelectionType.BRACKET) {
+  if (contestType === ContestType.BRACKET) {
     return `Released events that haven't started, and ${event.many} under way for a second-chance bracket. Entries close at the ${eventStart}, or at a second-chance bracket's first game.`;
   }
-  if (selectionType === SelectionType.PICK_EM || selectionType === SelectionType.SURVIVOR) {
+  if (contestType === ContestType.PICK_EM || contestType === ContestType.SURVIVOR) {
     return 'Released weeks that haven\'t started. Choose the first week of the contest; you add the rest of the season from its Events page. Each week closes at its first kickoff.';
   }
-  if (selectionType === SelectionType.SQUARES) {
+  if (contestType === ContestType.SQUARES) {
     return `Released ${event.many} with a game still to kick off. Choose the game the grid is played on; boxes close at its kickoff.`;
   }
   return `Released events that haven't started. Entries close at the ${eventStart}.`;
@@ -138,7 +138,7 @@ export function CreateContestEventSection({
   onSquaresGameChange,
   offeredSports,
   selectedEvent,
-  selectionType,
+  contestType,
   sport,
   sportDefinition,
   sportEventId,
@@ -157,7 +157,7 @@ export function CreateContestEventSection({
   /** The sports a contest can be made in: each with a sport league still on. */
   offeredSports: readonly Sport[];
   selectedEvent: SportEventDto | null;
-  selectionType: SelectionType;
+  contestType: ContestType;
   sport: Sport;
   sportDefinition: SportDefinition;
   sportEventId: string;
@@ -170,7 +170,7 @@ export function CreateContestEventSection({
 }) {
   const { locale } = useDisplayPreferences();
   return (
-    <FormSection help={eventSectionHelp(selectionType, sportDefinition)} step={1} testId="create-contest-event" title="Event">
+    <FormSection help={eventSectionHelp(contestType, sportDefinition)} step={1} testId="create-contest-event" title="Event">
       <SportPicker onChange={onSelectSport} sports={offeredSports} value={sport} />
       {eventsQuery.isLoading ? (
         <LoadingState body="Loading events..." rows={3} testId="create-contest-events-loading" />
@@ -219,7 +219,7 @@ export function CreateContestEventSection({
           </Link>
         </Notice>
       ) : null}
-      {selectionType === SelectionType.SQUARES && selectedEvent ? (
+      {contestType === ContestType.SQUARES && selectedEvent ? (
         <SquaresGamePicker
           choices={squaresGames}
           event={selectedEvent}

@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { HomeAway, MatchStatus, PickEmMode, SelectionType } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
 import type { GamesPreview, PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -23,7 +23,7 @@ const team = (id: string) => ({ sportEventParticipantId: id, participantId: id, 
 
 const LINEUP: LineupPreview = {
   sportEventId: EVENT,
-  selectionType: SelectionType.TIERED,
+  contestType: ContestType.TIERED,
   rosterSize: 1,
   selectionGroups: [{
     groupId: 'tier-1',
@@ -43,7 +43,7 @@ const LINEUP: LineupPreview = {
 function gamesPreview(withPick: boolean): GamesPreview {
   return {
     sportEventId: EVENT,
-    selectionType: SelectionType.PICK_EM,
+    contestType: ContestType.PICK_EM,
     mode: PickEmMode.STRAIGHT_UP,
     againstTheSpread: false,
     pickedCount: withPick ? 1 : 0,
@@ -72,7 +72,7 @@ function setup(games: GamesPreview) {
 describe('pick preview handlers', () => {
   it('hands the roster setup and its trial picks to the room\'s preview and answers RosterPickPreviewResponse', async () => {
     const { selections, handlers } = setup(gamesPreview(false));
-    const rules = { selectionType: SelectionType.TIERED, picksPerTier: 1, countedScores: 1 };
+    const rules = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 };
 
     const reply = await callHandler(handlers.previewRosterPicks, stubRequest({
       params: { id: 'league-1' },
@@ -85,7 +85,7 @@ describe('pick preview handlers', () => {
 
   it('reads the game setup\'s trial picks, an omitted confidence as none, and answers each game with the pick that stands', async () => {
     const { predictions, handlers } = setup(gamesPreview(true));
-    const rules = { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false };
+    const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false };
 
     const reply = await callHandler(handlers.previewGamePicks, stubRequest({
       params: { id: 'league-1' },
@@ -106,7 +106,7 @@ describe('pick preview handlers', () => {
 
     const reply = await callHandler(handlers.previewGamePicks, stubRequest({
       params: { id: 'league-1' },
-      body: { sportEventId: EVENT, rules: { selectionType: SelectionType.SURVIVOR }, picks: [] },
+      body: { sportEventId: EVENT, rules: { contestType: ContestType.SURVIVOR }, picks: [] },
     }));
 
     expect(GamePickPreviewResponseSchema.parse(reply.body).games[0]?.pick).toBeNull();

@@ -9,7 +9,7 @@ import {
   ProviderSyncFindingSeverity,
   isDeclaredSportEventTransition,
   SeasonSlotStatus,
-  SelectionType,
+  ContestType,
   SlotKind,
   SportEventStatus,
   type Contest,
@@ -626,14 +626,14 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
       ...STARTED_CONTEST,
       id: 'contest-squares',
       leagueId: 'league-2',
-      selectionType: SelectionType.SQUARES,
+      contestType: ContestType.SQUARES,
       squaresGame: squaresGameOf('game-1'),
     });
     const written: unknown[] = [];
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
     contests.configurations = fakeContestConfigurationRepo({
-      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } }]),
+      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
     });
     contests.matches = {
       findBySportEvent: jest.fn().mockResolvedValue([
@@ -662,14 +662,14 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
       ...STARTED_CONTEST,
       id: 'contest-squares',
       leagueId: 'league-2',
-      selectionType: SelectionType.SQUARES,
+      contestType: ContestType.SQUARES,
       squaresGame: squaresGameOf('game-1'),
     });
     const written: unknown[] = [];
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
     contests.configurations = fakeContestConfigurationRepo({
-      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, configJson: { selectionType: SelectionType.SQUARES, maxSquaresPerEntry: 10 } }]),
+      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
     });
     contests.matches = {
       findBySportEvent: jest.fn().mockResolvedValue([
@@ -1045,11 +1045,11 @@ describe('EventLifecycleService — a live contest reopens when its cutoff moves
   });
 
   it('keeps live a squares contest and a contest whose draw dealt its picks, and reopens a bracket, reading no rules to decide', async () => {
-    const squares = buildContest({ ...LIVE, id: 'contest-squares', selectionType: SelectionType.SQUARES, squaresGame: squaresGameOf('game-1') });
+    const squares = buildContest({ ...LIVE, id: 'contest-squares', contestType: ContestType.SQUARES, squaresGame: squaresGameOf('game-1') });
     const drawn = buildContest({ ...LIVE, id: 'contest-drawn', drawnAt: new Date('2026-05-01T00:00:00.000Z') });
-    const fullBracket = buildContest({ ...LIVE, id: 'contest-full-bracket', selectionType: SelectionType.BRACKET });
+    const fullBracket = buildContest({ ...LIVE, id: 'contest-full-bracket', contestType: ContestType.BRACKET });
     const deps = liveContests([squares, drawn, fullBracket], {
-      configurations: [{ contestId: fullBracket.id, configJson: { selectionType: SelectionType.BRACKET } }],
+      configurations: [{ contestId: fullBracket.id, configJson: { contestType: ContestType.BRACKET } }],
     });
 
     await follow(deps, postponedEvents(NEW_START));
@@ -1245,14 +1245,14 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   const roundStarted = new Date(STARTED_EVENT_START.getTime() + 60 * 60_000);
   const after = new Date(roundStarted.getTime() + 60_000);
 
-  /** A draft contest of `selectionType` that starts at the event's second round, under way since `roundStarted` unless `status` says otherwise. */
-  function draftAtSecondRound(selectionType: SelectionType, status: SeasonSlotStatus = SeasonSlotStatus.IN_PROGRESS) {
+  /** A draft contest of `contestType` that starts at the event's second round, under way since `roundStarted` unless `status` says otherwise. */
+  function draftAtSecondRound(contestType: ContestType, status: SeasonSlotStatus = SeasonSlotStatus.IN_PROGRESS) {
     return buildContest({
-      id: `draft-${selectionType}`,
+      id: `draft-${contestType}`,
       leagueId: 'league-1',
       sportEventIds: ['sport-event-1'],
       status: ContestStatus.DRAFT,
-      selectionType,
+      contestType,
       coveredSlots: [buildCoveredSlot({ seasonSlotId: SECOND_ROUND.seasonSlotId, slotDefinitionId: SECOND_ROUND.slotDefinitionId, sportEventId: 'sport-event-1', status, startsAt: roundStarted })],
     });
   }
@@ -1279,7 +1279,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   }
 
   it('raises one FIELD_CONTEST_CANNOT_OPEN warning for the event when a draft tiered contest\'s first round starts with a team still undecided, and takes no draft live', async () => {
-    const { service, sportEvents, contests, raise } = serviceOver([draftAtSecondRound(SelectionType.TIERED), draftAtSecondRound(SelectionType.BUDGET_PICK)], secondRoundGames(true));
+    const { service, sportEvents, contests, raise } = serviceOver([draftAtSecondRound(ContestType.TIERED), draftAtSecondRound(ContestType.BUDGET_PICK)], secondRoundGames(true));
 
     expect(await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), after)).toBe(0);
 
@@ -1297,7 +1297,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   });
 
   it('raises nothing for a draft tiered contest covering the first round too, listed after the second: it starts at the round the event plays first, which no game feeds', async () => {
-    const draft = draftAtSecondRound(SelectionType.TIERED);
+    const draft = draftAtSecondRound(ContestType.TIERED);
     const firstRound = slotOfRound(1);
     draft.coveredSlots.push(buildCoveredSlot({ seasonSlotId: firstRound.seasonSlotId, slotDefinitionId: firstRound.slotDefinitionId, sportEventId: 'sport-event-1', status: SeasonSlotStatus.COMPLETED, startsAt: STARTED_EVENT_START }));
     const { service, sportEvents, contests, raise } = serviceOver([draft], secondRoundGames(true));
@@ -1309,7 +1309,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   });
 
   it('raises nothing, and resolves the event\'s warning, when every team of the draft\'s first round is known, since the commissioner can open it now', async () => {
-    const { service, sportEvents, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(SelectionType.TIERED)], secondRoundGames(false));
+    const { service, sportEvents, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(ContestType.TIERED)], secondRoundGames(false));
 
     await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), after);
 
@@ -1318,7 +1318,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   });
 
   it('raises nothing for a draft pick\'em contest, which picks sides and need not wait for the teams', async () => {
-    const { service, sportEvents, contests, raise } = serviceOver([draftAtSecondRound(SelectionType.PICK_EM)], secondRoundGames(true));
+    const { service, sportEvents, contests, raise } = serviceOver([draftAtSecondRound(ContestType.PICK_EM)], secondRoundGames(true));
 
     await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), after);
 
@@ -1327,7 +1327,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
   });
 
   it('reads no games, and raises and resolves nothing, for a draft field contest whose first round has not started yet', async () => {
-    const { service, sportEvents, contests, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(SelectionType.TIERED, SeasonSlotStatus.SCHEDULED)], secondRoundGames(true));
+    const { service, sportEvents, contests, raise, resolveOfEvent } = serviceOver([draftAtSecondRound(ContestType.TIERED, SeasonSlotStatus.SCHEDULED)], secondRoundGames(true));
 
     await service.activateContestsPastCutoff(expectDefined(await sportEvents.findById('sport-event-1')), new Date(roundStarted.getTime() - 60_000));
 
