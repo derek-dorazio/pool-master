@@ -113,13 +113,15 @@ export async function loadSurvivorWeeks(
   const own = loaded && contest.sportEventIds.includes(loaded.sportEvent.id) ? loaded : undefined;
   const eventsById = new Map((own ? [...otherEvents, own.sportEvent] : otherEvents).map((event) => [event.id, event]));
   const matches = own ? [...otherMatches, ...own.matches] : otherMatches;
-  const played = contest.coveredSlots.filter((slot) => slot.sportEventId !== null && eventsById.has(slot.sportEventId));
-  const weeksOfEvent = new Map<string, number>();
-  for (const slot of played) weeksOfEvent.set(slot.sportEventId ?? '', (weeksOfEvent.get(slot.sportEventId ?? '') ?? 0) + 1);
-  const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = played.flatMap((slot) => {
+  const played = contest.coveredSlots.flatMap((slot) => {
     const event = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
-    if (event === undefined) return [];
-    const roundOfEvent = (weeksOfEvent.get(event.id) ?? 0) > 1;
+    return event === undefined ? [] : [{ slot, event }];
+  });
+  const weeksOfEvent = new Map<string, number>();
+  for (const { event } of played) weeksOfEvent.set(event.id, (weeksOfEvent.get(event.id) ?? 0) + 1);
+  const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = played.map(({ slot, event }) => {
+    // Every played event has a count here, so a round of its event is one of several weeks of it.
+    const roundOfEvent = weeksOfEvent.get(event.id) !== 1;
     const eventGames = matches.filter((match) => match.sportEventId === event.id);
     const games = eventGames.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId);
     const openingRound = openingRoundNumber(eventGames);
@@ -129,7 +131,7 @@ export async function loadSurvivorWeeks(
       ? firstCoveredSlotOfEvent(contest, event.id) === slot.contestSeasonSlotId
       : games.some((match) => match.roundNumber === openingRound);
     const roundNumber = games.length === 0 ? 1 : Math.min(...games.map((match) => match.roundNumber));
-    return [{
+    return {
       contestSeasonSlotId: slot.contestSeasonSlotId,
       event,
       entrySlotId: entrySlotOfEvent(contest, event.id),
@@ -145,7 +147,7 @@ export async function loadSurvivorWeeks(
           || games.some((match) => match.status !== MatchStatus.CANCELLED && hasRoundMatchStarted(match, event, openingRound, now)),
       cancelled: event.status === SportEventStatus.CANCELLED,
       games,
-    }];
+    };
   });
   return weeks.map((week, index) => ({ ...week, weekNumber: index + 1 }));
 }

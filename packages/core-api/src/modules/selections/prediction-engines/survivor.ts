@@ -34,9 +34,10 @@ export const survivorPredictionEngine: PredictionEngine = {
         && predictedSideOf(game, prediction.sportEventParticipantId) !== null;
     };
     // Each slot (a week, or a playoff's round) holds one pick: the latest valid one stands, and any other is cleared.
-    const latestBySlot = new Map<string, (typeof predictions)[number]>();
+    // A valid pick is on one of the games, and every game has its slot, so the lookup always finds one.
+    const latestBySlot = new Map<string | undefined, (typeof predictions)[number]>();
     for (const prediction of predictions.filter(valid)) {
-      latestBySlot.set(slotOf.get(prediction.sportEventRoundMatchId) ?? '', prediction);
+      latestBySlot.set(slotOf.get(prediction.sportEventRoundMatchId), prediction);
     }
     const kept = predictions.filter((prediction) => [...latestBySlot.values()].includes(prediction));
     return { sides, kept, stranded: predictions.filter((prediction) => !kept.includes(prediction)) };
