@@ -1308,6 +1308,14 @@ export const ProviderSyncFindingKind = {
    * Subject: league, event, Provider and the provider's game id. A root admin resolves it.
    */
   STATS_CHANGED_AFTER_SETTLEMENT: 'STATS_CHANGED_AFTER_SETTLEMENT',
+  /**
+   * A team's rating window holds a completed Game with no box score at all (#2028): no stat row
+   * was ever written for it, so its players are rated 0 there. WARNING. Raised by the rating job,
+   * one per league and team. Subject: league, and the team's participant id in providerValue (its
+   * name in providerValueName, for display); no Provider. Re-run rates the league again; a run
+   * that finds the history resolves it.
+   */
+  PLAYER_RATING_HISTORY_MISSING: 'PLAYER_RATING_HISTORY_MISSING',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -1320,6 +1328,8 @@ export const ProviderSyncFindingAction = {
   LINK_SLOT: 'LINK_SLOT',
   /** Complete the slot of a game the feed postponed with no new date, in its event's Slots tab (GAME_POSTPONED_NO_DATE). */
   COMPLETE_SLOT: 'COMPLETE_SLOT',
+  /** Rate the league's players again (PLAYER_RATING_HISTORY_MISSING): queues its rating job. */
+  RERUN_RATINGS: 'RERUN_RATINGS',
   /** Mark it fixed. */
   RESOLVE: 'RESOLVE',
   /** Accept it as it is, with a note. */
@@ -1333,9 +1343,10 @@ export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingA
   [ProviderSyncFindingAction.MAP_PARTICIPANT]: 0,
   [ProviderSyncFindingAction.LINK_SLOT]: 1,
   [ProviderSyncFindingAction.COMPLETE_SLOT]: 2,
-  [ProviderSyncFindingAction.RESOLVE]: 3,
-  [ProviderSyncFindingAction.WAIVE]: 4,
-  [ProviderSyncFindingAction.REOPEN]: 5,
+  [ProviderSyncFindingAction.RERUN_RATINGS]: 3,
+  [ProviderSyncFindingAction.RESOLVE]: 4,
+  [ProviderSyncFindingAction.WAIVE]: 5,
+  [ProviderSyncFindingAction.REOPEN]: 6,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */
@@ -1731,6 +1742,7 @@ export const ValuationSource = {
   AUTO_ODDS: 'AUTO_ODDS',
   AUTO_SEED: 'AUTO_SEED',
   AUTO_RANKING: 'AUTO_RANKING',
+  AUTO_RATING: 'AUTO_RATING',
   MANUAL: 'MANUAL',
 } as const;
 export type ValuationSource = (typeof ValuationSource)[keyof typeof ValuationSource];
@@ -1739,7 +1751,8 @@ export const ValuationSourceOrder = explicitOrder<ValuationSource>({
   [ValuationSource.AUTO_ODDS]: 0,
   [ValuationSource.AUTO_SEED]: 1,
   [ValuationSource.AUTO_RANKING]: 2,
-  [ValuationSource.MANUAL]: 3,
+  [ValuationSource.AUTO_RATING]: 3,
+  [ValuationSource.MANUAL]: 4,
 });
 
 /**
@@ -2367,6 +2380,8 @@ export const BackgroundJobType = {
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
   /** Reads one event's box scores from its provider for the Games a contest that picks players covers: queued by the sync tick (#2026). */
   SYNC_EVENT_BOX_SCORES: 'SYNC_EVENT_BOX_SCORES',
+  /** Rates every roster player of one sport league's current Season (#2028): queued when a slot completes, a player field is built, or from Re-run. */
+  RATE_LEAGUE_PLAYERS: 'RATE_LEAGUE_PLAYERS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
@@ -2701,12 +2716,14 @@ export const ChampionshipTileOrder = explicitOrder<ChampionshipTile>({
 
 /**
  * A value a field can be put in order by (#1807, #2160): odds to win (shortest first), seed or rank
- * (both lowest first). Each tier and pricing profile lists the ones it orders by, first deciding.
+ * (both lowest first), or a player's rating (#2028, highest first). Each tier and pricing profile
+ * lists the ones it orders by, first deciding.
  */
 export const FieldOrderBasis = {
   ODDS: 'ODDS',
   SEED: 'SEED',
   RANKING: 'RANKING',
+  RATING: 'RATING',
 } as const;
 export type FieldOrderBasis = (typeof FieldOrderBasis)[keyof typeof FieldOrderBasis];
 /** As the profile forms offer them: today's order, odds first. */
@@ -2714,6 +2731,7 @@ export const FieldOrderBasisOrder = explicitOrder<FieldOrderBasis>({
   [FieldOrderBasis.ODDS]: 0,
   [FieldOrderBasis.SEED]: 1,
   [FieldOrderBasis.RANKING]: 2,
+  [FieldOrderBasis.RATING]: 3,
 });
 
 /**

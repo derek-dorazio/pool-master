@@ -64,7 +64,7 @@ export interface SportLeagueFilters {
   isActive?: boolean;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId'>> & {
+export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId'>> & {
   /**
    * The provider league whose sync the sport league takes (#1997): its mapping to it is made when
    * missing and selected, in the same write. Null stops the sync and keeps the mapping.
@@ -736,6 +736,19 @@ export interface SportLeaguePageRosterRow {
   teamName: string;
   positionCode: string;
   lastSeenAt: Date;
+  /** The player's stored rating (#2028); null until rated. */
+  rating: number | null;
+  /** The Season slot the rating is as of; null before any slot completed, or until rated. */
+  ratingAsOf: RatingAsOfSlot | null;
+}
+
+/** The Season slot a rating is as of (#2028), as a screen names it (`slotLabel`). */
+export interface RatingAsOfSlot {
+  seasonSlotId: string;
+  /** The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind. */
+  name: string | null;
+  slotKind: SlotKind;
+  weekNumber: number | null;
 }
 
 /** One field row of an event as its Event page reads it (#1889). */

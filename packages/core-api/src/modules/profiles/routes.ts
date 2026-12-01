@@ -1,7 +1,8 @@
 /**
  * Tier and pricing profiles (#1844): the platform-level definitions each sport league names one
- * of. Mounted at /api/v1/tier-profiles and /api/v1/pricing-profiles, and the scoring profiles
- * (#2027) at /api/v1/scoring-profiles. Root admin only.
+ * of. Mounted at /api/v1/tier-profiles and /api/v1/pricing-profiles, the scoring profiles
+ * (#2027) at /api/v1/scoring-profiles and the rating profiles (#2028) at /api/v1/rating-profiles.
+ * Root admin only.
  */
 
 import rateLimit from '@fastify/rate-limit';
@@ -11,10 +12,13 @@ import type {
   PlatformPricingProfileListResponse,
   PlatformPricingProfileResponse,
   PlatformPricingProfileWriteRequest,
+  PlatformRatingProfileListResponse,
+  PlatformRatingProfileResponse,
   PlatformScoringProfileListResponse,
   PlatformTierProfileListResponse,
   PlatformTierProfileResponse,
   PlatformTierProfileWriteRequest,
+  UpdatePlatformRatingProfileRequest,
 } from '@poolmaster/shared/dto';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -23,7 +27,8 @@ import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { requireRootAdmin } from '../../core/root-admin-guard';
-import { toPlatformPricingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import { toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformRatingProfileNumberRangesDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import type { PlatformRatingProfileService } from '../player-ratings/rating-profile-service';
 import type { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
 import type { PlatformPricingProfileService, PlatformTierProfileService } from './profile-service';
 
@@ -272,6 +277,50 @@ export async function platformScoringProfilesModule(fastify: FastifyInstance, op
     config: RATE_LIMIT_CONFIG,
     handler: async (): Promise<PlatformScoringProfileListResponse> => ({
       platformScoringProfiles: (await platformScoringProfiles.list()).map(toPlatformScoringProfileDto),
+    }),
+  });
+}
+
+export interface PlatformRatingProfilesModuleOptions {
+  platformRatingProfiles: PlatformRatingProfileService;
+}
+
+/** Rating profiles (#2028): a migration seeds them; the root admin edits their numbers. */
+export async function platformRatingProfilesModule(fastify: FastifyInstance, opts: PlatformRatingProfilesModuleOptions): Promise<void> {
+  void fastify.register(schemaComponentsPlugin);
+  await registerProfileRateLimit(fastify);
+  fastify.addHook('onRequest', requireRootAdmin);
+  const { platformRatingProfiles } = opts;
+
+  fastify.get('/', {
+    schema: {
+      tags: ['Rating profiles'],
+      summary: 'List rating profiles',
+      description: 'Every rating profile, by code, each with its numbers and how many sport leagues name it, and the range each number is held to. A migration seeds them. Root admin only.' + RATE_LIMITED,
+      operationId: 'listPlatformRatingProfiles',
+      response: { 200: schemaRef('PlatformRatingProfileListResponse'), ...errors(401, 403) },
+    },
+    config: RATE_LIMIT_CONFIG,
+    handler: async (): Promise<PlatformRatingProfileListResponse> => ({
+      platformRatingProfiles: (await platformRatingProfiles.list()).map(toPlatformRatingProfileDto),
+      numberRanges: toPlatformRatingProfileNumberRangesDto(),
+    }),
+  });
+
+  fastify.patch<ProfileParams & { Body: UpdatePlatformRatingProfileRequest }>('/:profileId', {
+    schema: {
+      tags: ['Rating profiles'],
+      summary: 'Update a rating profile',
+      description: 'Sets a rating profile\'s three numbers, each held to its range. The next rating run of each league naming it reads them; ratings stored already stay until then. '
+        + '422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for an unknown profile. Root admin only.' + RATE_LIMITED,
+      operationId: 'updatePlatformRatingProfile',
+      params: PROFILE_PARAMS,
+      body: schemaRef('UpdatePlatformRatingProfileRequest'),
+      response: { 200: schemaRef('PlatformRatingProfileResponse'), ...errors(400, 401, 403, 404, 422) },
+    },
+    config: RATE_LIMIT_CONFIG,
+    handler: async (request): Promise<PlatformRatingProfileResponse> => ({
+      platformRatingProfile: toPlatformRatingProfileDto(await platformRatingProfiles.updateNumbers(request.params.profileId, request.body)),
     }),
   });
 }

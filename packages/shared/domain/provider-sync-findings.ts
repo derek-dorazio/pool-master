@@ -109,6 +109,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [ProviderSyncFindingAction.COMPLETE_SLOT],
   [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: [],
   [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [],
+  [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: [ProviderSyncFindingAction.RERUN_RATINGS],
 };
 
 /**

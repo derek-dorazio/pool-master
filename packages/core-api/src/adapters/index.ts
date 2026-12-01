@@ -45,6 +45,8 @@ export { lockMemberRow } from './member-row-lock';
 export { PrismaSquaresRepository } from './prisma-squares-repository';
 export { PrismaCupRepository } from './prisma-cup-repository';
 export { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from './prisma-profile-repositories';
+export { PrismaPlatformRatingProfileRepository } from './prisma-platform-rating-profile-repository';
+export { PrismaPlayerRatingRepository } from './prisma-player-rating-repository';
 export { PrismaPlatformScoringProfileRepository } from './prisma-platform-scoring-profile-repository';
 export { PrismaChampionshipRepository } from './prisma-championship-repository';
 export { PrismaEventPageRepository } from './prisma-event-page-repository';

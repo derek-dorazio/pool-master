@@ -242,6 +242,7 @@ enum PrismaBackgroundJobType {
   REOPEN_EVENT_CONTESTS
   SCORE_GAME_PLAYERS
   SYNC_EVENT_BOX_SCORES
+  RATE_LEAGUE_PLAYERS
 }
 
 enum PrismaBackgroundJobStatus {
@@ -328,6 +329,7 @@ enum ValuationSource {
   AUTO_RANKING
   MANUAL
   AUTO_SEED
+  AUTO_RATING
 }
 
 /// A participant's live state within one event. Cross-sport: ELIMINATED covers
@@ -588,6 +590,7 @@ enum PrismaProviderSyncFindingKind {
   GAME_POSTPONED_NO_DATE
   SLOT_CHANGED_AFTER_COMPLETED
   STATS_CHANGED_AFTER_SETTLEMENT
+  PLAYER_RATING_HISTORY_MISSING
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -1167,6 +1170,10 @@ model SportLeague {
   /// of weights per stat. Null: the league scores no composite (no player stats in its sport).
   /// Set by the migration that seeds the league; a root admin may pick another.
   platformScoringProfileId   String?                @map("platform_scoring_profile_id") @db.Uuid
+  /// How its players are rated (#2028, plan §5): the numbers of the rating a player tier or price
+  /// orders by. Null: the league rates no players (it offers no contest that picks players). Set
+  /// by the migration that seeds the league; a root admin may pick another.
+  platformRatingProfileId    String?                @map("platform_rating_profile_id") @db.Uuid
   /// What screens call the sport league, when not what its sport calls one (#834: the NCAA's
   /// tennis championships are leagues, not tours). Null: the sport's noun. Reference data, set by
   /// the migration that seeds the league.
@@ -1198,6 +1205,7 @@ model SportLeague {
   platformTierProfile         PlatformTierProfile          @relation(fields: [platformTierProfileId], references: [id], onDelete: Restrict)
   platformPricingProfile      PlatformPricingProfile       @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
   platformScoringProfile      PlatformScoringProfile?      @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
+  platformRatingProfile       PlatformRatingProfile?       @relation(fields: [platformRatingProfileId], references: [id], onDelete: Restrict)
   participants                Participant[]
   providerMappings            ParticipantProviderMapping[]
   sportEvents                 SportEvent[]
@@ -1226,6 +1234,7 @@ model SportLeague {
   @@index([platformTierProfileId])
   @@index([platformPricingProfileId])
   @@index([platformScoringProfileId])
+  @@index([platformRatingProfileId])
   @@map("sport_leagues")
 }
 
@@ -1242,6 +1251,7 @@ enum PrismaFieldOrderBasis {
   ODDS
   SEED
   RANKING
+  RATING
 }
 
 /// How a tier profile lays a field out in tiers (#2160).
@@ -1357,6 +1367,32 @@ model PlatformPricingProfile {
 /// A composite: how a player's Game is scored from their box score (#2027, plan §5), as weights
 /// per stat. Platform-level definition rows, seeded by migration and never edited in the app:
 /// a weight change would change what every past score means. Each sport league picks one.
+/// A platform rating profile (#2028, plan §5): the numbers of a player's rating, which player tiers
+/// and prices order by. One is seeded; each sport league that rates players picks one.
+model PlatformRatingProfile {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The profile's key: migrations, test data and display strings (`ratingProfile.<CODE>`) find it
+  /// by this, never by a name. Upper case letters, digits and underscores.
+  code                String   @unique @db.VarChar(50)
+  /// Plain English for agents and root admins: what the profile is and why. Not translated and not
+  /// shown to commissioners or members.
+  description         String   @db.VarChar(500)
+  /// How many of the team's latest completed Games the rating looks at.
+  gamesCounted        Int      @map("games_counted")
+  /// How many of the lowest values in that window are dropped before averaging; fewer than
+  /// `gamesCounted`, so one always counts.
+  lowestDropped       Int      @map("lowest_dropped")
+  /// The baseline blend: a Game missing from a short history counts as this percent of the
+  /// player's position's `baselineRating`.
+  baselineFillPercent Int      @map("baseline_fill_percent")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  sportLeagues SportLeague[]
+
+  @@map("platform_rating_profiles")
+}
+
 model PlatformScoringProfile {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The profile's key: migrations, test data and display strings (`scoringProfile.<CODE>`) find
@@ -1481,23 +1517,31 @@ model Participant {
 /// and when the feed last listed them. No trade history is kept. Every key runs through the
 /// sport league, so the Season, the player, their team and their position are one league's.
 model SportLeagueSeasonParticipantTeam {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sportLeagueId         String   @map("sport_league_id") @db.Uuid
-  sportLeagueSeasonId   String   @map("sport_league_season_id") @db.Uuid
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportLeagueId          String    @map("sport_league_id") @db.Uuid
+  sportLeagueSeasonId    String    @map("sport_league_season_id") @db.Uuid
   /// The player.
-  participantId         String   @map("participant_id") @db.Uuid
+  participantId          String    @map("participant_id") @db.Uuid
   /// The team they play for in the Season, a TEAM participant of the same league.
-  teamParticipantId     String   @map("team_participant_id") @db.Uuid
-  sportLeaguePositionId String   @map("sport_league_position_id") @db.Uuid
+  teamParticipantId      String    @map("team_participant_id") @db.Uuid
+  sportLeaguePositionId  String    @map("sport_league_position_id") @db.Uuid
   /// When the roster sync last found them in the feed.
-  lastSeenAt            DateTime @map("last_seen_at") @db.Timestamptz
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  lastSeenAt             DateTime  @map("last_seen_at") @db.Timestamptz
+  /// Their rating (#2028, `playerRating`), as of `ratingAsOfSeasonSlotId`; null until first rated.
+  rating                 Float?
+  /// The league's latest completed Season slot when they were rated: the rating holds every Game
+  /// up to it. Null when rated before any slot completed (the baseline alone), or not yet rated.
+  ratingAsOfSeasonSlotId String?   @map("rating_as_of_season_slot_id") @db.Uuid
+  /// When they were last rated; null until first rated.
+  ratedAt                DateTime? @map("rated_at") @db.Timestamptz
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
-  season   SportLeagueSeason   @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_season_fkey")
-  player   Participant         @relation("RosterPlayer", fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_player_fkey")
-  team     Participant         @relation("RosterTeam", fields: [sportLeagueId, teamParticipantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_team_fkey")
-  position SportLeaguePosition @relation(fields: [sportLeagueId, sportLeaguePositionId], references: [sportLeagueId, id], map: "sport_league_season_participant_teams_position_fkey")
+  season     SportLeagueSeason                 @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_season_fkey")
+  ratingAsOf SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, ratingAsOfSeasonSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_participant_teams_rating_as_of_fkey")
+  player     Participant                       @relation("RosterPlayer", fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_player_fkey")
+  team       Participant                       @relation("RosterTeam", fields: [sportLeagueId, teamParticipantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_team_fkey")
+  position   SportLeaguePosition               @relation(fields: [sportLeagueId, sportLeaguePositionId], references: [sportLeagueId, id], map: "sport_league_season_participant_teams_position_fkey")
 
   /// One row per Season and player.
   @@unique([sportLeagueSeasonId, participantId], map: "sport_league_season_participant_teams_season_player_key")
@@ -2882,26 +2926,26 @@ model Provider {
 /// and how its webhooks behave. Seeded by migration with the provider; SportLeagueProviderMapping
 /// links a sport league to one.
 model ProviderLeague {
-  id                 String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  providerId         String                        @map("provider_id") @db.Uuid
+  id                  String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId          String                        @map("provider_id") @db.Uuid
   /// The provider's own code for the league, as its API names it.
-  code               String                        @db.VarChar(50)
+  code                String                        @db.VarChar(50)
   /// The provider's own name for the league, shown beside its code.
-  name               String                        @db.VarChar(100)
-  sportId            String                        @map("sport_id") @db.Uuid
-  webhookEventSet    PrismaProviderWebhookEventSet @map("webhook_event_set")
+  name                String                        @db.VarChar(100)
+  sportId             String                        @map("sport_id") @db.Uuid
+  webhookEventSet     PrismaProviderWebhookEventSet @map("webhook_event_set")
   /// How long a game may go between two of the league's notifications in normal play, in
   /// minutes, with room for overtime and breaks: past it, the webhook may have stopped.
-  quietAfterMinutes  Int                           @map("quiet_after_minutes")
+  quietAfterMinutes   Int                           @map("quiet_after_minutes")
   /// How long one of its games usually takes from its scheduled start, in minutes: a Game's start
   /// plus this is when it should have ended (GAME_OVERDUE, #2013).
-  typicalGameMinutes Int                           @map("typical_game_minutes")
+  typicalGameMinutes  Int                           @map("typical_game_minutes")
   /// How long after a contest picking players settles its Games' box scores are still read, in
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
-  statCorrectionHours Int                          @map("stat_correction_hours")
-  isEnabled          Boolean                       @default(true) @map("is_enabled")
-  createdAt          DateTime                      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
+  statCorrectionHours Int                           @map("stat_correction_hours")
+  isEnabled           Boolean                       @default(true) @map("is_enabled")
+  createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 
   provider     Provider                     @relation(fields: [providerId], references: [id], onDelete: Restrict)
   sport        Sport                        @relation(fields: [sportId], references: [id], onDelete: Restrict)
@@ -2955,6 +2999,9 @@ model SportLeaguePosition {
   displayOrder    Int      @map("display_order")
   /// Whether the position's players can be picked into an event's field.
   isFieldEligible Boolean  @map("is_field_eligible")
+  /// A typical rating of a player at the position (#2028), in the league's composite points per
+  /// Game: fills a rating's window when the team's history is short. Set by migration.
+  baselineRating  Float    @default(0) @map("baseline_rating")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -3632,6 +3679,7 @@ model SportLeagueSeasonCompetitionSlot {
   definition        SportLeagueCompetitionSlot                            @relation(fields: [sportLeagueId, sportLeagueCompetitionSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_competition_slots_definition_fkey")
   statusSetBy       User?                                                 @relation("SeasonSlotStatusSetBy", fields: [statusSetByUserId], references: [id], onDelete: SetNull)
   eventSlot         SportEventSlot?
+  ratedRosterRows   SportLeagueSeasonParticipantTeam[]
   contestSlots      ContestSeasonSlot[]
   providerLinks     SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames       SportLeagueSeasonCompetitionSlotGameProviderMapping[]

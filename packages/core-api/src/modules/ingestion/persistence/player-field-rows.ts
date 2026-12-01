@@ -8,6 +8,9 @@
 
 import { SportEventParticipantStatus, type PrismaClient } from '@prisma/client';
 import { PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
+import { backgroundJobsInsert } from '../../../adapters/prisma-background-job-repository';
+import { DomainEventType } from '../../domain-events/domain-event';
+import type { DomainEvents } from '../../domain-events/domain-events';
 
 /** What the write did to the event's player rows. */
 export interface PlayerFieldRowWrite {
@@ -38,11 +41,13 @@ async function leagueBuildsPlayerFieldRows(prisma: PrismaClient, sportLeagueId: 
  * gets one on their team's row; a player whose roster team changed, or whose withdrawn row is back
  * on a field team's roster, moves to that team's row and is active; a player on no field team's
  * roster any more is withdrawn. Nothing is deleted, as for team rows. Roster rows hold only the
- * positions a field keeps, so every roster row is a player of the field.
+ * positions a field keeps, so every roster row is a player of the field. A write that changes any
+ * row carries PLAYER_FIELD_ROWS_WRITTEN's follow-ups (#2028: the league's players are rated).
  */
 export async function writePlayerFieldRows(
   prisma: PrismaClient,
   input: { sportEventId: string; sportLeagueId: string; sportLeagueSeasonId: string },
+  domainEvents: Pick<DomainEvents, 'collect'>,
 ): Promise<PlayerFieldRowWrite> {
   const { sportEventId, sportLeagueId, sportLeagueSeasonId } = input;
   if (!(await leagueBuildsPlayerFieldRows(prisma, sportLeagueId))) return NOTHING;
@@ -77,6 +82,7 @@ export async function writePlayerFieldRows(
 
   const moved = [...movedIdsByTeamRowId.values()].reduce((sum, ids) => sum + ids.length, 0);
   if (toCreate.length === 0 && moved === 0 && toWithdraw.length === 0) return NOTHING;
+  const followUps = await domainEvents.collect({ type: DomainEventType.PLAYER_FIELD_ROWS_WRITTEN, sportLeagueId, sportEventId });
   await prisma.$transaction([
     ...(toCreate.length === 0 ? [] : [prisma.sportEventParticipant.createMany({
       data: toCreate.map(([participantId, teamSportEventParticipantId]) => ({ sportEventId, participantId, teamSportEventParticipantId })),
@@ -90,6 +96,8 @@ export async function writePlayerFieldRows(
       where: { id: { in: toWithdraw } },
       data: { status: SportEventParticipantStatus.WITHDRAWN },
     })]),
+    ...(followUps.jobs.length === 0 ? [] : [backgroundJobsInsert(prisma, followUps.jobs)]),
   ]);
+  followUps.queued();
   return { created: toCreate.length, moved, withdrawn: toWithdraw.length };
 }

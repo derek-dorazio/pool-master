@@ -2,7 +2,8 @@
  * The composite score writer (#2027, plan §5): the one writer of `SportEventRoundMatchGamePlayerScore`.
  * It scores each Game's players under the league's profile and every profile a contest still
  * running on the Game's slot names, from the Game's stat rows as they stand, and replaces only
- * those Games' rows under those profiles. A player with any stat row in the Game gets a row under
+ * those Games' rows under those profiles. Scores of a Game a rating window may hold rate its league
+ * again (#2028). A player with any stat row in the Game gets a row under
  * each profile, 0 where the profile weighs none of their stats.
  *
  * It runs as the `SCORE_GAME_PLAYERS` job, which a box score write queues for the Games it changed.
@@ -11,11 +12,15 @@
  */
 
 import type { GamePlayerScoreRepository, GamePlayerScoreRow, GamePlayerStatRepository } from '@poolmaster/shared/db';
+import { DomainEventType } from '../domain-events/domain-event';
+import type { DomainEvents } from '../domain-events/domain-events';
 import { compositeScore, type PlayerGameStats } from './composite-score';
 
 export interface GamePlayerScoreServiceDeps {
   scores: GamePlayerScoreRepository;
   stats: Pick<GamePlayerStatRepository, 'findGameStats'>;
+  /** The write's follow-ups (#2028): scores of a completed slot's Games rate the league again. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
 }
 
 /** What one scoring did. */
@@ -69,7 +74,14 @@ export class GamePlayerScoreService {
         platformScoringProfileId,
         value: compositeScore(weights.get(platformScoringProfileId) ?? [], stats),
       }))));
-    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows });
-    return written ? { gamesScored: games.length, rowsWritten: rows.length } : null;
+    const followUps = await this.deps.domainEvents.collect({
+      type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN,
+      sportLeagueId: input.sportLeagueId,
+      inRatingWindow: games.some((game) => game.inRatingWindow),
+    });
+    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, jobs: followUps.jobs });
+    if (!written) return null;
+    followUps.queued();
+    return { gamesScored: games.length, rowsWritten: rows.length };
   }
 }

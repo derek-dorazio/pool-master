@@ -6,7 +6,8 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 /** A contest still running names its composite: it has not gone final. */
 const SCORING_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE];
@@ -21,7 +22,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
       select: {
         id: true,
         sportEventRoundMatchId: true,
-        eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } },
+        eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { status: true, isTestData: true } } } },
         match: { select: { sportEvent: { select: { sportLeague: { select: { id: true, platformScoringProfileId: true } } } } } },
       },
     });
@@ -50,6 +51,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         sportEventRoundMatchId: game.sportEventRoundMatchId,
         sportLeagueId: league.id,
         platformScoringProfileIds: [...profiles].sort(),
+        inRatingWindow: game.eventSlot.seasonSlot.status === SeasonSlotStatus.COMPLETED && !game.eventSlot.seasonSlot.isTestData,
       };
     });
   }
@@ -72,6 +74,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
+    jobs?: readonly BackgroundJobRequest[];
   }): Promise<boolean> {
     const games = input.games.filter((game) => game.platformScoringProfileIds.length > 0);
     if (games.length === 0) return true;
@@ -81,6 +84,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
           where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
         }),
         this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
+        ...(input.jobs === undefined || input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
       ]);
       return true;
     } catch (error) {

@@ -25,6 +25,7 @@ import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-ros
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
 import { SyncEventBoxScoresJobPayloadSchema } from '../ingestion/stats/event-box-score-sync-job';
 import { ScoreGamePlayersJobPayloadSchema } from '../player-scores/score-game-players-job';
+import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league-players-job';
 import { CloseLeagueChampionshipYearJobPayloadSchema, CloseSeasonChampionshipYearsJobPayloadSchema } from '../championship/year-close-job-requests';
 
 export const BACKGROUND_JOB_PAYLOADS = {
@@ -51,6 +52,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ScoreGamePlayersJobPayloadSchema,
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: SyncEventBoxScoresJobPayloadSchema,
+  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: RateLeaguePlayersJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -90,4 +92,5 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: ({ sportLeagueId, sportEventId }) => ({ sportLeagueId, sportEventId }),
+  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: ({ sportLeagueId }) => ({ sportLeagueId }),
 };

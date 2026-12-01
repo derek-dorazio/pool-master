@@ -62,6 +62,11 @@ export function formatCupPoints(tenths: number, locale: string): string {
   return numberFormat("tenths", locale).format(tenths / 10);
 }
 
+/** A player's rating to one decimal place when there is one: "22.7", "11". */
+export function formatRating(rating: number, locale: string): string {
+  return numberFormat("tenths", locale).format(rating);
+}
+
 /** Cup points with their noun: "1 point", "612.5 points". */
 export function formatCupPointsCount(tenths: number, locale: string): string {
   return `${formatCupPoints(tenths, locale)} ${tenths === 10 ? "point" : "points"}`;
