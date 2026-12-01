@@ -172,6 +172,26 @@ export async function syncFindingsModule(fastify: FastifyInstance, opts: SyncFin
     }
   });
 
+  fastify.post<{ Params: { findingId: string } }>('/:findingId/rerun-ratings', {
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Re-run a sport league\'s player ratings from a finding',
+      description: 'An OPEN PLAYER_RATING_HISTORY_MISSING finding\'s fix (#2028): queues its sport league\'s rating job, one waiting at a time, and answers the finding as it is. The finding stays OPEN until a rating run finds the team\'s history. '
+        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer RERUN_RATINGS now.' + RATE_LIMITED,
+      operationId: 'rerunProviderSyncFindingRatings',
+      params: FINDING_PARAMS,
+      response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(404, 409) },
+    },
+    config,
+  }, async (request, reply) => {
+    try {
+      const finding = await opts.syncFindings.rerunRatings(request.params.findingId, { userId: requireAuthUser(request).userId });
+      return reply.send({ finding: toProviderSyncFindingDto(finding) });
+    } catch (err) {
+      return sendFindingError(reply, err);
+    }
+  });
+
   fastify.post<{ Params: { findingId: string }; Body: LinkProviderSyncFindingSlotRequest }>('/:findingId/slot-link', {
     schema: {
       tags: ['Ingestion'],

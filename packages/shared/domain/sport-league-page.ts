@@ -9,6 +9,7 @@ import type {
   ParticipantType,
   ProviderSyncKind,
   ProviderSyncRunStatus,
+  SlotKind,
   SportEventReleaseAtKind,
   SportEventReleaseMode,
   SportEventStatus,
@@ -77,7 +78,16 @@ export interface SportLeagueParticipantOverview {
   addedBy: ParticipantAddedBy;
   createdAt: Date;
   /** A player's team and position in the league's current Season, from their roster row (#2025); null for a team and a player on none. */
-  roster: { teamParticipantId: string; teamName: string; positionCode: string; lastSeenAt: Date } | null;
+  roster: {
+    teamParticipantId: string;
+    teamName: string;
+    positionCode: string;
+    lastSeenAt: Date;
+    /** The stored rating (#2028); null until rated. */
+    rating: number | null;
+    /** The Season slot it is as of, as a screen names it; null before any slot completed. */
+    ratingAsOf: { seasonSlotId: string; name: string | null; slotKind: SlotKind; weekNumber: number | null } | null;
+  } | null;
 }
 
 /** One field row's place in its provider's feed (#1889): the Event page's Last in feed column. */

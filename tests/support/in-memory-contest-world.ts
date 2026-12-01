@@ -231,6 +231,11 @@ export class InMemoryContestWorld {
     this.contestExpansions.set(contestId, [...(this.contestExpansions.get(contestId) ?? []), entriesPerContest]);
   }
 
+  /** An event's Season slots, in the order they were added: a game seeded on the event plays the first. */
+  seasonSlotIdsOfEvent(sportEventId: string): string[] {
+    return this.slotsOfEvents([sportEventId]);
+  }
+
   /** The events' Season slots, in event order: a contest on them covers them whole. */
   private slotsOfEvents(sportEventIds: readonly string[]): string[] {
     return sportEventIds.flatMap((sportEventId) => [...this.seasonSlots]

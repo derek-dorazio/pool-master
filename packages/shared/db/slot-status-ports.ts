@@ -8,7 +8,11 @@ import type { BackgroundJobRequest, MatchStatus, SeasonSlotStatus } from '../dom
 export interface SlotStatusState {
   /** The Season slot (`SportLeagueSeasonCompetitionSlot`), whose status this is. */
   seasonSlotId: string;
+  /** The Season slot's sport league. */
+  sportLeagueId: string;
   status: SeasonSlotStatus;
+  /** A test slot (#2096). */
+  isTestData: boolean;
   /** The provider's feed called the slot's play final. */
   feedFinal: boolean;
   /** The status of each Match played in the slot. */

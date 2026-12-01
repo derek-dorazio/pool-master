@@ -21,10 +21,12 @@ import { SyncEventGamesAndTiersJobPayloadSchema } from '../events/synced-field-f
 import { EventContestsJobPayloadSchema } from '../events/event-contests-job-requests';
 import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/findings/mapped-participant-findings-job';
 import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
+import { VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
 import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
 import { SyncEventBoxScoresJobPayloadSchema } from '../ingestion/stats/event-box-score-sync-job';
 import { ScoreGamePlayersJobPayloadSchema } from '../player-scores/score-game-players-job';
+import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league-players-job';
 import { CloseLeagueChampionshipYearJobPayloadSchema, CloseSeasonChampionshipYearsJobPayloadSchema } from '../championship/year-close-job-requests';
 
 export const BACKGROUND_JOB_PAYLOADS = {
@@ -49,8 +51,10 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: CloseSeasonChampionshipYearsJobPayloadSchema,
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
+  [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: VoidUnplayedGamePicksJobPayloadSchema,
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ScoreGamePlayersJobPayloadSchema,
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: SyncEventBoxScoresJobPayloadSchema,
+  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: RateLeaguePlayersJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -88,6 +92,8 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
   [BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: ({ sportLeagueId, sportEventId }) => ({ sportLeagueId, sportEventId }),
+  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: ({ sportLeagueId }) => ({ sportLeagueId }),
 };

@@ -10,7 +10,7 @@
  * - **A pick stands** only while it names a team the entry's picks put in its game. Changing an
  *   earlier pick strands the later picks that depended on it, and `resolveBracketPicks` drops them,
  *   round by round, so a stranded pick also strands the picks that followed from it.
- * - **The bracket is the contest's covered rounds** (#2014, `contestBracketGames`): an event's
+ * - **The bracket is the contest's covered rounds** (#2014, `contestCoveredGames`): an event's
  *   play-in, which a bracket template leaves out, takes no pick.
  * - **Scoring** reuses the knockout round points (`KnockoutRoundPointsSettings`): a pick in round N
  *   is correct when its team won its round-N game, wherever the reseeding placed that game, and earns
@@ -89,18 +89,18 @@ export interface ResolvedBracket<Pick extends BracketPick> {
 }
 
 /**
- * The games a bracket contest picks: every game of the rounds it covers (#2014), with cancelled
- * games left out. A play-in its template leaves out is no part of its bracket: its winner fills
- * a first covered round side, as a real team.
+ * The games a contest picks, whatever its type (#2014, #2016): every game of the slots it covers,
+ * with cancelled games left out. A play-in its template leaves out is no part of it: in a bracket
+ * its winner fills a first covered round side, as a real team.
  */
-export function contestBracketGames<Match extends Pick<SportEventRoundMatch, 'status' | 'slot'>>(
+export function contestCoveredGames<Match extends Pick<SportEventRoundMatch, 'status' | 'slot'>>(
   matches: readonly Match[],
   coverage: ContestRoundCoverage,
 ): Match[] {
   return matches.filter((match) => match.status !== MatchStatus.CANCELLED && coversMatchRound(coverage, match));
 }
 
-/** A contest bracket's rounds by number, lowest first: the covered rounds `contestBracketGames` keeps. */
+/** A contest bracket's rounds by number, lowest first: the covered rounds `contestCoveredGames` keeps. */
 function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatch, 'roundNumber'>[]): number[] {
   return [...new Set(bracket.map((match) => match.roundNumber))].sort((left, right) => left - right);
 }
@@ -294,7 +294,7 @@ export interface BracketScore {
 
 /**
  * Scores an entry's standing picks against the bracket's results. `bracket` holds the contest's
- * games (`contestBracketGames`), with each completed game's winner; a team in `withdrawn` lost in its first round.
+ * games (`contestCoveredGames`), with each completed game's winner; a team in `withdrawn` lost in its first round.
  */
 export function scoreBracketPicks(
   bracket: readonly SportEventRoundMatch[],

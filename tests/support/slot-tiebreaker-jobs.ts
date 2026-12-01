@@ -24,3 +24,15 @@ export function slotStatusRefreshJob(sportEventId: string): BackgroundJobRequest
     dedupeKey: `${BackgroundJobType.REFRESH_SLOT_STATUS}:${sportEventId}`,
   };
 }
+
+/** The job voiding the picks on the event's games postponed or moved away (#2016), as a write carries it. */
+export function voidUnplayedGamePicksJob(sportEventId: string): BackgroundJobRequest {
+  return {
+    type: BackgroundJobType.VOID_UNPLAYED_GAME_PICKS,
+    payload: { sportEventId },
+    sportEventId,
+    runAt: undefined,
+    start: TEST_JOB_START,
+    dedupeKey: `${BackgroundJobType.VOID_UNPLAYED_GAME_PICKS}:${sportEventId}`,
+  };
+}

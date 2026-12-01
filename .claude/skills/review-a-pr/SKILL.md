@@ -65,14 +65,19 @@ git diff origin/main...HEAD -U0 -- 'packages/*/src' packages/shared clients/pool
 
 A hit is a place to read, not a verdict; the calibration paragraph in §9 says what is fine.
 If the diff touches `schema.prisma` or a migration, also read every added column and model for
-a provider key outside a `…ProviderMapping` table, an either/or pair of nullable parents, and a
-generic word stored as data (`rules/review-triggers.md` §9 items 6 to 8):
+a provider key outside a `…ProviderMapping` table, an either/or pair of nullable parents, a
+generic word stored as data, and a Season-scoped row pointing at a league-wide row or a
+relation over a natural key (`rules/review-triggers.md` §9 items 6 to 8 and 11):
 
 ```bash
 git diff origin/main...HEAD -U0 -- packages/core-api/prisma \
   | grep '^+' | grep -v '^+++' \
   | grep -nE "externalId|Ref\b|provider[A-Z][A-Za-z]*Id|matchKeyword|[a-z]+Id +String\?|label|displayName|Names\b"
 ```
+
+If the diff adds or changes a root admin route, picker or skill that enters a fact the feed
+does not send, check where its choices come from: rows that exist before the entry, never
+rows only the feed creates or the rows the entry fills (`rules/review-triggers.md` §9 item 12).
 
 If the diff touches `clients/poolmaster/src`, search its added lines for a domain value
 (`rules/review-triggers.md` §9 item 10):

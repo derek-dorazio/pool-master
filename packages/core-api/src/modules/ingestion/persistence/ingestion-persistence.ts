@@ -432,7 +432,7 @@ export class IngestionPersistence {
           sportEventId: persistedEvent.id,
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
-        });
+        }, this.domainEvents);
       }
       if (unlisted === UnlistedTeams.REPORT) {
         await this.findings?.checkEventParticipantsOfSource({

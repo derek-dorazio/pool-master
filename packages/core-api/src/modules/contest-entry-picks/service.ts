@@ -16,7 +16,7 @@ import type {
   LockedEntryEvent,
   LockedEntryPick,
 } from './types';
-import { COVERED_SLOT_ORDER, lockContestEntryRow, lockContestRow } from '../../adapters';
+import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, lockContestEntryRow, lockContestRow } from '../../adapters';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 
 export class ContestEntryPickEntryMissingError extends Error {
@@ -158,12 +158,12 @@ export class ContestEntryPickService {
         throw new ContestDrawEntriesChangedError(contestId);
       }
 
-      // The dealt event's first covered slot is the one the receipts are owed on (#2014).
-      const dealtSlot = await tx.contestSeasonSlot.findFirst({
+      // The dealt event's first covered slot, in play order, is the one the receipts are owed on (#2014).
+      const dealtSlot = inPlayOrder(await tx.contestSeasonSlot.findMany({
         where: { contestId, seasonSlot: { eventSlot: { sportEventId: input.sportEventId } } },
         orderBy: COVERED_SLOT_ORDER,
-        select: { id: true },
-      });
+        select: { id: true, seasonSlot: { select: { eventSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
+      })).at(0);
       let draw: { drawnAt: Date };
       try {
         draw = await tx.contestDraw.create({

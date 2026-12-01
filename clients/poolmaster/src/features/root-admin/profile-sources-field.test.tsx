@@ -46,7 +46,7 @@ describe('ProfileSourcesField', () => {
     const onChange = showSources([FieldOrderBasis.SEED]);
 
     const add = screen.getByTestId(`${TEST_ID}-add`);
-    expect(within(add).getAllByRole('option').map((option) => option.textContent)).toEqual(['Add a source…', 'Odds', 'Rank']);
+    expect(within(add).getAllByRole('option').map((option) => option.textContent)).toEqual(['Add a source…', 'Odds', 'Rank', 'Rating']);
     await userEvent.selectOptions(add, FieldOrderBasis.RANKING);
 
     expect(onChange).toHaveBeenCalledWith([FieldOrderBasis.SEED, FieldOrderBasis.RANKING]);
@@ -61,7 +61,7 @@ describe('ProfileSourcesField', () => {
   });
 
   it('shows no add once every source is listed', () => {
-    showSources([FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING]);
+    showSources([FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING, FieldOrderBasis.RATING]);
 
     expect(screen.queryByTestId(`${TEST_ID}-add`)).not.toBeInTheDocument();
   });

@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
+import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
 import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
 
 // --- Requests ---
@@ -77,6 +77,12 @@ export const GamePickGameDtoSchema = z.object({
 }).describe('One game of the event with the entry\'s pick on it.');
 export type GamePickGameDto = z.infer<typeof GamePickGameDtoSchema>;
 
+const VoidedGamePickDtoSchema = z.object({
+  sportEventRoundMatchId: z.uuid().describe('The game the pick was on, no longer one of this week\'s `games`.'),
+  team: GamePickTeamDtoSchema.nullable().describe('The team picked; null when it is no longer in the event\'s field.'),
+  reason: z.enum(PredictionVoidReason).describe('Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.'),
+}).describe('A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used.');
+
 export const GamePicksUsedTeamDtoSchema = z.object({
   participantId: z.uuid().describe('The team, by participant: the same team in every week\'s field.'),
   weekNumber: z.number().int().describe('The week the entry picked it in, 1 for the contest\'s first week.'),
@@ -86,10 +92,12 @@ export type GamePicksUsedTeamDto = z.infer<typeof GamePicksUsedTeamDtoSchema>;
 export const GamePicksSurvivorDtoSchema = z.object({
   eliminatedInWeek: z.number().int().nullable().describe('The week number (1 for the contest\'s first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.'),
   usedTeams: z.array(GamePicksUsedTeamDtoSchema).nullable().describe('The teams the entry picked in its other submitted weeks, a lost week\'s included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team\'s entry, as they could show picks not yet revealed.'),
-  roundWeeks: z.array(z.object({
-    roundNumber: z.number().int(),
+  slotWeeks: z.array(z.object({
+    contestSeasonSlotId: z.uuid().describe('A covered slot of this event (#2016).'),
     weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
-  })).describe('The week number each of this event\'s rounds is (#1757): one entry for a regular-season week, one per round of a playoff, so a team picked in another round can say its week.'),
+    name: z.string().describe('What the week is called, as on the survivor leaderboard: its slot\'s label for a playoff round, else the event\'s name.'),
+    roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard.'),
+  })).describe('The week number each of this event\'s covered slots is (#2016): a regular-season week\'s one slot, or each round of a playoff, in play order.'),
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
 
@@ -114,7 +122,8 @@ export const GamePicksResponseSchema = z.object({
   tiebreakerMax: z.number().int().describe('The highest tiebreaker a save takes; 0 is the lowest. A higher one is refused with 400.'),
   points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick. Null on another team\'s entry until all its picks are revealed.'),
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is.'),
-  games: z.array(GamePickGameDtoSchema).describe('The event\'s games in game-number order. Cancelled games are left out: they are not picked.'),
+  games: z.array(GamePickGameDtoSchema).describe('The event\'s games in game-number order. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
+  voidedPicks: z.array(VoidedGamePickDtoSchema).describe('The entry\'s picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team\'s entry.'),
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
 export type GamePicksResponse = z.infer<typeof GamePicksResponseSchema>;
 
@@ -153,6 +162,7 @@ export const BracketLeaderboardResponseSchema = z.object({
 export type BracketLeaderboardResponse = z.infer<typeof BracketLeaderboardResponseSchema>;
 
 export const PickEmLeaderboardWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().nullable().describe('The covered slot the week is (#2016): its event\'s first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.'),
   sportEventId: z.uuid(),
   name: z.string(),
   startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
@@ -172,6 +182,7 @@ export const PickEmLeaderboardMissedPickDtoSchema = z.object({
 export type PickEmLeaderboardMissedPickDto = z.infer<typeof PickEmLeaderboardMissedPickDtoSchema>;
 
 export const PickEmLeaderboardEntryWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().nullable().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
   sportEventId: z.uuid(),
   submitted: z.boolean().describe('Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing.'),
   points: z.number().int().nullable().describe('The entry\'s points for the week: 1 for each correct pick straight up, the pick\'s confidence value in a confidence pool. Null until the week starts, and for a week it did not submit or that was cancelled.'),
@@ -215,11 +226,11 @@ export const PickEmLeaderboardResponseSchema = z.object({
 export type PickEmLeaderboardResponse = z.infer<typeof PickEmLeaderboardResponseSchema>;
 
 export const SurvivorLeaderboardWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry\'s weeks and a screen\'s week key by.'),
   sportEventId: z.uuid(),
   weekNumber: z.number().int().describe('1 for the contest\'s first week, by start date.'),
-  roundNumber: z.number().int().describe('The round of the event the week is (#785): 1 for a regular-season week, which is an event of one round; each round of a playoff bracket is a week of its own.'),
-  roundCount: z.number().int().describe('The event\'s number of rounds, for the round\'s name: 1 for a regular-season week.'),
-  name: z.string().describe('The event\'s name; a playoff round is named by its round number and the event\'s round names.'),
+  name: z.string().describe('What the week is called: the event\'s name, or for one of several covered slots of its event (a playoff round), its slot\'s label ("Divisional Round").'),
+  roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (#785, #2016): a playoff\'s round, shown as a round rather than a week.'),
   startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
   status: z.enum(SportEventStatus),
   started: z.boolean().describe('Whether the week\'s first game has kicked off: an entry not submitted by then is out.'),
@@ -240,8 +251,8 @@ export const SurvivorLeaderboardPickGameDtoSchema = z.object({
 export type SurvivorLeaderboardPickGameDto = z.infer<typeof SurvivorLeaderboardPickGameDtoSchema>;
 
 export const SurvivorLeaderboardEntryWeekDtoSchema = z.object({
+  contestSeasonSlotId: z.uuid().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
   sportEventId: z.uuid(),
-  roundNumber: z.number().int().describe('The round of the event the week is, as on the contest\'s weeks.'),
   outcome: z.enum(SurvivorWeekOutcome).nullable().describe('SURVIVED when the picked team won or its game was cancelled. After a loss, a tie or a week not submitted by its first kickoff: LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last. PENDING while the game is unplayed. Null before the week starts, for a cancelled week, and for weeks after the entry went out.'),
   team: z.string().nullable().describe('The team the entry picked, once its game has kicked off. Null before then, and with no pick.'),
   teamShortName: z.string().nullable().describe('The picked team\'s short name ("KC") when it has one, shown with the team; else null.'),

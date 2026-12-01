@@ -185,8 +185,13 @@ export async function writeGameScores(
   });
   const scores = scored.map((each) => each.write);
   // A Game made in a slot, or moved out of one, changes the games its event's slots choose their tiebreaker games from.
-  const gamesChanged = combineJobsForWrite(...await Promise.all([...placement.gamesChangedEventIds]
-    .map((changedEventId) => deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: changedEventId }))));
+  // A Game moved out of an event voids the picks on it there (#2016).
+  const gamesChanged = combineJobsForWrite(...await Promise.all([
+    ...[...placement.gamesChangedEventIds]
+      .map((changedEventId) => deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId: changedEventId })),
+    ...[...placement.movedFromEventIds]
+      .map((movedFromEventId) => deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId: movedFromEventId })),
+  ]));
   await deps.games.applySync({ providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, scores }, gamesChanged.jobs);
   gamesChanged.queued();
 
@@ -266,10 +271,14 @@ export async function writeGameScores(
       before: { status: match.status }, after: { status: status ?? match.status }, disposition: statusChanges || gameScored ? 'UPDATED' : 'UNCHANGED',
     });
   }
-  // A match that starts, or goes back to scheduled, moves its slot's status (#2013).
-  const statusChanged = live.length > 0 ? await deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId }) : null;
-  await deps.matches.applyStatuses(live, statusChanged?.jobs ?? []);
-  statusChanged?.queued();
+  // A match that starts, or goes back to scheduled, moves its slot's status (#2013); one the feed
+  // postpones voids the picks on it (#2016).
+  const statusChanged = combineJobsForWrite(...await Promise.all([
+    ...(live.length > 0 ? [deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId })] : []),
+    ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId })] : []),
+  ]));
+  await deps.matches.applyStatuses(live, statusChanged.jobs);
+  statusChanged.queued();
 
   const persisted = rows.filter((row) => row.disposition === 'UPDATED').length;
   return {
@@ -297,6 +306,8 @@ interface GamePlacement {
   moved: { id: string; movedToGameId: string }[];
   /** The events a Game was made in or moved out of: their slots choose their tiebreaker games again (#2048). */
   gamesChangedEventIds: Set<string>;
+  /** The events a Game moved out of: their picks on it are voided (#2016). */
+  movedFromEventIds: Set<string>;
   findings: LiveScoreGameFinding[];
   ambiguous: GameScoreUpdate[];
   /** Each series' games numbered past its length, by match: the feed and the bracket disagree. */
@@ -319,7 +330,7 @@ function placeUnmappedGames(
   teamsOf: ReadonlyMap<string, string>,
   sportEventId: string,
 ): GamePlacement {
-  const placement: GamePlacement = { placed: [], created: [], mapped: [], moved: [], gamesChangedEventIds: new Set(), findings: [], ambiguous: [], overLength: new Map() };
+  const placement: GamePlacement = { placed: [], created: [], mapped: [], moved: [], gamesChangedEventIds: new Set(), movedFromEventIds: new Set(), findings: [], ambiguous: [], overLength: new Map() };
   if (games.length === 0) return placement;
   const matchesByTeams = groupByTeams(matches, (match) => {
     const [first, second] = match.sides.map((side) => (side.sportEventParticipantId === null ? undefined : sidesOf.get(side.sportEventParticipantId)));
@@ -360,6 +371,7 @@ function placeUnmappedGames(
       if (movedFrom !== undefined) {
         placement.moved.push({ id: movedFrom.id, movedToGameId: gameId });
         placement.gamesChangedEventIds.add(movedFrom.sportEventId);
+        placement.movedFromEventIds.add(movedFrom.sportEventId);
         placement.findings.push({ kind: ProviderSyncFindingKind.GAME_MOVED, providerValue: feed.providerGameId });
       } else if (stored?.externalId != null) {
         placement.findings.push({ kind: ProviderSyncFindingKind.GAME_ID_REISSUED, providerValue: feed.providerGameId });

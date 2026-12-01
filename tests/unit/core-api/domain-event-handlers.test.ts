@@ -124,10 +124,14 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SPORT_EVENT_FIELD_SYNCED: ['sync-games-then-tier-field'],
       PARTICIPANT_PROVIDER_MAPPED: ['resolve-mapped-participant-findings'],
       MATCH_STATUS_CHANGED: ['refresh-slot-status'],
-      SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'close-season-championship-years'],
+      GAMES_POSTPONED_OR_MOVED: ['void-unplayed-game-picks'],
+      SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'close-season-championship-years', 'rate-league-on-slot-completed'],
       SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests'],
       SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
       GAME_PLAYER_STATS_CHANGED: ['score-changed-game-players'],
+      GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written'],
+      PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
+      PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games'],
     });
   });
 
@@ -315,7 +319,7 @@ describe('Status bubbling handlers (#2013)', () => {
   });
 
   it('a Season slot that moved queues one refresh of its event\'s status, held to one waiting per event', async () => {
-    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', from: 'SCHEDULED', to: 'IN_PROGRESS' } as const;
+    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from: 'SCHEDULED', to: 'IN_PROGRESS' } as const;
 
     expect(await refreshEvent.jobs(moved, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.REFRESH_EVENT_STATUS,
@@ -368,7 +372,7 @@ describe('Status bubbling handlers (#2013)', () => {
 
   it('a slot that starts, or finishes before it was seen to start, queues its event\'s contest activation, held to one waiting per event; a slot moving on from in progress queues none', async () => {
     const context = { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD };
-    const moved = (from: SeasonSlotStatus, to: SeasonSlotStatus) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', from, to } as const);
+    const moved = (from: SeasonSlotStatus, to: SeasonSlotStatus) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from, to } as const);
 
     for (const to of [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED]) {
       expect(activateSlotContests.when?.(moved(SeasonSlotStatus.SCHEDULED, to))).toBe(true);
@@ -379,6 +383,46 @@ describe('Status bubbling handlers (#2013)', () => {
       })]);
     }
     expect(activateSlotContests.when?.(moved(SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED))).toBe(false);
+  });
+});
+
+describe('Player rating handlers (#2028)', () => {
+  const rateOnSlot = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED.find((handler) => handler.key === 'rate-league-on-slot-completed'), 'handler');
+  const [rateOnScores] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_SCORES_WRITTEN;
+  const [rateOnField] = DOMAIN_EVENT_HANDLERS.PLAYER_FIELD_ROWS_WRITTEN;
+  const [scoreUnscored] = DOMAIN_EVENT_HANDLERS.PLAYER_RATINGS_WRITTEN;
+  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+  const RATE_LEAGUE: unknown = expect.objectContaining({ type: BackgroundJobType.RATE_LEAGUE_PLAYERS, payload: { sportLeagueId: 'league-1' }, dedupeKey: 'RATE_LEAGUE_PLAYERS:league-1' });
+  const slotMoved = (to: SeasonSlotStatus, isTestSlot = false) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot, from: SeasonSlotStatus.IN_PROGRESS, to } as const);
+
+  it('a Season slot completed rates its league again, held to one waiting per league; a test slot or a slot not completed queues none', async () => {
+    expect(rateOnSlot.when?.(slotMoved(SeasonSlotStatus.COMPLETED))).toBe(true);
+    expect(await rateOnSlot.jobs(slotMoved(SeasonSlotStatus.COMPLETED), context())).toEqual([RATE_LEAGUE]);
+    expect(rateOnSlot.when?.(slotMoved(SeasonSlotStatus.COMPLETED, true))).toBe(false);
+    expect(rateOnSlot.when?.(slotMoved(SeasonSlotStatus.CANCELLED))).toBe(false);
+  });
+
+  it('scores written for Games a rating window may hold rate the league again; scores of Games still being played do not', async () => {
+    const written = (inRatingWindow: boolean) => ({ type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN, sportLeagueId: 'league-1', inRatingWindow } as const);
+
+    expect(rateOnScores.when?.(written(true))).toBe(true);
+    expect(await rateOnScores.jobs(written(true), context())).toEqual([RATE_LEAGUE]);
+    expect(rateOnScores.when?.(written(false))).toBe(false);
+  });
+
+  it('a player field written rates its league again', async () => {
+    expect(await rateOnField.jobs({ type: DomainEventType.PLAYER_FIELD_ROWS_WRITTEN, sportLeagueId: 'league-1', sportEventId: 'event-1' }, context())).toEqual([RATE_LEAGUE]);
+  });
+
+  it('a rating run that found Games unscored under the composite queues one scoring per event naming its Games; one that found none queues nothing', async () => {
+    const written = (unscoredGames: { sportEventId: string; sportEventRoundMatchGameIds: string[] }[]) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames } as const);
+
+    expect(scoreUnscored.when?.(written([]))).toBe(false);
+    expect(await scoreUnscored.jobs(written([{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g2', 'g1'] }, { sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] }]), context()))
+      .toEqual([
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] } }),
+      ]);
   });
 });
 
@@ -429,7 +473,7 @@ describe('Championship year close handlers (#2021)', () => {
   });
 
   it('a Season slot finished or cancelled queues one close of the championship years its Season reaches, held to one waiting per slot, and a slot starting queues none', async () => {
-    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', from: 'IN_PROGRESS', to: 'COMPLETED' } as const;
+    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from: 'IN_PROGRESS', to: 'COMPLETED' } as const;
     const event = (from: SeasonSlotStatus, to: SeasonSlotStatus) => ({ ...moved, from, to });
     expect(closeSeasonYears.when?.(event(SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED))).toBe(true);
     expect(closeSeasonYears.when?.(event(SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.CANCELLED))).toBe(true);
@@ -737,18 +781,23 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_FIELD_SYNCED` | `sync-games-then-tier-field` | `SYNC_EVENT_GAMES_AND_TIERS` |',
       '| `PARTICIPANT_PROVIDER_MAPPED` | `resolve-mapped-participant-findings` | `RESOLVE_MAPPED_PARTICIPANT_FINDINGS` |',
       '| `MATCH_STATUS_CHANGED` | `refresh-slot-status` | `REFRESH_SLOT_STATUS` |',
+      '| `GAMES_POSTPONED_OR_MOVED` | `void-unplayed-game-picks` | `VOID_UNPLAYED_GAME_PICKS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `activate-slot-contests` | `ACTIVATE_EVENT_CONTESTS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |',
+      '| `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |',
       '| `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |',
+      '| `GAME_PLAYER_SCORES_WRITTEN` | `rate-league-on-scores-written` | `RATE_LEAGUE_PLAYERS` |',
+      '| `PLAYER_FIELD_ROWS_WRITTEN` | `rate-league-on-player-field-rows` | `RATE_LEAGUE_PLAYERS` |',
+      '| `PLAYER_RATINGS_WRITTEN` | `score-unscored-rating-games` | `SCORE_GAME_PLAYERS` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

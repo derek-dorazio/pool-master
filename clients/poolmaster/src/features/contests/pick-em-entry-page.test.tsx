@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { bracketLeagueContextFixture } from './test/bracket-fixtures';
-import { eventRoundsResponse, PLAYOFF_ROUND_SLOTS } from './test/round-slots';
 import {
   NFL_TEAMS,
   pickEmContestFixture,
@@ -360,6 +359,25 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByTestId('pick-em-game-1-1-schedule')).not.toBeInTheDocument();
   });
 
+  it('tells the entry which of its picks were voided and why, saying each no longer counts', async () => {
+    primeMocks({ week: pickEmWeekFixture({ voidedPicks: [
+      { sportEventRoundMatchId: 'game-moved', team: NFL_TEAMS.bills, reason: 'GAME_MOVED' },
+      { sportEventRoundMatchId: 'game-postponed', team: NFL_TEAMS.cowboys, reason: 'GAME_POSTPONED' },
+    ] }) });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-voided-pick-game-moved')).toHaveTextContent('Voided: your pick of Bills. Game moved to another week, so it doesn\'t count.');
+    expect(screen.getByTestId('pick-em-voided-pick-game-postponed')).toHaveTextContent('Voided: your pick of Cowboys. Game postponed, so it doesn\'t count.');
+  });
+
+  it('shows no voided-picks notice on a week with none', async () => {
+    primeMocks();
+    renderPickEmEntry();
+
+    await screen.findByTestId('pick-em-picks');
+    expect(screen.queryByTestId('pick-em-voided-picks')).not.toBeInTheDocument();
+  });
+
   it('shows each team\'s spread beside it in a pool scored against the spread, "PK" for a pick\'em game, and marks a game on the spread a push', async () => {
     const games = week1Games({
       1: { sides: awayAtHomeSides(NFL_TEAMS.bears, NFL_TEAMS.packers, { spread: 0 }) },
@@ -488,7 +506,7 @@ describe('Survivor contest entry page', () => {
   });
 
   it('says an entry that is out went out and offers no pick or submit', async () => {
-    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], roundWeeks: [{ roundNumber: 1, weekNumber: 1 }] }, canSubmit: false }));
+    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] }, canSubmit: false }));
     renderPickEmEntry();
 
     expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in week 1$/);
@@ -511,7 +529,7 @@ describe('Survivor contest entry page', () => {
   });
 
   it('shows a refused pick of a used team in product copy', async () => {
-    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInWeek: null, usedTeams: [], roundWeeks: [{ roundNumber: 1, weekNumber: 1 }] } }));
+    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
     saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_TEAM_ALREADY_USED', message: 'Team already used.' } } });
     renderPickEmEntry();
 
@@ -533,37 +551,16 @@ describe('Playoff survivor entry page', () => {
 
   function primePlayoff(week = playoffSurvivorFixture()) {
     primeMocks({ week });
-    // The playoff's rounds are named by their slots.
-    listEventRoundsMock.mockResolvedValue(eventRoundsResponse(week.sportEventId, PLAYOFF_ROUND_SLOTS));
     getContestMock.mockResolvedValue({ data: { contest: playoffSurvivorContestFixture() } });
   }
 
-  it('shows the loading state, never "Round 1" and "Round 2", until a playoff survivor pool\'s round names have loaded', async () => {
+  it('names a playoff survivor pool\'s rounds by the contest\'s covered slots, with no read of the event\'s rounds', async () => {
     primePlayoff();
-    let releaseRounds: () => void = () => undefined;
-    listEventRoundsMock.mockImplementation(() => new Promise((resolve) => {
-      releaseRounds = () => resolve(eventRoundsResponse(playoffSurvivorFixture().sportEventId, PLAYOFF_ROUND_SLOTS));
-    }));
     renderPickEmEntry();
-
-    await waitFor(() => expect(listEventRoundsMock).toHaveBeenCalled());
-    await waitFor(() => expect(getGamePicksMock).toHaveBeenCalled());
-    expect(screen.getByText('Loading picks...')).toBeInTheDocument();
-    expect(screen.queryByTestId('survivor-round-switcher')).not.toBeInTheDocument();
-
-    releaseRounds();
 
     const switcher = await screen.findByTestId('survivor-round-switcher');
     expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual(['Conference Championship', 'Super Bowl']);
-  });
-
-  it('names a playoff survivor pool\'s rounds "Round N" when the event\'s rounds cannot be read, rather than loading for ever', async () => {
-    primePlayoff();
-    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'rounds unavailable' } } });
-    renderPickEmEntry();
-
-    const switcher = await screen.findByTestId('survivor-round-switcher');
-    expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual(['Round 1', 'Round 2']);
+    expect(listEventRoundsMock).not.toHaveBeenCalled();
   });
 
   it('opens on the round still to be picked, named as the bracket names it, marks the earlier round\'s team used in that round and warns that the round needs a pick', async () => {
@@ -572,7 +569,7 @@ describe('Playoff survivor entry page', () => {
 
     const switcher = await screen.findByTestId('survivor-round-switcher');
     expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual(['Conference Championship', 'Super Bowl']);
-    expect(switcher).toHaveValue('2');
+    expect(switcher).toHaveValue('slot-round-2');
     const bills = team(2, 1, NFL_TEAMS.bills.sportEventParticipantId);
     expect(bills).toBeDisabled();
     expect(bills).toHaveTextContent('Used · Conference Championship');
@@ -587,7 +584,7 @@ describe('Playoff survivor entry page', () => {
     primePlayoff();
     renderPickEmEntry();
 
-    fireEvent.change(await screen.findByTestId('survivor-round-switcher'), { target: { value: '1' } });
+    fireEvent.change(await screen.findByTestId('survivor-round-switcher'), { target: { value: 'slot-round-1' } });
 
     expect(await screen.findByTestId('pick-em-game-1-1')).toBeInTheDocument();
     expect(screen.queryByTestId('pick-em-game-2-1')).not.toBeInTheDocument();
@@ -607,7 +604,7 @@ describe('Playoff survivor entry page', () => {
   });
 
   it('says which round put an entry out', async () => {
-    primePlayoff(playoffSurvivorFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], roundWeeks: [{ roundNumber: 1, weekNumber: 1 }] } }));
+    primePlayoff(playoffSurvivorFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] } }));
     renderPickEmEntry();
 
     expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in the Conference Championship$/);

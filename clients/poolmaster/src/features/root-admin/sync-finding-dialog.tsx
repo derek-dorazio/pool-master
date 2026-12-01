@@ -20,7 +20,7 @@ import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingTitle } from './sync-finding-labels';
-import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
+import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
 
 const NONE = '—';
 
@@ -54,9 +54,16 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
       showToast({ title: `${enumLabel('ProviderSyncFindingStatus', saved.status)}: ${syncFindingTitle(saved)}`, tone: 'success' });
     },
   });
+  const rerunMutation = useRerunSyncFindingRatings(finding.id, {
+    onSuccess: (saved) => {
+      showToast({ title: `${enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.RERUN_RATINGS)}: ${syncFindingTitle(saved)}`, tone: 'success' });
+    },
+  });
   const errorText = statusMutation.isError
     ? extractErrorMessage(statusMutation.error, { fallback: 'We could not change this finding.' })
-    : null;
+    : rerunMutation.isError
+      ? extractErrorMessage(rerunMutation.error, { fallback: 'We could not re-run the ratings.' })
+      : null;
 
   /** Each action's button, and the page's sentence on what it does. */
   const actionParts = (action: ProviderSyncFindingAction): { description: string; control: ReactNode } => {
@@ -89,6 +96,15 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
             <LinkButton data-testid={buttonTestId} size="sm" to={buildSportEventSlotsPath(finding.sportLeague.sportUrlSegment, finding.sportEvent.id)} variant="secondary">
               {`${label} ›`}
             </LinkButton>
+          ),
+        };
+      case ProviderSyncFindingAction.RERUN_RATINGS:
+        return {
+          description: 'Rates this sports league\'s players again. Once the team\'s missing games have box scores, the run resolves the finding.',
+          control: (
+            <Button data-testid={buttonTestId} disabled={rerunMutation.isPending} onClick={() => rerunMutation.mutate()} size="sm" type="button" variant="secondary">
+              {label}
+            </Button>
           ),
         };
       case ProviderSyncFindingAction.WAIVE:

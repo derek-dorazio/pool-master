@@ -3,7 +3,16 @@
  * (`SportLeagueDto.platformTierProfileId`, `platformPricingProfileId`). Nothing is set per sport. Root admin only.
  */
 import { z } from 'zod';
-import { BudgetPricingProfileSchema, EqualGroupsLayoutSchema, ProfileSourcesSchema, RangesLayoutSchema, SportStat } from '@poolmaster/shared/domain';
+import {
+  BudgetPricingProfileSchema,
+  EqualGroupsLayoutSchema,
+  ProfileSourcesSchema,
+  RangesLayoutSchema,
+  RATING_PROFILE_BASELINE_FILL_PERCENT_RANGE,
+  RATING_PROFILE_GAMES_COUNTED_RANGE,
+  RATING_PROFILE_LOWEST_DROPPED_RANGE,
+  SportStat,
+} from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -91,6 +100,50 @@ export const PlatformScoringProfileListResponseSchema = z.object({
 }).describe('Every scoring profile.');
 export type PlatformScoringProfileListResponse = z.infer<typeof PlatformScoringProfileListResponseSchema>;
 
+// --- Rating profiles (#2028) ----------------------------------------------
+
+const RatingProfileNumbersShape = {
+  gamesCounted: z.number().int().min(RATING_PROFILE_GAMES_COUNTED_RANGE.min).max(RATING_PROFILE_GAMES_COUNTED_RANGE.max)
+    .describe('How many of the team\'s latest completed Games a rating looks at, across Seasons, test slots skipped.'),
+  lowestDropped: z.number().int().min(RATING_PROFILE_LOWEST_DROPPED_RANGE.min).max(RATING_PROFILE_LOWEST_DROPPED_RANGE.max)
+    .describe('How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.'),
+  baselineFillPercent: z.number().int().min(RATING_PROFILE_BASELINE_FILL_PERCENT_RANGE.min).max(RATING_PROFILE_BASELINE_FILL_PERCENT_RANGE.max)
+    .describe('When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position\'s baseline rating.'),
+};
+
+const NumberRangeSchema = z.object({ min: z.number().int(), max: z.number().int() });
+
+const PlatformRatingProfileNumberRangesDtoSchema = z.object({
+  gamesCounted: NumberRangeSchema,
+  lowestDropped: NumberRangeSchema,
+  baselineFillPercent: NumberRangeSchema,
+}).describe('The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.');
+export type PlatformRatingProfileNumberRangesDto = z.infer<typeof PlatformRatingProfileNumberRangesDtoSchema>;
+
+const UpdatePlatformRatingProfileRequestSchema = z.object(RatingProfileNumbersShape)
+  .describe('A rating profile\'s three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted.');
+export type UpdatePlatformRatingProfileRequest = z.infer<typeof UpdatePlatformRatingProfileRequestSchema>;
+
+const PlatformRatingProfileDtoSchema = z.object({
+  id: z.uuid(),
+  code: ProfileCodeSchema,
+  description: z.string().describe('Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).'),
+  ...RatingProfileNumbersShape,
+  sportLeagueCount: z.number().int().describe('How many sport leagues rate their players by it.'),
+}).describe('How a player is rated (#2028): the average of their scores in their team\'s latest completed Games, the lowest dropped, a short history filled with the position\'s baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.');
+export type PlatformRatingProfileDto = z.infer<typeof PlatformRatingProfileDtoSchema>;
+
+export const PlatformRatingProfileListResponseSchema = z.object({
+  platformRatingProfiles: z.array(PlatformRatingProfileDtoSchema).describe('Every rating profile, by code.'),
+  numberRanges: PlatformRatingProfileNumberRangesDtoSchema,
+}).describe('Every rating profile, and the ranges their numbers are held to.');
+export type PlatformRatingProfileListResponse = z.infer<typeof PlatformRatingProfileListResponseSchema>;
+
+export const PlatformRatingProfileResponseSchema = z.object({
+  platformRatingProfile: PlatformRatingProfileDtoSchema,
+}).describe('One rating profile.');
+export type PlatformRatingProfileResponse = z.infer<typeof PlatformRatingProfileResponseSchema>;
+
 registerSchema('PlatformTierProfileWriteRequest', PlatformTierProfileWriteRequestSchema);
 registerSchema('PlatformTierProfileDto', PlatformTierProfileDtoSchema);
 registerSchema('PlatformTierProfileListResponse', PlatformTierProfileListResponseSchema);
@@ -103,3 +156,8 @@ registerSchema('BudgetPricingProfile', BudgetPricingProfileSchema);
 registerSchema('PlatformScoringProfileWeightDto', PlatformScoringProfileWeightDtoSchema);
 registerSchema('PlatformScoringProfileDto', PlatformScoringProfileDtoSchema);
 registerSchema('PlatformScoringProfileListResponse', PlatformScoringProfileListResponseSchema);
+registerSchema('PlatformRatingProfileNumberRangesDto', PlatformRatingProfileNumberRangesDtoSchema);
+registerSchema('UpdatePlatformRatingProfileRequest', UpdatePlatformRatingProfileRequestSchema);
+registerSchema('PlatformRatingProfileDto', PlatformRatingProfileDtoSchema);
+registerSchema('PlatformRatingProfileListResponse', PlatformRatingProfileListResponseSchema);
+registerSchema('PlatformRatingProfileResponse', PlatformRatingProfileResponseSchema);

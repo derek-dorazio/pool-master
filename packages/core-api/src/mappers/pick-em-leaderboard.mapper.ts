@@ -7,6 +7,8 @@ import type { PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shar
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
 
 export interface PickEmLeaderboardWeekRow {
+  /** The covered slot the week is kept on (#2016): its event's first covered slot until slice 18. */
+  contestSeasonSlotId: string | null;
   sportEventId: string;
   name: string;
   startDate: Date;
@@ -20,6 +22,8 @@ export interface PickEmLeaderboardWeekRow {
 }
 
 export interface PickEmLeaderboardEntryWeekRow {
+  /** The covered slot the week is kept on (#2016). */
+  contestSeasonSlotId: string | null;
   sportEventId: string;
   submitted: boolean;
   points: number | null;

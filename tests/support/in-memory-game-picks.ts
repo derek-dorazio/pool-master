@@ -9,7 +9,7 @@
  * Scaffolding only: no assertions and no test-specific data here.
  */
 import type {
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
   ParticipantRepository,
@@ -24,7 +24,7 @@ import {
   ParticipantStatus,
   PeriodUnit,
   type BackgroundJobRequest,
-  type ContestEntryMatchPrediction,
+  type ContestEntryRoundMatchPrediction,
   type Participant,
   type SportEventRoundMatch,
   type SportEventParticipant, SportEventParticipantStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
@@ -41,7 +41,7 @@ export class InMemoryGamePicks {
   readonly matches = new Map<string, SportEventRoundMatch>();
   readonly field = new Map<string, SportEventParticipant>();
   readonly participants = new Map<string, Participant>();
-  readonly predictions = new Map<string, ContestEntryMatchPrediction>();
+  readonly predictions = new Map<string, ContestEntryRoundMatchPrediction>();
   /** The side number each stored pick was written with (#2046), by prediction id; null for a tie pick. */
   readonly pickedSideNumbers = new Map<string, number | null>();
   /** The background jobs each save wrote with its picks (#1466), as the adapter inserts them in its transaction. */
@@ -91,12 +91,19 @@ export class InMemoryGamePicks {
   ): SportEventRoundMatch {
     const home = this.addTeam(sportEventId, `Home ${matchNumber}`, { participantId: teams?.home });
     const away = this.addTeam(sportEventId, `Away ${matchNumber}`, { participantId: teams?.away });
+    // A football week's game, played in four quarters (#2047), in its event's Season slot (#2016),
+    // playing that slot's definition, which a contest's coverage names.
+    const seasonSlotId = this.world.seasonSlotIdsOfEvent(sportEventId).at(0);
+    const seasonSlot = seasonSlotId === undefined ? undefined : this.world.seasonSlots.get(seasonSlotId);
     const match = legacyMatch({
       id: `game-${matchNumber}`,
       sportEventId,
       roundNumber: 1,
-      // A football week's game, played in four quarters (#2047).
-      slot: { ...weekRoundSlot(), periods: { unit: PeriodUnit.QUARTER, count: 4 } },
+      slot: {
+        ...weekRoundSlot(),
+        ...(seasonSlotId === undefined || seasonSlot === undefined ? {} : { seasonSlotId, slotDefinitionId: seasonSlot.slotDefinitionId }),
+        periods: { unit: PeriodUnit.QUARTER, count: 4 },
+      },
       matchNumber,
       homeSportEventParticipantId: home.id,
       awaySportEventParticipantId: away.id,
@@ -179,17 +186,17 @@ export class InMemoryGamePicks {
     return { findByIds: async (ids) => ids.flatMap((id) => this.participants.get(id) ?? []) };
   }
 
-  private inEvent(row: ContestEntryMatchPrediction, sportEventId: string): boolean {
+  private inEvent(row: ContestEntryRoundMatchPrediction, sportEventId: string): boolean {
     return this.matches.get(row.sportEventRoundMatchId)?.sportEventId === sportEventId;
   }
 
   /** The pick's game's round and number: picks read in game order, round first, as the Prisma adapter orders them. */
-  private matchOf(row: ContestEntryMatchPrediction): SportEventRoundMatch {
+  private matchOf(row: ContestEntryRoundMatchPrediction): SportEventRoundMatch {
     return expectDefined(this.matches.get(row.sportEventRoundMatchId));
   }
 
   /** Mirrors the adapter: all or none, unique per entry and game, confidence at least 1, the week's status and tiebreaker written with the picks. */
-  predictionRepo(): ContestEntryMatchPredictionRepository {
+  predictionRepo(): ContestEntryRoundMatchPredictionRepository {
     const key = (entryId: string, matchId: string) => `${entryId}:${matchId}`;
     return {
       findByEntryAndEvent: async (contestEntryId, sportEventId) => [...this.predictions.values()]
@@ -207,6 +214,19 @@ export class InMemoryGamePicks {
           return { ...row, sportEventId, participantId: expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
         }),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
+      // Mirrors the adapter: standing picks only, of entries in contests of the given types.
+      voidOnMatches: async (voids, contestTypes, at, jobs) => {
+        const voided = [...this.predictions.entries()].flatMap(([rowKey, row]) => {
+          const reason = voids.find((each) => each.sportEventRoundMatchId === row.sportEventRoundMatchId)?.reason;
+          const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
+          const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
+          if (reason === undefined || row.void !== null || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
+          this.predictions.set(rowKey, { ...row, void: { at, reason } });
+          return [{ contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
+        });
+        if (voided.length > 0) this.writtenJobs.push(...jobs);
+        return voided;
+      },
       save: async ({ contestEntryId, sportEventId, contestSeasonSlotId, at: when, decide }) => {
         const week = (): LockedPredictionWeek => ({
           predictions: [...this.predictions.values()]
@@ -218,7 +238,7 @@ export class InMemoryGamePicks {
         if (change === null) return { written: null, week: week() };
         const { saves, clearedMatchIds, slotStatus, tiebreakerValue, jobs = [] } = change;
         if (saves.some((save) => save.confidence !== null && save.confidence < 1)) {
-          throw new Error('violates check constraint contest_entry_match_predictions_confidence_check');
+          throw new Error('violates check constraint contest_entry_round_match_predictions_confidence_check');
         }
         for (const matchId of clearedMatchIds) this.predictions.delete(key(contestEntryId, matchId));
         for (const { sideNumber, ...save } of saves) {
@@ -230,6 +250,7 @@ export class InMemoryGamePicks {
             contestEntryId,
             ...save,
             pickedAt: when,
+            void: null,
             createdAt: existing?.createdAt ?? when,
             updatedAt: when,
           });

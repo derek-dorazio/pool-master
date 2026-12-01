@@ -49,7 +49,7 @@ async function cleanup(): Promise<void> {
   const runParticipantIds = (await db.sportEventParticipant.findMany({ where: { sportEventId: { in: eventIds } }, select: { participantId: true } }))
     .map((row) => row.participantId);
   if (eventIds.length) {
-    await db.contestEntryMatchPrediction.deleteMany({ where: { sportEventRoundMatch: { sportEventId: { in: eventIds } } } });
+    await db.contestEntryRoundMatchPrediction.deleteMany({ where: { sportEventRoundMatch: { sportEventId: { in: eventIds } } } });
     await unlinkContestsFromSportEvents(db, eventIds);
     await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
     await db.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
@@ -126,6 +126,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
       entries[name] = expectDefined((await enterContest({ client: player.client, path: { contestId } })).data).entry.id;
     }
     const contestSeasonSlotId = entrySlotIdOf(expectDefined(contest.data).contest, eventId);
+    const coveredSlotIds = expectDefined(contest.data).contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
     const path = (name: keyof typeof players) => ({ contestId, entryId: entries[name], contestSeasonSlotId });
     const save = async (name: keyof typeof players, roundNumber: number, key: string) =>
       saveGamePicks({ client: players[name].client, path: path(name), body: { picks: [await pickOf(roundNumber, key)] } });
@@ -133,7 +134,8 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
       const read = await getSurvivorLeaderboard({ client: players.bob.client, path: { contestId } });
       const leaderboard = expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
       return {
-        weeks: leaderboard.weeks.map((week) => [week.weekNumber, week.roundNumber, week.roundCount]),
+        // A week per covered slot, each a round: in play order, the contest's covered slots' (#2016).
+        weeks: leaderboard.weeks.map((week) => [week.weekNumber, coveredSlotIds.indexOf(week.contestSeasonSlotId) + 1]),
         entries: Object.fromEntries(leaderboard.entries.map((entry) => [entry.entryId, [
           entry.displayPosition, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
         ]])),
@@ -157,7 +159,7 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     await playRound(1);
 
     const afterWildCard = await board();
-    expect(afterWildCard.weeks).toEqual([[1, 1, 4], [2, 2, 4], [3, 3, 4], [4, 4, 4]]);
+    expect(afterWildCard.weeks).toEqual([[1, 1], [2, 2], [3, 3], [4, 4]]);
     expect(afterWildCard.entries[entries.bob]).toEqual(['4', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null, null, null]]);
 
     // --- The Divisional round, reseeded --------------------------------------------------------------

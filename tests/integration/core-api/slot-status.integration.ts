@@ -11,6 +11,7 @@ import {
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { uniqueTestSlotLabel } from '../../support/test-slots';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -125,6 +126,21 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(await queuedTypes(event.id)).not.toContain(BackgroundJobType.REFRESH_EVENT_STATUS);
   });
 
+  it('a slot the sync keeps, completing, writes one rating of its league\'s players with the move; a test slot completing writes none', async () => {
+    const ratingJobs = (sportLeagueId: string) => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId } });
+    for (const isTestData of [false, true]) {
+      // poolmaster-allow-query-in-loop: one fixture week per kind of slot
+      const { event, matchIds, seasonSlotId } = await week(1);
+      await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { isTestData, label: isTestData ? uniqueTestSlotLabel() : null } });
+      await getPrisma().sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: { status: MatchStatus.COMPLETED } });
+
+      await service().refreshSlots(event.id);
+
+      expect(await seasonSlotStatus(seasonSlotId)).toBe(SeasonSlotStatus.COMPLETED);
+      expect(await ratingJobs(event.sportLeagueId)).toBe(isTestData ? 0 : 1);
+    }
+  });
+
   it('keeps a completed slot COMPLETED when a late feed change moves one of its games back, and raises one open late-change finding for the event however often it is refreshed', async () => {
     const { event, matchIds, seasonSlotId } = await week(2);
     await getPrisma().sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: { status: MatchStatus.COMPLETED } });
@@ -150,7 +166,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const moved = await new PrismaSlotStatusRepository(getAppPrisma()).transitionStatus(
       seasonSlotId,
       { from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED },
-      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED })).jobs].flat(),
+      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED })).jobs].flat(),
     );
 
     expect(moved).toBe(false);

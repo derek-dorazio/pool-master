@@ -9,12 +9,14 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryMatchPredictionRepository,
+  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestRepository,
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
   PrismaPlatformPricingProfileRepository,
+  PrismaPlatformRatingProfileRepository,
   PrismaPlatformScoringProfileRepository,
+  PrismaPlayerRatingRepository,
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaFieldGameRepository,
@@ -62,6 +64,7 @@ export function createSportEventTierService(prisma: PrismaClient, logger?: Fasti
     participants: new PrismaParticipantRepository(prisma),
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
+    ratings: new PrismaPlayerRatingRepository(prisma),
     logger,
   });
 }
@@ -116,7 +119,7 @@ export function createSportEventBracketService(
     rounds: new PrismaSportEventRoundRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
-    predictions: new PrismaContestEntryMatchPredictionRepository(prisma),
+    predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     contests: new PrismaContestRepository(prisma),
     domainEvents,
     logger,
@@ -305,6 +308,7 @@ export function buildSportLeagueService(
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     platformPricingProfiles: new PrismaPlatformPricingProfileRepository(prisma),
     platformScoringProfiles: new PrismaPlatformScoringProfileRepository(prisma),
+    platformRatingProfiles: new PrismaPlatformRatingProfileRepository(prisma),
     logger,
   });
 }

@@ -5,14 +5,14 @@
  * contest-leaderboard-reads.ts is for roster contests. The rules are in bracket-picks.ts.
  */
 import type {
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
 import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entrySlotOfEvent, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
-  contestBracketGames,
+  contestCoveredGames,
   finalTotalPoints,
   rankPredictionStandings,
   resolveBracketPicks,
@@ -28,7 +28,7 @@ import {
 } from './contest-leaderboard-reads';
 
 export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'findByEntriesAndEvent'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
 }
 
@@ -101,7 +101,7 @@ export async function loadBracketStandings(
     throw new BracketScoringUnavailableError(contestId, 'NOT_KNOCKOUT_ROUND_POINTS');
   }
   const settings = scoring.scoring.config;
-  const games = eventCancelled ? [] : contestBracketGames(matches, scoring.coverage);
+  const games = eventCancelled ? [] : contestCoveredGames(matches, scoring.coverage);
   const seedOf = knockoutSeeds(field.map((row) => row.entry));
   const withdrawn = withdrawnRowIds(field.map((row) => row.entry), matches);
   const predictions = await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId);

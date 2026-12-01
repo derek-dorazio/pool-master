@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { DetailEditModal, FormField, Input, showToast, type Fact } from '@/features/shared/ui';
@@ -8,6 +8,7 @@ import type { ProviderSettingRangesDto } from '@/lib/api';
 import { OnOffField } from './on-off-field';
 import type { ProviderLeagueRow } from './provider-league-columns';
 import { useUpdateProviderLeague } from './use-update-provider';
+import { useDetailEditState } from './detail-edit-state';
 import { wholeNumberIn } from './whole-number-field';
 
 /** The API sends the allowed range (§17), so the web app holds no limits of its own. */
@@ -38,10 +39,10 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
   ranges: ProviderSettingRangesDto | undefined;
 }) {
   const testId = 'root-admin-provider-league-dialog';
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
   const current = valuesOf(league);
   const leagueSchema = useMemo(() => leagueSchemaOf(ranges), [ranges]);
   const form = useForm<LeagueValues>({ resolver: zodResolver(leagueSchema), defaultValues: current, mode: 'onChange' });
+  const { mode, setMode, modalProps } = useDetailEditState({ form, current, onClose });
   const updateMutation = useUpdateProviderLeague({
     providerId: league.providerId,
     providerLeagueId: league.id,
@@ -62,25 +63,12 @@ export function ProviderLeagueDialog({ league, onClose, ranges }: {
     { id: 'corrections', label: 'Stat corrections', value: `${String(league.statCorrectionHours)} hours`, testId: `${testId}-corrections` },
   ];
 
-  const cancelEdit = () => {
-    form.reset(current);
-    updateMutation.reset();
-    setMode('view');
-  };
 
   return (
     <DetailEditModal
-      canSave={form.formState.isValid && form.formState.isDirty}
-      error={updateMutation.error}
+      {...modalProps(updateMutation)}
       errorFallback="We could not save this league."
       facts={facts}
-      isPending={updateMutation.isPending}
-      mode={mode}
-      onCancel={onClose}
-      onCancelEdit={cancelEdit}
-      onEdit={() => setMode('edit')}
-      // Opened from outside, so the one change the dialog reports is a close.
-      onOpenChange={onClose}
       onSave={() => void form.handleSubmit((values) => updateMutation.mutate({
         ...(values.isEnabled !== current.isEnabled && { isEnabled: values.isEnabled === 'on' }),
         ...(values.typicalGameMinutes !== current.typicalGameMinutes && { typicalGameMinutes: Number(values.typicalGameMinutes) }),

@@ -5,26 +5,27 @@
  * a playoff survivor pool picks one team per round. The pure rules, all here:
  *
  * - **Each week** the entry picks one team to win. It survives the week when that team wins, and
- *   when its game is cancelled (the entry did nothing wrong).
+ *   when its game is cancelled, or its pick is voided because the game was postponed or moved to
+ *   another week (#2016): the entry did nothing wrong.
  * - **It loses a life** with a loss, a tie (no winner, as in pick'em), or a week that started with
  *   no submitted pick, and **it is out** when that was its last (#1754): a contest gives each
  *   entry one life, or two. A week that costs a life the entry keeps playing with is LIFE_LOST.
  *   Once out it plays no later week, whatever it picked there. A playoff round that starts with
  *   no pick costs a life too, as does running out of unused teams.
- * - **Each team once:** a team picked in a week the entry submitted is used for the rest of the
+ * - **Each team once:** a team picked in a week the entry submitted (a voided pick's team aside) is used for the rest of the
  *   season, by its participant, since each week has its own field rows. When the contest lets
  *   teams be picked again once every team is used (#787), the season runs in cycles: each team
  *   once a cycle, and a cycle ends when the entry has used every team (`survivorTeamsUsedInCycle`).
  * - **The score** is the weeks survived: entries out in the same week tie, and entries still
  *   standing at the end with the same lives left share the win.
  */
-import { MatchStatus, SurvivorWeekOutcome, winnerParticipantId, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { MatchStatus, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 
 /** One week of the entry's season, as its read sees it. */
 export interface SurvivorWeek {
+  /** The covered slot the week is (#2016): a regular-season week, or one round of a playoff. */
+  contestSeasonSlotId: string;
   sportEventId: string;
-  /** The round of the event the week is: 1 for a regular-season week, which has one. */
-  roundNumber: number;
   /** Whether the week's first game has kicked off: a week not started decides nothing yet. */
   started: boolean;
   /** The week was cancelled: it counts for nothing, so nobody is out for it. */
@@ -33,16 +34,16 @@ export interface SurvivorWeek {
   submitted: boolean;
   /** The week's games, cancelled ones included: a pick on a cancelled game survives. */
   games: readonly SportEventRoundMatch[];
-  /** The entry's pick in the week, when it has one: the game and the team's field row. */
-  pick: { sportEventRoundMatchId: string; sportEventParticipantId: string } | null;
-  /** The picked team's participant, which "each team once" is checked on. */
+  /** The entry's pick in the week, when it has one: the game, the team's field row, and whether it was voided. */
+  pick: { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null } | null;
+  /** The picked team's participant, which "each team once" is checked on; null for a voided pick, whose team is not used up. */
   pickedParticipantId: string | null;
 }
 
 /** The entry's outcome for one week, or null for a week it no longer plays or that decides nothing. */
 export interface SurvivorWeekResult {
-  sportEventId: string;
-  roundNumber: number;
+  /** The covered slot the week is (#2016). */
+  contestSeasonSlotId: string;
   outcome: SurvivorWeekOutcome | null;
 }
 
@@ -63,8 +64,10 @@ export interface SurvivorRun {
 /** How a submitted pick stands against its game. */
 export function survivorPickOutcome(
   games: readonly SportEventRoundMatch[],
-  pick: { sportEventRoundMatchId: string; sportEventParticipantId: string },
+  pick: { sportEventRoundMatchId: string; sportEventParticipantId: string; void: PredictionVoid | null },
 ): SurvivorWeekOutcome {
+  // A pick voided because its game was postponed or moved away (#2016) has nothing to lose.
+  if (pick.void !== null) return SurvivorWeekOutcome.SURVIVED;
   const game = games.find((candidate) => candidate.id === pick.sportEventRoundMatchId);
   // A pick on a game no longer in the week (moved away before release) has nothing to lose.
   if (!game || game.status === MatchStatus.CANCELLED) return SurvivorWeekOutcome.SURVIVED;
@@ -82,7 +85,7 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
   let livesLost = 0;
   for (const week of weeks) {
     if (eliminatedAt !== null || week.cancelled) {
-      results.push({ sportEventId: week.sportEventId, roundNumber: week.roundNumber, outcome: null });
+      results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome: null });
       continue;
     }
     if (week.submitted && week.pickedParticipantId !== null) {
@@ -105,7 +108,7 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
         eliminatedAt = results.length;
       }
     }
-    results.push({ sportEventId: week.sportEventId, roundNumber: week.roundNumber, outcome });
+    results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome });
   }
   return { weeks: results, eliminatedAt, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds };
 }

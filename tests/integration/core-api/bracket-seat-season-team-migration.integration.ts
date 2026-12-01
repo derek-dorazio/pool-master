@@ -1,5 +1,5 @@
 /**
- * A bracket seat holds one of its Season's teams (#2182, 10h.2c.3, migration 035900). In real
+ * A bracket seat holds one of its Season's teams (#2182, 10h.2c.3, migration 036300). In real
  * Postgres the seat table and the Season team list are put back as they were before, two seats of a
  * real Season slot are given teams by participant, the migration's own statements run from its
  * file, and everything is rolled back. No mocks.
@@ -21,7 +21,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218035900_bracket_seat_season_team/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218036300_bracket_seat_season_team/migration.sql');
 
 /** The migration's statements in order. */
 function migrationStatements(): string[] {

@@ -352,6 +352,10 @@ plan. Skip it otherwise — most slices sit inside one module and need none of t
   yourself when a few searches will do; otherwise the claim is traced or withdrawn before
   its fix is judged. See `workflow-rules.md` §1 *Raising a gap in
   a settled plan or model*.
+- **Kind of question** — does each question the plan or PR raises to the owner name its kind
+  (Model, Logic/API, Feed, Timing) and hold one issue? Is a timing or feed issue being fixed
+  by a model change that no Model issue has shown is needed? Ask for it to be split, or fixed
+  within its kind (`workflow-rules.md` §1 *Name the kind of every question*).
 - **Contract integrity** — do DTO, SDK and OpenAPI changes preserve the contract-first chain
   (`architecture-rules.md` §2)? Is a mapper applied at every route boundary
   (`service-rules.md` §4 *Mapper File Requirement*)?
@@ -469,6 +473,20 @@ Read every added or changed line for these, and report each one found:
     a copied DTO and a local enum; they do not see a status set written as a literal array
     (`['OPEN', 'DRAFT'].includes(status)`) or a value passed as a bare string, so the reviewer
     still reads for those.
+11. **A reference past its scope or its key** — a Season-scoped table (its name holds
+    `Season`) whose foreign key names a thing through the league-wide row (`Participant`, a
+    definition row other than the one it copies, an event row) when the Season has its own
+    row for it; a relation whose referenced columns do not include the target's `id` (a
+    natural key such as (season, team)); a plain column copying a fact from the referenced
+    row with no composite key enforcing it. A scoped key (the target's `id` plus a shared
+    scope column) is fine (`domain-model-conventions-rules.md` §9 *A foreign key points at
+    one table's own id* and *Season-scoped rows point at Season-scoped rows*).
+12. **An admin choice list drawn from what the feed or the entry creates** — a root admin
+    route, picker or skill that enters a fact the feed does not send, keyed by or listing
+    rows only the feed creates (an event's field, matches, sides) or the rows the entry is
+    meant to fill. Name the scope that owns the fact and its definitive rows
+    (`domain-model-conventions-rules.md` §17 *An admin entry draws its choices from data that
+    exists before it*).
 
 For each finding, state **the model home it belongs in** (a column on a definition, a
 reference row, a mapping table, a field the API returns, one shared predicate) — "hard-coded"

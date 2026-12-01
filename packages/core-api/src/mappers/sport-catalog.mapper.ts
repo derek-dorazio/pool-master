@@ -77,6 +77,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     platformTierProfileId: sportLeague.platformTierProfileId,
     platformPricingProfileId: sportLeague.platformPricingProfileId,
     platformScoringProfileId: sportLeague.platformScoringProfileId,
+    platformRatingProfileId: sportLeague.platformRatingProfileId,
     noun: sportLeague.noun,
     participantType: sportLeague.participantType,
     scoringFamily: sportLeague.scoringFamily,
@@ -208,7 +209,14 @@ export function mapSportLeagueParticipantOverviewToDto(participant: SportLeagueP
     lastInFeedAt: participant.lastInFeedAt?.toISOString() ?? null,
     addedBy: participant.addedBy,
     createdAt: participant.createdAt.toISOString(),
-    roster: participant.roster === null ? null : { ...participant.roster, lastSeenAt: participant.roster.lastSeenAt.toISOString() },
+    roster: participant.roster === null ? null : {
+      teamParticipantId: participant.roster.teamParticipantId,
+      teamName: participant.roster.teamName,
+      positionCode: participant.roster.positionCode,
+      lastSeenAt: participant.roster.lastSeenAt.toISOString(),
+      rating: participant.roster.rating,
+      ratingAsOf: participant.roster.ratingAsOf === null ? null : { ...participant.roster.ratingAsOf },
+    },
   };
 }
 

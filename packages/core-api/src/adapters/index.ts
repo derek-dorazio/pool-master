@@ -7,7 +7,7 @@ export { PrismaSquadMembershipRepository } from './prisma-squad-membership-repos
 export { PrismaSquadOwnerInvitationRepository } from './prisma-squad-owner-invitation-repository';
 export { PrismaInvitationEmailTransaction } from './prisma-invitation-email-transaction';
 export { PrismaMembershipTransaction } from './prisma-membership-transaction';
-export { COVERED_SLOT_ORDER, PrismaContestRepository, coversEventWhere } from './prisma-contest-repository';
+export { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, PrismaContestRepository, coversEventWhere, inPlayOrder } from './prisma-contest-repository';
 export { PrismaParticipantRepository } from './prisma-participant-repository';
 export { PrismaParticipantProviderMappingRepository } from './prisma-participant-provider-mapping-repository';
 export { PrismaEmailMessageRepository } from './prisma-email-message-repository';
@@ -18,7 +18,7 @@ export { PrismaPlatformRuntimeConfigRepository } from './prisma-platform-runtime
 export { PrismaProviderSyncRunRepository } from './prisma-provider-sync-run-repository';
 export { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository } from './prisma-contest-entry-repository';
 export { PrismaContestEntryPickRepository } from './prisma-contest-entry-pick-repository';
-export { PrismaContestEntryMatchPredictionRepository } from './prisma-contest-entry-match-prediction-repository';
+export { PrismaContestEntryRoundMatchPredictionRepository } from './prisma-contest-entry-round-match-prediction-repository';
 export {
   PrismaContestEntrySlotStandingRepository,
   PrismaContestEntryStandingRepository,
@@ -45,6 +45,8 @@ export { lockMemberRow } from './member-row-lock';
 export { PrismaSquaresRepository } from './prisma-squares-repository';
 export { PrismaCupRepository } from './prisma-cup-repository';
 export { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from './prisma-profile-repositories';
+export { PrismaPlatformRatingProfileRepository } from './prisma-platform-rating-profile-repository';
+export { PrismaPlayerRatingRepository } from './prisma-player-rating-repository';
 export { PrismaPlatformScoringProfileRepository } from './prisma-platform-scoring-profile-repository';
 export { PrismaChampionshipRepository } from './prisma-championship-repository';
 export { PrismaEventPageRepository } from './prisma-event-page-repository';

@@ -29,7 +29,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestConfigurationRepository,
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntryPickRepository,
   ContestEntryRepository,
   ContestRepository,
@@ -45,7 +45,6 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   ContestEntryStatus,
   ContestStatus,
-  MatchStatus,
   SQUARES_GRID_SIZE,
   ContestType,
   contestEntrySlotStatus,
@@ -54,6 +53,7 @@ import {
   type Contest,
   type ContestEntry,
   survivorLivesOf,
+  standingPicks,
   type ContestRoundCoverage,
   contestRoundCoverage,
   type ContestRules,
@@ -83,7 +83,7 @@ import {
 } from '../email';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
-import { contestBracketGames } from '../scoring-families/head-to-head/bracket-picks';
+import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { survivorRun } from '../scoring-families/head-to-head/survivor';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import { summarizeContest } from './contest-summary';
@@ -130,7 +130,7 @@ export interface EntryReminderDeps extends LeagueMemberDeps {
   /** A roster draft's picks, for its progress. */
   picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant'>;
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
   tiers: Pick<SportEventTierService, 'getEffectiveTiersForSportEvent' | 'salaryCaps'>;
   /** The event's sport league, named on the email. */
@@ -441,11 +441,10 @@ export class EntryReminders implements DueNotifications {
       case ContestType.PICK_EM:
       case ContestType.BRACKET: {
         const allGames = await deps.matches.findBySportEvent(sportEvent.id);
-        const games = rules.contestType === ContestType.BRACKET
-          ? contestBracketGames(allGames, due.coverage)
-          : allGames.filter((game) => game.status !== MatchStatus.CANCELLED);
+        // The games the entry picks, as its pick screen has them (#2014, #2016), and its picks that stand.
+        const games = contestPickedGames(rules.contestType, allGames, due.coverage);
         const gameIds = new Set(games.map((game) => game.id));
-        const predictions = (await this.deps.predictions.findByEntriesAndEvent(ids, sportEvent.id))
+        const predictions = standingPicks(await this.deps.predictions.findByEntriesAndEvent(ids, sportEvent.id))
           .filter((prediction) => gameIds.has(prediction.sportEventRoundMatchId));
         made = countBy(predictions.map((prediction) => prediction.contestEntryId));
         of = games.length;

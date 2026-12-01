@@ -628,7 +628,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
     getGamePicksMock.mockResolvedValue({ data: survivorWeekFixture({
       status: 'SUBMITTED',
-      survivor: { eliminatedInWeek: null, usedTeams: [], roundWeeks: [{ roundNumber: 1, weekNumber: 1 }] },
+      survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }] },
       games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }),
     }) });
 

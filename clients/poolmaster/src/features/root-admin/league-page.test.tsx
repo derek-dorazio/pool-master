@@ -445,7 +445,7 @@ describe('League page', () => {
           name: 'Patrick Mahomes',
           participantType: 'INDIVIDUAL',
           shortName: null,
-          roster: { teamParticipantId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z' },
+          roster: { teamParticipantId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z', rating: null, ratingAsOf: null },
         }), participant({ id: 'p-free', name: 'Free Agent', participantType: 'INDIVIDUAL', shortName: null })],
       },
     });
@@ -456,6 +456,32 @@ describe('League page', () => {
     expect(within(row).getByText('Kansas City Chiefs')).toBeInTheDocument();
     expect(within(row).getByText('QB')).toBeInTheDocument();
     expect(within(screen.getByTestId('root-admin-league-participant-p-free')).queryByText('Kansas City Chiefs')).not.toBeInTheDocument();
+  });
+
+  it('shows a rated player\'s rating to one decimal and the week it is as of, and leaves out both columns when no player is rated', async () => {
+    const mahomes = (rating: number | null) => participant({
+      id: 'p-mahomes',
+      name: 'Patrick Mahomes',
+      participantType: 'INDIVIDUAL',
+      shortName: null,
+      roster: {
+        teamParticipantId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z', rating,
+        ratingAsOf: rating === null ? null : { seasonSlotId: 'slot-5', name: null, slotKind: 'WEEK', weekNumber: 5 },
+      },
+    });
+    listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [mahomes(18.46)] } });
+    const { unmount } = renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
+
+    const row = await screen.findByTestId('root-admin-league-participant-p-mahomes');
+    expect(columnHeaders('root-admin-league-participants-table')).toEqual(expect.arrayContaining(['Rating', 'Rated as of']));
+    expect(within(row).getByText('18.5')).toBeInTheDocument();
+    expect(within(row).getByText('Week 5')).toBeInTheDocument();
+    unmount();
+
+    listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [mahomes(null)] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
+    await screen.findByTestId('root-admin-league-participant-p-mahomes');
+    expect(columnHeaders('root-admin-league-participants-table')).not.toEqual(expect.arrayContaining(['Rating']));
   });
 
   it('shows a team\'s abbreviation and rank in its details, and a player no feed has listed as never in the feed with no short name', async () => {

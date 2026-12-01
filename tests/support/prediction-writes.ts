@@ -1,7 +1,7 @@
 import type {
-  ContestEntryMatchPredictionChange,
-  ContestEntryMatchPredictionRepository,
-  ContestEntryMatchPredictionSaveResult,
+  ContestEntryRoundMatchPredictionChange,
+  ContestEntryRoundMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionSaveResult,
 } from '@poolmaster/shared/db';
 
 /**
@@ -10,8 +10,8 @@ import type {
  * the locked week (#1268); a test that only needs the rows written does not.
  */
 export function writePicks(
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'save'>,
-  { contestEntryId, sportEventId, contestSeasonSlotId, at, ...change }: { contestEntryId: string; sportEventId: string; contestSeasonSlotId: string; at: Date } & ContestEntryMatchPredictionChange,
-): Promise<ContestEntryMatchPredictionSaveResult> {
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'save'>,
+  { contestEntryId, sportEventId, contestSeasonSlotId, at, ...change }: { contestEntryId: string; sportEventId: string; contestSeasonSlotId: string; at: Date } & ContestEntryRoundMatchPredictionChange,
+): Promise<ContestEntryRoundMatchPredictionSaveResult> {
   return predictions.save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide: () => change });
 }

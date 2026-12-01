@@ -9,6 +9,11 @@ import { DomainEvents, type DomainEventHandlerContext, type DomainEventsDeps } f
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from './in-memory-background-jobs';
 
+/** A job queue over the in-memory job table, for a service that queues a job of its own. */
+export function testJobQueue(): BackgroundJobQueue {
+  return new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+}
+
 /** Nobody told of a postponed or moved event. */
 export const NOBODY_TOLD: DomainEventHandlerContext['sportEventChanged'] = { sportEventChangedJobs: async () => [] };
 

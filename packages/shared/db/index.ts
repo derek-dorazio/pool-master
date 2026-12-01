@@ -36,13 +36,15 @@ export type {
   ContestEntryCreateResult,
   ContestEntryDeleteResult,
   ContestEntryRepository,
-  ContestEntryMatchPredictionRepository,
-  ContestEntryMatchPredictionChange,
-  ContestEntryMatchPredictionSave,
-  ContestEntryMatchPredictionSaveResult,
+  ContestEntryRoundMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionChange,
+  ContestEntryRoundMatchPredictionSave,
+  ContestEntryRoundMatchPredictionSaveResult,
   ContestEntrySeasonPrediction,
-  ContestEntryMatchPredictionWrite,
-  ContestEntryMatchPredictionSidedWrite,
+  GamePickVoid,
+  VoidedGamePick,
+  ContestEntryRoundMatchPredictionWrite,
+  ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryTotals,
   ContestEntryWithSquad,
   LockedPredictionWeek,
@@ -244,3 +246,13 @@ export type { BoxScoreGameView, BoxScoreLeagueRef, LiveEventView, OverdueGameVie
 export type { RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
 export type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';
 export type { GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfileRepository, PlatformScoringProfileSummary, ScoringGame, ScoringProfileWeight } from './game-player-score-ports';
+export type {
+  PlatformRatingProfileRepository,
+  PlatformRatingProfileSummary,
+  PlayerRatingRepository,
+  RatingGameScores,
+  RatingLeague,
+  RatingRosterRow,
+  RatingWindowGame,
+  RatingWrite,
+} from './player-rating-ports';

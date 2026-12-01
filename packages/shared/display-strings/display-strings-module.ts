@@ -57,6 +57,7 @@ export type SharedEnums = {
   TemplateCoverageMode: Enums.TemplateCoverageMode;
   PickEmMode: Enums.PickEmMode;
   PickOutcome: Enums.PickOutcome;
+  PredictionVoidReason: Enums.PredictionVoidReason;
   SurvivorWeekOutcome: Enums.SurvivorWeekOutcome;
   SelectionStatus: Enums.SelectionStatus;
   SportEventStatus: Enums.SportEventStatus;
@@ -185,6 +186,8 @@ export type DisplayStringsModule = {
   readonly pricingProfile: ProfileDisplayStrings;
   /** A scoring profile (#2027) also carries its (?) text: how the composite is worked out. */
   readonly scoringProfile: ProfileDisplayStrings;
+  /** A rating profile (#2028). */
+  readonly ratingProfile: ProfileDisplayStrings;
 };
 
 /** What a profile is called on screen and one line on what it does for a contest, by profile code. */
@@ -194,4 +197,4 @@ export type ProfileDisplayStrings = { readonly [code: string]: ProfileDisplayEnt
 export type ProfileDisplayEntry = { readonly name: string; readonly description: string; readonly help?: string };
 
 /** The module sections keyed by a platform profile's code. */
-export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile';
+export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile' | 'ratingProfile';

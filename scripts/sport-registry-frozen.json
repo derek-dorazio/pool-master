@@ -19,7 +19,6 @@
   "export:soccer.ts:soccerSportDefinition",
   "export:sport-definition.ts:SportDefinition",
   "export:sport-definition.ts:SportNoun",
-  "export:sport-definition.ts:SportPickEm",
   "export:sport-league-definition.ts:SportLeagueDefinition",
   "export:sport-league-definition.ts:SportLeagueEvent",
   "export:sport-league-definition.ts:SportLeaguePlay",
@@ -30,7 +29,6 @@
   "export:sport-vocabulary.ts:sportVocabulary",
   "export:tennis.ts:tennisSportDefinition",
   "field:name",
-  "field:pickEm",
   "field:scoringDefinitions",
   "field:contestTypes",
   "field:sport"

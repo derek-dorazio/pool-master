@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { countsEventGames, describeContestProgress, type ContestProgress } from './contest-progress';
 import type {
   ContestConfigurationRepository,
-  ContestEntryMatchPredictionRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
   ContestEntrySlotStandingRepository,
@@ -41,7 +41,7 @@ import type {
   Contest,
   ContestConfiguration,
   ContestEntry,
-  ContestEntryMatchPrediction,
+  ContestEntryRoundMatchPrediction,
   LeagueMembership,
   RankedContestEntry,
   SportEvent,
@@ -81,6 +81,7 @@ import {
   matchHomeAwayOf,
   matchScoreOf,
   currentCoveredSlot,
+  standingPicks,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -121,7 +122,7 @@ import { scoreGamePicks } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import type { BracketScore } from '../scoring-families/head-to-head/bracket-picks';
-import { loadSurvivorSeason, survivorWeekKey, type SurvivorSeasonPick } from './survivor-standings';
+import { loadSurvivorSeason, type SurvivorSeasonPick } from './survivor-standings';
 import { toSurvivorLeaderboardResponse, type SurvivorLeaderboardModel, type SurvivorLeaderboardPickGameRow } from '../../mappers/survivor-leaderboard.mapper';
 import {
   applySettledContestStandings,
@@ -231,7 +232,7 @@ export interface ContestServiceDeps {
   scoringRules: ParticipantContestScoringRuleRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
-  predictions: Pick<ContestEntryMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<ParticipantRepository, 'findByIds'>;
@@ -1299,10 +1300,11 @@ export class ContestService {
 
     // #1751 — every started week's picks in one read, for how many each entry got right, the teams
     // it missed and the current week's picks game by game; the week under way scores from it too.
-    const seasonPicks = await this.deps.predictions.findByEntriesAndEvents(
+    // A voided pick counts for nothing (#2016).
+    const seasonPicks = standingPicks(await this.deps.predictions.findByEntriesAndEvents(
       counted.map((entry) => entry.id),
       events.filter((event) => event.status !== SportEventStatus.CANCELLED && areEventPicksRevealed(contest, event, now)).map((event) => event.id),
-    );
+    ));
     const picksOf = new Map<string, typeof seasonPicks>();
     const weekPicksOf = new Map<string, typeof seasonPicks>();
     for (const pick of seasonPicks) {
@@ -1315,7 +1317,7 @@ export class ContestService {
 
     const weeks = await Promise.all(events.map(async (event) => {
       const weekMatches = matchesByEvent.get(event.id) ?? [];
-      const games = pickEmWeekGames(event, weekMatches);
+      const games = pickEmWeekGames(contest, event, weekMatches);
       const frozen = frozenWeeks.filter((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(contest, event.id));
       const started = areEventPicksRevealed(contest, event, now);
       // A week settles by freezing its submitted entries; a cancelled week, or a completed one no
@@ -1397,6 +1399,7 @@ export class ContestService {
           const key = entryWeekKey(entry.id, event.id);
           const score = submitted ? scoresOf.get(key) : undefined;
           return {
+            contestSeasonSlotId: firstCoveredSlotOfEvent(contest, event.id),
             sportEventId: event.id,
             submitted,
             points: cell?.points ?? null,
@@ -1428,6 +1431,8 @@ export class ContestService {
       mode: scoring.mode,
       againstTheSpread: scoring.againstTheSpread,
       weeks: weeks.map(({ event, games, started, settled, cells, winnerEntryIds }) => ({
+        // A pick'em week is its event until settlement works slot by slot (slice 18): its event's first covered slot.
+        contestSeasonSlotId: firstCoveredSlotOfEvent(contest, event.id),
         sportEventId: event.id,
         name: event.name,
         startDate: event.startDate,
@@ -1544,12 +1549,12 @@ export class ContestService {
         livesLost: run.livesLost,
         position: frozen?.position ?? position,
         displayPosition: frozen?.displayPosition ?? displayPosition,
-        weeks: season.weeks.map(({ event, roundNumber }, index) => {
-          const pick = shownPick(entry, event.id, picks.get(survivorWeekKey({ sportEventId: event.id, roundNumber })));
+        weeks: season.weeks.map(({ contestSeasonSlotId, event }, index) => {
+          const pick = shownPick(entry, event.id, picks.get(contestSeasonSlotId));
           const team = pick === undefined ? undefined : participantById.get(pick.participantId);
           return {
+            contestSeasonSlotId,
             sportEventId: event.id,
-            roundNumber,
             outcome: run.weeks[index]?.outcome ?? null,
             team: team?.name ?? null,
             teamShortName: team?.shortName ?? null,
@@ -1561,12 +1566,12 @@ export class ContestService {
 
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
-      weeks: season.weeks.map(({ event, roundNumber, roundCount, weekNumber, started, cancelled }, index) => ({
+      weeks: season.weeks.map(({ contestSeasonSlotId, event, weekNumber, name, roundOfEvent, started, cancelled }, index) => ({
+        contestSeasonSlotId,
         sportEventId: event.id,
         weekNumber,
-        roundNumber,
-        roundCount,
-        name: event.name,
+        name,
+        roundOfEvent,
         startDate: event.startDate,
         status: event.status,
         started,
@@ -2347,7 +2352,7 @@ function entryWeekKey(contestEntryId: string, sportEventId: string): string {
  */
 function revealedWeekPicks(
   week: { games: PickEmWeekGames },
-  picks: readonly ContestEntryMatchPrediction[],
+  picks: readonly ContestEntryRoundMatchPrediction[],
   score: BracketScore | undefined,
   isRevealed: (game: SportEventRoundMatch) => boolean,
 ): PickEmLeaderboardEntryPickRow[] {

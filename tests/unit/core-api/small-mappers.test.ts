@@ -440,7 +440,7 @@ describe('toSurvivorLeaderboardResponse', () => {
       opponent: 'Raiders', opponentShortName: 'LV', sideNumber: HOME_SIDE, homeAway: HomeAway.HOME,
       status: 'SCHEDULED' as const, teamScore: null, opponentScore: null,
     };
-    const week = { sportEventId: 'e1', roundNumber: 1, outcome: null, team: 'Chiefs', teamShortName: 'KC' };
+    const week = { contestSeasonSlotId: 'slot-e1', sportEventId: 'e1', roundNumber: 1, outcome: null, team: 'Chiefs', teamShortName: 'KC' };
     const response = toSurvivorLeaderboardResponse({
       contestId: 'c1',
       weeks: [],
