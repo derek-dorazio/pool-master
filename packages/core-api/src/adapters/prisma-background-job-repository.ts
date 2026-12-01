@@ -34,7 +34,6 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async hasDueJob(input: { providerId: string; types: readonly BackgroundJobType[]; now: Date }): Promise<boolean> {
-    if (input.types.length === 0) return false;
     const due = await this.prisma.backgroundJob.findFirst({
       where: { status: BackgroundJobStatus.QUEUED, runAt: { lte: input.now }, providerId: input.providerId, type: { in: [...input.types] } },
       select: { id: true },
