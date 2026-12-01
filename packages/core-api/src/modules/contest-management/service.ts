@@ -291,6 +291,15 @@ const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string
   },
 };
 
+/**
+ * Whether a template's setup offers a spread (#2016, plan §9c): a pick'em setup whose config is
+ * scored against the spread. A league's templates say it, never its sport.
+ */
+function templateOffersSpread(template: Pick<ContestConfigTemplate, 'configJson'>): boolean {
+  const { configJson } = template;
+  return configJson.contestType === ContestType.PICK_EM && configJson.againstTheSpread;
+}
+
 export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
   private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;
@@ -390,6 +399,7 @@ export class ContestManagementService {
     const { configJson, scoring } = await this.resolveContestRules(
       sportEvents,
       resolvedConfiguration.configuration,
+      () => Promise.resolve(template),
       { requested: resolvedConfiguration.scoring, kept: null },
       // The contest covers the slots its template lists (#2014).
       { slotDefinitionIds: template.slots.map((slot) => slot.id) },
@@ -561,7 +571,7 @@ export class ContestManagementService {
     assertRulesMatchContestType(input, contest.contestType);
     this.assertOneEntryPerSquadForSquares(contest.contestType, input.maxEntriesPerSquad);
     // A rules change that does not send scoring keeps the contest's (its points table, say).
-    const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, {
+    const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
     }, contestRoundCoverage(contest));
@@ -655,7 +665,7 @@ export class ContestManagementService {
     }
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
-    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), {
+    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => this.templateOf(contestId, configuration), {
       kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
     }, contestRoundCoverage(contest));
 
@@ -725,11 +735,7 @@ export class ContestManagementService {
       this.logger.warn({ contestId }, 'contest management set coverage missing configuration');
       throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
     }
-    const template = await this.contestConfigTemplateRepo.findById(configuration.templateId);
-    if (!template) {
-      this.logger.error({ contestId, templateId: configuration.templateId }, 'contest management configuration template missing');
-      throw new ContestManagementError('Contest configuration template not found', 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', 404);
-    }
+    const template = await this.templateOf(contestId, configuration);
 
     const requestedIds = [...new Set(input.sportEventIds)];
     const sportEvents = await this.assertSportEventsContestEligible(
@@ -762,7 +768,7 @@ export class ContestManagementService {
     );
     // The rules are checked against the new events as at create: a budget contest's roster must
     // fit under the new event's cap, which it reads from that event's slot and never stores (#2050).
-    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), {
+    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => Promise.resolve(template), {
       kept: currentScoring(await this.participantContestScoringRuleRepo.findByContestConfiguration(configuration.id)),
     }, { slotDefinitionIds: template.slots.map((slot) => slot.id) });
 
@@ -1098,9 +1104,24 @@ export class ContestManagementService {
    * here, so each holds the same rules. Also answers how the contest is scored
    * (`resolveContestScoring`).
    */
+  /** The template a contest's configuration was made from: its slots, and whether its setup offers a spread. */
+  private async templateOf(contestId: string, configuration: Pick<ContestConfiguration, 'templateId'>): Promise<ContestConfigTemplate> {
+    const template = await this.contestConfigTemplateRepo.findById(configuration.templateId);
+    if (!template) {
+      this.logger.error({ contestId, templateId: configuration.templateId }, 'contest management configuration template missing');
+      throw new ContestManagementError('Contest configuration template not found', 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', 404);
+    }
+    return template;
+  }
+
   private async resolveContestRules(
     sportEvents: readonly ContestCreateSportEventState[],
     rules: ContestRules,
+    /**
+     * The template the contest is made from: whether its setup offers a spread is its config
+     * (#2016). Read only for a pool against the spread, so the other contests pay no read for it.
+     */
+    template: () => Promise<Pick<ContestConfigTemplate, 'configJson'>>,
     scoringInput: ContestScoringInput,
     coverage: ContestRoundCoverage,
   ): Promise<{ configJson: ContestRules; scoring: ContestScoringSettings }> {
@@ -1120,11 +1141,12 @@ export class ContestManagementService {
       );
     }
     if (rules.contestType === ContestType.PICK_EM) {
-      // A sport's pools are scored against the spread only where its games have one (#792): not soccer.
-      if (rules.againstTheSpread && definition.pickEm?.againstTheSpread !== true) {
-        this.logger.warn({ sportEventId: sportEvent.id, sport: sportEvent.sport }, 'contest management rules refused against-the-spread picks in a sport without spreads');
+      // A pool is scored against the spread only where its template's setup offers it (#792, #2016):
+      // the league's templates say which setups have a spread, never the sport.
+      if (rules.againstTheSpread && !templateOffersSpread(await template())) {
+        this.logger.warn({ sportEventId: sportEvent.id, sport: sportEvent.sport }, 'contest management rules refused against-the-spread picks on a template that offers no spread');
         throw new ContestManagementError(
-          `A ${definition.name.toLowerCase()} pick'em contest can't be scored against the spread.`,
+          'This contest setup isn\'t scored against the spread.',
           CONTEST_SPREAD_NOT_OFFERED,
         );
       }

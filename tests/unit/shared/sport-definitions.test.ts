@@ -41,10 +41,6 @@ describe.each(definitions.map((definition) => [definition.sport, definition] as 
     }
   });
 
-  it('says what its pick\'em pools can be exactly when it offers pick\'em (#792)', () => {
-    expect(definition.pickEm !== undefined).toBe(definition.contestTypes.includes(ContestType.PICK_EM));
-  });
-
   it('has a name and every sport word filled in, its own or the generic one', () => {
     const { participant, event, sportLeague, round, eliminated, withdrawn, eventStart } = sportVocabulary(definition);
     for (const word of [
@@ -216,10 +212,6 @@ describe('American football', () => {
     expect(sportVocabulary(americanFootball).event).toEqual({ one: 'playoffs', many: 'playoffs' });
     expect(sportVocabulary(americanFootball).eventStart).toBe('first kickoff');
   });
-
-  it('offers pick\'em pools against the spread (#720)', () => {
-    expect(americanFootball.pickEm).toEqual({ againstTheSpread: true });
-  });
 });
 
 describe('hockey', () => {
@@ -278,11 +270,10 @@ describe('soccer', () => {
   });
 
 
-  it('offers the three roster contest types, pick\'em, bracket, survivor and squares, its pick\'em taking draw picks and no spread', () => {
+  it('offers the three roster contest types, pick\'em, bracket, survivor and squares', () => {
     expect(soccer.contestTypes).toEqual([
       ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES,
     ]);
-    expect(soccer.pickEm).toEqual({ againstTheSpread: false });
   });
 
   it('calls the event a tournament, its sport league a competition, and the moment entries close the first kickoff', () => {
@@ -307,7 +298,6 @@ describe('tennis', () => {
     expect(tennis.contestTypes).toEqual([
       ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.BRACKET, ContestType.SURVIVOR,
     ]);
-    expect(tennis.pickEm).toBeUndefined();
   });
 
   it('calls a competitor a player, the event a draw, its sport league a tour, a knocked-out player Out, and a draw place filled later a qualifier place', () => {

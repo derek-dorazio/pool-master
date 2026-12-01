@@ -230,24 +230,31 @@ export async function buildLeagueWithCommissioner(overrides?: {
  * covers a slot it lists): the first event's league's default of the contest type. A run's own
  * test league has none, so it gets a copy of a seeded league's, of its sport where one has the
  * type, as the migration that adds a league seeds them (`placeEventsForTemplate` then fits it).
+ * `setup.againstTheSpread` asks for a pick'em setup that is, or is not, scored against the spread:
+ * whether a spread is offered is the template's config (#2016).
  */
-export async function contestTemplateFor(sportEventIds: readonly string[], contestType: ContestType): Promise<string> {
+export async function contestTemplateFor(
+  sportEventIds: readonly string[],
+  contestType: ContestType,
+  setup: { againstTheSpread?: boolean } = {},
+): Promise<string> {
   const prisma = getFunctionalPrisma();
   // poolmaster-allow-position: the template is the first event's league's; the rest share it
   const firstId = sportEventIds.at(0);
   if (firstId === undefined) throw new Error('fixture: a contest template needs an event');
   const first = await prisma.sportEvent.findUniqueOrThrow({ where: { id: firstId }, select: { sportLeagueId: true, sportLeague: { select: { sportId: true } } } });
   const order = [{ isDefault: 'desc' as const }, { sortOrder: 'asc' as const }, { id: 'asc' as const }];
+  const configWhere = setup.againstTheSpread === undefined ? {} : { configJson: { path: ['againstTheSpread'], equals: setup.againstTheSpread } };
   // The league's template listing a slot the events play (a playoff survivor rather than the
   // regular season's), else its default.
   const [owned, played] = await Promise.all([
-    prisma.contestConfigTemplate.findMany({ where: { sportLeagueId: first.sportLeagueId, contestType, active: true }, orderBy: order, select: { id: true, slots: { select: { sportLeagueCompetitionSlotId: true } } } }),
+    prisma.contestConfigTemplate.findMany({ where: { sportLeagueId: first.sportLeagueId, contestType, active: true, ...configWhere }, orderBy: order, select: { id: true, slots: { select: { sportLeagueCompetitionSlotId: true } } } }),
     prisma.sportEventSlot.findMany({ where: { sportEventId: { in: [...sportEventIds] } }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } }),
   ]);
   const playedDefinitionIds = new Set(played.map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId));
   const own = owned.find((template) => template.slots.some((slot) => playedDefinitionIds.has(slot.sportLeagueCompetitionSlotId))) ?? owned.at(0);
   if (own !== undefined) return placedTemplate(sportEventIds, own.id);
-  const seeded = { contestType, active: true, sportLeague: { displayOrder: { not: null } } };
+  const seeded = { contestType, active: true, sportLeague: { displayOrder: { not: null } }, ...configWhere };
   const { configJson, ...source } = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
     ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order });
   // The copy is a new row of the event's league: its own id and timestamps, and no slots yet. One

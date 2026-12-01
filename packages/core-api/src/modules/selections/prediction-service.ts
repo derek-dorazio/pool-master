@@ -76,7 +76,7 @@ import type {
 import { resolveContestScoringDefinition } from '../contests/contest-leaderboard-calculator';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, openingRoundNumber, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
-import { contestBracketGames, predictedOn, predictedSideOf, realSides, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
+import { contestCoveredGames, predictedOn, predictedSideOf, realSides, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
 import { getPredictionEngine } from './prediction-engines/registry';
 import {
   PredictionIssueKind,
@@ -758,7 +758,7 @@ export class PredictionService {
   ): WeekSetup {
     // Every contest type picks only its covered slots' games (#2014, #2016): a survivor pick on a
     // play-in the template leaves out would count toward no week and still use its team up.
-    const games = contestBracketGames(matches, coverage);
+    const games = contestCoveredGames(matches, coverage);
     const engine = getPredictionEngine(rules.contestType);
     return {
       engine,
