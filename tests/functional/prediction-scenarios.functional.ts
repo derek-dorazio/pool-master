@@ -304,14 +304,18 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       const perfectChoice = (roundNumber: number) => (teams: string[]) => expectDefined(teams.find((team) => !used.has(team) && won(roundNumber, team)
         && (roundNumber === played.rounds || !won(roundNumber + 1, team))), `a round ${roundNumber} pick`);
 
-      await survivorPick(perfect, 1, perfectChoice(1));
-      await survivorPick(rival, 1, (teams) => expectDefined(teams.find((team) => expectDefined(played.losers.get(1)).has(nameOfRow(team))), 'a first-round loser'));
+      // A survivor's weeks are the slots the contest covers (#2016): a play-in it leaves out is no
+      // week, so the picks start at the first covered round, its teams placed before the event starts.
+      const firstRound = Math.min(...expectDefined((await view(perfect)).survivor).roundWeeks.map((week) => week.roundNumber));
+      for (let roundNumber = 2; roundNumber <= firstRound; roundNumber += 1) await placeSeedRound(a, eventId, seed, roundNumber);
+      await survivorPick(perfect, firstRound, perfectChoice(firstRound));
+      await survivorPick(rival, firstRound, (teams) => expectDefined(teams.find((team) => expectDefined(played.losers.get(firstRound)).has(nameOfRow(team))), 'a first-week loser'));
       for (const entrant of [perfect, rival]) {
         expect((await submitGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
       }
       expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
       for (let roundNumber = 1; roundNumber <= played.rounds; roundNumber += 1) {
-        if (roundNumber > 1) {
+        if (roundNumber > firstRound) {
           await placeSeedRound(a, eventId, seed, roundNumber);
           await survivorPick(perfect, roundNumber, perfectChoice(roundNumber));
         }
@@ -320,12 +324,13 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
 
       const board = expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: other.client, path: { contestId } })).data);
-      expect(board.weeks.map((week) => week.roundNumber)).toEqual(roundValues.map((_, index) => index + 1));
+      const weeksPlayed = played.rounds - firstRound + 1;
+      expect(board.weeks.map((week) => week.roundNumber)).toEqual(Array.from({ length: weeksPlayed }, (_, index) => firstRound + index));
       expect(board.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived])).toEqual([
-        [perfect.entryId, true, null, played.rounds],
+        [perfect.entryId, true, null, weeksPlayed],
         [rival.entryId, false, 1, 0],
       ]);
-      await expectSettled(contestId, other.client, [[perfect.entryId, played.rounds], [rival.entryId, 0]]);
+      await expectSettled(contestId, other.client, [[perfect.entryId, weeksPlayed], [rival.entryId, 0]]);
     },
     180_000,
   );

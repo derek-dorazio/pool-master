@@ -113,6 +113,10 @@ export async function loadSurvivorWeeks(
     const eventGames = matches.filter((match) => match.sportEventId === event.id);
     const games = eventGames.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId);
     const openingRound = openingRoundNumber(eventGames);
+    // The slot playing the event's opening round; with no game yet, the event's first covered slot.
+    const opensEvent = eventGames.length === 0
+      ? firstCoveredSlotOfEvent(contest, event.id) === slot.contestSeasonSlotId
+      : games.some((match) => match.roundNumber === openingRound);
     const roundNumber = games.length === 0 ? 1 : Math.min(...games.map((match) => match.roundNumber));
     return [{
       contestSeasonSlotId: slot.contestSeasonSlotId,
@@ -120,9 +124,10 @@ export async function loadSurvivorWeeks(
       entrySlotId: entrySlotOfEvent(contest, event.id),
       roundNumber,
       roundCount: Math.max(event.roundCount, 1, ...eventGames.map((match) => match.roundNumber)),
-      // The event's first covered slot starts with the event; a later slot at its first game, its
-      // games with no time yet waiting on theirs (#785).
-      started: firstCoveredSlotOfEvent(contest, event.id) === slot.contestSeasonSlotId
+      // The slot playing the event's opening round starts with the event; any other slot (a later
+      // round, or the first covered one after a play-in the contest leaves out) at its first game,
+      // its games with no time yet waiting on theirs (#785, #2016).
+      started: opensEvent
         ? hasSportEventStarted(event, now)
         : isSportEventStatusFinished(event.status)
           || games.some((match) => match.status !== MatchStatus.CANCELLED && hasRoundMatchStarted(match, event, openingRound, now)),
