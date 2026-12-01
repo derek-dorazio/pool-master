@@ -116,6 +116,8 @@ function fieldSyncPrisma(options: {
       update: jest.fn().mockResolvedValue({ id: 'sport-event-participant-1' }),
       createManyAndReturn: options.createField ?? jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]),
     },
+    // The league offers no Clutch Card, so a draft event's field gets no player rows (#2025).
+    contestConfigTemplate: { findFirst: jest.fn().mockResolvedValue(null) },
     backgroundJob: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
     $transaction: jest.fn(async (operations: Array<Promise<unknown>>) => Promise.all(operations)),
   };

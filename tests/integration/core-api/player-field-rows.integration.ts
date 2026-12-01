@@ -11,7 +11,7 @@ import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, Sport
 import { ErrorEnvelopeSchema, SportEventPlayerFieldListResponseSchema } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
-import { leagueBuildsPlayerFieldRows, writePlayerFieldRows } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
+import { writePlayerFieldRows } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { testDomainEvents } from '../../support/domain-events';
 import { feedScopeOf, freshEventEdition, linkedProviderEvent } from '../../support/event-edition';
@@ -124,13 +124,15 @@ describe('the player field rows migration', () => {
 
 describe('whether a league builds player rows', () => {
   it('builds them only with an active Clutch Card template of its own', async () => {
-    const withTemplate = await playerLeague();
-    const inactive = await playerLeague({ active: false });
-    const without = await playerLeague({ template: false });
+    const written = async (options?: { template?: boolean; active?: boolean }) => {
+      const { sportLeagueId, positions } = await playerLeague(options);
+      const { event } = await eventWithRosters(sportLeagueId, positions, { teams: 1, players: 1 });
+      return (await write(event)).created;
+    };
 
-    await expect(leagueBuildsPlayerFieldRows(getAppPrisma(), withTemplate.sportLeagueId)).resolves.toBe(true);
-    await expect(leagueBuildsPlayerFieldRows(getAppPrisma(), inactive.sportLeagueId)).resolves.toBe(false);
-    await expect(leagueBuildsPlayerFieldRows(getAppPrisma(), without.sportLeagueId)).resolves.toBe(false);
+    await expect(written()).resolves.toBe(1);
+    await expect(written({ active: false })).resolves.toBe(0);
+    await expect(written({ template: false })).resolves.toBe(0);
   });
 });
 

@@ -542,7 +542,7 @@ export const SportEventOverviewDtoSchema = z.object({
 }).describe('The root admin\'s Event page header and sync rows.');
 export type SportEventOverviewDto = z.infer<typeof SportEventOverviewDtoSchema>;
 
-export const SportEventPlayerFieldRowDtoSchema = z.object({
+const SportEventPlayerFieldRowDtoSchema = z.object({
   sportEventParticipantId: z.uuid().describe('The player row.'),
   participantId: z.uuid().describe('The player.'),
   name: z.string().describe('The player\'s name.'),

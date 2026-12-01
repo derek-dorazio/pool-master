@@ -22,7 +22,7 @@ const NOTHING: PlayerFieldRowWrite = { created: 0, moved: 0, withdrawn: 0 };
  * contest template of a contest type that picks players (CLUTCH_CARD). The one place the rule is
  * read; the field sync asks it once per event.
  */
-export async function leagueBuildsPlayerFieldRows(prisma: PrismaClient, sportLeagueId: string): Promise<boolean> {
+async function leagueBuildsPlayerFieldRows(prisma: PrismaClient, sportLeagueId: string): Promise<boolean> {
   const template = await prisma.contestConfigTemplate.findFirst({
     where: { sportLeagueId, contestType: PrismaContestType.CLUTCH_CARD, active: true },
     select: { id: true },
