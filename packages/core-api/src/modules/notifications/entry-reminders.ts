@@ -353,6 +353,7 @@ export class EntryReminders implements DueNotifications {
       case ContestType.PICK_EM:
       case ContestType.BRACKET:
       case ContestType.SURVIVOR:
+      case ContestType.CLUTCH_CARD:
         return this.pickingRecipients(deps, due, members, entries, ownersOf);
     }
   }

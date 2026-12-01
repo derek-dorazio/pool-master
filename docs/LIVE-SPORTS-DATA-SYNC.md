@@ -468,6 +468,13 @@ for those leagues. It reads the provider's roster for the current Season's provi
 Mapping lookups by feed id filter to the league's own participant type, so a player mapped in a
 team league never answers for a team the provider numbers the same.
 
+**Player field rows** (#2025 part C, `modules/ingestion/persistence/player-field-rows.ts`). In a
+league with an active Clutch Card template, the field sync of a draft event writes, after its team
+rows and from the event Season's roster rows, a player row for each rostered player of each field
+team that is not withdrawn, pointing at the team's row. A player whose roster team changed moves to
+that team's row; a player on no field team's roster is withdrawn, never deleted. A released event
+keeps its rows, as for teams. Every field read, count, check, tier and price leaves player rows out.
+
 ### Box scores
 
 A Game's box score (#2026, plan §5) is its player stat rows

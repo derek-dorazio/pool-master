@@ -19,6 +19,7 @@ const ENTRY_SLOT_ROWS_BY_CONTEST_TYPE = {
   [ContestType.BRACKET]: 'FIRST_SLOT',
   [ContestType.SURVIVOR]: 'EVERY_SLOT',
   [ContestType.SQUARES]: 'FIRST_SLOT',
+  [ContestType.CLUTCH_CARD]: 'FIRST_SLOT',
 } as const satisfies Readonly<Record<ContestType, 'EVERY_SLOT' | 'FIRST_SLOT'>>;
 
 type EntrySlotContest = Pick<Contest, 'contestType'> & { coveredSlots: readonly Pick<ContestCoveredSlot, 'contestSeasonSlotId'>[] };
@@ -109,6 +110,7 @@ export const MAX_EVENTS_BY_CONTEST_TYPE = {
   [ContestType.BRACKET]: 1,
   [ContestType.SURVIVOR]: null,
   [ContestType.SQUARES]: 1,
+  [ContestType.CLUTCH_CARD]: null,
 } as const satisfies Readonly<Record<ContestType, 1 | null>>;
 
 /** A contest type whose contests cover exactly one event. */

@@ -454,6 +454,8 @@ enum PrismaContestType {
   BRACKET
   SURVIVOR
   SQUARES
+  /// Inert until #2030: offered by no sport and not creatable (#2025 builds player field rows for it).
+  CLUTCH_CARD
 }
 
 /// How much a contest counts toward its cup and the league championship (#841). Mirrors the
@@ -2414,20 +2416,28 @@ model SportEventSlot {
 }
 
 model SportEventParticipant {
-  id            String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sportEventId  String                      @map("sport_event_id") @db.Uuid
-  participantId String                      @map("participant_id") @db.Uuid
-  status        SportEventParticipantStatus @default(ACTIVE)
+  id                          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sportEventId                String                      @map("sport_event_id") @db.Uuid
+  participantId               String                      @map("participant_id") @db.Uuid
+  status                      SportEventParticipantStatus @default(ACTIVE)
   /// The rank that applied to this participant at this event (1 is best) —
   /// seeded from the provider or the sport-league affiliation, then editable.
-  ranking       Int?
-  oddsToWin     Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
-  seedNumber    Int?                        @map("seed_number")
-  createdAt     DateTime                    @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
+  ranking                     Int?
+  oddsToWin                   Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
+  seedNumber                  Int?                        @map("seed_number")
+  /// A player row's team row in the same event (#2025): set only on a player row, built in a
+  /// league with a Clutch Card template. Null on a team row and on an individual sport's row.
+  /// Every field check, count, tier and price reads the rows where it is null.
+  teamSportEventParticipantId String?                     @map("team_sport_event_participant_id") @db.Uuid
+  createdAt                   DateTime                    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                   DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
 
   sportEvent  SportEvent                           @relation(fields: [sportEventId], references: [id])
   participant Participant                          @relation(fields: [participantId], references: [id])
+  /// The player row's team row, kept in the same event by the composite key.
+  teamRow     SportEventParticipant?               @relation("PlayerFieldRows", fields: [sportEventId, teamSportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_participants_team_row_fkey")
+  /// A team row's player rows.
+  playerRows  SportEventParticipant[]              @relation("PlayerFieldRows")
   valuations  SportEventSlotParticipantValuation[]
   picks       ContestEntryPick[]
   standing    SportEventParticipantStanding?
@@ -2438,6 +2448,8 @@ model SportEventParticipant {
   /// The target of a match side's composite key, which keeps the side's team in its match's event (#2046).
   @@unique([sportEventId, id], map: "sport_event_participants_event_id_key")
   @@index([participantId])
+  /// A team row's players, and an event's team rows (null).
+  @@index([sportEventId, teamSportEventParticipantId], map: "sport_event_participants_team_row_idx")
   @@map("sport_event_participants")
 }
 

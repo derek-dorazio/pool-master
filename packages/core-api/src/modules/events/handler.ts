@@ -64,8 +64,8 @@ import type { SlotStatusService } from './slot-status-service';
 import type { ChooseSlotTiebreakerGameRequest, SetSeasonSlotStatusRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
-import type { SportEventOverviewResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { mapSportEventOverviewToDto } from '../../mappers/sport-catalog.mapper';
+import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
+import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto } from '../../mappers/sport-catalog.mapper';
 
 type EventParams = { Params: { eventId: string } };
 /** An event and one Season slot it is played in, whose tier set a slot route reads or writes (#2044). */
@@ -106,7 +106,7 @@ export interface EventHandlerDeps {
   /** Settle again (#1890): the event's contests' boards rebuilt from the results stored now. */
   leaderboards: Pick<LeaderboardRebuilds, 'eventsChanged'>;
   /** The Event page's header and sync rows (#1889), by the League page's rules. */
-  eventOverviews: Pick<SportLeaguePageService, 'getEventOverview'>;
+  eventOverviews: Pick<SportLeaguePageService, 'getEventOverview' | 'listEventPlayerField'>;
   /** Each slot's tiebreaker game (#2048): the Slots tab reads it and a root admin chooses it. */
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin sets a slot's status by hand (#2013): the one manual way an event's status moves. */
@@ -239,6 +239,12 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
       const overview = await eventOverviews.getEventOverview(request.params.eventId);
       if (overview === null) throw new SportEventError(`Sport event ${request.params.eventId} was not found.`, 'EVENT_NOT_FOUND', 404);
       return { overview: mapSportEventOverviewToDto(overview) };
+    },
+
+    listEventPlayerField: async (request: FastifyRequest<EventParams>): Promise<SportEventPlayerFieldListResponse> => {
+      const players = await eventOverviews.listEventPlayerField(request.params.eventId);
+      if (players === null) throw new SportEventError(`Sport event ${request.params.eventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      return { players: players.map(mapSportEventPlayerFieldRowToDto) };
     },
 
     listEventContests: async (request: FastifyRequest<EventParams>): Promise<SportEventContestListResponse> => {

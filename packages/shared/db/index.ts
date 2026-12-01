@@ -155,6 +155,7 @@ export type {
   SportLeagueEventFacts,
   SportEventPageFacts,
   SportEventPageFieldRow,
+  SportEventPlayerFieldRow,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
   SportLeaguePageParticipant,

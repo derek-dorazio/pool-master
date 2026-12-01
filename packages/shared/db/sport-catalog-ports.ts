@@ -748,6 +748,22 @@ export interface SportEventPageFieldRow {
   mapping: { externalId: string; lastSeenAt: Date | null } | null;
 }
 
+/**
+ * A player row of an event's field (#2025): the player, the team row they are on and their
+ * position in the event's Season, from the roster row. Team and position are read from the rows,
+ * never kept on the field row.
+ */
+export interface SportEventPlayerFieldRow {
+  sportEventParticipantId: string;
+  participantId: string;
+  name: string;
+  status: SportEventParticipantStatus;
+  teamSportEventParticipantId: string;
+  teamName: string;
+  /** The player's position's code in the league; null when the Season's roster no longer lists them. */
+  positionCode: string | null;
+}
+
 /** What the Event page's header and sync rows are computed from, in a fixed number of reads. */
 export interface SportEventPageFacts {
   league: SportLeaguePageLeague;
@@ -781,6 +797,8 @@ export interface SportLeaguePageReader {
   readSeasons(sportLeagueId: string): Promise<SportLeagueSeasonDetail[] | null>;
   /** One event's facts (#1889). Null when the event does not exist. */
   readEventPageFacts(sportEventId: string): Promise<SportEventPageFacts | null>;
+  /** One event's player rows (#2025), by team name then player name. Null when the event does not exist. */
+  readEventPlayerField(sportEventId: string): Promise<SportEventPlayerFieldRow[] | null>;
   /** The league's positions with their provider codes, by display order (#2001). Null when the league does not exist. */
   readPositions(sportLeagueId: string): Promise<SportLeaguePosition[] | null>;
   /** The league's conferences with their divisions and provider codes, by display order (#2052). Null when the league does not exist. */

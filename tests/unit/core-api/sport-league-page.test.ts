@@ -365,6 +365,7 @@ function makeReader(participants: SportLeaguePageParticipant[] | null): SportLea
     readPositions: () => Promise.resolve(exists ? [] : null),
     readConferences: () => Promise.resolve(exists ? [] : null),
     readEventPageFacts: () => Promise.resolve(exists ? eventPageFacts() : null),
+    readEventPlayerField: () => Promise.resolve(exists ? [] : null),
     readSeasons: () => Promise.resolve(exists ? [] : null),
   };
 }

@@ -34,6 +34,7 @@ export function leaderboardKindOf(contest: Pick<Contest, 'contestType'>): Leader
     case ContestType.TIERED:
     case ContestType.BUDGET_PICK:
     case ContestType.RANDOM_DRAW:
+    case ContestType.CLUTCH_CARD:
       return LeaderboardKind.ROSTER;
     case ContestType.BRACKET:
       return LeaderboardKind.BRACKET;

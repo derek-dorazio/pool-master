@@ -7,6 +7,7 @@ import { legacyMatch, homeAwayPeriod } from '../../support/match-sides';
 import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
+import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
 import { Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -58,6 +59,11 @@ const round = {
   id: 'r1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: AT, scheduledEndAt: null, createdAt: AT, updatedAt: AT, slot: weekRoundSlot(),
   progress: { status: 'COMPLETED', resultCount: 4, completedAt: AT },
 };
+const PLAYER_ROW: SportEventPlayerFieldRow = {
+  sportEventParticipantId: 'sep-player', participantId: 'p-player', name: 'Pat Passer', status: SportEventParticipantStatus.ACTIVE,
+  teamSportEventParticipantId: 'sep-team', teamName: 'Chiefs', positionCode: 'QB',
+};
+
 const EVENT_OVERVIEW: SportEventOverview = {
   syncHealth: 'OK',
   syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: null }],
@@ -118,7 +124,7 @@ function fakes() {
       setRoundMatchups: fn([]),
     },
   };
-  const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW) };
+  const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn({ sport: 'GOLF', eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const leaderboards = { eventsChanged: fn(undefined) };
   const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
@@ -327,6 +333,23 @@ describe('the event overview', () => {
     eventOverviews.getEventOverview.mockResolvedValueOnce(null);
 
     await expect(callHandler(handlers.getEventOverview, stubRequest({ params, authUser: admin })))
+      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('answers with the event\'s player rows, each with its team and position, mapped to the contract', async () => {
+    const { eventOverviews, handlers } = fakes();
+
+    const read = await callHandler(handlers.listEventPlayerField, stubRequest({ params, authUser: admin }));
+
+    expect(eventOverviews.listEventPlayerField).toHaveBeenCalledWith(EVENT_ID);
+    expect(read.body).toEqual({ players: [PLAYER_ROW] });
+  });
+
+  it('refuses player rows of an event the service does not know with 404 EVENT_NOT_FOUND', async () => {
+    const { eventOverviews, handlers } = fakes();
+    eventOverviews.listEventPlayerField.mockResolvedValueOnce(null);
+
+    await expect(callHandler(handlers.listEventPlayerField, stubRequest({ params, authUser: admin })))
       .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
 });

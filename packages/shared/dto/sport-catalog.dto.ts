@@ -29,6 +29,7 @@ import {
   ProviderSyncRunStatus,
   ContestType,
   Sport,
+  SportEventParticipantStatus,
   SportEventReleaseAtKind,
   SportEventReleaseMode,
   SportEventStatus,
@@ -541,6 +542,22 @@ export const SportEventOverviewDtoSchema = z.object({
 }).describe('The root admin\'s Event page header and sync rows.');
 export type SportEventOverviewDto = z.infer<typeof SportEventOverviewDtoSchema>;
 
+export const SportEventPlayerFieldRowDtoSchema = z.object({
+  sportEventParticipantId: z.uuid().describe('The player row.'),
+  participantId: z.uuid().describe('The player.'),
+  name: z.string().describe('The player\'s name.'),
+  status: z.enum(SportEventParticipantStatus).describe('ACTIVE while the player is on a field team\'s roster; WITHDRAWN once the roster no longer lists them on one.'),
+  teamSportEventParticipantId: z.uuid().describe('The field row of the team the player is on.'),
+  teamName: z.string().describe('That team\'s name.'),
+  positionCode: z.string().nullable().describe('The player\'s position\'s code in the league (QB) in the event\'s Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code.'),
+}).describe('A player row of an event\'s field (#2025): the player, their team row and their position.');
+export type SportEventPlayerFieldRowDto = z.infer<typeof SportEventPlayerFieldRowDtoSchema>;
+
+export const SportEventPlayerFieldListResponseSchema = z.object({
+  players: z.array(SportEventPlayerFieldRowDtoSchema).describe('Every player row, active or withdrawn, by team name then player name, never paged. Empty for an event with no player rows.'),
+}).describe('An event\'s player rows.');
+export type SportEventPlayerFieldListResponse = z.infer<typeof SportEventPlayerFieldListResponseSchema>;
+
 export const SportEventOverviewResponseSchema = z.object({
   overview: SportEventOverviewDtoSchema,
 }).describe('One event\'s overview.');
@@ -565,6 +582,8 @@ registerSchema('SportLeagueEventOverviewListResponse', SportLeagueEventOverviewL
 registerSchema('SportEventFieldFeedRowDto', SportEventFieldFeedRowDtoSchema);
 registerSchema('SportEventOverviewDto', SportEventOverviewDtoSchema);
 registerSchema('SportEventOverviewResponse', SportEventOverviewResponseSchema);
+registerSchema('SportEventPlayerFieldRowDto', SportEventPlayerFieldRowDtoSchema);
+registerSchema('SportEventPlayerFieldListResponse', SportEventPlayerFieldListResponseSchema);
 registerSchema('SportLeagueParticipantOverviewDto', SportLeagueParticipantOverviewDtoSchema);
 registerSchema('SportLeagueParticipantOverviewListResponse', SportLeagueParticipantOverviewListResponseSchema);
 registerSchema('SportLeaguePositionProviderCodeDto', SportLeaguePositionProviderCodeDtoSchema);

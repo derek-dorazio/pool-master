@@ -1,16 +1,17 @@
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { ProviderSyncKind } from '@poolmaster/shared/domain';
 import { useMemo, useState } from 'react';
-import { Button, FormField, QueryState, refetchFailed, Select } from '@/features/shared/ui';
+import { Button, FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
 import type { SportEventDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { EventFieldAddParticipantsModal } from './event-field-add-participants-modal';
 import { EventFieldGridCard } from './event-field-grid-card';
+import { EventPlayerFieldCard } from './event-player-field-card';
 import { useEventPage } from './event-page-context';
 import { EventSyncsCard } from './event-syncs-card';
 import { PriceAssignAction } from './price-assign-action';
 import { TierAutoAssignActions } from './tier-auto-assign-actions';
-import { useSportEventFieldQuery, useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
+import { useSportEventFieldQuery, useSportEventPlayerFieldQuery, useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
 
 type TierSet = SportEventDto['tierSets'][number];
 
@@ -19,7 +20,8 @@ type TierSet = SportEventDto['tierSets'][number];
  * tiered or budget contest can start at holds a tier set of its own (#2044); with more than one,
  * a slot selector picks the set the grid shows, from the tier-set slot first. Until a set is
  * locked the Field section offers automatic tiers and prices for it; the tools that build a field
- * by hand show only where no sync runs (rules/ux-rules.md §12 item 16).
+ * by hand show only where no sync runs (rules/ux-rules.md §12 item 16). An event whose field has
+ * player rows (#2025) splits the section into Teams and Players.
  */
 export function EventFieldTab() {
   const { event, isSynced, overview } = useEventPage();
@@ -32,15 +34,16 @@ export function EventFieldTab() {
   const eventFieldQuery = useSportEventFieldQuery(tierSet === undefined ? event.id : '');
   const fieldQuery = tierSet === undefined ? eventFieldQuery : slotFieldQuery;
   const tiersQuery = useSportEventSlotTiersQuery(event.id, seasonSlotId);
+  const playersQuery = useSportEventPlayerFieldQuery(event.id);
   const entries = useMemo(() => fieldQuery.data ?? [], [fieldQuery.data]);
   const existingParticipantIds = useMemo(() => new Set(entries.map((entry) => entry.participantId)), [entries]);
   const open = tierSet !== undefined && !tierSet.tiersLocked;
   const tiers = tierSet === undefined ? [] : tiersQuery.data;
-  const failedQuery = [fieldQuery, ...(tierSet === undefined ? [] : [tiersQuery])].find((query) => query.isError);
+  const failedQuery = [fieldQuery, playersQuery, ...(tierSet === undefined ? [] : [tiersQuery])].find((query) => query.isError);
   const loaded = {
-    data: fieldQuery.data && tiers ? { field: fieldQuery.data, tiers } : undefined,
+    data: fieldQuery.data && tiers && playersQuery.data ? { field: fieldQuery.data, tiers, players: playersQuery.data } : undefined,
     isError: failedQuery !== undefined,
-    refetch: refetchFailed(fieldQuery, tiersQuery),
+    refetch: refetchFailed(fieldQuery, tiersQuery, playersQuery),
   };
 
   const actions = (
@@ -87,17 +90,33 @@ export function EventFieldTab() {
         query={loaded}
         testId="root-admin-event-field-state"
       >
-        {(read) => (
-          <EventFieldGridCard
-            actions={actions}
-            event={event}
-            field={read.field}
-            isSynced={isSynced}
-            overview={overview}
-            tierAndPriceEditable={open && tierSet.isTierSetSlot}
-            tiers={read.tiers}
-          />
-        )}
+        {(read) => {
+          const teams = (
+            <EventFieldGridCard
+              actions={actions}
+              event={event}
+              field={read.field}
+              isSynced={isSynced}
+              overview={overview}
+              tierAndPriceEditable={open && tierSet.isTierSetSlot}
+              tiers={read.tiers}
+            />
+          );
+          return read.players.length === 0 ? teams : (
+            <Tabs className="flex flex-col gap-4" defaultValue="teams">
+              <PageTabs
+                aria-label="Field"
+                items={[
+                  { label: 'Teams', value: 'teams', testId: 'root-admin-event-field-teams-tab' },
+                  { label: 'Players', value: 'players', testId: 'root-admin-event-field-players-tab' },
+                ]}
+                variant="state"
+              />
+              <TabsContent value="teams">{teams}</TabsContent>
+              <TabsContent value="players"><EventPlayerFieldCard players={read.players} /></TabsContent>
+            </Tabs>
+          );
+        }}
       </QueryState>
 
       {addOpen ? (
