@@ -33,7 +33,7 @@
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  ContestEntryEventStandingRepository,
+  ContestEntrySlotStandingRepository,
   ContestRepository,
   LeagueRepository,
   SportEventRoundMatchRepository,
@@ -59,6 +59,7 @@ import {
   isSportEventStatusFinished,
   latestParticipantRound,
   ParticipantStandingStatus,
+  eventOfCoveredSlot,
 } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardEntryRow } from '../../mappers/contests.mapper';
 import type { ContestService } from '../contests/service';
@@ -99,7 +100,7 @@ export interface LiveStandingsDeps extends LeagueMemberDeps {
   /** An event's field, with each golfer's rounds, for when a round finished. */
   eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants'>;
   /** When each event of a season contest settled. */
-  eventStandings: Pick<ContestEntryEventStandingRepository, 'findByContest'>;
+  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest'>;
   leaderboards: Pick<ContestService, 'leaderboardOf' | 'pickEmLeaderboardOf' | 'survivorLeaderboardOf' | 'bracketStandingsOf'>;
   /** A bracket's games, for when a round finished and when the next one starts. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -329,9 +330,12 @@ export class LiveStandings implements DueNotifications {
   ): Promise<LatestSettled | null> {
     if (contestEvents.length < 2) return null;
     const settledAt = new Map<string, Date>();
-    for (const standing of await this.deps.eventStandings.findByContest(contest.id)) {
-      const earlier = settledAt.get(standing.sportEventId);
-      if (!earlier || standing.settledAt < earlier) settledAt.set(standing.sportEventId, standing.settledAt);
+    for (const standing of await this.deps.slotStandings.findByContest(contest.id)) {
+      // Each event's standings are kept on a covered slot of it (#2016).
+      const sportEventId = eventOfCoveredSlot(contest, standing.contestSeasonSlotId);
+      if (sportEventId === null) continue;
+      const earlier = settledAt.get(sportEventId);
+      if (!earlier || standing.settledAt < earlier) settledAt.set(sportEventId, standing.settledAt);
     }
     const settled = contestEvents
       .flatMap((sportEvent) => {

@@ -45,6 +45,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
+import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
@@ -279,7 +280,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     });
     expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data?.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
-    const frozenWeek1 = await db.contestEntryEventStanding.findMany({ where: { contestId, sportEventId: week1.eventId } });
+    const frozenWeek1 = await db.contestEntrySlotStanding.findMany({ where: { contestId, contestSeasonSlotId: await standingSlotOfEventRow(db, contestId, week1.eventId) } });
     expect(Object.fromEntries(frozenWeek1.map((standing) => [standing.contestEntryId, [standing.totalScore, standing.displayPosition]]))).toEqual({
       [entries.alice]: [1, 'T1'],
       [entries.cara]: [1, 'T1'],

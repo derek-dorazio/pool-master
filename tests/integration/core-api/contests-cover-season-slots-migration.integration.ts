@@ -66,6 +66,9 @@ const PUT_BACK = [
     ) linked`,
   // The entries' slot rows (#2016) came after, and hang off the contest's covered slots.
   'DROP TABLE "contest_entry_slots"',
+  // The slot standings and the boards' shown slot (034900) point at the covered slots too.
+  'DROP TABLE "contest_entry_slot_standings"',
+  'ALTER TABLE "contest_leaderboard_snapshots" DROP CONSTRAINT "contest_leaderboard_snapshots_slot_fkey"',
   'DROP TABLE "contest_season_slots"',
   'ALTER TABLE "contests" ADD COLUMN "season_year" INTEGER',
   'UPDATE "contests" c SET "season_year" = s."championship_year" FROM "sport_league_seasons" s WHERE s."id" = c."sport_league_season_id"',

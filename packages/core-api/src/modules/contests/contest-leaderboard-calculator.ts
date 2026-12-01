@@ -295,7 +295,6 @@ export function rankContestEntryStandings(
 /** An entry's score in one event of its contest, live or frozen (#713). */
 export interface ContestEntryEventScore {
   entryId: string;
-  sportEventId: string;
   score: number | null;
   scoredPickCount: number;
 }
@@ -354,7 +353,6 @@ export interface SettledContestEntryStanding {
   contestEntryId: string;
   position: number | null;
   displayPosition: string | null;
-  countingPickLimit: number;
   scoredPickCount: number;
   score: number | null;
 }
@@ -386,7 +384,6 @@ export function applySettledContestStandings(
         score: standing.score,
         position: standing.position,
         displayPosition: standing.displayPosition,
-        countingPickLimit: standing.countingPickLimit,
         scoredPickCount: standing.scoredPickCount,
       };
     })

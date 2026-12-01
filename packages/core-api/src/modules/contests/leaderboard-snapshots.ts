@@ -1,6 +1,6 @@
 /**
  * Live leaderboards computed once per score write (#1435). Each contest's board is stored as a
- * snapshot, one per contest and shown event, and every viewer's poll reads that row instead of
+ * snapshot, one per contest and shown slot, and every viewer's poll reads that row instead of
  * computing the board from every entry, pick and field row.
  *
  * A write that changes what boards are computed from (an admin's score entry, an event write, a
@@ -60,8 +60,8 @@ export function nextKickoffAfter(
   return starts.reduce<Date | null>((soonest, start) => (start > now && (soonest === null || start < soonest) ? start : soonest), null);
 }
 
-/** The key of the board a read naming no event gets: the latest event whose picks are revealed. */
-export const DEFAULT_SHOWN_EVENT = '';
+/** The shown slot of the board a read naming no event gets (#2016): the latest event whose picks are revealed. */
+export const DEFAULT_BOARD = null;
 
 /**
  * The format of the boards stored now (#1761). A board stored under an older format is never

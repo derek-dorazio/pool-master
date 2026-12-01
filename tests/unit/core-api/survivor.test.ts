@@ -28,6 +28,7 @@ import {
   type SportEventRoundMatch,
   matchParticipantIds,
   entrySlotOfEvent,
+  firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -707,9 +708,9 @@ describe('ContestSettlementService — a survivor contest', () => {
     context.playWeek2();
     await settle(context, context.week2.id, later(WEEK_2, 48));
 
-    const frozen = await context.world.eventStandingRepo().findByContest(context.contest.id);
+    const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
     const week = (sportEventId: string) => frozen
-      .filter((standing) => standing.sportEventId === sportEventId)
+      .filter((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(context.contest, sportEventId))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     expect(week(context.week1.id)).toEqual([['entry-alice', 1, 'T1'], ['entry-bob', 1, 'T1'], ['entry-cara', 0, '4'], ['entry-dan', 1, 'T1']]);
@@ -751,7 +752,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const summary = await context.settlement.settleFinishedSportEvent(context.week1.id, { completedAt: later(WEEK_1, 48) });
 
     expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0, standingsUpserted: 0 });
-    expect(await context.world.eventStandingRepo().findByContest(context.contest.id)).toEqual([]);
+    expect(await context.world.slotStandingRepo().findByContest(context.contest.id)).toEqual([]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
   });
 
@@ -762,7 +763,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
     await settle(context, context.week1.id, later(WEEK_1, 96));
 
-    const frozen = await context.world.eventStandingRepo().findByContest(context.contest.id);
+    const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
     expect(new Set(frozen.map((standing) => standing.settledAt.getTime()))).toEqual(new Set([later(WEEK_1, 48).getTime()]));
   });
 
@@ -978,9 +979,9 @@ describe('A survivor contest with two lives', () => {
     await settle(context, context.week1.id, later(WEEK_1, 48));
     context.playWeek2();
     await settle(context, context.week2.id, later(WEEK_2, 48));
-    const frozen = await context.world.eventStandingRepo().findByContest(context.contest.id);
+    const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
     const week2 = frozen
-      .filter((standing) => standing.sportEventId === context.week2.id)
+      .filter((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(context.contest, context.week2.id))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     // Cara, out in week 2, and Bob and Dan, who lost a life in it, each settle week 2 at 0.

@@ -17,7 +17,7 @@ import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } fro
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
-import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -238,7 +238,8 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
 
     // #246 — once the contest is COMPLETED the leaderboard answers from the frozen standings,
     // not from live scores. The settled result below deliberately disagrees with the live one
-    // (entry one won at -11 under a best-3 rule) so the test proves which one was read.
+    // (entry one won at -11) so the test proves which one was read. Picks still count under the
+    // contest's rule as configured, best 2: no N is frozen with the standings (#2016).
     const settledAt = new Date('2026-05-31T22:00:00.000Z');
     await prisma.contest.update({ where: { id: contest.id }, data: { status: 'COMPLETED' } });
     for (const [entryId, totalScore, position] of [[entryOne.id, -11, 1], [entryTwo.id, -4, 2]] as const) {
@@ -248,7 +249,6 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
           contestEntryId: entryId,
           position,
           displayPosition: String(position),
-          countingPickLimit: 3,
           scoredPickCount: 3,
           asOf: settledAt,
           settledAt,
@@ -256,14 +256,13 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
         },
       });
       // Settlement freezes the event's own standing alongside the contest total (#713).
-      await prisma.contestEntryEventStanding.create({
+      await prisma.contestEntrySlotStanding.create({
         data: {
           contestId: contest.id,
           contestEntryId: entryId,
-          sportEventId: event.id,
+          contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
           position,
           displayPosition: String(position),
-          countingPickLimit: 3,
           scoredPickCount: 3,
           asOf: settledAt,
           settledAt,
@@ -285,8 +284,8 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       [entryOne.id, -11, 1],
       [entryTwo.id, -4, 2],
     ]);
-    expect(settled.entries[0].countingPickLimit).toBe(3);
-    expect(settled.countingRule.count).toBe(3);
+    expect(settled.entries[0].countingPickLimit).toBe(2);
+    expect(settled.countingRule.count).toBe(2);
     expect(settled.asOf).toBe(settledAt.toISOString());
 
     // #246 — no fallback: a configuration without a scoring rule is refused with its own code.

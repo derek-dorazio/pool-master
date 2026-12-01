@@ -26,7 +26,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, standingSlotOfEventRow } from '../../support/contest-rows';
 import { linkTestSlot } from '../../support/test-slots';
 
 let jobLock: PostgresJobLock;
@@ -168,13 +168,13 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       }))),
     });
     const seasonEntries = await getPrisma().contestEntry.findMany({ where: { contestId: season.id }, orderBy: { name: 'asc' } });
-    await getPrisma().contestEntryEventStanding.createMany({
+    const weekOneSlot = await standingSlotOfEventRow(getPrisma(), season.id, weekOne.event.id);
+    await getPrisma().contestEntrySlotStanding.createMany({
       data: seasonEntries.map((entry, index) => ({
         contestId: season.id,
         contestEntryId: entry.id,
-        sportEventId: weekOne.event.id,
+        contestSeasonSlotId: weekOneSlot,
         position: index + 1,
-        countingPickLimit: 1,
         scoredPickCount: 1,
         totalScore: 1 - index,
         settledAt: new Date(monday.getTime() - 45 * 60_000),

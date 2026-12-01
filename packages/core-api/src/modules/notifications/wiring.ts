@@ -10,7 +10,7 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
-  PrismaContestEntryEventStandingRepository,
+  PrismaContestEntrySlotStandingRepository,
   PrismaContestEntryMatchPredictionRepository,
   PrismaContestEntryPickRepository,
   PrismaContestEntryRepository,
@@ -187,7 +187,7 @@ export function createLiveStandings(prisma: PrismaClient, options: {
     contests: new PrismaContestRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     eventParticipants: createEventFieldReader(prisma),
-    eventStandings: new PrismaContestEntryEventStandingRepository(prisma),
+    slotStandings: new PrismaContestEntrySlotStandingRepository(prisma),
     leaderboards: createContestService(prisma, options.logger, { planEntitlements: options.planEntitlements }),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),

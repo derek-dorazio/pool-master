@@ -158,27 +158,27 @@ describe('settled contest standings', () => {
     picks: [],
   });
 
-  it('takes each entry\'s rank, total and pick counts from its standing and orders by the frozen rank', () => {
+  it('takes each entry\'s rank, total and scored pick count from its standing, keeps the counting rule\'s N it is read under, and orders by the frozen rank', () => {
     // Live, entry-b leads (a correction arrived after settlement); frozen, entry-a won.
     const live = [entry('entry-b', 2, -12, 1), entry('entry-a', 1, -3, 2), entry('entry-c', 3, null, null)];
     const settled = applySettledContestStandings(live, [
-      { contestEntryId: 'entry-a', position: 1, displayPosition: '1', countingPickLimit: 4, scoredPickCount: 6, score: -9 },
-      { contestEntryId: 'entry-b', position: 2, displayPosition: '2', countingPickLimit: 4, scoredPickCount: 5, score: -7 },
-      { contestEntryId: 'entry-c', position: null, displayPosition: null, countingPickLimit: 4, scoredPickCount: 0, score: null },
+      { contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 6, score: -9 },
+      { contestEntryId: 'entry-b', position: 2, displayPosition: '2', scoredPickCount: 5, score: -7 },
+      { contestEntryId: 'entry-c', position: null, displayPosition: null, scoredPickCount: 0, score: null },
     ]);
 
     expect(settled.map((row) => [row.entryId, row.position, row.displayPosition, row.score, row.countingPickLimit, row.scoredPickCount]))
       .toEqual([
-        ['entry-a', 1, '1', -9, 4, 6],
-        ['entry-b', 2, '2', -7, 4, 5],
-        ['entry-c', null, null, null, 4, 0],
+        ['entry-a', 1, '1', -9, 2, 6],
+        ['entry-b', 2, '2', -7, 2, 5],
+        ['entry-c', null, null, null, 2, 0],
       ]);
   });
 
   it('keeps an entry with no standing on its live values, after every settled entry', () => {
     const settled = applySettledContestStandings(
       [entry('late', 1, -20, 1), entry('entry-a', 2, -3, 2)],
-      [{ contestEntryId: 'entry-a', position: 1, displayPosition: '1', countingPickLimit: 2, scoredPickCount: 2, score: -3 }],
+      [{ contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 2, score: -3 }],
     );
 
     expect(settled.map((row) => [row.entryId, row.position, row.score])).toEqual([
@@ -437,8 +437,8 @@ describe('contest totals across events', () => {
     ], 'LOWER_IS_BETTER');
 
     const settled = applySettledContestTotals(live, [
-      { contestEntryId: 'entry-b', position: 1, displayPosition: '1', countingPickLimit: 4, scoredPickCount: 8, score: -9 },
-      { contestEntryId: 'entry-a', position: 2, displayPosition: '2', countingPickLimit: 4, scoredPickCount: 8, score: -4 },
+      { contestEntryId: 'entry-b', position: 1, displayPosition: '1', scoredPickCount: 8, score: -9 },
+      { contestEntryId: 'entry-a', position: 2, displayPosition: '2', scoredPickCount: 8, score: -4 },
     ]);
 
     expect(settled.map((total) => [total.entryId, total.score, total.position])).toEqual([
@@ -461,7 +461,7 @@ describe('contest totals across events', () => {
     const tied = { position: 1, displayPosition: 'T1', countingPickLimit: 1, scoredPickCount: 1, score: -3 };
     const settled = applySettledContestTotals([...live].reverse(), [
       ...['a', 'b', 'c'].map((contestEntryId) => ({ contestEntryId, ...tied })),
-      { contestEntryId: 'd', position: null, displayPosition: null, countingPickLimit: 1, scoredPickCount: 0, score: null },
+      { contestEntryId: 'd', position: null, displayPosition: null, scoredPickCount: 0, score: null },
     ]);
     expect(settled.map((total) => [total.entryId, total.position])).toEqual([['a', 1], ['b', 1], ['c', 1], ['d', null]]);
   });

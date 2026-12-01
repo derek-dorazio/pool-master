@@ -45,7 +45,7 @@ import {
   fakeContestConfigurationRepo,
   fakeContestEntryPickRepo,
   fakeContestEntryRepo,
-  fakeContestEntryEventStandingRepo,
+  fakeContestEntrySlotStandingRepo,
   fakeContestEntryStandingRepo,
   fakeContestRepo,
   fakeLeagueMembershipRepo,
@@ -233,7 +233,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     participants: { findByIds: jest.fn().mockResolvedValue([]) },
     fieldRows: { findByIds: jest.fn().mockResolvedValue([]) },
     standings: fakeContestEntryStandingRepo(),
-    eventStandings: fakeContestEntryEventStandingRepo(),
+    slotStandings: fakeContestEntrySlotStandingRepo(),
     memberships: createMockMembershipRepo(),
     squads: createMockSquadRepo(),
     squadMemberships: createMockSquadMembershipRepo(),
@@ -2086,7 +2086,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_SCORING_SETTINGS_INVALID' });
   });
 
-  it('answers a COMPLETED contest from its frozen standings, not from the live scores', async () => {
+  it('answers a COMPLETED contest from its frozen standings, not from the live scores, counting picks under the rule as configured', async () => {
     const entryRepo = createMockEntryRepo({
       findByContestWithSquad: jest.fn().mockResolvedValue([
         { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1', entryNumber: 1, name: 'Live Leader' },
@@ -2100,7 +2100,6 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       contestEntryId,
       position,
       displayPosition: String(position),
-      countingPickLimit: 4,
       scoredPickCount: 4,
       asOf: settledAt,
       settledAt,
@@ -2116,17 +2115,18 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
         findByContest: jest.fn().mockResolvedValue([standingRow('entry-2', 1, -9), standingRow('entry-1', 2, -4)]),
       }),
       // Settlement froze the event's standings with the contest's (#713).
-      eventStandings: fakeContestEntryEventStandingRepo({
+      slotStandings: fakeContestEntrySlotStandingRepo({
         findByContest: jest.fn().mockResolvedValue([
-          { ...standingRow('entry-2', 1, -9), sportEventId: 'event-1' },
-          { ...standingRow('entry-1', 2, -4), sportEventId: 'event-1' },
+          { ...standingRow('entry-2', 1, -9), contestSeasonSlotId: 'slot-of-event-1' },
+          { ...standingRow('entry-1', 2, -4), contestSeasonSlotId: 'slot-of-event-1' },
         ]),
       }),
     });
 
     const { board: result } = await service.getLeaderboard('contest-1', 'user-1');
 
-    expect(result.countingRule).toEqual({ type: 'BEST_N', count: 4, pickCount: null });
+    // Picks count under the counting rule as configured (#2016): no N is frozen with the standings.
+    expect(result.countingRule).toEqual({ type: 'BEST_N', count: 2, pickCount: null });
     expect(result.asOf).toEqual(settledAt.toISOString());
     expect(result.entries.map((entry) => [entry.entryId, entry.position, entry.totalScore])).toEqual([
       ['entry-2', 1, -9],
@@ -2155,10 +2155,9 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       id: `standing-${contestEntryId}-${sportEventId}`,
       contestId: 'contest-1',
       contestEntryId,
-      sportEventId,
+      contestSeasonSlotId: `slot-of-${sportEventId}`,
       position,
       displayPosition: String(position),
-      countingPickLimit: 2,
       scoredPickCount: 2,
       asOf: new Date('2026-01-04T22:00:00.000Z'),
       settledAt: new Date('2026-01-04T22:00:00.000Z'),
@@ -2173,7 +2172,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     function multiEventService(options: {
       events: SportEvent[];
       entries: ReturnType<typeof entry>[];
-      eventStandings: ReturnType<typeof settledRow>[];
+      slotStandings: ReturnType<typeof settledRow>[];
       status?: ContestStatus;
       snapshots?: InMemoryLeaderboardSnapshots<StoredLeaderboard>;
     }) {
@@ -2192,7 +2191,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
             slots: row.slots.map((slot) => ({ ...slot, contestSeasonSlotId: `slot-of-${expectDefined(options.events[0]).id}` })),
           }))),
         }),
-        eventStandings: fakeContestEntryEventStandingRepo({ findByContest: jest.fn().mockResolvedValue(options.eventStandings) }),
+        slotStandings: fakeContestEntrySlotStandingRepo({ findByContest: jest.fn().mockResolvedValue(options.slotStandings) }),
         standings: fakeContestEntryStandingRepo({ findByContest: jest.fn().mockResolvedValue([]) }),
         picks: fakeContestEntryPickRepo({
           findByEntriesAndEvents: jest.fn().mockResolvedValue([pick('pick-1', 'entry-1', 'sep-1'), pick('pick-2', 'entry-1', 'sep-2')]),
@@ -2211,7 +2210,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       const service = multiEventService({
         events: [SETTLED, CANCELLED, LIVE, NEXT, LATER],
         entries: [entry('entry-1', 1, ['event-1', 'event-3']), entry('entry-2', 2, ['event-1'])],
-        eventStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-2', 'event-1', 2, -3)],
+        slotStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-2', 'event-1', 2, -3)],
         snapshots,
       });
 
@@ -2233,7 +2232,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       const service = multiEventService({
         events: [SETTLED, CANCELLED, LIVE],
         entries: [entry('entry-1', 1, ['event-1', 'event-3']), entry('entry-2', 2, ['event-1']), entry('entry-3', 3, ['event-3'])],
-        eventStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-2', 'event-1', 2, -3)],
+        slotStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-2', 'event-1', 2, -3)],
       });
 
       const { board } = await service.getLeaderboard('contest-1', 'user-1', 'event-1');
@@ -2249,7 +2248,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       const service = multiEventService({
         events: [SETTLED, CANCELLED],
         entries: [entry('entry-1', 1, ['event-1']), entry('entry-4', 4, []), entry('entry-5', 5, ['event-2'])],
-        eventStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-4', 'event-1', 2, 3)],
+        slotStandings: [settledRow('entry-1', 'event-1', 1, -5), settledRow('entry-4', 'event-1', 2, 3)],
       });
 
       const { board } = await service.getLeaderboard('contest-1', 'user-1');
@@ -2260,13 +2259,20 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     });
 
     it('refuses an event the contest does not cover with CONTEST_EVENT_NOT_IN_CONTEST', async () => {
-      const service = multiEventService({ events: [SETTLED, LIVE], entries: [], eventStandings: [] });
+      const service = multiEventService({ events: [SETTLED, LIVE], entries: [], slotStandings: [] });
 
       await expect(service.getLeaderboard('contest-1', 'user-1', 'event-elsewhere')).rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_IN_CONTEST' });
     });
 
+    it('refuses the standings emails\' board for an event the contest does not cover with CONTEST_EVENT_NOT_IN_CONTEST', async () => {
+      const service = multiEventService({ events: [SETTLED, LIVE], entries: [], slotStandings: [] });
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: [SETTLED.id, LIVE.id], status: ContestStatus.ACTIVE });
+
+      await expect(service.leaderboardOf(contest, 'event-elsewhere')).rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_IN_CONTEST' });
+    });
+
     it('refuses an event of the contest that has not started with CONTEST_LEADERBOARD_PICKS_HIDDEN', async () => {
-      const service = multiEventService({ events: [SETTLED, NEXT], entries: [], eventStandings: [] });
+      const service = multiEventService({ events: [SETTLED, NEXT], entries: [], slotStandings: [] });
 
       await expect(service.getLeaderboard('contest-1', 'user-1', 'event-4')).rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
     });
@@ -2275,7 +2281,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       const service = multiEventService({
         events: [CANCELLED, { ...LIVE, status: SportEventStatus.CANCELLED }],
         entries: [entry('entry-1', 1, ['event-3'])],
-        eventStandings: [],
+        slotStandings: [],
         status: ContestStatus.COMPLETED,
       });
 

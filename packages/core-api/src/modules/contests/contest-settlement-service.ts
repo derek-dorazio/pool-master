@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  ContestEntryEventStandingRepository,
+  ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
   ContestRepository,
   ContestSquaresRepository,
@@ -20,6 +20,7 @@ import {
   type Contest,
   type SportEvent,
   isSportEventStatusFinished,
+  firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { GamePickScoring } from '../scoring-families/head-to-head/game-picks';
@@ -92,7 +93,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   sportEvents: SportEventRepository;
   contests: ContestRepository;
   standings: ContestEntryStandingRepository;
-  eventStandings: ContestEntryEventStandingRepository;
+  slotStandings: ContestEntrySlotStandingRepository;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
   championship: Pick<ChampionshipService, 'recordContest'>;
   /**
@@ -158,8 +159,11 @@ export class ContestSettlementService {
       excludeStatuses: NOT_SETTLED,
     });
 
+    // Each contest keeps the event's standings on the event's first covered slot (#2016), until
+    // settlement works slot by slot (slice 18).
     // A contest whose standings for this event are already frozen keeps them: read for all at once.
-    const settledForEvent = await this.deps.eventStandings.findContestsSettledFor(sportEventId, contests.map((contest) => contest.id));
+    const settledSlots = await this.deps.slotStandings.findSlotsSettled(contests.map((contest) => ({ contestId: contest.id, contestSeasonSlotId: standingSlotOf(contest, sportEventId) })));
+    const settledForEvent = new Set(contests.filter((contest) => settledSlots.has(standingSlotOf(contest, sportEventId))).map((contest) => contest.id));
 
     // The event's frozen standings are what its contests' boards show, so every standings write
     // carries the boards' rebuild (#1973). Its dedupe key keeps one waiting, however many contests
@@ -240,15 +244,14 @@ export class ContestSettlementService {
           field, event: sportEvent, scoring: scoring.scoring, coverage: scoring.coverage, countingRule, direction: scoringDefinition.direction, submitted: entries,
         });
         const asOf = resolveContestStandingAsOf(participants, completedAt);
-        // The single writer of ContestEntryEventStanding: one transaction per contest settled.
+        // The single writer of ContestEntrySlotStanding: one transaction per contest settled.
         // poolmaster-allow-query-in-loop: one write per contest on the event, each its own all-or-none standings (#1172)
-        await this.deps.eventStandings.upsertMany(contest.id, rankedEntries.map((entry) => ({
+        await this.deps.slotStandings.upsertMany(contest.id, rankedEntries.map((entry) => ({
           contestId: contest.id,
           contestEntryId: entry.entryId,
-          sportEventId,
+          contestSeasonSlotId: standingSlotOf(contest, sportEventId),
           position: entry.position,
           displayPosition: entry.displayPosition,
-          countingPickLimit: entry.countingPickLimit,
           scoredPickCount: entry.scoredPickCount,
           asOf,
           settledAt: completedAt,
@@ -264,7 +267,7 @@ export class ContestSettlementService {
         }, 'Settled one event of a contest whose other events are still to finish');
         continue;
       }
-      standingsUpserted += await this.settleContestTotals(contest, countingRule.count, scoringDefinition.direction, completedAt);
+      standingsUpserted += await this.settleContestTotals(contest, scoringDefinition.direction, completedAt);
 
       const completed = await this.complete(contest, completedAt);
       if (completed) {
@@ -368,8 +371,7 @@ export class ContestSettlementService {
           contestEntryId: entryId,
           position,
           displayPosition: sharing > 1 ? `T${position}` : String(position),
-          // No pick is scored: the closest meaning of the two pick counts is the boxes held.
-          countingPickLimit: boxCount,
+          // No pick is scored: the closest meaning of a pick count is the boxes held.
           scoredPickCount: boxCount,
           asOf: completedAt,
           settledAt: completedAt,
@@ -378,7 +380,7 @@ export class ContestSettlementService {
       });
       // No board rebuild rides this write (#1973): a squares contest stores no board (its grid is
       // its board), and its game's decision already rebuilt the event's (`GAME_DECIDED`).
-      await this.deps.eventStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, sportEventId: sportEvent.id })), []);
+      await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: standingSlotOf(contest, sportEvent.id) })), []);
       await this.deps.standings.upsertMany(contest.id, frozen);
       standingsUpserted = holders.length;
     }
@@ -429,14 +431,13 @@ export class ContestSettlementService {
       contestEntryId: standing.entry.id,
       position: standing.position,
       displayPosition: standing.displayPosition,
-      // A bracket counts every pick: the limit is its game count, and a pick is scored once decided.
-      countingPickLimit: standings.gameCount,
+      // A bracket counts every pick, each scored once decided.
       scoredPickCount: standing.score.decidedPickCount,
       asOf: completedAt,
       settledAt: completedAt,
       totalScore: standing.score.points,
     }));
-    await this.deps.eventStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, sportEventId })), rebuild);
+    await this.deps.slotStandings.upsertMany(contest.id, frozen.map((standing) => ({ ...standing, contestSeasonSlotId: standingSlotOf(contest, sportEventId) })), rebuild);
     await this.deps.standings.upsertMany(contest.id, frozen);
     const completed = await this.complete(contest, completedAt);
     this.logger.info({ contestId: contest.id, sportEventId, entryCount: standings.entries.length, completed }, 'Settled a bracket contest');
@@ -472,14 +473,13 @@ export class ContestSettlementService {
     }
     if (sportEvent.status !== SportEventStatus.CANCELLED && !weekSettled) {
       const week = await loadPickEmWeekStandings(reads, contest, sportEvent, scoring);
-      await this.deps.eventStandings.upsertMany(contest.id, week.entries.map((standing) => ({
+      await this.deps.slotStandings.upsertMany(contest.id, week.entries.map((standing) => ({
         contestId: contest.id,
         contestEntryId: standing.entry.id,
-        sportEventId,
+        contestSeasonSlotId: standingSlotOf(contest, sportEventId),
         position: standing.position,
         displayPosition: standing.displayPosition,
-        // Every pick of the week counts: the limit is its game count, and a pick is scored once decided.
-        countingPickLimit: week.gameCount,
+        // Every pick of the week counts, each scored once decided.
         scoredPickCount: standing.score.decidedPickCount,
         asOf: completedAt,
         settledAt: completedAt,
@@ -490,11 +490,7 @@ export class ContestSettlementService {
     if (!(await this.allEventsFinished(reads, contest))) {
       return { standingsUpserted: 0, completed: false };
     }
-    const weeks = await this.deps.eventStandings.findByContest(contest.id);
-    // The season counts every game of its settled weeks.
-    const gameCountByWeek = new Map(weeks.map((standing) => [standing.sportEventId, standing.countingPickLimit]));
-    const seasonGameCount = [...gameCountByWeek.values()].reduce((sum, count) => sum + count, 0);
-    const standingsUpserted = await this.settleContestTotals(contest, seasonGameCount, 'HIGHER_IS_BETTER', completedAt);
+    const standingsUpserted = await this.settleContestTotals(contest, 'HIGHER_IS_BETTER', completedAt);
     const completed = await this.complete(contest, completedAt);
     this.logger.info({ contestId: contest.id, sportEventId, standingsUpserted, completed }, 'Settled a pick\'em contest\'s season after its last week');
     return { standingsUpserted, completed };
@@ -536,13 +532,12 @@ export class ContestSettlementService {
         const sharing = decided.filter((other) => other.survived === survived).length;
         return { position, displayPosition: sharing > 1 ? `T${position}` : String(position) };
       };
-      await this.deps.eventStandings.upsertMany(contest.id, decided.map(({ entry, survived, decidedCount }) => ({
+      await this.deps.slotStandings.upsertMany(contest.id, decided.map(({ entry, survived, decidedCount }) => ({
         contestId: contest.id,
         contestEntryId: entry.id,
-        sportEventId,
+        contestSeasonSlotId: standingSlotOf(contest, sportEventId),
         ...placeOf(survived),
         // One pick a week (a round, in a playoff), decided once its game is played.
-        countingPickLimit: weekIndexes.length,
         scoredPickCount: decidedCount,
         asOf: completedAt,
         settledAt: completedAt,
@@ -557,14 +552,13 @@ export class ContestSettlementService {
     // Ranked from the season's run, as the live board is, not from the weekly snapshots: a week
     // settled before an earlier week's result was in froze an entry the run later puts out.
     const season = await loadSurvivorSeason(reads, contest, completedAt, lives);
-    const playedWeeks = season.weeks.filter((week) => !week.cancelled).length;
     const standingsUpserted = await this.writeContestTotals(contest, season.entries.map(({ entry, run, position, displayPosition }) => ({
       entryId: entry.id,
       position,
       displayPosition,
       score: run.weeksSurvived,
       scoredPickCount: run.weeks.filter(({ outcome }) => isDecidedSurvivorWeek(outcome)).length,
-    })), playedWeeks, completedAt, completedAt);
+    })), completedAt, completedAt);
     const completed = await this.complete(contest, completedAt);
     this.logger.info({ contestId: contest.id, sportEventId, standingsUpserted, completed }, 'Settled a survivor contest\'s season after its last week');
     return { standingsUpserted, completed };
@@ -613,38 +607,35 @@ export class ContestSettlementService {
    */
   private async settleContestTotals(
     contest: Contest,
-    countingPickLimit: number,
     direction: Parameters<typeof rankContestTotals>[2],
     completedAt: Date,
   ): Promise<number> {
-    const [entries, eventStandings] = await Promise.all([
+    const [entries, slotStandings] = await Promise.all([
       this.deps.entries.findByContestWithSquad(contest.id),
-      this.deps.eventStandings.findByContest(contest.id),
+      this.deps.slotStandings.findByContest(contest.id),
     ]);
-    const settledEntryIds = new Set(eventStandings.map((standing) => standing.contestEntryId));
+    const settledEntryIds = new Set(slotStandings.map((standing) => standing.contestEntryId));
     const totals = rankContestTotals(
       entries.filter((entry) => settledEntryIds.has(entry.id)),
-      eventStandings.map((standing) => ({
+      slotStandings.map((standing) => ({
         entryId: standing.contestEntryId,
-        sportEventId: standing.sportEventId,
         score: standing.totalScore,
         scoredPickCount: standing.scoredPickCount,
       })),
       direction,
     );
-    const asOf = eventStandings
+    const asOf = slotStandings
       .map((standing) => standing.asOf)
       .filter((value): value is Date => value !== null)
       .sort((left, right) => right.getTime() - left.getTime())
       .at(0) ?? completedAt;
-    return this.writeContestTotals(contest, totals, countingPickLimit, asOf, completedAt);
+    return this.writeContestTotals(contest, totals, asOf, completedAt);
   }
 
   /** Writes the contest's ranked totals: the one writer of ContestEntryStanding. Answers how many it wrote. */
   private async writeContestTotals(
     contest: Contest,
     totals: readonly Pick<ContestEntryTotal, 'entryId' | 'position' | 'displayPosition' | 'score' | 'scoredPickCount'>[],
-    countingPickLimit: number,
     asOf: Date,
     completedAt: Date,
   ): Promise<number> {
@@ -653,7 +644,6 @@ export class ContestSettlementService {
       contestEntryId: total.entryId,
       position: total.position,
       displayPosition: total.displayPosition,
-      countingPickLimit,
       scoredPickCount: total.scoredPickCount,
       asOf,
       settledAt: completedAt,
@@ -675,3 +665,12 @@ function resolveContestStandingAsOf(
   return latest ?? fallback;
 }
 
+/**
+ * The covered slot a contest keeps an event's settled standings on (#2016): the event's first
+ * covered slot. Settlement reads the contests on the event, so each covers a slot of it.
+ */
+function standingSlotOf(contest: Contest, sportEventId: string): string {
+  const slot = firstCoveredSlotOfEvent(contest, sportEventId);
+  if (slot === null) throw new Error(`Contest ${contest.id} covers no slot of event ${sportEventId}, so its standings there have no home`);
+  return slot;
+}

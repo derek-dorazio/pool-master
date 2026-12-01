@@ -3,7 +3,7 @@ import type { LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ContestEntryStatus, ContestStatus, HomeAway, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, entrySlotOfEvent, sideOf, sideParticipantId } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, HomeAway, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, sideOf, sideParticipantId } from '@poolmaster/shared/domain';
 import type { Contest, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryMatchPredictionRepository,
@@ -33,7 +33,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { asBeforeContestTypeRename, uncachedStatement } from '../../support/put-back-sql';
+import { asBeforeContestTypeRename, migrationStatements, uncachedStatement } from '../../support/put-back-sql';
 
 // A pick'em entry's game picks against real Postgres (#716): the prediction port's read and its
 // one write (upsert, clear and the week's status, all or none), the database checks the migration
@@ -728,6 +728,9 @@ describe('the contest entry slots migration (#2016)', () => {
   /** The tables as they were before the migration: an entry's state per event, and a roster entry's own guess. */
   const PUT_BACK = [
     'DROP TABLE "contest_entry_slots"',
+    // The later slot standings and boards (034900) key by the same (contest, slot) index.
+    'ALTER TABLE "contest_entry_slot_standings" DROP CONSTRAINT "contest_entry_slot_standings_slot_fkey"',
+    'ALTER TABLE "contest_leaderboard_snapshots" DROP CONSTRAINT "contest_leaderboard_snapshots_slot_fkey"',
     'DROP INDEX "contest_season_slots_contest_id_id_key"',
     'ALTER TABLE "contest_entries" ADD COLUMN "tiebreaker_value" INTEGER',
     `CREATE TABLE "contest_entry_events" (
@@ -744,23 +747,6 @@ describe('the contest entry slots migration (#2016)', () => {
   class Rollback extends Error {}
   type OldEventRow = { entryId: string; sportEventId: string; status: ContestEntryStatus; submittedAt: Date | null; tiebreakerValue: number | null };
   type SlotRow = { entry: string; slot: string; status: string; submittedAt: Date | null; tiebreakerValue: number | null };
-
-  /** The migration's statements in order; a DO block's own semicolons stay inside it. */
-  function migrationStatements(): string[] {
-    const text = readFileSync(MIGRATION, 'utf8').replace(/^\s*--.*$/gm, '');
-    const statements: string[] = [];
-    let current = '';
-    let inBlock = false;
-    for (const line of text.split('\n')) {
-      current += `${line}\n`;
-      if (line.includes('$$')) inBlock = (line.match(/\$\$/g) ?? []).length % 2 === 1 ? !inBlock : inBlock;
-      if (!inBlock && /;\s*$/.test(line)) {
-        statements.push(current.trim().replace(/;$/, ''));
-        current = '';
-      }
-    }
-    return statements.filter((statement) => statement.length > 0);
-  }
 
   /** Puts the old tables back, writes the old rows, runs the migration and reads the new rows, then rolls it all back. */
   async function migrate(options: { oldRows: OldEventRow[]; entryGuesses?: { entryId: string; tiebreakerValue: number }[]; uncover?: string[] }): Promise<SlotRow[]> {
@@ -782,7 +768,7 @@ describe('the contest entry slots migration (#2016)', () => {
         await tx.$executeRaw`${uncachedStatement()} INSERT INTO "contest_entry_events" ("contest_entry_id", "sport_event_id", "status", "submitted_at", "tiebreaker_value")
           VALUES (${row.entryId}::uuid, ${row.sportEventId}::uuid, ${row.status}::"PrismaContestEntryStatus", ${row.submittedAt}, ${row.tiebreakerValue})`;
       }
-      for (const statement of asBeforeContestTypeRename(migrationStatements())) {
+      for (const statement of asBeforeContestTypeRename(migrationStatements(MIGRATION))) {
         // poolmaster-allow-query-in-loop: the migration's own statements, in order
         await tx.$executeRawUnsafe(statement);
       }
@@ -867,5 +853,108 @@ describe('the contest entry slots migration (#2016)', () => {
       { entry: pickEm.entry.id, slot: entrySlotIdsOf(pickEm.contest)[0], status: 'DRAFT', submittedAt: null, tiebreakerValue: null },
     ]);
     await expect(migrate({ oldRows: [uncoveredWeek(ContestEntryStatus.SUBMITTED, SUBMITTED_AT)] })).rejects.toThrow(/would be dropped/);
+  });
+});
+
+describe('the contest entry slot standings migration (#2016)', () => {
+  const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218034900_contest_entry_slot_standings/migration.sql');
+  /** The tables as they were before the migration: standings per event, a frozen N, and boards keyed by shown event. */
+  const PUT_BACK = [
+    'DROP TABLE "contest_entry_slot_standings"',
+    'ALTER TABLE "contest_entry_standings" ADD COLUMN "counting_pick_limit" INTEGER NOT NULL DEFAULT 0',
+    `CREATE TABLE "contest_entry_event_standings" (
+      "id" UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+      "contest_id" UUID NOT NULL REFERENCES "contests"("id") ON DELETE CASCADE,
+      "contest_entry_id" UUID NOT NULL REFERENCES "contest_entries"("id") ON DELETE CASCADE,
+      "sport_event_id" UUID NOT NULL REFERENCES "sport_events"("id"),
+      "position" INTEGER,
+      "display_position" VARCHAR(20),
+      "counting_pick_limit" INTEGER NOT NULL,
+      "scored_pick_count" INTEGER NOT NULL,
+      "total_score" INTEGER,
+      "as_of" TIMESTAMPTZ,
+      "settled_at" TIMESTAMPTZ NOT NULL,
+      "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+    'DELETE FROM "contest_leaderboard_snapshots"',
+    'ALTER TABLE "contest_leaderboard_snapshots" DROP CONSTRAINT "contest_leaderboard_snapshots_slot_fkey"',
+    'DROP INDEX "contest_leaderboard_snapshots_contest_id_contest_season_slo_key"',
+    'ALTER TABLE "contest_leaderboard_snapshots" DROP CONSTRAINT "contest_leaderboard_snapshots_pkey", DROP COLUMN "contest_season_slot_id", DROP COLUMN "id"',
+    `ALTER TABLE "contest_leaderboard_snapshots" ADD COLUMN "shown_event" VARCHAR(36) NOT NULL DEFAULT '', ADD CONSTRAINT "contest_leaderboard_snapshots_pkey" PRIMARY KEY ("contest_id", "shown_event")`,
+  ];
+  class Rollback extends Error {}
+  type OldStanding = { contestId: string; entryId: string; sportEventId: string; position: number; totalScore: number };
+  type SlotStandingRow = { entry: string; slot: string; position: number; totalScore: number };
+  type Migrated = { standings: SlotStandingRow[]; snapshots: number; secondDefaultBoard: string | null };
+
+  /**
+   * Puts the old tables back, writes the old standings and a board, runs the migration, reads what
+   * it left and tries a second default board for one contest, then rolls it all back.
+   */
+  async function migrate(options: { oldStandings: OldStanding[]; boardOf: string }): Promise<Migrated> {
+    let migrated: Migrated | null = null;
+    await getPrisma().$transaction(async (tx) => {
+      for (const statement of PUT_BACK) {
+        // poolmaster-allow-query-in-loop: the statements putting the old tables back, in order
+        await tx.$executeRawUnsafe(statement);
+      }
+      for (const row of options.oldStandings) {
+        // poolmaster-allow-query-in-loop: the old rows, one at a time
+        await tx.$executeRaw`${uncachedStatement()} INSERT INTO "contest_entry_event_standings" ("contest_id", "contest_entry_id", "sport_event_id", "position", "display_position", "counting_pick_limit", "scored_pick_count", "total_score", "settled_at")
+          VALUES (${row.contestId}::uuid, ${row.entryId}::uuid, ${row.sportEventId}::uuid, ${row.position}, ${String(row.position)}, 3, 3, ${row.totalScore}, ${AT})`;
+      }
+      await tx.$executeRaw`${uncachedStatement()} INSERT INTO "contest_leaderboard_snapshots" ("contest_id", "shown_event", "computed_from", "contest_updated_at", "board", "updated_at")
+        VALUES (${options.boardOf}::uuid, '', ${AT}, ${AT}, '{}'::jsonb, ${AT})`;
+      for (const statement of migrationStatements(MIGRATION)) {
+        // poolmaster-allow-query-in-loop: the migration's own statements, in order
+        await tx.$executeRawUnsafe(statement);
+      }
+      const standings = await tx.$queryRaw<SlotStandingRow[]>`${uncachedStatement()} SELECT "contest_entry_id"::text AS "entry", "contest_season_slot_id"::text AS "slot", "position", "total_score" AS "totalScore"
+        FROM "contest_entry_slot_standings" ORDER BY "contest_entry_id", "position"`;
+      const [{ count }] = await tx.$queryRaw<[{ count: number }]>`${uncachedStatement()} SELECT COUNT(*)::int AS "count" FROM "contest_leaderboard_snapshots"`;
+      const insertDefault = () => tx.$executeRaw`${uncachedStatement()} INSERT INTO "contest_leaderboard_snapshots" ("contest_id", "computed_from", "contest_updated_at", "board", "updated_at")
+        VALUES (${options.boardOf}::uuid, ${AT}, ${AT}, '{}'::jsonb, ${AT})`;
+      await insertDefault();
+      // The second default board's refusal ends the transaction, so it is the last statement run.
+      const secondDefaultBoard = await insertDefault().then(() => null, (error: unknown) => (error instanceof Error ? error.message : String(error)));
+      migrated = { standings, snapshots: count, secondDefaultBoard };
+      throw new Rollback();
+    }, { timeout: 30_000 }).catch((error: unknown) => {
+      if (!(error instanceof Rollback)) throw error;
+    });
+    return expectDefined(migrated);
+  }
+
+  it('moves each event standing onto its event\'s covered slot in its contest, keeps each week apart, and drops one of an event the contest does not cover', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const week2 = await createWeek('Week 2', new Date(AT.getTime() + 7 * 24 * 60 * 60 * 1000));
+    const notCovered = await createWeek('Week 3', new Date(AT.getTime() + 14 * 24 * 60 * 60 * 1000));
+    const pickEm = await createPickEmEntry([week1.event.id, week2.event.id]);
+    const [week1Slot, week2Slot] = [firstCoveredSlotOfEvent(pickEm.contest, week1.event.id), firstCoveredSlotOfEvent(pickEm.contest, week2.event.id)];
+
+    const { standings } = await migrate({
+      oldStandings: [
+        { contestId: pickEm.contest.id, entryId: pickEm.entry.id, sportEventId: week1.event.id, position: 1, totalScore: 3 },
+        { contestId: pickEm.contest.id, entryId: pickEm.entry.id, sportEventId: week2.event.id, position: 2, totalScore: 1 },
+        { contestId: pickEm.contest.id, entryId: pickEm.entry.id, sportEventId: notCovered.event.id, position: 1, totalScore: 9 },
+      ],
+      boardOf: pickEm.contest.id,
+    });
+
+    expect(standings).toEqual([
+      { entry: pickEm.entry.id, slot: week1Slot, position: 1, totalScore: 3 },
+      { entry: pickEm.entry.id, slot: week2Slot, position: 2, totalScore: 1 },
+    ]);
+  });
+
+  it('drops the stored boards, which are computed again on their next read, and keeps one default board per contest', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const pickEm = await createPickEmEntry([week1.event.id]);
+
+    const { snapshots, secondDefaultBoard } = await migrate({ oldStandings: [], boardOf: pickEm.contest.id });
+
+    expect(snapshots).toBe(0);
+    expect(secondDefaultBoard).toMatch(/23505.*\(contest_id, contest_season_slot_id\)=\([^,]+, null\) already exists/s);
   });
 });

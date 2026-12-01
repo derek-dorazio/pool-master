@@ -54,7 +54,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
-  ContestEntryEventStandingRepository,
+  ContestEntrySlotStandingRepository,
   ContestEntryRepository,
   ContestEntryStandingRepository,
   ContestRepository,
@@ -464,13 +464,13 @@ export function fakeContestEntryStandingRepo(
   };
 }
 
-export function fakeContestEntryEventStandingRepo(
-  overrides: Partial<ContestEntryEventStandingRepository> = {},
-): ContestEntryEventStandingRepository {
+export function fakeContestEntrySlotStandingRepo(
+  overrides: Partial<ContestEntrySlotStandingRepository> = {},
+): ContestEntrySlotStandingRepository {
   return {
     findByContest: many(),
     findByContests: many(),
-    findContestsSettledFor: jest.fn().mockResolvedValue(new Set<string>()),
+    findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
     upsertMany: nothing(),
     ...overrides,
   };

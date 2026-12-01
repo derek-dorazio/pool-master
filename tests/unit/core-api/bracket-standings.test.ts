@@ -23,6 +23,7 @@ import {
   type ContestConfiguration,
   type ContestEntry,
   type ParticipantContestScoringRule,
+  firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
 import { loadBracketStandings } from '../../../packages/core-api/src/modules/contests/bracket-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -258,19 +259,20 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.completeEvent();
 
     const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    const eventSlot = firstCoveredSlotOfEvent(context.contest, context.sportEvent.id);
 
     const frozen = [...context.world.standings.values()]
-      .map((row) => [row.contestEntryId, row.totalScore, row.position, row.displayPosition, row.scoredPickCount, row.countingPickLimit])
+      .map((row) => [row.contestEntryId, row.totalScore, row.position, row.displayPosition, row.scoredPickCount])
       .sort((left, right) => Number(left[2]) - Number(right[2]));
     expect(frozen).toEqual([
-      ['entry-alice', 12, 1, '1', 7, 7],
-      ['entry-bob', 12, 2, '2', 7, 7],
-      ['entry-cara', 5, 3, '3', 7, 7],
+      ['entry-alice', 12, 1, '1', 7],
+      ['entry-bob', 12, 2, '2', 7],
+      ['entry-cara', 5, 3, '3', 7],
     ]);
-    expect([...context.world.eventStandings.values()]
+    expect([...context.world.slotStandings.values()]
       .sort((left, right) => left.contestEntryId.localeCompare(right.contestEntryId))
-      .map((row) => [row.contestEntryId, row.sportEventId, row.totalScore]))
-      .toEqual([['entry-alice', context.sportEvent.id, 12], ['entry-bob', context.sportEvent.id, 12], ['entry-cara', context.sportEvent.id, 5]]);
+      .map((row) => [row.contestEntryId, row.contestSeasonSlotId, row.totalScore]))
+      .toEqual([['entry-alice', eventSlot, 12], ['entry-bob', eventSlot, 12], ['entry-cara', eventSlot, 5]]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
     expect(summary).toEqual({ sportEventId: context.sportEvent.id, contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 3 });
   });
@@ -358,7 +360,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
 
     expect(summary).toMatchObject({ contestsSettled: 0, standingsUpserted: 0 });
-    expect([context.world.standings.size, context.world.eventStandings.size]).toEqual([0, 0]);
+    expect([context.world.standings.size, context.world.slotStandings.size]).toEqual([0, 0]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
   });
 
@@ -369,7 +371,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
 
     const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
 
-    expect([context.world.standings.size, context.world.eventStandings.size]).toEqual([0, 0]);
+    expect([context.world.standings.size, context.world.slotStandings.size]).toEqual([0, 0]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
     expect(summary).toMatchObject({ contestsCompleted: 1, standingsUpserted: 0 });
   });
@@ -584,7 +586,7 @@ describe('Stored bracket leaderboards (#1435)', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({
         contestId: context.contest.id,
-        shownEvent: '',
+        contestSeasonSlotId: null,
         boardFormat: LEADERBOARD_BOARD_FORMAT,
         version: 2,
         computedFrom: DURING,

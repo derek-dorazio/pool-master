@@ -27,7 +27,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
-import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -154,14 +154,13 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
     });
     // Entry 1 settles first in every major, entry 3 last.
     for (const { event } of settledMajors) {
-      await prisma.contestEntryEventStanding.create({
+      await prisma.contestEntrySlotStanding.create({
         data: {
           contestId: contest.id,
           contestEntryId: entry.id,
-          sportEventId: event.id,
+          contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, event.id),
           position: number,
           displayPosition: String(number),
-          countingPickLimit: 2,
           scoredPickCount: 2,
           asOf: settledAt,
           settledAt,
@@ -176,7 +175,6 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
           contestEntryId: entry.id,
           position: number,
           displayPosition: String(number),
-          countingPickLimit: 2,
           scoredPickCount: 8,
           asOf: settledAt,
           settledAt,
@@ -237,10 +235,10 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
     return entry;
   };
   /** The entry's frozen standing in a settled event. */
-  const freeze = (contestEntryId: string, sportEventId: string, position: number, totalScore: number) => prisma.contestEntryEventStanding.create({
+  const freeze = async (contestEntryId: string, sportEventId: string, position: number, totalScore: number) => prisma.contestEntrySlotStanding.create({
     data: {
-      contestId: contest.id, contestEntryId, sportEventId, position, displayPosition: String(position),
-      countingPickLimit: 2, scoredPickCount: 2, asOf: new Date(), settledAt: new Date(), totalScore,
+      contestId: contest.id, contestEntryId, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, sportEventId), position, displayPosition: String(position),
+      scoredPickCount: 2, asOf: new Date(), settledAt: new Date(), totalScore,
     },
   });
   return { contest, viewerId: owner.user.id, viewerHeaders: owner.headers, addEntry, freeze };
@@ -421,11 +419,11 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
 
     const byPlace = { orderBy: [{ position: 'asc' as const }, { contestEntryId: 'asc' as const }] };
     const frozenTotals = await prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, ...byPlace });
-    const frozenEvent = await prisma.contestEntryEventStanding.findMany({ where: { contestId: contest.id, sportEventId: live.event.id }, ...byPlace });
+    const frozenEvent = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, live.event.id) }, ...byPlace });
     const sameOrder = <Row extends readonly unknown[]>(rows: Row[]) => [...rows].sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     expect(sameOrder(frozenTotals.map((row) => [row.contestEntryId, row.totalScore, row.displayPosition]))).toEqual(sameOrder(liveTotals));
     expect(sameOrder(frozenEvent.map((row) => [row.contestEntryId, row.totalScore, row.position]))).toEqual(sameOrder(liveEvent));
-    expect(await prisma.contestEntryEventStanding.count({ where: { contestId: contest.id, sportEventId: cancelled.event.id } })).toBe(0);
+    expect(await prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, cancelled.event.id) } })).toBe(0);
     expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
   });
 });
@@ -509,8 +507,13 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const writes = (statements: typeof two) => statements.filter((statement) => !statement.sql.startsWith('SELECT')).map((statement) => statement.sql.split(' SET ')[0]);
     expect(reads(five)).toBe(reads(two));
     // Each board is its own row with its own JSON: one UPDATE apiece, answering the version stored.
-    expect(writes(two)).toEqual(Array(2).fill('UPDATE "public"."contest_leaderboard_snapshots"'));
-    expect(writes(five)).toEqual(Array(5).fill('UPDATE "public"."contest_leaderboard_snapshots"'));
+    // The default board's slot is null, which no unique lookup can name (#2016), so the UPDATE
+    // returning the row runs in a transaction of its own.
+    // The boards rebuild side by side, so their statements interleave: counted, not ordered.
+    const counted = (statements: typeof two) => writes(statements).reduce<Record<string, number>>((counts, sql) => ({ ...counts, [sql]: (counts[sql] ?? 0) + 1 }), {});
+    const perBoard = (boards: number) => ({ BEGIN: boards, 'UPDATE "public"."contest_leaderboard_snapshots"': boards, COMMIT: boards });
+    expect(counted(two)).toEqual(perBoard(2));
+    expect(counted(five)).toEqual(perBoard(5));
   });
 
   it('answers an admin\'s event saves before rebuilding, queuing one rebuild job for the event however many saves, which then rebuilds the stored board (#1463)', async () => {
@@ -602,16 +605,16 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
     const at = (ms: number) => new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms));
     const write = (label: string, computedFrom: Date) => snapshots.save({
-      contestId: contest.id, shownEvent: '', boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom, contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
+      contestId: contest.id, contestSeasonSlotId: null, boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom, contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
     });
 
     expect(await write('first', at(100))).toMatchObject({ version: 1, board: { label: 'first' } });
     expect(await write('older', at(50))).toBeNull();
     expect(await write('same moment', at(100))).toBeNull();
-    expect(await snapshots.find(contest.id, '')).toMatchObject({ version: 1, board: { label: 'first' } });
+    expect(await snapshots.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 1, board: { label: 'first' } });
 
     expect(await write('newer', at(200))).toMatchObject({ version: 2, board: { label: 'newer' } });
-    expect(await snapshots.find(contest.id, '')).toMatchObject({ version: 2, board: { label: 'newer' } });
+    expect(await snapshots.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 2, board: { label: 'newer' } });
   });
 
   it('lets the newer of two first builds win even when the older one inserts first, between the newer one\'s two writes', async () => {
@@ -619,7 +622,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const appPrisma = getAppPrisma();
     const older = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(appPrisma);
     const write = (label: string, ms: number) => ({
-      contestId: contest.id, shownEvent: '', boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
+      contestId: contest.id, contestSeasonSlotId: null, boardFormat: LEADERBOARD_BOARD_FORMAT, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
     });
     // The newer build finds no row to overwrite; the older build's insert lands before its own.
     let olderInserted = false;
@@ -643,7 +646,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const saved = await new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(racing).save(write('newer', 200));
 
     expect(saved).toMatchObject({ version: 2, board: { label: 'newer' } });
-    expect(await older.find(contest.id, '')).toMatchObject({ version: 2, board: { label: 'newer' } });
+    expect(await older.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 2, board: { label: 'newer' } });
   });
 
   it('drops a stored board its rebuild can no longer show, so the next read answers why', async () => {
@@ -686,7 +689,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const { contest } = await liveContest();
     const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
     const write = (label: string, boardFormat: number, ms: number) => snapshots.save({
-      contestId: contest.id, shownEvent: '', boardFormat, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
+      contestId: contest.id, contestSeasonSlotId: null, boardFormat, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
     });
 
     await write('older format', LEADERBOARD_BOARD_FORMAT - 1, 200);
@@ -698,16 +701,16 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     const { contest } = await liveContest();
     const snapshots = new PrismaContestLeaderboardSnapshotRepository<{ label: string }>(getAppPrisma());
     const write = (label: string, boardFormat: number, ms: number) => snapshots.save({
-      contestId: contest.id, shownEvent: '', boardFormat, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
+      contestId: contest.id, contestSeasonSlotId: null, boardFormat, computedFrom: new Date(Date.UTC(2026, 10, 7, 21, 0, 0, ms)), contestUpdatedAt: contest.updatedAt, validUntil: null, board: { label },
     });
 
     await write('newer format', LEADERBOARD_BOARD_FORMAT + 1, 100);
 
     expect(await write('current format', LEADERBOARD_BOARD_FORMAT, 200)).toBeNull();
-    expect(await snapshots.find(contest.id, '')).toMatchObject({ version: 1, boardFormat: LEADERBOARD_BOARD_FORMAT + 1, board: { label: 'newer format' } });
+    expect(await snapshots.find({ contestId: contest.id, contestSeasonSlotId: null })).toMatchObject({ version: 1, boardFormat: LEADERBOARD_BOARD_FORMAT + 1, board: { label: 'newer format' } });
   });
 
-  it('keeps one stored board per shown event, and deletes them with their contest', async () => {
+  it('keeps one stored board per shown event, on the event\'s covered slot, and one default board, and deletes them with their contest', async () => {
     const settled = await createEvent('Masters', 200, SportEventStatus.COMPLETED, [-1, -2, -3, -4]);
     const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
     const { contest, viewerId, addEntry } = await golfContest([settled, live]);
@@ -719,7 +722,9 @@ describe('Contest leaderboard snapshots (#1435)', () => {
     await service.getLeaderboard(contest.id, viewerId);
     await service.getLeaderboard(contest.id, viewerId, settled.event.id);
 
-    expect((await snapshotRows(contest.id)).map((row) => row.shownEvent).sort()).toEqual(['', settled.event.id].sort());
+    const settledSlot = await standingSlotOfEventRow(getPrisma(), contest.id, settled.event.id);
+    expect((await snapshotRows(contest.id)).map((row) => row.contestSeasonSlotId)).toEqual(expect.arrayContaining([null, settledSlot]));
+    expect(await snapshotRows(contest.id)).toHaveLength(2);
 
     await new PrismaContestRepository(getAppPrisma()).delete(contest.id);
     expect(await snapshotRows(contest.id)).toEqual([]);

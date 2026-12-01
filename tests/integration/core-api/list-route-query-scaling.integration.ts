@@ -151,7 +151,7 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
       for (const [position, squad] of seeded.squads.entries()) {
         const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: squad.name } });
         await prisma.contestEntryStanding.create({
-          data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, countingPickLimit: 4, scoredPickCount: 4, settledAt: endsAt },
+          data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt },
         });
         await prisma.leagueYearFinish.create({
           data: {

@@ -9,7 +9,7 @@ import type {
   ContestLeaderboardSnapshotRepository,
   ContestLeaderboardSnapshotWrite,
 } from '@poolmaster/shared/db';
-import { DEFAULT_SHOWN_EVENT, LEADERBOARD_BOARD_FORMAT } from '../../packages/core-api/src/modules/contests/leaderboard-snapshots';
+import { LEADERBOARD_BOARD_FORMAT } from '../../packages/core-api/src/modules/contests/leaderboard-snapshots';
 
 export class InMemoryLeaderboardSnapshots<Board> implements ContestLeaderboardSnapshotRepository<Board> {
   readonly rows = new Map<string, ContestLeaderboardSnapshot<Board>>();
@@ -19,24 +19,24 @@ export class InMemoryLeaderboardSnapshots<Board> implements ContestLeaderboardSn
   /** `contestsOnEvent` names the contests on each event, which this store does not know. */
   constructor(private readonly contestsOnEvent: (sportEventId: string) => readonly string[] = () => []) {}
 
-  async find(contestId: string, shownEvent: string): Promise<ContestLeaderboardSnapshot<Board> | null> {
-    return this.rows.get(`${contestId}:${shownEvent}`) ?? null;
+  async find(key: ContestLeaderboardSnapshotKey): Promise<ContestLeaderboardSnapshot<Board> | null> {
+    return this.rows.get(rowKey(key)) ?? null;
   }
 
-  async findByContests(contestIds: readonly string[], shownEvent: string): Promise<ContestLeaderboardSnapshot<Board>[]> {
-    return [...this.rows.values()].filter((row) => contestIds.includes(row.contestId) && row.shownEvent === shownEvent);
+  async findDefaultsByContests(contestIds: readonly string[]): Promise<ContestLeaderboardSnapshot<Board>[]> {
+    return [...this.rows.values()].filter((row) => contestIds.includes(row.contestId) && row.contestSeasonSlotId === null);
   }
 
   async findKeysByContestsOrEvents(contestIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestLeaderboardSnapshotKey[]> {
     const named = new Set([...contestIds, ...sportEventIds.flatMap((sportEventId) => this.contestsOnEvent(sportEventId))]);
     return [...this.rows.values()]
       .filter((row) => named.has(row.contestId))
-      .map(({ contestId, shownEvent }) => ({ contestId, shownEvent }));
+      .map(({ contestId, contestSeasonSlotId }) => ({ contestId, contestSeasonSlotId }));
   }
 
   async save(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null> {
     this.saves.push(write);
-    const key = `${write.contestId}:${write.shownEvent}`;
+    const key = rowKey(write);
     const stored = this.rows.get(key);
     if (stored && (stored.boardFormat > write.boardFormat || (stored.computedFrom >= write.computedFrom && stored.boardFormat === write.boardFormat))) return null;
     const saved = { ...write, version: (stored?.version ?? 0) + 1 };
@@ -44,9 +44,14 @@ export class InMemoryLeaderboardSnapshots<Board> implements ContestLeaderboardSn
     return saved;
   }
 
-  async delete({ contestId, shownEvent }: ContestLeaderboardSnapshotKey): Promise<void> {
-    this.rows.delete(`${contestId}:${shownEvent}`);
+  async delete(key: ContestLeaderboardSnapshotKey): Promise<void> {
+    this.rows.delete(rowKey(key));
   }
+}
+
+/** The store's own key for a (contest, shown slot) row; the default board's slot is null. */
+function rowKey({ contestId, contestSeasonSlotId }: ContestLeaderboardSnapshotKey): string {
+  return `${contestId}:${contestSeasonSlotId ?? 'default'}`;
 }
 
 /** Any stored board: each kind's board lists its entries with their places. */
@@ -62,7 +67,7 @@ export function placeOnStoredBoard<Board extends PlacedBoard>(
   entryId: string,
   position: number,
 ): void {
-  const key = `${contestId}:${DEFAULT_SHOWN_EVENT}`;
+  const key = rowKey({ contestId, contestSeasonSlotId: null });
   const row = snapshots.rows.get(key);
   if (!row) throw new Error(`No stored default board for contest ${contestId}`);
   const entries = row.board.board.entries.map((entry) => (entry.entryId === entryId ? { ...entry, position, displayPosition: String(position) } : entry));
@@ -74,7 +79,7 @@ export function placeOnStoredBoard<Board extends PlacedBoard>(
  * one (#1761), as a board stored before a deploy that changed the response shape is.
  */
 export function storeUnderOlderBoardFormat<Board>(snapshots: InMemoryLeaderboardSnapshots<Board>, contestId: string): void {
-  const key = `${contestId}:${DEFAULT_SHOWN_EVENT}`;
+  const key = rowKey({ contestId, contestSeasonSlotId: null });
   const row = snapshots.rows.get(key);
   if (!row) throw new Error(`No stored default board for contest ${contestId}`);
   snapshots.rows.set(key, { ...row, boardFormat: LEADERBOARD_BOARD_FORMAT - 1 });

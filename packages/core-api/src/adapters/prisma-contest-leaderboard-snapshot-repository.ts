@@ -1,9 +1,11 @@
 /**
  * Prisma adapter for ContestLeaderboardSnapshotRepository (#1435): each contest's leaderboard as
- * last computed, one row per contest and shown event, overwritten in place.
+ * last computed, one row per contest and shown slot, overwritten in place. The (contest, slot)
+ * key holds a null slot for the default board and is NULLS NOT DISTINCT (#2016), which Prisma's
+ * unique lookups cannot name, so rows are found by filter.
  */
 
-import { Prisma as PrismaErrors, type Prisma, type PrismaClient, type ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
+import type { Prisma, PrismaClient, ContestLeaderboardSnapshot as SnapshotRow } from '@prisma/client';
 import type {
   ContestLeaderboardSnapshot,
   ContestLeaderboardSnapshotKey,
@@ -11,23 +13,18 @@ import type {
   ContestLeaderboardSnapshotWrite,
 } from '@poolmaster/shared/db';
 
-/** Prisma's code for an update whose row, with its filter, matched nothing. */
-const RECORD_NOT_FOUND = 'P2025';
-
 export class PrismaContestLeaderboardSnapshotRepository<Board> implements ContestLeaderboardSnapshotRepository<Board> {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async find(contestId: string, shownEvent: string): Promise<ContestLeaderboardSnapshot<Board> | null> {
-    const row = await this.prisma.contestLeaderboardSnapshot.findUnique({
-      where: { contestId_shownEvent: { contestId, shownEvent } },
-    });
+  async find({ contestId, contestSeasonSlotId }: ContestLeaderboardSnapshotKey): Promise<ContestLeaderboardSnapshot<Board> | null> {
+    const row = await this.prisma.contestLeaderboardSnapshot.findFirst({ where: { contestId, contestSeasonSlotId } });
     return row ? toSnapshot<Board>(row) : null;
   }
 
-  async findByContests(contestIds: readonly string[], shownEvent: string): Promise<ContestLeaderboardSnapshot<Board>[]> {
+  async findDefaultsByContests(contestIds: readonly string[]): Promise<ContestLeaderboardSnapshot<Board>[]> {
     if (contestIds.length === 0) return [];
     const rows = await this.prisma.contestLeaderboardSnapshot.findMany({
-      where: { contestId: { in: [...new Set(contestIds)] }, shownEvent },
+      where: { contestId: { in: [...new Set(contestIds)] }, contestSeasonSlotId: null },
     });
     return rows.map((row) => toSnapshot<Board>(row));
   }
@@ -43,8 +40,8 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
     if (named.length === 0) return [];
     return this.prisma.contestLeaderboardSnapshot.findMany({
       where: { contestId: { in: named } },
-      select: { contestId: true, shownEvent: true },
-      orderBy: [{ contestId: 'asc' }, { shownEvent: 'asc' }],
+      select: { contestId: true, contestSeasonSlotId: true },
+      orderBy: [{ contestId: 'asc' }, { contestSeasonSlotId: { sort: 'asc', nulls: 'first' } }],
     });
   }
 
@@ -53,9 +50,9 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
     if (stored) return stored;
     // No older row: there is none yet, or the one there is newer. Skipping a duplicate keeps the
     // newer one, and keeps two first rebuilds at once from failing each other.
-    const { contestId, shownEvent, boardFormat, computedFrom, contestUpdatedAt, validUntil } = write;
+    const { contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil } = write;
     const created = await this.prisma.contestLeaderboardSnapshot.createMany({
-      data: [{ contestId, shownEvent, boardFormat, computedFrom, contestUpdatedAt, validUntil, board: write.board as Prisma.InputJsonValue }],
+      data: [{ contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil, board: write.board as Prisma.InputJsonValue }],
       skipDuplicates: true,
     });
     if (created.count > 0) return { ...write, version: 1 };
@@ -72,32 +69,29 @@ export class PrismaContestLeaderboardSnapshotRepository<Board> implements Contes
    * row stored, or null when there is no older row.
    */
   private async overwriteOlder(write: ContestLeaderboardSnapshotWrite<Board>): Promise<ContestLeaderboardSnapshot<Board> | null> {
-    const { contestId, shownEvent, boardFormat, computedFrom, contestUpdatedAt, validUntil } = write;
-    try {
-      const updated = await this.prisma.contestLeaderboardSnapshot.update({
-        where: {
-          contestId_shownEvent: { contestId, shownEvent },
-          boardFormat: { lte: boardFormat },
-          OR: [{ computedFrom: { lt: computedFrom } }, { boardFormat: { lt: boardFormat } }],
-        },
-        data: { boardFormat, computedFrom, contestUpdatedAt, validUntil, board: write.board as Prisma.InputJsonValue, version: { increment: 1 } },
-      });
-      return toSnapshot<Board>(updated);
-    } catch (error) {
-      if (error instanceof PrismaErrors.PrismaClientKnownRequestError && error.code === RECORD_NOT_FOUND) return null;
-      throw error;
-    }
+    const { contestId, contestSeasonSlotId, boardFormat, computedFrom, contestUpdatedAt, validUntil } = write;
+    // The (contest, slot) key holds at most one row, so this updates one or none.
+    const updated = (await this.prisma.contestLeaderboardSnapshot.updateManyAndReturn({
+      where: {
+        contestId,
+        contestSeasonSlotId,
+        boardFormat: { lte: boardFormat },
+        OR: [{ computedFrom: { lt: computedFrom } }, { boardFormat: { lt: boardFormat } }],
+      },
+      data: { boardFormat, computedFrom, contestUpdatedAt, validUntil, board: write.board as Prisma.InputJsonValue, version: { increment: 1 } },
+    })).at(0);
+    return updated ? toSnapshot<Board>(updated) : null;
   }
 
-  async delete({ contestId, shownEvent }: ContestLeaderboardSnapshotKey): Promise<void> {
-    await this.prisma.contestLeaderboardSnapshot.deleteMany({ where: { contestId, shownEvent } });
+  async delete({ contestId, contestSeasonSlotId }: ContestLeaderboardSnapshotKey): Promise<void> {
+    await this.prisma.contestLeaderboardSnapshot.deleteMany({ where: { contestId, contestSeasonSlotId } });
   }
 }
 
 function toSnapshot<Board>(row: SnapshotRow): ContestLeaderboardSnapshot<Board> {
   return {
     contestId: row.contestId,
-    shownEvent: row.shownEvent,
+    contestSeasonSlotId: row.contestSeasonSlotId,
     version: row.version,
     boardFormat: row.boardFormat,
     computedFrom: row.computedFrom,
