@@ -56,7 +56,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import { EventGrouping, ProviderCode, type ProviderEventScope, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, type ProviderEventScope, type ProviderLeagueSettings, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import { errorMessage } from '../../../../core/error-message';
 import {
@@ -87,7 +87,7 @@ import { PlayoffsReader } from './series-playoffs-reader';
 import { EplReader } from './epl-reader';
 import { parseWorldCupScope } from './fifa-world-cup-mapping';
 import { WorldCupReader } from './fifa-world-cup-reader';
-import { parseNflScope, toGameScoreUpdates, toNflSlotDetail } from './nfl-mapping';
+import { toGameScoreUpdates } from './nfl-mapping';
 import { NFL_GAMES_ENDPOINT } from './nfl-contract';
 import { toEplGameScoreUpdates } from './epl-mapping';
 import { EPL_MATCHES_ENDPOINT } from './soccer-contract';
@@ -186,7 +186,7 @@ function slotGameLeague<Row>(
   client: BalldontlieClient,
   endpoint: GamesEndpoint<Row>,
   mapping: {
-    details(eventId: string, season: number, games: readonly Row[]): Promise<SportEventDetail>;
+    details(eventId: string, season: number, games: readonly Row[], codes: ReadonlySet<string>): Promise<SportEventDetail>;
     scores(games: readonly Row[]): GameScoreUpdate[];
   },
 ): SlotGameLeague {
@@ -194,7 +194,7 @@ function slotGameLeague<Row>(
     reads: (eventId, season, codes) => ({
       details: async () => {
         const games = await readSlotGames(client, endpoint, season, codes);
-        return games.length === 0 ? null : mapping.details(eventId, season, games);
+        return games.length === 0 ? null : mapping.details(eventId, season, games, codes);
       },
       liveScores: async () => ({ category: 'GAME', externalEventId: eventId, games: mapping.scores(await readSlotGames(client, endpoint, season, codes)) }),
     }),
@@ -286,7 +286,8 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       }),
       nfl: () => {
         const reader = new NflReader(this.client);
-        return { ...scopedReader(parseNflScope, reader), roster: () => reader.roster() };
+        // Every event is read by its slots' codes (#2182), never by its id.
+        return { events: (dateRange, season) => reader.upcomingEvents(dateRange, season), participants: () => reader.teams(), event: () => null, roster: () => reader.roster() };
       },
       ncaaf: () => scopedReader(parseCfpScope, new NcaafReader(this.client, now)),
       ncaab: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_MEN), NCAA_MEN),
@@ -309,9 +310,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     // The leagues whose week events are read by their slots' codes (#2182), each by its row of the
     // games endpoint table; every other league's events by their ids.
     const eplReader = new EplReader(this.client);
+    const nflReader = new NflReader(this.client);
     this.slotGameLeagues = {
       nfl: slotGameLeague(this.client, NFL_GAMES_ENDPOINT, {
-        details: (eventId, _season, games) => Promise.resolve(toNflSlotDetail(eventId, games)),
+        details: (eventId, season, games, codes) => nflReader.slotDetails(eventId, season, games, codes),
         scores: toGameScoreUpdates,
       }),
       epl: slotGameLeague(this.client, EPL_MATCHES_ENDPOINT, {
@@ -454,9 +456,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * first enabled league that knows it.
    */
   private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
-    // Only an event per slot is read by its codes so far: a competition that is one event (a
-    // postseason, a bracket) keeps its id until its bracket moves into the model (10h-2).
-    if (scope !== null && scope.eventGrouping === EventGrouping.EVENT_PER_SLOT && scope.providerSlotCodes.length > 0 && scope.providerSeasonId !== null
+    if (scope !== null && scope.providerSlotCodes.length > 0 && scope.providerSeasonId !== null
       && this.servesLeague(scope.providerLeagueCode) && Object.hasOwn(this.slotGameLeagues, scope.providerLeagueCode)) {
       return this.slotGameLeagues[scope.providerLeagueCode].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.providerSlotCodes));
     }

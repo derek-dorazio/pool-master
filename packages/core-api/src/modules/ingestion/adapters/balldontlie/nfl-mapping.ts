@@ -1,10 +1,10 @@
 /**
  * Pure mappings from BALLDONTLIE's NFL responses to the provider port's shapes (#1496). No I/O.
  *
- * The vendor has games, not events, so PoolMaster's NFL events are scopes of games: one regular
- * season week (`nfl-2026-week-12`, the pick'em event) or a season's postseason
- * (`nfl-2026-postseason`, the playoff bracket). The scope id is the event's externalId, and a
- * match takes its result from the game an admin links it to.
+ * The vendor has games, not events, so a season is one provider event under the vendor's season
+ * id, every game coded by its slot (#2182): the import makes an event per regular-season week and
+ * one for the postseason, and each is read back by its slots' codes. A match takes its result
+ * from the game linked to it.
  *
  * Team ids are the provider's own (`participantFeedId`, #2040): a mapping is kept per sport
  * league and kind of participant, so a bare number never collides with a golfer's.
@@ -22,40 +22,14 @@ import { participantFeedId } from './participant-feed-id';
 import { gameSlotCodeOf, slotPlaysOf } from './provider-slot-codes';
 
 
-/**
- * Games in a full NFL postseason: six Wild Card, four Divisional, two Conference Championship
- * and the Super Bowl. A postseason with fewer is not over, however many of its games are.
- */
-const NFL_POSTSEASON_GAMES = 13;
-
-/** Rounds of an NFL postseason: Wild Card, Divisional, Conference Championship and the Super Bowl. */
-const NFL_POSTSEASON_ROUNDS = 4;
-
 /** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
 const NFL_PLAYOFF_SEEDS = 7;
 
+/** The provider's name for the postseason's games, which names its event where its competition has no name of its own. */
+const NFL_PLAYOFFS_NAME = 'NFL Playoffs';
+
 /** The conferences in the field's order, the AFC first. */
 const NFL_CONFERENCES = ['AFC', 'NFC'] as const;
-
-/**
- * The NFL postseason, the one NFL event still read by its id until its bracket is in the model
- * (10h-2). A regular-season week is read by its slot's code (#2182), never by an id.
- */
-export interface NflScope {
-  season: number;
-}
-
-const SCOPE_ID_PATTERN = /^nfl-(\d{4})-postseason$/;
-
-export function nflScopeId(scope: NflScope): string {
-  return `nfl-${String(scope.season)}-postseason`;
-}
-
-/** The postseason an event id names, or null when it names none (a golf tournament's id, say). */
-export function parseNflScope(eventId: string): NflScope | null {
-  const match = SCOPE_ID_PATTERN.exec(eventId);
-  return match ? { season: Number(match[1]) } : null;
-}
 
 const GAMES_PATH = '/nfl/v1/games';
 
@@ -67,16 +41,10 @@ function required<Value>(value: Value | undefined, gameId: number | undefined, f
   return value;
 }
 
-/** The postseason's event for its games, which must be at least one: four rounds, over only once all its games are. */
-export function toNflSportEvent(scope: NflScope, games: readonly NflGame[]): SportEvent {
-  return toNflGamesEvent(nflScopeId(scope), 'NFL Playoffs', games, { rounds: NFL_POSTSEASON_ROUNDS, complete: games.length >= NFL_POSTSEASON_GAMES });
-}
-
 /**
  * One event of games, which must be at least one, by the id and name it is given, and its rounds and
- * whether its games are all it will have: the postseason's, the regular season's under the
- * provider's season id, or a week event's read by its slot's code (#2182), which keeps the id it
- * was asked by and is one round.
+ * whether its games are all it will have: the season's under the provider's season id, or an event
+ * read by its slots' codes (#2182), which keeps the id it was asked by.
  */
 function toNflGamesEvent(
   externalId: string,
@@ -104,24 +72,23 @@ function toNflGamesEvent(
 }
 
 /**
- * A season's events (#2182): its regular season as one event under the provider's own season id,
- * every game coded by its week's slot and named for its week, so the import makes an event per
- * week slot under the week's name; and its
- * postseason under its own id until 10h-2. A part with no game yet is no event. A game the vendor
- * sends without saying whether it is a postseason game cannot be placed, and is refused.
+ * A season's one event (#2182) under the provider's own season id: every game, regular season and
+ * postseason, coded by its slot. A regular-season game is named for its week, so the import makes
+ * an event per week slot under the week's name; a postseason game is named for the playoffs, and
+ * the import makes one postseason event over its competition's slots under that name (or the
+ * competition's own, where it has one). A season
+ * with no game yet is no event. A game the vendor sends without saying whether it is a postseason
+ * game cannot be placed, and is refused.
  */
 export function toNflSportEvents(season: number, games: readonly NflGame[]): SportEvent[] {
-  const postseason = games.filter((game) => required(game.postseason, game.id, 'postseason'));
-  const regular = games.filter((game) => game.postseason === false);
-  return [
-    ...(regular.length === 0 ? [] : [toNflGamesEvent(String(season), `NFL ${String(season)} Regular Season`, regular, {
-      rounds: 1,
-      complete: true,
-      // The name each week's event takes (#2182), as the week events were named before.
-      placeName: (game) => `NFL Week ${String(required(game.week, game.id, 'week'))}`,
-    })]),
-    ...(postseason.length === 0 ? [] : [toNflSportEvent({ season }, postseason)]),
-  ];
+  if (games.length === 0) return [];
+  // A game with no postseason flag has no code, so it would drop out unseen: it is refused here.
+  for (const game of games) required(game.postseason, game.id, 'postseason');
+  return [toNflGamesEvent(String(season), `NFL ${String(season)} Season`, games, {
+    rounds: 1,
+    complete: true,
+    placeName: (game) => (game.postseason === true ? NFL_PLAYOFFS_NAME : `NFL Week ${String(required(game.week, game.id, 'week'))}`),
+  })];
 }
 
 export function toNflTeamParticipant(team: NflTeam, path: string): ProviderParticipant {
@@ -201,6 +168,25 @@ export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): Spo
   };
 }
 
+/**
+ * A postseason event read by its slots' codes (#2182): its games in their rounds, its field (the
+ * standings' seeds, or until they seed anyone the given teams), one round per slot, and over only
+ * once every slot has a game and every game is played.
+ */
+export function toNflPostseasonDetail(eventId: string, games: readonly NflGame[], codes: ReadonlySet<string>, participants: ProviderParticipant[]): SportEventDetail {
+  const played = new Set(games.map((game) => gameSlotCodeOf(NFL_GAMES_ENDPOINT, game)));
+  return {
+    ...toNflGamesEvent(eventId, eventId, games, { rounds: codes.size, complete: [...codes].every((code) => played.has(code)) }),
+    participants,
+    games: toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId))),
+  };
+}
+
+/** Whether every game is a postseason game, as the vendor flags it. */
+export function allPostseason(games: readonly NflGame[]): boolean {
+  return games.every((game) => required(game.postseason, game.id, 'postseason'));
+}
+
 const STANDINGS_PATH = '/nfl/v1/standings';
 
 /**
@@ -231,7 +217,7 @@ function seedOf(participant: ProviderParticipant): number {
  * postseason weeks with a gap before the Super Bowl, so a game's round is its week's place among
  * the weeks played so far. A game with a team the field does not have (an all-star game) is left out.
  */
-export function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlySet<string>): ProviderScheduledGame[] {
+function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlySet<string>): ProviderScheduledGame[] {
   const decided = games.filter((game) => {
     const home = game.home_team?.id;
     const away = game.visitor_team?.id;

@@ -22,21 +22,22 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   provider, its id for the event (`external_id`, unique per provider) and the league's provider
   mapping the event came under. Only the sync writes it; a test event has none. For BALLDONTLIE, which has
   games but no events, a league read by its slots' codes answers its season as **one provider
-  event under the provider's own season id** (`2026`: the NFL's regular season, a Premier League
-  season), every game coded by its slot, so no id is built (#2311). Every other league's
-  external id is still a *scope id* the adapter invents (`nfl-2026-postseason`,
-  `nba-2025-postseason`), on its way out (#2182). A field or scores job for a game
+  event under the provider's own season id** (`2026`: the NFL's regular season and postseason, a
+  Premier League season), every game coded by its slot, so no id is built (#2311, #2182). Every
+  other league's external id is still a *scope id* the adapter invents (`nba-2025-postseason`),
+  on its way out (#2182). A field or scores job for a game
   league's event now asks by where the event is in the schedule, its **feed scope**
   (`findFeedScope`): the provider league's code, the Season's provider id, and the provider codes
   of the event's Season slots (`REG:12`), with how its competition groups its slots. An event of
-  an `EVENT_PER_SLOT` competition whose league has a row in the **games endpoint table** (the NFL's
+  a league with a row in the **games endpoint table** (the NFL's
   and the Premier League's: `NFL_GAMES_ENDPOINT`, `EPL_MATCHES_ENDPOINT`) is read by one generic
   read (`readSlotGames`). It reads the Season's games from the row's path and keeps those whose
   code is one asked for. `gameSlotCodeOf`, the one builder of a code from a game, builds that code
   from the row's season-type field and spelling and its place field, and compares it whole,
   never taking it apart. The import codes its plays with the same builder. A league adds a row,
-  not a reader. Every other event, a postseason included, is still read by its id until its
-  bracket moves into the model (10h-2). The import links an id only to the league's own events
+  not a reader. The row's mapping reads an event of postseason games (the vendor's own flag) as a
+  postseason: the NFL's takes its field from the standings' seeds, a round per slot. Every other
+  league's event is still read by its id until it moves onto its Season's slate (10h.2c, 10h.2d). The import links an id only to the league's own events
   (`findByProviderRefs` takes the sport league).
 - **An event covers Season slots by `sport_event_slots` rows** (#2004): each slot at most one
   event's, in the event's own Season, and an event with slots takes its dates from them. Only a
@@ -283,20 +284,24 @@ window, as a date-window slot's do. One provider event's games can reach several
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its
 own competition's slots. A competition's `eventGrouping` (#2182) says how its slots form events:
-`ONE_EVENT` makes one event over every slot the provider event reaches in it (a postseason, the
-CFP, a soccer tournament's matchdays and knockout), and `EVENT_PER_SLOT` makes one event per slot
+`ONE_EVENT` makes one event over every free slot of the competition once the provider event
+reaches any of them (a postseason, the CFP, a soccer tournament's matchdays and knockout), so its
+later rounds are its rounds before their games are known and a bracket has every round (#2182);
+and `EVENT_PER_SLOT` makes one event per slot
 (a regular season's weeks, a postseason made only of tournaments). It is seeded by migration, so a
 league's grouping changes by migration, never in adapter code. Those events all carry the provider
 event's one id, so that id is not unique per provider. Each event has its own field and scores
 jobs, and a job writes only into the event it is about, named by our id (#2182), never into another
 event that shares the provider's id. An event made for a competition with a name (`SportLeagueCompetition.name`, such
 as "Bowl Games") takes that name, and the sync that keeps events current keeps it, rather than the
-provider's slate name. An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
+provider's slate name; a `ONE_EVENT` competition with no name takes the provider's name for its
+games ("NFL Playoffs"). An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
 games (a play's `name`, "NFL Week 5"), never the provider event's name for the whole Season; the
-one rule is `syncedEventName`. The event an `EVENT_PER_SLOT` slot already has is its group's,
-whatever provider id it was linked by: an import finds it by the slot and links it to the
-provider event that reached it (`relinkProviderRefs`), so week events made under the old week ids
-answer to their Season's id after one sync (#2311).
+one rule is `syncedEventName`. The event a group's slots already have is the group's, whatever
+provider id it was linked by: an import finds it by its slots and links it to the provider event
+that reached it (`relinkProviderRefs`), so week events made under the old week ids, and an NFL
+postseason made under `nfl-<season>-postseason`, answer to their Season's id after one sync
+(#2311, #2182).
 
 **A rest-of-phase event's games and field (#2154).** Where the feed names its games (`gameIds` on
 each play), the sync records the games each rest-of-phase slot holds
@@ -727,7 +732,7 @@ nothing (#2005).
 | League | Vendor code | External id | Participants | Category | Files |
 |---|---|---|---|---|---|
 | PGA TOUR | `pga` | vendor tournament id | bare player id | `GOLF` | `pga-*` |
-| NFL | `nfl` | `<season>` (regular season, weeks by slot code), `nfl-<season>-postseason` | raw team id | `GAME` | `nfl-*` |
+| NFL | `nfl` | `<season>` (regular season and postseason, each event read by its slots' codes) | raw team id | `GAME` | `nfl-*` |
 | College Football Playoff | `ncaaf` | `ncaaf-<season>-cfp` | raw team id | `GAME` | `ncaaf-*` |
 | NCAA men / women | `ncaab` / `ncaaw` | `ncaab-<season>-tournament`, `ncaaw-…` | raw team id | `GAME` | `ncaa-tournament-*` |
 | NBA / NHL / MLB / WNBA playoffs | `nba` / `nhl` / `mlb` / `wnba` | `<league>-<season>-postseason` | raw team id | `GAME`, as series | `<league>-*`, `series-playoffs*.ts` |

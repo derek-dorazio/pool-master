@@ -12,7 +12,7 @@
  *    read, this season's tournaments, NFL events and College Football Playoffs, NCAA men's and women's tournaments and the NBA playoffs, Premier
  *    League matchweeks and the World Cup's knockout bracket, every NFL, college football, NBA and Division I basketball team, men's and women's, the Premier
  *    League's teams, the World Cup's nations, for `--tournament` (a finished stroke-play tournament is
- *    best) its field and its scores, and for `--game-event` (`nfl-2025-postseason`,
+ *    best) its field and its scores, and for `--game-event` (an id an event is still read by:
  *    `ncaaf-2025-cfp`, `ncaab-2025-tournament`, `ncaaw-2025-tournament`, `nba-2025-postseason`, `nhl-2024-postseason`, `mlb-2025-postseason`, `wnba-2025-postseason`, `epl-2026-matchweek-11` or `fifa-wc-2026-knockout`, say) its teams and its game scores. Every response is parsed with
  *    the same schemas a sync uses, so a field that drifted fails here with the path that broke.
  *

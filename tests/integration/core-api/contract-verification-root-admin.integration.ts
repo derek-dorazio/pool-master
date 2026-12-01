@@ -122,7 +122,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 
@@ -1685,6 +1685,8 @@ describe('Contract verification (root admin)', () => {
     const [seasonId] = await syncSeasonsTo(prisma, synced.id, sportLeagueProviderMappingId, [2085]);
     // Each tournament plays a slot of the Season a template lists, so the sync creates its event.
     for (const code of [`${tour}-alpha`, `${tour}-bravo`]) await syncSlotsFor(prisma, { sportLeagueId: synced.id, sportLeagueProviderMappingId, code, seasonIds: [seasonId] });
+    // A tour's tournaments each make an event of their own (#2182).
+    await prisma.sportLeagueCompetition.updateMany({ where: { sportLeagueId: synced.id }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
     const unsynced = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Sync Now Manual Tour ${stamp}` } });
 
     try {
