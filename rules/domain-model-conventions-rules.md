@@ -448,9 +448,12 @@ it drifts from the schema; the comment changes in the same diff as the column.
 | `UPDATED` | Changed later by its source's actions |
 | `UNKNOWN` | Not established from the code; raised as a finding |
 
-A comment states what the code does. Where that contradicts a rule or a plan, the comment still
-says what the code does, and the contradiction is a finding raised on its own
-(`workflow-rules.md` §1 *Name the kind of every question*). A change to a field's type,
+A comment documents the target, never a defect. Where a model or field has a filed refactor
+ticket, its comment adds a line `PENDING REFACTOR #<N>: <what it should be>; do not copy or
+extend.`, so nobody builds on the thing the ticket removes. Where the code contradicts a rule or
+a plan and no ticket exists, the comment says only what the code does, and the contradiction is
+raised as a finding of its own (`workflow-rules.md` §1 *Name the kind of every question*), never
+written up as correct. A change to a field's type,
 optionality, default or relation is a change to its fact, so its comment is re-read and changed
 in the same diff.
 
