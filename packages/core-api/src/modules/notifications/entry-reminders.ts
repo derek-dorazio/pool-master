@@ -48,7 +48,8 @@ import {
   MatchStatus,
   SQUARES_GRID_SIZE,
   SelectionType,
-  contestEntryEventStatus,
+  contestEntrySlotStatus,
+  entrySlotOfEvent,
   getTieredRosterSize,
   type Contest,
   type ContestEntry,
@@ -287,7 +288,8 @@ export class EntryReminders implements DueNotifications {
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, summary.sportLeagueName);
     const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.selectionType);
-    const entryCount = entries.filter((entry) => contestEntryEventStatus(entry, sportEvent.id) === ContestEntryStatus.SUBMITTED).length;
+    const entrySlotId = entrySlotOfEvent(contest, sportEvent.id);
+    const entryCount = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED).length;
     for (const { user, standing } of recipients) {
       await this.deps.email.send('CONTEST_ENTRY_REMINDER', {
         to: emailRecipientOf(user),
@@ -371,8 +373,9 @@ export class EntryReminders implements DueNotifications {
       : new Set<string>();
     const submitted = new Set<string>();
     const drafts = new Map<string, ContestEntry[]>();
+    const entrySlotId = entrySlotOfEvent(due.contest, due.sportEvent.id);
     for (const entry of entries.filter((candidate) => !out.has(candidate.id))) {
-      const isSubmitted = contestEntryEventStatus(entry, due.sportEvent.id) === ContestEntryStatus.SUBMITTED;
+      const isSubmitted = contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED;
       for (const userId of ownersOf(entry)) {
         if (isSubmitted) submitted.add(userId);
         else drafts.set(userId, [...(drafts.get(userId) ?? []), entry]);

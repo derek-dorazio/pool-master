@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -173,7 +174,7 @@ describe('SDK Functional: bowl games (#2154)', () => {
     const pickEmId = expectDefined(pickEm.data).contest.id;
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId: pickEmId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const pickEmEntryId = expectDefined((await enterContest({ client: member.client, path: { contestId: pickEmId } })).data).entry.id;
-    const week = { contestId: pickEmId, entryId: pickEmEntryId, sportEventId: event.id };
+    const week = await entrySlotPath(member.client, pickEmId, pickEmEntryId, event.id);
     const games = expectDefined((await getGamePicks({ client: member.client, path: week })).data).games;
     expect(games.map((game) => game.matchNumber)).toEqual([1, 2]);
     const matches = await getFunctionalPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, include: { sides: true }, orderBy: { matchNumber: 'asc' } });

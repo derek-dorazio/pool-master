@@ -35,6 +35,7 @@ import {
   expectFunctionalError,
   getFunctionalPrisma,
 } from './setup';
+import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
@@ -188,7 +189,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
 
     const entryId = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id;
     const memberEntryId = expectDefined((await enterContest({ client: member.client, path: { contestId } })).data).entry.id;
-    const week = { contestId, entryId, sportEventId: eventId };
+    const week = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) };
     const pick = (game: typeof game1, side: 'home' | 'away', confidence: number) => ({
       sportEventRoundMatchId: game.id,
       sportEventParticipantId: expectDefined(side === 'home' ? rowSideTeam(game, HOME_SIDE) : rowSideTeam(game, AWAY_SIDE)),

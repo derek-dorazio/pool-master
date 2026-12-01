@@ -8,6 +8,7 @@ import {
 import { closeFieldParticipant, correctFieldParticipant, openFieldParticipant } from './helpers/event-field';
 import { setEventSlotsInSlotsTab } from './helpers/event-slots';
 import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
+import { entrySlotRoute } from './helpers/entry-slots';
 import { addTestParticipants } from './helpers/test-participants';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { createTestEvent, findSeededSportLeague } from './helpers/test-event';
@@ -623,7 +624,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
         page,
         'contest-entry-submit',
         'POST',
-        `/api/v1/selections/${state.contestId}/entries/${state.entryId}/events/${state.eventId}/submit`,
+        `${await entrySlotRoute(page.request, state.contestId, state.entryId, state.eventId)}/submit`,
       );
     });
 
@@ -690,7 +691,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
         page,
         'contest-entry-submit',
         'POST',
-        `/api/v1/selections/${budgetContestId}/entries/${state.budgetEntryId}/events/${state.eventId}/submit`,
+        `${await entrySlotRoute(page.request, budgetContestId, state.budgetEntryId, state.eventId)}/submit`,
       );
       await expect(page.getByTestId(`contest-board-entry-${state.budgetEntryId}`)).toBeVisible();
     });

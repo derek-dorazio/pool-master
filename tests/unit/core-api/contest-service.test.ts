@@ -118,34 +118,40 @@ const DEFAULT_ENTRY_WITH_SQUAD = {
   squadId: 'squad-1',
   entryNumber: 1,
   name: "Derek's Squad 1",
-  events: [{ sportEventId: 'event-1', status: 'SUBMITTED' as const }],
+  slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' as const }],
   tiebreakerValue: undefined,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-01'),
   squadName: "Derek's Squad",
 };
 
+/** An event's one covered slot, the contest's row for it named after the event (#2016). */
+function coveredSlotOfEvent(sportEventId: string) {
+  return { ...buildCoveredSlot({ sportEventId }), contestSeasonSlotId: `slot-of-${sportEventId}` };
+}
+
 function createMockEntryRepo(overrides: Partial<ContestEntryRepository> = {}): ContestEntryRepository {
   return fakeContestEntryRepo({
     findByIdWithSquad: jest.fn().mockResolvedValue(DEFAULT_ENTRY_WITH_SQUAD),
     findByContestWithSquad: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]),
-    create: mockFn<ContestEntryRepository['create']>(async (input) => ({
+    create: mockFn<ContestEntryRepository['create']>(async ({ contestSeasonSlotIds, tiebreakerValue: _tiebreaker, ...input }) => ({
       status: 'created',
       entry: {
         ...input,
-        events: [],
+        slots: contestSeasonSlotIds.map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: 'DRAFT' as const })),
         id: 'entry-1',
         createdAt: new Date('2026-01-01'),
         updatedAt: new Date('2026-01-01'),
       },
     })),
-    update: mockFn<ContestEntryRepository['update']>(async (id, updates) => ({
+    update: mockFn<ContestEntryRepository['update']>(async (id, { tiebreakerValue, ...updates }) => ({
       id,
       contestId: 'contest-1',
       squadId: 'squad-1',
       entryNumber: 1,
       name: 'Ace Squad Entry 1',
-      events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+      // The adapter keeps a roster entry's tiebreaker on its one slot row (#2016).
+      slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED', ...(tiebreakerValue !== undefined && tiebreakerValue !== null && { tiebreakerValue }) }],
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
       ...updates,
@@ -278,7 +284,7 @@ const UNSUBMITTED_ENTRY = {
   squadId: 'squad-1',
   entryNumber: 1,
   name: "Derek's Squad 1",
-  events: [{ sportEventId: 'event-1', status: 'SUBMITTED' as const }],
+  slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' as const }],
   tiebreakerValue: undefined,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-01'),
@@ -288,7 +294,8 @@ const UNSUBMITTED_ENTRY = {
 function submittedEntry(tiebreakerValue: number) {
   return {
     ...DEFAULT_ENTRY_WITH_SQUAD,
-    tiebreakerValue,
+    // A roster entry's tiebreaker sits on its one slot row (#2016).
+    slots: [{ ...DEFAULT_ENTRY_WITH_SQUAD.slots[0], tiebreakerValue }],
     updatedAt: new Date('2026-01-02T12:00:00.000Z'),
   };
 }
@@ -914,7 +921,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 1,
             name: "Derek's Squad 1",
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
           },
@@ -1019,7 +1026,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 1,
             name: "Derek's Squad 1",
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
           },
@@ -1100,6 +1107,7 @@ describe('ContestService', () => {
         id: 'contest-1',
         leagueId: 'league-1',
         sportEventIds: ['event-1'],
+        coveredSlots: [coveredSlotOfEvent('event-1')],
         status: ContestStatus.ACTIVE,
       });
       const contestRepo = createMockContestRepo({
@@ -1183,7 +1191,7 @@ describe('ContestService', () => {
             name: 'Never Submitted Entry',
             squadId: 'squad-3',
             squadName: 'Still Drafting',
-            events: [{ sportEventId: 'event-1', status: 'DRAFT' as const }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'DRAFT' as const }],
           },
         ]),
       });
@@ -1254,7 +1262,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 1,
             name: "Derek's Squad 1",
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
           },
@@ -1307,7 +1315,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 1,
             name: "Derek's Squad 1",
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
           },
@@ -1317,7 +1325,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 2,
             name: "Derek's Squad 2",
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
           },
@@ -1328,7 +1336,7 @@ describe('ContestService', () => {
           squadId: 'squad-1',
           entryNumber: id === 'entry-1' ? 1 : 2,
           name: updates.name ?? "Derek's Squad 1",
-          events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+          slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
           createdAt: new Date('2026-01-01'),
           updatedAt: new Date('2026-01-02'),
         })),
@@ -1383,7 +1391,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 1,
             name: "Derek's Squad 1",
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             tiebreakerValue: null,
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
@@ -1394,7 +1402,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 2,
             name: 'Second Bullet',
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             tiebreakerValue: null,
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
@@ -1466,7 +1474,7 @@ describe('ContestService', () => {
     });
 
     it('updates the contest-entry tiebreaker prediction without renaming the entry', async () => {
-      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN, coveredSlots: [coveredSlotOfEvent('event-1')] });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
         findById: jest.fn().mockResolvedValue(contest),
@@ -1482,7 +1490,7 @@ describe('ContestService', () => {
             squadId: 'squad-1',
             entryNumber: 1,
             name: "Derek's Squad 1",
-            events: [{ sportEventId: 'event-1', status: 'SUBMITTED' }],
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
             tiebreakerValue: null,
             createdAt: new Date('2026-01-01'),
             updatedAt: new Date('2026-01-01'),
@@ -1490,8 +1498,7 @@ describe('ContestService', () => {
         ]),
       });
       entryRepo.findByIdWithSquad = jest.fn().mockResolvedValue({
-        ...DEFAULT_ENTRY_WITH_SQUAD,
-        tiebreakerValue: 271,
+        ...submittedEntry(271),
         updatedAt: new Date('2026-01-02'),
       });
       const service = buildService({
@@ -1519,6 +1526,7 @@ describe('ContestService', () => {
         id: 'contest-1',
         leagueId: 'league-1',
         sportEventIds: ['event-1'],
+        coveredSlots: [coveredSlotOfEvent('event-1')],
         name: 'Masters Pick 2',
         status: ContestStatus.OPEN,
       });
@@ -1998,6 +2006,8 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       id: 'contest-1',
       leagueId: 'league-1',
       sportEventIds: ['event-1'],
+      // Each event's one covered slot (#2016); a roster entry's row sits on the first.
+      coveredSlots: (overrides.sportEventIds ?? ['event-1']).map(coveredSlotOfEvent),
       status: ContestStatus.ACTIVE,
       ...overrides,
     })),
@@ -2138,7 +2148,8 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       name: `Entry ${entryNumber}`,
       squadId: `squad-${entryNumber}`,
       squadName: `Team ${entryNumber}`,
-      events: submittedIn.map((sportEventId) => ({ sportEventId, status: 'SUBMITTED' as const })),
+      // A roster entry keeps one row, on the first event's slot (#2016): submitted once it submitted any event.
+      slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: submittedIn.length > 0 ? 'SUBMITTED' as const : 'DRAFT' as const }],
     });
     const settledRow = (contestEntryId: string, sportEventId: string, position: number, score: number) => ({
       id: `standing-${contestEntryId}-${sportEventId}`,
@@ -2174,7 +2185,13 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
         sportEvents: fakeSportEventRepo({
           findByIds: jest.fn().mockImplementation(async (ids: readonly string[]) => options.events.filter(({ id }) => ids.includes(id))),
         }),
-        entries: createMockEntryRepo({ findByContestWithSquad: jest.fn().mockResolvedValue(options.entries) }),
+        // Each entry's one row sits on the contest's first covered slot.
+        entries: createMockEntryRepo({
+          findByContestWithSquad: jest.fn().mockResolvedValue(options.entries.map((row) => ({
+            ...row,
+            slots: row.slots.map((slot) => ({ ...slot, contestSeasonSlotId: `slot-of-${expectDefined(options.events[0]).id}` })),
+          }))),
+        }),
         eventStandings: fakeContestEntryEventStandingRepo({ findByContest: jest.fn().mockResolvedValue(options.eventStandings) }),
         standings: fakeContestEntryStandingRepo({ findByContest: jest.fn().mockResolvedValue([]) }),
         picks: fakeContestEntryPickRepo({
@@ -2189,7 +2206,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       });
     }
 
-    it('shows the latest live event: a settled event from its frozen standings, nothing from a cancelled one, and an entry that skipped the live event by its settled standing alone, until the next event starts', async () => {
+    it('shows the latest live event: a settled event from its frozen standings, nothing from a cancelled one, and an entry with no picks in the live event unscored there, until the next event starts', async () => {
       const snapshots = new InMemoryLeaderboardSnapshots<StoredLeaderboard>();
       const service = multiEventService({
         events: [SETTLED, CANCELLED, LIVE, NEXT, LATER],
@@ -2206,7 +2223,9 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       expect(first).toMatchObject({ squadId: 'squad-1', squadName: 'Team 1', totalScore: -11 });
       expect(first.events.map((result) => result.sportEventId)).toEqual(['event-1', 'event-3']);
       const skipped = expectDefined(board.entries.find((row) => row.entryId === 'entry-2'));
-      expect(skipped.events.map((result) => result.sportEventId)).toEqual(['event-1']);
+      // A roster entry's one row enters it for every event (#2016): with no picks in the live event it scores nothing there.
+      expect(skipped.events.map((result) => result.sportEventId)).toEqual(['event-1', 'event-3']);
+      expect(skipped.totalScore).toBe(-3);
       expect([...snapshots.rows.values()].map((row) => row.validUntil)).toEqual([NEXT.startDate]);
     });
 
@@ -2474,17 +2493,18 @@ describe('ContestService boards read for emails and my entries', () => {
     });
   });
 
-  it('lists an entry\'s events in its contest\'s order, with an event the contest no longer covers last', async () => {
+  it('lists an entry\'s slot rows in its contest\'s covered-slot order, with a slot the contest no longer covers last', async () => {
+    const coveredSlots = ['1', '2'].map((number) => buildCoveredSlot({ seasonSlotId: `season-slot-${number}`, sportEventId: `event-${number}` }));
     const service = buildService({
-      contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(activeContest({ sportEventIds: ['event-1', 'event-2'] })) }),
+      contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(activeContest({ selectionType: SelectionType.PICK_EM, sportEventIds: ['event-1', 'event-2'], coveredSlots })) }),
       memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ leagueId: 'league-1', userId: 'user-1' })) }),
       entries: createMockEntryRepo({
         findByIdWithSquad: jest.fn().mockResolvedValue({
           ...DEFAULT_ENTRY_WITH_SQUAD,
-          events: [
-            { sportEventId: 'event-removed', status: 'SUBMITTED' as const },
-            { sportEventId: 'event-2', status: 'SUBMITTED' as const },
-            { sportEventId: 'event-1', status: 'SUBMITTED' as const },
+          slots: [
+            { contestSeasonSlotId: 'contest-slot-removed', status: 'SUBMITTED' as const },
+            { contestSeasonSlotId: 'contest-slot-season-slot-2', status: 'SUBMITTED' as const },
+            { contestSeasonSlotId: 'contest-slot-season-slot-1', status: 'SUBMITTED' as const },
           ],
         }),
       }),
@@ -2492,7 +2512,7 @@ describe('ContestService boards read for emails and my entries', () => {
 
     const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
-    expect(entry.events.map((event) => event.sportEventId)).toEqual(['event-1', 'event-2', 'event-removed']);
+    expect(entry.slots.map((slot) => slot.contestSeasonSlotId)).toEqual(['contest-slot-season-slot-1', 'contest-slot-season-slot-2', 'contest-slot-removed']);
   });
 });
 

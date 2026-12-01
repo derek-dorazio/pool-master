@@ -145,7 +145,7 @@ describe('EntryReceipts', () => {
     const closed = world.addUser({ firstName: 'Cal', lastName: 'Closed', isActive: false });
     world.addMember(league.id, closed.id);
     world.addSquadMember(squad.id, closed.id);
-    const created = await world.entryRepo().create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Entry 1', tiebreakerValue: null }, { entriesPerContest: () => null });
+    const created = await world.entryRepo().create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null });
     if (created.status !== 'created') throw new Error('entry not created');
     return { contest, event, entry: created.entry, owners };
   }
@@ -153,6 +153,7 @@ describe('EntryReceipts', () => {
   function view(base: { contestId: string; entryId: string; sportEventId: string }, overrides: Partial<GamePicksView>): GamePicksView {
     return {
       ...base,
+      contestSeasonSlotId: 'contest-slot-week',
       entryName: 'Entry 1',
       selectionType: SelectionType.PICK_EM,
       mode: null,
@@ -394,7 +395,7 @@ describe('EntryReceipts', () => {
 
     it('sends every active owner of each entry with a box its boxes\' numbers by team, once, and nothing to an entry without one', async () => {
       const { contest, entry, owners } = await entryIn(SelectionType.SQUARES, { name: 'Super Bowl', sport: Sport.FOOTBALL, startDate: KICKOFF });
-      const empty = await world.entryRepo().create({ contestId: contest.id, squadId: entry.squadId, entryNumber: 2, name: 'Entry 2', tiebreakerValue: null }, { entriesPerContest: () => null });
+      const empty = await world.entryRepo().create({ contestId: contest.id, squadId: entry.squadId, entryNumber: 2, name: 'Entry 2', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null });
       if (empty.status !== 'created') throw new Error('entry not created');
       const board = drawnBoard(contest.id, [
         { rowIndex: 0, columnIndex: 0, contestEntryId: entry.id },
@@ -419,7 +420,7 @@ describe('EntryReceipts', () => {
       const otherOwner = world.addUser({ firstName: 'Otto', lastName: 'Owner' });
       world.addMember(contest.leagueId, otherOwner.id);
       world.addSquadMember(otherSquad.id, otherOwner.id);
-      const other = await world.entryRepo().create({ contestId: contest.id, squadId: otherSquad.id, entryNumber: 1, name: 'Other', tiebreakerValue: null }, { entriesPerContest: () => null });
+      const other = await world.entryRepo().create({ contestId: contest.id, squadId: otherSquad.id, entryNumber: 1, name: 'Other', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null });
       if (other.status !== 'created') throw new Error('entry not created');
       const reads = { squadMemberships: world.squadMembershipRepo(), users: world.userRepo() };
       const membershipReads = jest.spyOn(reads.squadMemberships, 'findBySquads');
@@ -442,7 +443,7 @@ describe('EntryReceipts', () => {
       const otherOwner = world.addUser({ firstName: 'Otto', lastName: 'Owner' });
       world.addMember(contest.leagueId, otherOwner.id);
       world.addSquadMember(otherSquad.id, otherOwner.id);
-      const other = await world.entryRepo().create({ contestId: contest.id, squadId: otherSquad.id, entryNumber: 1, name: 'Other', tiebreakerValue: null }, { entriesPerContest: () => null });
+      const other = await world.entryRepo().create({ contestId: contest.id, squadId: otherSquad.id, entryNumber: 1, name: 'Other', contestSeasonSlotIds: world.entrySlotIdsOfContest(contest.id) }, { entriesPerContest: () => null });
       if (other.status !== 'created') throw new Error('entry not created');
       const writes = jest.spyOn(outbox, 'recordMany');
 

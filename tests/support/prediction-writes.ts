@@ -11,7 +11,7 @@ import type {
  */
 export function writePicks(
   predictions: Pick<ContestEntryMatchPredictionRepository, 'save'>,
-  { contestEntryId, sportEventId, at, ...change }: { contestEntryId: string; sportEventId: string; at: Date } & ContestEntryMatchPredictionChange,
+  { contestEntryId, sportEventId, contestSeasonSlotId, at, ...change }: { contestEntryId: string; sportEventId: string; contestSeasonSlotId: string; at: Date } & ContestEntryMatchPredictionChange,
 ): Promise<ContestEntryMatchPredictionSaveResult> {
-  return predictions.save({ contestEntryId, sportEventId, at, decide: () => change });
+  return predictions.save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide: () => change });
 }

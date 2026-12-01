@@ -51,6 +51,8 @@ import type {
   User,
 } from '@poolmaster/shared/domain';
 import {
+  entrySlotIdsOf,
+  entrySlotOfEvent,
   hasSportEventStarted,
   isOverSportLeagueCap,
   ContestEntryStatus,
@@ -234,6 +236,18 @@ export class InMemoryContestWorld {
     return sportEventIds.flatMap((sportEventId) => [...this.seasonSlots]
       .filter(([, slot]) => slot.sportEventId === sportEventId)
       .map(([seasonSlotId]) => seasonSlotId));
+  }
+
+  /** The slots an entry of the contest gets a row on (`entrySlotIdsOf`), as the service hands them to the create. */
+  entrySlotIdsOfContest(contestId: string): string[] {
+    const contest = this.contests.get(contestId);
+    if (!contest) throw new Error(`No contest ${contestId}`);
+    return entrySlotIdsOf(contest);
+  }
+
+  /** The coverage a contest on these events reads: every Season slot of theirs (`addContest`'s default). */
+  coverageOfEvents(sportEventIds: readonly string[]): Pick<Contest, 'sportEventIds' | 'coveredSeasonSlotIds' | 'coveredSlotDefinitionIds' | 'coveredSlots'> {
+    return this.coverageOf(this.slotsOfEvents(sportEventIds));
   }
 
   /** A contest's events and coverage from its covered Season slots, as the adapter reads them. */
@@ -515,13 +529,15 @@ export class InMemoryContestWorld {
             this.picks.delete(pickId);
           }
         }
+        // The adapter keeps each entry's rows on the slots `entrySlotIdsOf` names, adding DRAFT rows.
+        const rowSlotIds = entrySlotIdsOf({ selectionType: existing.selectionType, coveredSlots: coverage.coveredSlots });
         for (const entry of this.entries.values()) {
           if (entry.contestId !== id) continue;
-          const kept = entry.events.filter((event) => !removed.includes(event.sportEventId));
-          const added = sportEventIds
-            .filter((eventId) => !kept.some((event) => event.sportEventId === eventId))
-            .map((sportEventId) => ({ sportEventId, status: 'DRAFT' as const }));
-          this.entries.set(entry.id, { ...entry, events: [...kept, ...added] });
+          const kept = entry.slots.filter((slot) => rowSlotIds.includes(slot.contestSeasonSlotId));
+          const added = rowSlotIds
+            .filter((slotId) => !kept.some((slot) => slot.contestSeasonSlotId === slotId))
+            .map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: 'DRAFT' as const }));
+          this.entries.set(entry.id, { ...entry, slots: [...kept, ...added] });
         }
         return true;
       },
@@ -570,26 +586,34 @@ export class InMemoryContestWorld {
   }
 
   /**
-   * Sets an entry's status for one event as a submit or a pick change writes it: `submittedAt`
+   * Sets an entry's status for one slot as a submit or a pick change writes it: `submittedAt`
    * stamped for SUBMITTED, cleared for DRAFT, the row's tiebreaker kept. Test setup, and the
    * game-picks fake's write.
    */
-  setEntryEventStatus(id: string, sportEventId: string, status: ContestEntryStatus, at: Date): ContestEntry {
+  setEntrySlotStatus(id: string, contestSeasonSlotId: string, status: ContestEntryStatus, at: Date): ContestEntry {
     const existing = this.entries.get(id);
     if (!existing) throw new Error(`Record to update not found: entry ${id}`);
-    const kept = existing.events.find((row) => row.sportEventId === sportEventId)?.tiebreakerValue;
-    const event = {
-      sportEventId,
+    const kept = existing.slots.find((row) => row.contestSeasonSlotId === contestSeasonSlotId)?.tiebreakerValue;
+    const slot = {
+      contestSeasonSlotId,
       status,
       ...(status === 'SUBMITTED' && { submittedAt: at }),
       ...(kept !== undefined && { tiebreakerValue: kept }),
     };
     const updated: ContestEntry = {
       ...existing,
-      events: [...existing.events.filter((row) => row.sportEventId !== sportEventId), event],
+      slots: [...existing.slots.filter((row) => row.contestSeasonSlotId !== contestSeasonSlotId), slot],
     };
     this.entries.set(id, updated);
     return updated;
+  }
+
+  /** Sets an entry's status for the slot holding one of its contest's events (`entrySlotOfEvent`). */
+  setEntryEventStatus(id: string, sportEventId: string, status: ContestEntryStatus, at: Date): ContestEntry {
+    const contest = this.contests.get(this.entries.get(id)?.contestId ?? '');
+    const slotId = contest ? entrySlotOfEvent(contest, sportEventId) : null;
+    if (slotId === null) throw new Error(`No entry slot for event ${sportEventId} on entry ${id}`);
+    return this.setEntrySlotStatus(id, slotId, status, at);
   }
 
   entryRepo(): ContestEntryRepository {
@@ -605,8 +629,8 @@ export class InMemoryContestWorld {
           .filter((entry) =>
             entry.contestId === contestId
             && (options?.submittedFor === undefined
-              || entry.events.some((event) =>
-                event.sportEventId === options.submittedFor && event.status === 'SUBMITTED')))
+              || entry.slots.some((slot) =>
+                slot.contestSeasonSlotId === options.submittedFor && slot.status === 'SUBMITTED')))
           .sort((left, right) => this.byEntryOrder(left, right))
           .map((entry) => this.withSquad(entry)),
       findByContestsWithSquad: async (contestIds) =>
@@ -630,7 +654,7 @@ export class InMemoryContestWorld {
           .map((entry) => this.withSquad(entry)),
       countForContest: async (contestId) => {
         const all = [...this.entries.values()].filter((entry) => entry.contestId === contestId);
-        const submitted = all.filter((entry) => entry.events.some((event) => event.status === ContestEntryStatus.SUBMITTED));
+        const submitted = all.filter((entry) => entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED));
         return {
           submittedEntryCount: submitted.length,
           enteredSquadCount: new Set(submitted.map((entry) => entry.squadId)).size,
@@ -641,7 +665,7 @@ export class InMemoryContestWorld {
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId).length])),
       countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
-          && entry.events.some((event) => event.status === ContestEntryStatus.SUBMITTED)).length])),
+          && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
       create: async (input, limits) => {
         // The adapter refuses an entry once the contest is drawn, or holds its plan's entries.
         if (this.contests.get(input.contestId)?.drawnAt !== undefined) return { status: 'contestDrawn' };
@@ -661,11 +685,15 @@ export class InMemoryContestWorld {
           throw new UniqueConstraintViolation('contest_entries(contest_id, squad_id, entry_number)');
         }
         const now = this.tick();
+        const { contestSeasonSlotIds, tiebreakerValue, ...fields } = input;
         const entry: ContestEntry = {
-          ...input,
-          // The adapter gives a new entry a DRAFT status in each of its contest's events.
-          events: (this.contests.get(input.contestId)?.sportEventIds ?? [])
-            .map((sportEventId) => ({ sportEventId, status: 'DRAFT' as const })),
+          ...fields,
+          // The adapter gives a new entry a DRAFT row on each slot it is given, the tiebreaker on each.
+          slots: contestSeasonSlotIds.map((contestSeasonSlotId) => ({
+            contestSeasonSlotId,
+            status: 'DRAFT' as const,
+            ...(tiebreakerValue !== undefined && tiebreakerValue !== null && { tiebreakerValue }),
+          })),
           id: this.nextId('entry'),
           createdAt: now,
           updatedAt: now,
@@ -676,7 +704,12 @@ export class InMemoryContestWorld {
       update: async (id, updates) => {
         const existing = this.entries.get(id);
         if (!existing) throw new Error(`Record to update not found: entry ${id}`);
-        const updated = { ...existing, ...updates, updatedAt: this.tick() };
+        const { tiebreakerValue, ...fields } = updates;
+        // The adapter writes a tiebreaker onto the entry's slot rows (a roster entry has one).
+        const slots = tiebreakerValue === undefined
+          ? existing.slots
+          : existing.slots.map((slot) => ({ ...slot, tiebreakerValue: tiebreakerValue ?? undefined }));
+        const updated = { ...existing, ...fields, slots, updatedAt: this.tick() };
         this.entries.set(id, updated);
         return updated;
       },

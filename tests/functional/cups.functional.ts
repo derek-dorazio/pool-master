@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
 import {
   acceptInvitation,
@@ -186,7 +187,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
         for (const runner of lineup) {
           await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(runner) } });
         }
-        expect((await submitContestEntry({ client, path: { contestId, entryId, sportEventId: eventId } })).response?.status).toBe(200);
+        expect((await submitContestEntry({ client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       }
     };
 

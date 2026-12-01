@@ -1,7 +1,9 @@
 import { legacyMatch } from '../../support/match-sides';
+import { buildCoveredSlot } from '../../factories';
 import {
   ContestEntryStatus,
   MatchStatus,
+  SelectionType,
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
@@ -18,6 +20,19 @@ import {
 
 const NOW = new Date('2026-09-20T00:00:00.000Z');
 
+/** The contest's row for a week's one Season slot (#2016): where an entry's status for the week sits. */
+const slotOfWeek = (sportEventId: string) => `contest-slot-season-slot-${sportEventId}`;
+
+/** A survivor contest covering each week's one Season slot. */
+function survivorContest(sportEventIds: string[]) {
+  return {
+    id: 'survivor',
+    selectionType: SelectionType.SURVIVOR,
+    sportEventIds,
+    coveredSlots: sportEventIds.map((sportEventId) => buildCoveredSlot({ seasonSlotId: `season-slot-${sportEventId}`, sportEventId })),
+  };
+}
+
 function week(id: string, startDate: Date, overrides: Partial<SportEvent> = {}): SportEvent {
   return { id, name: id, startDate, status: SportEventStatus.SCHEDULED, roundCount: 0, sport: 'FOOTBALL', ...overrides } as SportEvent;
 }
@@ -29,7 +44,7 @@ function game(id: string, sportEventId: string, roundNumber = 1): SportEventRoun
 function entry(id: string, entryNumber: number, submittedFor: string[]): ContestEntryWithSquad {
   return {
     id, contestId: 'survivor', squadId: `squad-${id}`, squadName: `Squad ${id}`, entryNumber, name: `Entry ${id}`,
-    events: submittedFor.map((sportEventId) => ({ sportEventId, status: ContestEntryStatus.SUBMITTED })),
+    slots: submittedFor.map((sportEventId) => ({ contestSeasonSlotId: slotOfWeek(sportEventId), status: ContestEntryStatus.SUBMITTED })),
     createdAt: NOW, updatedAt: NOW,
   };
 }
@@ -48,7 +63,7 @@ describe('loadSurvivorWeeks', () => {
     const kickoff = new Date('2026-09-27T17:00:00.000Z');
     const weeks = await loadSurvivorWeeks(
       deps([week('week-b', kickoff), week('week-a', kickoff)], [game('g1', 'week-a')]),
-      { sportEventIds: ['week-b', 'week-a'] },
+      survivorContest(['week-b', 'week-a']),
       NOW,
     );
 
@@ -69,7 +84,7 @@ describe('loadSurvivorSeason', () => {
 
     const season = await loadSurvivorSeason(
       deps([started], [game('g1', 'week-1')], [entry('idle', 1, ['week-1']), entry('picker', 2, ['week-1'])], [stray]),
-      { id: 'survivor', sportEventIds: ['week-1'] },
+      survivorContest(['week-1']),
       NOW,
       1,
     );

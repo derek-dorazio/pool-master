@@ -1073,7 +1073,7 @@ export async function cleanupTestData(): Promise<void> {
   // Every event goes, so every contest's link to one goes first (#713): those rows hold RESTRICT
   // foreign keys to the event, where a contest's single event column used to be set null.
   await prisma.contestEntryEventStanding.deleteMany();
-  await prisma.contestEntryEvent.deleteMany();
+  // Entries' slot rows go with the covered slots they sit on (#2016).
   await prisma.contestSeasonSlot.deleteMany();
   await prisma.sportEvent.deleteMany();
   // A sport league that a contest template names is reference data (auto racing's series, seeded

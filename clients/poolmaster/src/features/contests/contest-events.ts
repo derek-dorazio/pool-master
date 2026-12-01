@@ -46,11 +46,24 @@ export function eventOfCurrentSlot(contest: CoverageOf & Pick<ContestDto, 'curre
   return eventOfSlot(contest, currentSlot(contest));
 }
 
-/** An entry's status for one event: not submitted until that event's picks are. */
+/**
+ * An entry's status for one event, kept on the event's entry slot (`entrySlotId`, #2016): not
+ * submitted until that slot's picks are.
+ */
 export function entryEventStatus(
-  entry: Pick<ContestEntryDto, 'events'>,
+  entry: Pick<ContestEntryDto, 'slots'>,
+  contest: Pick<ContestDto, 'sportEvents'>,
   sportEventId: string | null | undefined,
 ): ContestEntryStatus {
-  return entry.events.find((event) => event.sportEventId === sportEventId)?.status ?? ContestEntryStatus.DRAFT;
+  const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId);
+  return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.status ?? ContestEntryStatus.DRAFT;
 }
 
+/**
+ * The entry slot an event of the contest is picked and submitted on (#2016), as the API names it
+ * (`entrySlotId`): what the game-pick and submit routes, and their query keys, are keyed by.
+ * Null for an event the contest does not cover.
+ */
+export function entrySlotIdOfEvent(contest: Pick<ContestDto, 'sportEvents'>, sportEventId: string | null | undefined): string | null {
+  return contest.sportEvents.find((event) => event.sportEventId === sportEventId)?.entrySlotId ?? null;
+}

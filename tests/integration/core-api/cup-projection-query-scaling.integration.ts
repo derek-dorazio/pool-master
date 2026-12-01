@@ -24,7 +24,7 @@ import { expectConstantQueries } from '../query-scaling';
 import { oneEventSlotId } from '../../support/test-slots';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam, type MatchRowWithSides } from '../../support/match-rows';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, entrySlotsCreate } from '../../support/contest-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 
 // No mocks.
@@ -120,7 +120,7 @@ function liveRosterContest(selectionType: RosterType, { tied = false }: { tied?:
           squadId: squad.id,
           entryNumber: 1,
           name: squad.name,
-          events: { create: { sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date(event.startDate.getTime() - DAY) } },
+          slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date(event.startDate.getTime() - DAY) }),
         },
       });
       entryIds.push(entry.id);
@@ -167,7 +167,7 @@ function livePredictionContest(selectionType: typeof SelectionType.PICK_EM | typ
     const games = selectionType === SelectionType.SURVIVOR ? week.games.slice(0, 1) : week.games;
     for (const [team, squad] of seeded.squads.entries()) {
       const entry = await prisma.contestEntry.create({
-        data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: { sportEventId: week.event.id } } },
+        data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
       });
       await savePicks(entry.id, week.event, games.map((game) => ({ game, sideNumber: team === 0 ? HOME_SIDE : AWAY_SIDE })));
     }
@@ -220,7 +220,7 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
   ];
   for (const [team, squad] of seeded.squads.entries()) {
     const entry = await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: { sportEventId: event.id } } },
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
     await savePicks(entry.id, event, expectDefined(picksOf[team]));
   }
@@ -229,9 +229,11 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
 
 /** The entry's submitted picks: the team on side `sideNumber` of each `game` to win it. */
 async function savePicks(contestEntryId: string, event: { id: string; startDate: Date }, picks: readonly { game: MatchRowWithSides; sideNumber: number }[]) {
+  const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: contestEntryId }, select: { contestId: true } });
   await writePicks(new PrismaContestEntryMatchPredictionRepository(getPrisma()), {
     contestEntryId,
     sportEventId: event.id,
+    contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, event.id),
     saves: picks.map(({ game, sideNumber }) => ({
       sportEventRoundMatchId: game.id,
       sportEventParticipantId: expectDefined(rowSideTeam(game, sideNumber) ?? undefined),
@@ -239,7 +241,7 @@ async function savePicks(contestEntryId: string, event: { id: string; startDate:
       confidence: null,
     })),
     clearedMatchIds: [],
-    eventStatus: ContestEntryStatus.SUBMITTED,
+    slotStatus: ContestEntryStatus.SUBMITTED,
     at: new Date(event.startDate.getTime() - HOUR),
   });
 }

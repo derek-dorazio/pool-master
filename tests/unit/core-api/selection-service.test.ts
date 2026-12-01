@@ -52,6 +52,8 @@ import {
 const CONTEST_ID = 'contest-1';
 const LEAGUE_ID = 'league-1';
 const EVENT_ID = 'event-1';
+// The contest's row for the event's one Season slot (#2016): where each entry's status is kept.
+const ENTRY_SLOT_ID = 'contest-slot-season-slot-tournament';
 const ENTRY_ID = 'entry-1';
 const OTHER_ENTRY_ID = 'entry-2';
 const OWNER_USER_ID = 'user-owner';
@@ -133,8 +135,7 @@ function entry(
     squadId,
     entryNumber: 1,
     name,
-    events: [{ sportEventId: EVENT_ID, status }],
-    tiebreakerValue: null,
+    slots: [{ contestSeasonSlotId: ENTRY_SLOT_ID, status }],
     ...TIMESTAMPS,
   };
 }
@@ -240,14 +241,14 @@ function setup(options: SetupOptions = {}) {
       sportEventId: row?.sportEventId ?? EVENT_ID,
     });
   });
-  // Each entry's status per event, as the pick writes leave it.
+  // Each entry's status per slot, as the pick writes leave it.
   const statuses = new Map((options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).flatMap((row) =>
-    row.events.map((event) => [`${row.id}:${event.sportEventId}`, event.status] as const)));
-  const writeStatus = jest.fn((entryId: string, sportEventId: string, status: ContestEntryStatus, _at: Date) => {
-    statuses.set(`${entryId}:${sportEventId}`, status);
+    row.slots.map((slot) => [`${row.id}:${slot.contestSeasonSlotId}`, slot.status] as const)));
+  const writeStatus = jest.fn((entryId: string, contestSeasonSlotId: string, status: ContestEntryStatus, _at: Date) => {
+    statuses.set(`${entryId}:${contestSeasonSlotId}`, status);
   });
-  const lockedEvent = (entryId: string, sportEventId: string) => ({
-    status: statuses.get(`${entryId}:${sportEventId}`) ?? ContestEntryStatus.DRAFT,
+  const lockedEvent = (entryId: string, sportEventId: string, contestSeasonSlotId: string) => ({
+    status: statuses.get(`${entryId}:${contestSeasonSlotId}`) ?? ContestEntryStatus.DRAFT,
     picks: held
       .filter((row) => row.entryId === entryId && row.sportEventId === sportEventId)
       .map((row) => ({
@@ -257,24 +258,24 @@ function setup(options: SetupOptions = {}) {
         lineupSlot: row.lineupSlot ?? null,
       })),
   });
-  const settled = (entryId: string, sportEventId: string, next: ContestEntryStatus | null, at: Date, picksChanged: boolean) => {
-    const { status } = lockedEvent(entryId, sportEventId);
+  const settled = (entryId: string, sportEventId: string, contestSeasonSlotId: string, next: ContestEntryStatus | null, at: Date, picksChanged: boolean) => {
+    const { status } = lockedEvent(entryId, sportEventId, contestSeasonSlotId);
     if (next === null || next === status) {
       return { picksChanged, status, submittedAt: null, statusChanged: false };
     }
-    writeStatus(entryId, sportEventId, next, at);
+    writeStatus(entryId, contestSeasonSlotId, next, at);
     return { picksChanged, status: next, submittedAt: next === ContestEntryStatus.SUBMITTED ? at : null, statusChanged: true };
   };
   // Decides and settles on the entry's held picks and status in the event, as the service does under the entry's lock.
-  const changeEntryPick = mockFn<ContestEntryPickService['changeEntryPick']>(async ({ entryId, sportEventId, at, decide, settle }) => {
-    const write = decide(lockedEvent(entryId, sportEventId).picks);
+  const changeEntryPick = mockFn<ContestEntryPickService['changeEntryPick']>(async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle }) => {
+    const write = decide(lockedEvent(entryId, sportEventId, contestSeasonSlotId).picks);
     if (write?.removePickId) removePick(write.removePickId);
     if (write?.add) addPick({ entryId, ...write.add });
     const picksChanged = write !== null;
-    return settled(entryId, sportEventId, settle({ ...lockedEvent(entryId, sportEventId), picksChanged }), at, picksChanged);
+    return settled(entryId, sportEventId, contestSeasonSlotId, settle({ ...lockedEvent(entryId, sportEventId, contestSeasonSlotId), picksChanged }), at, picksChanged);
   });
-  const settleEntryEvent = mockFn<ContestEntryPickService['settleEntryEvent']>(async ({ entryId, sportEventId, at, settle }) =>
-    settled(entryId, sportEventId, settle(lockedEvent(entryId, sportEventId)), at, false));
+  const settleEntryEvent = mockFn<ContestEntryPickService['settleEntryEvent']>(async ({ entryId, sportEventId, contestSeasonSlotId, at, settle }) =>
+    settled(entryId, sportEventId, contestSeasonSlotId, settle(lockedEvent(entryId, sportEventId, contestSeasonSlotId)), at, false));
   const recordDraw = jest.fn().mockResolvedValue({ drawnAt: RECORDED_DRAW_AT });
 
   const deps: SelectionServiceDeps = {
@@ -810,7 +811,7 @@ describe('#324 SelectionService.selectPick — placing, replacing, and nothing t
     const reads = (deps.picks.findByEntriesWithParticipant as jest.Mock).mock.calls as Array<[string[]]>;
     expect(reads.map(([entryIds]) => entryIds)).toEqual([[ENTRY_ID]]);
     expect(changeEntryPick).toHaveBeenCalledTimes(1);
-    expect(changeEntryPick).toHaveBeenCalledWith(expect.objectContaining({ entryId: ENTRY_ID, sportEventId: EVENT_ID }));
+    expect(changeEntryPick).toHaveBeenCalledWith(expect.objectContaining({ entryId: ENTRY_ID, sportEventId: EVENT_ID, contestSeasonSlotId: ENTRY_SLOT_ID }));
     expect(deps.memberships.findByLeagueAndUser).not.toHaveBeenCalled();
   });
 
@@ -947,7 +948,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     return {
       contestId: CONTEST_ID,
       entryId: overrides.entryId ?? ENTRY_ID,
-      sportEventId: EVENT_ID,
+      contestSeasonSlotId: ENTRY_SLOT_ID,
       actorUserId: 'actorUserId' in overrides ? overrides.actorUserId : OWNER_USER_ID,
     };
   }
@@ -957,7 +958,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     const view = await service.submitEntry(submitEntryInput());
 
-    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, EVENT_ID, 'SUBMITTED', expect.any(Date));
+    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'SUBMITTED', expect.any(Date));
     expect(view.selectedEntryId).toBe(ENTRY_ID);
     expect(view.entries.find((row) => row.id === ENTRY_ID)?.status).toBe('SUBMITTED');
   });
@@ -1066,7 +1067,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     const view = await service.submitEntry(submitEntryInput());
 
-    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, EVENT_ID, 'SUBMITTED', expect.any(Date));
+    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'SUBMITTED', expect.any(Date));
     expect(view.entries.find((row) => row.id === ENTRY_ID)?.status).toBe('SUBMITTED');
   });
 
@@ -1118,18 +1119,18 @@ describe('SelectionService pick changes on a submitted entry (#481)', () => {
 
     const result = await service.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
 
-    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, EVENT_ID, 'DRAFT', expect.any(Date));
+    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'DRAFT', expect.any(Date));
     expect(result.entryStatus).toBe('DRAFT');
   });
 
   it('sends an entry back to DRAFT when a submit committed while the unselect waited, though the room loaded it a draft (#1300)', async () => {
     const { service, writeStatus, statuses } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     // The room loaded the entry a draft; under the lock it is SUBMITTED.
-    statuses.set(`${ENTRY_ID}:${EVENT_ID}`, ContestEntryStatus.SUBMITTED);
+    statuses.set(`${ENTRY_ID}:${ENTRY_SLOT_ID}`, ContestEntryStatus.SUBMITTED);
 
     const result = await service.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
 
-    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, EVENT_ID, 'DRAFT', expect.any(Date));
+    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'DRAFT', expect.any(Date));
     expect(result.entryStatus).toBe('DRAFT');
   });
 
@@ -1163,14 +1164,14 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
   } satisfies SetupOptions;
   const UNDER = [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 }), pick('pick-d', 'p-d', 'sep-d', { lineupSlot: 2 })];
   const OVER = [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 }), pick('pick-b', 'p-b', 'sep-b', { lineupSlot: 2 })];
-  const submitEntryInput = { contestId: CONTEST_ID, entryId: ENTRY_ID, sportEventId: EVENT_ID, actorUserId: OWNER_USER_ID };
+  const submitEntryInput = { contestId: CONTEST_ID, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, actorUserId: OWNER_USER_ID };
 
   it('submits a full lineup that costs no more than the cap', async () => {
     const { service, writeStatus } = setup({ ...BUDGET, picks: UNDER });
 
     await service.submitEntry(submitEntryInput);
 
-    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, EVENT_ID, 'SUBMITTED', expect.any(Date));
+    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'SUBMITTED', expect.any(Date));
   });
 
   it('refuses 409 ENTRY_OVER_BUDGET for a full lineup over the cap, naming both amounts, and leaves the entry a draft', async () => {
@@ -1234,7 +1235,7 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
 
     const result = await service.selectPick(pickChange({ sportEventParticipantId: 'sep-b' }));
 
-    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, EVENT_ID, 'DRAFT', expect.any(Date));
+    expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'DRAFT', expect.any(Date));
     expect(result.entryStatus).toBe('DRAFT');
   });
 
@@ -1441,7 +1442,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
   it('refuses 409 SELECTION_DEALT_BY_DRAW for submitting an entry once the draw has dealt', async () => {
     const { service } = setup({ ...DRAW, contest: { ...DRAW.contest, drawnAt: DRAWN_AT }, entries: [...DRAW.entries] });
 
-    await expect(service.submitEntry({ contestId: CONTEST_ID, entryId: ENTRY_ID, sportEventId: EVENT_ID, actorUserId: OWNER_USER_ID }))
+    await expect(service.submitEntry({ contestId: CONTEST_ID, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, actorUserId: OWNER_USER_ID }))
       .rejects.toMatchObject({ code: 'SELECTION_DEALT_BY_DRAW', statusCode: 409 });
   });
 

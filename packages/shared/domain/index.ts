@@ -106,7 +106,7 @@ export type {
   LeagueYearFinish,
   LeagueYearReview,
   ContestEntry,
-  ContestEntryEventStatus,
+  ContestEntrySlotStatus,
   DomainEntity,
   InjuryStatus,
   IntermediatePrize,

@@ -11,7 +11,7 @@ import type {
   Contest,
   SportEventStatus,
   ContestEntry,
-  ContestEntryEventStatus,
+  ContestEntrySlotStatus,
   ContestEntryMatchPrediction,
   ContestEntryStatus,
   League,
@@ -697,8 +697,21 @@ export interface DeletedDraftContest {
   leagueId: string;
 }
 
-/** A new entry; it is born a DRAFT in every event of its contest. */
-export type ContestEntryCreate = Pick<ContestEntry, 'contestId' | 'squadId' | 'entryNumber' | 'name' | 'tiebreakerValue'>;
+/**
+ * A new entry; it is born a DRAFT in each covered slot it has a row for (`entrySlotIdsOf`, #2016).
+ * A roster contest's tiebreaker, when given, is kept on its one row.
+ */
+export interface ContestEntryCreate extends Pick<ContestEntry, 'contestId' | 'squadId' | 'entryNumber' | 'name'> {
+  /** The covered slots to give the entry a row for: `entrySlotIdsOf` its contest. */
+  contestSeasonSlotIds: readonly string[];
+  tiebreakerValue?: number | null;
+}
+
+/** An entry edit; undefined leaves a field alone. A roster contest's tiebreaker is kept on the entry's one slot row (#2016). */
+export interface ContestEntryUpdate {
+  name?: string;
+  tiebreakerValue?: number | null;
+}
 
 // --- Entries & Picks ---
 
@@ -743,7 +756,7 @@ export interface ContestEntryRepository {
   findByContest(contestId: string): Promise<ContestEntry[]>;
   /**
    * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
-   * that event alone (#481, per event since #713).
+   * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).
    */
   findByContestWithSquad(contestId: string, options?: { submittedFor?: string }): Promise<ContestEntryWithSquad[]>;
   /** Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s order. */
@@ -767,12 +780,12 @@ export interface ContestEntryRepository {
    */
   countSubmittedByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**
-   * Creates the entry with a DRAFT status row for each of its contest's events (#713). The
+   * Creates the entry with a DRAFT status row for each slot in `contestSeasonSlotIds` (#2016). The
    * contest's entries are counted under its row lock (#947), so two entries taking the last place
    * at once cannot both get in.
    */
   create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult>;
-  update(id: string, updates: Partial<Pick<ContestEntry, 'name' | 'tiebreakerValue'>>): Promise<ContestEntry>;
+  update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry>;
   delete(id: string): Promise<ContestEntryDeleteResult>;
 }
 
@@ -807,12 +820,12 @@ export interface ContestEntryMatchPredictionWrite {
  */
 export type ContestEntryMatchPredictionSidedWrite = ContestEntryMatchPredictionWrite & { sideNumber: number };
 
-/** An entry's picks and its row for one event, as a change reads them under the entry's lock (#1268). */
+/** An entry's picks and its row for one covered slot, as a change reads them under the entry's lock (#1268, #2016). */
 export interface LockedPredictionWeek {
   /** Its picks on the event's games, in game order. */
   predictions: readonly ContestEntryMatchPrediction[];
-  /** Its status and tiebreaker for the event; null while it has no row for the event. */
-  event: ContestEntryEventStatus | null;
+  /** Its status and tiebreaker for the slot; null while it has no row for the slot. */
+  slot: ContestEntrySlotStatus | null;
 }
 
 /** What one change writes to an entry's picks for one event's games. */
@@ -820,9 +833,9 @@ export interface ContestEntryMatchPredictionChange {
   saves: readonly ContestEntryMatchPredictionSidedWrite[];
   /** Games whose pick is removed. */
   clearedMatchIds: readonly string[];
-  /** The entry's status for the event after the change, when it changes: `submittedAt` is `at` for SUBMITTED, cleared for DRAFT. */
-  eventStatus: ContestEntryStatus | null;
-  /** The entry's tiebreaker guess for the event after the change, when it changes (#717): kept on its row for the event. */
+  /** The entry's status for the slot after the change, when it changes: `submittedAt` is `at` for SUBMITTED, cleared for DRAFT. */
+  slotStatus: ContestEntryStatus | null;
+  /** The entry's tiebreaker guess after the change, when it changes (#717): kept on its row for the slot. */
   tiebreakerValue?: number | null;
   /** Background jobs the change causes (the contest's leaderboard rebuild, #1466), written with it. */
   jobs?: readonly BackgroundJobRequest[];
@@ -836,7 +849,10 @@ export interface ContestEntryMatchPredictionChange {
  */
 export interface ContestEntryMatchPredictionSave {
   contestEntryId: string;
+  /** The event whose games' picks are read. */
   sportEventId: string;
+  /** The covered slot whose entry row holds the status and tiebreaker (#2016). */
+  contestSeasonSlotId: string;
   at: Date;
   decide: (week: LockedPredictionWeek) => ContestEntryMatchPredictionChange | null;
 }

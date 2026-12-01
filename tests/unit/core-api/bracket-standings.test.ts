@@ -17,7 +17,8 @@ import {
   SelectionType,
   SportEventStatus,
   UpsetBonusRule,
-  contestEntryEventTiebreaker,
+  contestEntrySlotTiebreaker,
+  entrySlotOfEvent,
   parseContestScoringSettings,
   type ContestConfiguration,
   type ContestEntry,
@@ -86,12 +87,14 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
   const viewer = world.addUser({ email: 'viewer@example.com' });
   world.addMember(league.id, viewer.id);
 
+  // The bracket's one entry slot (#2016): each entry's status and tiebreaker sit on it.
+  const entrySlotId = expectDefined(entrySlotOfEvent(contest, sportEvent.id) ?? undefined);
   const enter = (name: string, entryNumber: number, picks: Array<[number, string]>, tiebreakerValue: number | null, submitted = true) => {
     const squad = world.addSquad(league.id, name);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber, name,
-      events: [{
-        sportEventId: sportEvent.id,
+      slots: [{
+        contestSeasonSlotId: entrySlotId,
         status: submitted ? ContestEntryStatus.SUBMITTED : ContestEntryStatus.DRAFT,
         ...(tiebreakerValue !== null && { tiebreakerValue }),
       }],
@@ -127,6 +130,7 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
   const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContest: async () => 0 } });
 
   return {
+    entrySlotId,
     world, games, contest, sportEvent, viewer, deps, contestService, settlement,
     setNow: (when: Date) => { now = when; },
     play: (...rounds: Array<ReadonlyMap<number, GameResult>>) => {
@@ -157,11 +161,20 @@ describe('loadBracketStandings', () => {
     expect(standings).toMatchObject({ finalTotalPoints: null, gameCount: 7 });
   });
 
+  it('lists no entry for an event the contest does not cover, since no entry has a row to submit it on', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK);
+
+    const standings = await loadBracketStandings(context.deps, { ...context.contest, coveredSlots: [] }, context.sportEvent);
+
+    expect(standings.entries).toEqual([]);
+  });
+
   it('scores an entry that submitted with no picks 0 with nothing possible, and reads a configuration without bracket rules as starting at round 1', async () => {
     const context = setup();
     const empty: ContestEntry = {
       id: 'entry-empty', contestId: context.contest.id, squadId: 'squad-empty', entryNumber: 1, name: 'Empty',
-      events: [{ sportEventId: context.sportEvent.id, status: ContestEntryStatus.SUBMITTED }], createdAt: T0, updatedAt: T0,
+      slots: [{ contestSeasonSlotId: context.entrySlotId, status: ContestEntryStatus.SUBMITTED }], createdAt: T0, updatedAt: T0,
     };
     context.world.entries.set(empty.id, empty);
     for (const [id, configuration] of context.world.configurations) {
@@ -660,7 +673,7 @@ describe('ContestService — roster reads and writes a prediction contest refuse
 
     expect(error).toBeInstanceOf(ContestEntryOperationError);
     expect(error).toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
-    expect(contestEntryEventTiebreaker(expectDefined(context.world.entries.get('entry-alice')), context.sportEvent.id)).toBe(140);
+    expect(contestEntrySlotTiebreaker(expectDefined(context.world.entries.get('entry-alice')), context.entrySlotId)).toBe(140);
   });
 });
 

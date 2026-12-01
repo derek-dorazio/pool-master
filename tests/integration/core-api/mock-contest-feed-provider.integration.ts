@@ -46,7 +46,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
 import { golfRoundsOf } from '../../support/live-score-rounds';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -417,7 +417,7 @@ async function createGolfLiveEntries(input: {
         squadId: input.leaderSquadId,
         entryNumber: 1,
         name: `Leader ${input.contestId.slice(0, 8)}`,
-        events: { create: { sportEventId: input.sportEventId, status: 'SUBMITTED', submittedAt: new Date() } },
+        slots: await entrySlotsCreate(prisma, input.contestId, { status: 'SUBMITTED', submittedAt: new Date() }),
       },
     }),
     prisma.contestEntry.create({
@@ -426,7 +426,7 @@ async function createGolfLiveEntries(input: {
         squadId: input.chaserSquadId,
         entryNumber: 2,
         name: `Chaser ${input.contestId.slice(0, 8)}`,
-        events: { create: { sportEventId: input.sportEventId, status: 'SUBMITTED', submittedAt: new Date() } },
+        slots: await entrySlotsCreate(prisma, input.contestId, { status: 'SUBMITTED', submittedAt: new Date() }),
       },
     }),
   ]);

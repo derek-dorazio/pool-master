@@ -30,6 +30,7 @@ import { LoadMode } from '../../packages/core-api/scripts/seed-golf/load-report'
 import { loadSportData } from '../../packages/core-api/scripts/seed-golf/seed-golf';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, contestTemplateFor, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
+import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { HOME_SIDE, pickSideOf } from '../support/match-sides';
 import { withCurrentSeason } from '../support/event-edition';
@@ -243,7 +244,7 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
       const perfect = { client: commissioner.client, entryId: expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry.id };
       const rival = { client: other.client, entryId: expectDefined((await enterContest({ client: other.client, path: { contestId } })).data).entry.id };
-      const path = (entryId: string) => ({ contestId, entryId, sportEventId: eventId });
+      const path = (entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) });
       const view = async (entrant: typeof perfect) =>
         expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data);
 
@@ -369,7 +370,7 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
 
     const pickWeek = async (client: RegisteredUserContext['client'], choose: (game: GamePicksResponse['games'][number]) => string, tiebreakerValue: number) => {
       const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
-      const path = { contestId, entryId, sportEventId: eventId };
+      const path = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) };
       const games = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client, path })).data).games;
       expect(games).toHaveLength(matches.length);
       const picks = games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choose(game), confidence: null }));
@@ -450,7 +451,7 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
       type Game = GamePicksResponse['games'][number];
       const pickWeek = async (client: RegisteredUserContext['client'], choose: (game: Game) => { sportEventParticipantId: string }) => {
         const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
-        const path = { contestId, entryId, sportEventId: eventId };
+        const path = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) };
         const games = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client, path })).data).games;
         expect(games).toHaveLength(matches.length);
         const picks = games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, ...choose(game), confidence: null }));
@@ -508,7 +509,7 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
     const drawn = expectDefined(games.find((game) => winnerName(game.matchNumber) === null), 'a drawn game');
     const pick = async (client: RegisteredUserContext['client'], gameId: string, team: string) => {
       const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
-      const path = { contestId, entryId, sportEventId: eventId };
+      const path = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) };
       expect((await saveGamePicks({ client, path, body: { picks: [{ sportEventRoundMatchId: gameId, sportEventParticipantId: team }] } })).error).toBeUndefined();
       expect((await submitGamePicks({ client, path })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
       return entryId;

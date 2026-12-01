@@ -20,6 +20,7 @@ import {
   SportEventStatus,
   type ContestEntry,
   type SportEventRoundMatch,
+  entrySlotOfEvent,
 } from '@poolmaster/shared/domain';
 import { loadPickEmWeekStandings } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -67,12 +68,14 @@ function setup() {
   const viewer = world.addUser({ email: 'viewer@example.com' });
   world.addMember(league.id, viewer.id);
 
+  /** The week's entry slot (#2016): where an entry's status and tiebreaker for the week are kept. */
+  const slotOf = (sportEventId: string) => expectDefined(entrySlotOfEvent(contest, sportEventId) ?? undefined);
   const enter = (name: string, weeks: Array<{ sportEventId: string; picks: Array<[SportEventRoundMatch, Side]>; tiebreakerValue?: number; submitted: boolean }>) => {
     const squad = world.addSquad(league.id, `${name}'s Pickers`);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber: 1, name,
-      events: weeks.map((week): ContestEntry['events'][number] => ({
-        sportEventId: week.sportEventId,
+      slots: weeks.map((week): ContestEntry['slots'][number] => ({
+        contestSeasonSlotId: slotOf(week.sportEventId),
         status: week.submitted ? ContestEntryStatus.SUBMITTED : ContestEntryStatus.DRAFT,
         ...(week.tiebreakerValue !== undefined && { tiebreakerValue: week.tiebreakerValue }),
       })),
@@ -123,7 +126,7 @@ function setup() {
     world.sportEvents.set(sportEventId, { ...expectDefined(world.sportEvents.get(sportEventId)), status });
   };
   return {
-    world, games, contest, week1, week2, viewer, contestService, settlement,
+    world, games, contest, week1, week2, viewer, contestService, settlement, slotOf,
     week1Games: { g1, g2, g3 },
     week2Games: { g4, g5, g6 },
     setNow: (when: Date) => { now = when; },
@@ -166,7 +169,7 @@ describe('loadPickEmWeekStandings', () => {
     const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
       predictions: context.games.predictionRepo(),
       matches: context.games.matchRepo(),
-    }), context.contest.id, expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    }), context.contest, expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
 
     expect(week).toMatchObject({ gameCount: 3, tiebreakerTotalPoints: 41, eventCancelled: false });
     expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.tiebreakerValue, standing.displayPosition])).toEqual([
@@ -177,19 +180,32 @@ describe('loadPickEmWeekStandings', () => {
   });
 });
 
+describe('loadPickEmWeekStandings — a week the contest does not cover', () => {
+  it('lists no entry, since no entry has a row for the week to submit it on', async () => {
+    const context = setup();
+    context.playWeek1();
+    const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
+      predictions: context.games.predictionRepo(),
+      matches: context.games.matchRepo(),
+    }), { ...context.contest, coveredSlots: [] }, expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+
+    expect(week.entries).toEqual([]);
+  });
+});
+
 describe('loadPickEmWeekStandings — an entry with no picks', () => {
   it('scores an entry that submitted the week without a pick 0, placed after every entry that scored', async () => {
     const context = setup();
     context.world.entries.set('entry-blank', {
       id: 'entry-blank', contestId: context.contest.id, squadId: 'squad-blank', entryNumber: 1, name: 'Blank',
-      events: [{ sportEventId: context.week1.id, status: ContestEntryStatus.SUBMITTED }], createdAt: T0, updatedAt: T0,
+      slots: [{ contestSeasonSlotId: context.slotOf(context.week1.id), status: ContestEntryStatus.SUBMITTED }], createdAt: T0, updatedAt: T0,
     });
     context.playWeek1();
 
     const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
       predictions: context.games.predictionRepo(),
       matches: context.games.matchRepo(),
-    }), context.contest.id, expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    }), context.contest, expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
 
     expect(week.entries.at(-1)).toMatchObject({ entry: { name: 'Blank' }, score: { points: 0, maxPossiblePoints: 0 }, displayPosition: '4' });
   });
@@ -337,7 +353,7 @@ describe('ContestService.getPickEmLeaderboard', () => {
     for (const entry of context.world.entries.values()) {
       context.world.entries.set(entry.id, {
         ...entry,
-        events: entry.events.map((event) => event.sportEventId === context.week2.id ? { ...event, status: ContestEntryStatus.DRAFT } : event),
+        slots: entry.slots.map((slot) => slot.contestSeasonSlotId === context.slotOf(context.week2.id) ? { ...slot, status: ContestEntryStatus.DRAFT } : slot),
       });
     }
     await settleWeek2(context);
@@ -505,7 +521,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
       id: 'entry-alice-2',
       entryNumber: 2,
       name: 'Alice 2',
-      events: [{ sportEventId: context.week1.id, status: ContestEntryStatus.SUBMITTED, tiebreakerValue: 45 }],
+      slots: [{ contestSeasonSlotId: context.slotOf(context.week1.id), status: ContestEntryStatus.SUBMITTED, tiebreakerValue: 45 }],
     };
     world.entries.set(second.id, second);
     games.predictions.set(`${second.id}:${g1.id}`, {
@@ -516,7 +532,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     const thirdId = 'entry-alice-3';
     world.entries.set(thirdId, {
       ...alice, id: thirdId, entryNumber: 3, name: 'Alice 3',
-      events: [{ sportEventId: context.week2.id, status: ContestEntryStatus.SUBMITTED }],
+      slots: [{ contestSeasonSlotId: context.slotOf(context.week2.id), status: ContestEntryStatus.SUBMITTED }],
     });
     return { teammate, entryIds: [alice.id, second.id, thirdId] };
   }

@@ -61,7 +61,7 @@ export function contestCapacityCount(contest: Pick<ContestDto, 'allEntryCount' |
 function describeEditStep(leagueCode: string, contest: ContestDto, myEntries: readonly ContestEntryDto[]): EntryEditStep {
   // A contest of several events asks for picks event by event: this is about the current one.
   const currentEventId = eventOfCurrentSlot(contest)?.sportEventId;
-  const isSubmitted = (entry: ContestEntryDto) => entryEventStatus(entry, currentEventId) === ContestEntryStatus.SUBMITTED;
+  const isSubmitted = (entry: ContestEntryDto) => entryEventStatus(entry, contest, currentEventId) === ContestEntryStatus.SUBMITTED;
   const label = myEntries.some(isSubmitted) ? 'Edit picks' : 'Finish your picks';
   const onlyEntry = myEntries.length === 1 ? myEntries[0] : undefined;
   return {

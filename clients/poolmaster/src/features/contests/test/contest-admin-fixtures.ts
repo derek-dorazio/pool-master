@@ -141,8 +141,10 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
 export function buildContestSportEvent(
   overrides: Partial<ContestSportEventDto> = {},
 ): ContestSportEventDto {
+  const sportEventId = overrides.sportEventId ?? 'event-1';
   return {
-    sportEventId: 'event-1',
+    sportEventId,
+    entrySlotId: `contest-slot-${sportEventId}`,
     name: 'The Masters',
     startDate: FUTURE_START,
     endDate: null,
@@ -233,7 +235,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDto> = {}): Con
     squadName: 'Team One',
     entryNumber: 1,
     name: 'Entry 1',
-    events: [{ sportEventId: 'event-1', status: 'SUBMITTED', submittedAt: '2026-04-03T00:00:00.000Z' }],
+    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', submittedAt: '2026-04-03T00:00:00.000Z' }],
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',
     updatedAt: '2026-04-02T00:00:00.000Z',

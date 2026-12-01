@@ -5,6 +5,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type {
   ContestEntryCreate,
+  ContestEntryUpdate,
   ContestEntryCreateLimits,
   ContestEntryCreateResult,
   ContestEntryDeleteResult,
@@ -14,11 +15,11 @@ import type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, type ContestEntry, type ContestEntryEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { lockContestRow } from './contest-row-lock';
 
-/** Every entry read carries its status in each of its contest's events (#713). */
-const ENTRY_EVENTS = { events: { select: { sportEventId: true, status: true, submittedAt: true, tiebreakerValue: true } } } as const;
+/** Every entry read carries its row for each covered slot it has one for (#2016). */
+const ENTRY_SLOTS = { slots: { select: { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } } } as const;
 
 export class PrismaContestEntryRepository implements ContestEntryRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -26,7 +27,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   async findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null> {
     const row = await this.prisma.contestEntry.findUnique({
       where: { id },
-      include: { squad: { select: { name: true } }, ...ENTRY_EVENTS },
+      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
     });
     return row ? { ...mapToEntry(row), squadName: row.squad.name } : null;
   }
@@ -39,10 +40,10 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       where: {
         contestId,
         ...(options?.submittedFor !== undefined && {
-          events: { some: { sportEventId: options.submittedFor, status: 'SUBMITTED' } },
+          slots: { some: { contestSeasonSlotId: options.submittedFor, status: 'SUBMITTED' } },
         }),
       },
-      include: { squad: { select: { name: true } }, ...ENTRY_EVENTS },
+      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
       orderBy: [{ entryNumber: 'asc' }, { createdAt: 'asc' }],
     });
     return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
@@ -52,7 +53,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     if (contestIds.length === 0) return [];
     const rows = await this.prisma.contestEntry.findMany({
       where: { contestId: { in: [...contestIds] } },
-      include: { squad: { select: { name: true } }, ...ENTRY_EVENTS },
+      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
       orderBy: [{ contestId: 'asc' }, { entryNumber: 'asc' }, { createdAt: 'asc' }],
     });
     return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
@@ -75,7 +76,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     if (!contestIds.length) return counts;
     const rows = await this.prisma.contestEntry.groupBy({
       by: ['contestId'],
-      where: { contestId: { in: [...contestIds] }, events: { some: { status: ContestEntryStatus.SUBMITTED } } },
+      where: { contestId: { in: [...contestIds] }, slots: { some: { status: ContestEntryStatus.SUBMITTED } } },
       _count: { _all: true },
     });
     for (const row of rows) counts.set(row.contestId, row._count._all);
@@ -88,7 +89,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     const rows = await this.prisma.contestEntry.findMany({
       where: { contestId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: ENTRY_EVENTS,
+      include: ENTRY_SLOTS,
     });
     return rows.map(mapToEntry);
   }
@@ -98,7 +99,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     const rows = await this.prisma.contestEntry.findMany({
       where: { contestId, squadId },
       orderBy: { entryNumber: 'asc' },
-      include: ENTRY_EVENTS,
+      include: ENTRY_SLOTS,
     });
     return rows.map(mapToEntry);
   }
@@ -119,7 +120,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     const rows = await this.prisma.contestEntry.findMany({
       where: { squadId, contestId: { in: [...contestIds] } },
       orderBy: [{ contestId: 'asc' }, { entryNumber: 'asc' }],
-      include: { squad: { select: { name: true } }, ...ENTRY_EVENTS },
+      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
     });
     return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
   }
@@ -129,7 +130,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       this.prisma.contestEntry.count({ where: { contestId } }),
       this.prisma.contestEntry.groupBy({
         by: ['squadId'],
-        where: { contestId, events: { some: { status: ContestEntryStatus.SUBMITTED } } },
+        where: { contestId, slots: { some: { status: ContestEntryStatus.SUBMITTED } } },
         _count: { _all: true },
       }),
     ]);
@@ -157,35 +158,35 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
         && await tx.contestEntry.count({ where: { contestId: entry.contestId } }) >= entriesPerContest) {
         return { status: 'contestFull', entriesPerContest };
       }
-      // The events of the contest's covered slots, fixed at creation (#2014).
-      const contestEvents = await tx.sportEventSlot.findMany({
-        where: { seasonSlot: { contestSlots: { some: { contestId: entry.contestId } } } },
-        select: { sportEventId: true },
-        distinct: ['sportEventId'],
-      });
       const row = await tx.contestEntry.create({
         data: {
           contestId: entry.contestId,
           squadId: entry.squadId,
           entryNumber: entry.entryNumber,
           name: entry.name,
-          tiebreakerValue: entry.tiebreakerValue,
-          events: { create: contestEvents.map(({ sportEventId }) => ({ sportEventId })) },
+          // A roster contest's tiebreaker goes on its one row (#2016).
+          slots: {
+            create: entry.contestSeasonSlotIds.map((contestSeasonSlotId) => ({
+              contestSeasonSlotId,
+              tiebreakerValue: entry.tiebreakerValue ?? null,
+            })),
+          },
         },
-        include: ENTRY_EVENTS,
+        include: ENTRY_SLOTS,
       });
       return { status: 'created', entry: mapToEntry(row) };
     });
   }
 
-  async update(id: string, updates: Partial<Pick<ContestEntry, 'name' | 'tiebreakerValue'>>): Promise<ContestEntry> {
+  async update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry> {
     const row = await this.prisma.contestEntry.update({
       where: { id },
       data: {
         ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.tiebreakerValue !== undefined && { tiebreakerValue: updates.tiebreakerValue }),
+        // A roster contest's tiebreaker is kept on the entry's one slot row (#2016).
+        ...(updates.tiebreakerValue !== undefined && { slots: { updateMany: { where: {}, data: { tiebreakerValue: updates.tiebreakerValue } } } }),
       },
-      include: ENTRY_EVENTS,
+      include: ENTRY_SLOTS,
     });
     return mapToEntry(row);
   }
@@ -246,8 +247,7 @@ function mapToEntry(row: {
   squadId: string;
   entryNumber: number;
   name: string;
-  tiebreakerValue: number | null;
-  events: Parameters<typeof toEntryEventStatus>[0][];
+  slots: Parameters<typeof toEntrySlotStatus>[0][];
   createdAt: Date;
   updatedAt: Date;
 }): ContestEntry {
@@ -257,22 +257,21 @@ function mapToEntry(row: {
     squadId: row.squadId,
     entryNumber: row.entryNumber,
     name: row.name,
-    tiebreakerValue: row.tiebreakerValue ?? undefined,
-    events: row.events.map(toEntryEventStatus),
+    slots: row.slots.map(toEntrySlotStatus),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
-/** An entry's row for one event, as every read of an entry's events maps it. */
-export function toEntryEventStatus(row: {
-  sportEventId: string;
+/** An entry's row for one covered slot, as every read of an entry's slots maps it. */
+export function toEntrySlotStatus(row: {
+  contestSeasonSlotId: string;
   status: ContestEntryStatus;
   submittedAt: Date | null;
   tiebreakerValue: number | null;
-}): ContestEntryEventStatus {
+}): ContestEntrySlotStatus {
   return {
-    sportEventId: row.sportEventId,
+    contestSeasonSlotId: row.contestSeasonSlotId,
     status: row.status,
     submittedAt: row.submittedAt ?? undefined,
     tiebreakerValue: row.tiebreakerValue ?? undefined,

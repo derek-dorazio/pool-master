@@ -17,7 +17,7 @@ import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } fro
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -173,7 +173,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
           squadId: squadOne.id,
           entryNumber: 1,
           name: `Standing Runner-Up ${suffix}`,
-          events: { create: { sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date() } },
+          slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }),
         },
       }),
       prisma.contestEntry.create({
@@ -182,7 +182,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
           squadId: squadTwo.id,
           entryNumber: 1,
           name: `Standing Winner ${suffix}`,
-          events: { create: { sportEventId: event.id, status: 'SUBMITTED', submittedAt: new Date() } },
+          slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }),
         },
       }),
     ]);

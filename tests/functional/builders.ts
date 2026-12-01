@@ -5,7 +5,7 @@ import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRou
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
 import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
-import { type SportEventStatus, TemplateCoverageMode, type ContestRules, type SelectionType, type Sport } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, type SportEventStatus, TemplateCoverageMode, type ContestRules, type SelectionType, type Sport } from '@poolmaster/shared/domain';
 import {
   createAuthenticatedClient,
   createFunctionalEmail,
@@ -14,6 +14,7 @@ import {
 } from './setup';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { testSlotsToSet } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
+import { COVERED_SLOT_ORDER } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 
 function describeSdkFailure(result: {
   response?: Response | undefined;
@@ -335,9 +336,15 @@ export async function attachContestEvent(contestId: string, sportEventId: string
   await prisma.contestSeasonSlot.createMany({
     data: seasonSlots.create.map((slot) => ({ contestId, sportLeagueSeasonId, ...slot })),
   });
+  // Each entry gets its rows on the contest's entry slots, as covering a slot gives them (#2016).
+  const contest = await prisma.contest.findUniqueOrThrow({
+    where: { id: contestId },
+    select: { selectionType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
+  });
+  const rowSlotIds = entrySlotIdsOf({ selectionType: contest.selectionType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
   const entries = await prisma.contestEntry.findMany({ where: { contestId }, select: { id: true } });
-  await prisma.contestEntryEvent.createMany({
-    data: entries.map((entry) => ({ contestEntryId: entry.id, sportEventId })),
+  await prisma.contestEntrySlot.createMany({
+    data: entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId, contestSeasonSlotId }))),
     skipDuplicates: true,
   });
 }

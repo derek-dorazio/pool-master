@@ -28,7 +28,7 @@ import { contestEntryTiebreaker, contestEventStart, contestRosterParticipantNoun
 import { entryWriteKeys, useContestEntryQuery } from './use-contest-entries';
 import { contestSchedule } from './use-contest-schedule';
 import { ContestEventSwitcher } from './contest-event-switcher';
-import { entryEventStatus, hasContestEventStarted } from './contest-events';
+import { entryEventStatus, entrySlotIdOfEvent, hasContestEventStarted } from './contest-events';
 import { RosterContestEntryLineupSection, type PickChange } from './roster-contest-entry-lineup-section';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
@@ -357,7 +357,9 @@ export function RosterContestEntryPage() {
   // server refuses an incomplete lineup.
   const submitEntryMutation = useInvalidatingMutation({
     mutationFn: async (sportEventId: string) => {
-      const response = await submitContestEntry({ path: { contestId, entryId, sportEventId } });
+      // Submitted on the event's entry slot (#2016).
+      const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
+      const response = await submitContestEntry({ path: { contestId, entryId, contestSeasonSlotId } });
       if (!response.data) {
         throwApiError(response.error, 'Contest entry submit response is missing data.');
       }
@@ -436,7 +438,7 @@ export function RosterContestEntryPage() {
   const selectedEntry = selectionState.entries.find((entry) => entry.id === entryId) ?? null;
   // The room's copy is the fresher one: a pick change answers with it, and a change that leaves
   // a submitted lineup short sends the entry back to DRAFT there.
-  const entryStatus = selectedEntry?.status ?? (entrySummary ? entryEventStatus(entrySummary, shownEventId) : ContestEntryStatus.DRAFT);
+  const entryStatus = selectedEntry?.status ?? (entrySummary ? entryEventStatus(entrySummary, contest, shownEventId) : ContestEntryStatus.DRAFT);
   const isSubmitted = entryStatus === ContestEntryStatus.SUBMITTED;
   const selectionGroups = picksHidden ? [] : selectionState.selectionGroups ?? [];
   const completionStats = getCompletionStats(selectionGroups);
@@ -550,7 +552,7 @@ export function RosterContestEntryPage() {
             : enumLabel('ContestEntryStatus', 
               sportEvent.sportEventId === shownEventId || !entrySummary
                 ? entryStatus
-                : entryEventStatus(entrySummary, sportEvent.sportEventId)
+                : entryEventStatus(entrySummary, contest, sportEvent.sportEventId)
             )
         )}
         events={contest.sportEvents}

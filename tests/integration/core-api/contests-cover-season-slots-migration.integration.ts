@@ -64,6 +64,8 @@ const PUT_BACK = [
       JOIN "sport_event_slots" es ON es."sport_league_season_id" = css."sport_league_season_id"
         AND es."sport_league_season_competition_slot_id" = css."sport_league_season_competition_slot_id"
     ) linked`,
+  // The entries' slot rows (#2016) came after, and hang off the contest's covered slots.
+  'DROP TABLE "contest_entry_slots"',
   'DROP TABLE "contest_season_slots"',
   'ALTER TABLE "contests" ADD COLUMN "season_year" INTEGER',
   'UPDATE "contests" c SET "season_year" = s."championship_year" FROM "sport_league_seasons" s WHERE s."id" = c."sport_league_season_id"',

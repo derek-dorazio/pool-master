@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   ParticipantContestScoringRuleRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntryEventStatus, contestRoundCoverage, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ScoreDirection } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntrySlotStatus, contestRoundCoverage, entrySlotOfEvent, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ScoreDirection } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
   SportEventParticipantView,
@@ -128,12 +128,14 @@ export function toLeaderboardEntryInput(
  */
 export async function loadContestLeaderboardEntries(
   deps: Pick<ContestLeaderboardReadDeps, 'entries' | 'picks'>,
-  contestId: string,
+  contest: Pick<Contest, 'id' | 'selectionType' | 'coveredSlots'>,
   sportEventId: string,
 ): Promise<ContestLeaderboardEntryInput[]> {
-  const entries = await deps.entries.findByContestWithSquad(contestId, { submittedFor: sportEventId });
+  const entrySlotId = entrySlotOfEvent(contest, sportEventId);
+  if (entrySlotId === null) return [];
+  const entries = await deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId });
   const picks = await loadEventPicks(deps, entries.map((entry) => entry.id), [sportEventId]);
-  return submittedLeaderboardEntries(entries, sportEventId, picks);
+  return submittedLeaderboardEntries(entries, { sportEventId, entrySlotId }, picks);
 }
 
 /** Each entry's picks in one event, by entry id, in pick order. */
@@ -163,14 +165,14 @@ export async function loadEventPicks(
   return byEvent;
 }
 
-/** Of the contest's entries, those that SUBMITTED the event, in the order given, each with its picks there. */
+/** Of the contest's entries, those that SUBMITTED the event (on its entry slot, #2016), in the order given, each with its picks there. */
 export function submittedLeaderboardEntries(
   entries: readonly ContestEntryWithSquad[],
-  sportEventId: string,
+  event: { sportEventId: string; entrySlotId: string | null },
   picks: ReadonlyMap<string, EntryEventPicks>,
 ): ContestLeaderboardEntryInput[] {
-  const eventPicks = picks.get(sportEventId);
+  const eventPicks = picks.get(event.sportEventId);
   return entries
-    .filter((entry) => contestEntryEventStatus(entry, sportEventId) === ContestEntryStatus.SUBMITTED)
+    .filter((entry) => contestEntrySlotStatus(entry, event.entrySlotId) === ContestEntryStatus.SUBMITTED)
     .map((entry) => toLeaderboardEntryInput(entry, eventPicks?.get(entry.id) ?? []));
 }

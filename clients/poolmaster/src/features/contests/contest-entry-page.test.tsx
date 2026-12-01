@@ -1,5 +1,4 @@
-import type { ContestDto } from '@/lib/api';
-import { coverageOfEvents } from './test/covered-slots';
+import { coverageOfEvents, entrySlotIdOf, withEntrySlot } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -165,7 +164,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
   const sport = (overrides['sport'] ?? Sport.GOLF) as Sport;
   const sportEvents = (overrides['sportEvents'] ?? [contestEventFixture()]) as Record<string, unknown>[];
   // Each event carries its league's play, as the contest read does.
-  const events = sportEvents.map((event) => ({ ...sportPlay(sport), ...event })) as ContestDto['sportEvents'];
+  const events = sportEvents.map((event) => withEntrySlot({ ...sportPlay(sport), ...event } as Parameters<typeof withEntrySlot>[0]));
   return {
     ...coverageOfEvents({ sportEvents: events }),
     // The contest's computed start (#2015): its first event's, as the API answers for an event with no scheduled games.
@@ -184,8 +183,9 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
 }
 
 /** A listed entry's status in each contest event: a draft in the one event unless told otherwise. */
+/** The entry's row on the event's entry slot (#2016). */
 function entryEvents(status: 'DRAFT' | 'SUBMITTED' = 'DRAFT', sportEventId = 'event-1') {
-  return [{ sportEventId, status, submittedAt: status === 'SUBMITTED' ? '2026-04-16T00:00:00.000Z' : null }];
+  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status, submittedAt: status === 'SUBMITTED' ? '2026-04-16T00:00:00.000Z' : null }];
 }
 
 function primeCommonMocks(overrides?: {
@@ -232,7 +232,7 @@ function primeCommonMocks(overrides?: {
         squadName: 'Birdie Hunters',
         entryNumber: 1,
         name: 'Birdie Hunters Entry 1',
-        events: entryEvents('DRAFT'),
+        slots: entryEvents('DRAFT'),
         tiebreakerValue: 271,
         createdAt: '2026-04-15T00:00:00.000Z',
         updatedAt: '2026-04-16T00:00:00.000Z',
@@ -438,7 +438,7 @@ describe('ContestEntryPage', () => {
           squadName: 'Birdie Hunters',
           entryNumber: 1,
           name: 'Sunday Charge',
-          events: entryEvents('DRAFT'),
+          slots: entryEvents('DRAFT'),
           tiebreakerValue: -12,
           createdAt: '2026-04-15T00:00:00.000Z',
           updatedAt: '2026-04-16T00:00:00.000Z',
@@ -506,7 +506,7 @@ describe('ContestEntryPage', () => {
     );
     await waitFor(() =>
       expect(submitContestEntryMock).toHaveBeenCalledWith({
-        path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'event-1' },
+        path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
       }),
     );
     expect(updateContestEntryMock.mock.invocationCallOrder[0])
@@ -555,7 +555,7 @@ describe('ContestEntryPage', () => {
 
     await waitFor(() =>
       expect(submitContestEntryMock).toHaveBeenCalledWith({
-        path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'event-1' },
+        path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
       }),
     );
     expect(updateContestEntryMock).not.toHaveBeenCalled();
@@ -1197,7 +1197,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
           squadName: 'Other Team',
           entryNumber: 1,
           name: 'Other Team Entry 1',
-          events: entryEvents('DRAFT'),
+          slots: entryEvents('DRAFT'),
           tiebreakerValue: null,
           createdAt: '2026-04-15T00:00:00.000Z',
           updatedAt: '2026-04-16T00:00:00.000Z',
@@ -1391,7 +1391,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
             squadName: 'Birdie Hunters',
             entryNumber: 1,
             name: 'Birdie Hunters Entry 1',
-            events: entryEvents('DRAFT'),
+            slots: entryEvents('DRAFT'),
             tiebreakerValue: -12,
             createdAt: '2026-04-15T00:00:00.000Z',
             updatedAt: '2026-04-16T00:00:00.000Z',
@@ -1784,7 +1784,7 @@ describe('ContestEntryPage — a contest of two events', () => {
         squadName: 'Birdie Hunters',
         entryNumber: 1,
         name: 'Birdie Hunters Entry 1',
-        events: [...entryEvents('SUBMITTED', 'event-1'), ...entryEvents('DRAFT', 'event-2')],
+        slots: [...entryEvents('SUBMITTED', 'event-1'), ...entryEvents('DRAFT', 'event-2')],
         tiebreakerValue: null,
         picksCount: 1,
         createdAt: '2026-04-15T00:00:00.000Z',
@@ -1872,7 +1872,7 @@ describe('ContestEntryPage — a contest of two events', () => {
     fireEvent.click(screen.getByTestId('contest-entry-submit'));
 
     await waitFor(() => expect(submitContestEntryMock).toHaveBeenCalledWith({
-      path: { contestId: 'contest-1', entryId: 'entry-1', sportEventId: 'event-2' },
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-2' },
     }));
     expect(submitContestEntryMock).toHaveBeenCalledTimes(1);
   });

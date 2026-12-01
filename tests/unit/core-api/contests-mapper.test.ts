@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -64,8 +64,8 @@ describe('toContestListResponse', () => {
   });
 
   it('lists a contest\'s covered slots in play order, each with its event, kind, status and competition, and dates as ISO strings (#2014)', () => {
-    const week14 = buildCoveredSlot({ seasonSlotId: 'slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', slotKind: SlotKind.WEEK, weekNumber: 14, sportEventId: 'event-1', startsAt: new Date('2026-12-06T18:00:00.000Z') });
-    const week15 = buildCoveredSlot({ seasonSlotId: 'slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, competitionName: 'Regular season' });
+    const week14 = buildCoveredSlot({ seasonSlotId: 'slot-14', contestSeasonSlotId: 'contest-slot-slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', slotKind: SlotKind.WEEK, weekNumber: 14, sportEventId: 'event-1', startsAt: new Date('2026-12-06T18:00:00.000Z') });
+    const week15 = buildCoveredSlot({ seasonSlotId: 'slot-15', contestSeasonSlotId: 'contest-slot-slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, competitionName: 'Regular season' });
     const response = toContestListResponse(
       [buildContest({ id: 'pickem', sportEventIds: ['event-1'], coveredSlots: [week14, week15] })],
       { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), starts: new Map() },
@@ -73,8 +73,8 @@ describe('toContestListResponse', () => {
     );
 
     expect(response.contests[0]?.coveredSlots).toEqual([
-      { seasonSlotId: 'slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', name: null, slotKind: SlotKind.WEEK, weekNumber: 14, status: SeasonSlotStatus.SCHEDULED, startsAt: '2026-12-06T18:00:00.000Z', endsAt: null, sportEventId: 'event-1', competitionCode: 'REGULAR', competitionName: null },
-      { seasonSlotId: 'slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', name: null, slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, startsAt: null, endsAt: null, sportEventId: null, competitionCode: 'REGULAR', competitionName: 'Regular season' },
+      { seasonSlotId: 'slot-14', contestSeasonSlotId: 'contest-slot-slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', name: null, slotKind: SlotKind.WEEK, weekNumber: 14, status: SeasonSlotStatus.SCHEDULED, startsAt: '2026-12-06T18:00:00.000Z', endsAt: null, sportEventId: 'event-1', competitionCode: 'REGULAR', competitionName: null },
+      { seasonSlotId: 'slot-15', contestSeasonSlotId: 'contest-slot-slot-15', slotDefinitionId: 'def-15', key: 'WEEK_15', name: null, slotKind: SlotKind.WEEK, weekNumber: 15, status: SeasonSlotStatus.IN_PROGRESS, startsAt: null, endsAt: null, sportEventId: null, competitionCode: 'REGULAR', competitionName: 'Regular season' },
     ]);
   });
 
@@ -291,22 +291,24 @@ describe('contest entry mappers', () => {
     squadId: 'squad-1',
     entryNumber: 1,
     name: 'Mine',
-    events: [
-      { sportEventId: 'event-1', status: 'SUBMITTED', submittedAt: CREATED },
-      { sportEventId: 'event-2', status: 'DRAFT', submittedAt: null },
-    ] as never,
+    slots: [
+      { contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED, submittedAt: CREATED },
+      { contestSeasonSlotId: 'contest-slot-2', status: ContestEntryStatus.DRAFT },
+    ],
+    // The service reads a roster entry's tiebreaker off its one slot row (#2016); none here.
+    tiebreakerValue: null,
     picksCount: 2,
     createdAt: CREATED,
     updatedAt: CREATED,
   };
 
-  it('hides an entry\'s picks when none are given, sending an omitted tiebreaker and an unsubmitted event\'s time as null', () => {
+  it('hides an entry\'s picks when none are given, sending no tiebreaker and an unsubmitted slot\'s time as null', () => {
     const dto = toContestEntryDto(row, { name: 'Squad' });
 
     expect(dto).not.toHaveProperty('participants');
     expect(dto.tiebreakerValue).toBeNull();
     expect(dto.squadName).toBe('Squad');
-    expect(dto.events.map((event) => event.submittedAt)).toEqual([CREATED.toISOString(), null]);
+    expect(dto.slots.map((slot) => slot.submittedAt)).toEqual([CREATED.toISOString(), null]);
   });
 
   it('shows an entry\'s picks when given, an omitted status as null', () => {

@@ -1,3 +1,4 @@
+import { entrySlotPath } from '../support/entry-slots';
 import { deleteTestSportLeagues, removeTestDefinition, TEST_DEFINITION_KEY, withTestDefinition } from '../support/test-slots';
 import { withCurrentSeason } from '../support/event-edition';
 import {
@@ -297,7 +298,7 @@ describe('SDK Functional: one journey per sport and selection type', () => {
             const pick = await selectContestPick({ client: entrant.client, path: { contestId, entryId, sportEventParticipantId: participantId } });
             expect([pick.response?.status, pick.error]).toEqual([200, undefined]);
           }
-          const submitted = await submitContestEntry({ client: entrant.client, path: { contestId, entryId, sportEventId: event.id } });
+          const submitted = await submitContestEntry({ client: entrant.client, path: await entrySlotPath(entrant.client, contestId, entryId, event.id) });
           expect([submitted.response?.status, submitted.error]).toEqual([200, undefined]);
         }
       }

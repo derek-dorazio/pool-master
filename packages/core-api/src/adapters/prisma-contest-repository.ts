@@ -16,7 +16,7 @@ import type {
   PendingDrawReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { ContestStatus, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type SelectionType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type CupWeight, type SelectionType, type SeasonSlotStatus, type SlotKind, type SportEventStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
@@ -59,6 +59,7 @@ const CONTEST_INCLUDE = {
   sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } },
   seasonSlots: {
     select: {
+      id: true,
       sportLeagueSeasonCompetitionSlotId: true,
       seasonSlot: { select: COVERED_SEASON_SLOT_SELECT },
     },
@@ -346,11 +347,11 @@ export class PrismaContestRepository implements ContestRepository {
     // status read under it is the one the change is made in.
     return forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
       await lockContestRow(tx, id);
-      const contest = await tx.contest.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, status: true } });
+      const contest = await tx.contest.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, status: true, selectionType: true } });
       if (!whileIn.includes(contest.status)) return false;
       const current = await tx.contestSeasonSlot.findMany({
         where: { contestId: id },
-        select: { seasonSlot: { select: { eventSlot: { select: { sportEventId: true } } } } },
+        select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { eventSlot: { select: { sportEventId: true } } } } },
       });
       const next = seasonSlotIds.length === 0 ? [] : await tx.sportEventSlot.findMany({
         where: { sportLeagueSeasonId: contest.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } },
@@ -366,24 +367,30 @@ export class PrismaContestRepository implements ContestRepository {
         await tx.contestEntryMatchPrediction.deleteMany({
           where: { contestEntry: { contestId: id }, sportEventRoundMatch: { sportEventId: { in: removed } } },
         });
-        await tx.contestEntryEvent.deleteMany({
-          where: { contestEntry: { contestId: id }, sportEventId: { in: removed } },
-        });
       }
-      // The covered slots are resolved again whole, as at creation (#2014).
-      await tx.contestSeasonSlot.deleteMany({ where: { contestId: id } });
+      // Only the slots that change are removed or added (#2014), so an entry keeps its rows for
+      // the slots it still covers (#2016); a removed slot's entry rows go with it.
+      const kept = new Set(seasonSlotIds);
+      await tx.contestSeasonSlot.deleteMany({
+        where: { contestId: id, sportLeagueSeasonCompetitionSlotId: { notIn: [...kept] } },
+      });
+      const had = new Set(current.map((row) => row.sportLeagueSeasonCompetitionSlotId));
       await tx.contestSeasonSlot.createMany({
-        data: seasonSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({
+        data: seasonSlotIds.filter((slotId) => !had.has(slotId)).map((sportLeagueSeasonCompetitionSlotId) => ({
           contestId: id,
           sportLeagueSeasonId: contest.sportLeagueSeasonId,
           sportLeagueSeasonCompetitionSlotId,
         })),
       });
+      // Each entry gets a DRAFT row for every slot it should have one for now, and loses the
+      // rows it should not: with one row per entry, that row follows the first covered slot.
+      const covered = await tx.contestSeasonSlot.findMany({ where: { contestId: id }, select: { id: true }, orderBy: COVERED_SLOT_ORDER });
+      const rowSlotIds = entrySlotIdsOf({ selectionType: contest.selectionType, coveredSlots: covered.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+      await tx.contestEntrySlot.deleteMany({ where: { contestId: id, contestSeasonSlotId: { notIn: rowSlotIds } } });
       const entries = await tx.contestEntry.findMany({ where: { contestId: id }, select: { id: true } });
-      await tx.contestEntryEvent.createMany({
-        data: entries.flatMap((entry) => sportEventIds.map((sportEventId) => ({ contestEntryId: entry.id, sportEventId }))),
-        skipDuplicates: true,
-      });
+      const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
+      // A contest still in Set up has no entries, so nothing to write.
+      if (rows.length > 0) await tx.contestEntrySlot.createMany({ data: rows, skipDuplicates: true });
       return true;
     }));
   }
@@ -465,8 +472,9 @@ type CoveredSeasonSlotRow = {
   eventSlot: { sportEventId: string } | null;
 };
 
-function toCoveredSlot(seasonSlotId: string, slot: CoveredSeasonSlotRow): ContestCoveredSlot {
+function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: CoveredSeasonSlotRow): ContestCoveredSlot {
   return {
+    contestSeasonSlotId,
     seasonSlotId,
     slotDefinitionId: slot.sportLeagueCompetitionSlotId,
     key: slot.definition.key,
@@ -490,7 +498,7 @@ function mapToContest(row: {
   sportLeagueSeasonId: string;
   championshipYear: number;
   sportLeagueSeason: { sportLeague: SportLeagueSportRow };
-  seasonSlots: { sportLeagueSeasonCompetitionSlotId: string; seasonSlot: CoveredSeasonSlotRow }[];
+  seasonSlots: { id: string; sportLeagueSeasonCompetitionSlotId: string; seasonSlot: CoveredSeasonSlotRow }[];
   name: string;
   status: ContestStatus;
   selectionType: SelectionType;
@@ -511,7 +519,7 @@ function mapToContest(row: {
     sportEventIds: [...new Set(row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
     coveredSlotDefinitionIds: row.seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
     coveredSeasonSlotIds: row.seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
-    coveredSlots: row.seasonSlots.map(({ sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(sportLeagueSeasonCompetitionSlotId, seasonSlot)),
+    coveredSlots: row.seasonSlots.map(({ id, sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(id, sportLeagueSeasonCompetitionSlotId, seasonSlot)),
     name: row.name,
     status: row.status,
     selectionType: row.selectionType,

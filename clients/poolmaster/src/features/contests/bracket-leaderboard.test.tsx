@@ -177,7 +177,7 @@ describe('Bracket contest leaderboard', () => {
     expect(within(dialog).queryByText('Yours')).not.toBeInTheDocument();
     expect(within(dialog).getByTestId('bracket-dialog-standing')).toHaveTextContent('1st · 12 pts · 5 right · 20 max · Champion: Duke');
     expect(await within(dialog).findByTestId('bracket-board')).toBeInTheDocument();
-    expect(getGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ path: { contestId: 'contest-1', entryId: 'entry-2', sportEventId: 'event-1' } });
+    expect(getGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ path: { contestId: 'contest-1', entryId: 'entry-2', contestSeasonSlotId: 'contest-slot-event-1' } });
     expect(within(dialog).queryByRole('button', { pressed: false })).not.toBeInTheDocument();
 
     // Radix tabs switch on the press, as a tap does.

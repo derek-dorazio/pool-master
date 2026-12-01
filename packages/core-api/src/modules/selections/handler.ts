@@ -28,12 +28,12 @@ import type { SelectionService } from './service';
 type ContestParams = { contestId: string };
 type SelectionStateRequest = FastifyRequest<{ Params: ContestParams; Querystring: SelectionStateQuery }>;
 type SelectionPickRequest = FastifyRequest<{ Params: SelectionPickParams }>;
-type SubmitEntryRequest = FastifyRequest<{ Params: ContestParams & { entryId: string; sportEventId: string } }>;
+type SubmitEntryRequest = FastifyRequest<{ Params: ContestParams & { entryId: string; contestSeasonSlotId: string } }>;
 type RunDrawRequest = FastifyRequest<{ Params: ContestParams }>;
-type EntryEventParams = ContestParams & { entryId: string; sportEventId: string };
-type GamePicksRequest = FastifyRequest<{ Params: EntryEventParams }>;
-type SaveGamePicksHttpRequest = FastifyRequest<{ Params: EntryEventParams; Body: SaveGamePicksRequest }>;
-type ClearGamePickRequest = FastifyRequest<{ Params: EntryEventParams & { sportEventRoundMatchId: string } }>;
+type EntrySlotParams = ContestParams & { entryId: string; contestSeasonSlotId: string };
+type GamePicksRequest = FastifyRequest<{ Params: EntrySlotParams }>;
+type SaveGamePicksHttpRequest = FastifyRequest<{ Params: EntrySlotParams; Body: SaveGamePicksRequest }>;
+type ClearGamePickRequest = FastifyRequest<{ Params: EntrySlotParams & { sportEventRoundMatchId: string } }>;
 
 /**
  * Function-typed properties rather than method shorthand: the route passes each of these to
@@ -87,7 +87,7 @@ export function createSelectionHandlers(service: SelectionService, predictions: 
     const view = await service.submitEntry({
       contestId: request.params.contestId,
       entryId: request.params.entryId,
-      sportEventId: request.params.sportEventId,
+      contestSeasonSlotId: request.params.contestSeasonSlotId,
       actorUserId: request.authUser?.userId,
     });
     return toSelectionStateResponse(view);
@@ -102,12 +102,12 @@ export function createSelectionHandlers(service: SelectionService, predictions: 
     return toSelectionStateResponse(view);
   }
 
-  /** The entry and event a game-pick request names, and who is asking (#716). */
+  /** The entry and entry slot a game-pick request names, and who is asking (#716, #2016). */
   function gamePicksInput(request: GamePicksRequest) {
     return {
       contestId: request.params.contestId,
       entryId: request.params.entryId,
-      sportEventId: request.params.sportEventId,
+      contestSeasonSlotId: request.params.contestSeasonSlotId,
       actorUserId: request.authUser?.userId,
     };
   }

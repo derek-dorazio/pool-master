@@ -13,6 +13,7 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
+import { entrySlotIdOfEvent } from './contest-events';
 import { entryWriteKeys } from './use-contest-entries';
 
 /** What each page's picks are called in its log and error lines, by its log actions' prefix. */
@@ -22,22 +23,24 @@ const PICKS_NAMES = {
 } as const;
 
 /**
- * One entry's picks on one event's games: a bracket, or a pick'em week. Polled while the contest
+ * One entry's picks on one event's games, read on its entry slot (#2016): a bracket, or a pick'em week. Polled while the contest
  * is live, since once the games are under way each pick's mark moves with the results. The pick
  * pages and the leaderboard's bracket dialog (#1753) share it.
  */
-export function gamePicksQueryOptions(contest: Pick<ContestDto, 'id' | 'status'>, entryId: string, sportEventId: string) {
+export function gamePicksQueryOptions(contest: Pick<ContestDto, 'id' | 'status' | 'sportEvents'>, entryId: string, sportEventId: string) {
   const contestId = contest.id;
+  // Read and written on the event's entry slot (#2016).
+  const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
   return {
-    queryKey: QueryKeys.gamePicks.detail(contestId, entryId, sportEventId),
+    queryKey: QueryKeys.gamePicks.detail(contestId, entryId, contestSeasonSlotId),
     queryFn: async (): Promise<GamePicksResponse> => {
-      const response = await getGamePicks({ path: { contestId, entryId, sportEventId } });
+      const response = await getGamePicks({ path: { contestId, entryId, contestSeasonSlotId } });
       if (!response.data) {
         throwApiError(response.error, 'Game picks response is missing data.');
       }
       return response.data;
     },
-    enabled: Boolean(entryId && sportEventId),
+    enabled: Boolean(entryId && contestSeasonSlotId),
     retry: false,
     refetchInterval: shouldPollContestEntries(contest.status) ? CONTEST_POLL_INTERVAL_MS : false,
   } as const;
@@ -74,7 +77,8 @@ export function useGamePicks({
   const picksName = PICKS_NAMES[action];
   const queryClient = useQueryClient();
   const contestId = contest.id;
-  const gamePicksKey = QueryKeys.gamePicks.detail(contestId, entryId, sportEventId);
+  const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
+  const gamePicksKey = QueryKeys.gamePicks.detail(contestId, entryId, contestSeasonSlotId);
   // Null until the member types: the field shows the saved tiebreaker until then, so a refetch
   // never overwrites what is being typed (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
   const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
@@ -92,7 +96,7 @@ export function useGamePicks({
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (body: SaveGamePicksRequest) => {
-      const response = await saveGamePicks({ path: { contestId, entryId, sportEventId }, body });
+      const response = await saveGamePicks({ path: { contestId, entryId, contestSeasonSlotId }, body });
       if (!response.data) {
         throwApiError(response.error, `${picksName} save response is missing data.`);
       }
@@ -111,7 +115,7 @@ export function useGamePicks({
 
   const submitMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const response = await submitGamePicks({ path: { contestId, entryId, sportEventId } });
+      const response = await submitGamePicks({ path: { contestId, entryId, contestSeasonSlotId } });
       if (!response.data) {
         throwApiError(response.error, `${picksName} submit response is missing data.`);
       }

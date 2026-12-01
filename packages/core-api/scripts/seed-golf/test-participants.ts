@@ -26,6 +26,7 @@ import {
   createLeague,
   enterContest,
   generateInviteLink,
+  getContest,
   getLeagueByCode,
   getSelectionState,
   listContestConfigTemplates,
@@ -275,24 +276,27 @@ class ParticipantLoader {
     const client = await this.options.getClient();
     const squads = leagueId === null ? [] : (await must(listLeagueSquads({ client, path: { id: leagueId } }), `List squads of ${sportLeagueName}`)).squads;
     const entries = contestId === null ? [] : (await must(listContestEntries({ client, path: { contestId } }), `List entries of ${contestName}`)).entries;
+    // The covered slot an entry's status for the event sits on (#2016), as the contest read names it.
+    const entrySlotId = contestId === null ? null
+      : (await must(getContest({ client, path: { contestId } }), `Read ${contestName}`)).contest.sportEvents.find((contestEvent) => contestEvent.sportEventId === sportEventId)?.entrySlotId ?? null;
     for (const [index, player] of this.players.entries()) {
       const userId = this.userIds.get(player.username);
       const squad = squads.find((candidate) => candidate.isActive && candidate.members.some((member) => member.userId === userId));
       const entry = squad ? entries.find((candidate) => candidate.squadId === squad.id) : undefined;
       const rowName = `${contestName}: ${playerName(player)}`;
-      if (entry?.events.find((entryEvent) => entryEvent.sportEventId === sportEventId)?.status === ContestEntryStatus.SUBMITTED) {
+      if (entry?.slots.find((entrySlot) => entrySlot.contestSeasonSlotId === entrySlotId)?.status === ContestEntryStatus.SUBMITTED) {
         this.report({ sportLeague: sportLeagueName, subject: LoadSubject.ENTRY, action: LoadAction.SKIP, name: rowName, detail: null });
         continue;
       }
       this.report({ sportLeague: sportLeagueName, subject: LoadSubject.ENTRY, action: entry ? LoadAction.UPDATE : LoadAction.ADD, name: rowName, detail: entry ? 'picks finished and submitted' : 'entered, picked and submitted' });
-      if (!this.apply || contestId === null) continue;
+      if (!this.apply || contestId === null || entrySlotId === null) continue;
       const playerClient = await this.playerClient(player);
       const entryId = entry?.id ?? (await must(enterContest({ client: playerClient, path: { contestId } }), `${playerName(player)} enters ${contestName}`)).entry.id;
       const state = await must(getSelectionState({ client: playerClient, path: { contestId }, query: { entryId, sportEventId } }), `Read ${playerName(player)}'s picks in ${contestName}`);
       for (const participantId of choosePicks(state, index)) {
         await must(selectContestPick({ client: playerClient, path: { contestId, entryId, sportEventParticipantId: participantId } }), `${playerName(player)} picks in ${contestName}`);
       }
-      await must(submitContestEntry({ client: playerClient, path: { contestId, entryId, sportEventId } }), `${playerName(player)} submits in ${contestName}`);
+      await must(submitContestEntry({ client: playerClient, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } }), `${playerName(player)} submits in ${contestName}`);
     }
   }
 }

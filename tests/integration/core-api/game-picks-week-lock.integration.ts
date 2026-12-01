@@ -12,7 +12,8 @@ import {
   PickEmMode,
   SelectionType,
   SportEventStatus,
-  contestEntryEventStatus,
+  contestEntrySlotStatus,
+  entrySlotOfEvent,
 } from '@poolmaster/shared/domain';
 import type { ContestEntryMatchPredictionRepository } from '@poolmaster/shared/db';
 import {
@@ -121,8 +122,10 @@ async function seedPickedWeek() {
       configJson: { selectionType: SelectionType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
     },
   });
+  // The week's entry slot (#2016): its status and tiebreaker sit on the entry's row for it.
+  const contestSeasonSlotId = expectDefined(entrySlotOfEvent(expectDefined(await new PrismaContestRepository(prisma).findById(contest.id)), event.id));
   const entry = await prisma.contestEntry.create({
-    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, events: { create: [{ sportEventId: event.id, tiebreakerValue: 41 }] } },
+    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: [{ contestSeasonSlotId, tiebreakerValue: 41 }] } },
   });
   await prisma.contestEntryMatchPrediction.createMany({
     data: games.map((game) => ({
@@ -134,12 +137,12 @@ async function seedPickedWeek() {
     })),
   });
   const owner = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
-  const week = { contestId: contest.id, entryId: entry.id, sportEventId: event.id, actorUserId: owner.userId };
+  const week = { contestId: contest.id, entryId: entry.id, contestSeasonSlotId, actorUserId: owner.userId };
   /** The week as it was left: its status, and how many of its games have a pick. */
   const stored = async () => {
     const after = expectDefined(await new PrismaContestEntryRepository(prisma).findByIdWithSquad(entry.id));
     return {
-      status: contestEntryEventStatus(after, event.id),
+      status: contestEntrySlotStatus(after, contestSeasonSlotId),
       pickedCount: await prisma.contestEntryMatchPrediction.count({ where: { contestEntryId: entry.id } }),
     };
   };

@@ -34,7 +34,10 @@ import {
   ContestStatus,
   SelectionType,
   LeagueMembershipStatus,
-  contestEntryEventStatus,
+  contestEntrySlotStatus,
+  contestEntrySlotTiebreaker,
+  entrySlotOfEvent,
+  eventOfEntrySlot,
   contestRoundCoverage,
   isPredictionSelectionType,
   type BudgetContestRules,
@@ -183,8 +186,8 @@ export interface RunDrawInput {
 export interface SubmitEntryInput {
   contestId: string;
   entryId: string;
-  /** The contest event whose lineup is submitted (#713): "submit week 6". */
-  sportEventId: string;
+  /** The entry slot submitted (#2016): its event's lineup ("submit your Masters picks"). */
+  contestSeasonSlotId: string;
   actorUserId?: string;
 }
 
@@ -288,6 +291,7 @@ export class SelectionService {
     const result = await this.deps.pickWrites.changeEntryPick({
       entryId,
       sportEventId: context.sportEvent.id,
+      contestSeasonSlotId: context.entrySlotId,
       at: this.now(),
       settle: (state) => this.statusAfterPickChange(change, state),
       decide: (picks) => {
@@ -339,6 +343,7 @@ export class SelectionService {
     const result = await this.deps.pickWrites.changeEntryPick({
       entryId,
       sportEventId: context.sportEvent.id,
+      contestSeasonSlotId: context.entrySlotId,
       at: this.now(),
       settle: (state) => this.statusAfterPickChange(change, state),
       decide: (picks) => {
@@ -415,7 +420,7 @@ export class SelectionService {
   private async afterPickChange(change: PickChange, result: EntryChangeResult): Promise<SelectionPickResult> {
     const picks = await this.findEventPicks(change.context, [change.entry.id]);
     const context = result.statusChanged
-      ? withEntry(change.context, withEventStatus(change.entry, change.context.sportEvent.id, result))
+      ? withEntry(change.context, withSlotStatus(change.entry, change.context.entrySlotId, result))
       : change.context;
     return this.pickResult({ ...change, context }, picks);
   }
@@ -462,7 +467,7 @@ export class SelectionService {
       contestId: context.contest.id,
       entryId,
       sportEventId: context.sportEvent.id,
-      entryStatus: contestEntryEventStatus(entry, context.sportEvent.id),
+      entryStatus: contestEntrySlotStatus(entry, context.entrySlotId),
       picks: this.buildPickHistory({
         picks,
         contestEntryById: new Map([[entry.id, entry]]),
@@ -494,8 +499,8 @@ export class SelectionService {
    * submitted changes nothing and answers with the room.
    */
   async submitEntry(input: SubmitEntryInput): Promise<SelectionView> {
-    const { contestId, entryId, sportEventId, actorUserId } = input;
-    const context = await this.loadContext(contestId, sportEventId);
+    const { contestId, entryId, contestSeasonSlotId, actorUserId } = input;
+    const context = await this.loadContext(contestId, undefined, { entrySlotId: contestSeasonSlotId });
 
     const entry = context.entries.find((candidate) => candidate.id === entryId);
     if (!entry) throw selectionErrors.entryNotFound(entryId, contestId);
@@ -529,6 +534,7 @@ export class SelectionService {
     const result = await this.deps.pickWrites.settleEntryEvent({
       entryId,
       sportEventId: context.sportEvent.id,
+      contestSeasonSlotId: context.entrySlotId,
       at: this.now(),
       settle: ({ picks: lineup, status }) => {
         const { issues, pickCount } = lineupIssues(context, engine, lineup, rosterSize);
@@ -558,7 +564,7 @@ export class SelectionService {
     const picks = await this.findEventPicks(context, context.entries.map((candidate) => candidate.id));
     let submittedContext = context;
     if (result.statusChanged) {
-      submittedContext = withEntry(context, withEventStatus(entry, context.sportEvent.id, result));
+      submittedContext = withEntry(context, withSlotStatus(entry, context.entrySlotId, result));
       this.deps.logger?.info(
         { action: 'selection.submitEntry.submitted', data: { contestId, entryId, sportEventId: context.sportEvent.id } },
         'Submitted a contest entry\'s picks for one event',
@@ -701,7 +707,7 @@ export class SelectionService {
   private async loadContext(
     contestId: string,
     requestedSportEventId?: string,
-    options?: { fallBackToCurrent?: boolean },
+    options?: { fallBackToCurrent?: boolean; entrySlotId?: string },
   ): Promise<SelectionContext> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
@@ -717,14 +723,21 @@ export class SelectionService {
     const eventsById = new Map(
       (await this.deps.sportEvents.findByIds(contest.sportEventIds)).map((event) => [event.id, event]),
     );
-    const requested = requestedSportEventId === undefined ? undefined : eventsById.get(requestedSportEventId);
+    // An entry slot named (#2016) must be the one its event's entry rows are kept on.
+    const slotEventId = options?.entrySlotId === undefined ? undefined : eventOfEntrySlot(contest, options.entrySlotId);
+    if (options?.entrySlotId !== undefined && slotEventId === null) {
+      throw selectionErrors.slotNotInContest(options.entrySlotId, contestId);
+    }
+    const requestedEventId = slotEventId ?? requestedSportEventId;
+    const requested = requestedEventId === undefined ? undefined : eventsById.get(requestedEventId);
     if (requestedSportEventId !== undefined && !requested && !options?.fallBackToCurrent) {
       throw selectionErrors.eventNotInContest(requestedSportEventId, contestId);
     }
     // With none named, the event of the slot the contest's pages open on (#2014).
     const currentSlotEventId = currentCoveredSlot(contest.coveredSlots, eventsById, now)?.sportEventId;
     const sportEvent = requested ?? (currentSlotEventId ? eventsById.get(currentSlotEventId) : undefined);
-    if (!sportEvent) {
+    const entrySlotId = sportEvent ? entrySlotOfEvent(contest, sportEvent.id) : null;
+    if (!sportEvent || entrySlotId === null) {
       throw selectionErrors.contestHasNoEvent(contestId);
     }
 
@@ -746,6 +759,7 @@ export class SelectionService {
       contest,
       selectionType,
       sportEvent,
+      entrySlotId,
       configuration,
       salaryCap,
       entries,
@@ -845,7 +859,7 @@ export class SelectionService {
       userId: entryUserIdMap.get(entry.id) ?? '',
       name: entry.name,
       pickCount: picksByEntry.get(entry.id)?.length ?? 0,
-      status: contestEntryEventStatus(entry, context.sportEvent.id),
+      status: contestEntrySlotStatus(entry, context.entrySlotId),
     }));
 
     const myEntryId = entries.find((entry) => actorEntryIds.has(entry.id))?.id ?? null;
@@ -892,7 +906,7 @@ export class SelectionService {
       myEntryId,
       selectedEntryId: resolvedSelectedEntryId,
       selectedEntryName: selectedEntry?.name ?? null,
-      tiebreakerValue: contestEntryById.get(resolvedSelectedEntryId ?? '')?.tiebreakerValue ?? null,
+      tiebreakerValue: contestEntrySlotTiebreaker(contestEntryById.get(resolvedSelectedEntryId ?? '') ?? { slots: [] }, context.entrySlotId),
       isComplete,
       lineupSummary: resolvedSelectedEntryId
         ? engine.summarizeLineup({
@@ -1111,22 +1125,22 @@ function withDraw(context: SelectionContext, drawnAt: Date, now: Date): Selectio
     contest,
     entries: context.entries.map((entry) => ({
       ...entry,
-      events: entry.events.map((event) => ({ ...event, status: ContestEntryStatus.SUBMITTED, submittedAt: drawnAt })),
+      slots: entry.slots.map((slot) => ({ ...slot, status: ContestEntryStatus.SUBMITTED, submittedAt: drawnAt })),
     })),
     acceptsPicks: areEventPicksOpen(contest, context.sportEvent, now),
     picksRevealed: areEventPicksRevealed(contest, context.sportEvent, now),
   };
 }
 
-/** The entry with its status in one event as a locked change left it. */
-function withEventStatus(entry: ContestEntry, sportEventId: string, result: EntryChangeResult): ContestEntry {
-  const current = entry.events.find((event) => event.sportEventId === sportEventId);
-  const changed = { ...current, sportEventId, status: result.status, submittedAt: result.submittedAt ?? undefined };
+/** The entry with its status on one slot row as a locked change left it. */
+function withSlotStatus(entry: ContestEntry, contestSeasonSlotId: string, result: EntryChangeResult): ContestEntry {
+  const current = entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
+  const changed = { ...current, contestSeasonSlotId, status: result.status, submittedAt: result.submittedAt ?? undefined };
   return {
     ...entry,
-    events: current
-      ? entry.events.map((event) => (event.sportEventId === sportEventId ? changed : event))
-      : [...entry.events, changed],
+    slots: current
+      ? entry.slots.map((slot) => (slot.contestSeasonSlotId === contestSeasonSlotId ? changed : slot))
+      : [...entry.slots, changed],
   };
 }
 

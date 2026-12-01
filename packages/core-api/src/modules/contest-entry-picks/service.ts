@@ -64,9 +64,9 @@ export class ContestEntryPickService {
    * pick order; the pick table's unique index keeps a participant to one pick per entry.
    */
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
-    const { entryId, sportEventId, at, decide, settle } = input;
+    const { entryId, sportEventId, contestSeasonSlotId, at, decide, settle } = input;
     const result = await this.prisma.$transaction(async (tx) => {
-      const locked = await readLockedEntry(tx, entryId, sportEventId);
+      const locked = await readLockedEntry(tx, entryId, { sportEventId, contestSeasonSlotId });
       const write = decide(locked.picks);
       // The lineup the write leaves, built from the locked read rather than read again.
       let picks = locked.picks;
@@ -121,9 +121,9 @@ export class ContestEntryPickService {
    * flight finishes first and its lineup is the one judged.
    */
   async settleEntryEvent(input: EntryEventSettleInput): Promise<EntryChangeResult> {
-    const { entryId, sportEventId, at, settle } = input;
+    const { entryId, sportEventId, contestSeasonSlotId, at, settle } = input;
     return this.prisma.$transaction(async (tx) => {
-      const locked = await readLockedEntry(tx, entryId, sportEventId);
+      const locked = await readLockedEntry(tx, entryId, { sportEventId, contestSeasonSlotId });
       const settled = await settleStatus(tx, locked, settle({ picks: locked.picks, status: locked.status }), at);
       return { ...settled, picksChanged: false };
     });
@@ -197,8 +197,8 @@ export class ContestEntryPickService {
           }))),
       });
 
-      // A random draw covers one event (#713), so each entry's one event row is the one submitted.
-      await tx.contestEntryEvent.updateMany({
+      // A random draw keeps one row per entry (#2016), so that row is the one submitted.
+      await tx.contestEntrySlot.updateMany({
         where: { contestEntryId: { in: [...dealtEntryIds] } },
         data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
       });
@@ -219,28 +219,35 @@ export class ContestEntryPickService {
 interface LockedEntry extends LockedEntryEvent {
   entryId: string;
   sportEventId: string;
+  contestSeasonSlotId: string;
   contestId: string;
   submittedAt: Date | null;
 }
 
-/** Locks the entry's row, then reads its contest, its status in the event and its picks there. */
-async function readLockedEntry(tx: Prisma.TransactionClient, entryId: string, sportEventId: string): Promise<LockedEntry> {
+/** Locks the entry's row, then reads its contest, its status on its row for the slot and its picks in the event. */
+async function readLockedEntry(
+  tx: Prisma.TransactionClient,
+  entryId: string,
+  { sportEventId, contestSeasonSlotId }: { sportEventId: string; contestSeasonSlotId: string },
+): Promise<LockedEntry> {
   await lockContestEntryRow(tx, entryId);
   const entry = await tx.contestEntry.findUnique({
     where: { id: entryId },
     select: {
       contestId: true,
-      events: { where: { sportEventId }, select: { status: true, submittedAt: true } },
+      slots: { where: { contestSeasonSlotId }, select: { status: true, submittedAt: true } },
     },
   });
   if (!entry) throw new ContestEntryPickEntryMissingError(entryId);
-  const event = entry.events.at(0);
+  // At most one row: (entry, slot) is unique.
+  const slot = entry.slots.at(0);
   return {
     entryId,
     sportEventId,
+    contestSeasonSlotId,
     contestId: entry.contestId,
-    status: event?.status ?? ContestEntryStatus.DRAFT,
-    submittedAt: event?.submittedAt ?? null,
+    status: slot?.status ?? ContestEntryStatus.DRAFT,
+    submittedAt: slot?.submittedAt ?? null,
     picks: await readEventPicks(tx, entryId, sportEventId),
   };
 }
@@ -270,9 +277,9 @@ async function settleStatus(
     return { status: locked.status, submittedAt: locked.submittedAt, statusChanged: false };
   }
   const submittedAt = next === ContestEntryStatus.SUBMITTED ? at : null;
-  await tx.contestEntryEvent.upsert({
-    where: { contestEntryId_sportEventId: { contestEntryId: locked.entryId, sportEventId: locked.sportEventId } },
-    create: { contestEntryId: locked.entryId, sportEventId: locked.sportEventId, status: next, submittedAt },
+  await tx.contestEntrySlot.upsert({
+    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: locked.entryId, contestSeasonSlotId: locked.contestSeasonSlotId } },
+    create: { contestEntryId: locked.entryId, contestId: locked.contestId, contestSeasonSlotId: locked.contestSeasonSlotId, status: next, submittedAt },
     update: { status: next, submittedAt },
   });
   return { status: next, submittedAt, statusChanged: true };

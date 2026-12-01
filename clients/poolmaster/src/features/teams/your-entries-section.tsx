@@ -79,7 +79,7 @@ function EntryRows({
         const testId = `my-team-entry-${entry.id}`;
         const startsAt = listedContestStartsAt(contest);
         const isOpen = areContestEntriesOpen(contest, startsAt, now);
-        const status = entryEventStatus(entry, eventOfCurrentSlot(contest)?.sportEventId);
+        const status = entryEventStatus(entry, contest, eventOfCurrentSlot(contest)?.sportEventId);
         const place = placeByEntryId.get(entry.id);
         let facts: ReactNode;
         if (contest.status === ContestStatus.ACTIVE) {

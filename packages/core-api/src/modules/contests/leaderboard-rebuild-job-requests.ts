@@ -79,10 +79,10 @@ export const rebuildDecidedGameLeaderboardsHandler: DomainEventHandler<typeof Do
  * per pick (`rules/architecture-rules.md` §4). It is collected on every pick save, so it stays
  * read-free.
  */
-export const rebuildContestLeaderboardsHandler: DomainEventHandler<typeof DomainEventType.CONTEST_ENTRY_EVENT_STATUS_CHANGED> = {
+export const rebuildContestLeaderboardsHandler: DomainEventHandler<typeof DomainEventType.CONTEST_ENTRY_SLOT_STATUS_CHANGED> = {
   key: 'rebuild-contest-leaderboards',
   queues: [BackgroundJobType.REBUILD_LEADERBOARDS],
-  jobs: (event, { queue }) => [rebuildLeaderboardsJob(queue, LeaderboardRebuildSubject.CONTEST, event.contestEntryEvent.contestId)],
+  jobs: (event, { queue }) => [rebuildLeaderboardsJob(queue, LeaderboardRebuildSubject.CONTEST, event.contestEntrySlot.contestId)],
 };
 
 /**

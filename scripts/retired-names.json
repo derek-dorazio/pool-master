@@ -201,7 +201,18 @@
     "scopeOfGame": "#2311 (10h-1d): a game is placed by its slot's code (gameSlotCodeOf)",
     "seasonTypeOf": "#2311 (10h-1d): only the postseason is read by its id",
     "toNflPlayoffBracket": "#2182 (10h.2b): the bracket from the Season's seats (bracketFromSeats)",
-    "WILD_CARD_SEEDS": "#2182 (10h.2b): the Season's seats hold each match's seeds"
+    "WILD_CARD_SEEDS": "#2182 (10h.2b): the Season's seats hold each match's seeds",
+    "ContestEntryEvent": "#2016 (17.B1): an entry keeps its status per covered slot (ContestEntrySlot)",
+    "contestEntryEvent": "#2016 (17.B1): an entry keeps its status per covered slot (contestEntrySlot)",
+    "ContestEntryEventDto": "#2016 (17.B1): the entry DTO lists its slots (ContestEntrySlotDto)",
+    "ContestEntryEventDtoSchema": "#2016 (17.B1): the entry DTO lists its slots (ContestEntrySlotDto)",
+    "ContestEntryEventStatus": "#2016 (17.B1): an entry keeps its status per covered slot",
+    "ContestEntryEventStatusChanged": "#2016 (17.B1): the domain event is CONTEST_ENTRY_SLOT_STATUS_CHANGED",
+    "CONTEST_ENTRY_EVENT_STATUS_CHANGED": "#2016 (17.B1): the domain event is CONTEST_ENTRY_SLOT_STATUS_CHANGED",
+    "contestEntryEventStatus": "#2016 (17.B1): read by slot, contestEntrySlotStatus",
+    "contestEntryEventTiebreaker": "#2016 (17.B1): read by slot, contestEntrySlotTiebreaker",
+    "hasSubmittedAnyEvent": "#2016 (17.B1): hasSubmittedAnySlot",
+    "toEntryEventStatus": "#2016 (17.B1): toEntrySlotStatus"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -403,5 +414,16 @@
   "scopeOfGame": 0,
   "seasonTypeOf": 0,
   "toNflPlayoffBracket": 0,
-  "WILD_CARD_SEEDS": 0
+  "WILD_CARD_SEEDS": 0,
+  "ContestEntryEvent": 0,
+  "contestEntryEvent": 0,
+  "ContestEntryEventDto": 0,
+  "ContestEntryEventDtoSchema": 0,
+  "ContestEntryEventStatus": 0,
+  "ContestEntryEventStatusChanged": 0,
+  "CONTEST_ENTRY_EVENT_STATUS_CHANGED": 0,
+  "contestEntryEventStatus": 0,
+  "contestEntryEventTiebreaker": 0,
+  "hasSubmittedAnyEvent": 0,
+  "toEntryEventStatus": 0
 }
