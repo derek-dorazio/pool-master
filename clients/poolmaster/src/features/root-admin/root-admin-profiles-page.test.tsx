@@ -157,6 +157,24 @@ describe('RootAdminProfilesPage', () => {
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
+  it('shows a scoring profile with no seeded words by its code with its line not written yet, and Escape closes its view', async () => {
+    seed();
+    mocks.listPlatformScoringProfiles.mockResolvedValue({
+      data: { platformScoringProfiles: [{ id: REDZONE_ID, code: 'UNNAMED_COMPOSITE', description: 'A composite with no words yet.', weights: [{ stat: 'RECEPTIONS', points: 1, perUnits: 1 }], sportLeagueCount: 0 }] },
+    });
+    renderPage();
+
+    const row = await screen.findByTestId(`root-admin-scoring-profile-${REDZONE_ID}`);
+    expect(within(row).getAllByText('UNNAMED_COMPOSITE')).toHaveLength(2);
+
+    await userEvent.click(row);
+    const dialog = await screen.findByTestId('root-admin-scoring-profile-dialog');
+    expect(within(dialog).getByText('Not written yet.')).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-scoring-profile-dialog')).not.toBeInTheDocument());
+  });
+
   it('refuses a new pricing profile with no description before it asks the server', async () => {
     seed();
     renderPage();

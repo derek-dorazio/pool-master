@@ -50,3 +50,39 @@ describe('GamePlayerScoreService.scoreGames when another scoring of the same Gam
     expect(writes).toHaveLength(2);
   });
 });
+
+describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () => {
+  it('scores no Game of another league and no Game with no composite, and writes nothing', async () => {
+    const writes: unknown[] = [];
+    const scores: GamePlayerScoreRepository = {
+      findScoringGames: async () => [{ ...GAME, sportLeagueId: 'league-2' }, { ...GAME, sportEventRoundMatchGameId: 'game-2', platformScoringProfileIds: [] }],
+      findProfileWeights: async () => new Map(),
+      replaceGameScores: async (input) => { writes.push(input); return true; },
+    };
+    const service = new GamePlayerScoreService({ scores, stats: { findGameStats: async () => [] } });
+
+    await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1', 'game-2'] })).resolves.toEqual({ gamesScored: 0, rowsWritten: 0 });
+    expect(writes).toEqual([]);
+  });
+
+  it('sums each player\'s stats in a Game, scores 0 under a profile with no weights, and writes no row for a Game with no stats', async () => {
+    let written: unknown[] = [];
+    const scores: GamePlayerScoreRepository = {
+      findScoringGames: async () => [
+        { ...GAME, platformScoringProfileIds: ['profile-1', 'profile-empty'] },
+        { ...GAME, sportEventRoundMatchGameId: 'game-quiet', platformScoringProfileIds: ['profile-1'] },
+      ],
+      findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }, { stat: SportStat.ASSISTS, points: 1, perUnits: 1 }]]]),
+      replaceGameScores: async (input) => { written = [...input.rows]; return true; },
+    };
+    const stat = (stat: SportStat, value: number) => ({ sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat, value });
+    const service = new GamePlayerScoreService({ scores, stats: { findGameStats: async () => [stat(SportStat.GOALS, 1), stat(SportStat.ASSISTS, 3)] } });
+
+    await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1', 'game-quiet'] })).resolves.toEqual({ gamesScored: 2, rowsWritten: 2 });
+    expect(written).toEqual([
+      expect.objectContaining({ sportEventRoundMatchGameId: 'game-1', platformScoringProfileId: 'profile-1', value: 5 }),
+      expect.objectContaining({ sportEventRoundMatchGameId: 'game-1', platformScoringProfileId: 'profile-empty', value: 0 }),
+    ]);
+  });
+});
+
