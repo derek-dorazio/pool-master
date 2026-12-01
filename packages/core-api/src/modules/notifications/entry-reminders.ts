@@ -45,7 +45,6 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   ContestEntryStatus,
   ContestStatus,
-  MatchStatus,
   SQUARES_GRID_SIZE,
   ContestType,
   contestEntrySlotStatus,
@@ -441,9 +440,8 @@ export class EntryReminders implements DueNotifications {
       case ContestType.PICK_EM:
       case ContestType.BRACKET: {
         const allGames = await deps.matches.findBySportEvent(sportEvent.id);
-        const games = rules.contestType === ContestType.BRACKET
-          ? contestCoveredGames(allGames, due.coverage)
-          : allGames.filter((game) => game.status !== MatchStatus.CANCELLED);
+        // The games the entry picks: its covered slots' (#2014, #2016), whatever the contest type.
+        const games = contestCoveredGames(allGames, due.coverage);
         const gameIds = new Set(games.map((game) => game.id));
         const predictions = (await this.deps.predictions.findByEntriesAndEvent(ids, sportEvent.id))
           .filter((prediction) => gameIds.has(prediction.sportEventRoundMatchId));
