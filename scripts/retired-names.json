@@ -224,7 +224,9 @@
     "fakeContestEntryEventStandingRepo": "#2016 (17.B2): fakeContestEntrySlotStandingRepo",
     "SelectionType": "#2192 (15.d): ContestType, one value per contest we offer",
     "selectionType": "#2192 (15.d): contestType",
-    "selection_type": "#2192 (15.d): contest_type"
+    "selection_type": "#2192 (15.d): contest_type",
+    "NflScope": "#2182 (10h.2b.2): the postseason is read by its slots' codes, never by an id",
+    "toNflSportEvent": "#2182 (10h.2b.2): the season's one event (toNflSportEvents)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -250,11 +252,11 @@
   "useProviderName": 0,
   "getStatusTone": 0,
   "SYNC_STATUS_OPTIONS": 0,
-  "NFL_POSTSEASON_ROUNDS": 2,
-  "NFL_POSTSEASON_GAMES": 2,
+  "NFL_POSTSEASON_ROUNDS": 0,
+  "NFL_POSTSEASON_GAMES": 0,
   "firstFourRound": 7,
   "championshipRound": 5,
-  "parseNflScope": 3,
+  "parseNflScope": 0,
   "parsePlayoffsScope": 3,
   "parseCfpScope": 3,
   "parseEplScope": 0,
@@ -416,7 +418,7 @@
   "PredictedChoice": 0,
   "isTeamChoice": 0,
   "contestTieLabel": 0,
-  "nflScopeId": 4,
+  "nflScopeId": 0,
   "eplScopeId": 0,
   "toEplMatchweekEvents": 0,
   "EplScope": 0,
@@ -449,5 +451,7 @@
   "fakeContestEntryEventStandingRepo": 0,
   "SelectionType": 0,
   "selectionType": 0,
-  "selection_type": 0
+  "selection_type": 0,
+  "NflScope": 0,
+  "toNflSportEvent": 0
 }

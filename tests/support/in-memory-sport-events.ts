@@ -227,7 +227,7 @@ export class InMemorySportEvents {
 
   /** Each Season competition's proper name, where a test sets one (#2154). */
   competitionNames = new Map<string, string>();
-  /** Each Season competition's event grouping (#2182), by its id; ONE_EVENT when unset. */
+  /** Each Season competition's event grouping (#2182), by its id; EVENT_PER_SLOT when unset, as a tour's slots each make their own event. */
   competitionGroupings = new Map<string, EventGrouping>();
 
   /** The synced slots matched REST_OF_PHASE (#2154): their window takes the games no other slot places. */
@@ -267,7 +267,7 @@ export class InMemorySportEvents {
           sportEventId: ownerOf(slot.id),
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
-          eventGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.ONE_EVENT,
+          eventGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
           endsAt: slot.endsAt,
