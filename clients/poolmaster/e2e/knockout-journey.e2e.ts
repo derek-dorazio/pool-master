@@ -203,10 +203,10 @@ test('act 1: the root admin builds the 2025 WNBA playoffs — league, eight team
     return id;
   });
 
-  await test.step('the league scores its players by its sport\'s composite, which the Profiles page lists read only', async () => {
-    // The composite is seeded by migration for every basketball league (#2027); nothing here changes it.
+  await test.step('the league scores its players by no composite until one is picked, and the Profiles page lists its sport\'s read only', async () => {
+    // A migration names a composite only for a league that takes players (one with playing positions, #2027); this one has none.
     await page.getByTestId(`root-admin-sports-settings-${leagueId}`).click();
-    await expect(page.getByTestId('root-admin-sport-league-settings-scoring-profile')).toContainText('Triple Threat');
+    await expect(page.getByTestId('root-admin-sport-league-settings-scoring-profile')).toContainText('None');
     await page.getByTestId('root-admin-sport-league-settings').getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByTestId('root-admin-sports-tab-profiles').click();
     const scoringProfiles = page.getByTestId('root-admin-scoring-profiles');
