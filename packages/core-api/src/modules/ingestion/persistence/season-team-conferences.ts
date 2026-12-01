@@ -1,8 +1,9 @@
 /**
  * The teams' conferences and divisions for one Season (#2052, plans/league-model-redesign.md §4),
- * written from the team payload the events sync already reads with each event's field. There is
- * no separate team sync: a field sync's teams carry the feed's conference and division codes, and
- * this writes each team's Season row from them through the league's conference provider mappings.
+ * written from a team payload: the league's own team list, read by each events sync (#2182,
+ * 10h.2c.3), and the teams an event's field sync reads. Both carry the feed's conference and
+ * division codes, and this writes each team's Season row from them through the league's conference
+ * provider mappings.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -112,12 +113,12 @@ export async function writeSeasonTeamConferences(
 
   const findings = [...unmappedConferences.values(), ...unmappedDivisions.values()];
   if (wanted.size === 0) return { ...NOTHING, findings };
-  const existing = new Map((await prisma.sportLeagueSeasonTeamConference.findMany({
+  const existing = new Map((await prisma.sportLeagueSeasonTeam.findMany({
     where: { sportLeagueSeasonId, participantId: { in: [...wanted.keys()] } },
     select: { id: true, participantId: true, conferenceId: true, divisionId: true },
   })).map((row) => [row.participantId, row]));
 
-  const created: Prisma.SportLeagueSeasonTeamConferenceCreateManyInput[] = [];
+  const created: Prisma.SportLeagueSeasonTeamCreateManyInput[] = [];
   const moved: Array<{ id: string; conferenceId: string; divisionId: string | null }> = [];
   for (const [participantId, row] of wanted) {
     const stored = existing.get(participantId);
@@ -129,9 +130,9 @@ export async function writeSeasonTeamConferences(
   }
   if (created.length > 0 || moved.length > 0) {
     await prisma.$transaction([
-      ...(created.length > 0 ? [prisma.sportLeagueSeasonTeamConference.createMany({ data: created })] : []),
+      ...(created.length > 0 ? [prisma.sportLeagueSeasonTeam.createMany({ data: created })] : []),
       // poolmaster-allow-query-in-loop: only the teams the feed moved to another conference or division, one transaction
-      ...moved.map(({ id, ...row }) => prisma.sportLeagueSeasonTeamConference.update({ where: { id }, data: row })),
+      ...moved.map(({ id, ...row }) => prisma.sportLeagueSeasonTeam.update({ where: { id }, data: row })),
     ]);
   }
   return { created: created.length, moved: moved.length, findings };

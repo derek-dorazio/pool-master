@@ -3,9 +3,9 @@
  * each seat, and the seats laid onto the event's rounds as the bracket it loads.
  */
 import { expect } from '@jest/globals';
-import type { EventBracketSeats } from '@poolmaster/shared/db';
-import { HomeAway, SlotKind, SlotPairing, SportEventParticipantStatus, type BracketSeat } from '@poolmaster/shared/domain';
-import { seatChangeProblem, seatGroupChoices, seatTeamsFromField, seededBracketOf, withSeatTeams } from '../../../packages/core-api/src/modules/events/seeded-bracket';
+import type { EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import { HomeAway, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
+import { seasonSeatChangeProblem, seatTeamsFromField, seededBracketOf, withSeatTeams } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number | null, startingSideNumber: number | null, participantId: string | null = null): BracketSeat {
   return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId };
@@ -60,10 +60,15 @@ describe('seatTeamsFromField', () => {
     ]);
   });
 
-  it('seats any field team with the seed in a league-wide group, and none when two teams claim it', () => {
+  it('seats any Season team of the field with the seed in a league-wide group, and none when two teams claim it', () => {
     const data: EventBracketSeats = { ...playoff([seat('SF', 'ALL', 1, 1, 1)]), seedGroups: [{ id: 'ALL', name: 'League', conferenceId: null }] };
     expect(seatTeamsFromField(data, [{ id: 'row-okc', participantId: 'okc', seedNumber: 1 }])).toEqual([{ seatId: 'SF-ALL-1', participantId: 'okc' }]);
     expect(seatTeamsFromField(data, FIELD)).toEqual([]);
+  });
+
+  it('seats no field team that is not one of the Season\'s teams, even in a league-wide group, since a seat holds only a Season team', () => {
+    const data: EventBracketSeats = { ...playoff([seat('SF', 'ALL', 1, 1, 1)]), seedGroups: [{ id: 'ALL', name: 'League', conferenceId: null }] };
+    expect(seatTeamsFromField(data, [{ id: 'row-mia', participantId: 'mia', seedNumber: 1 }])).toEqual([]);
   });
 });
 
@@ -104,42 +109,35 @@ describe('seededBracketOf', () => {
   });
 });
 
-describe('a root admin\'s seats (#2182)', () => {
-  const ACTIVE = SportEventParticipantStatus.ACTIVE;
-  const field = [
-    ...FIELD.map((row) => ({ id: row.id, participantId: row.participantId, status: ACTIVE })),
-    { id: 'row-mia', participantId: 'mia', status: SportEventParticipantStatus.WITHDRAWN },
-  ];
-  const league = (): EventBracketSeats => ({ ...playoff(), seedGroups: [{ id: 'EAST', name: 'League', conferenceId: null }, { id: 'WEST', name: 'Other', conferenceId: 'conf-west' }] });
-
-  it('offers each group\'s seats the active field teams of its conference, and every active team to a league-wide group', () => {
-    expect(seatGroupChoices(playoff(), field)).toEqual([
-      { id: 'EAST', name: 'Eastern Conference', choices: ['row-bos', 'row-nyk'] },
-      { id: 'WEST', name: 'Western Conference', choices: ['row-okc', 'row-den'] },
-    ]);
-    expect(seatGroupChoices(league(), field)[0].choices).toEqual(['row-bos', 'row-nyk', 'row-okc', 'row-den']);
+describe('a root admin\'s Season seats (#2182, #2053)', () => {
+  /** SF's seats as the Season route reads them, before any event plays the slot. */
+  const season = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups): SeasonSlotBracketSeats => ({
+    seasonSlotId: 'SF',
+    sportLeagueId: 'league',
+    event: null,
+    seats,
+    seedGroups,
+    teams: [
+      { participantId: 'bos', name: 'Boston', conferenceId: 'conf-east' }, { participantId: 'nyk', name: 'New York', conferenceId: 'conf-east' },
+      { participantId: 'okc', name: 'Oklahoma City', conferenceId: 'conf-west' }, { participantId: 'den', name: 'Denver', conferenceId: 'conf-west' },
+    ],
   });
 
-  it('accepts seats set to teams of their groups, and a seat emptied', () => {
-    expect(seatChangeProblem(playoff(), field, 'SF', [
-      { seatId: 'SF-EAST-1', sportEventParticipantId: 'row-bos' }, { seatId: 'SF-WEST-2', sportEventParticipantId: null },
-    ])).toBeNull();
+  it('accepts seats set to Season teams of their groups, and a seat emptied', () => {
+    expect(seasonSeatChangeProblem(season(), [{ seatId: 'SF-EAST-1', participantId: 'bos' }, { seatId: 'SF-WEST-2', participantId: null }])).toBeNull();
   });
 
-  it('refuses a seat of another slot, a row that is not an active team of the field, and a team outside the seat\'s conference', () => {
-    const data = playoff([...playoff().seats, seat('F', 'EAST', 3, 1, 1)]);
-    expect(seatChangeProblem(data, field, 'SF', [{ seatId: 'F-EAST-3', sportEventParticipantId: 'row-bos' }])?.code).toBe('BRACKET_SEAT_NOT_IN_SLOT');
-    expect(seatChangeProblem(data, field, 'SF', [{ seatId: 'missing', sportEventParticipantId: null }])?.code).toBe('BRACKET_SEAT_NOT_IN_SLOT');
-    expect(seatChangeProblem(data, field, 'SF', [{ seatId: 'SF-EAST-1', sportEventParticipantId: 'row-mia' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_FIELD');
-    expect(seatChangeProblem(data, field, 'SF', [{ seatId: 'SF-EAST-1', sportEventParticipantId: 'row-unknown' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_FIELD');
-    expect(seatChangeProblem(data, field, 'SF', [{ seatId: 'SF-EAST-1', sportEventParticipantId: 'row-okc' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_GROUP');
+  it('refuses a seat of another slot, a team that is not one of the Season\'s, and a team outside the seat\'s conference', () => {
+    const data = season([...playoff().seats, seat('F', 'EAST', 3, 1, 1)]);
+    expect(seasonSeatChangeProblem(data, [{ seatId: 'F-EAST-3', participantId: 'bos' }])?.code).toBe('BRACKET_SEAT_NOT_IN_SLOT');
+    expect(seasonSeatChangeProblem(data, [{ seatId: 'missing', participantId: null }])?.code).toBe('BRACKET_SEAT_NOT_IN_SLOT');
+    expect(seasonSeatChangeProblem(data, [{ seatId: 'SF-EAST-1', participantId: 'mia' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_SEASON');
+    expect(seasonSeatChangeProblem(data, [{ seatId: 'SF-EAST-1', participantId: 'okc' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_GROUP');
   });
 
-  it('refuses a team that would hold two of the event\'s seats, counting the seats it leaves alone, and takes a swap made in one change', () => {
-    const held = playoff([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2)]);
-    expect(seatChangeProblem(held, field, 'SF', [{ seatId: 'SF-EAST-2', sportEventParticipantId: 'row-bos' }])?.code).toBe('BRACKET_SEAT_TEAM_TAKEN');
-    expect(seatChangeProblem(held, field, 'SF', [
-      { seatId: 'SF-EAST-1', sportEventParticipantId: 'row-nyk' }, { seatId: 'SF-EAST-2', sportEventParticipantId: 'row-bos' },
-    ])).toBeNull();
+  it('refuses a team that would hold two of the competition\'s seats, counting the seats it leaves alone, and takes a swap made in one change', () => {
+    const held = season([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2)]);
+    expect(seasonSeatChangeProblem(held, [{ seatId: 'SF-EAST-2', participantId: 'bos' }])?.code).toBe('BRACKET_SEAT_TEAM_TAKEN');
+    expect(seasonSeatChangeProblem(held, [{ seatId: 'SF-EAST-1', participantId: 'nyk' }, { seatId: 'SF-EAST-2', participantId: 'bos' }])).toBeNull();
   });
 });

@@ -195,12 +195,20 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       }),
     ]);
     if (league === null) return null;
+    // The slots' bracket seats (#2053), counted in one grouped read by the slots' own ids.
+    const seatGroups = slots.length === 0 ? [] : await this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.groupBy({
+      by: ['sportLeagueSeasonCompetitionSlotId'],
+      where: { sportLeagueSeasonCompetitionSlotId: { in: slots.map((slot) => slot.id) } },
+      _count: { _all: true },
+    });
+    const seatCountOf = new Map(seatGroups.map((group) => [group.sportLeagueSeasonCompetitionSlotId, group._count._all]));
     const slotsByCompetition = new Map<string, SportLeagueSeasonCompetitionSlot[]>();
     for (const { sportLeagueSeasonCompetitionId, eventSlot, definition: { providerMappings, ...definition }, ...slot } of slots) {
       const list = slotsByCompetition.get(sportLeagueSeasonCompetitionId) ?? [];
       list.push({
         ...toSeasonSlot({ ...slot, definition }),
         sportEventId: eventSlot?.sportEventId ?? null,
+        bracketSeatCount: seatCountOf.get(slot.id) ?? 0,
         placedByWindow: providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId),
       });
       slotsByCompetition.set(sportLeagueSeasonCompetitionId, list);

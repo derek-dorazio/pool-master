@@ -8,7 +8,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_LEAGUES, BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -65,12 +65,13 @@ async function footballLeague(slots: ReadonlyArray<{ code: string; covered?: boo
 }
 
 /** The league's events sync over `slate`, a list the test can change between runs. */
-function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>) {
+function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams'>) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   return new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
-    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events } : slate,
+    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [] } : slate,
+    seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
@@ -590,7 +591,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
       for (const externalId of teamsOf[code]) {
         const team = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
         await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
-        await prisma.sportLeagueSeasonTeamConference.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
+        await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
       }
     }
     return fixture;
@@ -630,6 +631,144 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     const many = await importInto(12);
 
     expect(statementCounts(many.statements)).toEqual(statementCounts(few.statements));
+  });
+});
+
+describe('The events sync places a series playoffs\' games by the bracket match their two teams hold (#2182)', () => {
+  /** A series game as the series adapters send it: no code, its two teams by feed id. */
+  const series = (teams: readonly [string, string], start: string, end = start) => ({ code: null, startsAt: new Date(start), endsAt: new Date(end), teams });
+  const slate = (plays: ReturnType<typeof series>[]) => {
+    const starts = plays.map((each) => each.startsAt.getTime());
+    const ends = plays.map((each) => each.endsAt.getTime());
+    return { externalId: 'nba-2026-postseason', name: 'NBA Playoffs', venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...ends)), providerSlots: plays };
+  };
+
+  /**
+   * A league whose playoffs are POST:1 and POST:2 slots of one competition, with `matches` first-round
+   * matches of seats in one league-wide seed group, and a team for each feed id in `teams`, mapped at
+   * BALLDONTLIE. A seat's team is set by `seat`.
+   */
+  async function seriesLeague(matches: number, teams: readonly string[]) {
+    const prisma = getPrisma();
+    const fixture = await footballLeague([{ code: 'POST:1' }, { code: 'POST:2' }]);
+    const sportLeagueId = fixture.league.id;
+    const firstRoundId = fixture.slotIds.get('POST:1') ?? '';
+    const firstRound = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
+      where: { id: firstRoundId },
+      select: { sportLeagueCompetitionSlotId: true, definition: { select: { sportLeagueCompetitionId: true } } },
+    });
+    const competitionId = firstRound.definition.sportLeagueCompetitionId;
+    const group = await prisma.sportLeagueCompetitionSeedGroup.create({
+      data: { sportLeagueId, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Series League', description: 'The whole league, seeded as one.', orderIndex: 1 },
+    });
+    const seatIds: string[] = [];
+    for (let seed = 1; seed <= matches * 2; seed += 1) {
+      const definitionSeat = await prisma.sportLeagueCompetitionSlotBracketSeat.create({
+        data: { sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: firstRound.sportLeagueCompetitionSlotId, seedGroupId: group.id, seed, matchNumber: Math.ceil(seed / 2), startingSideNumber: 2 - (seed % 2) },
+      });
+      const seat = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
+        data: {
+          sportLeagueId, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: firstRound.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: firstRoundId, sportLeagueSeasonId: fixture.seasonId,
+          definitionSeatId: definitionSeat.id, seedGroupId: group.id, seed, matchNumber: definitionSeat.matchNumber, startingSideNumber: definitionSeat.startingSideNumber,
+        },
+      });
+      seatIds.push(seat.id);
+    }
+    const participantOf = new Map<string, string>();
+    const seasonTeamOf = new Map<string, string>();
+    // The Season's teams, each in its conference: the teams a root admin can seat (#2053).
+    const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
+    for (const externalId of teams) {
+      const team = await prisma.participant.create({ data: { sportLeagueId, name: `Team ${externalId}`, participantType: 'TEAM' } });
+      await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
+      const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: fixture.seasonId, participantId: team.id, conferenceId: conference.id } });
+      participantOf.set(externalId, team.id);
+      seasonTeamOf.set(externalId, seasonTeam.id);
+    }
+    /** Seats each feed id's team in the seat of its seed, 1 first, as a root admin does from the published bracket. */
+    const seat = async (bySeed: readonly string[]) => {
+      for (const [index, externalId] of bySeed.entries()) {
+        await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: seatIds[index] }, data: { seasonTeamId: seasonTeamOf.get(externalId) ?? null } });
+      }
+    };
+    return { ...fixture, sportLeagueId, seat, participantOf };
+  }
+
+  /** The Season slots the league's one event plays; none while it has no event. */
+  const eventSlots = async (sportLeagueId: string) => (await eventsWithSlots(sportLeagueId)).flatMap((event) => event.slotIds);
+
+  it('places a first-round series in the slot of the seats its teams hold, in either home and away order, and dates the slot from its series\' first game to its last', async () => {
+    const league = await seriesLeague(2, ['1', '2', '3', '4']);
+    await league.seat(['1', '4', '2', '3']);
+    const sync = buildSync({ events: [slate([series(['4', '1'], '2027-04-18T19:00:00Z', '2027-04-28T23:00:00Z'), series(['2', '3'], '2027-04-19T19:00:00Z', '2027-05-01T23:00:00Z')])] });
+
+    await runSync(sync, league.sportLeagueId);
+
+    const firstRoundId = league.slotIds.get('POST:1') ?? '';
+    expect(await eventSlots(league.sportLeagueId)).toEqual([firstRoundId, league.slotIds.get('POST:2') ?? ''].sort());
+    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: firstRoundId }, select: { startsAt: true, endsAt: true } }))
+      .resolves.toEqual({ startsAt: new Date('2027-04-18T19:00:00Z'), endsAt: new Date('2027-05-01T23:00:00Z') });
+  });
+
+  it('makes no event while the seats are empty, then makes it and places round 1 on the sync after a root admin sets the Season\'s seats before any event exists', async () => {
+    const league = await seriesLeague(1, ['1', '2']);
+    const sync = buildSync({ events: [slate([series(['2', '1'], '2027-04-18T19:00:00Z')])] });
+
+    await runSync(sync, league.sportLeagueId);
+    expect(await eventSlots(league.sportLeagueId)).toEqual([]);
+
+    // The Season route: no event plays the slot yet, so its choices are the Season's teams.
+    const { seats } = integrationSportEventServices(getAppPrisma());
+    const firstRoundId = league.slotIds.get('POST:1') ?? '';
+    const open = await seats.seasonSlotSeats(firstRoundId);
+    expect(open.editable).toBe(true);
+    expect(new Set(open.teams.map((team) => team.participantId))).toEqual(new Set([league.participantOf.get('1'), league.participantOf.get('2')]));
+    await seats.setSeasonSlotSeats(firstRoundId, open.seats.map((each) => ({ seatId: each.id, participantId: league.participantOf.get(String(each.seed)) ?? null })), 'root-admin');
+    await runSync(sync, league.sportLeagueId);
+    expect(await eventSlots(league.sportLeagueId)).toContain(league.slotIds.get('POST:1'));
+  });
+
+  it('leaves a second-round series unplaced until its teams hold a stored match of the second round, then places it there, never by counting rounds', async () => {
+    const prisma = getPrisma();
+    const league = await seriesLeague(2, ['1', '2', '3', '4']);
+    await league.seat(['1', '4', '2', '3']);
+    const roundOne = [series(['1', '4'], '2027-04-18T19:00:00Z', '2027-04-28T23:00:00Z'), series(['2', '3'], '2027-04-19T19:00:00Z', '2027-04-30T23:00:00Z')];
+    const feed = { events: [slate(roundOne)] };
+    const sync = buildSync(feed);
+    await runSync(sync, league.sportLeagueId);
+    const secondRoundId = league.slotIds.get('POST:2') ?? '';
+
+    feed.events = [slate([...roundOne, series(['2', '1'], '2027-05-05T19:00:00Z', '2027-05-12T23:00:00Z')])];
+    await runSync(sync, league.sportLeagueId);
+    await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: secondRoundId }, select: { startsAt: true } })).resolves.toEqual({ startsAt: null });
+
+    // The first round's winners advance into the second round's match, as the results sync does.
+    const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, eventSlot: { sportLeagueSeasonCompetitionSlotId: secondRoundId } }, select: { id: true } });
+    const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 } });
+    for (const [index, externalId] of ['1', '2'].entries()) {
+      const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: league.participantOf.get(externalId) ?? '' } });
+      await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sideNumber: index + 1, sportEventParticipantId: row.id } });
+    }
+    await runSync(sync, league.sportLeagueId);
+
+    await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: secondRoundId }, select: { startsAt: true, endsAt: true } }))
+      .resolves.toEqual({ startsAt: new Date('2027-05-05T19:00:00Z'), endsAt: new Date('2027-05-12T23:00:00Z') });
+  });
+
+  it('places any number of series in the same number of statements', async () => {
+    const run = async (matches: number) => {
+      const teams = Array.from({ length: matches * 2 }, (_, index) => String(index + 1));
+      const league = await seriesLeague(matches, teams);
+      await league.seat(teams);
+      const plays = Array.from({ length: matches }, (_, index) => series([teams[index * 2 + 1], teams[index * 2]], `2027-04-${String(18 + index)}T19:00:00Z`));
+      const sync = buildSync({ events: [slate(plays)] });
+      await runSync(sync, league.sportLeagueId);
+      const { statements } = await recordStatements(() => runSync(sync, league.sportLeagueId));
+      return statements.length;
+    };
+
+    expect(await run(4)).toBe(await run(2));
   });
 });
 
