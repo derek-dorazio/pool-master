@@ -343,8 +343,10 @@ The current model was built one sport at a time and leans on code to look right:
   row, so a card over several slots of one event scores cleanly. A contest records which composite it
   uses.
 - **Player rating**:
-  - the average GamePlayerScore over his team's last 4 games (a game he didn't play counts
-    as 0), dropping the lowest 1;
+  - the average GamePlayerScore over his own last 4 games, each a game of the team he played
+    for then (a game of that team he didn't play counts as 0), dropping the lowest 1; a traded
+    player's window holds his old team's games up to the trade and his new team's from his
+    first game for it, read from his stat rows' sides (Derek 2026-12-01, #2342);
   - stored on the roster row with the slot it is "as of";
   - blended with the position's `baselineRating` when the history is short;
   - its numbers (4 games, drop the lowest 1, the baseline blend) live in a platform

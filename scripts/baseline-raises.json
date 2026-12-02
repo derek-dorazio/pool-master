@@ -1539,6 +1539,12 @@
       "key": "relinkProviderRefs",
       "now": 0,
       "reason": "retired by #2338"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "teamWindows",
+      "now": 0,
+      "reason": "retired by #2342"
     }
   ]
 }

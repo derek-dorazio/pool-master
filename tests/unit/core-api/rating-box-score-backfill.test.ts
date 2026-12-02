@@ -21,7 +21,7 @@ const PROVIDER_ROW = 'provider-row-1';
 const MAPPING: NonNullable<SportLeague['selectedProviderMapping']> = {
   id: 'mapping-1', providerLeagueId: 'provider-league-1', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerId: 'adapter-id-1',
 };
-const game = (id: string, sportEventId: string): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, teamParticipantIds: ['team-a', 'team-b'] });
+const game = (id: string, sportEventId: string): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, sides: [] });
 const read = (rowsWritten: number): GameBoxScoreSyncResult => ({ planHasStats: true, gamesRead: 1, gamesChanged: rowsWritten === 0 ? 0 : 1, rowsWritten, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
 
 /** A backfill over a league with these missing Games, newest first, and what its box score reads answer. */
