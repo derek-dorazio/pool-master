@@ -1,5 +1,5 @@
 /**
- * A Season roster row names its team as that Season's team row (#2337, migration 042100). In real
+ * A Season roster row names its team as that Season's team row (#2337, migration 042520). In real
  * Postgres the roster table is put back with its team participant column, roster rows are written by
  * participant, the migration's own statements run from its file, and everything is rolled back. No
  * mocks.
@@ -22,7 +22,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218042100_roster_row_season_team/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218042520_roster_row_season_team/migration.sql');
 const ROSTER = 'sport_league_season_participant_teams';
 
 /** The migration's statements in order; a `DO $$ ... $$` block stays one statement. */
