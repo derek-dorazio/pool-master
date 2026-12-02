@@ -25,6 +25,7 @@ function playoff(seats: BracketSeat[] = [seat('SF', 'EAST', 1, 1, 1), seat('SF',
     seats,
     seedGroups: [{ id: 'EAST', name: 'Eastern Conference', conferenceId: 'conf-east' }, { id: 'WEST', name: 'Western Conference', conferenceId: 'conf-west' }],
     fieldSource: CompetitionFieldSource.FEED,
+    playInLinks: [],
   };
 }
 
@@ -99,6 +100,9 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
   const season = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups): SeasonSlotBracketSeats => ({
     seasonSlotId: 'SF',
     sportLeagueId: 'league',
+    slotKind: SlotKind.SEMIFINAL,
+    slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]),
+    playInLinks: [],
     event: null,
     sportLeagueSeasonCompetitionId: 'season-competition',
     sportLeagueCompetitionId: 'competition',
@@ -144,7 +148,7 @@ describe('a provider\'s seeds loaded into a Season slot\'s seats (10h.2c.4)', ()
     { participantId: 'okc', name: 'Oklahoma City', conferenceId: 'conf-west', feedId: 'f-okc' }, { participantId: 'den', name: 'Denver', conferenceId: 'conf-west', feedId: 'f-den' },
   ];
   const slot = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups): SeasonSlotBracketSeats => ({
-    seasonSlotId: 'SF', sportLeagueId: 'league', event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
+    seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
   });
 
   it('puts each seeded team into the slot\'s seat of its seed in its own conference\'s group', () => {

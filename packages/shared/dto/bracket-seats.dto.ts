@@ -4,7 +4,7 @@
  * from a provider that sends seeds. Nothing seeds a seat on its own; seeds are never worked out.
  */
 import { z } from 'zod';
-import { ProviderPlayoffSeeds } from '../domain/enums';
+import { PlayInOutcome, ProviderPlayoffSeeds } from '../domain/enums';
 import { registerSchema } from './schema-registry';
 
 const SeasonSlotSeatTeamDtoSchema = z.object({
@@ -24,18 +24,28 @@ const SeasonSlotSeatGroupDtoSchema = z.object({
 
 const SeasonSlotSeatDtoSchema = z.object({
   id: z.uuid().describe('The Season seat: what a root admin sets.'),
-  seedGroupId: z.uuid().describe('Its seed group, one of the slot\'s `groups`.'),
-  seed: z.number().int().min(1).describe('The seed it holds in its group.'),
+  seedGroupId: z.uuid().nullable().describe('Its seed group, one of the slot\'s `groups`; null, with `seed`, for a play-in seat with no seed line (the NCAA\'s First Four), whose team takes the seed of the seat its match\'s winner is linked to.'),
+  seed: z.number().int().min(1).nullable().describe('The seed it holds in its group; null with `seedGroupId`.'),
   matchNumber: z.number().int().min(1).nullable().describe('The slot\'s match it starts in; null for a seat that waits out a reseeded round (the NFL\'s 1 seeds).'),
+  startingSideNumber: z.number().int().min(1).max(2).nullable().describe('The side of that match it starts on (the side sense, never home or away); null with `matchNumber`.'),
   participantId: z.uuid().nullable().describe('The team that holds it; null while it is empty.'),
 }).describe('One seat of a Season slot.');
+
+const PlayInLinkDtoSchema = z.object({
+  matchNumber: z.number().int().min(1).describe('The play-in match, by its number in the slot: a match a seat starts in (`SeasonSlotSeatDto.matchNumber`) or another link\'s `toMatchNumber`.'),
+  outcome: z.enum(PlayInOutcome).describe('Which result goes on: the WINNER, or the LOSER (only ever to another match of the slot).'),
+  toSeatId: z.uuid().nullable().describe('The main-round Season seat the winner fills (a round-of-64 seat, from another slot\'s `seats`), which holds no team of its own; null for a match target.'),
+  toMatchNumber: z.number().int().min(1).nullable().describe('Another match of the same play-in slot whose side it fills; null for a seat target.'),
+  toSideNumber: z.number().int().min(1).max(2).nullable().describe('That match\'s side; null with `toMatchNumber`.'),
+}).describe('Where one play-in match\'s winner or loser goes this Season: a seat, or a side of another play-in match (exactly one).');
 
 const SeasonSlotBracketSeatsDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
   editable: z.boolean().describe('Whether a root admin can set its seats now: until the event playing the slot is released.'),
   groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('The seed groups of its seats, in bracket order.'),
   teams: z.array(SeasonSlotSeatTeamDtoSchema).describe('Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).'),
-  seats: z.array(SeasonSlotSeatDtoSchema).describe('Its seats, by group and seed.'),
+  seats: z.array(SeasonSlotSeatDtoSchema).describe('Its seats, by group and seed; a play-in seat with no seed line by its match and side.'),
+  playInLinks: z.array(PlayInLinkDtoSchema).describe('Where a PLAY_IN slot\'s matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot.'),
   providerSeeds: z.enum(ProviderPlayoffSeeds).describe('Whether the league\'s provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.'),
 }).describe('A Season slot\'s bracket seats, set before or after its event exists.');
 export type SeasonSlotBracketSeatsDto = z.infer<typeof SeasonSlotBracketSeatsDtoSchema>;
@@ -55,6 +65,11 @@ const SetSeasonSlotBracketSeatsRequestSchema = z.object({
   ),
 });
 export type SetSeasonSlotBracketSeatsRequest = z.infer<typeof SetSeasonSlotBracketSeatsRequestSchema>;
+
+const SetSeasonSlotPlayInLinksRequestSchema = z.object({
+  links: z.array(PlayInLinkDtoSchema).describe('Every link of the play-in slot, replacing its links; an empty list clears them.'),
+});
+export type SetSeasonSlotPlayInLinksRequest = z.infer<typeof SetSeasonSlotPlayInLinksRequestSchema>;
 
 const SeasonTeamDtoSchema = z.object({
   participantId: z.uuid().describe('The team (ParticipantDto.id).'),
@@ -101,3 +116,5 @@ registerSchema('SeasonSlotSeatDto', SeasonSlotSeatDtoSchema);
 registerSchema('SeasonSlotBracketSeatsDto', SeasonSlotBracketSeatsDtoSchema);
 registerSchema('SeasonSlotBracketSeatsResponse', SeasonSlotBracketSeatsResponseSchema);
 registerSchema('SetSeasonSlotBracketSeatsRequest', SetSeasonSlotBracketSeatsRequestSchema);
+registerSchema('PlayInLinkDto', PlayInLinkDtoSchema);
+registerSchema('SetSeasonSlotPlayInLinksRequest', SetSeasonSlotPlayInLinksRequestSchema);

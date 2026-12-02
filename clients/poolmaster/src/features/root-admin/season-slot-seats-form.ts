@@ -5,6 +5,8 @@ export type SeatValues = Record<string, string>;
 
 /** A seat as the form shows it: its seed group's name as the API gives it and its seed, "West 7". */
 export function seatLabel(seat: SeasonSlotSeatDto, group: SeasonSlotSeatGroupDto | undefined): string {
+  // A play-in seat with no seed line (a First Four seat) is named by its game and side.
+  if (seat.seed === null) return `Game ${String(seat.matchNumber ?? '')} · side ${String(seat.startingSideNumber ?? '')}`;
   return group === undefined ? `Seed ${String(seat.seed)}` : `${group.shownName} ${String(seat.seed)}`;
 }
 

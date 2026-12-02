@@ -228,6 +228,22 @@ export const SlotPairingOrder = explicitOrder<SlotPairing>({
 });
 
 /**
+ * Which result of a play-in match a play-in link sends on (10h.2f.2): its winner into a main-round
+ * seat or another play-in match, or its loser into another play-in match.
+ */
+export const PlayInOutcome = {
+  /** The match's winner. */
+  WINNER: 'WINNER',
+  /** The match's loser, which plays on (the NBA's 7 v 8 loser). */
+  LOSER: 'LOSER',
+} as const;
+export type PlayInOutcome = (typeof PlayInOutcome)[keyof typeof PlayInOutcome];
+export const PlayInOutcomeOrder = explicitOrder<PlayInOutcome>({
+  [PlayInOutcome.WINNER]: 0,
+  [PlayInOutcome.LOSER]: 1,
+});
+
+/**
  * Which of a competition's Season slots share one sport event (#2182): all of them (a playoff,
  * a soccer tournament's matchdays and knockout), or one event per slot (a regular season's weeks,
  * a tour's tournaments). Read when the season import creates events from the feed's games.
