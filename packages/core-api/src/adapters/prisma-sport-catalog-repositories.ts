@@ -668,17 +668,16 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean }): Promise<SportEventReleaseFacts> {
-    const [scheduledRoundCount, contestSetupCount, rosterSetupCount, seats] = await Promise.all([
+    const [scheduledRoundCount, setups, seats] = await Promise.all([
       this.prisma.sportEventRound.count({ where: { sportEventId: event.id } }),
-      // The setups a commissioner could make a contest on the event from: every setup belongs to one sport league (#1825).
-      this.prisma.contestConfigTemplate.count({ where: { active: true, sportLeagueId: event.sportLeagueId } }),
-      // Those that pick from its tiers or under its price cap: tiered and budget, over one of its slots.
-      this.prisma.contestConfigTemplate.count({
-        where: {
-          active: true,
-          sportLeagueId: event.sportLeagueId,
-          contestType: { in: [...TIER_SET_CONTEST_TYPES] },
-          slots: { some: { definition: { seasonSlots: { some: { eventSlot: { sportEventId: event.id } } } } } },
+      // The setups a commissioner could make a contest on the event from: every setup belongs to one
+      // sport league (#1825), a few dozen at most. Each with how many of its slots the event plays,
+      // in the same statement, for those that pick from its tiers or under its price cap.
+      this.prisma.contestConfigTemplate.findMany({
+        where: { active: true, sportLeagueId: event.sportLeagueId },
+        select: {
+          contestType: true,
+          _count: { select: { slots: { where: { definition: { seasonSlots: { some: { eventSlot: { sportEventId: event.id } } } } } } } },
         },
       }),
       // The Season seats on the event's slots (#2182): a postseason has a few dozen at most.
@@ -687,6 +686,9 @@ export class PrismaSportEventRepository implements SportEventRepository {
         select: { id: true, sportLeagueSeasonCompetitionSlotId: true, matchNumber: true, startingSideNumber: true, seasonTeamId: true },
       }),
     ]);
+    const contestSetupCount = setups.length;
+    // Those that pick from its tiers or under its price cap: tiered and budget, over one of its slots.
+    const rosterSetupCount = setups.filter((setup) => TIER_SET_CONTEST_TYPES.some((type) => type === setup.contestType) && setup._count.slots > 0).length;
     // A seat a ready play-in fills waits for it rather than holding release (10h.2f.2): the event's play-in links read only for a seated event.
     const links = seats.length === 0 ? [] : await this.prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
       where: { seasonSlot: { eventSlot: { sportEventId: event.id } } },

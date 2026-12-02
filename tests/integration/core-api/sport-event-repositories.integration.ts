@@ -987,7 +987,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect(reseeded.statements).toHaveLength(fixed.statements.length + 1);
   });
 
-  it('counts an event\'s rounds, the active setups its league offers, the active tiered or budget ones over its own slot and its bracket seats, in four statements', async () => {
+  it('counts an event\'s rounds, the active setups its league offers, the active tiered or budget ones over its own slot and its bracket seats, in three statements (the setups and their slot counts read together)', async () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
     const { rounds } = repos();
@@ -1009,7 +1009,8 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect(result.rosterSetupCount).toBe(0);
     // A test event's slots have no bracket seats, so it has no seats check.
     expect(result.emptySeatCount).toBeNull();
-    expect(statements).toHaveLength(4);
+    // Its rounds counted, its setups with their slot counts in one statement, and its seats.
+    expect(statements).toHaveLength(3);
 
     // Tiered over the event's slot counts; a pick'em over it does not.
     const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });

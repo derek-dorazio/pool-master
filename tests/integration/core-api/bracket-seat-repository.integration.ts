@@ -109,8 +109,8 @@ describe('PrismaBracketSeatRepository', () => {
     expect(result?.seats).toHaveLength(8);
     expect(largeStatements).toHaveLength(smallStatements.length);
     // The event, its rounds, their event and Season slots, the slot definitions, their competitions'
-    // field source (10h.2d), the seats, the seed groups and the play-in links (10h.2f.2).
-    expect(largeStatements).toHaveLength(9);
+    // field source (10h.2d), the seats and the seed groups; no play-in links, as it has no PLAY_IN slot (10h.2f.2).
+    expect(largeStatements).toHaveLength(8);
   });
 
   it('reads nothing for an event none of whose slots has a seat', async () => {

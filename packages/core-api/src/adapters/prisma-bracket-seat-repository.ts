@@ -8,7 +8,7 @@
 
 import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SportEventStatus, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
@@ -65,15 +65,17 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     const slots = event.roundSchedule.map((round) => ({ roundNumber: round.roundNumber, slot: round.eventSlot.seasonSlot }));
     if (!slots.some(({ slot }) => slot.bracketSeats.length > 0)) return null;
     const competitionIds = [...new Set(slots.map(({ slot }) => slot.definition.sportLeagueCompetitionId))];
+    const playInSlotIds = slots.filter(({ slot }) => slot.definition.slotKind === SlotKind.PLAY_IN).map(({ slot }) => slot.id);
     const [seedGroups, links] = await Promise.all([
       this.prisma.sportLeagueCompetitionSeedGroup.findMany({
         where: { sportLeagueCompetitionId: { in: competitionIds } },
         orderBy: [{ sportLeagueCompetitionId: 'asc' }, { orderIndex: 'asc' }],
         select: { id: true, name: true, conferenceId: true },
       }),
-      // The event's play-in slots' links (10h.2f.2).
-      this.prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
-        where: { seasonSlotId: { in: slots.map(({ slot }) => slot.id) } },
+      // The event's play-in slots' links (10h.2f.2): a link belongs to a PLAY_IN slot only, so an
+      // event with none reads no links, and its bracket load spends no statement on them.
+      playInSlotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
+        where: { seasonSlotId: { in: playInSlotIds } },
         orderBy: [{ seasonSlotId: 'asc' }, { matchNumber: 'asc' }, { outcome: 'asc' }],
         select: PLAY_IN_LINK_SELECT,
       }),
