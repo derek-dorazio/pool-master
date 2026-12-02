@@ -34,6 +34,7 @@ export interface PlanEntitlementsServiceDeps {
   readConfig: () => PlanConfig;
 }
 
+/** The one place a league's plan becomes what it may do; never compare plans anywhere else. */
 export class PlanEntitlementsService {
   constructor(private readonly deps: PlanEntitlementsServiceDeps) {}
 

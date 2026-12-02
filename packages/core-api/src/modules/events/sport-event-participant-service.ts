@@ -95,6 +95,10 @@ export type { EventFieldReads } from './event-field-reader';
 /** Where a tier move in a field save lands in the slot's set. */
 type TierMove = { sportEventSlotTierId: string; tierOrderIndex: number };
 
+/**
+ * Owns an event's field: the one read of field rows every screen uses, and a root admin's field
+ * edits.
+ */
 export class SportEventParticipantService implements EventFieldReads {
   /** The field's reads (#1163, #1315), which the contest and email readers are built with alone. */
   private readonly fieldReader: EventFieldReader;

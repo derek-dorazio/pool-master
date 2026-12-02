@@ -138,6 +138,7 @@ export interface RaceResultServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns a finish-position event's results, stored as entered; derives no place. */
 export class RaceResultService {
   constructor(private readonly deps: RaceResultServiceDeps) {}
 

@@ -11,6 +11,7 @@ import { deleteInBatches, type NightlyCleanupStep } from '../../core/nightly-cle
 const DAY_MS = 24 * 60 * 60_000;
 export const FINISHED_BACKGROUND_JOBS_KEPT_DAYS = 30;
 
+/** The nightly step that deletes finished background jobs past their retention. */
 export class BackgroundJobRetention implements NightlyCleanupStep {
   readonly name = 'backgroundJobs';
 

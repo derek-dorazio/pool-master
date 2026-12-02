@@ -168,8 +168,6 @@ export class PrismaParticipantRepository implements ParticipantRepository {
         ...(updates.ranking !== undefined && { ranking: updates.ranking }),
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed: Prisma's JSON input type has an index signature this interface lacks; the rule misreads it inside the conditional spread.
         ...(updates.injuryStatus !== undefined && { injuryStatus: updates.injuryStatus as object }),
-        ...(updates.photoUrl !== undefined && { photoUrl: updates.photoUrl }),
-        ...(updates.photoLastUpdated !== undefined && { photoLastUpdated: updates.photoLastUpdated }),
       },
     });
     return mapToParticipant(row);
@@ -204,8 +202,6 @@ export function mapToParticipant(row: {
   abbreviation: string | null;
   status: ParticipantStatus;
   injuryStatus: unknown;
-  photoUrl: string | null;
-  photoLastUpdated: Date | null;
   isTestData: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -223,8 +219,6 @@ export function mapToParticipant(row: {
     abbreviation: row.abbreviation ?? undefined,
     status: row.status,
     injuryStatus: toInjuryStatus(row.injuryStatus),
-    photoUrl: row.photoUrl ?? undefined,
-    photoLastUpdated: row.photoLastUpdated ?? undefined,
     isTestData: row.isTestData,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -259,8 +253,6 @@ function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdA
     abbreviation: participant.abbreviation,
     status: participant.status,
     injuryStatus: participant.injuryStatus as object,
-    photoUrl: participant.photoUrl,
-    photoLastUpdated: participant.photoLastUpdated,
     isTestData: participant.isTestData,
   };
 }

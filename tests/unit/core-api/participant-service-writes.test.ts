@@ -23,8 +23,6 @@ function buildParticipant(overrides: Record<string, unknown> = {}) {
     nationality: 'USA',
     status: ParticipantStatus.ACTIVE,
     injuryStatus: { status: InjuryStatusCode.HEALTHY },
-    photoUrl: undefined,
-    photoLastUpdated: undefined,
     createdAt: new Date('2026-04-10T12:00:00.000Z'),
     updatedAt: new Date('2026-04-10T12:00:00.000Z'),
     ...overrides,

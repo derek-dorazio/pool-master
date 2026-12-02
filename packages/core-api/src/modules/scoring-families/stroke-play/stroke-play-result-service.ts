@@ -149,6 +149,9 @@ interface RoundWrite {
   place?: { position: number; tied: boolean };
 }
 
+/**
+ * Owns stroke-play round results and the golfers' standings, stored as the feed or admin sent them.
+ */
 export class StrokePlayResultService {
   constructor(private readonly deps: StrokePlayResultServiceDeps) {}
 

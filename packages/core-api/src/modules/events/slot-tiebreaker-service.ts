@@ -64,6 +64,10 @@ export interface SlotTiebreakerRefresh {
   replacedCount: number;
 }
 
+/**
+ * The one writer of a slot's tiebreaker game (`chooseSlotTiebreakerGame`, or a root admin's
+ * choice).
+ */
 export class SlotTiebreakerService {
   constructor(private readonly deps: SlotTiebreakerServiceDeps) {}
 

@@ -229,6 +229,7 @@ export function bracketStandings(matches: readonly SportEventRoundMatch[], asOf:
   }));
 }
 
+/** Owns head-to-head match and Game results, and the standings they move. */
 export class MatchResultService {
   constructor(private readonly deps: MatchResultServiceDeps) {}
 

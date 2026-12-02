@@ -5,6 +5,7 @@
 
 import type { PlatformScoringProfileRepository, PlatformScoringProfileSummary } from '@poolmaster/shared/db';
 
+/** Reads the scoring profiles a migration seeds; nothing edits them. */
 export class PlatformScoringProfileService {
   constructor(private readonly deps: { profiles: PlatformScoringProfileRepository }) {}
 

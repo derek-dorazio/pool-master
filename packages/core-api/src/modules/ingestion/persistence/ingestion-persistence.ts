@@ -585,7 +585,6 @@ function participantValues(participant: ProviderParticipant) {
     lastName: participant.lastName ?? null,
     nationality: participant.nationality ?? null,
     abbreviation: participant.abbreviation ?? null,
-    photoUrl: participant.photoUrl ?? null,
     // Only a feed that states a status sets it (#2356); otherwise the stored one stays.
     ...(participant.status === undefined ? {} : { status: participant.status === SportEventParticipantStatus.ACTIVE ? ParticipantStatus.ACTIVE : ParticipantStatus.INACTIVE }),
   };

@@ -16,6 +16,7 @@ import {
   mapLeagueMembershipToDto,
 } from '../../mappers/leagues-extra.mapper';
 
+/** The league invitation route handlers; each calls `InvitationService`. */
 export function createInvitationHandlers(
   invitationService: InvitationService,
   userRepo: UserRepository,

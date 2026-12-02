@@ -57,6 +57,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   22: '2398db5c201120b66fd0a4ca53671000e14341418587f9abe93b55212538e788',
   // #2028: a field row's price source takes AUTO_RATING, a price ordered by player rating.
   23: '93c15cde9c8792883abecb80f5b79c617ef5ffd304df4b92c19ae6e7d184037d',
+  // #2362: a participant carries no photo (photoUrl and photoLastUpdated removed).
+  24: 'e5b793e666e434fa41b1bb8b8e6faf1d0803ab26d69f7f1625ab92899b7f3c20',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

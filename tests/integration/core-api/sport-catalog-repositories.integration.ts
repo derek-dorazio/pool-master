@@ -470,7 +470,6 @@ describe('ParticipantRepository — search and matching', () => {
     });
     const expectedReturn = new Date('2026-06-01T00:00:00.000Z');
     const injuryUpdatedAt = new Date('2026-05-20T00:00:00.000Z');
-    const photoLastUpdated = new Date('2026-05-21T00:00:00.000Z');
 
     const updated = await participants.update(created.id, {
       name: 'New Name',
@@ -480,13 +479,11 @@ describe('ParticipantRepository — search and matching', () => {
       nationality: 'USA',
       status: 'INACTIVE',
       injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn, updatedAt: injuryUpdatedAt, source: 'feed' },
-      photoUrl: 'https://example.test/photo.jpg',
-      photoLastUpdated,
     });
 
     expect(updated).toEqual(expect.objectContaining({
       name: 'New Name', firstName: 'New', lastName: 'Name', shortName: 'N. Name', nationality: 'USA',
-      status: 'INACTIVE', photoUrl: 'https://example.test/photo.jpg', photoLastUpdated,
+      status: 'INACTIVE',
       injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn, updatedAt: injuryUpdatedAt, source: 'feed' },
     }));
     await expect(participants.findById(created.id)).resolves.toEqual(updated);

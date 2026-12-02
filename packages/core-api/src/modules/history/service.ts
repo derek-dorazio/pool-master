@@ -195,6 +195,7 @@ export interface HistoryServiceDeps {
   logger?: HistoryLogger;
 }
 
+/** Reads a league's history from the championship's stored finishes; it stores nothing. */
 export class HistoryService {
   constructor(private readonly deps: HistoryServiceDeps) {}
 

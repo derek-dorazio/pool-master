@@ -44,6 +44,7 @@ export interface LeaguePlanActor {
   isRootAdmin: boolean;
 }
 
+/** The one way a league moves to another plan; logs every change. */
 export class LeaguePlanService {
   constructor(private readonly deps: LeaguePlanServiceDeps) {}
 

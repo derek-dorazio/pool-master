@@ -58,6 +58,7 @@ export interface PlatformSettingsServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** The root admin's operations on settings groups by key, through `AppSettingsService`. */
 export class PlatformSettingsService {
   constructor(private readonly deps: PlatformSettingsServiceDeps) {}
 

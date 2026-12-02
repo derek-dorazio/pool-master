@@ -6334,14 +6334,6 @@ export type ParticipantDto = {
         source?: string;
     };
     /**
-     * Optional participant image URL.
-     */
-    photoUrl?: string | null;
-    /**
-     * When the participant image metadata was last refreshed.
-     */
-    photoLastUpdated?: string;
-    /**
      * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
      */
     externalIds: {
@@ -6457,14 +6449,6 @@ export type ParticipantListResponse = {
             source?: string;
         };
         /**
-         * Optional participant image URL.
-         */
-        photoUrl?: string | null;
-        /**
-         * When the participant image metadata was last refreshed.
-         */
-        photoLastUpdated?: string;
-        /**
          * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
          */
         externalIds: {
@@ -6562,14 +6546,6 @@ export type ParticipantResponse = {
              */
             source?: string;
         };
-        /**
-         * Optional participant image URL.
-         */
-        photoUrl?: string | null;
-        /**
-         * When the participant image metadata was last refreshed.
-         */
-        photoLastUpdated?: string;
         /**
          * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
          */
@@ -6690,10 +6666,6 @@ export type UpdateParticipantRequest = {
          */
         source?: string;
     };
-    /**
-     * Participant image URL.
-     */
-    photoUrl?: string;
 };
 
 /**
@@ -13177,14 +13149,6 @@ export type SportEventParticipantDto = {
             source?: string;
         };
         /**
-         * Optional participant image URL.
-         */
-        photoUrl?: string | null;
-        /**
-         * When the participant image metadata was last refreshed.
-         */
-        photoLastUpdated?: string;
-        /**
          * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
          */
         externalIds: {
@@ -13415,14 +13379,6 @@ export type SportEventParticipantListResponse = {
                  */
                 source?: string;
             };
-            /**
-             * Optional participant image URL.
-             */
-            photoUrl?: string | null;
-            /**
-             * When the participant image metadata was last refreshed.
-             */
-            photoLastUpdated?: string;
             /**
              * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
              */
@@ -13707,14 +13663,6 @@ export type SportEventParticipantResponse = {
                  */
                 source?: string;
             };
-            /**
-             * Optional participant image URL.
-             */
-            photoUrl?: string | null;
-            /**
-             * When the participant image metadata was last refreshed.
-             */
-            photoLastUpdated?: string;
             /**
              * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
              */
@@ -18690,14 +18638,6 @@ export type ContestLeaderboardResponse = {
                  */
                 source?: string;
             };
-            /**
-             * Optional participant image URL.
-             */
-            photoUrl?: string | null;
-            /**
-             * When the participant image metadata was last refreshed.
-             */
-            photoLastUpdated?: string;
             /**
              * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
              */

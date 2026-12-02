@@ -339,7 +339,6 @@ export interface ProviderParticipant {
   nationality?: string;
   /** A team's abbreviation as the feed sends it (KC, LAL); none for a player (#2025). */
   abbreviation?: string;
-  photoUrl?: string;
   /**
    * The participant's status as the feed states it: ACTIVE, or how it went out. Set only from a
    * feed field that says so (#2356); omitted, the field writer keeps the stored status (a root

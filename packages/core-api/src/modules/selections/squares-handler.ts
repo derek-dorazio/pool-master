@@ -30,6 +30,7 @@ function actorOf(request: FastifyRequest): SquaresActor {
   return { userId: user.userId, isRootAdmin: user.isRootAdmin };
 }
 
+/** The squares route handlers; each calls `SquaresService`. */
 export function createSquaresHandlers(service: SquaresService): SquaresHandlers {
   return {
     getSquaresBoard: async (request) =>
