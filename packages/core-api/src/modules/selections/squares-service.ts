@@ -172,6 +172,7 @@ const squaresErrors = {
     ),
 };
 
+/** Owns a squares contest: the grid, claiming and clearing a box, and the draw. */
 export class SquaresService {
   constructor(private readonly deps: SquaresServiceDeps) {}
 

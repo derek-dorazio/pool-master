@@ -8,6 +8,7 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError, type LeagueService } from './service';
 
+/** The league event email settings route handler; it calls its service. */
 export function createLeagueEventEmailSettingsHandler(
   settings: LeagueEventEmailSettingsService,
   planEntitlements: PlanEntitlementsService,

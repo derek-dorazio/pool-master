@@ -1,3 +1,5 @@
+/** The sport registry and the rules every sport shares; `getSportDefinition` is the one lookup. */
+
 export { ScoringFamily } from './scoring-family';
 export type { SportDefinition, SportNoun } from './sport-definition';
 export { sportNoun, sportVocabulary, type SportVocabulary } from './sport-vocabulary';

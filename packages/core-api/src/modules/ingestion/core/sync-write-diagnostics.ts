@@ -1,3 +1,5 @@
+/** What a sync write changed, counted for the run ledger and the Activity grid. */
+
 export type SyncWriteDisposition = 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED';
 
 export interface SyncWriteDetailRow {
@@ -24,6 +26,7 @@ export interface SyncWriteDiagnostics {
   rows: SyncWriteDetailRow[];
 }
 
+/** Diagnostics of a sync write that changed nothing. */
 export const emptySyncWriteDiagnostics = (): SyncWriteDiagnostics => ({
   summary: {
     total: 0,
@@ -35,6 +38,7 @@ export const emptySyncWriteDiagnostics = (): SyncWriteDiagnostics => ({
   rows: [],
 });
 
+/** Counts a sync write's changed rows by kind of change. */
 export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDiagnostics {
   const summary = emptySyncWriteDiagnostics().summary;
   for (const row of rows) {
@@ -58,12 +62,14 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
   return { summary, rows };
 }
 
+/** Adds two sync writes' diagnostics together. */
 export function mergeSyncWriteDiagnostics(
   diagnostics: Array<SyncWriteDiagnostics | undefined>,
 ): SyncWriteDiagnostics {
   return summarizeSyncWriteRows(diagnostics.flatMap((diagnostic) => diagnostic?.rows ?? []));
 }
 
+/** A sync run's stats from its write diagnostics, as the run ledger stores them. */
 export function syncWriteStats(
   diagnostics: SyncWriteDiagnostics | undefined,
 ): Record<string, number> {

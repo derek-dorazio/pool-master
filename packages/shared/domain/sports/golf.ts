@@ -1,3 +1,5 @@
+/** Golf's registry entry: its contest types and scoring definition. */
+
 import { ContestType, Sport } from '../enums';
 import type { SportDefinition } from './sport-definition';
 

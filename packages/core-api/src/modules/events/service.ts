@@ -276,6 +276,10 @@ function isDateOnlyPlaceholder(start: Date): boolean {
   return start.getUTCHours() === 12 && start.getUTCMinutes() === 0 && start.getUTCSeconds() === 0 && start.getUTCMilliseconds() === 0;
 }
 
+/**
+ * Owns sport events: creation, reads, updates, release and deletion; status moves go through
+ * `EventLifecycleService`.
+ */
 export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
 

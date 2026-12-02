@@ -14,6 +14,10 @@ export interface ChampionshipCalendarServiceDeps {
   logger?: Pick<FastifyBaseLogger, 'debug'>;
 }
 
+/**
+ * Serves a league's championship calendar (`championshipCalendar`); screens name a year from it,
+ * never from the clock.
+ */
 export class ChampionshipCalendarService {
   private readonly now: () => Date;
 

@@ -11,6 +11,7 @@ const SYNC_RUN_DETAILS_KEPT_DAYS = 30;
 const SYNC_RUNS_KEPT_MONTHS = 12;
 const DAY_MS = 24 * 60 * 60_000;
 
+/** The nightly step that deletes a sync run's detailed diagnostics past their retention. */
 export class SyncRunDetailsRetention implements NightlyCleanupStep {
   readonly name = 'syncRunDetails';
 
@@ -22,6 +23,7 @@ export class SyncRunDetailsRetention implements NightlyCleanupStep {
   }
 }
 
+/** The nightly step that deletes sync run summaries past their retention. */
 export class SyncRunRetention implements NightlyCleanupStep {
   readonly name = 'syncRuns';
 

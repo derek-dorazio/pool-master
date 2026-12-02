@@ -33,6 +33,7 @@ function awaitingFirstTry(message: EmailMessage): boolean {
     || (message.status === EmailMessageStatus.QUEUED && message.attempts === 0);
 }
 
+/** Sends the root admin's test email through the normal send path. */
 export class EmailTestService {
   private readonly now: () => Date;
   private readonly sleep: (ms: number) => Promise<void>;

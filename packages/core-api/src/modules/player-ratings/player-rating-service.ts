@@ -52,6 +52,9 @@ export interface RateLeagueResult {
 
 const NOTHING: Omit<RateLeagueResult, 'skipped'> = { playersRated: 0, ratingsChanged: 0, teamsMissingHistory: 0, gamesQueuedForScoring: 0 };
 
+/**
+ * The one writer of player ratings on roster rows (`playerRating`); readers take the stored value.
+ */
 export class PlayerRatingService {
   constructor(private readonly deps: PlayerRatingServiceDeps) {}
 

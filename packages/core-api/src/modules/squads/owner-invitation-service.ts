@@ -69,6 +69,10 @@ export interface SquadOwnerInvitationServiceDeps extends MembershipRepositories 
   logger?: FastifyBaseLogger;
 }
 
+/**
+ * Owns squad owner invitations: inviting a co-owner, replacing an owner, revoking, previewing and
+ * accepting.
+ */
 export class SquadOwnerInvitationService {
   private readonly invitationRepo: SquadOwnerInvitationRepository;
   private readonly membershipRepo: LeagueMembershipRepository;

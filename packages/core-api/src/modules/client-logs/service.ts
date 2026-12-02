@@ -56,6 +56,7 @@ type ClientLogServiceOptions = {
   maxBatchBytes?: number;
 };
 
+/** Takes the web app's log batches into the server log, within the per-IP rate limit. */
 export class ClientLogService {
   private readonly logger?: FastifyBaseLogger;
   private readonly rateLimitPerMinute: number;

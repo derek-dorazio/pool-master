@@ -146,6 +146,9 @@ interface RoundWrite {
   completedAt: Date | null;
 }
 
+/**
+ * Owns stroke-play round results and the golfers' standings, stored as the feed or admin sent them.
+ */
 export class StrokePlayResultService {
   constructor(private readonly deps: StrokePlayResultServiceDeps) {}
 

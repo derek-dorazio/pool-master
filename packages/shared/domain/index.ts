@@ -1,3 +1,8 @@
+/**
+ * The shared domain rules' public surface. Find a concept's owner in `README.md` beside this file
+ * before computing it.
+ */
+
 export * from './enums';
 export * from './enum-order';
 export * from './unvalidated';

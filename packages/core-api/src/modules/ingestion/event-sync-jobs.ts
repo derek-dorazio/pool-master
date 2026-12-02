@@ -48,6 +48,7 @@ export interface EventSyncJobsDependencies {
 const NOTHING_CHANGED: BackgroundJobOutcome = { changedCount: 0 };
 const INTERRUPTED = 'Interrupted: an earlier try of this sync stopped before the feed finished';
 
+/** The handlers of the event field and scores sync jobs; every trigger queues these same jobs. */
 export class EventSyncJobs {
   private readonly syncOrchestrator: Pick<SyncOrchestrator, 'normalizeRequest'>;
   private readonly now: () => Date;

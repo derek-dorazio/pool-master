@@ -45,6 +45,7 @@ export type ReleaseAttemptResultJson =
   | { outcome: Exclude<ReleaseAttemptResult['outcome'], 'SKIPPED'>; checks: ReleaseCheckDto[] }
   | Extract<ReleaseAttemptResult, { outcome: 'SKIPPED' }>;
 
+/** A release attempt's result as the job record stores it. */
 export function releaseAttemptResultToJson(result: ReleaseAttemptResult): ReleaseAttemptResultJson {
   return result.outcome === ReleaseAttemptOutcome.SKIPPED ? result : { outcome: result.outcome, checks: result.checks.map(mapReleaseCheckToDto) };
 }

@@ -91,6 +91,7 @@ export interface LeagueServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns leagues: creation, reads and lifecycle. */
 export class LeagueService {
   private readonly logger?: FastifyBaseLogger;
 

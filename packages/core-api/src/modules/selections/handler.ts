@@ -52,6 +52,7 @@ export interface SelectionHandlers {
   submitGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
 }
 
+/** The selection room and prediction route handlers; each calls its service. */
 export function createSelectionHandlers(service: SelectionService, predictions: PredictionService): SelectionHandlers {
   async function getSelectionState(request: SelectionStateRequest): Promise<SelectionStateResponse> {
     const view = await service.getSelectionState({

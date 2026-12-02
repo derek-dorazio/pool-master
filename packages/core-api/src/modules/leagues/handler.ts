@@ -27,6 +27,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 
+/** The league route handlers; each calls `LeagueService`. */
 export function createLeagueHandlers(
   leagueService: LeagueService,
   squadRepo: SquadRepository,
