@@ -13,6 +13,15 @@ export function uncachedStatement(): Prisma.Sql {
 }
 
 /**
+ * The game picks table as it was before 10h.2f.2b (migration 043510) let a bracket pick name a
+ * play-in-fed seat: no seat column and no one-holder check, and every pick names its team. A
+ * migration written before it puts this first, inside its rolled-back transaction.
+ */
+export const GAME_PICKS_AS_BEFORE_FED_SEAT: readonly string[] = [
+  'ALTER TABLE "contest_entry_round_match_predictions" DROP CONSTRAINT "contest_entry_round_match_predictions_holder_check", DROP COLUMN "fed_season_seat_id", ALTER COLUMN "sport_event_participant_id" SET NOT NULL',
+];
+
+/**
  * The game picks table under its name before #2016 part D renamed it (contest_entry_round_match_predictions),
  * with its keys and indexes: a migration written before that rename puts these first, inside its
  * rolled-back transaction, and runs as it was written.

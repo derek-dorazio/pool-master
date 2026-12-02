@@ -90,6 +90,7 @@ function setup() {
         games.predictions.set(`${entry.id}:${game.id}`, {
           id: `prediction-${entry.id}-${game.id}`, contestEntryId: entry.id, sportEventRoundMatchId: game.id,
           sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
+          fedSeasonSeatId: null,
           confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
         });
       }
@@ -546,6 +547,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     games.predictions.set(`${second.id}:${g1.id}`, {
       id: `prediction-${second.id}-${g1.id}`, contestEntryId: second.id, sportEventRoundMatchId: g1.id,
       sportEventParticipantId: expectDefined(homeAwayOf(g1).awaySportEventParticipantId),
+      fedSeasonSeatId: null,
       confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
     });
     const thirdId = 'entry-alice-3';

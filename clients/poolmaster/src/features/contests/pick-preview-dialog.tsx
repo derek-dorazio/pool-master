@@ -24,6 +24,7 @@ import {
   pickPreviewUnavailableReason,
   previewConfidence,
   previewRulesFor,
+  previewBracketPick,
   previewTeamPick,
   toPreviewWeek,
   trialPickedAtById,
@@ -164,7 +165,7 @@ function GamePickPreview({
         <BracketView
           drawing={drawBracket(week.games)}
           isOwnEntry
-          picking={{ isBusy, onPick: (game, team) => setPicks(previewTeamPick(week, game, team)) }}
+          picking={{ isBusy, onPick: (game, line) => setPicks(previewBracketPick(week, game, line)) }}
         />
       </div>
     );

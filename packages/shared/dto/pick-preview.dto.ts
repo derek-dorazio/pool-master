@@ -62,6 +62,7 @@ export type GamePickPreviewRequest = z.infer<typeof GamePickPreviewRequestSchema
 
 export const GamePickPreviewPickDtoSchema = GamePickDtoSchema.pick({
   sportEventParticipantId: true,
+  fedSeasonSeatId: true,
   sideNumber: true,
   confidence: true,
 }).describe('A trial pick on one game, as it stands under the setup\'s rules.');

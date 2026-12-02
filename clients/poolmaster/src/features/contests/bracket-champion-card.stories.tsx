@@ -1,9 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BracketChampionCard } from './bracket-champion-card';
+import { bracketTeamOf } from './bracket-layout';
 import { TOURNAMENT_TEAMS } from './test/bracket-tournament-fixture';
 
-const auburn = TOURNAMENT_TEAMS.get('Auburn');
-const kentucky = TOURNAMENT_TEAMS.get('Kentucky');
+const lineOf = (name: string) => {
+  const team = TOURNAMENT_TEAMS.get(name);
+  return team ? bracketTeamOf({ predictedTeam: team, predictedFedSeat: null }) : null;
+};
+const auburn = lineOf('Auburn');
+const kentucky = lineOf('Kentucky');
 if (!auburn || !kentucky) throw new Error('The tournament fixture lost a team');
 
 const meta = {

@@ -49,6 +49,7 @@ function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
     contestEntryId: row.contestEntryId,
     sportEventRoundMatchId: row.sportEventRoundMatchId,
     sportEventParticipantId: row.sportEventParticipantId,
+    fedSeasonSeatId: row.fedSeasonSeatId,
     confidence: row.confidence,
     pickedAt: row.pickedAt,
     // The database keeps the two set together.
@@ -93,7 +94,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     return rows.map((row): ContestEntrySeasonPrediction => {
       const prediction = toPrediction(row);
       const sportEventId = row.sportEventRoundMatch.sportEventId;
-      return { ...prediction, sportEventId, participantId: row.sportEventParticipant.participantId };
+      return { ...prediction, sportEventId, participantId: row.sportEventParticipant?.participantId ?? null };
     });
   }
 
@@ -176,8 +177,8 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
       };
       const created = saves.length > 0
         ? await tx.contestEntryRoundMatchPrediction.createManyAndReturn({
-          data: saves.map(({ sportEventRoundMatchId, sportEventParticipantId, sideNumber, confidence }) => ({
-            contestEntryId, sportEventRoundMatchId, sportEventParticipantId, sportEventRoundMatchSideId: sideIdOf(sportEventRoundMatchId, sideNumber), confidence, pickedAt: at,
+          data: saves.map(({ sportEventRoundMatchId, sportEventParticipantId, fedSeasonSeatId, sideNumber, confidence }) => ({
+            contestEntryId, sportEventRoundMatchId, sportEventParticipantId, fedSeasonSeatId, sportEventRoundMatchSideId: sideIdOf(sportEventRoundMatchId, sideNumber), confidence, pickedAt: at,
           })),
           include: WITH_MATCH_PLACE,
         })

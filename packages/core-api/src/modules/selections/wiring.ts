@@ -7,6 +7,7 @@
 import type { DomainEvents } from '../domain-events';
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
+import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
 import {
   PrismaContestConfigurationRepository,
   PrismaContestEntryRoundMatchPredictionRepository,
@@ -86,6 +87,7 @@ export function createPredictionService(
     field: new PrismaSportEventParticipantRepository(prisma),
     participants: new PrismaParticipantRepository(prisma),
     predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
+    seats: new PrismaBracketSeatRepository(prisma),
     ...(options.email && options.appBaseUrl !== undefined && {
       receipts: createEntryReceipts(prisma, { email: options.email, appBaseUrl: options.appBaseUrl, logger }),
     }),
