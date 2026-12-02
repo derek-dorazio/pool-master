@@ -43,6 +43,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { expectSameStatementCount } from '../query-scaling';
 
 /** Two weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
@@ -216,3 +217,22 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
   });
 });
 
+
+describe('the slot a moved game went to, read for voided picks (#2016)', () => {
+  it('reads the slots of 2 and of 20 moved games in the same statements', async () => {
+    const prisma = getPrisma();
+    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const from = await seedFootballWeek({ games: rows, startDate: WEEK_1, status: SportEventStatus.SCHEDULED });
+        const to = await seedFootballWeek({ games: rows, startDate: WEEK_2, status: SportEventStatus.SCHEDULED });
+        const targets = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: to.event.id }, select: { id: true } });
+        const sources = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: from.event.id }, select: { id: true } });
+        await Promise.all(sources.map((game, index) => prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { movedToGameId: expectDefined(targets[index]).id } })));
+        return from.games.map((game) => game.id);
+      },
+      call: (matchIds) => matches.findMovedToSlots(matchIds),
+      rowsShown: (slots) => slots.size,
+    });
+  });
+});
