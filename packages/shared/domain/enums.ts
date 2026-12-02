@@ -776,18 +776,21 @@ export const SurvivorWeekOutcomeOrder = explicitOrder<SurvivorWeekOutcome>({
 });
 
 /**
- * Why a game pick was voided (#2016): its game was moved to another slot, or the feed postponed
- * it. A voided pick stays, and counts for nothing.
+ * Why a game pick was voided (#2016): its game was moved to another slot, the feed postponed it,
+ * or (10h.2f.2) the seat it picked is no longer fed by the play-in it was. A voided pick stays,
+ * and counts for nothing.
  */
 export const PredictionVoidReason = {
   GAME_MOVED: 'GAME_MOVED',
   GAME_POSTPONED: 'GAME_POSTPONED',
+  PLAY_IN_LINK_CHANGED: 'PLAY_IN_LINK_CHANGED',
 } as const;
 export type PredictionVoidReason = (typeof PredictionVoidReason)[keyof typeof PredictionVoidReason];
 /** The order the values are declared in. */
 export const PredictionVoidReasonOrder = explicitOrder<PredictionVoidReason>({
   [PredictionVoidReason.GAME_MOVED]: 0,
   [PredictionVoidReason.GAME_POSTPONED]: 1,
+  [PredictionVoidReason.PLAY_IN_LINK_CHANGED]: 2,
 });
 
 // --- Selection ---

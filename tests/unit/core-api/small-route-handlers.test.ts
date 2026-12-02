@@ -317,6 +317,18 @@ describe('selection handlers', () => {
     expect(service.runDraw).toHaveBeenCalledWith({ contestId: 'c1', actorUserId: undefined });
   });
 
+  it('refuses with 400 FST_ERR_VALIDATION a game pick naming neither a team nor a fed seat, or both, before the service is called', async () => {
+    const callsBefore = predictions.saveGamePicks.mock.calls.length;
+    const game = '00000000-0000-4000-8000-000000000001';
+    const id = '00000000-0000-4000-8000-000000000002';
+
+    for (const pick of [{ sportEventRoundMatchId: game }, { sportEventRoundMatchId: game, sportEventParticipantId: id, fedSeasonSeatId: id }]) {
+      await expect(callHandler(handlers.saveGamePicks, stubRequest({ params: entryEvent, body: { picks: [pick] }, authUser: authUser() })))
+        .rejects.toMatchObject({ code: 'FST_ERR_VALIDATION', statusCode: 400 });
+    }
+    expect(predictions.saveGamePicks.mock.calls.length).toBe(callsBefore);
+  });
+
   it('reads, saves, clears and submits game picks for the entry and slot the path names', async () => {
     const actor = { ...entryEvent, actorUserId: 'user-1' };
 

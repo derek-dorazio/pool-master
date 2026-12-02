@@ -3,6 +3,7 @@
  * with two games, for the tests of a week being its covered slot (18.A0) and settling when its slot
  * completes (18.A). An OPEN straight-up pick'em contest covers both weeks, with one entry.
  */
+import { PrismaBracketSeatRepository } from '../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { randomUUID } from 'node:crypto';
 import {
   ContestStatus,
@@ -49,6 +50,7 @@ export const GAMES_PER_WEEK = 2;
 export function predictionService() {
   const prisma = getPrisma();
   return new PredictionService({
+    seats: new PrismaBracketSeatRepository(prisma),
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
@@ -155,7 +157,7 @@ export async function seedSeasonOfTwoWeeks() {
 
 /** Home on every game of the week. */
 export function homePicks(games: readonly Awaited<ReturnType<typeof createMatchRow>>[]) {
-  return games.map((game) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE) ?? undefined), confidence: null }));
+  return games.map((game) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE) ?? undefined), fedSeasonSeatId: null, confidence: null }));
 }
 
 /** Every game of `gameIds` played, the home team winning 20-17. */

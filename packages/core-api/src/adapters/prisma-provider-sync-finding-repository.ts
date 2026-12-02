@@ -128,6 +128,16 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     // One slot named (18.B), or every slot but those a check still finds (#2383).
     seasonSlotId: filter.seasonSlotId ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
     ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
+    ...(filter.movedFrom !== undefined && {
+      OR: filter.movedFrom.map(({ sportEventId, providerValue, participantId }) => ({
+        sportEventId,
+        providerValue,
+        // A null participant matches no comparison, so "another participant" spells it out.
+        ...(participantId === null
+          ? { participantId: { not: null } }
+          : { OR: [{ participantId: null }, { participantId: { not: participantId } }] }),
+      })),
+    }),
   };
 }
 

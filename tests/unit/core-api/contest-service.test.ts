@@ -1,3 +1,4 @@
+import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { sportPlay } from '../../support/sport-play';
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { slotOfRound } from '../../support/round-slots';
@@ -224,6 +225,7 @@ const STARTED_EVENT = {
  */
 function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
   return new ContestService({
+    seats: NO_BRACKET_SEATS,
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     scoringRules: fakeParticipantContestScoringRuleRepo(),

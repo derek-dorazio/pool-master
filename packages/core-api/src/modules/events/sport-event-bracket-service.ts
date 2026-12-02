@@ -219,8 +219,10 @@ export function findBracketProblems(
         problems.push(`${describeMatchPlace(match)} ${verb} to ${describeMatchPlace(link)}, which the bracket does not have`);
         continue;
       }
-      if (next.roundNumber <= match.roundNumber) {
-        problems.push(`${describeMatchPlace(match)} ${verb} to ${describeMatchPlace(link)}, which is not in a later round`);
+      // A play-in round's game may feed a side of another game of its own round (#2369: the NBA's
+      // seventh-place loser plays the nine-ten winner); the cycle check below keeps that a bracket.
+      if (next.roundNumber < match.roundNumber) {
+        problems.push(`${describeMatchPlace(match)} ${verb} to ${describeMatchPlace(link)}, which is in an earlier round`);
       }
       const fed = describeSide(link, link.sideNumber);
       if (fedSides.has(fed)) {
@@ -232,6 +234,8 @@ export function findBracketProblems(
       }
     }
   }
+
+  problems.push(...sameRoundCycles(matches, byPlace));
 
   // A set of games has no final to find.
   const { finalRoundNumbers } = context;
@@ -253,6 +257,28 @@ export function findBracketProblems(
     }
   }
   return problems;
+}
+
+/**
+ * The matches a winner or loser link leads back to (#2369). Links go only to the same or a later
+ * round, so a cycle stays within one round: each match whose links, followed through its own
+ * round, come back to it is named once.
+ */
+function sameRoundCycles(matches: readonly BracketMatchInput[], byPlace: MatchPlaceMap<BracketMatchInput>): string[] {
+  const sameRoundNext = (match: BracketMatchInput): BracketMatchInput[] => [match.advancesTo, match.loserAdvancesTo ?? null]
+    .flatMap((link) => (link === null ? [] : [byPlace.get(link)]))
+    .filter((next): next is BracketMatchInput => next !== undefined && next.roundNumber === match.roundNumber);
+  return matches.flatMap((start) => {
+    const seen = new MatchPlaceMap<true>();
+    const queue = sameRoundNext(start);
+    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+      if (next === start) return [`${describeMatchPlace(start)} is fed, through its own round, by its own result`];
+      if (seen.has(next)) continue;
+      seen.set(next, true);
+      queue.push(...sameRoundNext(next));
+    }
+    return [];
+  });
 }
 
 export interface SportEventBracketServiceDeps {

@@ -11,7 +11,46 @@ import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { PickEmGame } from './pick-em-week';
 
 export type BracketGame = PickEmGame;
-export type BracketTeam = NonNullable<BracketGame['sides'][number]['predictedTeam']>;
+type BracketSide = BracketGame['sides'][number];
+type BracketPick = NonNullable<BracketGame['pick']>;
+
+/**
+ * What an entry's picks put on a line: a team, or a seat a play-in feeds (10h.2f.2), which a pick
+ * of the line names, before and after the play-in. A seat reads as its play-in teams ("Howard /
+ * Wagner") until one has come through it, then as that team.
+ */
+export interface BracketTeam {
+  /** The line's holder across the rounds: its seat where a play-in feeds it, else its team's field row. */
+  holderId: string;
+  /** The team the holder means now: its own, or the one that came through its seat; null while the play-in is unplayed. */
+  sportEventParticipantId: string | null;
+  /** The pick a tap of the line saves. */
+  write: { sportEventParticipantId: string } | { fedSeasonSeatId: string };
+  name: string;
+  seedNumber: number | null;
+}
+
+/** A side's line as the entry's picks fill it: its fed seat, else its predicted team; null while neither is decided. */
+export function bracketTeamOf(side: Pick<BracketSide, 'predictedTeam' | 'predictedFedSeat'>): BracketTeam | null {
+  const { predictedTeam, predictedFedSeat } = side;
+  if (predictedFedSeat) {
+    return {
+      holderId: predictedFedSeat.seasonSeatId,
+      sportEventParticipantId: predictedTeam?.sportEventParticipantId ?? null,
+      write: { fedSeasonSeatId: predictedFedSeat.seasonSeatId },
+      name: predictedTeam?.name ?? predictedFedSeat.candidates.map((candidate) => candidate.name).join(' / '),
+      seedNumber: predictedTeam?.seedNumber ?? predictedFedSeat.seedNumber,
+    };
+  }
+  return predictedTeam
+    ? { holderId: predictedTeam.sportEventParticipantId, sportEventParticipantId: predictedTeam.sportEventParticipantId, write: { sportEventParticipantId: predictedTeam.sportEventParticipantId }, name: predictedTeam.name, seedNumber: predictedTeam.seedNumber }
+    : null;
+}
+
+/** The holder a pick names: its fed seat, else its team. */
+export function pickedHolderId(pick: Pick<BracketPick, 'sportEventParticipantId' | 'fedSeasonSeatId'> | null | undefined): string | null {
+  return pick?.fedSeasonSeatId ?? pick?.sportEventParticipantId ?? null;
+}
 
 /**
  * A round's games in one region: its seed group as the API gives it (the id, and the name "East"),

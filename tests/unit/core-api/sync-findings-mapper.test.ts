@@ -74,6 +74,15 @@ describe('toProviderSyncFindingDto', () => {
     expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
     expect(dto).toMatchObject({ participant: team, seasonSlot: slot });
   });
+  it('sends a box score player-not-in-Game finding with the team the feed\'s line gave, and with no team where that team is not mapped', () => {
+    const team = { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'Baltimore Ravens' };
+    const named = toProviderSyncFindingDto(finding({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '33', participant: team }));
+    const unnamed = toProviderSyncFindingDto(finding({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '33', participant: null }));
+
+    expect(ProviderSyncFindingDtoSchema.parse(named)).toEqual(named);
+    expect(named).toMatchObject({ providerValue: '33', participant: team });
+    expect(unnamed.participant).toBeNull();
+  });
 });
 
 describe('toProviderSyncFindingSlotChoiceDto', () => {

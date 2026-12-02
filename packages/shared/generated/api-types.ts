@@ -68,7 +68,7 @@ export interface paths {
         put?: never;
         /**
          * Register a new user account
-         * @description Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app.
+         * @description Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app. 429 SIGN_UP_RATE_LIMITED when this address has created too many accounts in the last minute.
          */
         post: operations["registerUser"];
         delete?: never;
@@ -88,7 +88,7 @@ export interface paths {
         put?: never;
         /**
          * Authenticate with username or email and password
-         * @description Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens.
+         * @description Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens. 429 SIGN_IN_RATE_LIMITED when this address, or this username or email from any address, has tried too often in the last minute; every try counts, right or wrong.
          */
         post: operations["loginUser"];
         delete?: never;
@@ -1238,7 +1238,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a co-owner invitation using an invite code
-         * @description Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`.
+         * @description Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`. It counts against the same per-address sign-up limit as `registerUser`: 429 `SIGN_UP_RATE_LIMITED` when this address has created too many accounts in the last minute.
          */
         post: operations["acceptTeamOwnerInvitation"];
         delete?: never;
@@ -2493,7 +2493,7 @@ export interface paths {
         get: operations["getEventBracket"];
         /**
          * Load a sport event's bracket
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event's, a side names a field row the event lacks or one already named, a winner advances to a match that is missing or not in a later round or to a side that names a team or that another match fills, or there is not exactly one final in the last round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event's, a side names a field row the event lacks or one already named, a winner advances to a match that is missing or in an earlier round or to a side, games of one round feed each other in a circle, a winner advances to a side that names a team or that another match fills, or there is not exactly one final in the last round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
          */
         put: operations["loadEventBracket"];
         post?: never;
@@ -4158,7 +4158,7 @@ export interface paths {
         get: operations["getGamePicks"];
         /**
          * Save game picks
-         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's `tiebreaker` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
+         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's `tiebreaker` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, `fedSeasonSeatId` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
          */
         put: operations["saveGamePicks"];
         post?: never;
@@ -19515,9 +19515,14 @@ export interface components {
                 sportEventRoundMatchId: string;
                 /**
                  * Format: uuid
-                 * @description The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
+                 * @description The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.
                  */
-                sportEventParticipantId: string;
+                sportEventParticipantId?: string | null;
+                /**
+                 * Format: uuid
+                 * @description In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side's `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.
+                 */
+                fedSeasonSeatId?: string | null;
                 /** @description A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted. */
                 confidence?: number | null;
             }[];
@@ -19961,6 +19966,29 @@ export interface components {
                         /** @description The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team. */
                         seedNumber: number | null;
                     } | null;
+                    /** @description In a bracket, the play-in-fed seat the entry's own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side. */
+                    predictedFedSeat: {
+                        /**
+                         * Format: uuid
+                         * @description The seat: what a pick of it names (`fedSeasonSeatId`).
+                         */
+                        seasonSeatId: string;
+                        /** @description The seat's seed, which the team that comes through it takes; null where the seat has none. */
+                        seedNumber: number | null;
+                        /** @description The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner". */
+                        candidates: {
+                            /**
+                             * Format: uuid
+                             * @description The team's field row in the event: what a pick names.
+                             */
+                            sportEventParticipantId: string;
+                            /** Format: uuid */
+                            participantId: string;
+                            name: string;
+                            /** @description The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team. */
+                            seedNumber: number | null;
+                        }[];
+                    } | null;
                     /** @description The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2. */
                     spread: number | null;
                 }[];
@@ -19972,10 +20000,15 @@ export interface components {
                 pick: {
                     /**
                      * Format: uuid
-                     * @description The team picked to win.
+                     * @description The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).
                      */
-                    sportEventParticipantId: string;
-                    /** @description The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand. */
+                    sportEventParticipantId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description In a bracket, the play-in-fed seat picked to win (10h.2f.2); null when the pick names a team. Exactly one of the two is set.
+                     */
+                    fedSeasonSeatId: string | null;
+                    /** @description The side the picked team or seat is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand. */
                     sideNumber: number | null;
                     /** @description The pick's confidence value; null in a straight-up pool, in a bracket, or until given. */
                     confidence: number | null;
@@ -20002,7 +20035,7 @@ export interface components {
                  * @description The game the pick was on, no longer one of this week's `games`.
                  */
                 sportEventRoundMatchId: string;
-                /** @description The team picked; null when it is no longer in the event's field. */
+                /** @description The team picked; null when it is no longer in the event's field, and for a seat pick. */
                 team: {
                     /**
                      * Format: uuid
@@ -20016,10 +20049,10 @@ export interface components {
                     seedNumber: number | null;
                 } | null;
                 /**
-                 * @description Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.
+                 * @description Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week, PLAY_IN_LINK_CHANGED when the seat it picked is no longer fed by the play-in it was (10h.2f.2).
                  * @enum {string}
                  */
-                reason: "GAME_MOVED" | "GAME_POSTPONED";
+                reason: "GAME_MOVED" | "GAME_POSTPONED" | "PLAY_IN_LINK_CHANGED";
                 /** @description What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game. */
                 movedToSlotName: string | null;
             }[];
@@ -20144,9 +20177,14 @@ export interface components {
                 sportEventRoundMatchId: string;
                 /**
                  * Format: uuid
-                 * @description The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
+                 * @description The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.
                  */
-                sportEventParticipantId: string;
+                sportEventParticipantId?: string | null;
+                /**
+                 * Format: uuid
+                 * @description In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side's `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.
+                 */
+                fedSeasonSeatId?: string | null;
                 /** @description A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted. */
                 confidence?: number | null;
             }[];
@@ -20258,6 +20296,29 @@ export interface components {
                         /** @description The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team. */
                         seedNumber: number | null;
                     } | null;
+                    /** @description In a bracket, the play-in-fed seat the entry's own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side. */
+                    predictedFedSeat: {
+                        /**
+                         * Format: uuid
+                         * @description The seat: what a pick of it names (`fedSeasonSeatId`).
+                         */
+                        seasonSeatId: string;
+                        /** @description The seat's seed, which the team that comes through it takes; null where the seat has none. */
+                        seedNumber: number | null;
+                        /** @description The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner". */
+                        candidates: {
+                            /**
+                             * Format: uuid
+                             * @description The team's field row in the event: what a pick names.
+                             */
+                            sportEventParticipantId: string;
+                            /** Format: uuid */
+                            participantId: string;
+                            name: string;
+                            /** @description The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team. */
+                            seedNumber: number | null;
+                        }[];
+                    } | null;
                     /** @description The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2. */
                     spread: number | null;
                 }[];
@@ -20267,10 +20328,15 @@ export interface components {
                 pick: {
                     /**
                      * Format: uuid
-                     * @description The team picked to win.
+                     * @description The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).
                      */
-                    sportEventParticipantId: string;
-                    /** @description The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand. */
+                    sportEventParticipantId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description In a bracket, the play-in-fed seat picked to win (10h.2f.2); null when the pick names a team. Exactly one of the two is set.
+                     */
+                    fedSeasonSeatId: string | null;
+                    /** @description The side the picked team or seat is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand. */
                     sideNumber: number | null;
                     /** @description The pick's confidence value; null in a straight-up pool, in a bracket, or until given. */
                     confidence: number | null;
@@ -32261,6 +32327,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     loginUser: {
@@ -32287,6 +32362,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35764,6 +35848,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

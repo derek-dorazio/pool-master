@@ -32,6 +32,9 @@ import {
   MatchStatus,
   PickOutcome,
   SlotKind,
+  PlayInLinkTargetKind,
+  PlayInOutcome,
+  playInSeatsFeeding,
   finalRoundsOfMatches,
   coveredRoundValue,
   coversMatchRound,
@@ -43,38 +46,126 @@ import {
   rankSortedStandings,
   tiebreakerDistance,
 } from '@poolmaster/shared/domain';
+import type { EventBracketSeats } from '@poolmaster/shared/db';
 import { proposeRoundMatchups, reseededRounds } from '../../events/bracket-reseed';
 import { gameTotalPoints, slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';
 
-/** One bracket pick: the team an entry says wins one game. */
+/** What a pick names (10h.2f.2): a team, or a main-round seat a play-in feeds, picked as the seat. */
+export const PickHolderKind = {
+  TEAM: 'TEAM',
+  FED_SEAT: 'FED_SEAT',
+} as const;
+export type PickHolderKind = (typeof PickHolderKind)[keyof typeof PickHolderKind];
+
+/**
+ * What one pick, or one side of an entry's predicted game, holds: a team (its field row), or a
+ * play-in-fed seat (its Season seat), whichever team comes through it. Compared by `sameHolder`.
+ */
+export type PickHolder =
+  | { kind: typeof PickHolderKind.TEAM; participantId: string }
+  | { kind: typeof PickHolderKind.FED_SEAT; seasonSeatId: string };
+
+/** Whether two holders name the same team or the same seat. */
+function sameHolder(left: PickHolder | null, right: PickHolder | null): boolean {
+  if (left === null || right === null) return false;
+  if (left.kind === PickHolderKind.TEAM) return right.kind === PickHolderKind.TEAM && right.participantId === left.participantId;
+  return right.kind === PickHolderKind.FED_SEAT && right.seasonSeatId === left.seasonSeatId;
+}
+
+/** A team as a holder. */
+function teamHolder(participantId: string): PickHolder {
+  return { kind: PickHolderKind.TEAM, participantId };
+}
+
+/** One bracket pick: a team, or a play-in-fed seat (10h.2f.2), an entry says wins one game. Exactly one is set. */
 export interface BracketPick {
   sportEventRoundMatchId: string;
-  sportEventParticipantId: string;
+  sportEventParticipantId: string | null;
+  fedSeasonSeatId: string | null;
+}
+
+/** What a pick names. The database holds exactly one of its team and its fed seat. */
+export function holderOf(pick: Pick<BracketPick, 'sportEventParticipantId' | 'fedSeasonSeatId'>): PickHolder {
+  if (pick.fedSeasonSeatId !== null) return { kind: PickHolderKind.FED_SEAT, seasonSeatId: pick.fedSeasonSeatId };
+  if (pick.sportEventParticipantId === null) throw new Error('A pick names neither a team nor a fed seat.');
+  return teamHolder(pick.sportEventParticipantId);
 }
 
 /**
- * The teams an entry's picks put in one game, by side number (#2016): each of the game's sides,
- * with null until the picks that decide it are made.
+ * A main-round side a play-in feeds (10h.2f.2), on the event's stored match: the Season seat it is,
+ * and that seat's seed. Built from the play-in links by `fedSeatsOf`.
  */
-export type PredictedSides = ReadonlyMap<number, string | null>;
+export interface FedSeat {
+  seasonSeatId: string;
+  sportEventRoundMatchId: string;
+  sideNumber: number;
+  seed: number | null;
+  seedGroupId: string | null;
+  /** The participants seated in the play-in games behind the seat: who a pick of it may turn out to be. */
+  candidateParticipantIds: string[];
+}
 
-/** The team an entry's picks put on one side of a game, or null while none is. */
-export function predictedOn(sides: PredictedSides | undefined, sideNumber: number): string | null {
+/**
+ * The event's first-round sides a play-in feeds (10h.2f.2), on its stored matches: each WINNER
+ * link's seat, on the stored match of its slot and number, with its seed, its seed group, and the
+ * teams seated behind it (`playInSeatsFeeding`), the participants a member's seat pick may turn
+ * out to be. A seat whose match is not stored yet feeds nothing.
+ */
+export function fedSeatsOf(eventSeats: Pick<EventBracketSeats, 'seats' | 'playInLinks'> | null, matches: readonly Pick<SportEventRoundMatch, 'id' | 'matchNumber' | 'slot'>[]): FedSeat[] {
+  if (eventSeats === null) return [];
+  return eventSeats.playInLinks.flatMap((link) => {
+    if (link.outcome !== PlayInOutcome.WINNER || link.target.kind !== PlayInLinkTargetKind.SEAT) return [];
+    const { seatId } = link.target;
+    const seat = eventSeats.seats.find((each) => each.seatId === seatId);
+    const match = seat === undefined ? undefined : matches.find((each) => each.slot.seasonSlotId === seat.slotId && each.matchNumber === seat.matchNumber);
+    if (seat === undefined || match === undefined || seat.startingSideNumber === null) return [];
+    const behind = playInSeatsFeeding(seatId, eventSeats.seats, eventSeats.playInLinks)?.seats ?? [];
+    return [{
+      seasonSeatId: seatId,
+      sportEventRoundMatchId: match.id,
+      sideNumber: seat.startingSideNumber,
+      seed: seat.seed,
+      seedGroupId: seat.seedGroupId,
+      candidateParticipantIds: behind.flatMap((each) => (each.participantId === null ? [] : [each.participantId])),
+    }];
+  });
+}
+
+/**
+ * The team a holder means now (10h.2f.2): a team holder's team; a fed seat's the team that came
+ * through it, on its side once its play-in is final, else null (pending). The one way any reader
+ * turns a pick into a team.
+ */
+export function pickedTeamOf(holder: PickHolder, bracket: readonly Pick<SportEventRoundMatch, 'id' | 'sides'>[], fedSeats: readonly FedSeat[]): string | null {
+  if (holder.kind === PickHolderKind.TEAM) return holder.participantId;
+  const seat = fedSeats.find((each) => each.seasonSeatId === holder.seasonSeatId);
+  const match = seat === undefined ? undefined : bracket.find((each) => each.id === seat.sportEventRoundMatchId);
+  return match?.sides.find((side) => side.sideNumber === seat?.sideNumber)?.sportEventParticipantId ?? null;
+}
+
+/**
+ * What an entry's picks put in one game, by side number (#2016): each of the game's sides, with
+ * null until the picks that decide it are made.
+ */
+export type PredictedSides = ReadonlyMap<number, PickHolder | null>;
+
+/** What an entry's picks put on one side of a game, or null while nothing is. */
+export function predictedOn(sides: PredictedSides | undefined, sideNumber: number): PickHolder | null {
   return sides?.get(sideNumber) ?? null;
 }
 
-/** The side number of a game an entry's picks put a team on, or null when they put it on neither. */
-export function predictedSideOf(sides: PredictedSides | undefined, sportEventParticipantId: string): number | null {
-  for (const [sideNumber, team] of sides ?? []) {
-    if (team === sportEventParticipantId) return sideNumber;
+/** The side number of a game an entry's picks put a holder on, or null when they put it on neither. */
+export function predictedSideOf(sides: PredictedSides | undefined, holder: PickHolder): number | null {
+  for (const [sideNumber, placed] of sides ?? []) {
+    if (sameHolder(placed, holder)) return sideNumber;
   }
   return null;
 }
 
 /** A game's real teams as predicted sides: what a pick'em or survivor pick chooses between. */
 export function realSides(match: Pick<SportEventRoundMatch, 'sides'>): PredictedSides {
-  return new Map(match.sides.map((side) => [side.sideNumber, side.sportEventParticipantId]));
+  return new Map(match.sides.map((side) => [side.sideNumber, side.sportEventParticipantId === null ? null : teamHolder(side.sportEventParticipantId)]));
 }
 
 /** A game's lowest side number: side 1. */
@@ -108,13 +199,22 @@ function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatch, 'round
   return [...new Set(bracket.map((match) => match.roundNumber))].sort((left, right) => left - right);
 }
 
-/** The game as the entry's picks play it: its predicted teams, and the side number the entry picked to win, if any. */
+/**
+ * The id reseeding knows a holder by: a team's field row, or a fed seat's Season seat, whose seed
+ * `seedOf` is given alongside the teams' (two tables' ids, never a built key).
+ */
+function reseedIdOf(holder: PickHolder | null): string | null {
+  if (holder === null) return null;
+  return holder.kind === PickHolderKind.TEAM ? holder.participantId : holder.seasonSeatId;
+}
+
+/** The game as the entry's picks play it: its predicted holders, and the side number the entry picked to win, if any. */
 function withSides(match: SportEventRoundMatch, sides: PredictedSides, winnerNumber: number | null = null): SportEventRoundMatch {
   return {
     ...match,
     sides: match.sides.map((side) => ({
       ...side,
-      sportEventParticipantId: predictedOn(sides, side.sideNumber),
+      sportEventParticipantId: reseedIdOf(predictedOn(sides, side.sideNumber)),
       outcome: winnerNumber === null ? MatchSideOutcome.PENDING : side.sideNumber === winnerNumber ? MatchSideOutcome.WON : MatchSideOutcome.LOST,
     })),
   };
@@ -123,13 +223,16 @@ function withSides(match: SportEventRoundMatch, sides: PredictedSides, winnerNum
 /**
  * Each game's predicted sides under the entry's picks, and which picks stand. `bracket` is the
  * event's games (cancelled ones left out); `seedOf` is the field's seeds (`knockoutSeeds`);
- * `withdrawn` the rows withdrawn after the draw (`withdrawnRowIds` in score-team), whose first-round picks stand.
+ * `withdrawn` the rows withdrawn after the draw (`withdrawnRowIds` in score-team), whose first-round
+ * picks stand; `fedSeats` the first-round sides a play-in feeds, each held by its seat, before and
+ * after the play-in is played (10h.2f.2), so a pick of one never changes meaning.
  */
 export function resolveBracketPicks<Pick extends BracketPick>(
   bracket: readonly SportEventRoundMatch[],
   picks: readonly Pick[],
   seedOf: ReadonlyMap<string, number | null>,
   withdrawn: ReadonlySet<string> = new Set(),
+  fedSeats: readonly FedSeat[] = [],
 ): ResolvedBracket<Pick> {
   const rounds = [...new Set(bracket.map((match) => match.roundNumber))].sort((left, right) => left - right);
   // poolmaster-allow-position: round numbers sorted ascending: the lowest is the first round
@@ -143,25 +246,34 @@ export function resolveBracketPicks<Pick extends BracketPick>(
   const stranded: Pick[] = [];
   // The bracket as the entry's picks play it: each game it picked is decided for its team.
   const predicted: SportEventRoundMatch[] = [];
-  const keptTeamByMatchId = new Map<string, string>();
+  const keptHolderByMatchId = new Map<string, PickHolder>();
   const byes = byeEntries(bracket);
+  // Reseeding reads a fed seat by its seat's id and seed, and gives back ids: each holder in play, by that id.
+  const reseedSeeds = new Map([...seedOf, ...fedSeats.map((seat) => [seat.seasonSeatId, seat.seed] as const)]);
+  const holderByReseedId = new Map<string, PickHolder>();
+  const fedSeatOn = (matchId: string, sideNumber: number) => fedSeats.find((seat) => seat.sportEventRoundMatchId === matchId && seat.sideNumber === sideNumber);
 
   for (const roundNumber of rounds) {
     const round = bracket
       .filter((match) => match.roundNumber === roundNumber)
       .sort((left, right) => left.matchNumber - right.matchNumber);
     const placeSides = (match: SportEventRoundMatch): PredictedSides => {
-      const placed = new Map<number, string | null>();
+      const placed = new Map<number, PickHolder | null>();
       for (const { sideNumber } of match.sides) {
         const team = sideParticipantId(match, sideNumber);
         const feeder = feederOf(match.id, sideNumber);
-        const value = roundNumber === firstRound
-          ? team
-          : feeder !== undefined
-            ? keptTeamByMatchId.get(feeder.id) ?? null
-            // A team the event placed here without playing an earlier round is a bye; any other
-            // team on an unlinked side got there by results, which the entry predicts for itself.
-            : team !== null && byes.get(team)?.entersAtRound === roundNumber ? team : null;
+        const fed = roundNumber === firstRound ? fedSeatOn(match.id, sideNumber) : undefined;
+        const value: PickHolder | null = fed !== undefined
+          ? { kind: PickHolderKind.FED_SEAT, seasonSeatId: fed.seasonSeatId }
+          : roundNumber === firstRound
+            ? team === null ? null : teamHolder(team)
+            : feeder !== undefined
+              ? keptHolderByMatchId.get(feeder.id) ?? null
+              // A team the event placed here without playing an earlier round is a bye; any other
+              // team on an unlinked side got there by results, which the entry predicts for itself.
+              : team !== null && byes.get(team)?.entersAtRound === roundNumber ? teamHolder(team) : null;
+        const id = reseedIdOf(value);
+        if (value !== null && id !== null) holderByReseedId.set(id, value);
         placed.set(sideNumber, value);
       }
       return placed;
@@ -171,28 +283,38 @@ export function resolveBracketPicks<Pick extends BracketPick>(
       const { matchups } = proposeRoundMatchups(
         [...predicted, ...placements.map(({ match, placed }) => withSides(match, placed))],
         roundNumber,
-        seedOf,
+        reseedSeeds,
       );
       placements = placements.map(({ match, placed }) => {
         const matchup = matchups.find((candidate) => candidate.matchNumber === match.matchNumber);
-        return { match, placed: matchup === undefined ? placed : new Map(matchup.sides.map((each) => [each.sideNumber, each.sportEventParticipantId])) };
+        return {
+          match,
+          placed: matchup === undefined
+            ? placed
+            : new Map(matchup.sides.map((each) => [each.sideNumber, holderByReseedId.get(each.sportEventParticipantId) ?? null])),
+        };
       });
     }
     for (const { match, placed } of placements) {
       sides.set(match.id, placed);
       const pick = pickByMatchId.get(match.id);
-      const winnerSide = pick === undefined ? null : predictedSideOf(placed, pick.sportEventParticipantId);
+      const holder = pick === undefined ? null : holderOf(pick);
+      const winnerSide = holder === null ? null : predictedSideOf(placed, holder);
       // A first-round pick of a team withdrawn from this game stands, and carries the team on.
-      const pickedWithdrawn = pick !== undefined && roundNumber === firstRound && withdrawn.has(pick.sportEventParticipantId);
-      if (pick !== undefined && (winnerSide !== null || pickedWithdrawn)) {
+      const pickedWithdrawn = holder !== null && holder.kind === PickHolderKind.TEAM && roundNumber === firstRound && withdrawn.has(holder.participantId);
+      if (pickedWithdrawn) {
+        // The withdrawn team is on no side of the stored game any more, so reseeding learns it here.
+        holderByReseedId.set(holder.participantId, holder);
+      }
+      if (pick !== undefined && holder !== null && (winnerSide !== null || pickedWithdrawn)) {
         kept.push(pick);
-        keptTeamByMatchId.set(match.id, pick.sportEventParticipantId);
+        keptHolderByMatchId.set(match.id, holder);
       } else if (pick !== undefined) {
         stranded.push(pick);
       }
       // A withdrawn team the entry picked wins its game in the entry's bracket, so reseeding moves it on.
       predicted.push(pickedWithdrawn
-        ? { ...withSides(match, new Map([[firstSideNumber(match), pick.sportEventParticipantId]]), firstSideNumber(match)), status: MatchStatus.COMPLETED }
+        ? { ...withSides(match, new Map([[firstSideNumber(match), holder]]), firstSideNumber(match)), status: MatchStatus.COMPLETED }
         : { ...withSides(match, placed, winnerSide), status: winnerSide === null ? MatchStatus.SCHEDULED : MatchStatus.COMPLETED });
     }
   }
@@ -226,10 +348,10 @@ export function findBracketProblem(
       const placed = sides.get(match.id);
       const teams = match.sides.map((side) => predictedOn(placed, side.sideNumber));
       const first = predictedOn(placed, firstSideNumber(match));
-      if (first === null || teams.some((team) => team === null)) {
+      if (first === null || first.kind !== PickHolderKind.TEAM || teams.some((team) => team === null)) {
         return `game ${match.matchNumber} of round ${roundNumber} has a team that no pick can decide`;
       }
-      picks.push({ sportEventRoundMatchId: match.id, sportEventParticipantId: first });
+      picks.push({ sportEventRoundMatchId: match.id, sportEventParticipantId: first.participantId, fedSeasonSeatId: null });
     }
   }
   return null;
@@ -297,7 +419,9 @@ export interface BracketScore {
 
 /**
  * Scores an entry's standing picks against the bracket's results. `bracket` holds the contest's
- * games (`contestCoveredGames`), with each completed game's winner; a team in `withdrawn` lost in its first round.
+ * games (`contestCoveredGames`), with each completed game's winner; a team in `withdrawn` lost in
+ * its first round. A fed seat's pick (10h.2f.2) scores as the team that came through the seat
+ * (`pickedTeamOf`), whose seed is the seat's; while its play-in is unplayed it is pending.
  */
 export function scoreBracketPicks(
   bracket: readonly SportEventRoundMatch[],
@@ -305,6 +429,7 @@ export function scoreBracketPicks(
   seedOf: ReadonlyMap<string, number | null>,
   settings: KnockoutRoundPointsSettings,
   withdrawn: ReadonlySet<string> = new Set(),
+  fedSeats: readonly FedSeat[] = [],
 ): BracketScore {
   const roundByMatchId = new Map(bracket.map((match) => [match.id, match.roundNumber]));
   const rounds = bracketRoundNumbers(bracket);
@@ -333,12 +458,13 @@ export function scoreBracketPicks(
     const roundNumber = roundByMatchId.get(pick.sportEventRoundMatchId);
     if (roundNumber === undefined) continue;
     const roundValue = coveredRoundValue(settings.roundValues, rounds, roundNumber) ?? 0;
-    const beaten = wins.get(pick.sportEventParticipantId);
-    const lostRound = lostIn.get(pick.sportEventParticipantId);
-    if (beaten?.has(roundNumber)) {
+    const team = pickedTeamOf(holderOf(pick), bracket, fedSeats);
+    const beaten = team === null ? undefined : wins.get(team);
+    const lostRound = team === null ? undefined : lostIn.get(team);
+    if (team !== null && beaten?.has(roundNumber)) {
       const earned = roundValue + upsetBonusFor(
         settings.upsetBonus,
-        seedOf.get(pick.sportEventParticipantId) ?? null,
+        seedOf.get(team) ?? null,
         seedOf.get(beaten.get(roundNumber) ?? '') ?? null,
       );
       scored.set(pick.sportEventRoundMatchId, { outcome: PickOutcome.CORRECT, points: earned });

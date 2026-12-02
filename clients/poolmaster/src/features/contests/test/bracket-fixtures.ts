@@ -86,6 +86,7 @@ function openingGame(matchNumber: number, region: string, sideOne: Team, sideTwo
 export function gamePick(picked: Team, overrides: Partial<NonNullable<Game['pick']>> = {}): NonNullable<Game['pick']> {
   return {
     sportEventParticipantId: picked.sportEventParticipantId,
+    fedSeasonSeatId: null,
     sideNumber: null,
     confidence: null,
     pickedAt: '2099-03-01T12:00:00.000Z',

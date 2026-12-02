@@ -5,6 +5,7 @@
  * once the event is under way its picks are scored and revealed. Against an in-memory world, so
  * each test asserts the stored picks, the entry's status and the view rather than the calls.
  */
+import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -14,6 +15,9 @@ import {
   SportEventParticipantStatus,
   PickOutcome,
   ContestType,
+  CompetitionFieldSource,
+  PlayInLinkTargetKind,
+  PlayInOutcome,
   UpsetBonusRule,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
@@ -23,6 +27,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
+import type { EventBracketSeats } from '@poolmaster/shared/db';
 import {
   EIGHT_SEEDS,
   NFL_SEEDS,
@@ -52,7 +57,13 @@ const CHALK = [
   bracketPick(5, 'T1'), bracketPick(6, 'T2'), bracketPick(7, 'T1'),
 ].map((each) => ({ ...each, confidence: null }));
 
-function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<string, number | null> } = {}) {
+function setup(options: {
+  bracket?: SportEventRoundMatch[];
+  seeds?: ReadonlyMap<string, number | null>;
+  seats?: (bracket: readonly SportEventRoundMatch[]) => EventBracketSeats;
+  /** Another event's seats, answered for any event but this one: the other tournament of the same league. */
+  otherEventSeats?: EventBracketSeats;
+} = {}) {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
   const league = world.addLeague();
@@ -64,10 +75,9 @@ function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<
   world.addSquadMember(bobSquad.id, bob.id);
 
   const sportEvent = world.addSportEvent({ name: 'Regional', startDate: at(2) });
-  games.addBracket(
-    (options.bracket ?? eightTeamBracket()).map((match) => ({ ...match, sportEventId: sportEvent.id })),
-    options.seeds ?? EIGHT_SEEDS,
-  );
+  const bracket = (options.bracket ?? eightTeamBracket()).map((match) => ({ ...match, sportEventId: sportEvent.id }));
+  games.addBracket(bracket, options.seeds ?? EIGHT_SEEDS);
+  const eventSeats = options.seats?.(bracket) ?? null;
   const contest = world.addContest(league.id, {
     name: 'Bracket pool',
     status: ContestStatus.OPEN,
@@ -92,6 +102,7 @@ function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<
 
   let now = NOW;
   const service = new PredictionService({
+    seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
@@ -516,5 +527,66 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
     const context = setup();
 
     await expectRefused(context.service.previewGames({ sportEventId: 'no-such-event', rules: BRACKET_RULES, picks: [] }), 'SPORT_EVENT_NOT_FOUND', 404);
+  });
+});
+
+describe('PredictionService on a bracket with a side a play-in feeds (10h.2f.2)', () => {
+  /**
+   * Game 1's away side is the 8 seat, fed by a play-in between two Season teams; T8 came through
+   * it, so it is on that side now.
+   */
+  const fedEightSeat = (bracket: readonly SportEventRoundMatch[]): EventBracketSeats => {
+    const first = expectDefined(bracket.find((match) => match.roundNumber === 1 && match.matchNumber === 1));
+    const seat = (seatId: string, slotId: string, matchNumber: number, startingSideNumber: number, seed: number | null, participantId: string | null) => ({
+      seatId, slotId, seedGroupId: null, seed, matchNumber, startingSideNumber, participantId, teamSetAt: null,
+    });
+    return {
+      rounds: [],
+      seats: [seat('seat-8', first.slot.seasonSlotId, 1, AWAY_SIDE, 8, null), seat('play-in-1', 'play-in-slot', 1, 1, null, 'p-a'), seat('play-in-2', 'play-in-slot', 1, 2, null, 'p-b')],
+      seedGroups: [],
+      fieldSource: CompetitionFieldSource.FEED,
+      playInLinks: [{ slotId: 'play-in-slot', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-8' } }],
+    };
+  };
+  const seatPick = (matchNumber: number) => ({ sportEventRoundMatchId: `m${String(matchNumber)}`, sportEventParticipantId: null, fedSeasonSeatId: 'seat-8', confidence: null });
+
+  it('offers the fed side as its seat, saves a pick of it as the seat, and carries the seat to the next round', async () => {
+    const context = setup({ seats: fedEightSeat });
+    const view = await context.service.saveGamePicks({ ...context.input, picks: [seatPick(1), seatPick(5)] });
+
+    expect(pickSideOf(game(view, 1), AWAY_SIDE).predictedFedSeat).toMatchObject({ seasonSeatId: 'seat-8', seedNumber: 8 });
+    // The team that came through the seat is shown on it.
+    expect(pickSideOf(game(view, 1), AWAY_SIDE).predictedTeam).toMatchObject({ sportEventParticipantId: 'T8' });
+    expect(game(view, 1).pick).toMatchObject({ sportEventParticipantId: null, fedSeasonSeatId: 'seat-8' });
+    expect(pickSideOf(game(view, 5), HOME_SIDE).predictedFedSeat).toMatchObject({ seasonSeatId: 'seat-8' });
+    expect(game(view, 5).pick).toMatchObject({ fedSeasonSeatId: 'seat-8' });
+  });
+
+  it('refuses the team that came through a fed seat, picked as a team, with 422 PICK_FED_SIDE_BY_SEAT', async () => {
+    const context = setup({ seats: fedEightSeat });
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T8'), confidence: null }] }), 'PICK_FED_SIDE_BY_SEAT', 422);
+    expect(context.storedPicks()).toEqual([]);
+  });
+
+  it('refuses a seat no play-in of the bracket feeds with 422 PICK_SEAT_NOT_FED, and any seat on a bracket with no play-in', async () => {
+    const fed = setup({ seats: fedEightSeat });
+    await expectRefused(fed.service.saveGamePicks({ ...fed.input, picks: [{ ...seatPick(1), fedSeasonSeatId: 'seat-1' }] }), 'PICK_SEAT_NOT_FED', 422);
+
+    const unfed = setup();
+    await expectRefused(unfed.service.saveGamePicks({ ...unfed.input, picks: [seatPick(1)] }), 'PICK_SEAT_NOT_FED', 422);
+  });
+
+  it('refuses with 422 PICK_SEAT_NOT_FED a seat another event\'s play-in feeds, as a pick is held to its own event\'s fed seats', async () => {
+    // The other tournament of the same league: its own 8 seat, fed by its own play-in.
+    const other = fedEightSeat(eightTeamBracket());
+    const otherEventSeats: EventBracketSeats = {
+      ...other,
+      seats: other.seats.map((each) => (each.seatId === 'seat-8' ? { ...each, seatId: 'other-seat-8' } : each)),
+      playInLinks: other.playInLinks.map((link) => ({ ...link, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'other-seat-8' } })),
+    };
+    const context = setup({ seats: fedEightSeat, otherEventSeats });
+
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [{ ...seatPick(1), fedSeasonSeatId: 'other-seat-8' }] }), 'PICK_SEAT_NOT_FED', 422);
+    expect(context.storedPicks()).toEqual([]);
   });
 });

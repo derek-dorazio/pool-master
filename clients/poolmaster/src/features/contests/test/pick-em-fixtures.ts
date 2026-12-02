@@ -62,6 +62,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
 export function weekPick(picked: Team, overrides: Partial<NonNullable<Game['pick']>> = {}): NonNullable<Game['pick']> {
   return {
     sportEventParticipantId: picked.sportEventParticipantId,
+    fedSeasonSeatId: null,
     sideNumber: null,
     confidence: null,
     pickedAt: '2099-09-01T12:00:00.000Z',

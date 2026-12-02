@@ -215,7 +215,8 @@ export class InMemoryGamePicks {
           && sportEventIds.some((sportEventId) => this.inEvent(row, sportEventId)))
         .map((row): ContestEntrySeasonPrediction => {
           const sportEventId = expectDefined(this.matches.get(row.sportEventRoundMatchId)).sportEventId;
-          return { ...row, sportEventId, participantId: expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
+          // Mirrors the adapter: a seat pick names no field row, so no participant (10h.2f.2).
+          return { ...row, sportEventId, participantId: row.sportEventParticipantId === null ? null : expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
         }),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
       // Mirrors the adapter: standing picks only, of entries in contests of the given types.

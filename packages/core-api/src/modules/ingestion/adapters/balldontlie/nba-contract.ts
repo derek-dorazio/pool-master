@@ -16,11 +16,15 @@ import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
 
-/**
- * The `season_type` the playoffs are read with. The play-in tournament is its own type
- * (`playin`): its games decide who enters the bracket and are no match of it.
- */
+/** The `season_type` the playoffs are read with. */
 export const NBA_PLAYOFFS_SEASON_TYPE = 'playoffs';
+
+/**
+ * The `season_type` the play-in tournament is read with (#2369): its own type at the vendor, whose
+ * games are the PLAY_IN slot's matches, their winners and losers going where the Season's play-in
+ * links say.
+ */
+export const NBA_PLAY_IN_SEASON_TYPE = 'playin';
 
 /** The conferences of the league as it is now; a team in neither is no longer playing. */
 export const NBA_CONFERENCES: readonly string[] = ['East', 'West'];

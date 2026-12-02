@@ -35,7 +35,7 @@ import type {
   ContestExpansionRepository,
   ContestLeaderboardSnapshot,
   ContestLeaderboardSnapshotRepository,
-  ContestEntrySeasonPrediction,
+  BracketSeatRepository,
 } from '@poolmaster/shared/db';
 import type {
   Contest,
@@ -118,7 +118,7 @@ import {
 } from './leaderboard-snapshots';
 import { loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
 import { contestWeeksOf } from './contest-weeks';
-import { scoreGamePicks } from '../scoring-families/head-to-head/game-picks';
+import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import type { BracketScore } from '../scoring-families/head-to-head/bracket-picks';
@@ -234,6 +234,8 @@ export interface ContestServiceDeps {
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
+  /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
+  seats: Pick<BracketSeatRepository, 'findForEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<ParticipantRepository, 'findByIds'>;
@@ -1324,10 +1326,10 @@ export class ContestService {
     // it missed and the current week's picks game by game; the week under way scores from it too.
     // A voided pick counts for nothing (#2016), and a pick on a week not started is not read here.
     const startedWeekIds = new Set(contestWeeks.filter((week) => week.started && week.event.status !== SportEventStatus.CANCELLED).map((week) => week.slot.contestSeasonSlotId));
-    const seasonPicks = standingPicks(await this.deps.predictions.findByEntriesAndEvents(
+    const seasonPicks = weeklySeasonTeamPicks(standingPicks(await this.deps.predictions.findByEntriesAndEvents(
       counted.map((entry) => entry.id),
       [...new Set(contestWeeks.filter((week) => startedWeekIds.has(week.slot.contestSeasonSlotId)).map((week) => week.event.id))],
-    )).filter((pick) => {
+    ))).filter((pick) => {
       const weekId = weekOfMatch.get(pick.sportEventRoundMatchId);
       return weekId !== undefined && startedWeekIds.has(weekId);
     });
@@ -2392,7 +2394,7 @@ function boardOfKind<K extends LeaderboardKind>(stored: StoredLeaderboard, kind:
  */
 function revealedWeekPicks(
   week: { games: PickEmWeekGames },
-  picks: readonly ContestEntryRoundMatchPrediction[],
+  picks: readonly TeamPick<ContestEntryRoundMatchPrediction>[],
   score: BracketScore | undefined,
   isRevealed: (game: SportEventRoundMatch) => boolean,
 ): PickEmLeaderboardEntryPickRow[] {
@@ -2412,7 +2414,7 @@ function revealedWeekPicks(
 }
 
 /** A pick that did not come true, named by its team (#1751); null names a tie pick. */
-function missedPickOf(pick: ContestEntrySeasonPrediction, teamLabelOf: ReadonlyMap<string, string>): PickEmLeaderboardMissedPickRow[] {
+function missedPickOf(pick: { participantId: string }, teamLabelOf: ReadonlyMap<string, string>): PickEmLeaderboardMissedPickRow[] {
   const teamName = teamLabelOf.get(pick.participantId);
   // Every picked team was read above; a participant row that has since gone names nothing.
   return teamName === undefined ? [] : [{ teamName }];

@@ -25,11 +25,15 @@ export const bracketPredictionEngine: PredictionEngine = {
     return confidence === null;
   },
 
-  resolvePicks({ games, predictions, seedOf, withdrawn }) {
+  resolvePicks({ games, predictions, seedOf, withdrawn, fedSeats }) {
     // Each pick is resolved under a copy that keeps the pick it came from.
-    const teamPicks = predictions
-      .map((source) => ({ sportEventRoundMatchId: source.sportEventRoundMatchId, sportEventParticipantId: source.sportEventParticipantId, source }));
-    const resolved = resolveBracketPicks(games, teamPicks, seedOf, withdrawn);
+    const teamPicks = predictions.map((source) => ({
+      sportEventRoundMatchId: source.sportEventRoundMatchId,
+      sportEventParticipantId: source.sportEventParticipantId,
+      fedSeasonSeatId: source.fedSeasonSeatId,
+      source,
+    }));
+    const resolved = resolveBracketPicks(games, teamPicks, seedOf, withdrawn, fedSeats);
     return {
       sides: resolved.sides,
       kept: resolved.kept.map((pick) => pick.source),
@@ -37,10 +41,10 @@ export const bracketPredictionEngine: PredictionEngine = {
     };
   },
 
-  scorePicks({ games, predictions, seedOf, withdrawn, scoring }) {
+  scorePicks({ games, predictions, seedOf, withdrawn, fedSeats, scoring }) {
     // A bracket scores with the knockout round values; contest setup refuses any other definition.
     return scoring?.participantScoringDefinitionId === 'KNOCKOUT_ROUND_POINTS'
-      ? scoreBracketPicks(games, predictions, seedOf, scoring.config, withdrawn)
+      ? scoreBracketPicks(games, predictions, seedOf, scoring.config, withdrawn, fedSeats)
       : null;
   },
 

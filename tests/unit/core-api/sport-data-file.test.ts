@@ -336,7 +336,7 @@ describe('sport data bracket', () => {
 
     expect(problemsOf(file)).toEqual([
       'NCAA Men, Tournament: bracket: round 1 match 2 side 1 names the same field row as round 1 match 1 side 2.',
-      'NCAA Men, Tournament: bracket: round 2 match 1 advances to round 1 match 1, which is not in a later round.',
+      'NCAA Men, Tournament: bracket: round 2 match 1 advances to round 1 match 1, which is in an earlier round.',
       'NCAA Men, Tournament: bracket: round 1 match 1 side 2 names a team, but round 2 match 1\'s winner fills it.',
       'NCAA Men, Tournament: ncaa-texas-xavier is in the field but in no match, and the release refuses a field member left out of the games.',
     ]);

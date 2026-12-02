@@ -32,7 +32,8 @@ export function PickEmEntryPicks({
     return null;
   }
   const teamName = teamNameIn(names, reportMissingTeam(sportEventId));
-  const picks = new Map(picksQuery.data.games.flatMap((game) => (game.pick ? [[game.sportEventRoundMatchId, game.pick] as const] : [])));
+  // A pick'em pick always names a team: only a bracket's names a play-in-fed seat.
+  const picks = new Map(picksQuery.data.games.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
   // The week's games are those its picks read lists, not every game of its event.
   const weekGameIds = new Set(picksQuery.data.games.map((game) => game.sportEventRoundMatchId));
   const games = pickEmBoardGames(gamesQuery.data, teamName, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences))
@@ -57,7 +58,7 @@ export function PickEmEntryPicks({
               <Text as="span" className="block" tone="muted" variant="caption">{game.progress}</Text>
             </span>
             <Text className="text-right" data-testid={`contest-entry-pick-value-${entryId}-${game.id}`} size="sm" tone="default" variant="value">
-              {pick ? pickLabel(pick.sportEventParticipantId, teamName) : '—'}
+              {pick ? pickLabel(pick, teamName) : '—'}
             </Text>
           </div>
         );

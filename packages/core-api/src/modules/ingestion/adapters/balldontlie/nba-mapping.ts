@@ -9,6 +9,7 @@ import { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import {
   NBA_CONFERENCES,
+  NBA_PLAY_IN_SEASON_TYPE,
   NBA_PLAYOFFS_SEASON_TYPE,
   nbaGameListSchema,
   nbaTeamListSchema,
@@ -80,14 +81,16 @@ export function toNbaPlayoffGame(game: NbaGame): PlayoffGame {
   };
 }
 
-/** The NBA's reads: a season's playoff games (never the play-in) and every team. Its feed sends no seed: a root admin sets them (#2182). */
+/**
+ * The NBA's reads: a season's playoff games, its play-in games (#2369), and every team. Its feed
+ * sends no seed: a root admin sets them (#2182).
+ */
 export function nbaPlayoffsSource(client: BalldontlieClient): PlayoffsSource {
+  const gamesOf = async (season: number, seasonType: string) => (await client.getAllPages(GAMES_PATH, { 'seasons[]': [season], season_type: seasonType }, nbaGameListSchema)).map(toNbaPlayoffGame);
   return {
     league: NBA_PLAYOFFS,
-    async games(season) {
-      const games = await client.getAllPages(GAMES_PATH, { 'seasons[]': [season], season_type: NBA_PLAYOFFS_SEASON_TYPE }, nbaGameListSchema);
-      return games.map(toNbaPlayoffGame);
-    },
+    games: (season) => gamesOf(season, NBA_PLAYOFFS_SEASON_TYPE),
+    playInGames: (season) => gamesOf(season, NBA_PLAY_IN_SEASON_TYPE),
     async teams() {
       const page = await client.get(TEAMS_PATH, {}, nbaTeamListSchema);
       return toNbaPlayoffTeams(page.data);

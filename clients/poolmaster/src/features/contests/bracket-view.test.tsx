@@ -119,7 +119,7 @@ describe('BracketView on a phone', () => {
     );
 
     fireEvent.click(screen.getByTestId(`bracket-game-1-1-team-${TEAMS.vermont.sportEventParticipantId}`));
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ matchNumber: 1 }), TEAMS.vermont);
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ matchNumber: 1 }), expect.objectContaining({ holderId: TEAMS.vermont.sportEventParticipantId, write: { sportEventParticipantId: TEAMS.vermont.sportEventParticipantId } }));
     expect(screen.getByTestId('bracket-game-2-1-open-home')).toHaveTextContent('Elite Eight winner');
   });
 

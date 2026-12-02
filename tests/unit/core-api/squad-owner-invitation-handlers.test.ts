@@ -6,6 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { AuthError, type AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { createSquadOwnerInvitationHandlers } from '../../../packages/core-api/src/modules/squads/owner-invitation-handler';
 import {
   SquadOwnerInvitationNotFoundError,
@@ -40,7 +41,7 @@ function authOver(register: (...args: unknown[]) => Promise<unknown> = () => Pro
   return { fake, service: fake as unknown as AuthService };
 }
 const handlersOver = (fake = invitationService(), auth?: AuthService) =>
-  createSquadOwnerInvitationHandlers(fake as unknown as SquadOwnerInvitationService, auth);
+  createSquadOwnerInvitationHandlers(fake as unknown as SquadOwnerInvitationService, auth && { authService: auth, signInRateLimit: new SignInRateLimit() });
 
 const operations = {
   listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined }) },

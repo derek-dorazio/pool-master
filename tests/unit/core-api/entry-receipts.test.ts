@@ -69,6 +69,7 @@ function game(options: {
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.AWAY,
         team: away,
         predictedTeam: options.predictedAway === undefined ? away : team(options.predictedAway),
+        predictedFedSeat: null,
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
       },
       {
@@ -76,6 +77,7 @@ function game(options: {
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.HOME,
         team: home,
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
+        predictedFedSeat: null,
         spread: null,
       },
     ],

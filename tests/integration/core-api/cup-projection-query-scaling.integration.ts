@@ -240,6 +240,7 @@ async function savePicks(contestEntryId: string, event: { id: string; startDate:
     saves: picks.map(({ game, sideNumber }) => ({
       sportEventRoundMatchId: game.id,
       sportEventParticipantId: expectDefined(rowSideTeam(game, sideNumber) ?? undefined),
+      fedSeasonSeatId: null,
       sideNumber,
       confidence: null,
     })),

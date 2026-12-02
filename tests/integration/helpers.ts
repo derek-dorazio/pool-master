@@ -34,6 +34,7 @@ import { FASTIFY_AJV_OPTIONS } from '../../packages/core-api/src/plugins/string-
 import { FASTIFY_SCHEMA_CONTROLLER } from '../../packages/core-api/src/plugins/serializer-cache';
 import { globalErrorHandler } from '../../packages/core-api/src/core/error-handler';
 import { authModule } from '../../packages/core-api/src/modules/auth/routes';
+import { SignInRateLimit } from '../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { leaguesModule } from '../../packages/core-api/src/modules/leagues/routes';
 import { squadsModule } from '../../packages/core-api/src/modules/squads/routes';
 // #218 — the squad-owner invitation ACCEPT route lives here. It was missing from this harness,
@@ -496,7 +497,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   backgroundJobs.queue.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
 
   // Route modules
-  testApp.register(authModule, { prefix: '/api/v1/auth', email });
+  // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
+  const signInRateLimit = new SignInRateLimit({ signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 });
+  testApp.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
   testApp.register(leaguesModule, { prefix: '/api/v1/leagues', email, planEntitlements, memberJoined });
   testApp.register(plansModule, {
     prefix: '/api/v1/plans',
@@ -511,7 +514,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   testApp.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
   testApp.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
-  testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined });
+  testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
   testApp.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents });
   testApp.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',

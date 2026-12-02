@@ -28,7 +28,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
     boxScores: {
       syncGames: (_sportLeagueId, gameIds) => {
         asked.push(gameIds);
-        return options.result?.() ?? Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+        return options.result?.() ?? Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
       },
     },
     syncRuns: {
@@ -60,10 +60,10 @@ describe('EventBoxScoreSync', () => {
     expect(updates).toEqual([expect.objectContaining({
       id: 'run-1', status: ProviderSyncRunStatus.COMPLETED, changedCount: 1, errorCount: 0,
       summary: 'Read 1 box scores: 1 Games changed, 2 stat rows written.',
-      stats: { gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 },
+      stats: { gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 },
     })]);
     expect(checked).toEqual([ProviderSyncRunStatus.COMPLETED]);
-    expect(outcome).toEqual({ changedCount: 1, result: { syncRunId: 'run-1', gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 } });
+    expect(outcome).toEqual({ changedCount: 1, result: { syncRunId: 'run-1', gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 } });
   });
 
   it('completes the run having read nothing when the provider\'s plan has no player stats', async () => {

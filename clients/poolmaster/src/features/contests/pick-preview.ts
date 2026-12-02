@@ -11,6 +11,7 @@ import type {
 import type { SelectionGroup } from './contest-entry-selection';
 import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds } from './contest-entry-lineup';
 import { confidencePicks, teamPick, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import type { BracketTeam } from './bracket-layout';
 
 /**
  * "Preview picks page" (#1612): the member pick screen for a setup that is not saved yet, from the
@@ -138,6 +139,8 @@ function standingPicks(week: PickEmWeek): GamePickWrite[] {
   return week.games.flatMap((game) => (game.pick ? [{
     sportEventRoundMatchId: game.sportEventRoundMatchId,
     sportEventParticipantId: game.pick.sportEventParticipantId,
+    // A bracket line a play-in feeds holds its seat (10h.2f.2).
+    ...(game.pick.fedSeasonSeatId === null ? {} : { fedSeasonSeatId: game.pick.fedSeasonSeatId }),
     ...(week.mode === PickEmMode.CONFIDENCE ? { confidence: game.pick.confidence } : {}),
   }] : []));
 }
@@ -157,6 +160,11 @@ function withWrites(week: PickEmWeek, writes: GamePickWrite[]): GamePickWrite[] 
 /** The trial picks after a tap on a team. */
 export function previewTeamPick(week: PickEmWeek, game: PickEmGame, team: PickEmTeam): GamePickWrite[] {
   return withWrites(week, [teamPick(game, team, week.mode)]);
+}
+
+/** The trial picks after a tap on a bracket line: its team, or the play-in-fed seat it holds (10h.2f.2). */
+export function previewBracketPick(week: PickEmWeek, game: PickEmGame, line: BracketTeam): GamePickWrite[] {
+  return withWrites(week, [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write }]);
 }
 
 /** The trial picks after a confidence value is given, swapped with the game holding it. */

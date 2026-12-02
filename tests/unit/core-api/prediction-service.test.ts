@@ -3,6 +3,7 @@
  * submitting, and what another team sees — against an in-memory world, so each test asserts the
  * stored picks and the week's status rather than the calls that wrote them.
  */
+import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
@@ -96,6 +97,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const jobQueue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
   const service = new PredictionService({
+    seats: NO_BRACKET_SEATS,
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     scoringRules: world.scoringRuleRepo(),
@@ -124,6 +126,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryRoundMatchPredictionWrite => ({
     sportEventRoundMatchId: game.id,
     sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
+    fedSeasonSeatId: null,
     confidence,
   });
 
@@ -250,7 +253,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     await expectRefused(
       context.service.saveGamePicks({
         ...context.input,
-        picks: [{ sportEventRoundMatchId: context.games.thursday.id, sportEventParticipantId: 'field-not-playing', confidence: 3 }],
+        picks: [{ sportEventRoundMatchId: context.games.thursday.id, sportEventParticipantId: 'field-not-playing', fedSeasonSeatId: null, confidence: 3 }],
       }),
       'PREDICTION_GAME_STARTED', 409,
     );
@@ -261,7 +264,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     await expectRefused(
       context.service.saveGamePicks({
         ...context.input,
-        picks: [{ sportEventRoundMatchId: context.games.sunday.id, sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId ?? '', confidence: 99 }],
+        picks: [{ sportEventRoundMatchId: context.games.sunday.id, sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId ?? '', fedSeasonSeatId: null, confidence: 99 }],
       }),
       'PREDICTION_TEAM_NOT_IN_GAME', 400,
     );
@@ -901,7 +904,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     expect(preview.gameCount).toBe(3);
     expect(preview.games.map((row) => row.match.matchNumber)).toEqual([1, 2, 3]);
     expect(preview.pickedCount).toBe(2);
-    expect(preview.games[0].pick).toMatchObject({ sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId, confidence: 3 });
+    expect(preview.games[0].pick).toMatchObject({ sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId, fedSeasonSeatId: null, confidence: 3 });
     expect(context.storedPicks()).toEqual([]);
   });
 

@@ -463,8 +463,8 @@ describe('toGamePicksResponse', () => {
     match: match(),
     kickoff: AT,
     sides: [
-      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', seedNumber: null }, spread: null },
-      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', seedNumber: null }, spread: null },
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', seedNumber: null }, predictedFedSeat: null, spread: null },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', seedNumber: null }, predictedFedSeat: null, spread: null },
     ],
     locked: false,
     revealed: false,
@@ -496,7 +496,7 @@ describe('toGamePicksResponse', () => {
     maxPossiblePoints: null,
     games,
   } as unknown as GamePicksView);
-  const pick = { sportEventParticipantId: 'h', confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
+  const pick = { sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
 
   it('sends a game with no pick as a null pick, an unsubmitted entry\'s submission time as null, and the contest\'s tiebreaker with its range', () => {
     const dto = toGamePicksResponse(view([game({})], null));
@@ -511,12 +511,12 @@ describe('toGamePicksResponse', () => {
 
     expect(dto.submittedAt).toBe(ISO);
     expect(dto.games[0].pick).toEqual({
-      sportEventParticipantId: 'h', sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
+      sportEventParticipantId: 'h', fedSeasonSeatId: null, sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
     });
   });
 
   it('sends each side with where it plays, and a pick\'s side as the side its team is predicted on, none for a team on no side', () => {
-    const elsewhere = { sportEventParticipantId: 'x', confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
+    const elsewhere = { sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
 
     const dto = toGamePicksResponse(view([game({ pick }), game({ pick: elsewhere })], AT));
 

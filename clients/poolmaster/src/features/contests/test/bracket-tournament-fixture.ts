@@ -103,6 +103,7 @@ export function tournamentGames({
         revealed: true,
         pick: picked ? {
           sportEventParticipantId: picked.sportEventParticipantId,
+          fedSeasonSeatId: null,
           sideNumber: picked === predictedHome ? 1 : 2,
           confidence: null,
           pickedAt: '2026-03-19T12:00:00.000Z',
