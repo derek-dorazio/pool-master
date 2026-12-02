@@ -556,6 +556,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'REFRESH_SLOT_TIEBREAKERS', payload: { sportEventId: eventId } },
       // A decided game moves its Match, and its slot's status is refreshed (#2013).
       { type: 'REFRESH_SLOT_STATUS', payload: { sportEventId: eventId } },
+      // A decided game can fill a later slot's matchups, so its contests' reminders are looked at again (18.C).
+      { type: 'RECHECK_EVENT_REMINDERS', payload: { sportEventId: eventId } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
