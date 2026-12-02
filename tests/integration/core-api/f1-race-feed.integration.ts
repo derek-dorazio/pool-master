@@ -181,7 +181,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     const [norris, leclerc, piastri] = await gridOf(event.id, league.id, ['31', '32', '33']);
 
-    const outcome = await createRaceResultService(getAppPrisma(), testDomainEvents()).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings()).persistSessionUpdatesForSportEvent(event.id, [
       session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2027-05-28T11:30:00.000Z', runners: [runner('33', 1), runner('31', 2)] }),
       session({ runners: [runner('31', 1), runner('32', 2), runner('33', null, GameSideStatus.DID_NOT_FINISH)] }),
     ], SYNCED_PROVIDER_ID);
@@ -206,7 +206,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     await gridOf(event.id, league.id, ['31', '32']);
 
-    await createRaceResultService(getAppPrisma(), testDomainEvents()).persistSessionUpdatesForSportEvent(event.id, [
+    await createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings()).persistSessionUpdatesForSportEvent(event.id, [
       session({ runners: [runner('31', 1), runner('32', 2)] }),
     ], SYNCED_PROVIDER_ID);
 

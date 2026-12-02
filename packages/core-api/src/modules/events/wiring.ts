@@ -53,6 +53,7 @@ import { PrismaSportEventContestReader } from '../../adapters/prisma-sport-event
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
 import { PrismaSlotStatusRepository } from '../../adapters/prisma-slot-status-repository';
+import { SettledSlotCorrections } from '../scoring-families/settled-slot-corrections';
 import { BracketSeatService } from './bracket-seat-service';
 import { SportEventTierService } from './sport-event-tier-service';
 
@@ -71,10 +72,21 @@ export function createSportEventTierService(prisma: PrismaClient, logger?: Fasti
   });
 }
 
+/** The step every result writer takes before changing a result in a slot that may have settled (18.B). */
+function createSettledSlotCorrections(
+  prisma: PrismaClient,
+  findings: Pick<ProviderSyncFindingService, 'raise'>,
+  logger?: FastifyBaseLogger,
+): SettledSlotCorrections {
+  return new SettledSlotCorrections({ slots: new PrismaSlotStatusRepository(prisma), findings, logger });
+}
+
 /** Stroke-play round results, from the feed and the test-event admin (#2008). */
 export function createStrokePlayResultService(
   prisma: PrismaClient,
   domainEvents: Pick<DomainEvents, 'collect'>,
+  /** Where a round changed after its slot completed is raised (18.B). */
+  findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): StrokePlayResultService {
   return new StrokePlayResultService({
@@ -86,6 +98,7 @@ export function createStrokePlayResultService(
     fieldGames: new PrismaFieldGameRepository(prisma),
     storesGolfRoundScores: eventStoresGolfRoundScores,
     domainEvents,
+    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
     logger,
   });
 }
@@ -94,6 +107,8 @@ export function createStrokePlayResultService(
 export function createRaceResultService(
   prisma: PrismaClient,
   domainEvents: Pick<DomainEvents, 'collect'>,
+  /** Where a finishing order changed after its slot completed is raised (18.B). */
+  findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): RaceResultService {
   return new RaceResultService({
@@ -106,6 +121,7 @@ export function createRaceResultService(
     sessionTypes: new PrismaSportLeagueSeasonRepository(prisma),
     storesRaceResults: eventStoresRaceResults,
     domainEvents,
+    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
     logger,
   });
 }
@@ -160,8 +176,7 @@ export function createMatchResultService(
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     contestActivation,
     domainEvents,
-    slots: new PrismaSlotStatusRepository(prisma),
-    findings,
+    settledSlots: createSettledSlotCorrections(prisma, findings, logger),
     logger,
   });
 }
@@ -300,8 +315,8 @@ export function createSportEventServices(
       logger,
     }),
     seats,
-    strokePlayResults: createStrokePlayResultService(prisma, domainEvents, logger),
-    raceResults: createRaceResultService(prisma, domainEvents, logger),
+    strokePlayResults: createStrokePlayResultService(prisma, domainEvents, findings, logger),
+    raceResults: createRaceResultService(prisma, domainEvents, findings, logger),
     matchResults: createMatchResultService(prisma, domainEvents, lifecycle, findings, logger),
     sportLeagues: buildSportLeagueService(prisma, logger, providers),
   };

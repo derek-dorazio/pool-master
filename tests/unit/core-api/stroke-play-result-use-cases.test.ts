@@ -5,6 +5,7 @@ import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modul
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -34,7 +35,7 @@ async function setup() {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, participantId, sportLeagueId: store.leagueOf(participantId), participantType: 'INDIVIDUAL', mappedAt });
   }
   const logger = fakeLogger();
-  const service = new StrokePlayResultService({ domainEvents: testDomainEvents(),
+  const service = new StrokePlayResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),

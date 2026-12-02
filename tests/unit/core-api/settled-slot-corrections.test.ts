@@ -1,0 +1,74 @@
+/**
+ * The one step every result writer takes before changing a result (18.B): a change in a Season
+ * slot that has COMPLETED raises RESULT_CHANGED_AFTER_SETTLEMENT for that slot, in one slot read.
+ */
+import { expect } from '@jest/globals';
+import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import type { SlotStatusState } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { fakeLogger } from '../../support/fake-logger';
+import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
+
+const slot = (seasonSlotId: string, status: SeasonSlotStatus): SlotStatusState => ({
+  seasonSlotId, sportLeagueId: 'league-1', status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
+});
+
+function setup(slots: SlotStatusState[]) {
+  const reads: string[] = [];
+  const raised: ProviderSyncFindingRaise[] = [];
+  const logger = fakeLogger();
+  const step = new SettledSlotCorrections({
+    logger,
+    slots: { findBySportEvent: (sportEventId) => { reads.push(sportEventId); return Promise.resolve(slots); } },
+    findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+  });
+  return { step, reads, raised, logger };
+}
+
+describe('SettledSlotCorrections', () => {
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT once for each named slot that has COMPLETED, in one slot read however many results name it', async () => {
+    const { step, reads, raised, logger } = setup([slot('week-1', SeasonSlotStatus.COMPLETED), slot('week-2', SeasonSlotStatus.COMPLETED), slot('week-3', SeasonSlotStatus.IN_PROGRESS)]);
+
+    await step.raiseIfSettled('event-1', ['week-1', 'week-1', 'week-3']);
+
+    expect(reads).toEqual(['event-1']);
+    expect(raised).toEqual([{
+      kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: 'league-1',
+      sportEventId: 'event-1',
+      providerId: null,
+      providerValue: null,
+      providerValueName: null,
+      seasonSlotId: 'week-1',
+    }]);
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'results.changedAfterSettlement', seasonSlotIds: ['week-1'] }), expect.any(String));
+  });
+
+  it('raises nothing for a change in a slot still being played', async () => {
+    const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.IN_PROGRESS)]);
+
+    await step.raiseIfSettled('event-1', ['week-1']);
+
+    expect(reads).toEqual(['event-1']);
+    expect(raised).toEqual([]);
+  });
+
+  it('reads no slot and raises nothing when no result changed', async () => {
+    const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.COMPLETED)]);
+
+    await step.raiseIfSettled('event-1', []);
+
+    expect(reads).toEqual([]);
+    expect(raised).toEqual([]);
+  });
+
+  it('stops before the write when the raise fails, so the failure reaches the writer', async () => {
+    const step = new SettledSlotCorrections({
+      slots: { findBySportEvent: () => Promise.resolve([slot('week-1', SeasonSlotStatus.COMPLETED)]) },
+      findings: { raise: () => Promise.reject(new Error('findings write failed')) },
+    });
+
+    await expect(step.raiseIfSettled('event-1', ['week-1'])).rejects.toThrow('findings write failed');
+  });
+});
