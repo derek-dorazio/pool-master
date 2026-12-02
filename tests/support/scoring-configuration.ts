@@ -15,12 +15,23 @@ export async function newScoringConfigurationId(prisma: ScoringConfigurationDb):
  * A new scoring configuration holding the same settings as another (its tiebreaker), for a test
  * that copies a seeded template: the copy points at its own, as every template does.
  */
-export async function copiedScoringConfigurationId(prisma: PrismaClient | Prisma.TransactionClient, sourceId: string): Promise<string> {
+export async function copiedScoringConfigurationId(prisma: Pick<Prisma.TransactionClient, 'contestScoringConfiguration' | 'contestScoringTiebreaker'>, sourceId: string): Promise<string> {
   const tiebreaker = await prisma.contestScoringTiebreaker.findUnique({ where: { configurationId: sourceId }, select: { kind: true, min: true, max: true } });
   return (await prisma.contestScoringConfiguration.create({
     data: { ...(tiebreaker !== null && { tiebreaker: { create: tiebreaker } }) },
     select: { id: true },
   })).id;
+}
+
+/**
+ * A new scoring configuration holding the given tiebreaker, for a template a test writes straight
+ * to the database that should carry the one the migration seeds for its contest type.
+ */
+export async function scoringConfigurationIdWithTiebreaker(
+  prisma: ScoringConfigurationDb,
+  tiebreaker: Prisma.ContestScoringTiebreakerCreateWithoutConfigurationInput,
+): Promise<string> {
+  return (await prisma.contestScoringConfiguration.create({ data: { tiebreaker: { create: tiebreaker } }, select: { id: true } })).id;
 }
 
 /** `count` new scoring configurations with no settings, in one write, for rows a test creates many of. */

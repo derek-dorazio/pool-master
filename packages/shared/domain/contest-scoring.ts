@@ -327,8 +327,10 @@ export interface RankableStanding {
  * `compareTieOrders`): items equal on score and tie order share a position
  * and are shown as "T<n>", the next distinct item takes its index + 1 (1, T2, T2, 4), and an
  * unscored item is unranked. The one ranking rule for a contest's entries and an event's
- * participants alike.
+ * participants alike. Standings that all have a score all get a place.
  */
+export function rankSortedStandings(sorted: ReadonlyArray<RankableStanding & { score: number }>): Array<{ position: number; displayPosition: string }>;
+export function rankSortedStandings(sorted: ReadonlyArray<RankableStanding>): ScoreRank[];
 export function rankSortedStandings(sorted: ReadonlyArray<RankableStanding>): ScoreRank[] {
   const key = (standing: RankableStanding) => `${String(standing.score)}/${String(standing.tieOrder)}`;
   const counts = new Map<string, number>();

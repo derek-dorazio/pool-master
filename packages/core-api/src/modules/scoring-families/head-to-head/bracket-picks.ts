@@ -409,11 +409,5 @@ export function rankPredictionStandings<Standing extends PredictionStandingInput
     .map((standing) => ({ standing, distance: tiebreakerDistance(standing.tiebreakerValue, tiebreakerActual) }))
     .sort((left, right) => right.standing.points - left.standing.points || compareTieOrders(left.distance, right.distance));
   const ranks = rankSortedStandings(sorted.map(({ standing, distance }) => ({ score: standing.points, tieOrder: distance })));
-  return sorted.map(({ standing }, index) => {
-    const { position, displayPosition } = ranks[index];
-    if (position === null || displayPosition === null) {
-      throw new Error('A prediction standing always has points, so it always has a place');
-    }
-    return { ...standing, position, displayPosition };
-  });
+  return sorted.map(({ standing }, index) => ({ ...standing, ...ranks[index] }));
 }

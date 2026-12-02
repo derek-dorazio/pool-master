@@ -64,7 +64,7 @@ import { bracketMatch, readHomeAway, resultBody } from '../support/match-request
 import { HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
-import { newScoringConfigurationId } from '../support/scoring-configuration';
+import { scoringConfigurationIdWithTiebreaker } from '../support/scoring-configuration';
 
 // Bracket pools end to end over HTTP (#721). An admin releases a knockout; a commissioner runs a
 // BRACKET contest on it scored by knockout round points; each team fills in the winner of every
@@ -573,9 +573,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true, definition: { select: { slotKind: true } } } } },
     });
     const definitionOf = (slotKind: string) => expectDefined(eventSlots.find((slot) => slot.seasonSlot.definition.slotKind === slotKind), slotKind).seasonSlot.sportLeagueCompetitionSlotId;
+    // Like every seeded bracket template, it takes a guess at the tiebreaker game's total points.
     const template = await db.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(db),
+        scoringConfigurationId: await scoringConfigurationIdWithTiebreaker(db, { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 }),
         sportLeagueId,
         contestType: ContestType.BRACKET,
         templateKey: `play-in-bracket-${RUN}`,
