@@ -8,7 +8,9 @@ allowed-tools: [Read, Grep, Glob, Bash]
 # Gates, and what a failure means
 
 `rules/workflow-rules.md` §3 *Required Local Validation Before Push* is the one gate list.
-Run every command on it locally before pushing — CI is a backstop, not the first run. Read
+Run every command on it locally before pushing — CI is a backstop, not the first run, except
+for the full integration suite, which only CI runs. After the push, watch CI and fix a red job
+yourself (same section, *The thread that pushed owns its PR's CI*). Read
 the list there each time rather than from memory or from a copy: this skill used to carry
 its own six-command version, and it had silently dropped four of them.
 
