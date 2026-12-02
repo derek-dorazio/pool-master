@@ -600,6 +600,7 @@ enum PrismaProviderSyncFindingKind {
   GAME_PLACEMENT_CONFLICT
   THIRD_PLACE_SOURCE_MISMATCH
   GAME_MATCH_AMBIGUOUS
+  EVENT_ROUNDS_UNLISTED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -3088,7 +3089,7 @@ model SportEventRound {
   sportEventSlotId String    @map("sport_event_slot_id") @db.Uuid
   /// Source: COMPUTED (the event's round schedule at creation). Write: ONCE.
   roundNumber      Int       @map("round_number")
-  /// Source: FEED (a session's start) | COMPUTED (`providerEventRoundSchedule`, `dailyRoundSchedule`; shifted with the event) | ADMIN. Write: UPDATED.
+  /// Source: FEED (a session's start, or the feed's round count) | COMPUTED (`dailyRoundSchedule`; shifted with the event) | ADMIN. Write: UPDATED.
   scheduledDate    DateTime  @map("scheduled_date") @db.Timestamptz
   /// Source: COMPUTED (the event's round schedule) | ADMIN. Write: UPDATED.
   scheduledEndAt   DateTime? @map("scheduled_end_at") @db.Timestamptz

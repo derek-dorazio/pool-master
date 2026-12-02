@@ -315,9 +315,9 @@ function playOf(code: string, startDate: Date, endDate: Date | null) {
   return { code, startsAt: startDate, endsAt: endDate ?? startDate };
 }
 
-/** A provider event whose games are all in one place, coded by its own id. */
+/** A provider event whose games are all in one place, coded by its own id, and whose feed lists its four rounds. */
 function providerEvent(externalId: string, name: string, venue: string | null, startDate: Date, endDate: Date | null, idKind: ProviderEventIdKind = ProviderEventIdKind.EVENT) {
-  return { externalId, idKind, name, venue, startDate, endDate, providerSlots: [playOf(externalId, startDate, endDate)] };
+  return { externalId, idKind, name, venue, startDate, endDate, rounds: 4, providerSlots: [playOf(externalId, startDate, endDate)] };
 }
 
 /** A synced slot for each provider event, mapped by its code and listed by a template. */
@@ -354,9 +354,22 @@ describe('SportEventService.importProviderSeason', () => {
       .toEqual(slate.map(({ externalId }) => ({ externalId, sportLeagueSeasonId: IN_MEMORY_SEASON_ID, rounds: 4 })));
   });
 
+  it('makes no event yet for a tournament whose feed lists no rounds, reporting it as NO_ROUNDS_LISTED, and makes it once the feed lists them, never with a guessed count (#2355)', async () => {
+    const { store, service, sportLeague } = setup();
+    slotsFor(store, sportLeague, [slate[0]]);
+    const unlisted = { ...slate[0], rounds: undefined };
+
+    const first = await service.importProviderSeason(importOf(sportLeague, [unlisted]));
+    const second = await service.importProviderSeason(importOf(sportLeague, [{ ...unlisted, rounds: 3 }]));
+
+    expect(first.created).toEqual([]);
+    expect(first.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'NO_ROUNDS_LISTED' }]);
+    expect(second.created.map(({ event }) => event.roundCount)).toEqual([3]);
+  });
+
   it('gives a one-slot head-to-head event whose feed states no round count one round, its slot, never a made-up four (#2355)', async () => {
     const { store, service, sportLeague } = setup();
-    const bowl = providerEvent('cfb-2026-rose-bowl', 'Rose Bowl', null, new Date('2027-01-01T22:00:00.000Z'), new Date('2027-01-01T22:00:00.000Z'), ProviderEventIdKind.SEASON_SLATE);
+    const bowl = { ...providerEvent('cfb-2026-rose-bowl', 'Rose Bowl', null, new Date('2027-01-01T22:00:00.000Z'), new Date('2027-01-01T22:00:00.000Z'), ProviderEventIdKind.SEASON_SLATE), rounds: undefined };
     const [slotId] = slotsFor(store, sportLeague, [bowl]);
     store.slotMatchFormats.set(slotId, MatchFormat.HEAD_TO_HEAD);
 

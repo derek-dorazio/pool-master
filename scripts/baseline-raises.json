@@ -1725,6 +1725,18 @@
       "key": "standingSlotOf",
       "now": 0,
       "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "providerEventRoundSchedule",
+      "now": 0,
+      "reason": "retired by #2355"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PROVIDER_EVENT_DEFAULT_ROUNDS",
+      "now": 0,
+      "reason": "retired by #2355"
     }
   ]
 }

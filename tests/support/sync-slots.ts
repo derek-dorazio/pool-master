@@ -5,10 +5,11 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
+import { LEAGUE_PLAY_BY_SCORING_FAMILY } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 
 type Db = Pick<PrismaClient,
-  'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeagueSeasonPhase'
+  'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeagueSeasonPhase'
   | 'sportLeagueSeasonCompetition'
   | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot'>;
 
@@ -79,6 +80,11 @@ async function slotDefinitionFor(
   const competition = input.competitionCode === undefined
     ? await competitionFor(prisma, { sportLeagueId, phase: 'REGULAR' })
     : await competitionFor(prisma, { sportLeagueId, phase: input.competitionPhase ?? 'POSTSEASON', code: input.competitionCode, orderIndex: await nextOrderIndex(prisma, sportLeagueId, input.competitionPhase ?? 'POSTSEASON') });
+  // Its games are played the way the league's scoring family plays them, as the migrations set a
+  // league's definitions: a golf league's tournament ranks a field, a football league's slot is a
+  // meeting of two sides, one round of its event (#2355).
+  const { scoringFamily } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { scoringFamily: true } });
+  const [matchFormat] = LEAGUE_PLAY_BY_SCORING_FAMILY[scoringFamily].matchFormats;
   const definition = await prisma.sportLeagueCompetitionSlot.create({
     data: {
       sportLeagueId,
@@ -92,7 +98,7 @@ async function slotDefinitionFor(
       seriesFormat: 'SINGLE_GAME',
       seriesGames: 1,
       pairing: 'FIXED',
-      matchFormat: 'FIELD',
+      matchFormat,
       canEndTied: false,
     },
     select: { id: true },

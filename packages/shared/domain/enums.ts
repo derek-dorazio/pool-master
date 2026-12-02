@@ -1423,6 +1423,13 @@ export const ProviderSyncFindingKind = {
    * scores sync once the feed lists only one of them; a root admin resolves the finding then.
    */
   GAME_MATCH_AMBIGUOUS: 'GAME_MATCH_AMBIGUOUS',
+  /**
+   * A provider event played by a field (its slot's match format is FIELD) whose feed lists no
+   * rounds and no sessions yet (#2355): its round count is the feed's, so the event is not created
+   * until the feed lists them, never with a guessed count. INFO. Subject: league, Provider and the
+   * provider's event id. It resolves once the event is created.
+   */
+  EVENT_ROUNDS_UNLISTED: 'EVENT_ROUNDS_UNLISTED',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
