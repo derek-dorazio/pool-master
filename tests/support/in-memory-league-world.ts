@@ -395,14 +395,14 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     create: async (row) => leagueInvitations.insert(row),
     createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert(row, id)),
     update: async (id, updates) => leagueInvitations.patch(id, updates),
-    recordUse: async (id, use) => {
-      const invitation = leagueInvitations.get(id);
+    recordUse: async (seen, use) => {
+      const invitation = leagueInvitations.get(seen.id);
       if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
       const limited = invitation.maxUses > 0;
       if (limited && invitation.currentUses >= invitation.maxUses) return null;
       const currentUses = invitation.currentUses + 1;
       const lastUse = limited && currentUses >= invitation.maxUses;
-      return leagueInvitations.patch(id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
+      return leagueInvitations.patch(invitation.id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
     },
   };
 

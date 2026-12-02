@@ -55,6 +55,19 @@ describe('joining a league happens whole or not at all', () => {
       .resolves.toEqual({ currentUses: 1, status: 'ACCEPTED' });
   });
 
+  it('seats both of two people accepting an unlimited link at the same moment, counting both uses', async () => {
+    const { leagueId, link } = await leagueWithOneUseLink();
+    await getPrisma().leagueInvitation.update({ where: { id: link.id }, data: { maxUses: 0 } });
+    const [first, second] = await Promise.all([createTestUser({ displayName: 'Open One' }), createTestUser({ displayName: 'Open Two' })]);
+
+    const answers = await Promise.all([accept(first.headers, link.inviteCode), accept(second.headers, link.inviteCode)]);
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([201, 201]);
+    await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: { in: [first.user.id, second.user.id] } } })).resolves.toBe(2);
+    await expect(getPrisma().leagueInvitation.findUniqueOrThrow({ where: { id: link.id }, select: { currentUses: true, status: true } }))
+      .resolves.toEqual({ currentUses: 2, status: 'PENDING' });
+  });
+
   it('leaves no membership and an unused invitation when the joiner\'s team cannot be made, so a retry after the fix joins them', async () => {
     const { leagueId, link } = await leagueWithOneUseLink();
     const joiner = await createTestUser({ displayName: 'Nameless Joiner' });

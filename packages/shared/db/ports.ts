@@ -411,10 +411,11 @@ export interface LeagueInvitationRepository {
   update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation>;
   /**
    * Counts one use of a PENDING invitation by `acceptedBy` (#2405), in the database and only while
-   * it is under its `maxUses` (0 is unlimited); its last use marks it ACCEPTED. Null when it is no
-   * longer PENDING or has no use left, so two people taking a one-use link at once seat one.
+   * it is under its `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the
+   * row as the caller read it; the count is checked against the row as it stands. Null when it is
+   * no longer PENDING or has no use left, so two people taking a one-use link at once seat one.
    */
-  recordUse(id: string, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null>;
+  recordUse(invitation: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null>;
 }
 
 /**

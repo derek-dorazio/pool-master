@@ -580,7 +580,7 @@ export class InvitationService {
     // counted by the database, so a failed team step counts nothing and a link's last use goes to
     // one taker. The emails and the joined notice follow the commit, never a join that rolled back.
     const { membership, used } = await this.deps.joins.run(async (repos) => {
-      const used = await repos.leagueInvitations.recordUse(invitation.id, { acceptedBy: userId, acceptedAt: new Date() });
+      const used = await repos.leagueInvitations.recordUse(invitation, { acceptedBy: userId, acceptedAt: new Date() });
       if (!used) {
         this.logger?.warn({
           action: 'leagueInvitation.accept.exhausted',

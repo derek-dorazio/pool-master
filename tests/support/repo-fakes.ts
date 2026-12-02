@@ -80,7 +80,7 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { Contest, ContestEntry } from '@poolmaster/shared/domain';
+import type { Contest, ContestEntry, LeagueInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus } from '@poolmaster/shared/domain';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
@@ -275,7 +275,8 @@ export function passThroughInvitationEmails(
 }
 
 /**
- * `recordUse` defaults to the database's rule worked on the fake's own `findById` and `update`:
+ * `recordUse` defaults to the database's rule worked on the fake's own `findById` (by the given
+ * invitation's id) and `update`:
  * no use for a missing, non-PENDING or used-up invitation, and the last use marks it ACCEPTED.
  */
 export function fakeLeagueInvitationRepo(
@@ -289,14 +290,14 @@ export function fakeLeagueInvitationRepo(
     create: echoCreate('league-invitation'),
     createMany: echoCreateMany('league-invitation'),
     update: echoUpdate(),
-    recordUse: jest.fn(async (id: string, use: { acceptedBy: string; acceptedAt: Date }) => {
-      const invitation = await repo.findById(id);
+    recordUse: jest.fn(async (seen: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }) => {
+      const invitation = await repo.findById(seen.id);
       if (!invitation || invitation.status !== InvitationStatus.PENDING) return null;
       const limited = invitation.maxUses > 0;
       if (limited && invitation.currentUses >= invitation.maxUses) return null;
       const currentUses = invitation.currentUses + 1;
       const lastUse = limited && currentUses >= invitation.maxUses;
-      return repo.update(id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
+      return repo.update(invitation.id, { ...use, currentUses, ...(lastUse ? { status: InvitationStatus.ACCEPTED } : {}) });
     }),
     ...overrides,
   };
