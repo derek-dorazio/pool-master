@@ -748,7 +748,7 @@ export interface SportLeaguePageParticipant {
 
 /** A player's team and position in a Season, from their roster row. */
 export interface SportLeaguePageRosterRow {
-  teamParticipantId: string;
+  teamId: string;
   teamName: string;
   positionCode: string;
   lastSeenAt: Date;

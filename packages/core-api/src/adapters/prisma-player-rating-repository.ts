@@ -50,7 +50,8 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       select: {
         id: true,
         participantId: true,
-        teamParticipantId: true,
+        // The team they play for, through its row in the Season (#2337).
+        seasonTeam: { select: { participantId: true } },
         rating: true,
         ratingAsOfSeasonSlotId: true,
         position: { select: { baselineRating: true } },
@@ -60,7 +61,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     return rows.map((row) => ({
       rosterRowId: row.id,
       participantId: row.participantId,
-      teamParticipantId: row.teamParticipantId,
+      teamId: row.seasonTeam.participantId,
       baselineRating: row.position.baselineRating,
       rating: row.rating,
       ratingAsOfSeasonSlotId: row.ratingAsOfSeasonSlotId,
@@ -108,7 +109,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         sportEventId: game.sportEventId,
         sides: game.match.sides.flatMap((side) => {
           const participant = side.sportEventParticipant?.participant;
-          return participant?.participantType === ParticipantType.TEAM ? [{ sportEventRoundMatchSideId: side.id, teamParticipantId: participant.id }] : [];
+          return participant?.participantType === ParticipantType.TEAM ? [{ sportEventRoundMatchSideId: side.id, teamId: participant.id }] : [];
         }),
       })),
       playerSides: playerSides.map((row) => ({

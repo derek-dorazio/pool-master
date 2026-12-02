@@ -28,16 +28,16 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
   }): Promise<RosterIds> {
     const { id: providerId } = await this.prisma.provider.findUniqueOrThrow({ where: { code: input.providerCode }, select: { id: true } });
     const [teams, players] = await Promise.all([
-      input.teamExternalIds.length === 0 ? [] : this.prisma.participantProviderMapping.findMany({
-        // A team is a TEAM participant of the league, mapped as one.
+      // A team is one of the Season's teams (#2337), found through its TEAM participant's mapping.
+      input.teamExternalIds.length === 0 ? [] : this.prisma.sportLeagueSeasonTeam.findMany({
         where: {
-          sportLeagueId: input.sportLeagueId,
-          providerId,
-          participantType: ParticipantType.TEAM,
-          externalId: { in: [...input.teamExternalIds] },
-          participant: { participantType: ParticipantType.TEAM },
+          sportLeagueSeasonId: input.sportLeagueSeasonId,
+          team: { participantType: ParticipantType.TEAM, providerMappings: { some: { providerId, participantType: ParticipantType.TEAM, externalId: { in: [...input.teamExternalIds] } } } },
         },
-        select: { externalId: true, participantId: true },
+        select: { id: true, team: { select: { providerMappings: {
+          where: { providerId, participantType: ParticipantType.TEAM, externalId: { in: [...input.teamExternalIds] } },
+          select: { externalId: true },
+        } } } },
       }),
       input.playerExternalIds.length === 0 ? [] : this.prisma.participantProviderMapping.findMany({
         where: {
@@ -51,24 +51,18 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
     ]);
     const rows = players.length === 0 ? [] : await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
       where: { sportLeagueSeasonId: input.sportLeagueSeasonId, participantId: { in: players.map((player) => player.participantId) } },
-      select: { participantId: true, teamParticipantId: true, sportLeaguePositionId: true },
+      select: { participantId: true, seasonTeamId: true, sportLeaguePositionId: true },
     });
     return {
       providerId,
-      teamIdByExternalId: new Map(teams.map((team) => [team.externalId, team.participantId])),
+      seasonTeamIdByExternalId: new Map(teams.flatMap((team) => team.team.providerMappings.map((mapping) => [mapping.externalId, team.id] as const))),
       playerByExternalId: new Map(players.map((player) => [player.externalId, { participantId: player.participantId, name: player.participant.name }])),
-      rowByPlayerId: new Map(rows.map((row) => [row.participantId, { teamParticipantId: row.teamParticipantId, sportLeaguePositionId: row.sportLeaguePositionId }])),
+      rowByPlayerId: new Map(rows.map((row) => [row.participantId, { seasonTeamId: row.seasonTeamId, sportLeaguePositionId: row.sportLeaguePositionId }])),
     };
   }
 
   async applyRoster(write: RosterWrite): Promise<void> {
-    const teamIds = [...new Set([...write.newRows, ...write.movedRows].map((row) => row.teamParticipantId))];
-    if (teamIds.length > 0) {
-      const teams = await this.prisma.participant.count({
-        where: { id: { in: teamIds }, sportLeagueId: write.sportLeagueId, participantType: ParticipantType.TEAM },
-      });
-      if (teams !== teamIds.length) throw new Error('A roster row\'s team must be a TEAM participant of the league.');
-    }
+    // A row's team is one of its own Season's teams: the Season team key refuses any other (#2337).
     const { sportLeagueId, sportLeagueSeasonId, providerId, seenAt } = write;
     await this.prisma.$transaction([
       this.prisma.participant.createMany({
@@ -99,7 +93,7 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
       // poolmaster-allow-query-in-loop: the players one sync sees traded or moved to another position (few; per-row values, one transaction)
       ...write.movedRows.map((row) => this.prisma.sportLeagueSeasonParticipantTeam.update({
         where: { sportLeagueSeasonId_participantId: { sportLeagueSeasonId, participantId: row.participantId } },
-        data: { teamParticipantId: row.teamParticipantId, sportLeaguePositionId: row.sportLeaguePositionId },
+        data: { seasonTeamId: row.seasonTeamId, sportLeaguePositionId: row.sportLeaguePositionId },
       })),
       this.prisma.participantProviderMapping.updateMany({
         where: { sportLeagueId, providerId, participantType: ParticipantType.INDIVIDUAL, participantId: { in: [...write.seenPlayerIds] } },

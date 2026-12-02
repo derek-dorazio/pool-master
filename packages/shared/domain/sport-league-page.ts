@@ -79,7 +79,8 @@ export interface SportLeagueParticipantOverview {
   createdAt: Date;
   /** A player's team and position in the league's current Season, from their roster row (#2025); null for a team and a player on none. */
   roster: {
-    teamParticipantId: string;
+    /** The team (a TEAM participant), read through its row in the Season (#2337). */
+    teamId: string;
     teamName: string;
     positionCode: string;
     lastSeenAt: Date;

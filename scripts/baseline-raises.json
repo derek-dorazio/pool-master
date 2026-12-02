@@ -1743,6 +1743,29 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "teamParticipantId",
+      "now": 0,
+      "reason": "retired by #2337"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RosterTeam",
+      "now": 0,
+      "reason": "retired by #2337"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "rosterPlayers",
+      "now": 0,
+      "reason": "retired by #2337"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "teamIdByExternalId",
+      "now": 0,
+      "reason": "retired by #2337"
+    },
+    {
       "key": "toNcaaBracket",
       "now": 0,
       "reason": "retired by #2350"

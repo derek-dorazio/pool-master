@@ -116,3 +116,16 @@ export const MATCHES_AS_BEFORE_SEED_GROUP_NAMES: readonly string[] = [
     OR ("sport_league_id" = '1d4245e7-27e5-4386-bb2f-fad87ef7b8e5' AND "code" IN ('EAST', 'WEST'))`,
   'ALTER TABLE "sport_league_competition_seed_groups" DROP COLUMN "named_per_season"',
 ];
+
+/**
+ * The Season roster row as it was before #2337 moved its team onto its Season team row: the team
+ * named by participant, and no key into the Season's team list. A migration written before that
+ * puts this first, inside its rolled-back transaction, so the Season team list it changes has no
+ * roster key depending on it.
+ */
+export const ROSTER_ROWS_AS_BEFORE_SEASON_TEAM: readonly string[] = [
+  'ALTER TABLE "sport_league_season_participant_teams" DROP CONSTRAINT "sport_league_season_participant_teams_season_team_fkey"',
+  'DROP INDEX "sport_league_season_participant_teams_season_team_idx"',
+  'ALTER TABLE "sport_league_season_participant_teams" DROP COLUMN "season_team_id"',
+  'ALTER TABLE "sport_league_season_participant_teams" ADD COLUMN "team_participant_id" UUID',
+];

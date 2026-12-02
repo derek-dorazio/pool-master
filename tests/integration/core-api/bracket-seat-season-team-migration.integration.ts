@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ParticipantType } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { SEATS_AS_BEFORE_SEED_ON_SEAT, uncachedStatement } from '../../support/put-back-sql';
+import { ROSTER_ROWS_AS_BEFORE_SEASON_TEAM, SEATS_AS_BEFORE_SEED_ON_SEAT, uncachedStatement } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -35,6 +35,7 @@ const SEATS = 'sport_league_season_competition_slot_bracket_seats';
 
 /** The seat table and the Season team list as they were before the migration. */
 const PUT_BACK = [
+  ...ROSTER_ROWS_AS_BEFORE_SEASON_TEAM,
   ...SEATS_AS_BEFORE_SEED_ON_SEAT,
   `ALTER TABLE "${SEATS}" DROP CONSTRAINT "sport_league_season_slot_bracket_seats_season_team_fkey"`,
   'DROP INDEX "sport_league_season_slot_bracket_seats_team_key"',
