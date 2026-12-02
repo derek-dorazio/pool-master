@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
-import { entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, type Contest, type ContestEntryStatus, type ContestType } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type Contest, type ContestEntryStatus, type ContestType } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER, PrismaContestRepository } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
@@ -142,10 +142,21 @@ export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<
   return entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
 }
 
-/** The covered slot of a fixture contest that holds an entry's status for the event (`entrySlotOfEvent`, #2016). */
+/**
+ * The entry slot that holds an entry's status for an event of a fixture whose event plays one
+ * covered slot (a weekly league's week, a bracket's tournament): the event's first covered slot's
+ * entry slot (`entrySlotOfCoveredSlot`, 18.A0). A test of an event playing several weeks names the
+ * slot instead.
+ */
+export function entrySlotOfEventInFixture(contest: Pick<Contest, 'contestType' | 'coveredSlots'>, sportEventId: string): string | null {
+  const first = firstCoveredSlotOfEvent(contest, sportEventId);
+  return first === null ? null : entrySlotOfCoveredSlot(contest, first);
+}
+
+/** The same for a stored fixture contest (`entrySlotOfEventInFixture`). */
 export async function entrySlotOfEventRow(prisma: PrismaClient, contestId: string, sportEventId: string): Promise<string> {
   const contest = await new PrismaContestRepository(prisma).findById(contestId);
-  const contestSeasonSlotId = contest === null ? null : entrySlotOfEvent(contest, sportEventId);
+  const contestSeasonSlotId = contest === null ? null : entrySlotOfEventInFixture(contest, sportEventId);
   if (contestSeasonSlotId === null) throw new Error(`fixture: contest ${contestId} has no entry slot for event ${sportEventId}`);
   return contestSeasonSlotId;
 }

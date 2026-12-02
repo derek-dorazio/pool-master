@@ -13,7 +13,6 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
-import { entrySlotIdOfEvent } from './contest-events';
 import { entryWriteKeys } from './use-contest-entries';
 
 /** What each page's picks are called in its log and error lines, by its log actions' prefix. */
@@ -23,14 +22,13 @@ const PICKS_NAMES = {
 } as const;
 
 /**
- * One entry's picks on one event's games, read on its entry slot (#2016): a bracket, or a pick'em week. Polled while the contest
- * is live, since once the games are under way each pick's mark moves with the results. The pick
- * pages and the leaderboard's bracket dialog (#1753) share it.
+ * One entry's picks on one entry slot's games (#2016): a bracket, or a pick'em or survivor week,
+ * its own covered slot (18.A0). Polled while the contest is live, since once the games are under
+ * way each pick's mark moves with the results. The pick pages and the leaderboard's bracket
+ * dialog (#1753) share it. An empty slot id reads nothing.
  */
-export function gamePicksQueryOptions(contest: Pick<ContestDto, 'id' | 'status' | 'sportEvents'>, entryId: string, sportEventId: string) {
+export function gamePicksQueryOptions(contest: Pick<ContestDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
   const contestId = contest.id;
-  // Read and written on the event's entry slot (#2016).
-  const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
   return {
     queryKey: QueryKeys.gamePicks.detail(contestId, entryId, contestSeasonSlotId),
     queryFn: async (): Promise<GamePicksResponse> => {
@@ -60,7 +58,7 @@ export function useGamePicks({
   contest,
   entryId,
   feature,
-  sportEventId,
+  contestSeasonSlotId,
   submitInvalidates = [],
 }: {
   /** The log actions' prefix, such as `bracket` for `bracket.save.failed`. */
@@ -69,7 +67,8 @@ export function useGamePicks({
   entryId: string;
   /** The logger's feature, the page's name. */
   feature: string;
-  sportEventId: string;
+  /** The entry slot read and written: the contest's one, or the week's own (18.A0). */
+  contestSeasonSlotId: string;
   /** Reads a submit changes besides the entry's own, such as the leaderboards that show it. */
   submitInvalidates?: readonly QueryKey[];
 }) {
@@ -77,16 +76,15 @@ export function useGamePicks({
   const picksName = PICKS_NAMES[action];
   const queryClient = useQueryClient();
   const contestId = contest.id;
-  const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
   const gamePicksKey = QueryKeys.gamePicks.detail(contestId, entryId, contestSeasonSlotId);
   // Null until the member types: the field shows the saved tiebreaker until then, so a refetch
   // never overwrites what is being typed (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
   const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
 
-  const gamePicksQuery = useQuery(gamePicksQueryOptions(contest, entryId, sportEventId));
+  const gamePicksQuery = useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
 
   const logRefusal = (refusedAction: string, error: Error) => {
-    const payload = { action: refusedAction, data: { contestId, entryId, sportEventId }, err: error };
+    const payload = { action: refusedAction, data: { contestId, entryId, contestSeasonSlotId }, err: error };
     if (error instanceof ApiError) {
       logger.warn(payload, `${picksName} write was rejected`);
     } else {
@@ -122,7 +120,7 @@ export function useGamePicks({
       return response.data;
     },
     onSuccess: (submitted) => {
-      logger.info({ action: `${action}.submit.succeeded`, data: { contestId, entryId, sportEventId } }, `Submitted ${picksName.toLowerCase()} picks`);
+      logger.info({ action: `${action}.submit.succeeded`, data: { contestId, entryId, contestSeasonSlotId } }, `Submitted ${picksName.toLowerCase()} picks`);
       queryClient.setQueryData<GamePicksResponse>(gamePicksKey, submitted);
     },
     invalidates: [...entryWriteKeys(contestId), ...submitInvalidates],

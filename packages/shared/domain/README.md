@@ -58,6 +58,7 @@ are covered by the `sports/` row, not one row each.
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
 | A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `isWeekEvent` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
+| The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | Squares grid, scoring moments and winners | `squares.ts` | `squaresWinners` |

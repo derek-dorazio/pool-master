@@ -245,6 +245,20 @@ describe('Bracket contest leaderboard', () => {
     expect(await screen.findByTestId('bracket-dialog-error')).toBeInTheDocument();
   });
 
+  it('asks for no picks and keeps the dialog loading when the contest names no entry slot for the board\'s event', async () => {
+    primeMocks();
+    const contest = bracketContestFixture({ status: 'ACTIVE' });
+    getContestMock.mockResolvedValue({ data: { contest: { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, sportEventId: null })) } } });
+    getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
+    renderLeaderboard();
+
+    await screen.findByText('Yours');
+    fireEvent.click(screen.getByTestId('bracket-leaderboard-open-entry-2'));
+
+    expect(await screen.findByTestId('bracket-dialog-loading')).toBeInTheDocument();
+    expect(getGamePicksMock).not.toHaveBeenCalled();
+  });
+
   it('opens an entry\'s filled bracket from its name on the board', async () => {
     primeMocks();
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });

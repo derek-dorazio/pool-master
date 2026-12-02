@@ -48,8 +48,10 @@ import {
   SQUARES_GRID_SIZE,
   ContestType,
   contestEntrySlotStatus,
-  entrySlotOfEvent,
+  entryOnlySlotOf,
+  entrySlotScope,
   getTieredRosterSize,
+  picksSlotBySlot,
   type Contest,
   type ContestEntry,
   survivorLivesOf,
@@ -145,13 +147,20 @@ export interface EntryReminderDeps extends LeagueMemberDeps {
   logger?: FastifyBaseLogger;
 }
 
-/** One contest event whose reminder is due. */
+/**
+ * One window whose reminder is due: a covered slot of a contest picked slot by slot (a pick'em or
+ * survivor week, 18.A0), else one event of a contest picked once.
+ */
 interface DueReminder {
   contest: Contest;
   rules: ContestRules | undefined;
-  /** The rounds the contest covers (#2014): a bracket draft's games are theirs. */
+  /** The rounds the window picks (#2014): a pick'em week's slot, or every round a bracket covers. */
   coverage: ContestRoundCoverage;
   sportEvent: SportEvent;
+  /** The entry slot an entry's status for the window is kept on (#2016). */
+  entrySlotId: string | null;
+  /** What the window is, for the outbox: the slot a week reminder is about, else the event. */
+  subjectId: string;
   closesAt: Date;
   hours: number;
   /** Whether the contest still takes entries, so members with none are told too. */
@@ -244,24 +253,38 @@ export class EntryReminders implements DueNotifications {
   ): Promise<{ due: DueReminder[]; next: Date | null }> {
     const configuration = await deps.configurations.findByContest(contest.id);
     const rules = configuration?.configJson;
-    const coverage = contestRoundCoverage(contest);
     const cutoff = contestCutoff(rules, contest);
-    // Each event's window closes at the contest's cutoff on it: a squares grid's is its game's kickoff.
+    // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
+    // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per event.
+    const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
+    const scopes = picksSlotBySlot(contest)
+      ? contest.coveredSlots.flatMap((slot) => {
+        const scope = entrySlotScope(contest, slot.contestSeasonSlotId);
+        const sportEvent = scope === null ? undefined : eventsById.get(scope.sportEventId);
+        return scope === null || sportEvent === undefined ? [] : [{
+          sportEvent,
+          entrySlotId: slot.contestSeasonSlotId,
+          subjectId: slot.contestSeasonSlotId,
+          coverage: scope.coverage,
+          cutoff: contestCutoff(rules, { ...contest, coveredSlots: scope.coveredSlots }),
+        }];
+      })
+      : contestEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), subjectId: sportEvent.id, coverage: contestRoundCoverage(contest), cutoff }));
     const games: SportEventRoundMatch[] = cutoff.kind !== ContestCutoffKind.GAME_START
       ? []
       : await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id));
-    const windows = contestEvents.map((sportEvent) => ({
-      sportEvent,
-      window: cutoffTiming(cutoff, sportEvent, games.filter((game) => game.sportEventId === sportEvent.id)),
+    const windows = scopes.map((scope) => ({
+      ...scope,
+      window: cutoffTiming(scope.cutoff, scope.sportEvent, games.filter((game) => game.sportEventId === scope.sportEvent.id)),
     }));
     const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
     // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
-    const open = windows.flatMap(({ sportEvent, window }) => (
-      hasSportEventStarted(window, now) || window.startDate === null ? [] : [{ sportEvent, closesAt: window.startDate }]
+    const open = windows.flatMap(({ window, ...scope }) => (
+      hasSportEventStarted(window, now) || window.startDate === null ? [] : [{ ...scope, closesAt: window.startDate }]
     ));
-    const due = open.flatMap(({ sportEvent, closesAt }) => {
+    const due = open.flatMap(({ sportEvent, entrySlotId, subjectId, coverage, closesAt }) => {
       const hours = dueReminderHours(closesAt, reminderHours, now);
-      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, closesAt, hours, entriesOpen, now }];
+      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, entrySlotId, subjectId, closesAt, hours, entriesOpen, now }];
     });
     const ahead = open.flatMap(({ closesAt }) => reminderHours
       .map((hours) => closesAt.getTime() - hours * HOUR_MS)
@@ -288,12 +311,11 @@ export class EntryReminders implements DueNotifications {
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, summary.sportLeagueName);
     const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType);
-    const entrySlotId = entrySlotOfEvent(contest, sportEvent.id);
-    const entryCount = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED).length;
+    const entryCount = entries.filter((entry) => contestEntrySlotStatus(entry, due.entrySlotId) === ContestEntryStatus.SUBMITTED).length;
     for (const { user, standing } of recipients) {
       await this.deps.email.send('CONTEST_ENTRY_REMINDER', {
         to: emailRecipientOf(user),
-        about: `${contest.id}:${sportEvent.id}:${due.hours}h`,
+        about: `${contest.id}:${due.subjectId}:${due.hours}h`,
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         refs: { contestId: contest.id },
         data: {
@@ -374,9 +396,8 @@ export class EntryReminders implements DueNotifications {
       : new Set<string>();
     const submitted = new Set<string>();
     const drafts = new Map<string, ContestEntry[]>();
-    const entrySlotId = entrySlotOfEvent(due.contest, due.sportEvent.id);
     for (const entry of entries.filter((candidate) => !out.has(candidate.id))) {
-      const isSubmitted = contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED;
+      const isSubmitted = contestEntrySlotStatus(entry, due.entrySlotId) === ContestEntryStatus.SUBMITTED;
       for (const userId of ownersOf(entry)) {
         if (isSubmitted) submitted.add(userId);
         else drafts.set(userId, [...(drafts.get(userId) ?? []), entry]);

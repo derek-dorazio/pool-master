@@ -18,7 +18,6 @@ import {
   SportEventStatus,
   UpsetBonusRule,
   contestEntrySlotTiebreaker,
-  entrySlotOfEvent,
   parseContestScoringSettings,
   type ContestConfiguration,
   type ContestEntry,
@@ -48,6 +47,7 @@ import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeParticipantContestScoringRuleRepo, fakeSquaresRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
 import { fakeLogger } from '../../support/fake-logger';
+import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
 /** The bracket tips off at noon on 18 March; the test's clock is set either side of it. */
@@ -89,7 +89,7 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
   world.addMember(league.id, viewer.id);
 
   // The bracket's one entry slot (#2016): each entry's status and tiebreaker sit on it.
-  const entrySlotId = expectDefined(entrySlotOfEvent(contest, sportEvent.id) ?? undefined);
+  const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
   const enter = (name: string, entryNumber: number, picks: Array<[number, string]>, tiebreakerValue: number | null, submitted = true) => {
     const squad = world.addSquad(league.id, name);
     const entry: ContestEntry = {

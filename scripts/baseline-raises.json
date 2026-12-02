@@ -1620,6 +1620,24 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "entrySlotOfEvent",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventOfEntrySlot",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "currentEventWeek",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "weeks.indexOf",
       "now": 0,
       "reason": "retired by #2341"

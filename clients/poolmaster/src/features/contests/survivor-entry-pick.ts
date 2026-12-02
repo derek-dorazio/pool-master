@@ -1,8 +1,9 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import type { ContestDto } from '@/lib/api';
+import type { ContestCoveredSlot } from './contest-events';
 import { teamNamesOf } from './pick-em-board';
-import { isSurvivorWeek, survivorPickTeam } from './pick-em-week';
+import { isSurvivorWeek, shownSeasonWeek, survivorPickTeam } from './pick-em-week';
 import { eventFieldQueryOptions } from './use-event-games';
 import { gamePicksQueryOptions } from './use-game-picks';
 
@@ -13,14 +14,15 @@ import { gamePicksQueryOptions } from './use-game-picks';
  * a pick'em or bracket entry's week, which the pick screen may have cached, names no team.
  */
 export function useSurvivorEntryPick(
-  contest: Pick<ContestDto, 'id' | 'status' | 'sportEvents'>,
+  contest: Pick<ContestDto, 'id' | 'status'>,
   entryId: string,
-  sportEventId: string | undefined,
+  /** The week the list shows: its covered slot (18.A0), its entry slot and its event. */
+  slot: Pick<ContestCoveredSlot, 'entrySlotId' | 'sportEventId'> | null,
   enabled: boolean,
 ): string | null {
-  const reads = enabled && sportEventId !== undefined;
-  const picksQuery = useQuery({ ...gamePicksQueryOptions(contest, entryId, sportEventId ?? ''), enabled: reads });
-  const namesQuery = useQuery({ ...eventFieldQueryOptions(sportEventId ?? ''), select: teamNamesOf, enabled: reads });
+  const reads = enabled && slot !== null && slot.sportEventId !== null;
+  const picksQuery = useQuery({ ...gamePicksQueryOptions(contest, entryId, slot?.entrySlotId ?? ''), enabled: reads });
+  const namesQuery = useQuery({ ...eventFieldQueryOptions(slot?.sportEventId ?? ''), select: teamNamesOf, enabled: reads });
   const picks = picksQuery.data;
   if (!reads || !picks || !isSurvivorWeek(picks)) {
     return null;
@@ -30,6 +32,6 @@ export function useSurvivorEntryPick(
     return null;
   }
   const name = namesQuery.data?.get(team.sportEventParticipantId) ?? team.name;
-  const weekNumber = picks.survivor?.slotWeeks.at(0)?.weekNumber;
+  const weekNumber = shownSeasonWeek(picks)?.weekNumber;
   return weekNumber === undefined ? name : `${displayString('word.weekNumber', { n: weekNumber })}: ${name}`;
 }

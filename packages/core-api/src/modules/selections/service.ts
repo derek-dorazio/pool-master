@@ -36,8 +36,8 @@ import {
   LeagueMembershipStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
-  entrySlotOfEvent,
-  eventOfEntrySlot,
+  entryOnlySlotOf,
+  eventOfCoveredSlot,
   contestRoundCoverage,
   isPredictionContestType,
   type BudgetContestRules,
@@ -727,11 +727,13 @@ export class SelectionService {
     const eventsById = new Map(
       (await this.deps.sportEvents.findByIds(contest.sportEventIds)).map((event) => [event.id, event]),
     );
-    // An entry slot named (#2016) must be the one its event's entry rows are kept on.
-    const slotEventId = options?.entrySlotId === undefined ? undefined : eventOfEntrySlot(contest, options.entrySlotId);
-    if (options?.entrySlotId !== undefined && slotEventId === null) {
+    // A roster contest's entries have one row (#2016): an entry slot named must be it, and it is
+    // picked on its own slot's event.
+    const entrySlotId = entryOnlySlotOf(contest);
+    if (options?.entrySlotId !== undefined && options.entrySlotId !== entrySlotId) {
       throw selectionErrors.slotNotInContest(options.entrySlotId, contestId);
     }
+    const slotEventId = options?.entrySlotId === undefined ? null : eventOfCoveredSlot(contest, options.entrySlotId);
     const requestedEventId = slotEventId ?? requestedSportEventId;
     const requested = requestedEventId === undefined ? undefined : eventsById.get(requestedEventId);
     if (requestedSportEventId !== undefined && !requested && !options?.fallBackToCurrent) {
@@ -740,7 +742,6 @@ export class SelectionService {
     // With none named, the event of the slot the contest's pages open on (#2014).
     const currentSlotEventId = currentCoveredSlot(contest.coveredSlots, eventsById, now)?.sportEventId;
     const sportEvent = requested ?? (currentSlotEventId ? eventsById.get(currentSlotEventId) : undefined);
-    const entrySlotId = sportEvent ? entrySlotOfEvent(contest, sportEvent.id) : null;
     if (!sportEvent || entrySlotId === null) {
       throw selectionErrors.contestHasNoEvent(contestId);
     }

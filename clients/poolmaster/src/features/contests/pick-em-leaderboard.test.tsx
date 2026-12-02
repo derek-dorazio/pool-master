@@ -7,7 +7,7 @@ import { ContestLeaderboardPage } from './contest-leaderboard-page';
 import { bracketLeagueContextFixture } from './test/bracket-fixtures';
 import {
   NFL_TEAMS,
-  pickEmContestFixture,
+  pickEmBoardContestFixture,
   pickEmEventFieldFixture,
   pickEmLeaderboardFixture,
   pickEmWeekFixture,
@@ -116,7 +116,7 @@ function ownWeek2Picks() {
 }
 
 function primeMocks(board = pickEmLeaderboardFixture()) {
-  getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ status: 'ACTIVE' }) } });
+  getContestMock.mockResolvedValue({ data: { contest: pickEmBoardContestFixture({ status: 'ACTIVE' }) } });
   getPickEmLeaderboardMock.mockResolvedValue({ data: board });
   getLeagueMock.mockResolvedValue({ data: bracketLeagueContextFixture() });
   getEventBracketMock.mockResolvedValue({ data: { matches: WEEK_2_GAMES } });
@@ -142,8 +142,8 @@ describe('Pick\'em contest leaderboard', () => {
     });
     renderLeaderboard();
 
-    expect(await screen.findByTestId('pick-em-leaderboard-week-week-1-schedule')).toHaveTextContent('Cancelled');
-    expect(screen.queryByTestId('pick-em-leaderboard-week-week-2-schedule')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('pick-em-leaderboard-week-slot-week-1-schedule')).toHaveTextContent('Cancelled');
+    expect(screen.queryByTestId('pick-em-leaderboard-week-slot-week-2-schedule')).not.toBeInTheDocument();
     expect(screen.queryByText(/\(cancelled\)/)).not.toBeInTheDocument();
   });
 
@@ -153,7 +153,7 @@ describe('Pick\'em contest leaderboard', () => {
 
     const table = await screen.findByTestId('pick-em-leaderboard-table');
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent.replace('↕', ''))).toEqual(['Entry', 'Season', 'Week 2Live', 'Week 1']);
-    expect(screen.getByTestId('pick-em-leaderboard-week-week-2-live')).toBeInTheDocument();
+    expect(screen.getByTestId('pick-em-leaderboard-week-slot-week-2-live')).toBeInTheDocument();
     expect(screen.getByTestId('pick-em-leaderboard-place-entry-2')).toHaveTextContent('1');
     expect(screen.getByTestId('pick-em-leaderboard-total-entry-2')).toHaveTextContent('3 pts');
     expect(screen.getByTestId('pick-em-leaderboard-mode')).toHaveTextContent('Straight up');
@@ -176,10 +176,10 @@ describe('Pick\'em contest leaderboard', () => {
     primeMocks();
     renderLeaderboard();
 
-    expect(await screen.findByTestId('pick-em-leaderboard-week-week-1-entry-2')).toHaveTextContent('2🥇');
-    expect(screen.getByTestId('pick-em-leaderboard-week-week-2-entry-1')).toHaveTextContent('1🥇');
-    expect(screen.getByTestId('pick-em-leaderboard-week-week-1-entry-1')).toHaveTextContent('—');
-    expect(screen.queryByTestId('pick-em-leaderboard-week-week-1-entry-1-medal')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('pick-em-leaderboard-week-slot-week-1-entry-2')).toHaveTextContent('2🥇');
+    expect(screen.getByTestId('pick-em-leaderboard-week-slot-week-2-entry-1')).toHaveTextContent('1🥇');
+    expect(screen.getByTestId('pick-em-leaderboard-week-slot-week-1-entry-1')).toHaveTextContent('—');
+    expect(screen.queryByTestId('pick-em-leaderboard-week-slot-week-1-entry-1-medal')).not.toBeInTheDocument();
     expect(screen.getByTestId('pick-em-leaderboard-my-best')).toHaveTextContent('Your best: 2 · Morgan’s Picks, 1 pt');
     // In the Standings title bar, beside the title, not above the board among the page's notes.
     expect(within(screen.getByRole('region', { name: 'Standings' })).getByTestId('pick-em-leaderboard-my-best')).toBeInTheDocument();
@@ -191,9 +191,9 @@ describe('Pick\'em contest leaderboard', () => {
 
     // Once the viewer's league has loaded the board stops re-rendering its rows.
     await screen.findByTestId('pick-em-leaderboard-my-best');
-    fireEvent.click(screen.getByTestId('pick-em-leaderboard-week-week-2-entry-2-peek'));
+    fireEvent.click(screen.getByTestId('pick-em-leaderboard-week-slot-week-2-entry-2-peek'));
 
-    const peek = await screen.findByTestId('pick-em-leaderboard-week-week-2-entry-2-peek-callout');
+    const peek = await screen.findByTestId('pick-em-leaderboard-week-slot-week-2-entry-2-peek-callout');
     expect(peek).toHaveTextContent('Week 2');
     expect(peek).toHaveTextContent('Right1 of 3');
     expect(peek).toHaveTextContent('PlaceT1st of 2');
@@ -240,7 +240,7 @@ describe('Pick\'em contest leaderboard', () => {
     expect(screen.queryByTestId('pick-em-leaderboard-pick-week2-game-3-entry-2')).not.toBeInTheDocument();
     // Only the viewer's own picks are read; another entry's come from the board alone.
     expect(getGamePicksMock).toHaveBeenCalledTimes(1);
-    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-2' } }));
+    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'slot-week-2' } }));
   });
 
   it('opens every entry with Show all details, then closes them with Hide all details', async () => {
@@ -260,7 +260,7 @@ describe('Pick\'em contest leaderboard', () => {
     const before = pickEmLeaderboardFixture();
     primeMocks({
       ...before,
-      currentWeekId: 'week-1',
+      currentWeekId: 'slot-week-1',
       weeks: before.weeks.map((week) => ({ ...week, status: 'SCHEDULED', started: false, settled: false, winnerEntryIds: [], tiebreakerTotalPoints: null })),
       entries: before.entries.map((entry) => ({
         ...entry,
@@ -277,7 +277,7 @@ describe('Pick\'em contest leaderboard', () => {
     expect(screen.getByTestId('pick-em-leaderboard-place-entry-2')).toHaveTextContent('—');
     expect(screen.queryByTestId('pick-em-leaderboard-my-best')).not.toBeInTheDocument();
     expect(screen.queryByTestId('pick-em-leaderboard-toggle-entry-1')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-leaderboard-week-week-1-live')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pick-em-leaderboard-week-slot-week-1-live')).not.toBeInTheDocument();
     expect(getEventBracketMock).not.toHaveBeenCalled();
     expect(getGamePicksMock).not.toHaveBeenCalled();
   });

@@ -18,8 +18,7 @@ import {
   MatchStatus,
   SportEventStatus,
   contestEntrySlotStatus,
-  entrySlotOfEvent,
-  firstCoveredSlotOfEvent,
+  entrySlotOfCoveredSlot,
   hasSubmittedAnySlot,
   type Contest,
   type ContestEntry,
@@ -28,7 +27,7 @@ import {
   hasSportEventStarted,
   isSportEventStatusFinished,
 } from '@poolmaster/shared/domain';
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { contestWeeksOf } from './contest-weeks';
 import { hasRoundMatchStarted, openingRoundNumber } from './entry-window';
 import { survivorRun, type SurvivorRun, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
 
@@ -48,7 +47,7 @@ export interface SurvivorSeasonWeek {
   /** The covered slot the week is: what its picks and results key by. */
   contestSeasonSlotId: string;
   event: SportEvent;
-  /** The covered slot whose entry row holds an entry's status for the week's event (#2016). */
+  /** The entry row that holds an entry's status for the week: the week's own slot (#2016, 18.A0). */
   entrySlotId: string | null;
   /** The round of the event its games are played in; 1 for a week with no game yet. */
   roundNumber: number;
@@ -57,8 +56,10 @@ export interface SurvivorSeasonWeek {
    * one place this is decided, which every screen and email reads.
    */
   roundOfEvent: boolean;
-  /** What the week is called: its slot's label for a round of its event, else the event's name. */
+  /** What the week is called (`contestWeeksOf`): its slot's label for one of several of its event, else the event's name. */
   name: string;
+  /** The week's first kickoff (`contestWeeksOf`). */
+  startDate: Date;
   /** 1 for the contest's first week. */
   weekNumber: number;
   /**
@@ -113,31 +114,25 @@ export async function loadSurvivorWeeks(
   const own = loaded && contest.sportEventIds.includes(loaded.sportEvent.id) ? loaded : undefined;
   const eventsById = new Map((own ? [...otherEvents, own.sportEvent] : otherEvents).map((event) => [event.id, event]));
   const matches = own ? [...otherMatches, ...own.matches] : otherMatches;
-  const played = contest.coveredSlots.flatMap((slot) => {
-    const event = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
-    return event === undefined ? [] : [{ slot, event }];
-  });
-  const weeksOfEvent = new Map<string, number>();
-  for (const { event } of played) weeksOfEvent.set(event.id, (weeksOfEvent.get(event.id) ?? 0) + 1);
-  const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = played.map(({ slot, event }) => {
-    // Every played event has a count here, so a round of its event is one of several weeks of it.
-    const roundOfEvent = weeksOfEvent.get(event.id) !== 1;
+  const played = contestWeeksOf(contest, eventsById);
+  const weeks: Omit<SurvivorSeasonWeek, 'weekNumber'>[] = played.map(({ slot, event, roundOfEvent, name, startDate }) => {
     const eventGames = matches.filter((match) => match.sportEventId === event.id);
     const games = eventGames.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId);
     const openingRound = openingRoundNumber(eventGames);
-    // The slot playing the event's opening round. An event with no games yet opens with its first
-    // covered slot, which then starts with the event.
+    // The slot playing the event's opening round. An event with no games yet opens with the first
+    // of its slots in play order, which then starts with the event.
     const opensEvent = eventGames.length === 0
-      ? firstCoveredSlotOfEvent(contest, event.id) === slot.contestSeasonSlotId
+      ? played.find((each) => each.event.id === event.id)?.slot === slot
       : games.some((match) => match.roundNumber === openingRound);
     const roundNumber = games.length === 0 ? 1 : Math.min(...games.map((match) => match.roundNumber));
     return {
       contestSeasonSlotId: slot.contestSeasonSlotId,
       event,
-      entrySlotId: entrySlotOfEvent(contest, event.id),
+      entrySlotId: entrySlotOfCoveredSlot(contest, slot.contestSeasonSlotId),
       roundNumber,
       roundOfEvent,
-      name: roundOfEvent ? slotLabel(slot) : event.name,
+      name,
+      startDate,
       // The slot playing the event's opening round starts with the event; any other slot (a later
       // round, or the first covered one after a play-in the contest leaves out) at its first game,
       // its games with no time yet waiting on theirs (#785, #2016).
