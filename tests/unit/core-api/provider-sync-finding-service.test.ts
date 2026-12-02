@@ -81,12 +81,14 @@ function participant(overrides: Partial<Participant> = {}): Participant {
 function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
   const raised: ProviderSyncFindingRaise[][] = [];
   const resolved: ProviderSyncFindingResolveFilter[] = [];
+  const escalated: Array<{ filter: ProviderSyncFindingResolveFilter; severity: ProviderSyncFindingSeverity }> = [];
   const repository: ProviderSyncFindingRepository = {
     raise: async (raises) => {
       raised.push([...raises]);
       return raises.map((raise, index) => ({ id: `raised-${String(index)}`, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId }));
     },
     resolveOpen: async (filter) => { resolved.push(filter); return 0; },
+    escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
     findAll: async () => rows,
     findById: async (id) => rows.find((row) => row.id === id) ?? null,
     setStatus: async (id, change) => {
@@ -97,7 +99,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     },
     deleteResolvedBatchBefore: async () => 0,
   };
-  return { repository, rows, raised, resolved };
+  return { repository, rows, raised, resolved, escalated };
 }
 
 /** The PGA's NAME_PATTERN definitions through its mapping to BALLDONTLIE, and the patterns added (#2011). */
@@ -350,6 +352,18 @@ describe('ProviderSyncFindingService league resolves by source', () => {
     await expect(findings.resolveOfSource('mock-contest-feed', { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl' })).resolves.toBe(0);
 
     expect(table.resolved).toEqual([]);
+  });
+
+  it('turns the open findings of the given provider values to the new severity against the source\'s Provider, and touches none when no value is given', async () => {
+    const { findings, table } = service();
+
+    await findings.escalateOfSource(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerValues: ['players'], severity: ProviderSyncFindingSeverity.WARNING });
+    await findings.escalateOfSource(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerValues: [], severity: ProviderSyncFindingSeverity.WARNING });
+
+    expect(table.escalated).toEqual([{
+      filter: { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerId: PROVIDER.id, providerValues: ['players'] },
+      severity: ProviderSyncFindingSeverity.WARNING,
+    }]);
   });
 });
 

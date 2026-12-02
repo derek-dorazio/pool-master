@@ -1434,6 +1434,14 @@ export const ProviderSyncFindingKind = {
    * root admin can waive it.
    */
   RESULT_CHANGED_AFTER_SETTLEMENT: 'RESULT_CHANGED_AFTER_SETTLEMENT',
+  /**
+   * A provider event played by a field (its slot's match format is FIELD) whose feed lists no
+   * rounds and no sessions yet (#2355): its round count is the feed's, so the event is not created
+   * until the feed lists them, never with a guessed count. INFO. Subject: league, Provider and the
+   * provider's event id. It resolves once the event is created; if the event starts first, it is
+   * never created, and its finding stays open as a WARNING.
+   */
+  EVENT_ROUNDS_UNLISTED: 'EVENT_ROUNDS_UNLISTED',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

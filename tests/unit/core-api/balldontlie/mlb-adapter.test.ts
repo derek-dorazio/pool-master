@@ -108,7 +108,7 @@ describe('BalldontlieAdapter (MLB)', () => {
 
       const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
-      expect(detail).toMatchObject({ externalId: 'mlb-2025-postseason', sport: Sport.BASEBALL, rounds: 4 });
+      expect(detail).toMatchObject({ externalId: 'mlb-2025-postseason', sport: Sport.BASEBALL });
       expect(detail?.participants).toHaveLength(12);
       expect(detail?.participants[0]).toMatchObject({ externalId: '10', name: 'New York Yankees', abbreviation: 'NYY' });
       expect(detail?.games).toHaveLength(11);

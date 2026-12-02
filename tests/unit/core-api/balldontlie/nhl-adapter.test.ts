@@ -114,7 +114,7 @@ describe('BalldontlieAdapter (NHL)', () => {
 
       const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
 
-      expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY, rounds: 4 });
+      expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY });
       expect(detail?.participants).toHaveLength(16);
       expect(detail?.participants[0]).toMatchObject({ externalId: '1', name: 'Washington Capitals', abbreviation: 'WSH' });
       expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);

@@ -368,6 +368,21 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * A league's OPEN findings of the kind against a Provider (named by its source id), those with
+   * one of `providerValues`, take a new severity (#2355): what was waiting has now been missed.
+   * None opens. Returns how many changed.
+   */
+  async escalateOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[]; severity: ProviderSyncFindingSeverity }): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined || input.providerValues.length === 0) return 0;
+    return this.deps.repository.escalateOpen(
+      { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: provider.id, providerValues: input.providerValues },
+      input.severity,
+      this.now(),
+    );
+  }
+
+  /**
    * The sync tick found the Provider's (by its adapter's source id) Games with these provider
    * game ids still holding a Game finding of `kind` (#2013): overdue, or postponed with no new date.
    * Every other OPEN finding of that kind of the Provider resolves, in one statement, since its Game

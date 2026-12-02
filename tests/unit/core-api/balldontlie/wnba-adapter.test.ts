@@ -136,7 +136,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const team = (id: number) => String(id);
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail?.bracket).toBeUndefined();
-      expect(detail?.rounds).toBe(3);
+      expect(detail).not.toHaveProperty('rounds');
       expect(detail?.games).toHaveLength(7);
       // Las Vegas hosted Game 1 of the Finals; the slate finds the series' match by its two teams, and names no round.
       expect(detail?.games?.filter((game) => game.homeTeamExternalId === team(7) && game.awayTeamExternalId === team(10))).toEqual([
