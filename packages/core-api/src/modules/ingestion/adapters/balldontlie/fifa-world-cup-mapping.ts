@@ -266,7 +266,6 @@ export function toWorldCupBracket(knockout: readonly FifaMatch[]): ProviderBrack
       awayTeamExternalId: away ? participantFeedId(away.id) : null,
       scheduledAt: match.datetime ? new Date(match.datetime) : null,
       advancesTo: next ? { roundNumber: index + 2, matchNumber: Math.floor(position / 2) + 1, side: position % 2 === 0 ? MatchSide.HOME : MatchSide.AWAY } : null,
-      regionLabel: null,
     };
   }));
 }

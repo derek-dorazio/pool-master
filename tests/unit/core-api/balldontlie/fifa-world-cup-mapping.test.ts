@@ -178,7 +178,6 @@ describe('a World Cup bracket and its games from the feed (#1728)', () => {
       awayTeamExternalId: '33',
       scheduledAt: new Date(byVendorNumber(74).datetime ?? ''),
       advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME },
-      regionLabel: null,
     });
     expect(bracket?.[1].advancesTo).toEqual({ roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY });
     expect(bracket?.map((match) => match.roundNumber)).toEqual([...Array<number>(16).fill(1), ...Array<number>(8).fill(2), 3, 3, 3, 3, 4, 4, 5]);

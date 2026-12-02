@@ -35,7 +35,6 @@ const ProviderBracketMatchSchema = z.object({
   awayTeamExternalId: z.string().min(1).nullable(),
   scheduledAt: z.iso.datetime().nullable(),
   advancesTo: z.object({ roundNumber: z.number().int(), matchNumber: z.number().int(), side: z.enum(MatchSide) }).nullable(),
-  regionLabel: z.string().nullable(),
 });
 
 export const SyncEventGamesAndTiersJobPayloadSchema = z.object({

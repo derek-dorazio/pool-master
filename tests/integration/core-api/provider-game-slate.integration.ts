@@ -308,7 +308,6 @@ describe('Provider game slate (#1728)', () => {
       awayTeamExternalId: away === null ? null : team(away),
       scheduledAt: roundNumber === 1 ? KICKOFF : null,
       advancesTo,
-      regionLabel: roundNumber === 3 ? null : 'AFC',
     });
     const bracket = [
       slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
@@ -461,6 +460,26 @@ describe('Provider game slate (#1728)', () => {
     // upset bonus see the admin's seeds, whatever seed a row itself holds.
     const fieldSeeds = await new PrismaSportEventParticipantRepository(prisma).findBySportEvent(event.id);
     expect(new Map(fieldSeeds.map((each) => [each.id, each.seedNumber ?? null]))).toEqual(new Map([1, 2, 3, 4].map((seed) => [row.get(seed), seed])));
+  });
+
+  it('keeps a released event\'s stored bracket when its Season seats are emptied, as seats a migration adds after release are: a released sync reads no seats and replaces no match side', async () => {
+    const prisma = getPrisma();
+    const { event, externalId, semifinal, team } = await seatedPlayoff();
+    const games: ProviderScheduledGame[] = [[2, 1], [4, 3]].map(([home, away], index) => ({
+      games: [{ providerGameId: `s${String(index)}`, gameNumber: 1 }], roundNumber: 1, homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: KICKOFF,
+    }));
+    const { providerGames } = integrationSportEventServices();
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    const sidesOf = () => prisma.sportEventRoundMatchSide.findMany({ where: { sportEventId: event.id }, orderBy: [{ sportEventRoundMatchId: 'asc' }, { sideNumber: 'asc' }], select: { sportEventRoundMatchId: true, sideNumber: true, sportEventParticipantId: true } });
+    const loaded = await sidesOf();
+    expect(loaded.filter((side) => side.sportEventParticipantId !== null)).toHaveLength(4);
+
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id }, data: { seasonTeamId: null, teamSetAt: null } });
+
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+      .resolves.not.toEqual(expect.objectContaining({ outcome: 'LOADED' }));
+    expect(await sidesOf()).toEqual(loaded);
   });
 
   it('reads a Season slot\'s seats in the same number of statements for 2 seats and teams as for 20: the slot, its seats, its seed groups and the Season\'s teams each one read', async () => {
