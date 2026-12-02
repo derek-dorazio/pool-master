@@ -1775,6 +1775,7 @@ model Participant {
   /// A player's stats, one row per Game and stat (#2026).
   gameStats              SportEventRoundMatchGamePlayerStat[]
   gameScores             SportEventRoundMatchGamePlayerScore[]
+  providerSyncFindings ProviderSyncFinding[]
 
   /// The target of the composite keys that keep a participant's rows in its own league.
   @@unique([sportLeagueId, id])
@@ -4600,6 +4601,7 @@ model SportLeagueSeasonCompetitionSlot {
   providerLinks     SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames       SportLeagueSeasonCompetitionSlotGameProviderMapping[]
   bracketSeats      SportLeagueSeasonCompetitionSlotBracketSeat[]
+  providerSyncFindings ProviderSyncFinding[]
 
   /// The target of an event slot's composite key.
   @@unique([sportLeagueSeasonId, id], map: "sport_league_season_competition_slots_season_id_key")
@@ -4841,17 +4843,24 @@ model ProviderSyncFinding {
   sportEventId          String?                           @map("sport_event_id") @db.Uuid
   /// Source: FK (Provider). Write: ONCE.
   providerId            String?                           @map("provider_id") @db.Uuid
-  /// The finding's subject value. Part of the subject. Mostly what the feed sent that nothing maps
-  /// (a participant id); for PLAYER_RATING_HISTORY_MISSING, our own team participant's id; null for
-  /// kinds about our own rows (bracket seats, slot status, tiebreaker, lifecycle).
-  /// PENDING REFACTOR #2347: feed values only; our own subjects move to participantId and seasonSlotId. Do not copy or extend.
-  /// Source: FEED (the unmapped value as sent) | SYSTEM (our own subject's id where the finding is about our rows: the team participant for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
+  /// What the feed sent that nothing maps (a participant id, a tournament name, a game id). Part
+  /// of the subject; null for kinds about our own rows, which name them by participantId or
+  /// seasonSlotId.
+  /// Source: FEED (the unmapped value as sent). Write: ONCE.
   providerValue         String?                           @map("provider_value") @db.VarChar(255)
-  /// The name for that value: the feed's own, or our team's name for PLAYER_RATING_HISTORY_MISSING.
-  /// Not part of the subject.
-  /// PENDING REFACTOR #2347: the feed's name only. Do not copy or extend.
-  /// Source: FEED (the provider's name for the value) | SYSTEM (our own subject's name where the finding is about our rows: the team for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
+  /// The feed's own name for that value, when it sent one. Not part of the subject.
+  /// Source: FEED (the provider's name for the value). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
+  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING finding
+  /// (#2347). Part of the subject; null for every kind that does not declare it
+  /// (`providerSyncFindingSubjectColumns`).
+  /// Source: FK (Participant). Write: ONCE.
+  participantId         String?                           @map("participant_id") @db.Uuid
+  /// Our own Season slot the finding is about: TIEBREAKER_GAME_REPLACED and
+  /// SLOT_CHANGED_AFTER_COMPLETED (#2347). Part of the subject; null for every kind that does not
+  /// declare it.
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId          String?                           @map("season_slot_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
   /// Source: SYSTEM (the sync that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
@@ -4881,15 +4890,21 @@ model ProviderSyncFinding {
   provider        Provider?        @relation(fields: [providerId], references: [id], onDelete: Cascade)
   syncRun         ProviderSyncRun? @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
   statusChangedBy User?            @relation("SyncFindingStatusChangedBy", fields: [statusChangedByUserId], references: [id], onDelete: SetNull)
+  /// Scoped to the finding's league: the team is one of its league's participants (#2332).
+  participant     Participant?                       @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_participant_id_fkey")
+  /// Scoped to the finding's league: the slot is one of its league's Season slots (#2332).
+  seasonSlot      SportLeagueSeasonCompetitionSlot?  @relation(fields: [sportLeagueId, seasonSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_season_slot_id_fkey")
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, syncKind], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])
   @@index([providerId])
   @@index([syncRunId])
+  @@index([participantId])
+  @@index([seasonSlotId])
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.
   @@index([status, statusChangedAt])

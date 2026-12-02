@@ -1,6 +1,6 @@
-import { getSportLeague, listPlatformRatingProfiles, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
+import { getSportLeague, listPlatformRatingProfiles, listProviderSyncFindings, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
 import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
-import { PlatformRatingProfileListResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
+import { PlatformRatingProfileListResponseSchema, ProviderSyncFindingListResponseSchema, ProviderSyncFindingResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { deleteTestSportLeagues } from '../support/test-slots';
@@ -16,6 +16,8 @@ const RUN = `rating-profiles-${Date.now()}`;
 const sportLeagueIds: string[] = [];
 
 afterAll(async () => {
+  // The Re-run test's team: a league's participants go before the league (its findings with them).
+  await getFunctionalPrisma().participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await deleteTestSportLeagues(getFunctionalPrisma(), sportLeagueIds);
   await cleanupFunctionalData();
   await disconnectFunctionalPrisma();
@@ -52,19 +54,23 @@ describe('SDK Functional: rating profiles, a sport league\'s pick of one, and Re
     expect(expectMatchesSchema(SportLeagueResponseSchema, cleared.data).sportLeague.platformRatingProfileId).toBeNull();
   });
 
-  it('Re-run on a missing rating history finding queues one rating of its league, and is refused with 409 on a finding of another kind', async () => {
+  it('Re-run on a missing rating history finding queues one rating of its league and answers the finding naming its team, the Findings list names it too, and Re-run is refused with 409 on a finding of another kind', async () => {
     const c = await rootAdminClient();
     const database = getFunctionalPrisma();
     const { id: sportLeagueId } = await insertTestSportLeague(database, { sport: Sport.FOOTBALL, name: `Rerun ${RUN}` });
     sportLeagueIds.push(sportLeagueId);
     const seen = { firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(), sportLeagueId, severity: ProviderSyncFindingSeverity.WARNING };
-    const historyMissing = await database.providerSyncFinding.create({ data: { ...seen, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, providerValue: 'team-1', providerValueName: 'Team One' } });
+    const team = await database.participant.create({ data: { sportLeagueId, name: `Team One ${RUN}`, participantType: 'TEAM' }, select: { id: true, name: true } });
+    const historyMissing = await database.providerSyncFinding.create({ data: { ...seen, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: team.id } });
     const unmapped = await database.providerSyncFinding.create({ data: { ...seen, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, providerValue: 'player-1' } });
 
     const rerun = await rerunProviderSyncFindingRatings({ client: c, path: { findingId: historyMissing.id } });
     const refused = await rerunProviderSyncFindingRatings({ client: c, path: { findingId: unmapped.id } });
 
     expect(rerun.response?.status).toBe(200);
+    expect(expectMatchesSchema(ProviderSyncFindingResponseSchema, rerun.data).finding).toMatchObject({ participant: team, seasonSlot: null, providerValue: null });
+    const listed = expectMatchesSchema(ProviderSyncFindingListResponseSchema, (await listProviderSyncFindings({ client: c })).data).findings;
+    expect(listed.find((finding) => finding.id === historyMissing.id)?.participant).toEqual(team);
     expect(await database.backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId } })).toBe(1);
     expectFunctionalError(refused, { status: 409, code: 'SYNC_FINDING_ACTION_NOT_OFFERED' });
   });

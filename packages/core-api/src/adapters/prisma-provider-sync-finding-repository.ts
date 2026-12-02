@@ -21,6 +21,8 @@ const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
   sportEvent: { select: { id: true, name: true } },
   provider: { select: { id: true, name: true } },
+  participant: { select: { id: true, name: true } },
+  seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
 } as const satisfies Prisma.ProviderSyncFindingInclude;
 
@@ -54,6 +56,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
         providerId: filter.providerId,
         providerValue: providerValueWhere(filter),
         syncKind: filter.syncKind,
+        ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
       },
       data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
     });
@@ -115,7 +118,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
   const existing = await tx.providerSyncFinding.findMany({
     where: { OR: raises.map(subjectWhere) },
-    select: { id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, syncKind: true, status: true },
+    select: { id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, syncKind: true, participantId: true, seasonSlotId: true, status: true },
   });
   const existingByKey = new Map(existing.map((row) => [subjectKey(row), row]));
   const fresh = raises.filter((raise) => !existingByKey.has(subjectKey(raise)));
@@ -130,6 +133,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
       providerValue: raise.providerValue,
       providerValueName: raise.providerValueName,
       syncKind: raise.syncKind ?? null,
+      ...ownSubjectOf(raise),
       syncRunId: raise.syncRunId ?? null,
       firstSeenAt: seenAt,
       lastSeenAt: seenAt,
@@ -187,12 +191,22 @@ function subjectWhere(subject: ProviderSyncFindingSubject): Prisma.ProviderSyncF
     providerId: subject.providerId,
     providerValue: subject.providerValue,
     syncKind: subject.syncKind ?? null,
+    ...ownSubjectOf(subject),
   };
+}
+
+/** A subject's own-row columns, null where it names none, as the row stores them. */
+function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null } {
+  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null };
 }
 
 /** A subject's parts in a fixed order, to match raises against rows read back in this call. */
 function subjectKey(subject: ProviderSyncFindingSubject): string {
-  return JSON.stringify([subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue, subject.syncKind ?? null]);
+  const own = ownSubjectOf(subject);
+  return JSON.stringify([
+    subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue, subject.syncKind ?? null,
+    own.participantId, own.seasonSlotId,
+  ]);
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -211,6 +225,13 @@ function toFinding(row: FindingRow): ProviderSyncFinding {
     providerValue: row.providerValue,
     providerValueName: row.providerValueName,
     syncKind: row.syncKind,
+    participant: row.participant,
+    seasonSlot: row.seasonSlot === null ? null : {
+      id: row.seasonSlot.id,
+      name: row.seasonSlot.definition.name ?? row.seasonSlot.label,
+      slotKind: row.seasonSlot.definition.slotKind,
+      weekNumber: row.seasonSlot.definition.weekNumber,
+    },
     waiveNote: row.waiveNote,
     firstSeenAt: row.firstSeenAt,
     lastSeenAt: row.lastSeenAt,
