@@ -2,7 +2,7 @@ import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/ev
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, EventGrouping, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, EventGrouping, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -315,8 +315,8 @@ function playOf(code: string, startDate: Date, endDate: Date | null) {
 }
 
 /** A provider event whose games are all in one place, coded by its own id. */
-function providerEvent(externalId: string, name: string, venue: string | null, startDate: Date, endDate: Date | null) {
-  return { externalId, name, venue, startDate, endDate, providerSlots: [playOf(externalId, startDate, endDate)] };
+function providerEvent(externalId: string, name: string, venue: string | null, startDate: Date, endDate: Date | null, idKind: ProviderEventIdKind = ProviderEventIdKind.EVENT) {
+  return { externalId, idKind, name, venue, startDate, endDate, providerSlots: [playOf(externalId, startDate, endDate)] };
 }
 
 /** A synced slot for each provider event, mapped by its code and listed by a template. */
@@ -438,7 +438,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect(store.seasonSlots.find((slot) => slot.id === secondRound)).toEqual(expect.objectContaining({ startsAt: slate[1].startDate, endsAt: slate[1].endDate }));
   });
 
-  it('finds a one-event competition\'s event by its slots under the Season\'s provider event, and links it there (#2182)', async () => {
+  it('finds a one-event competition\'s event by its slots under the Season\'s provider slate, making no second event and writing no mapping for the slate\'s id', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, 'POST:1'), store.addSyncSlot(sportLeague, 'POST:2')];
     for (const id of [firstRound, secondRound]) store.slotCompetitions.set(id, 'playoffs');
@@ -446,10 +446,11 @@ describe('SportEventService.importProviderSeason', () => {
     const roundOne = playOf('POST:1', slate[0].startDate, slate[0].startDate);
     const { created } = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('nfl-2026-postseason', 'NFL Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [roundOne] }]));
 
-    const season = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('2026', 'NFL 2026 Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [roundOne, playOf('POST:2', slate[1].startDate, slate[1].endDate)] }]));
+    const season = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('2026', 'NFL 2026 Season', null, slate[0].startDate, slate[1].endDate, ProviderEventIdKind.SEASON_SLATE), providerSlots: [roundOne, playOf('POST:2', slate[1].startDate, slate[1].endDate)] }]));
 
     expect(season.created).toEqual([]);
-    expect((await sportEvents.findByProviderRefs(FEED, sportLeague.id, ['2026'])).map((event) => event.id)).toEqual([created[0].event.id]);
+    expect(season.slateEvents).toEqual(new Map([[created[0].event.id, '2026']]));
+    expect(await sportEvents.findByProviderRefs(FEED, sportLeague.id, ['2026'])).toEqual([]);
   });
 
   it('makes one event per slot when the competition groups an event per slot, such as a regular season\'s weeks, and one event over both slots when it groups one event (#2182)', async () => {

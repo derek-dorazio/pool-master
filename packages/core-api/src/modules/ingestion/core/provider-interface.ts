@@ -10,7 +10,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { MatchSide, ProviderCode, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
+import type { MatchSide, ProviderCode, ProviderEventIdKind, ProviderEventScope, SportEventParticipantStatus, ProviderSlotPlay, ProviderSession, Sport, SportStat } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -190,6 +190,8 @@ export interface DateRange {
 
 export interface SportEvent {
   externalId: string;
+  /** What `externalId` names (#2338): one of our events, or a Season's slate of games. */
+  idKind: ProviderEventIdKind;
   providerId: string;
   sport: Sport;
   name: string;

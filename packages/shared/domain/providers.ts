@@ -70,17 +70,37 @@ export interface ProviderEventRef {
 }
 
 /**
- * The event's id at its sport league's sync provider (#2004, ADR 0011), as the adapters key it:
- * undefined for a test event, for an event of a league no provider syncs, and for one whose
- * league's provider has no id for it.
+ * Where a synced event is read at its provider (#2338): the provider, and the event's own id there
+ * when the provider's id names it (a golf tournament, a Formula 1 weekend). A game league's event
+ * has none: it is read by its Season's provider id and its slots' codes (`ProviderEventScope`).
+ */
+export interface EventFeedRef {
+  providerId: string;
+  externalId: string | null;
+}
+
+/**
+ * Where the event is read at its sport league's sync provider (#2004, #2338, ADR 0011): undefined
+ * for an event no provider syncs (`syncProviderId` absent: a test event, or a league no provider
+ * syncs). An event the provider names keeps its id; one found by its Season slots has none.
  */
 export function eventFeedRef(event: {
   providerMappings: readonly SportEventProviderMapping[];
   syncProviderId?: string;
-}): ProviderEventRef | undefined {
+}): EventFeedRef | undefined {
   if (event.syncProviderId === undefined) return undefined;
   const mapping = event.providerMappings.find((each) => providerSourceIdOf(each.providerCode) === event.syncProviderId);
-  return mapping === undefined ? undefined : { providerId: event.syncProviderId, externalId: mapping.externalId };
+  return { providerId: event.syncProviderId, externalId: mapping?.externalId ?? null };
+}
+
+/**
+ * The id a sync of the event asks its provider by (#2338): the event's own id there, or, for an
+ * event found by its Season slots, its Season's provider id, which its slots' codes are read
+ * under. Null when it has neither, so nothing can read it.
+ */
+export function feedEventIdOf(ref: EventFeedRef, scope: Pick<ProviderEventScope, 'providerSeasonId' | 'providerSlotCodes'> | null): string | null {
+  if (ref.externalId !== null) return ref.externalId;
+  return scope === null || scope.providerSlotCodes.length === 0 ? null : scope.providerSeasonId;
 }
 
 /** The sync kinds one event runs: its FIELD and its SCORES; a league's EVENTS is synced by league. */
@@ -103,43 +123,36 @@ const EVENT_SYNC_KIND_STATUSES: Readonly<Record<EventSyncKind, readonly SportEve
 };
 
 /**
- * The sync kinds a root admin can run on an event now (#2234): none for an event its league's
- * provider has no id for (a test event, or a league no provider syncs); its FIELD while it is a
- * draft, scheduled, in play or completed; and its SCORES while it is in play.
+ * The sync kinds a root admin can run on an event now (#2234): none for an event no provider
+ * syncs (a test event, or a league no provider syncs); its FIELD while it is a draft, scheduled,
+ * in play or completed; and its SCORES while it is in play.
  */
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
-  providerMappings: readonly SportEventProviderMapping[];
   syncProviderId?: string;
 }): EventSyncKind[] {
-  if (eventFeedRef(event) === undefined) return [];
+  if (!isProviderSyncedEvent(event)) return [];
   return EVENT_SYNC_KINDS.filter((kind) => EVENT_SYNC_KIND_STATUSES[kind].includes(event.status));
 }
 
 /**
- * Whether an event's details come from its provider's sync (ADR 0011): its sport league is synced
- * by a provider (`syncProviderId`, its selected mapping's provider), and that provider has an id
- * for the event. The provider wins over an admin's edit to such an event's name, venue and dates
- * (`rules/architecture-rules.md` §4 *A live provider sync is the source of its league's events*),
- * so the admin pages show them read-only.
+ * Whether an event's details come from its provider's sync (ADR 0011): it is not a test event and
+ * its sport league is synced by a provider (`syncProviderId`, set only then, #2338), whether the
+ * provider names the event by an id of its own or it is found by its Season slots. The provider
+ * wins over an admin's edit to such an event's name, venue and dates (`rules/architecture-rules.md`
+ * §4 *A live provider sync is the source of its league's events*), so the admin pages show them
+ * read-only.
  */
-export function isProviderSyncedEvent(event: {
-  providerMappings: readonly SportEventProviderMapping[];
-  syncProviderId?: string;
-}): boolean {
-  return eventFeedRef(event) !== undefined;
+export function isProviderSyncedEvent(event: { syncProviderId?: string }): boolean {
+  return event.syncProviderId !== undefined;
 }
 
 /**
- * The name of the provider an event is synced from (#1999): its sport league's sync provider, when
- * that provider has an id for the event; null for a test event.
+ * The name of the provider an event is synced from (#1999): its sport league's sync provider, for
+ * an event that provider syncs (`isProviderSyncedEvent`); null for a test event.
  */
-export function eventProviderNameOf(event: {
-  providerMappings: readonly SportEventProviderMapping[];
-  syncProviderId?: string;
-}): string | null {
-  if (event.syncProviderId === undefined) return null;
-  return event.providerMappings.find((each) => providerSourceIdOf(each.providerCode) === event.syncProviderId)?.providerName ?? null;
+export function eventProviderNameOf(event: { syncProviderId?: string; syncProviderName?: string }): string | null {
+  return isProviderSyncedEvent(event) ? event.syncProviderName ?? null : null;
 }
 
 /** How many of a Provider's sync runs finished in a window, and how many of those failed. */

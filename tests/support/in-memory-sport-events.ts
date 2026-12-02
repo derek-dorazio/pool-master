@@ -42,7 +42,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -661,21 +661,17 @@ export class InMemorySportEvents {
       findLinks: async (ids) => this.events
         .filter((row) => ids.includes(row.id))
         .map(({ id, name, sportLeagueId }) => {
-          const syncProviderId = this.syncProviderIdOf(sportLeagueId);
-          const held = syncProviderId !== undefined && this.externalIdAt(id, syncProviderId) !== undefined;
-          return { id, name, sportLeagueId, providerId: held ? syncProviderId : null };
+          // Its league's sync provider syncs it unless it is a test event (#2338), as the repository reads it.
+          const syncProviderId = isTestEvent(this.slotsByEvent.get(id) ?? []) ? undefined : this.syncProviderIdOf(sportLeagueId);
+          return { id, name, sportLeagueId, providerId: syncProviderId ?? null };
         }),
       findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
-      // Events here are found by their provider ids: none is read by its slots' codes.
-      findFeedScope: async () => null,
-      relinkProviderRefs: async (providerId, relinks) => {
-        for (const { externalId, sportEventIds } of relinks) {
-          this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row : {
-            ...row,
-            providerMappings: row.providerMappings.map((mapping) => (providerSourceIdOf(mapping.providerCode) === providerId ? { ...mapping, externalId } : mapping)),
-          }));
-        }
+      deleteProviderRefs: async (providerId, sportEventIds) => {
+        this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row
+          : { ...row, providerMappings: row.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) !== providerId) }));
       },
+      // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
+      findFeedScope: async () => null,
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
         const fields = new Map<string, Set<string>>();

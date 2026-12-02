@@ -10,7 +10,7 @@ import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '..
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import { ParticipantType, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -25,6 +25,8 @@ export class ProviderSeasonScheduleError extends Error {
 
 /** A provider event's own name, venue and dates, and the places its games are in, as a Season's slate lists it. */
 export interface ProviderEventDetailSummary {
+  /** What its id names (#2338): one of our events, or a Season's slate whose events are found by their slots. */
+  idKind: ProviderEventIdKind;
   name: string;
   venue: string | null;
   startDate: Date;
@@ -68,6 +70,7 @@ export class ProviderSeasonScheduleReader {
       .filter((event) => event.providerLeagueCode === providerLeagueCode)
       .map((event) => ({
         externalId: event.externalId,
+        idKind: event.idKind,
         name: event.name,
         venue: event.venue ?? null,
         startDate: event.startDate,

@@ -263,7 +263,8 @@
     "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction",
     "authId": "#2363: dropped; sign-up is email only",
     "photoUrl": "#2362: dropped; the app shows no participant photos",
-    "photoLastUpdated": "#2362: dropped; the app shows no participant photos"
+    "photoLastUpdated": "#2362: dropped; the app shows no participant photos",
+    "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -527,5 +528,6 @@
   "contestEntryMatchPrediction": 0,
   "authId": 0,
   "photoUrl": 0,
-  "photoLastUpdated": 0
+  "photoLastUpdated": 0,
+  "relinkProviderRefs": 0
 }

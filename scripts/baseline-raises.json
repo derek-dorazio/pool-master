@@ -1523,7 +1523,10 @@
       "file": "scripts/retired-names.json",
       "key": "photoLastUpdated",
       "now": 0,
-      "reason": "retired by #2362"
+      "reason": "retired by #2362",
+      "key": "relinkProviderRefs",
+      "now": 0,
+      "reason": "retired by #2338"
     }
   ]
 }
