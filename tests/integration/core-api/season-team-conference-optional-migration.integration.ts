@@ -13,7 +13,7 @@ import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationT
 import { linkedProviderEvent } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { uncachedStatement } from '../../support/put-back-sql';
+import { ROSTER_ROWS_AS_BEFORE_SEASON_TEAM, uncachedStatement } from '../../support/put-back-sql';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -36,10 +36,9 @@ function migrationStatements(): string[] {
 
 /** The Season team list as it was before the migration. */
 const PUT_BACK = [
+  ...ROSTER_ROWS_AS_BEFORE_SEASON_TEAM,
   'ALTER TABLE "sport_league_season_teams" DROP CONSTRAINT "sport_league_season_teams_division_needs_conference_check"',
   'ALTER TABLE "sport_league_season_teams" ALTER COLUMN "conference_id" SET NOT NULL',
-  // A roster row named its team by participant, which a later migration (#2337) moved onto its Season team row.
-  'ALTER TABLE "sport_league_season_participant_teams" ADD COLUMN "team_participant_id" UUID',
 ];
 
 class Rollback extends Error {}
