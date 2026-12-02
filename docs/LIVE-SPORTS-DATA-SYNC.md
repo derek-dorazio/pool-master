@@ -445,8 +445,8 @@ earliest one.
 |---|---|
 | NFL weeks, Premier League matchweeks | One round of games. |
 | NFL postseason | Games, and its field: each conference's seeded teams from `/nfl/v1/standings`, with no seed of their own. Each game carries its slot code (`POST:n`, `slotCode`) and no round: the slate puts it in the round of the event's Season slot that code maps to (the feed scope's `slotCodes`), never in a round counted from the weeks (#2341), and leaves out a game whose code maps none of the event's slots, which the events sync reports as `SLOT_VALUE_UNMAPPED`. The bracket is the Season's seats, which a root admin loads from the standings' `playoff_seed` with one press (`getPlayoffSeeds`) and reviews. |
-| NCAA men's tournament | Full bracket from `/ncaab/v1/bracket`; the First Four is round 1, each game's winner advancing into its round of 64 side (#2184). **Which regions meet in the semifinals is read from `region_id` order, which the vendor does not promise**: check it before a live tournament (`crossRegionPairings` log, `EVENT-SETUP-PROCEDURES.md` *Knockout brackets*). |
-| NCAA women's, College Football Playoff | Games only: the women's bracket has no region and the CFP feed has no committee seeds, so an admin builds the bracket and the sync only links games to open matches. |
+| NCAA men's and women's tournaments | Games and the field from `/ncaab/v1/bracket` and `/ncaaw/v1/bracket`; the First Four is round 1. The bracket is the Season's seats (10h.2f.1b): a root admin seats each region from the committee's bracket and names the regions (`set-bracket-seeds` skill), so the vendor's region order is never read. |
+| College Football Playoff | Games only: the CFP feed has no committee seeds, so a root admin seats the bracket and the sync links games to its matches. |
 | NBA, NHL, MLB playoffs | Each series as one game, and the teams its games have; the bracket is the Season's seats. The feed sends no seed, so a root admin sets them (`set-bracket-seeds` skill); until then `BRACKET_SEATS_EMPTY` stays open. |
 | WNBA playoffs | As the NBA. Its provider league sends seeds (`playoff_seed` in `/wnba/v1/standings`), so a root admin loads them into the seats with one press. |
 | World Cup knockout | Single games, bracket read back from the final through each match's team sources (`toWorldCupBracket`); third place is left out. |
@@ -624,12 +624,16 @@ tournament's final call), the slot stays COMPLETED and the event gets one
 `SLOT_CHANGED_AFTER_COMPLETED` WARNING for a root admin, who corrects it through Re-settle
 (`isSlotChangedAfterCompleted` in `packages/shared/domain/slot-status.ts`).
 
-**Result changed after settlement (18.B).** A score corrected on a final Match whose slot stays
-COMPLETED (24-21 becomes 24-20) is stored, from the feed or a root admin alike, by the Match result
-writer (`MatchResultService.recordResult`). The slot's settled standings stay as they were, and
-the writer raises one `RESULT_CHANGED_AFTER_SETTLEMENT` WARNING naming the slot, for a root admin
-to re-settle. A result saved again unchanged, or corrected while its slot is still being played,
-raises nothing: that slot settles with the corrected result on its own.
+**Result changed after settlement (18.B).** A result changed in a slot that stays COMPLETED is
+stored, from the feed or a root admin alike, by its family's writer: a score corrected on a final
+Match (24-21 becomes 24-20, `MatchResultService.recordResult`), a golf round's strokes corrected
+(`StrokePlayResultService`), or a race's finishing order changed by the stewards
+(`RaceResultService`, the admin's order and the feed's sessions). The slot's settled standings stay
+as they were, and each writer, before its write, takes the one settled-slot step
+(`SettledSlotCorrections.raiseIfSettled`, one slot read): it raises one
+`RESULT_CHANGED_AFTER_SETTLEMENT` WARNING naming each COMPLETED slot the change is in, for a root
+admin to re-settle. A result saved again unchanged, or changed while its slot is still being
+played, raises nothing: that slot settles with the change on its own.
 
 ### Webhooks
 

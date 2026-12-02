@@ -557,384 +557,448 @@
               "player": "ncaam-duke-blue-devils",
               "ranking": 1,
               "seed": 1,
+              "seedGroup": "REGION_2",
               "oddsToWin": 5.0
             },
             {
               "player": "ncaam-florida-gators",
               "ranking": 2,
               "seed": 1,
+              "seedGroup": "REGION_1",
               "oddsToWin": 6.0
             },
             {
               "player": "ncaam-arizona-wildcats",
               "ranking": 3,
               "seed": 1,
+              "seedGroup": "REGION_4",
               "oddsToWin": 7.0
             },
             {
               "player": "ncaam-michigan-wolverines",
               "ranking": 4,
               "seed": 1,
+              "seedGroup": "REGION_3",
               "oddsToWin": 8.0
             },
             {
               "player": "ncaam-uconn-huskies",
               "ranking": 5,
               "seed": 2,
+              "seedGroup": "REGION_2",
               "oddsToWin": 10.0
             },
             {
               "player": "ncaam-houston-cougars",
               "ranking": 6,
               "seed": 2,
+              "seedGroup": "REGION_1",
               "oddsToWin": 11.0
             },
             {
               "player": "ncaam-purdue-boilermakers",
               "ranking": 7,
               "seed": 2,
+              "seedGroup": "REGION_4",
               "oddsToWin": 12.0
             },
             {
               "player": "ncaam-iowa-state-cyclones",
               "ranking": 8,
               "seed": 2,
+              "seedGroup": "REGION_3",
               "oddsToWin": 13.0
             },
             {
               "player": "ncaam-michigan-state-spartans",
               "ranking": 9,
               "seed": 3,
+              "seedGroup": "REGION_2",
               "oddsToWin": 18.0
             },
             {
               "player": "ncaam-illinois-fighting-illini",
               "ranking": 10,
               "seed": 3,
+              "seedGroup": "REGION_1",
               "oddsToWin": 19.0
             },
             {
               "player": "ncaam-gonzaga-bulldogs",
               "ranking": 11,
               "seed": 3,
+              "seedGroup": "REGION_4",
               "oddsToWin": 20.0
             },
             {
               "player": "ncaam-virginia-cavaliers",
               "ranking": 12,
               "seed": 3,
+              "seedGroup": "REGION_3",
               "oddsToWin": 21.0
             },
             {
               "player": "ncaam-kansas-jayhawks",
               "ranking": 13,
               "seed": 4,
+              "seedGroup": "REGION_2",
               "oddsToWin": 25.0
             },
             {
               "player": "ncaam-nebraska-cornhuskers",
               "ranking": 14,
               "seed": 4,
+              "seedGroup": "REGION_1",
               "oddsToWin": 26.0
             },
             {
               "player": "ncaam-arkansas-razorbacks",
               "ranking": 15,
               "seed": 4,
+              "seedGroup": "REGION_4",
               "oddsToWin": 27.0
             },
             {
               "player": "ncaam-alabama-crimson-tide",
               "ranking": 16,
               "seed": 4,
+              "seedGroup": "REGION_3",
               "oddsToWin": 28.0
             },
             {
               "player": "ncaam-st-johns-red-storm",
               "ranking": 17,
               "seed": 5,
+              "seedGroup": "REGION_2",
               "oddsToWin": 40.0
             },
             {
               "player": "ncaam-vanderbilt-commodores",
               "ranking": 18,
               "seed": 5,
+              "seedGroup": "REGION_1",
               "oddsToWin": 41.0
             },
             {
               "player": "ncaam-wisconsin-badgers",
               "ranking": 19,
               "seed": 5,
+              "seedGroup": "REGION_4",
               "oddsToWin": 42.0
             },
             {
               "player": "ncaam-texas-tech-red-raiders",
               "ranking": 20,
               "seed": 5,
+              "seedGroup": "REGION_3",
               "oddsToWin": 43.0
             },
             {
               "player": "ncaam-louisville-cardinals",
               "ranking": 21,
               "seed": 6,
+              "seedGroup": "REGION_2",
               "oddsToWin": 50.0
             },
             {
               "player": "ncaam-north-carolina-tar-heels",
               "ranking": 22,
               "seed": 6,
+              "seedGroup": "REGION_1",
               "oddsToWin": 51.0
             },
             {
               "player": "ncaam-byu-cougars",
               "ranking": 23,
               "seed": 6,
+              "seedGroup": "REGION_4",
               "oddsToWin": 52.0
             },
             {
               "player": "ncaam-tennessee-volunteers",
               "ranking": 24,
               "seed": 6,
+              "seedGroup": "REGION_3",
               "oddsToWin": 53.0
             },
             {
               "player": "ncaam-ucla-bruins",
               "ranking": 25,
               "seed": 7,
+              "seedGroup": "REGION_2",
               "oddsToWin": 60.0
             },
             {
               "player": "ncaam-saint-marys-gaels",
               "ranking": 26,
               "seed": 7,
+              "seedGroup": "REGION_1",
               "oddsToWin": 61.0
             },
             {
               "player": "ncaam-miami-hurricanes",
               "ranking": 27,
               "seed": 7,
+              "seedGroup": "REGION_4",
               "oddsToWin": 62.0
             },
             {
               "player": "ncaam-kentucky-wildcats",
               "ranking": 28,
               "seed": 7,
+              "seedGroup": "REGION_3",
               "oddsToWin": 63.0
             },
             {
               "player": "ncaam-ohio-state-buckeyes",
               "ranking": 29,
               "seed": 8,
+              "seedGroup": "REGION_2",
               "oddsToWin": 80.0
             },
             {
               "player": "ncaam-clemson-tigers",
               "ranking": 30,
               "seed": 8,
+              "seedGroup": "REGION_1",
               "oddsToWin": 81.0
             },
             {
               "player": "ncaam-villanova-wildcats",
               "ranking": 31,
               "seed": 8,
+              "seedGroup": "REGION_4",
               "oddsToWin": 82.0
             },
             {
               "player": "ncaam-georgia-bulldogs",
               "ranking": 32,
               "seed": 8,
+              "seedGroup": "REGION_3",
               "oddsToWin": 83.0
             },
             {
               "player": "ncaam-tcu-horned-frogs",
               "ranking": 33,
               "seed": 9,
+              "seedGroup": "REGION_2",
               "oddsToWin": 90.0
             },
             {
               "player": "ncaam-iowa-hawkeyes",
               "ranking": 34,
               "seed": 9,
+              "seedGroup": "REGION_1",
               "oddsToWin": 91.0
             },
             {
               "player": "ncaam-utah-state-aggies",
               "ranking": 35,
               "seed": 9,
+              "seedGroup": "REGION_4",
               "oddsToWin": 92.0
             },
             {
               "player": "ncaam-saint-louis-billikens",
               "ranking": 36,
               "seed": 9,
+              "seedGroup": "REGION_3",
               "oddsToWin": 93.0
             },
             {
               "player": "ncaam-ucf-knights",
               "ranking": 37,
               "seed": 10,
+              "seedGroup": "REGION_2",
               "oddsToWin": 100.0
             },
             {
               "player": "ncaam-texas-am-aggies",
               "ranking": 38,
               "seed": 10,
+              "seedGroup": "REGION_1",
               "oddsToWin": 101.0
             },
             {
               "player": "ncaam-missouri-tigers",
               "ranking": 39,
               "seed": 10,
+              "seedGroup": "REGION_4",
               "oddsToWin": 102.0
             },
             {
               "player": "ncaam-santa-clara-broncos",
               "ranking": 40,
               "seed": 10,
+              "seedGroup": "REGION_3",
               "oddsToWin": 103.0
             },
             {
               "player": "ncaam-south-florida-bulls",
               "ranking": 41,
               "seed": 11,
+              "seedGroup": "REGION_2",
               "oddsToWin": 120.0
             },
             {
               "player": "ncaam-vcu-rams",
               "ranking": 42,
               "seed": 11,
+              "seedGroup": "REGION_1",
               "oddsToWin": 121.0
             },
             {
               "player": "ncaam-texas-longhorns",
               "ranking": 43,
               "seed": 11,
+              "seedGroup": "REGION_4",
               "oddsToWin": 122.0
             },
             {
               "player": "ncaam-miami-oh-redhawks",
               "ranking": 44,
               "seed": 11,
+              "seedGroup": "REGION_3",
               "oddsToWin": 123.0
             },
             {
               "player": "ncaam-northern-iowa-panthers",
               "ranking": 45,
               "seed": 12,
+              "seedGroup": "REGION_2",
               "oddsToWin": 150.0
             },
             {
               "player": "ncaam-mcneese-cowboys",
               "ranking": 46,
               "seed": 12,
+              "seedGroup": "REGION_1",
               "oddsToWin": 151.0
             },
             {
               "player": "ncaam-high-point-panthers",
               "ranking": 47,
               "seed": 12,
+              "seedGroup": "REGION_4",
               "oddsToWin": 152.0
             },
             {
               "player": "ncaam-akron-zips",
               "ranking": 48,
               "seed": 12,
+              "seedGroup": "REGION_3",
               "oddsToWin": 153.0
             },
             {
               "player": "ncaam-california-baptist-lancers",
               "ranking": 49,
               "seed": 13,
+              "seedGroup": "REGION_2",
               "oddsToWin": 250.0
             },
             {
               "player": "ncaam-troy-trojans",
               "ranking": 50,
               "seed": 13,
+              "seedGroup": "REGION_1",
               "oddsToWin": 251.0
             },
             {
               "player": "ncaam-hawaii-rainbow-warriors",
               "ranking": 51,
               "seed": 13,
+              "seedGroup": "REGION_4",
               "oddsToWin": 252.0
             },
             {
               "player": "ncaam-hofstra-pride",
               "ranking": 52,
               "seed": 13,
+              "seedGroup": "REGION_3",
               "oddsToWin": 253.0
             },
             {
               "player": "ncaam-north-dakota-state-bison",
               "ranking": 53,
               "seed": 14,
+              "seedGroup": "REGION_2",
               "oddsToWin": 400.0
             },
             {
               "player": "ncaam-pennsylvania-quakers",
               "ranking": 54,
               "seed": 14,
+              "seedGroup": "REGION_1",
               "oddsToWin": 401.0
             },
             {
               "player": "ncaam-kennesaw-state-owls",
               "ranking": 55,
               "seed": 14,
+              "seedGroup": "REGION_4",
               "oddsToWin": 402.0
             },
             {
               "player": "ncaam-wright-state-raiders",
               "ranking": 56,
               "seed": 14,
+              "seedGroup": "REGION_3",
               "oddsToWin": 403.0
             },
             {
               "player": "ncaam-furman-paladins",
               "ranking": 57,
               "seed": 15,
+              "seedGroup": "REGION_2",
               "oddsToWin": 750.0
             },
             {
               "player": "ncaam-idaho-vandals",
               "ranking": 58,
               "seed": 15,
+              "seedGroup": "REGION_1",
               "oddsToWin": 751.0
             },
             {
               "player": "ncaam-queens-university-royals",
               "ranking": 59,
               "seed": 15,
+              "seedGroup": "REGION_4",
               "oddsToWin": 752.0
             },
             {
               "player": "ncaam-tennessee-state-tigers",
               "ranking": 60,
               "seed": 15,
+              "seedGroup": "REGION_3",
               "oddsToWin": 753.0
             },
             {
               "player": "ncaam-siena-saints",
               "ranking": 61,
               "seed": 16,
+              "seedGroup": "REGION_2",
               "oddsToWin": 1000.0
             },
             {
               "player": "ncaam-prairie-view-am-panthers",
               "ranking": 62,
               "seed": 16,
+              "seedGroup": "REGION_1",
               "oddsToWin": 1001.0
             },
             {
               "player": "ncaam-long-island-university-sharks",
               "ranking": 63,
               "seed": 16,
+              "seedGroup": "REGION_4",
               "oddsToWin": 1002.0
             },
             {
               "player": "ncaam-howard-bison",
               "ranking": 64,
               "seed": 16,
+              "seedGroup": "REGION_3",
               "oddsToWin": 1003.0
             }
           ],
@@ -3696,384 +3760,448 @@
               "player": "ncaaw-uconn-huskies",
               "ranking": 1,
               "seed": 1,
+              "seedGroup": "REGION_1",
               "oddsToWin": 5.0
             },
             {
               "player": "ncaaw-south-carolina-gamecocks",
               "ranking": 2,
               "seed": 1,
+              "seedGroup": "REGION_2",
               "oddsToWin": 6.0
             },
             {
               "player": "ncaaw-ucla-bruins",
               "ranking": 3,
               "seed": 1,
+              "seedGroup": "REGION_3",
               "oddsToWin": 7.0
             },
             {
               "player": "ncaaw-texas-longhorns",
               "ranking": 4,
               "seed": 1,
+              "seedGroup": "REGION_4",
               "oddsToWin": 8.0
             },
             {
               "player": "ncaaw-vanderbilt-commodores",
               "ranking": 5,
               "seed": 2,
+              "seedGroup": "REGION_1",
               "oddsToWin": 10.0
             },
             {
               "player": "ncaaw-iowa-hawkeyes",
               "ranking": 6,
               "seed": 2,
+              "seedGroup": "REGION_2",
               "oddsToWin": 11.0
             },
             {
               "player": "ncaaw-lsu-tigers",
               "ranking": 7,
               "seed": 2,
+              "seedGroup": "REGION_3",
               "oddsToWin": 12.0
             },
             {
               "player": "ncaaw-michigan-wolverines",
               "ranking": 8,
               "seed": 2,
+              "seedGroup": "REGION_4",
               "oddsToWin": 13.0
             },
             {
               "player": "ncaaw-ohio-state-buckeyes",
               "ranking": 9,
               "seed": 3,
+              "seedGroup": "REGION_1",
               "oddsToWin": 18.0
             },
             {
               "player": "ncaaw-tcu-horned-frogs",
               "ranking": 10,
               "seed": 3,
+              "seedGroup": "REGION_2",
               "oddsToWin": 19.0
             },
             {
               "player": "ncaaw-duke-blue-devils",
               "ranking": 11,
               "seed": 3,
+              "seedGroup": "REGION_3",
               "oddsToWin": 20.0
             },
             {
               "player": "ncaaw-louisville-cardinals",
               "ranking": 12,
               "seed": 3,
+              "seedGroup": "REGION_4",
               "oddsToWin": 21.0
             },
             {
               "player": "ncaaw-north-carolina-tar-heels",
               "ranking": 13,
               "seed": 4,
+              "seedGroup": "REGION_1",
               "oddsToWin": 25.0
             },
             {
               "player": "ncaaw-oklahoma-sooners",
               "ranking": 14,
               "seed": 4,
+              "seedGroup": "REGION_2",
               "oddsToWin": 26.0
             },
             {
               "player": "ncaaw-minnesota-golden-gophers",
               "ranking": 15,
               "seed": 4,
+              "seedGroup": "REGION_3",
               "oddsToWin": 27.0
             },
             {
               "player": "ncaaw-west-virginia-mountaineers",
               "ranking": 16,
               "seed": 4,
+              "seedGroup": "REGION_4",
               "oddsToWin": 28.0
             },
             {
               "player": "ncaaw-maryland-terrapins",
               "ranking": 17,
               "seed": 5,
+              "seedGroup": "REGION_1",
               "oddsToWin": 40.0
             },
             {
               "player": "ncaaw-michigan-state-spartans",
               "ranking": 18,
               "seed": 5,
+              "seedGroup": "REGION_2",
               "oddsToWin": 41.0
             },
             {
               "player": "ncaaw-ole-miss-rebels",
               "ranking": 19,
               "seed": 5,
+              "seedGroup": "REGION_3",
               "oddsToWin": 42.0
             },
             {
               "player": "ncaaw-kentucky-wildcats",
               "ranking": 20,
               "seed": 5,
+              "seedGroup": "REGION_4",
               "oddsToWin": 43.0
             },
             {
               "player": "ncaaw-notre-dame-fighting-irish",
               "ranking": 21,
               "seed": 6,
+              "seedGroup": "REGION_1",
               "oddsToWin": 50.0
             },
             {
               "player": "ncaaw-washington-huskies",
               "ranking": 22,
               "seed": 6,
+              "seedGroup": "REGION_2",
               "oddsToWin": 51.0
             },
             {
               "player": "ncaaw-baylor-bears",
               "ranking": 23,
               "seed": 6,
+              "seedGroup": "REGION_3",
               "oddsToWin": 52.0
             },
             {
               "player": "ncaaw-alabama-crimson-tide",
               "ranking": 24,
               "seed": 6,
+              "seedGroup": "REGION_4",
               "oddsToWin": 53.0
             },
             {
               "player": "ncaaw-illinois-fighting-illini",
               "ranking": 25,
               "seed": 7,
+              "seedGroup": "REGION_1",
               "oddsToWin": 60.0
             },
             {
               "player": "ncaaw-georgia-lady-bulldogs",
               "ranking": 26,
               "seed": 7,
+              "seedGroup": "REGION_2",
               "oddsToWin": 61.0
             },
             {
               "player": "ncaaw-texas-tech-lady-raiders",
               "ranking": 27,
               "seed": 7,
+              "seedGroup": "REGION_3",
               "oddsToWin": 62.0
             },
             {
               "player": "ncaaw-nc-state-wolfpack",
               "ranking": 28,
               "seed": 7,
+              "seedGroup": "REGION_4",
               "oddsToWin": 63.0
             },
             {
               "player": "ncaaw-iowa-state-cyclones",
               "ranking": 29,
               "seed": 8,
+              "seedGroup": "REGION_1",
               "oddsToWin": 80.0
             },
             {
               "player": "ncaaw-clemson-tigers",
               "ranking": 30,
               "seed": 8,
+              "seedGroup": "REGION_2",
               "oddsToWin": 81.0
             },
             {
               "player": "ncaaw-oklahoma-state-cowgirls",
               "ranking": 31,
               "seed": 8,
+              "seedGroup": "REGION_3",
               "oddsToWin": 82.0
             },
             {
               "player": "ncaaw-oregon-ducks",
               "ranking": 32,
               "seed": 8,
+              "seedGroup": "REGION_4",
               "oddsToWin": 83.0
             },
             {
               "player": "ncaaw-syracuse-orange",
               "ranking": 33,
               "seed": 9,
+              "seedGroup": "REGION_1",
               "oddsToWin": 90.0
             },
             {
               "player": "ncaaw-usc-trojans",
               "ranking": 34,
               "seed": 9,
+              "seedGroup": "REGION_2",
               "oddsToWin": 91.0
             },
             {
               "player": "ncaaw-princeton-tigers",
               "ranking": 35,
               "seed": 9,
+              "seedGroup": "REGION_3",
               "oddsToWin": 92.0
             },
             {
               "player": "ncaaw-virginia-tech-hokies",
               "ranking": 36,
               "seed": 9,
+              "seedGroup": "REGION_4",
               "oddsToWin": 93.0
             },
             {
               "player": "ncaaw-colorado-buffaloes",
               "ranking": 37,
               "seed": 10,
+              "seedGroup": "REGION_1",
               "oddsToWin": 100.0
             },
             {
               "player": "ncaaw-virginia-cavaliers",
               "ranking": 38,
               "seed": 10,
+              "seedGroup": "REGION_2",
               "oddsToWin": 101.0
             },
             {
               "player": "ncaaw-villanova-wildcats",
               "ranking": 39,
               "seed": 10,
+              "seedGroup": "REGION_3",
               "oddsToWin": 102.0
             },
             {
               "player": "ncaaw-tennessee-lady-volunteers",
               "ranking": 40,
               "seed": 10,
+              "seedGroup": "REGION_4",
               "oddsToWin": 103.0
             },
             {
               "player": "ncaaw-fairfield-stags",
               "ranking": 41,
               "seed": 11,
+              "seedGroup": "REGION_1",
               "oddsToWin": 120.0
             },
             {
               "player": "ncaaw-south-dakota-state-jackrabbits",
               "ranking": 42,
               "seed": 11,
+              "seedGroup": "REGION_2",
               "oddsToWin": 121.0
             },
             {
               "player": "ncaaw-nebraska-cornhuskers",
               "ranking": 43,
               "seed": 11,
+              "seedGroup": "REGION_3",
               "oddsToWin": 122.0
             },
             {
               "player": "ncaaw-rhode-island-rams",
               "ranking": 44,
               "seed": 11,
+              "seedGroup": "REGION_4",
               "oddsToWin": 123.0
             },
             {
               "player": "ncaaw-murray-state-racers",
               "ranking": 45,
               "seed": 12,
+              "seedGroup": "REGION_1",
               "oddsToWin": 150.0
             },
             {
               "player": "ncaaw-colorado-state-rams",
               "ranking": 46,
               "seed": 12,
+              "seedGroup": "REGION_2",
               "oddsToWin": 151.0
             },
             {
               "player": "ncaaw-gonzaga-bulldogs",
               "ranking": 47,
               "seed": 12,
+              "seedGroup": "REGION_3",
               "oddsToWin": 152.0
             },
             {
               "player": "ncaaw-james-madison-dukes",
               "ranking": 48,
               "seed": 12,
+              "seedGroup": "REGION_4",
               "oddsToWin": 153.0
             },
             {
               "player": "ncaaw-western-illinois-leathernecks",
               "ranking": 49,
               "seed": 13,
+              "seedGroup": "REGION_1",
               "oddsToWin": 250.0
             },
             {
               "player": "ncaaw-idaho-vandals",
               "ranking": 50,
               "seed": 13,
+              "seedGroup": "REGION_2",
               "oddsToWin": 251.0
             },
             {
               "player": "ncaaw-green-bay-phoenix",
               "ranking": 51,
               "seed": 13,
+              "seedGroup": "REGION_3",
               "oddsToWin": 252.0
             },
             {
               "player": "ncaaw-miami-oh-redhawks",
               "ranking": 52,
               "seed": 13,
+              "seedGroup": "REGION_4",
               "oddsToWin": 253.0
             },
             {
               "player": "ncaaw-howard-bison",
               "ranking": 53,
               "seed": 14,
+              "seedGroup": "REGION_1",
               "oddsToWin": 400.0
             },
             {
               "player": "ncaaw-uc-san-diego-tritons",
               "ranking": 54,
               "seed": 14,
+              "seedGroup": "REGION_2",
               "oddsToWin": 401.0
             },
             {
               "player": "ncaaw-charleston-cougars",
               "ranking": 55,
               "seed": 14,
+              "seedGroup": "REGION_3",
               "oddsToWin": 402.0
             },
             {
               "player": "ncaaw-vermont-catamounts",
               "ranking": 56,
               "seed": 14,
+              "seedGroup": "REGION_4",
               "oddsToWin": 403.0
             },
             {
               "player": "ncaaw-high-point-panthers",
               "ranking": 57,
               "seed": 15,
+              "seedGroup": "REGION_1",
               "oddsToWin": 750.0
             },
             {
               "player": "ncaaw-fairleigh-dickinson-knights",
               "ranking": 58,
               "seed": 15,
+              "seedGroup": "REGION_2",
               "oddsToWin": 751.0
             },
             {
               "player": "ncaaw-jacksonville-dolphins",
               "ranking": 59,
               "seed": 15,
+              "seedGroup": "REGION_3",
               "oddsToWin": 752.0
             },
             {
               "player": "ncaaw-holy-cross-crusaders",
               "ranking": 60,
               "seed": 15,
+              "seedGroup": "REGION_4",
               "oddsToWin": 753.0
             },
             {
               "player": "ncaaw-utsa-roadrunners",
               "ranking": 61,
               "seed": 16,
+              "seedGroup": "REGION_1",
               "oddsToWin": 1000.0
             },
             {
               "player": "ncaaw-southern-jaguars",
               "ranking": 62,
               "seed": 16,
+              "seedGroup": "REGION_2",
               "oddsToWin": 1001.0
             },
             {
               "player": "ncaaw-california-baptist-lancers",
               "ranking": 63,
               "seed": 16,
+              "seedGroup": "REGION_3",
               "oddsToWin": 1002.0
             },
             {
               "player": "ncaaw-missouri-state-lady-bears",
               "ranking": 64,
               "seed": 16,
+              "seedGroup": "REGION_4",
               "oddsToWin": 1003.0
             }
           ],

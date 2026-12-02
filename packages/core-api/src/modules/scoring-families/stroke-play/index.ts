@@ -30,7 +30,7 @@ export const strokePlayScoringFamily: ScoringFamilyModule = {
   liveScores: {
     category: 'GOLF',
     persist(deps, event, result) {
-      return createStrokePlayResultService(deps.prisma, deps.domainEvents, deps.logger).persistRoundUpdatesForSportEvent(
+      return createStrokePlayResultService(deps.prisma, deps.domainEvents, deps.findings, deps.logger).persistRoundUpdatesForSportEvent(
         event.id,
         result.rounds,
         deps.providerId,

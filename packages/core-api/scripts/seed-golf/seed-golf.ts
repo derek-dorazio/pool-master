@@ -914,11 +914,13 @@ class Loader {
     const players = new Map(league.players.map((player) => [player.key, player]));
     const entries = event.field.map((entry, index) => {
       const player = found(players.get(entry.player), `${event.name}: the player ${entry.player}`);
-      const conferenceCode = found(player.conference, `${event.name}: ${player.name}'s conference, which a seated postseason's teams need`);
+      // A team seeded into a named group (a March Madness region) has no conference to read its group from.
+      const conferenceCode = entry.seedGroup === undefined ? found(player.conference, `${event.name}: ${player.name}'s conference, which a seated postseason's teams need`) : player.conference;
       return {
         name: player.name,
         participantId: found(participantIds.get(entry.player) ?? undefined, `${event.name}: the participant id for ${entry.player}`),
-        conferenceId: found(conferenceIdOf.get(conferenceCode), `${league.name}: the conference ${conferenceCode}`),
+        conferenceId: conferenceCode === undefined ? null : found(conferenceIdOf.get(conferenceCode), `${league.name}: the conference ${conferenceCode}`),
+        seedGroup: entry.seedGroup ?? null,
         seed: entry.seed === undefined ? index + 1 : entry.seed,
       };
     });
@@ -930,8 +932,11 @@ class Loader {
     const wanted = new Map<string, string>();
     for (const entry of entries) {
       if (entry.seed === null) continue;
-      const fits = seatSlots.flatMap((slot) => slot.seats
-        .filter((seat) => seat.seed === entry.seed && [null, entry.conferenceId].includes(slot.groups.find((group) => group.id === seat.seedGroupId)?.conferenceId ?? null)));
+      const fits = seatSlots.flatMap((slot) => slot.seats.filter((seat) => {
+        const group = slot.groups.find((each) => each.id === seat.seedGroupId);
+        const inGroup = entry.seedGroup === null ? [null, entry.conferenceId].includes(group?.conferenceId ?? null) : group?.code === entry.seedGroup;
+        return seat.seed === entry.seed && inGroup;
+      }));
       if (fits.length !== 1) throw new Error(`${event.name}: ${entry.name}'s seed ${String(entry.seed)} fits ${String(fits.length)} bracket seats, not one.`);
       wanted.set(fits[0].id, entry.participantId);
     }

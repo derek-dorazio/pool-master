@@ -225,13 +225,12 @@ Test data still loads through a sport data file ([`SPORT-DATA-LOADING.md`](SPORT
 *Loading sport data*, *Brackets*), which writes through the admin result routes
 ([`DOMAIN-OPERATIONS.md`](DOMAIN-OPERATIONS.md), *SportEventRoundMatch*).
 
-- **Before releasing a provider-synced NCAA men's tournament**, check which regions meet in
-  national semifinals 61 and 62 against the official bracket's Final Four pairing. The provider's
-  bracket pairs them by its region order, which the provider does not promise; the sync logs the
-  pairing it loaded ("check them against the official bracket before release",
-  `crossRegionPairings`). If it is wrong, hold the release: the links come from the code
-  (`toNcaaBracket`), so it needs a fix there. The First Four is the event's round 1, its four
-  pairings' teams in the field, and each winner advances into its round of 64 side (#2184).
+- **An NCAA men's or women's tournament's bracket is its Season seats'** (10h.2f.1b): on
+  Selection Sunday a root admin seats each region's sixteen seeds and names the four regions
+  (the `set-bracket-seeds` skill), so Region 1's winner meets Region 2's in the first national
+  semifinal as the committee's bracket says. The feed's region order is never read. Until every
+  seat holds a team and every region has its name, `BRACKET_SEATS_EMPTY` and the `SEATS_FILLED`
+  ready check hold the release. The First Four's seats and links come with 10h.2f.2.
 - **Withdrawals**: a team or player who withdraws is the feed's to report; one that withdraws
   once their game has started is a walkover in the feed's result.
 - **Period scores** (quarters in American football, halves in men's college basketball and
