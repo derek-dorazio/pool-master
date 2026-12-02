@@ -69,9 +69,9 @@ describe('BalldontlieAdapter (NHL)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nhl' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status, event.startDate.toISOString()])).toEqual([
-        ['nhl-2024-postseason', 'NHL Playoffs', 'COMPLETED', '2025-04-19T00:00:00.000Z'],
-        ['nhl-2025-postseason', 'NHL Playoffs', 'IN_PROGRESS', '2026-04-18T00:00:00.000Z'],
+      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([
+        ['nhl-2024-postseason', 'NHL Playoffs', '2025-04-19T00:00:00.000Z'],
+        ['nhl-2025-postseason', 'NHL Playoffs', '2026-04-18T00:00:00.000Z'],
       ]);
       expect(requestLine(harness.api)).toEqual([
         '/nhl/v1/games?seasons=2024&postseason=true&per_page=100',
@@ -114,7 +114,7 @@ describe('BalldontlieAdapter (NHL)', () => {
 
       const detail = await harness.adapter.getEventDetails('nhl-2024-postseason', null);
 
-      expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY, status: 'COMPLETED', fieldLocked: true, rounds: 4 });
+      expect(detail).toMatchObject({ externalId: 'nhl-2024-postseason', sport: Sport.HOCKEY, rounds: 4 });
       expect(detail?.participants).toHaveLength(16);
       expect(detail?.participants[0]).toMatchObject({ externalId: '1', name: 'Washington Capitals', abbreviation: 'WSH' });
       expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);
@@ -135,7 +135,7 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('nhl-2025-postseason', null)).resolves.toMatchObject({ status: 'IN_PROGRESS' });
+      await expect(harness.adapter.getEventDetails('nhl-2025-postseason', null)).resolves.toMatchObject({ externalId: 'nhl-2025-postseason' });
     });
 
     it('gives nothing for a postseason the vendor has no games in yet', async () => {
@@ -180,7 +180,7 @@ describe('BalldontlieAdapter (NHL)', () => {
     const detail = await harness.adapter.getEventDetails('nhl-2025-postseason', null);
     const result = await harness.adapter.getLiveScores('nhl-2025-postseason', null);
 
-    expect(detail).toMatchObject({ externalId: 'nhl-2025-postseason', status: 'IN_PROGRESS', startDate: new Date('2026-04-18T00:00:00Z') });
+    expect(detail).toMatchObject({ externalId: 'nhl-2025-postseason', startDate: new Date('2026-04-18T00:00:00Z') });
     expect(detail?.participants).toHaveLength(8);
     expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['2025030111', '2025030121', '2025030131']);
   });

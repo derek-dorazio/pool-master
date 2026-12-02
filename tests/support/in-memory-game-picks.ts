@@ -122,7 +122,9 @@ export class InMemoryGamePicks {
     for (const match of matches) {
       this.matches.set(match.id, match);
       // A game's slot is a Season slot of its event, so a contest added on the event covers it.
-      this.world.seasonSlots.set(match.slot.seasonSlotId, { sportEventId: match.sportEventId, slotDefinitionId: match.slot.slotDefinitionId, status: this.world.seasonSlots.get(match.slot.seasonSlotId)?.status ?? SeasonSlotStatus.SCHEDULED });
+      // A slot already there keeps its own start and status.
+      const existing = this.world.seasonSlots.get(match.slot.seasonSlotId);
+      this.world.seasonSlots.set(match.slot.seasonSlotId, { ...existing, sportEventId: match.sportEventId, slotDefinitionId: match.slot.slotDefinitionId, status: existing?.status ?? SeasonSlotStatus.SCHEDULED });
     }
   }
 

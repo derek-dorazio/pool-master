@@ -12,10 +12,10 @@
  * league and kind of participant.
  */
 
-import { ProviderEventIdKind, seriesWinsNeeded, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
-import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, isDone, PROGRESS_BY_STATE } from './competition-status';
+import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 
@@ -131,37 +131,9 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
   });
 }
 
-/** The side that won a final game, or null when it has no winner on the board. */
-export function winnerOf(game: PlayoffGame): PlayoffTeam | null {
-  if (game.state !== CompetitionStatusState.FINAL || game.homeScore === null || game.awayScore === null) return null;
-  if (game.homeScore === game.awayScore) return null;
-  return game.homeScore > game.awayScore ? game.home : game.away;
-}
-
-/**
- * Whether the playoffs are over. Every listed game may be done between rounds, so it also takes
- * the whole bracket: a knockout of N teams plays N - 1 series, two teams meet once, and the
- * series that starts last is the final, which is over once a side has won more than half of it.
- */
-function isComplete(league: PlayoffsLeague, games: readonly PlayoffGame[]): boolean {
-  if (!games.every((game) => isDone(PROGRESS_BY_STATE[game.state]))) return false;
-  const teams = new Set(games.flatMap((game) => [game.home.id, game.away.id]));
-  const pairs = new Set(games.map(pairOf));
-  if (pairs.size !== teams.size - 1) return false;
-  const last = games.reduce((latest, game) => (game.start > latest.start ? game : latest));
-  const winsByTeam = new Map<number, number>();
-  for (const game of games) {
-    const winner = pairOf(game) === pairOf(last) ? winnerOf(game) : null;
-    if (winner) winsByTeam.set(winner.id, (winsByTeam.get(winner.id) ?? 0) + 1);
-  }
-  const finalSeriesLength = league.rounds[league.rounds.length - 1].seriesLength;
-  return [...winsByTeam.values()].some((wins) => wins >= seriesWinsNeeded(finalSeriesLength));
-}
-
 /** One season's playoffs as an event, from its games, which must be at least one. */
 export function toPlayoffsEvent(league: PlayoffsLeague, season: number, games: readonly PlayoffGame[]): SportEvent {
   const times = games.map((game) => game.start);
-  const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.state]), isComplete(league, games));
   return {
     externalId: playoffsScopeId(league, season),
     idKind: ProviderEventIdKind.EVENT,
@@ -170,8 +142,6 @@ export function toPlayoffsEvent(league: PlayoffsLeague, season: number, games: r
     name: league.eventName,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    status,
-    fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     // The vendor names no round, so a series' play has no code, only its two teams: the events sync
     // places it in the slot of the bracket match they hold (#2182).
     providerSlots: seriesOf(games).map((series) => {

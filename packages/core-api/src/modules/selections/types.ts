@@ -65,7 +65,7 @@ export interface SelectionContext {
    * below, and only its picks count. A contest of one event always has that one.
    */
   sportEvent: SportEvent;
-  /** The covered slot whose entry rows hold each entry's status and tiebreaker (`entrySlotOfEvent`, #2016). */
+  /** The covered slot whose entry rows hold each entry's status and tiebreaker (`entryOnlySlotOf`, #2016). */
   entrySlotId: string;
   configuration: ContestConfiguration | null;
   /**

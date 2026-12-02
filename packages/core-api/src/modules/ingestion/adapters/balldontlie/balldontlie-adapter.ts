@@ -12,10 +12,10 @@
  * (`nfl-2026-week-12`) is read as one. Its roster is the active players, each with their team and
  * position code (#2025).
  *
- * College Football Playoff (#1496, `ncaaf-reader.ts`): each season's playoff as an event
- * (`ncaaf-2025-cfp`) carrying the season's games, and the scores of the games around now in the
- * GAME category. The vendor marks no college game as a playoff game, so the events sync places
- * the games by the Season slots' date windows (#2012), and the field is the seeds placed on it. Football's events and teams are the NFL's and college
+ * College football (#1496, `ncaaf-reader.ts`): each season's slate as an event named by the
+ * season's id, read by its scope's season (`seasonReads`, 10h.2d), carrying the season's games, and
+ * the scores of the games around now in the GAME category. The vendor marks no college game as a
+ * playoff game, so the events sync places the games (#2372) and the CFP's field is its seated teams. Football's events and teams are the NFL's and college
  * football's, each league read on its own (#1797).
  *
  * NCAA basketball, men's and women's (#1496, `ncaa-tournament-reader.ts`): each season's
@@ -94,7 +94,6 @@ import { toEplGameScoreUpdates } from './epl-mapping';
 import { EPL_MATCHES_ENDPOINT } from './soccer-contract';
 import { readSlotGames, type GamesEndpoint } from './provider-slot-codes';
 import { NflReader } from './nfl-reader';
-import { parseCfpScope } from './ncaaf-mapping';
 import { NcaafReader } from './ncaaf-reader';
 import { BALLDONTLIE_MAX_PER_PAGE, BalldontlieClient, BalldontlieRequestError, type BalldontlieConnection, type BalldontlieQuery } from './balldontlie-client';
 import { jobDeferredUntilOf } from '../../../background-jobs/job-error-type';
@@ -174,6 +173,11 @@ interface LeagueReader {
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
   boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
   event(eventId: string): LeagueEventReads | null;
+  /**
+   * The reads of an event that is one whole Season of the league (#2182, 10h.2d), by the vendor's
+   * season; absent for a league whose reader cannot read a Season as one event.
+   */
+  seasonReads?(eventId: string, season: number): LeagueEventReads;
 }
 
 /**
@@ -300,7 +304,16 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
           playoffSeeds: (season) => reader.playoffSeeds(season),
         };
       },
-      ncaaf: () => scopedReader(parseCfpScope, new NcaafReader(this.client, now)),
+      ncaaf: () => {
+        const reader = new NcaafReader(this.client, now);
+        // Every event is a whole Season's slate, read by its scope's season (#2182), never by its id.
+        return {
+          events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+          participants: () => reader.teams(),
+          event: () => null,
+          seasonReads: (eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores(eventId) }),
+        };
+      },
       ncaab: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_MEN), NCAA_MEN),
       ncaaw: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_WOMEN), NCAA_WOMEN),
       nba: () => playoffsReader(NBA_PLAYOFFS, new PlayoffsReader(nbaPlayoffsSource(this.client))),
@@ -498,14 +511,22 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   }
 
   /**
-   * The reads of an event: a game league's by its Season slots' codes, from the league its scope
-   * names (#2182), where that league reads the event so; otherwise the event an id names, from the
-   * first enabled league that knows it.
+   * The reads of an event. An event whose scope names an enabled league is read only from that
+   * league: by its Season slots' codes where the league reads its events so (#2182); by its season
+   * when the scope names no codes and the league reads a whole Season as one event (10h.2d);
+   * otherwise by its id. An event with no such scope is the one its id names, from the first
+   * enabled league that knows it.
    */
   private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
-    if (scope !== null && scope.slotCodes.length > 0 && scope.providerSeasonId !== null
-      && this.servesLeague(scope.providerLeagueCode) && Object.hasOwn(this.slotGameLeagues, scope.providerLeagueCode)) {
-      return this.slotGameLeagues[scope.providerLeagueCode].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
+    const league = scope === null ? undefined : this.leagues.find((each) => each.code === scope.providerLeagueCode);
+    if (scope !== null && league !== undefined) {
+      if (scope.providerSeasonId !== null && scope.slotCodes.length > 0 && Object.hasOwn(this.slotGameLeagues, league.code)) {
+        return this.slotGameLeagues[league.code].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
+      }
+      if (scope.providerSeasonId !== null && scope.slotCodes.length === 0 && league.reader.seasonReads !== undefined) {
+        return league.reader.seasonReads(eventId, seasonOfId(scope.providerSeasonId));
+      }
+      return league.reader.event(eventId);
     }
     for (const league of this.leagues) {
       const event = league.reader.event(eventId);

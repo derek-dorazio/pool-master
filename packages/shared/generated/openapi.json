@@ -40753,14 +40753,6 @@
             ],
             "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
           },
-          "entrySlotId": {
-            "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
           "tierSetSeasonSlotId": {
             "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
             "type": [
@@ -40777,8 +40769,7 @@
           "endDate",
           "status",
           "participantType",
-          "scoringFamily",
-          "entrySlotId"
+          "scoringFamily"
         ],
         "additionalProperties": false,
         "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -40895,6 +40886,11 @@
             ],
             "format": "uuid"
           },
+          "entrySlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first."
+          },
           "competitionCode": {
             "type": "string",
             "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
@@ -40935,6 +40931,7 @@
           "startsAt",
           "endsAt",
           "sportEventId",
+          "entrySlotId",
           "competitionCode",
           "competitionName"
         ],
@@ -41151,14 +41148,6 @@
                   ],
                   "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
                 },
-                "entrySlotId": {
-                  "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "uuid"
-                },
                 "tierSetSeasonSlotId": {
                   "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
                   "type": [
@@ -41175,8 +41164,7 @@
                 "endDate",
                 "status",
                 "participantType",
-                "scoringFamily",
-                "entrySlotId"
+                "scoringFamily"
               ],
               "additionalProperties": false,
               "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -41273,6 +41261,11 @@
                   ],
                   "format": "uuid"
                 },
+                "entrySlotId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first."
+                },
                 "competitionCode": {
                   "type": "string",
                   "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
@@ -41313,6 +41306,7 @@
                 "startsAt",
                 "endsAt",
                 "sportEventId",
+                "entrySlotId",
                 "competitionCode",
                 "competitionName"
               ],
@@ -43253,14 +43247,6 @@
                       ],
                       "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
                     },
-                    "entrySlotId": {
-                      "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "format": "uuid"
-                    },
                     "tierSetSeasonSlotId": {
                       "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
                       "type": [
@@ -43277,8 +43263,7 @@
                     "endDate",
                     "status",
                     "participantType",
-                    "scoringFamily",
-                    "entrySlotId"
+                    "scoringFamily"
                   ],
                   "additionalProperties": false,
                   "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -43375,6 +43360,11 @@
                       ],
                       "format": "uuid"
                     },
+                    "entrySlotId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first."
+                    },
                     "competitionCode": {
                       "type": "string",
                       "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
@@ -43415,6 +43405,7 @@
                     "startsAt",
                     "endsAt",
                     "sportEventId",
+                    "entrySlotId",
                     "competitionCode",
                     "competitionName"
                   ],
@@ -43693,14 +43684,6 @@
                         ],
                         "description": "How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league."
                       },
-                      "entrySlotId": {
-                        "description": "The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.",
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "format": "uuid"
-                      },
                       "tierSetSeasonSlotId": {
                         "description": "The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.",
                         "type": [
@@ -43717,8 +43700,7 @@
                       "endDate",
                       "status",
                       "participantType",
-                      "scoringFamily",
-                      "entrySlotId"
+                      "scoringFamily"
                     ],
                     "additionalProperties": false,
                     "description": "One event a contest covers, enough to name, order and pick it without reading the event (#713)."
@@ -43815,6 +43797,11 @@
                         ],
                         "format": "uuid"
                       },
+                      "entrySlotId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first."
+                      },
                       "competitionCode": {
                         "type": "string",
                         "description": "The competition the slot is in, such as REGULAR or CFP; nothing parses it."
@@ -43855,6 +43842,7 @@
                       "startsAt",
                       "endsAt",
                       "sportEventId",
+                      "entrySlotId",
                       "competitionCode",
                       "competitionName"
                     ],
@@ -45766,7 +45754,7 @@
             "format": "uuid"
           },
           "currentWeekId": {
-            "description": "The week the board opens on and whose picks each entry carries: the latest week that has started, else the first. Null for a contest with no weeks.",
+            "description": "The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.",
             "type": [
               "string",
               "null"
@@ -45790,24 +45778,23 @@
               "type": "object",
               "properties": {
                 "contestSeasonSlotId": {
-                  "description": "The covered slot the week is (#2016): its event's first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "uuid"
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The covered slot the week is (#2016, 18.A0): a weekly league's event, or one week of a season played as one event. The entry slot it is picked and submitted on, and what an entry's weeks and `currentWeekId` key by."
                 },
                 "sportEventId": {
                   "type": "string",
-                  "format": "uuid"
+                  "format": "uuid",
+                  "description": "The event that plays the week."
                 },
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "What the week is called: its slot's label when its event plays several weeks, else the event's name."
                 },
                 "startDate": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "The week's first kickoff."
+                  "description": "The week's first kickoff: its slot's, else its event's start while no game is placed."
                 },
                 "status": {
                   "type": "string",
@@ -45927,12 +45914,9 @@
                     "type": "object",
                     "properties": {
                       "contestSeasonSlotId": {
-                        "description": "The covered slot the week is, as on the contest's weeks (#2016).",
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "format": "uuid"
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The covered slot the week is, as on the contest's weeks (#2016)."
                       },
                       "sportEventId": {
                         "type": "string",
@@ -46262,12 +46246,12 @@
           "sportEventId": {
             "type": "string",
             "format": "uuid",
-            "description": "The event whose games these are."
+            "description": "The event whose games these are: the event that plays the entry slot."
           },
           "contestSeasonSlotId": {
             "type": "string",
             "format": "uuid",
-            "description": "The entry slot the picks are saved and submitted on (#2016): the event's `entrySlotId`."
+            "description": "The entry slot the picks are saved and submitted on (#2016): a covered slot's `entrySlotId`. A pick'em or survivor week is its own covered slot (18.A0), so a season played as one event has a row per week."
           },
           "contestType": {
             "type": "string",
@@ -46346,7 +46330,7 @@
                     "contestSeasonSlotId": {
                       "type": "string",
                       "format": "uuid",
-                      "description": "A covered slot of this event (#2016)."
+                      "description": "The covered slot the week is (#2016)."
                     },
                     "weekNumber": {
                       "type": "integer",
@@ -46371,7 +46355,7 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order."
+                "description": "Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response's."
               }
             },
             "required": [
@@ -46387,7 +46371,7 @@
               "DRAFT",
               "SUBMITTED"
             ],
-            "description": "The entry's status for this event: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted event counts."
+            "description": "The entry's status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts."
           },
           "submittedAt": {
             "type": [
@@ -46811,7 +46795,7 @@
               "additionalProperties": false,
               "description": "One game of the event with the entry's pick on it."
             },
-            "description": "The event's games in game-number order. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016)."
+            "description": "The entry slot's games in game-number order: a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016)."
           },
           "voidedPicks": {
             "type": "array",
@@ -85580,7 +85564,7 @@
         "description": "Every user on the platform, for the Customers › Users grid."
       },
       "PlatformTierProfileWriteRequest": {
-        "description": "A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first. 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the pricing profile of a sport league that names this one.",
+        "description": "A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.",
         "anyOf": [
           {
             "type": "object",
@@ -86644,7 +86628,7 @@
           "sources"
         ],
         "additionalProperties": false,
-        "description": "A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other; 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the tier profile of a sport league that names this one."
+        "description": "A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other."
       },
       "PlatformPricingProfileDto": {
         "type": "object",
@@ -87311,108 +87295,6 @@
         "additionalProperties": false,
         "description": "Every scoring profile."
       },
-      "PlatformRatingProfileNumberRangesDto": {
-        "type": "object",
-        "properties": {
-          "gamesCounted": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false
-          },
-          "lowestDropped": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false
-          },
-          "baselineFillPercent": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "gamesCounted",
-          "lowestDropped",
-          "baselineFillPercent"
-        ],
-        "additionalProperties": false,
-        "description": "The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted."
-      },
-      "UpdatePlatformRatingProfileRequest": {
-        "type": "object",
-        "properties": {
-          "gamesCounted": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20,
-            "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
-          },
-          "lowestDropped": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 19,
-            "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
-          },
-          "baselineFillPercent": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100,
-            "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
-          }
-        },
-        "required": [
-          "gamesCounted",
-          "lowestDropped",
-          "baselineFillPercent"
-        ],
-        "additionalProperties": false,
-        "description": "A rating profile's three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted."
-      },
       "PlatformRatingProfileDto": {
         "type": "object",
         "properties": {
@@ -87469,7 +87351,7 @@
           "sportLeagueCount"
         ],
         "additionalProperties": false,
-        "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
+        "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
       },
       "PlatformRatingProfileListResponse": {
         "type": "object",
@@ -87532,157 +87414,16 @@
                 "sportLeagueCount"
               ],
               "additionalProperties": false,
-              "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
+              "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
             },
             "description": "Every rating profile, by code."
-          },
-          "numberRanges": {
-            "type": "object",
-            "properties": {
-              "gamesCounted": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false
-              },
-              "lowestDropped": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false
-              },
-              "baselineFillPercent": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "gamesCounted",
-              "lowestDropped",
-              "baselineFillPercent"
-            ],
-            "additionalProperties": false,
-            "description": "The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted."
           }
         },
         "required": [
-          "platformRatingProfiles",
-          "numberRanges"
+          "platformRatingProfiles"
         ],
         "additionalProperties": false,
-        "description": "Every rating profile, and the ranges their numbers are held to."
-      },
-      "PlatformRatingProfileResponse": {
-        "type": "object",
-        "properties": {
-          "platformRatingProfile": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "pattern": "^[A-Z][A-Z0-9_]*$",
-                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "description": {
-                "type": "string",
-                "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
-              },
-              "gamesCounted": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 20,
-                "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
-              },
-              "lowestDropped": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 19,
-                "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
-              },
-              "baselineFillPercent": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
-              },
-              "sportLeagueCount": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "How many sport leagues rate their players by it."
-              }
-            },
-            "required": [
-              "id",
-              "code",
-              "description",
-              "gamesCounted",
-              "lowestDropped",
-              "baselineFillPercent",
-              "sportLeagueCount"
-            ],
-            "additionalProperties": false,
-            "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
-          }
-        },
-        "required": [
-          "platformRatingProfile"
-        ],
-        "additionalProperties": false,
-        "description": "One rating profile."
+        "description": "Every rating profile."
       },
       "ClientLogLevel": {
         "type": "string",
@@ -101148,117 +100889,6 @@
           }
         }
       },
-      "put": {
-        "operationId": "updatePlatformTierProfile",
-        "summary": "Update a tier profile",
-        "tags": [
-          "Tier profiles"
-        ],
-        "description": "Replaces the profile's name and layout. Every sport league naming it uses the new layout from then on: a new event starts with its tier count, and the next auto-tiering of a draft event uses it. An event already made keeps its tiers. 404 PLATFORM_TIER_PROFILE_NOT_FOUND, 409 PLATFORM_TIER_PROFILE_CODE_TAKEN, 409 PLATFORM_TIER_PROFILE_NAME_TAKEN, 422 PLATFORM_TIER_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the pricing profile a sport league naming it has. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlatformTierProfileWriteRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One tier profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformTierProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "operationId": "deletePlatformTierProfile",
         "summary": "Delete a tier profile",
@@ -101548,117 +101178,6 @@
           }
         }
       },
-      "put": {
-        "operationId": "updatePlatformPricingProfile",
-        "summary": "Update a pricing profile",
-        "tags": [
-          "Pricing profiles"
-        ],
-        "description": "Replaces the profile's name and values. A synced field never priced, of any sport league naming it, is priced with the new values; a field already priced keeps the values it was priced with. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND, 409 PLATFORM_PRICING_PROFILE_CODE_TAKEN, 409 PLATFORM_PRICING_PROFILE_NAME_TAKEN, 422 PLATFORM_PRICING_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the tier profile a sport league naming it has. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlatformPricingProfileWriteRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One pricing profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformPricingProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "operationId": "deletePlatformPricingProfile",
         "summary": "Delete a pricing profile",
@@ -101793,10 +101312,10 @@
         "tags": [
           "Rating profiles"
         ],
-        "description": "Every rating profile, by code, each with its numbers and how many sport leagues name it, and the range each number is held to. A migration seeds them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
+        "description": "Every rating profile, by code, each with its numbers and how many sport leagues name it. A migration seeds them and nothing edits them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
         "responses": {
           "200": {
-            "description": "Every rating profile, and the ranges their numbers are held to.",
+            "description": "Every rating profile.",
             "content": {
               "application/json": {
                 "schema": {
@@ -101816,109 +101335,6 @@
             }
           },
           "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/rating-profiles/{profileId}": {
-      "patch": {
-        "operationId": "updatePlatformRatingProfile",
-        "summary": "Update a rating profile",
-        "tags": [
-          "Rating profiles"
-        ],
-        "description": "Sets a rating profile's three numbers, each held to its range. The next rating run of each league naming it reads them; ratings stored already stay until then. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePlatformRatingProfileRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One rating profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformRatingProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

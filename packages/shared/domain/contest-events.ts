@@ -4,6 +4,7 @@
  */
 import { ContestEntryStatus, ContestType } from './enums';
 import type { Contest, ContestCoveredSlot, ContestEntry } from './types';
+import type { ContestRoundCoverage } from './template-coverage';
 
 /**
  * Which of a contest's covered slots its entries have a row for (#2016): `EVERY_SLOT`, a row per
@@ -49,21 +50,20 @@ export function entrySlotIdsOf(contest: EntrySlotContest): string[] {
 }
 
 /**
- * The covered slot whose entry row holds an entry's status and tiebreaker for one of the contest's
- * events (#2016); null when the contest covers no slot of it. With a row per slot, the event's
- * first covered slot: until pick windows (#2016 part C) make each slot its own week, a pick'em or
- * survivor week is still its event, which a weekly league plays in one slot. With one row, that row.
+ * The entry slot that holds an entry's status, picks and tiebreaker for one covered slot of the
+ * contest (#2016, 18.A0): the slot itself in a contest picked slot by slot (a ONE_EVENT season's
+ * week 5 is its own row, not week 1's), else the contest's one entry slot. Null for a slot the
+ * contest does not cover.
  */
-export function entrySlotOfEvent(contest: Pick<Contest, 'contestType' | 'coveredSlots'>, sportEventId: string): string | null {
-  if (!contest.coveredSlots.some((slot) => slot.sportEventId === sportEventId)) return null;
-  if (ENTRY_SLOT_ROWS_BY_CONTEST_TYPE[contest.contestType] === 'FIRST_SLOT') return entryOnlySlotOf(contest);
-  return firstCoveredSlotOfEvent(contest, sportEventId);
+export function entrySlotOfCoveredSlot(contest: EntrySlotContest, contestSeasonSlotId: string): string | null {
+  if (!contest.coveredSlots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)) return null;
+  return picksSlotBySlot(contest) ? contestSeasonSlotId : entryOnlySlotOf(contest);
 }
 
 /**
  * The event's first covered slot in play order (#2016); null when the contest covers none of it.
- * Until settlement and the leaderboard work slot by slot (#2016 part C, slice 18), an event's
- * settled standings and its shown board are kept on this one slot.
+ * Until settlement works slot by slot (18.A), a contest picked once keeps an event's settled
+ * standings and its shown board on this one slot.
  */
 export function firstCoveredSlotOfEvent(contest: Pick<Contest, 'coveredSlots'>, sportEventId: string): string | null {
   return contest.coveredSlots.find((slot) => slot.sportEventId === sportEventId)?.contestSeasonSlotId ?? null;
@@ -75,12 +75,30 @@ export function eventOfCoveredSlot(contest: Pick<Contest, 'coveredSlots'>, conte
 }
 
 /**
- * The event an entry slot named by a route stands for (#2016): the slot's event, when the slot is
- * the one its event's entry rows are kept on (`entrySlotOfEvent`); null for any other slot.
+ * What one entry slot of a contest stands for (#2016, 18.A0): the event it is played in, the
+ * covered slots its window closes on, and the slot definitions whose games it picks. A contest
+ * picked slot by slot (`EVERY_SLOT`) has each covered slot as an entry slot of its own, on its own
+ * games and its own window, whatever event plays it (a ONE_EVENT season's week 5 is week 5, not
+ * the season). A contest picked once has its one entry slot stand for every covered slot. Null for
+ * a slot that is no entry slot of the contest.
  */
-export function eventOfEntrySlot(contest: Pick<Contest, 'contestType' | 'coveredSlots'>, contestSeasonSlotId: string): string | null {
-  const sportEventId = eventOfCoveredSlot(contest, contestSeasonSlotId);
-  return sportEventId !== null && entrySlotOfEvent(contest, sportEventId) === contestSeasonSlotId ? sportEventId : null;
+export interface EntrySlotScope {
+  sportEventId: string;
+  coveredSlots: ContestCoveredSlot[];
+  coverage: ContestRoundCoverage;
+}
+
+export function entrySlotScope(
+  contest: Pick<Contest, 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>,
+  contestSeasonSlotId: string,
+): EntrySlotScope | null {
+  const covered = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
+  if (covered === undefined || covered.sportEventId === null) return null;
+  if (picksSlotBySlot(contest)) {
+    return { sportEventId: covered.sportEventId, coveredSlots: [covered], coverage: { slotDefinitionIds: [covered.slotDefinitionId] } };
+  }
+  if (entryOnlySlotOf(contest) !== contestSeasonSlotId) return null;
+  return { sportEventId: covered.sportEventId, coveredSlots: [...contest.coveredSlots], coverage: { slotDefinitionIds: contest.coveredSlotDefinitionIds } };
 }
 
 /** The entry's status for one covered slot of its contest; a DRAFT when the entry has no row for it. */

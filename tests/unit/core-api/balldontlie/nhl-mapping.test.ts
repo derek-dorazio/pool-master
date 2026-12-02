@@ -107,13 +107,12 @@ describe('toNhlPlayoffGame', () => {
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.endDate);
   });
 
-  it('makes a full postseason, sixteen teams to a Stanley Cup Final won four games to two, a completed event of 2025', () => {
+  it('makes a full postseason, sixteen teams to a Stanley Cup Final won four games to two, an event of 2025', () => {
     const event = toPlayoffsEvent(NHL_PLAYOFFS, 2024, postseason2024.map(toNhlPlayoffGame));
     expect(event).toMatchObject({
       externalId: 'nhl-2024-postseason',
       name: 'NHL Playoffs',
       sport: Sport.HOCKEY,
-      status: 'COMPLETED',
       startDate: new Date('2025-04-19T00:00:00Z'),
       endDate: new Date('2025-06-14T00:00:00Z'),
     });

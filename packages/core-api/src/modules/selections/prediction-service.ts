@@ -37,15 +37,16 @@ import {
   type SportEventRoundSlot,
   ContestType,
   contestEntrySlotStatus,
-  entrySlotOfEvent,
   gamePickVoidReasonOf,
   contestEntrySlotTiebreaker,
-  eventOfEntrySlot,
+  entrySlotScope,
+  entrySlotOfCoveredSlot,
+  coversMatchRound,
+  type EntrySlotScope,
   isPredictionContestType,
   type BracketContestRules,
   type Contest,
   type ContestConfiguration,
-  type ContestRoundCoverage,
   contestRoundCoverage,
   type ContestEntry,
   type ContestEntryRoundMatchPrediction,
@@ -228,7 +229,7 @@ export interface GamePicksSurvivorView {
   eliminatedInWeek: number | null;
   /** The teams, by participant, the entry picked in its other submitted weeks, each with the week number it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
   usedTeams: { participantId: string; weekNumber: number }[] | null;
-  /** The week number of each of this event's covered slots, in play order (#2016). */
+  /** Every week of the season, each a covered slot with its number and name, in play order (#2016, 18.A0). */
   slotWeeks: SurvivorSlotWeek[];
 }
 
@@ -315,7 +316,9 @@ interface WeekContext extends WeekSetup {
   entrySlotId: string;
   configuration: ContestConfiguration | null;
   entry: ContestEntry & { squadName: string };
-  /** The entry's picks on the event's games that stand. */
+  /** The games of the week's own slots, cancelled and moved ones included (18.A0): only picks on them are the week's. */
+  weekMatchIds: ReadonlySet<string>;
+  /** The entry's picks on the week's games that stand. */
   predictions: ContestEntryRoundMatchPrediction[];
   /** Its picks voided because their game was postponed or moved away (#2016): they count for nothing. */
   voidedPredictions: ContestEntryRoundMatchPrediction[];
@@ -557,9 +560,18 @@ export class PredictionService {
     const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
     const voided = await this.deps.predictions.voidOnMatches(voids, VOIDING_CONTEST_TYPES, this.now(), rebuild.jobs);
     if (voided.length > 0) rebuild.queued();
+    // Each week a void reached is its own slot's (#2016, 18.A0): one reopen per entry and slot.
+    const seasonSlotOfMatch = new Map(matches.map((match) => [match.id, match.slot.seasonSlotId]));
+    const slotsByEntry = new Map<string, Set<string>>();
+    for (const pick of voided) {
+      const seasonSlotId = seasonSlotOfMatch.get(pick.sportEventRoundMatchId);
+      if (seasonSlotId !== undefined) slotsByEntry.set(pick.contestEntryId, (slotsByEntry.get(pick.contestEntryId) ?? new Set<string>()).add(seasonSlotId));
+    }
     let reopenedCount = 0;
-    for (const contestEntryId of new Set(voided.map((pick) => pick.contestEntryId))) {
-      if (await this.reopenVoidedWeek(contestEntryId, sportEventId)) reopenedCount += 1;
+    for (const [contestEntryId, seasonSlotIds] of slotsByEntry) {
+      for (const seasonSlotId of seasonSlotIds) {
+        if (await this.reopenVoidedWeek(contestEntryId, seasonSlotId)) reopenedCount += 1;
+      }
     }
     if (voided.length > 0) {
       this.deps.logger?.info(
@@ -570,11 +582,15 @@ export class PredictionService {
     return { voidedCount: voided.length, reopenedCount };
   }
 
-  /** Sends the entry's submitted week back to DRAFT when its voided picks leave it short, before its first kickoff. */
-  private async reopenVoidedWeek(contestEntryId: string, sportEventId: string): Promise<boolean> {
+  /**
+   * Sends the entry's submitted week on the Season slot back to DRAFT when its voided picks leave
+   * it short, before its first kickoff. A contest that does not cover the slot has no such week.
+   */
+  private async reopenVoidedWeek(contestEntryId: string, seasonSlotId: string): Promise<boolean> {
     const entry = await this.deps.entries.findByIdWithSquad(contestEntryId);
     const contest = entry === null ? null : await this.deps.contests.findById(entry.contestId);
-    const contestSeasonSlotId = contest === null ? null : entrySlotOfEvent(contest, sportEventId);
+    const covered = contest?.coveredSlots.find((slot) => slot.seasonSlotId === seasonSlotId);
+    const contestSeasonSlotId = contest === null || covered === undefined ? null : entrySlotOfCoveredSlot(contest, covered.contestSeasonSlotId);
     if (contest === null || contestSeasonSlotId === null) return false;
     const context = await this.loadWeek({ contestId: contest.id, entryId: contestEntryId, contestSeasonSlotId });
     if (contestEntrySlotStatus(context.entry, context.entrySlotId) !== ContestEntryStatus.SUBMITTED || hasSportEventStarted(context.window, context.now)) {
@@ -650,7 +666,8 @@ export class PredictionService {
     return {
       ...context,
       entry: { ...context.entry, slots: week.slot === null ? otherSlots : [...otherSlots, week.slot] },
-      ...standingAndVoided(week.predictions),
+      // The lock reads the entry's picks on the whole event: the week's are those on its own games.
+      ...standingAndVoided(week.predictions.filter((prediction) => context.weekMatchIds.has(prediction.sportEventRoundMatchId))),
     };
   }
 
@@ -778,12 +795,13 @@ export class PredictionService {
     if (!isPredictionContestType(contestType)) {
       throw selectionErrors.contestTakesRosterPicks(contestId);
     }
-    // The slot must be the one its event's entry rows are kept on (#2016): until each slot is its
-    // own week, a pick'em or survivor week is its event's first covered slot.
-    const sportEventId = eventOfEntrySlot(contest, contestSeasonSlotId);
-    if (sportEventId === null) {
+    // A pick'em or survivor week is its covered slot, on its own games and window, whatever event
+    // plays it (#2016, 18.A0); a bracket's one entry slot stands for every covered slot.
+    const scope = entrySlotScope(contest, contestSeasonSlotId);
+    if (scope === null) {
       throw selectionErrors.slotNotInContest(contestSeasonSlotId, contestId);
     }
+    const { sportEventId } = scope;
     const entry = await this.deps.entries.findByIdWithSquad(entryId);
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);
 
@@ -799,8 +817,10 @@ export class PredictionService {
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
     const rules = configuration?.configJson;
     if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
-    const setup = this.weekSetup(rules, contestRoundCoverage(contest), sportEvent, matches, field);
+    const setup = this.weekSetup(rules, scope, sportEvent, matches, field);
     const now = this.now();
+    // The week's picks are those on its own slot's games, voided ones included.
+    const weekMatchIds = new Set(matches.filter((match) => coversMatchRound(scope.coverage, match)).map((match) => match.id));
 
     return {
       ...setup,
@@ -808,9 +828,10 @@ export class PredictionService {
       entrySlotId: contestSeasonSlotId,
       configuration,
       entry,
-      ...standingAndVoided(predictions),
+      weekMatchIds,
+      ...standingAndVoided(predictions.filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId))),
       season: setup.engine.readsEarlierWeeks
-        ? await this.loadSeason(contest, entry, { sportEvent, matches }, field, {
+        ? await this.loadSeason(contest, entry, contestSeasonSlotId, { sportEvent, matches }, field, {
           reuseTeamsOnceAllUsed: rules.contestType !== ContestType.SURVIVOR || (rules.reuseTeamsOnceAllUsed ?? true),
           lives: survivorLivesOf(rules),
         }, now)
@@ -828,7 +849,7 @@ export class PredictionService {
    */
   private weekSetup(
     rules: GameRules,
-    coverage: ContestRoundCoverage,
+    { coverage, coveredSlots }: Pick<EntrySlotScope, 'coverage' | 'coveredSlots'>,
     sportEvent: SportEvent,
     matches: SportEventRoundMatch[],
     field: SportEventParticipant[],
@@ -844,7 +865,8 @@ export class PredictionService {
       mode: rules.contestType === ContestType.PICK_EM ? rules.mode : null,
       againstTheSpread: rules.contestType === ContestType.PICK_EM && rules.againstTheSpread,
       sportEvent,
-      window: cutoffTiming(contestCutoff(rules), sportEvent, matches),
+      // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
+      window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches),
       openingRound: openingRoundNumber(matches),
       field,
       seedOf: knockoutSeeds(field),
@@ -857,7 +879,7 @@ export class PredictionService {
   /**
    * The entry's season as a survivor week reads it: the week that put it out, if any (its last
    * life lost, #1754: a week that cost a life it stays in with puts it out of nothing), and the
-   * teams it picked in the other events it submitted, earlier or later (a later week can be picked
+   * teams it picked in the other weeks it submitted, earlier or later (a later week can be picked
    * ahead), so no team is picked twice. In a playoff (#785) the event's rounds are weeks of their
    * own: a round after the one that put the entry out takes no pick. When teams can be picked
    * again once every team is used (#787), only the week's own cycle counts, and a cycle holds
@@ -868,25 +890,25 @@ export class PredictionService {
   private async loadSeason(
     contest: Contest,
     entry: ContestEntry,
+    contestSeasonSlotId: string,
     week: { sportEvent: SportEvent; matches: readonly SportEventRoundMatch[] },
     field: readonly SportEventParticipant[],
     { reuseTeamsOnceAllUsed, lives }: { reuseTeamsOnceAllUsed: boolean; lives: number },
     now: Date,
   ): Promise<PredictionSeason> {
-    const sportEventId = week.sportEvent.id;
     const weeks = await loadSurvivorWeeks(this.deps, contest, now, week);
     const predictions = await this.deps.predictions.findByEntriesAndEvents([entry.id], contest.sportEventIds);
     const picks = survivorPicksByEntry(predictions, weeks).get(entry.id) ?? new Map<string, never>();
     const entryWeeks = survivorWeeksOf(entry, weeks, picks);
     const run = survivorRun(entryWeeks, lives);
-    // This event's own rounds are read from its picks; it takes one place, at its first week.
-    const weekIndex = entryWeeks.findIndex((week) => week.sportEventId === sportEventId);
+    // The week is its covered slot (18.A0): its own pick is read from the week, not the season.
+    const weekIndex = entryWeeks.findIndex((week) => week.contestSeasonSlotId === contestSeasonSlotId);
     const usedTeamWeekIndexes = survivorTeamsUsedInCycle(
-      entryWeeks.map((week) => (week.sportEventId !== sportEventId && !week.cancelled && week.submitted ? week.pickedParticipantId : null)),
+      entryWeeks.map((week) => (week.contestSeasonSlotId !== contestSeasonSlotId && !week.cancelled && week.submitted ? week.pickedParticipantId : null)),
       weekIndex,
       reuseTeamsOnceAllUsed ? await this.deps.field.countDistinctParticipants(contest.sportEventIds) : null,
     );
-    const ownWeeks = weeks.filter((week) => week.event.id === sportEventId);
+    const ownWeeks = weeks.filter((week) => week.contestSeasonSlotId === contestSeasonSlotId);
     const outcomeOfRun = new Map(run.weeks.map((result) => [result.contestSeasonSlotId, result.outcome]));
     const first = ownWeeks.at(0);
     return {
@@ -897,7 +919,8 @@ export class PredictionService {
       slotOfGame: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const))),
       firstSlotId: first?.contestSeasonSlotId ?? null,
       weekNumberOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, week.weekNumber])),
-      slotWeeks: ownWeeks.map(({ contestSeasonSlotId, weekNumber, name, roundOfEvent }) => ({ contestSeasonSlotId, weekNumber, name, roundOfEvent })),
+      // Every week, so a used team or the week that put the entry out is named as the board names it.
+      slotWeeks: weeks.map(({ contestSeasonSlotId, weekNumber, name, roundOfEvent }) => ({ contestSeasonSlotId, weekNumber, name, roundOfEvent })),
       firstWeekNumber: first?.weekNumber ?? 1,
       outcomeOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, outcomeOfRun.get(week.contestSeasonSlotId) ?? null])),
     };
@@ -1000,7 +1023,7 @@ export class PredictionService {
     ]);
     const team = await this.teamLookup(field);
     // A setup's preview names no template yet, so it previews every game of the event.
-    const setup = this.weekSetup(rules, { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, sportEvent, matches, field);
+    const setup = this.weekSetup(rules, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field);
     const { engine, games } = setup;
     const gameIds = new Set(games.map((game) => game.id));
     const unknown = input.picks.find((pick) => !gameIds.has(pick.sportEventRoundMatchId));

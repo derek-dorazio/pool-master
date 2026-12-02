@@ -11,27 +11,32 @@ const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
 /**
  * The viewer's own pick'em entry opened on the entry list (#1751): every game of the week, each
  * with its kickoff and the entry's pick, as the leaderboard will list them once the week is on.
+ * The week is its covered slot (18.A0): its games are the ones its picks read gives.
  */
 export function PickEmEntryPicks({
   contest,
   entryId,
-  sportEventId,
+  slot,
 }: {
-  contest: Pick<ContestDto, 'id' | 'status' | 'sportEvents'>;
+  contest: Pick<ContestDto, 'id' | 'status'>;
   entryId: string;
-  sportEventId: string;
+  slot: { entrySlotId: string; sportEventId: string };
 }) {
+  const { sportEventId } = slot;
   const displayPreferences = useDisplayPreferences();
   const gamesQuery = useQuery(eventGamesQueryOptions(sportEventId));
   const namesQuery = useQuery({ ...eventFieldQueryOptions(sportEventId), select: teamNamesOf });
-  const picksQuery = useQuery(gamePicksQueryOptions(contest, entryId, sportEventId));
+  const picksQuery = useQuery(gamePicksQueryOptions(contest, entryId, slot.entrySlotId));
   const names = namesQuery.data;
   if (!names || !gamesQuery.data || !picksQuery.data) {
     return null;
   }
   const teamName = teamNameIn(names, reportMissingTeam(sportEventId));
   const picks = new Map(picksQuery.data.games.flatMap((game) => (game.pick ? [[game.sportEventRoundMatchId, game.pick] as const] : [])));
-  const games = pickEmBoardGames(gamesQuery.data, teamName, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
+  // The week's games are those its picks read lists, not every game of its event.
+  const weekGameIds = new Set(picksQuery.data.games.map((game) => game.sportEventRoundMatchId));
+  const games = pickEmBoardGames(gamesQuery.data, teamName, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences))
+    .filter((game) => weekGameIds.has(game.id));
   return (
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
       <div className="grid gap-2 px-4 py-2" style={{ gridTemplateColumns: GRID_COLUMNS }}>

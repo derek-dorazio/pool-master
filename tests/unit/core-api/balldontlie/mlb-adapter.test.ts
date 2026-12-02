@@ -71,9 +71,9 @@ describe('BalldontlieAdapter (MLB)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.BASEBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'mlb' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['mlb-2025-postseason', 'MLB Postseason', 'COMPLETED'],
-        ['mlb-2026-postseason', 'MLB Postseason', 'IN_PROGRESS'],
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([
+        ['mlb-2025-postseason', 'MLB Postseason'],
+        ['mlb-2026-postseason', 'MLB Postseason'],
       ]);
       expect(requestLine(harness.api)).toEqual([
         '/mlb/v1/games?seasons[]=2025&postseason=true&per_page=100',
@@ -108,7 +108,7 @@ describe('BalldontlieAdapter (MLB)', () => {
 
       const detail = await harness.adapter.getEventDetails('mlb-2025-postseason', null);
 
-      expect(detail).toMatchObject({ externalId: 'mlb-2025-postseason', sport: Sport.BASEBALL, status: 'COMPLETED', fieldLocked: true, rounds: 4 });
+      expect(detail).toMatchObject({ externalId: 'mlb-2025-postseason', sport: Sport.BASEBALL, rounds: 4 });
       expect(detail?.participants).toHaveLength(12);
       expect(detail?.participants[0]).toMatchObject({ externalId: '10', name: 'New York Yankees', abbreviation: 'NYY' });
       expect(detail?.games).toHaveLength(11);
@@ -157,7 +157,7 @@ describe('BalldontlieAdapter (MLB)', () => {
     const detail = await harness.adapter.getEventDetails('mlb-2026-postseason', null);
     const result = await harness.adapter.getLiveScores('mlb-2026-postseason', null);
 
-    expect(detail).toMatchObject({ externalId: 'mlb-2026-postseason', status: 'IN_PROGRESS' });
+    expect(detail).toMatchObject({ externalId: 'mlb-2026-postseason' });
     expect(detail?.participants).toHaveLength(8);
     expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['5066001', '5066002', '5066003']);
   });

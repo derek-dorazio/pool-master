@@ -13,8 +13,7 @@ import {
   ContestType,
   SportEventStatus,
   contestEntrySlotStatus,
-  entrySlotOfEvent,
-} from '@poolmaster/shared/domain';
+  } from '@poolmaster/shared/domain';
 import type { ContestEntryRoundMatchPredictionRepository } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigurationRepository,
@@ -35,7 +34,7 @@ import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds'
 import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -124,7 +123,7 @@ async function seedPickedWeek() {
     },
   });
   // The week's entry slot (#2016): its status and tiebreaker sit on the entry's row for it.
-  const contestSeasonSlotId = expectDefined(entrySlotOfEvent(expectDefined(await new PrismaContestRepository(prisma).findById(contest.id)), event.id));
+  const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(expectDefined(await new PrismaContestRepository(prisma).findById(contest.id)), event.id));
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: [{ contestSeasonSlotId, tiebreakerValue: 41 }] } },
   });

@@ -28,7 +28,7 @@ import {
   type ContestEntry,
   type ContestStatus,
   contestFormatForContestType,
-  entrySlotOfEvent,
+  entrySlotOfCoveredSlot,
   type ParticipantScoringDefinitionId,
   type ContestType,
   type SportEventStatus,
@@ -163,13 +163,11 @@ export interface ContestSportEventRow {
 
 function toContestSportEventDto(
   event: ContestSportEventRow,
-  contest: Pick<ContestRow, 'contestType' | 'coveredSlots'>,
   tierSetSeasonSlots?: ReadonlyMap<string, string>,
 ): ContestSportEventDto {
   return {
     ...(tierSetSeasonSlots === undefined ? {} : { tierSetSeasonSlotId: tierSetSeasonSlots.get(event.id) ?? null }),
     sportEventId: event.id,
-    entrySlotId: entrySlotOfEvent(contest, event.id),
     name: event.name,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate?.toISOString() ?? null,
@@ -182,7 +180,7 @@ function toContestSportEventDto(
 /** One covered slot's pick window as the single-contest read shows it (#2016). */
 export interface SlotPickWindowRow { closesAt: Date | null; isOpen: boolean; isRevealed: boolean }
 
-function toContestCoveredSlotDto(slot: ContestCoveredSlot, pickWindow: SlotPickWindowRow | undefined): ContestCoveredSlotDto {
+function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'coveredSlots'>, slot: ContestCoveredSlot, pickWindow: SlotPickWindowRow | undefined): ContestCoveredSlotDto {
   return {
     contestSeasonSlotId: slot.contestSeasonSlotId,
     seasonSlotId: slot.seasonSlotId,
@@ -195,6 +193,8 @@ function toContestCoveredSlotDto(slot: ContestCoveredSlot, pickWindow: SlotPickW
     startsAt: slot.startsAt?.toISOString() ?? null,
     endsAt: slot.endsAt?.toISOString() ?? null,
     sportEventId: slot.sportEventId,
+    // A covered slot always has its entry slot: itself, or the contest's first.
+    entrySlotId: entrySlotOfCoveredSlot(contest, slot.contestSeasonSlotId) ?? slot.contestSeasonSlotId,
     competitionCode: slot.competitionCode,
     competitionName: slot.competitionName,
     ...(pickWindow === undefined ? {} : {
@@ -221,9 +221,9 @@ export function toContestDto(
     championshipYear: contest.championshipYear,
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
       const event = eventsById.get(sportEventId);
-      return event ? [toContestSportEventDto(event, contest, opts.tierSetSeasonSlots)] : [];
+      return event ? [toContestSportEventDto(event, opts.tierSetSeasonSlots)] : [];
     }),
-    coveredSlots: contest.coveredSlots.map((slot) => toContestCoveredSlotDto(slot, opts.detail?.pickWindows?.get(slot.contestSeasonSlotId))),
+    coveredSlots: contest.coveredSlots.map((slot) => toContestCoveredSlotDto(contest, slot, opts.detail?.pickWindows?.get(slot.contestSeasonSlotId))),
     currentSlotId: opts.currentSlotId,
     sport: contest.sport ?? null,
     sportUrlSegment: contest.sportUrlSegment ?? null,

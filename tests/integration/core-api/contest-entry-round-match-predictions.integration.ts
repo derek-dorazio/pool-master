@@ -3,7 +3,7 @@ import type { LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, entrySlotOfEvent, firstCoveredSlotOfEvent, sideOf, sideParticipantId } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, firstCoveredSlotOfEvent, sideOf, sideParticipantId } from '@poolmaster/shared/domain';
 import type { Contest, SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryRoundMatchPredictionRepository,
@@ -28,7 +28,7 @@ import {
 } from '../helpers';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { coverageOfEvents, createContestRow } from '../../support/contest-rows';
+import { coverageOfEvents, createContestRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -129,7 +129,7 @@ async function createPickEmEntry(sportEventIds: string[], contestType: 'PICK_EM'
     status: ContestStatus.OPEN,
     contestType,
   });
-  for (const sportEventId of sportEventIds) slotOfEvent.set(sportEventId, expectDefined(entrySlotOfEvent(contest, sportEventId) ?? undefined));
+  for (const sportEventId of sportEventIds) slotOfEvent.set(sportEventId, expectDefined(entrySlotOfEventInFixture(contest, sportEventId) ?? undefined));
   const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
   for (const sportEventId of sportEventIds) entrySlotOfEntryEvent.set(`${result.entry.id}:${sportEventId}`, slotOf(sportEventId));

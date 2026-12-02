@@ -94,7 +94,7 @@ function renderLeagueHome(initialEntry: string | { pathname: string; state: unkn
 type ContestStatus = 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
 
 function contest(id: string, name: string, status: ContestStatus, sportEventId = `event-${id}`, entryCount = 4) {
-  const sportEvents = [{ sportEventId, entrySlotId: `contest-slot-${sportEventId}`, name: `Event ${sportEventId}`, startDate: '2026-05-01T12:00:00.000Z', status: 'SCHEDULED', endDate: null, ...sportPlay(Sport.GOLF) }] as ContestDto['sportEvents'];
+  const sportEvents = [{ sportEventId, name: `Event ${sportEventId}`, startDate: '2026-05-01T12:00:00.000Z', status: 'SCHEDULED', endDate: null, ...sportPlay(Sport.GOLF) }] as ContestDto['sportEvents'];
   return {
     ...coverageOfEvents({ sportEvents }),
     id,

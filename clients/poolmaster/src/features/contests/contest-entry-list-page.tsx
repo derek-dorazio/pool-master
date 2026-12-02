@@ -37,7 +37,7 @@ import {
   useDisplayPreferences,
   useMinuteClock,
 } from '@/features/shared/ui';
-import { entryEventStatus, eventOfCurrentSlot } from './contest-events';
+import { currentSlot, entrySlotStatus, eventOfCurrentSlot, type ContestCoveredSlot } from './contest-events';
 import { ContestPageFrame } from './contest-header';
 import { ContestEntryListSquaresPendingSection } from './contest-entry-list-squares-pending-section';
 import { ContestPagePending } from './contest-page-pending';
@@ -77,8 +77,8 @@ function opensToPicks(contest: Pick<ContestDto, 'contestFormat' | 'contestType'>
  * An entry's own line under its name: submitted, or a draft and how many picks it holds, and in a
  * budget contest what its picks cost of the cap.
  */
-function describeOwnEntry(entry: ContestEntryDto, contest: Pick<ContestDto, 'sportEvents'>, currentEventId: string | undefined, spend: ReturnType<typeof lineupSpend>) {
-  const status = entryEventStatus(entry, contest, currentEventId) === ContestEntryStatus.SUBMITTED
+function describeOwnEntry(entry: ContestEntryDto, currentSlot: ContestCoveredSlot | null, spend: ReturnType<typeof lineupSpend>) {
+  const status = entrySlotStatus(entry, currentSlot) === ContestEntryStatus.SUBMITTED
     ? 'Submitted'
     : `Draft · ${formatPickCount(entry.picksCount)}`;
   if (!spend) {
@@ -106,6 +106,7 @@ function EntryRow({
   canEdit,
   contest,
   currentEventId,
+  currentSlot,
   entry,
   isMine,
   isOpen,
@@ -116,6 +117,8 @@ function EntryRow({
   canEdit: boolean;
   contest: ContestDto;
   currentEventId: string | undefined;
+  /** The covered slot the page shows: a pick'em or survivor week is its own (18.A0). */
+  currentSlot: ContestCoveredSlot | null;
   entry: ContestEntryDto;
   isMine: boolean;
   isOpen: boolean;
@@ -126,7 +129,7 @@ function EntryRow({
 }) {
   const picks = picksInEvent(entry, currentEventId);
   // A survivor entry of the viewer's names its team on its status line (#1757).
-  const survivorPick = useSurvivorEntryPick(contest, entry.id, currentEventId, isMine && contest.contestType === ContestType.SURVIVOR);
+  const survivorPick = useSurvivorEntryPick(contest, entry.id, currentSlot, isMine && contest.contestType === ContestType.SURVIVOR);
   const entryPath = buildLeagueContestEntryPath(leagueCode, contest.id, entry.id);
   // A bracket's own entries open their bracket from the icon before the name (#1753); the other
   // formats keep ✎ at the row's end.
@@ -164,7 +167,7 @@ function EntryRow({
         </span>
         {isMine ? (
           <Text as="span" className="mt-1 block" data-testid={`contest-board-entry-status-${entry.id}`} tone="muted" variant="caption">
-            {describeOwnEntry(entry, contest, currentEventId, lineupSpend(picks, lineupValues))}
+            {describeOwnEntry(entry, currentSlot, lineupSpend(picks, lineupValues))}
             {survivorPick === null ? null : ` · ${survivorPick}`}
           </Text>
         ) : null}
@@ -205,7 +208,7 @@ function EntryRow({
           toggleTestId={`contest-board-toggle-${entry.id}`}
         >
           {contest.contestType === ContestType.PICK_EM ? (
-            currentEventId ? <PickEmEntryPicks contest={contest} entryId={entry.id} sportEventId={currentEventId} /> : null
+            currentSlot?.sportEventId ? <PickEmEntryPicks contest={contest} entryId={entry.id} slot={{ ...currentSlot, sportEventId: currentSlot.sportEventId }} /> : null
           ) : (
             <EntryLineupPicks entryId={entry.id} noun={contestRosterParticipantNoun(contest)} picks={picks} values={lineupValues} />
           )}
@@ -278,7 +281,8 @@ export function ContestEntryListPage() {
   const openRows = useOpenEntryRows(myEntryIds);
   const linkedEntry = useLinkedEntry();
   const landOn = useLandOnEntry();
-  // Each event takes its own submitted picks (#713): an entry's status is the current event's.
+  // Each covered slot's status is kept on its entry slot (#713, 18.A0): an entry's status is the current slot's.
+  const currentCoveredSlot = contestQuery.data ? currentSlot(contestQuery.data) : null;
   const currentEvent = contestQuery.data ? eventOfCurrentSlot(contestQuery.data) : null;
   const currentEventId = currentEvent?.sportEventId;
   const lineupValues = useLineupPickValues(
@@ -439,6 +443,7 @@ export function ContestEntryListPage() {
                 canEdit={entriesOpen}
                 contest={contest}
                 currentEventId={currentEventId}
+                currentSlot={currentCoveredSlot}
                 entry={entry}
                 isMine={myTeamId !== null && entry.squadId === myTeamId}
                 isOpen={openRows.isOpen(entry.id)}

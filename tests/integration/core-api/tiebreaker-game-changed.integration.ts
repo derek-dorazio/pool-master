@@ -4,7 +4,7 @@
  * owners of the entries that guessed, and the guess stays on the entry for the new game.
  */
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ContestStatus, ContestType, PickEmMode, SportEventStatus, entrySlotOfEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, PickEmMode, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
@@ -13,7 +13,7 @@ import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/ev
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications';
 import { createContestEmailJobs, createContestNotices } from '../../../packages/core-api/src/modules/notifications/wiring';
 import { createPredictionService } from '../../../packages/core-api/src/modules/selections/wiring';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -56,7 +56,7 @@ describe('a slot\'s tiebreaker game replaced by another (#2016)', () => {
     await prisma.contestConfiguration.create({
       data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false } },
     });
-    const contestSeasonSlotId = expectDefined(entrySlotOfEvent(expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id)), week.event.id));
+    const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id)), week.event.id));
     const [guessing, silent] = seeded.squads;
     const guesserEntry = await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: expectDefined(guessing).id, entryNumber: 1, name: 'Guesser', slots: { create: [{ contestSeasonSlotId, tiebreakerValue: 41 }] } },

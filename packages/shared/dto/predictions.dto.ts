@@ -94,11 +94,11 @@ export const GamePicksSurvivorDtoSchema = z.object({
   eliminatedInWeek: z.number().int().nullable().describe('The week number (1 for the contest\'s first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.'),
   usedTeams: z.array(GamePicksUsedTeamDtoSchema).nullable().describe('The teams the entry picked in its other submitted weeks, a lost week\'s included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team\'s entry, as they could show picks not yet revealed.'),
   slotWeeks: z.array(z.object({
-    contestSeasonSlotId: z.uuid().describe('A covered slot of this event (#2016).'),
+    contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016).'),
     weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
     name: z.string().describe('What the week is called, as on the survivor leaderboard: its slot\'s label for a playoff round, else the event\'s name.'),
     roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard.'),
-  })).describe('The week number each of this event\'s covered slots is (#2016): a regular-season week\'s one slot, or each round of a playoff, in play order.'),
+  })).describe('Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response\'s.'),
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
 
@@ -106,13 +106,13 @@ export const GamePicksResponseSchema = z.object({
   contestId: z.uuid(),
   entryId: z.uuid(),
   entryName: z.string(),
-  sportEventId: z.uuid().describe('The event whose games these are.'),
-  contestSeasonSlotId: z.uuid().describe('The entry slot the picks are saved and submitted on (#2016): the event\'s `entrySlotId`.'),
+  sportEventId: z.uuid().describe('The event whose games these are: the event that plays the entry slot.'),
+  contestSeasonSlotId: z.uuid().describe('The entry slot the picks are saved and submitted on (#2016): a covered slot\'s `entrySlotId`. A pick\'em or survivor week is its own covered slot (18.A0), so a season played as one event has a row per week.'),
   contestType: z.enum([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em pool\'s mode; null in a bracket or survivor pool.'),
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread: a pick names the team that covers. Only a pick\'em pool can be.'),
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
-  status: z.enum(ContestEntryStatus).describe('The entry\'s status for this event: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted event counts.'),
+  status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   submittedAt: z.iso.datetime().nullable(),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
   canSubmit: z.boolean().describe('Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts.'),
@@ -123,7 +123,7 @@ export const GamePicksResponseSchema = z.object({
   tiebreakerMax: z.number().int().describe('The highest tiebreaker a save takes; 0 is the lowest. A higher one is refused with 400.'),
   points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick. Null on another team\'s entry until all its picks are revealed.'),
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is.'),
-  games: z.array(GamePickGameDtoSchema).describe('The event\'s games in game-number order. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
+  games: z.array(GamePickGameDtoSchema).describe('The entry slot\'s games in game-number order: a pick\'em or survivor week\'s own slot\'s, a bracket\'s covered rounds\'. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
   voidedPicks: z.array(VoidedGamePickDtoSchema).describe('The entry\'s picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team\'s entry.'),
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
 export type GamePicksResponse = z.infer<typeof GamePicksResponseSchema>;
@@ -163,10 +163,10 @@ export const BracketLeaderboardResponseSchema = z.object({
 export type BracketLeaderboardResponse = z.infer<typeof BracketLeaderboardResponseSchema>;
 
 export const PickEmLeaderboardWeekDtoSchema = z.object({
-  contestSeasonSlotId: z.uuid().nullable().describe('The covered slot the week is (#2016): its event\'s first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.'),
-  sportEventId: z.uuid(),
-  name: z.string(),
-  startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
+  contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016, 18.A0): a weekly league\'s event, or one week of a season played as one event. The entry slot it is picked and submitted on, and what an entry\'s weeks and `currentWeekId` key by.'),
+  sportEventId: z.uuid().describe('The event that plays the week.'),
+  name: z.string().describe('What the week is called: its slot\'s label when its event plays several weeks, else the event\'s name.'),
+  startDate: z.iso.datetime().describe('The week\'s first kickoff: its slot\'s, else its event\'s start while no game is placed.'),
   status: z.enum(SportEventStatus),
   started: z.boolean().describe('Whether the week\'s first game has kicked off: until then no entry has points for it.'),
   settled: z.boolean().describe('Whether the week has settled: its points and places are frozen, and a later result correction changes nothing. A cancelled week, or a completed week no entry submitted, is settled with nothing frozen.'),
@@ -183,7 +183,7 @@ export const PickEmLeaderboardMissedPickDtoSchema = z.object({
 export type PickEmLeaderboardMissedPickDto = z.infer<typeof PickEmLeaderboardMissedPickDtoSchema>;
 
 export const PickEmLeaderboardEntryWeekDtoSchema = z.object({
-  contestSeasonSlotId: z.uuid().nullable().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
+  contestSeasonSlotId: z.uuid().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
   sportEventId: z.uuid(),
   submitted: z.boolean().describe('Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing.'),
   points: z.number().int().nullable().describe('The entry\'s points for the week: 1 for each correct pick straight up, the pick\'s confidence value in a confidence pool. Null until the week starts, and for a week it did not submit or that was cancelled.'),
@@ -218,7 +218,7 @@ export type PickEmLeaderboardEntryDto = z.infer<typeof PickEmLeaderboardEntryDto
 
 export const PickEmLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
-  currentWeekId: z.uuid().nullable().describe('The week the board opens on and whose picks each entry carries: the latest week that has started, else the first. Null for a contest with no weeks.'),
+  currentWeekId: z.uuid().nullable().describe('The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.'),
   mode: z.enum(PickEmMode),
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread.'),
   weeks: z.array(PickEmLeaderboardWeekDtoSchema).describe('The contest\'s weeks in its week order.'),

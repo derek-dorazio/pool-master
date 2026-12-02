@@ -17786,10 +17786,6 @@ export type ContestSportEventDto = {
      */
     scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
     /**
-     * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-     */
-    entrySlotId: string | null;
-    /**
      * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
      */
     tierSetSeasonSlotId?: string | null;
@@ -17857,6 +17853,10 @@ export type ContestCoveredSlotDto = {
      * The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
      */
     sportEventId: string | null;
+    /**
+     * The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+     */
+    entrySlotId: string;
     /**
      * The competition the slot is in, such as REGULAR or CFP; nothing parses it.
      */
@@ -17989,10 +17989,6 @@ export type ContestDto = {
          */
         scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
         /**
-         * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-         */
-        entrySlotId: string | null;
-        /**
          * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
          */
         tierSetSeasonSlotId?: string | null;
@@ -18045,6 +18041,10 @@ export type ContestDto = {
          * The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
          */
         sportEventId: string | null;
+        /**
+         * The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+         */
+        entrySlotId: string;
         /**
          * The competition the slot is in, such as REGULAR or CFP; nothing parses it.
          */
@@ -18965,10 +18965,6 @@ export type ContestResponse = {
              */
             scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
             /**
-             * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-             */
-            entrySlotId: string | null;
-            /**
              * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
              */
             tierSetSeasonSlotId?: string | null;
@@ -19021,6 +19017,10 @@ export type ContestResponse = {
              * The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
              */
             sportEventId: string | null;
+            /**
+             * The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+             */
+            entrySlotId: string;
             /**
              * The competition the slot is in, such as REGULAR or CFP; nothing parses it.
              */
@@ -19157,10 +19157,6 @@ export type ContestListResponse = {
              */
             scoringFamily: 'STROKE_PLAY' | 'FINISH_POSITION' | 'HEAD_TO_HEAD';
             /**
-             * The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-             */
-            entrySlotId: string | null;
-            /**
              * The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
              */
             tierSetSeasonSlotId?: string | null;
@@ -19213,6 +19209,10 @@ export type ContestListResponse = {
              * The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
              */
             sportEventId: string | null;
+            /**
+             * The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+             */
+            entrySlotId: string;
             /**
              * The competition the slot is in, such as REGULAR or CFP; nothing parses it.
              */
@@ -20077,7 +20077,7 @@ export type SurvivorLeaderboardResponse = {
 export type PickEmLeaderboardResponse = {
     contestId: string;
     /**
-     * The week the board opens on and whose picks each entry carries: the latest week that has started, else the first. Null for a contest with no weeks.
+     * The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.
      */
     currentWeekId: string | null;
     mode: 'STRAIGHT_UP' | 'CONFIDENCE';
@@ -20090,13 +20090,19 @@ export type PickEmLeaderboardResponse = {
      */
     weeks: Array<{
         /**
-         * The covered slot the week is (#2016): its event's first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.
+         * The covered slot the week is (#2016, 18.A0): a weekly league's event, or one week of a season played as one event. The entry slot it is picked and submitted on, and what an entry's weeks and `currentWeekId` key by.
          */
-        contestSeasonSlotId: string | null;
+        contestSeasonSlotId: string;
+        /**
+         * The event that plays the week.
+         */
         sportEventId: string;
+        /**
+         * What the week is called: its slot's label when its event plays several weeks, else the event's name.
+         */
         name: string;
         /**
-         * The week's first kickoff.
+         * The week's first kickoff: its slot's, else its event's start while no game is placed.
          */
         startDate: string;
         status: 'DRAFT' | 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
@@ -20153,7 +20159,7 @@ export type PickEmLeaderboardResponse = {
             /**
              * The covered slot the week is, as on the contest's weeks (#2016).
              */
-            contestSeasonSlotId: string | null;
+            contestSeasonSlotId: string;
             sportEventId: string;
             /**
              * Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing.
@@ -20283,11 +20289,11 @@ export type GamePicksResponse = {
     entryId: string;
     entryName: string;
     /**
-     * The event whose games these are.
+     * The event whose games these are: the event that plays the entry slot.
      */
     sportEventId: string;
     /**
-     * The entry slot the picks are saved and submitted on (#2016): the event's `entrySlotId`.
+     * The entry slot the picks are saved and submitted on (#2016): a covered slot's `entrySlotId`. A pick'em or survivor week is its own covered slot (18.A0), so a season played as one event has a row per week.
      */
     contestSeasonSlotId: string;
     contestType: 'PICK_EM' | 'BRACKET' | 'SURVIVOR';
@@ -20321,11 +20327,11 @@ export type GamePicksResponse = {
             weekNumber: number;
         }> | null;
         /**
-         * The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order.
+         * Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response's.
          */
         slotWeeks: Array<{
             /**
-             * A covered slot of this event (#2016).
+             * The covered slot the week is (#2016).
              */
             contestSeasonSlotId: string;
             /**
@@ -20343,7 +20349,7 @@ export type GamePicksResponse = {
         }>;
     } | null;
     /**
-     * The entry's status for this event: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted event counts.
+     * The entry's status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.
      */
     status: 'DRAFT' | 'SUBMITTED';
     submittedAt: string | null;
@@ -20381,7 +20387,7 @@ export type GamePicksResponse = {
      */
     maxPossiblePoints: number | null;
     /**
-     * The event's games in game-number order. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016).
+     * The entry slot's games in game-number order: a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016).
      */
     games: Array<{
         sportEventRoundMatchId: string;
@@ -36381,7 +36387,7 @@ export type CustomerUserListResponse = {
 };
 
 /**
- * A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first. 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the pricing profile of a sport league that names this one.
+ * A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.
  */
 export type PlatformTierProfileWriteRequest = {
     type: 'EQUAL_GROUPS';
@@ -36765,7 +36771,7 @@ export type PlatformTierProfileResponse = {
 };
 
 /**
- * A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other; 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the tier profile of a sport league that names this one.
+ * A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other.
  */
 export type PlatformPricingProfileWriteRequest = {
     /**
@@ -37107,43 +37113,7 @@ export type PlatformScoringProfileListResponse = {
 };
 
 /**
- * The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.
- */
-export type PlatformRatingProfileNumberRangesDto = {
-    gamesCounted: {
-        min: number;
-        max: number;
-    };
-    lowestDropped: {
-        min: number;
-        max: number;
-    };
-    baselineFillPercent: {
-        min: number;
-        max: number;
-    };
-};
-
-/**
- * A rating profile's three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted.
- */
-export type UpdatePlatformRatingProfileRequest = {
-    /**
-     * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
-     */
-    gamesCounted: number;
-    /**
-     * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
-     */
-    lowestDropped: number;
-    /**
-     * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
-     */
-    baselineFillPercent: number;
-};
-
-/**
- * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.
+ * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none.
  */
 export type PlatformRatingProfileDto = {
     id: string;
@@ -37174,7 +37144,7 @@ export type PlatformRatingProfileDto = {
 };
 
 /**
- * Every rating profile, and the ranges their numbers are held to.
+ * Every rating profile.
  */
 export type PlatformRatingProfileListResponse = {
     /**
@@ -37207,59 +37177,6 @@ export type PlatformRatingProfileListResponse = {
          */
         sportLeagueCount: number;
     }>;
-    /**
-     * The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.
-     */
-    numberRanges: {
-        gamesCounted: {
-            min: number;
-            max: number;
-        };
-        lowestDropped: {
-            min: number;
-            max: number;
-        };
-        baselineFillPercent: {
-            min: number;
-            max: number;
-        };
-    };
-};
-
-/**
- * One rating profile.
- */
-export type PlatformRatingProfileResponse = {
-    /**
-     * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.
-     */
-    platformRatingProfile: {
-        id: string;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
-         */
-        gamesCounted: number;
-        /**
-         * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
-         */
-        lowestDropped: number;
-        /**
-         * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
-         */
-        baselineFillPercent: number;
-        /**
-         * How many sport leagues rate their players by it.
-         */
-        sportLeagueCount: number;
-    };
 };
 
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -44139,57 +44056,6 @@ export type GetPlatformTierProfileResponses = {
 
 export type GetPlatformTierProfileResponse = GetPlatformTierProfileResponses[keyof GetPlatformTierProfileResponses];
 
-export type UpdatePlatformTierProfileData = {
-    body: PlatformTierProfileWriteRequest;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/tier-profiles/{profileId}';
-};
-
-export type UpdatePlatformTierProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type UpdatePlatformTierProfileError = UpdatePlatformTierProfileErrors[keyof UpdatePlatformTierProfileErrors];
-
-export type UpdatePlatformTierProfileResponses = {
-    /**
-     * One tier profile.
-     */
-    200: PlatformTierProfileResponse;
-};
-
-export type UpdatePlatformTierProfileResponse = UpdatePlatformTierProfileResponses[keyof UpdatePlatformTierProfileResponses];
-
 export type ListPlatformPricingProfilesData = {
     body?: never;
     path?: never;
@@ -44350,57 +44216,6 @@ export type GetPlatformPricingProfileResponses = {
 
 export type GetPlatformPricingProfileResponse = GetPlatformPricingProfileResponses[keyof GetPlatformPricingProfileResponses];
 
-export type UpdatePlatformPricingProfileData = {
-    body: PlatformPricingProfileWriteRequest;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/pricing-profiles/{profileId}';
-};
-
-export type UpdatePlatformPricingProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type UpdatePlatformPricingProfileError = UpdatePlatformPricingProfileErrors[keyof UpdatePlatformPricingProfileErrors];
-
-export type UpdatePlatformPricingProfileResponses = {
-    /**
-     * One pricing profile.
-     */
-    200: PlatformPricingProfileResponse;
-};
-
-export type UpdatePlatformPricingProfileResponse = UpdatePlatformPricingProfileResponses[keyof UpdatePlatformPricingProfileResponses];
-
 export type ListPlatformScoringProfilesData = {
     body?: never;
     path?: never;
@@ -44460,59 +44275,12 @@ export type ListPlatformRatingProfilesError = ListPlatformRatingProfilesErrors[k
 
 export type ListPlatformRatingProfilesResponses = {
     /**
-     * Every rating profile, and the ranges their numbers are held to.
+     * Every rating profile.
      */
     200: PlatformRatingProfileListResponse;
 };
 
 export type ListPlatformRatingProfilesResponse = ListPlatformRatingProfilesResponses[keyof ListPlatformRatingProfilesResponses];
-
-export type UpdatePlatformRatingProfileData = {
-    body: UpdatePlatformRatingProfileRequest;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/rating-profiles/{profileId}';
-};
-
-export type UpdatePlatformRatingProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type UpdatePlatformRatingProfileError = UpdatePlatformRatingProfileErrors[keyof UpdatePlatformRatingProfileErrors];
-
-export type UpdatePlatformRatingProfileResponses = {
-    /**
-     * One rating profile.
-     */
-    200: PlatformRatingProfileResponse;
-};
-
-export type UpdatePlatformRatingProfileResponse = UpdatePlatformRatingProfileResponses[keyof UpdatePlatformRatingProfileResponses];
 
 export type ListEventPagesData = {
     body?: never;

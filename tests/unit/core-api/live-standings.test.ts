@@ -661,6 +661,30 @@ describe('LiveStandings.queueDue', () => {
     expect(outbox.rows).toHaveLength(0);
   });
 
+  it('shows the latest started week of a season played as one event, not a covered week still to come', async () => {
+    const settledAt = new Date('2026-09-15T04:00:00.000Z');
+    const { league, contest, week1, week2 } = await liveWeeks(ContestType.PICK_EM, settledAt);
+    const ana = member(league.id, 'Ana');
+    const ben = member(league.id, 'Ben');
+    // Both weeks are slots of the one event week1 plays; the second has not started.
+    const board = pickEmBoard(contest.id, [week1.id, week2.id], [
+      { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
+      { entryId: 'e2', squad: ben.squad, position: 2, total: 9, week1: { position: 2, points: 9 } },
+    ]);
+    const oneEvent = <Week extends { sportEventId: string | null }>(week: Week) => ({ ...week, sportEventId: week1.id });
+    pickEmBoards.set(contest.id, {
+      ...board,
+      weeks: board.weeks.map(oneEvent),
+      entries: board.entries.map((entry) => ({ ...entry, weeks: entry.weeks.map(oneEvent) })),
+    });
+
+    await standings().queueDue(after(settledAt, 31));
+
+    const [toBen] = emailsTo(ben.user.id);
+    expect(toBen.textBody).toContain('Week 1 is done. Entry e1 won the week.');
+    expect(toBen.textBody).toContain('Week 1, everyone:\n1. Entry e1, 12\n');
+  });
+
   it('counts a week that finished with nothing to settle, as one no entry submitted, as played rather than still to come, so the last settled week sends nothing', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
     const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.PICK_EM, settledAt);

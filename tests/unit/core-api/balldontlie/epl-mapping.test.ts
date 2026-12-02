@@ -16,7 +16,7 @@ const matches2026 = soccerMatchListSchema.parse(readBalldontlieFixture('epl', 'm
 const teams2026 = soccerTeamListSchema.parse(readBalldontlieFixture('epl', 'teams-2026.json')).data;
 const matchweek11 = matches2026.filter((match) => match.round_number === 11);
 const matchweek12 = matches2026.filter((match) => match.round_number === 12);
-const [cityFulham, arsenalChelsea, liverpoolEverton, brentfordLeeds, villaSpurs] = matchweek11;
+const [cityFulham, arsenalChelsea, liverpoolEverton, brentfordLeeds] = matchweek11;
 /** A matchweek's matches as the event its slot's code reads them into, under the id it was asked by. */
 function matchweekEvent(matches: readonly SoccerMatch[]) {
   return toEplGamesEvent('epl-2026-matchweek-11', 'Premier League Matchweek 11', matches);
@@ -39,7 +39,7 @@ describe('a Premier League season as one provider event', () => {
 });
 
 describe('a Premier League matchweek as an event', () => {
-  it('is under way while one match is live and others are final or to play, spanning its first to its last kick-off', () => {
+  it('spans its first to its last kick-off', () => {
     expect(matchweekEvent(matchweek11)).toEqual({
       externalId: 'epl-2026-matchweek-11',
       idKind: ProviderEventIdKind.SEASON_SLATE,
@@ -48,25 +48,11 @@ describe('a Premier League matchweek as an event', () => {
       name: 'Premier League Matchweek 11',
       startDate: new Date('2026-11-21T12:30:00.000Z'),
       endDate: new Date('2026-11-23T20:00:00.000Z'),
-      status: 'IN_PROGRESS',
       rounds: 1,
-      fieldLocked: true,
       providerSlots: [
         { code: 'REG:11', startsAt: new Date('2026-11-21T12:30:00.000Z'), endsAt: new Date('2026-11-23T20:00:00.000Z') },
       ],
     });
-  });
-
-  it('is complete once every match is final, a draw among them', () => {
-    expect(matchweekEvent([cityFulham, arsenalChelsea]).status).toBe('COMPLETED');
-  });
-
-  it('is not over while a postponed match is still to be played', () => {
-    expect(matchweekEvent([cityFulham, villaSpurs]).status).toBe('IN_PROGRESS');
-  });
-
-  it('is scheduled, with its field open, before any match kicks off', () => {
-    expect(matchweekEvent(matchweek12)).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
   });
 
   it('refuses a match with no kick-off date', () => {

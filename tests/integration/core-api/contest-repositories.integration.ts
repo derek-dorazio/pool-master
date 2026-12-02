@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, entrySlotOfEvent, eventOfEntrySlot, type ContestEntry, CupWeight, LeaguePaymentKind, ContestType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, CupWeight, LeaguePaymentKind, ContestType, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestCreate } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -37,7 +37,7 @@ import { deliverQueuedEmail, emailServiceOver } from '../../support/email-servic
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { contestStartedEmailsJob, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { contestTemplateId, coverageOfEvents, createContestRow, standingSlotOfEventRow } from '../../support/contest-rows';
+import { contestTemplateId, coverageOfEvents, createContestRow, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
@@ -167,7 +167,7 @@ async function entrySlotIdsOfContest(contestId: string): Promise<string[]> {
 
 /** The contest's covered slot that holds an entry's status for the event (#2016). */
 async function entrySlotOf(contestId: string, sportEventId: string): Promise<string> {
-  return expectDefined(entrySlotOfEvent(expectDefined(await repos().contests.findById(contestId)), sportEventId));
+  return expectDefined(entrySlotOfEventInFixture(expectDefined(await repos().contests.findById(contestId)), sportEventId));
 }
 
 /** An entry made through the port, so it carries a DRAFT status row on each of its contest's entry slots, as production's do. */
@@ -192,7 +192,7 @@ async function submitEntryEvent(entryId: string, sportEventId: string, at: Date)
 async function byEvent(entry: ContestEntry) {
   const contest = expectDefined(await repos().contests.findById(entry.contestId));
   return entry.slots
-    .map((row) => [expectDefined(eventOfEntrySlot(contest, row.contestSeasonSlotId)), row.status])
+    .map((row) => [expectDefined(eventOfCoveredSlot(contest, row.contestSeasonSlotId)), row.status])
     .sort(([left], [right]) => left.localeCompare(right));
 }
 

@@ -43,7 +43,7 @@ function formatPlace(cell: Pick<PickEmBoardEntryWeek, 'displayPosition' | 'posit
  * so a week still to come shows no column of dashes.
  */
 export function pickEmShownWeeks(board: Pick<PickEmBoard, 'currentWeekId' | 'weeks'>): PickEmBoardWeek[] {
-  return board.weeks.filter((week) => week.started || week.sportEventId === board.currentWeekId);
+  return board.weeks.filter((week) => week.started || week.contestSeasonSlotId === board.currentWeekId);
 }
 
 /**

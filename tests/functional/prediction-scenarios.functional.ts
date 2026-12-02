@@ -292,21 +292,27 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
 
       // --- Survivor: one pick a round, the rival out on a first-round loser ---------------------------
       const used = new Set<string>();
+      // The contest's covered slots, in play order: its weeks.
+      const coveredSlots = expectDefined(contest.data).contest.coveredSlots;
+      /** Each round is a week of its own (18.A0): picked and submitted on its own covered slot's entry slot. */
+      const roundPath = (entryId: string, seasonSlotId: string) => ({
+        contestId, entryId, contestSeasonSlotId: expectDefined(coveredSlots.find((slot) => slot.seasonSlotId === seasonSlotId), `the covered slot ${seasonSlotId}`).entrySlotId,
+      });
       const survivorPick = async (entrant: typeof perfect, roundNumber: number, choose: (teams: string[]) => string) => {
         const games = (await bracketOf(eventId)).filter((match) => match.roundNumber === roundNumber);
         const teams = games.flatMap((match) => [match.homeSportEventParticipantId, match.awaySportEventParticipantId]).filter((id): id is string => id !== null);
         const team = choose(teams);
         const game = expectDefined(games.find((match) => match.homeSportEventParticipantId === team || match.awaySportEventParticipantId === team));
-        const saved = await saveGamePicks({ client: entrant.client, path: path(entrant.entryId), body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
+        const weekPath = roundPath(entrant.entryId, game.slot.seasonSlotId);
+        const saved = await saveGamePicks({ client: entrant.client, path: weekPath, body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
         expect(saved.error).toBeUndefined();
+        expect((await submitGamePicks({ client: entrant.client, path: weekPath })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
         used.add(team);
       };
       /** A round's winner not used yet, one that goes out in the next round, or the champion in the final. */
       const perfectChoice = (roundNumber: number) => (teams: string[]) => expectDefined(teams.find((team) => !used.has(team) && won(roundNumber, team)
         && (roundNumber === played.rounds || !won(roundNumber + 1, team))), `a round ${roundNumber} pick`);
 
-      // The contest's covered slots, in play order: its weeks.
-      const coveredSlots = expectDefined(contest.data).contest.coveredSlots;
       // poolmaster-allow-position: covered slots come in play order, the first is the first week
       const firstCoveredSeasonSlotId = expectDefined(coveredSlots.at(0)).seasonSlotId;
       // A survivor's weeks are the slots the contest covers (#2016): a play-in it leaves out is no
@@ -316,9 +322,6 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       for (let roundNumber = 2; roundNumber <= firstRound; roundNumber += 1) await placeSeedRound(a, eventId, seed, roundNumber);
       await survivorPick(perfect, firstRound, perfectChoice(firstRound));
       await survivorPick(rival, firstRound, (teams) => expectDefined(teams.find((team) => expectDefined(played.losers.get(firstRound)).has(nameOfRow(team))), 'a first-week loser'));
-      for (const entrant of [perfect, rival]) {
-        expect((await submitGamePicks({ client: entrant.client, path: path(entrant.entryId) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
-      }
       expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
       for (let roundNumber = 1; roundNumber <= played.rounds; roundNumber += 1) {
         if (roundNumber > firstRound) {
