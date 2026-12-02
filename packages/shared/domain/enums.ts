@@ -1458,6 +1458,16 @@ export const ProviderSyncFindingKind = {
    * never created, and its finding stays open as a WARNING.
    */
   EVENT_ROUNDS_UNLISTED: 'EVENT_ROUNDS_UNLISTED',
+  /**
+   * A Season slot a contest open or live covers is past its end with no Game in it (#2383): the
+   * feed never filled it, so its contests cannot settle. WARNING, raised by the sync tick once per
+   * overdue wait after the slot's end while it holds. Subject: league, Provider and the Season slot.
+   * It resolves once the slot has a Game, or is completed or cancelled; nothing here infers that it
+   * was not played. A slot with no dates has no end to be past, so it is never read here: one its
+   * provider places by date window is reported by SLOT_DATES_NEEDED until its window is confirmed;
+   * one placed by code that the feed never lists has no finding (raised as a Feed question).
+   */
+  SLOT_HAS_NO_GAMES: 'SLOT_HAS_NO_GAMES',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
