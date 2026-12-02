@@ -38,6 +38,8 @@ function migrationStatements(): string[] {
 const PUT_BACK = [
   'ALTER TABLE "sport_league_season_teams" DROP CONSTRAINT "sport_league_season_teams_division_needs_conference_check"',
   'ALTER TABLE "sport_league_season_teams" ALTER COLUMN "conference_id" SET NOT NULL',
+  // A roster row named its team by participant, which a later migration (#2337) moved onto its Season team row.
+  'ALTER TABLE "sport_league_season_participant_teams" ADD COLUMN "team_participant_id" UUID',
 ];
 
 class Rollback extends Error {}
