@@ -16,6 +16,7 @@ import { AuthService } from './auth-service';
 import { PasswordResetService } from './password-reset-service';
 import { EmailChangeUndoService } from './email-change-undo-service';
 import { createAuthHandlers } from './handler';
+import type { SignInRateLimitModuleOptions } from './sign-in-rate-limit';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { getAppPrisma } from '../../core/prisma-context';
 import { PrismaUserRepository } from '../../adapters';
@@ -26,7 +27,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/auth.dto';
 
-export function authModule(fastify: FastifyInstance, opts: MailModuleOptions): void {
+export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & SignInRateLimitModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
@@ -41,7 +42,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions): v
     logger: fastify.log,
   });
   const emailChangeUndoService = new EmailChangeUndoService({ users, prisma, email: opts.email, appBaseUrl, logger: fastify.log });
-  const handlers = createAuthHandlers(authService, passwordResetService, emailChangeUndoService);
+  const handlers = createAuthHandlers(authService, passwordResetService, emailChangeUndoService, opts.signInRateLimit);
 
   // --- Registration ---
   fastify.post('/register', {
@@ -49,13 +50,14 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions): v
       tags: ['Auth'],
       summary: 'Register a new user account',
       description:
-        'Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app.',
+        'Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app. 429 SIGN_UP_RATE_LIMITED when this address has created too many accounts in the last minute.',
       operationId: 'registerUser',
       body: schemaRef('RegisterRequest'),
       response: {
         201: schemaRef('AuthResponse'),
         400: schemaRef('ErrorEnvelope'),
         409: schemaRef('ErrorEnvelope'),
+        429: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handlers.register,
@@ -67,12 +69,13 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions): v
       tags: ['Auth'],
       summary: 'Authenticate with username or email and password',
       description:
-        'Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens.',
+        'Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens. 429 SIGN_IN_RATE_LIMITED when this address, or this username or email from any address, has tried too often in the last minute; every try counts, right or wrong.',
       operationId: 'loginUser',
       body: schemaRef('LoginRequest'),
       response: {
         200: schemaRef('AuthResponse'),
         401: schemaRef('ErrorEnvelope'),
+        429: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handlers.login,

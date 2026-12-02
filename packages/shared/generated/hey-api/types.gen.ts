@@ -37746,6 +37746,10 @@ export type RegisterUserErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RegisterUserError = RegisterUserErrors[keyof RegisterUserErrors];
@@ -37771,6 +37775,10 @@ export type LoginUserErrors = {
      * Standard API error envelope.
      */
     401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type LoginUserError = LoginUserErrors[keyof LoginUserErrors];
@@ -40147,6 +40155,10 @@ export type RegisterWithTeamOwnerInvitationErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
 };
 
 export type RegisterWithTeamOwnerInvitationError = RegisterWithTeamOwnerInvitationErrors[keyof RegisterWithTeamOwnerInvitationErrors];

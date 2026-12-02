@@ -38,7 +38,7 @@ export const getRootVersion = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Register a new user account
  *
- * Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app.
+ * Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app. 429 SIGN_UP_RATE_LIMITED when this address has created too many accounts in the last minute.
  */
 export const registerUser = <ThrowOnError extends boolean = false>(options: Options<RegisterUserData, ThrowOnError>): RequestResult<RegisterUserResponses, RegisterUserErrors, ThrowOnError> => (options.client ?? client).post<RegisterUserResponses, RegisterUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -53,7 +53,7 @@ export const registerUser = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Authenticate with username or email and password
  *
- * Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens.
+ * Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens. 429 SIGN_IN_RATE_LIMITED when this address, or this username or email from any address, has tried too often in the last minute; every try counts, right or wrong.
  */
 export const loginUser = <ThrowOnError extends boolean = false>(options: Options<LoginUserData, ThrowOnError>): RequestResult<LoginUserResponses, LoginUserErrors, ThrowOnError> => (options.client ?? client).post<LoginUserResponses, LoginUserErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -895,7 +895,7 @@ export const getTeamOwnerInvitationPreview = <ThrowOnError extends boolean = fal
 /**
  * Accept a co-owner invitation using an invite code
  *
- * Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`.
+ * Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`. It counts against the same per-address sign-up limit as `registerUser`: 429 `SIGN_UP_RATE_LIMITED` when this address has created too many accounts in the last minute.
  */
 export const acceptTeamOwnerInvitation = <ThrowOnError extends boolean = false>(options: Options<AcceptTeamOwnerInvitationData, ThrowOnError>): RequestResult<AcceptTeamOwnerInvitationResponses, AcceptTeamOwnerInvitationErrors, ThrowOnError> => (options.client ?? client).post<AcceptTeamOwnerInvitationResponses, AcceptTeamOwnerInvitationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -109,6 +109,17 @@ describe('SignUpForm', () => {
     expect(queryClient.getQueryData(AUTH_ME_QUERY_KEY)).toEqual(user);
   });
 
+  it('tells the member to wait a minute when this address has signed up too often, and leaves them on the form', async () => {
+    registerUserMock.mockResolvedValue({ error: { error: { code: 'SIGN_UP_RATE_LIMITED', message: 'Rate limited' } }, status: 429 });
+    const { onRegistered } = renderForm();
+    fillAccount();
+
+    fireEvent.click(screen.getByTestId('sign-up-submit'));
+
+    expect(await screen.findByTestId('sign-up-error')).toHaveTextContent('Too many new accounts from here. Wait a minute and try again.');
+    expect(onRegistered).not.toHaveBeenCalled();
+  });
+
   it("shows the server's refusal and leaves the member on the form", async () => {
     registerUserMock.mockResolvedValue({ error: { error: { code: 'ACCOUNT_EMAIL_TAKEN', message: 'Email is already in use.' } } });
     const { onRegistered } = renderForm();
