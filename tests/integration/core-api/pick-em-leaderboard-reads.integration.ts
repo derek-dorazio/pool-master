@@ -123,7 +123,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     advancesToSideNumber: null,
     loserAdvancesToMatchId: null,
     loserAdvancesToSideNumber: null,
-    regionLabel: null,
+    seedGroupId: null,
   })));
   // The week's last kickoff is its tiebreaker game, as the rule names it (#2048).
   await applySlotTiebreakerRule(event.id);

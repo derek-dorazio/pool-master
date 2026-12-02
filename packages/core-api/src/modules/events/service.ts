@@ -970,6 +970,7 @@ export class SportEventService {
       pairsBySeed,
       unseededParticipantCount: facts.unseededParticipantCount,
       emptySeatCount: facts.emptySeatCount,
+      unnamedSeedGroups: facts.unnamedSeedGroups,
       scheduledRoundCount: facts.scheduledRoundCount,
       participantCount: summary.participantCount,
       untieredParticipantCount: summary.adminCounts.untieredParticipantCount,

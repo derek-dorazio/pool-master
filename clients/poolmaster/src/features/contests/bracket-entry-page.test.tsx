@@ -16,6 +16,7 @@ import {
   filledBracketGames,
   gamePick,
   gamePicksFixture,
+  inRegion,
   secondChanceBracketGames,
 } from './test/bracket-fixtures';
 import { neutralSides } from './test/game-pick-sides';
@@ -196,7 +197,7 @@ describe('Bracket contest entry page', () => {
         return { ...game, pick: gamePick(TEAMS.houston) };
       }
       if (isAtPlace(game, { roundNumber: 2, matchNumber: 1 })) {
-        return bracketGame({ matchNumber: 1, roundNumber: 2, regionLabel: 'East', sides: neutralSides(null, null, { predictedOne: TEAMS.vermont, predictedTwo: TEAMS.houston }) });
+        return bracketGame({ matchNumber: 1, roundNumber: 2, ...inRegion('East'), sides: neutralSides(null, null, { predictedOne: TEAMS.vermont, predictedTwo: TEAMS.houston }) });
       }
       return game;
     });

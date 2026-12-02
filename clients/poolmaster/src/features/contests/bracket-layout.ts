@@ -13,11 +13,11 @@ import type { PickEmGame } from './pick-em-week';
 export type BracketGame = PickEmGame;
 export type BracketTeam = NonNullable<BracketGame['sides'][number]['predictedTeam']>;
 
-export interface BracketRegionGroup {
-  /** The region's name ("East"), or null for the games where the regions meet. */
-  regionLabel: string | null;
-  games: BracketGame[];
-}
+/**
+ * A round's games in one region: its seed group as the API gives it (the id, and the name "East"),
+ * both null for the games where the regions meet.
+ */
+export type BracketRegionGroup = Pick<BracketGame, 'seedGroupId' | 'seedGroupName'> & { games: BracketGame[] };
 
 export interface BracketRound {
   roundNumber: number;
@@ -42,9 +42,9 @@ export function buildBracketRounds(games: readonly BracketGame[]): BracketRound[
       round = { roundNumber: game.roundNumber, label: nameOfRound(game.roundNumber), regions: [] };
       rounds.set(game.roundNumber, round);
     }
-    let region = round.regions.find((candidate) => candidate.regionLabel === game.regionLabel);
+    let region = round.regions.find((candidate) => candidate.seedGroupId === game.seedGroupId);
     if (!region) {
-      region = { regionLabel: game.regionLabel, games: [] };
+      region = { seedGroupId: game.seedGroupId, seedGroupName: game.seedGroupName, games: [] };
       round.regions.push(region);
     }
     region.games.push(game);

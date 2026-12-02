@@ -382,12 +382,20 @@ describe('Loading the NFL playoffs test seed through the admin API', () => {
     // As the NFL's migration gives it: a postseason definition per round, each reseeded and of four
     // quarters, the Super Bowl FINAL.
     const quarters = { unit: PeriodUnit.QUARTER, count: 4 };
-    await roundSlotDefinitionIds(stored.id, [
+    const definitionIds = await roundSlotDefinitionIds(stored.id, [
       { slotKind: 'ROUND_OF_16', pairing: 'RESEEDED', periods: quarters },
       { slotKind: 'QUARTERFINAL', pairing: 'RESEEDED', periods: quarters },
       { slotKind: 'SEMIFINAL', pairing: 'RESEEDED', periods: quarters },
       { slotKind: 'FINAL', pairing: 'RESEEDED', periods: quarters },
     ]);
+    // And its two conferences, the seed groups the file names each Wild Card and Divisional game by.
+    const db = getFunctionalPrisma();
+    const { sportLeagueCompetitionId } = await db.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionIds[0] }, select: { sportLeagueCompetitionId: true } });
+    await db.sportLeagueCompetitionSeedGroup.createMany({
+      data: ['AFC', 'NFC'].map((code, index) => ({
+        sportLeagueId: stored.id, sportLeagueCompetitionId, code, name: code, description: `The ${code}'s playoff teams.`, orderIndex: index + 1, namedPerSeason: false,
+      })),
+    });
     const applied = await loadSportData(nflSeed(), { getClient, now, mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
     expect(counts(applied)).toEqual({ 'SPORT_LEAGUE SKIP': 1, 'PLAYER ADD': 14, 'EVENT ADD': 1, 'FIELD ADD': 1, 'BRACKET ADD': 1 });
     const event = expectDefined((await eventsOf(stored.id, 2026)).find((row) => row.name === playoffs));

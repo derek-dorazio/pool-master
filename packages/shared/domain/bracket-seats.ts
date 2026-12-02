@@ -309,3 +309,11 @@ function linkFrom(previous: { slot: BracketSlot; matches: MutableMatch[] }, slot
   }
   return { kind: BracketShapeProblemKind.NEITHER_RATIO, slotId: slot.slotId, matchNumber: null };
 }
+
+/**
+ * A seed group's name to show (10h.2f): its name this Season where the group takes one and the
+ * Season has set it, else the group's own. The one reading of a group's name; nothing copies it.
+ */
+export function seedGroupNameOf(groupName: string, seasonName: string | null): string {
+  return seasonName ?? groupName;
+}

@@ -68,7 +68,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') 
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
-    isNeutralSite: false, scheduledDate: KICKOFF, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null,
+    isNeutralSite: false, scheduledDate: KICKOFF, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
   })));
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return { event, matchIds, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };

@@ -38,7 +38,8 @@ export const COVERS_TEST_SLOT = { seasonSlot: { isTestData: true } } as const sa
  * the match of its tiebreaker game (#2048).
  */
 export const ROUND_EVENT_SLOT_SELECT = {
-  select: { seasonSlot: { select: SEASON_SLOT_SELECT }, tiebreakerGame: { select: { sportEventRoundMatchId: true } } },
+  // Its Season competition, whose Season names a match's seed group is read with (10h.2f).
+  select: { seasonSlot: { select: { ...SEASON_SLOT_SELECT, sportLeagueSeasonCompetitionId: true } }, tiebreakerGame: { select: { sportEventRoundMatchId: true } } },
 } as const satisfies Prisma.SportEventSlotDefaultArgs;
 
 /** The slot a round is played in, as `SportEventRound.slot` and `SportEventRoundMatch.slot` carry it. */

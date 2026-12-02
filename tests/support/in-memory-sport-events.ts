@@ -367,6 +367,8 @@ export class InMemorySportEvents {
   rosterSetupCounts = new Map<string, number>();
   /** Each event's empty bracket seats (#2182), by event id; an event not listed has no seats. */
   emptySeatCounts = new Map<string, number>();
+  /** Each event's competition's seed groups (10h.2f), as a test sets them: what a test bracket names by code. */
+  eventSeedGroups = new Map<string, { id: string; code: string; name: string }[]>();
   /** Each Season's championship year (#2003), which an event reads through its Season. */
   seasonYears = new Map<string, number>([[IN_MEMORY_SEASON_ID, IN_MEMORY_SEASON_YEAR]]);
 
@@ -806,6 +808,7 @@ export class InMemorySportEvents {
           ? this.field.filter((row) => row.sportEventId === event.id && row.status === SportEventParticipantStatus.ACTIVE && row.seedNumber == null).length
           : 0,
         emptySeatCount: this.emptySeatCounts.get(event.id) ?? null,
+        unnamedSeedGroups: [],
       }),
       // An event is a candidate by its next slot to start (#2049), as the adapter narrows it.
       findAutoReleaseCandidates: async (now, horizon) => this.events.flatMap((row) => {
@@ -1203,6 +1206,7 @@ export class InMemorySportEvents {
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
+      findEventSeedGroups: async (sportEventId) => (this.eventSeedGroups.get(sportEventId) ?? []).map(({ id, code }) => ({ id, code })),
       replaceBracket: async (sportEventId, matches, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const roundsByNumber = new Map(this.roundRows.filter((round) => round.sportEventId === sportEventId).map((round) => [round.roundNumber, round]));
@@ -1219,8 +1223,11 @@ export class InMemorySportEvents {
           ...this.matchRows.filter((row) => row.sportEventId !== sportEventId),
           ...matches.map(({ sides, isNeutralSite, ...match }) => {
             const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: side.teamSetAt ?? null }));
+            const group = match.seedGroupId === null ? undefined : [...this.eventSeedGroups.values()].flat().find((each) => each.id === match.seedGroupId);
             return stamp({
               ...match,
+              seedGroupCode: group?.code ?? null,
+              seedGroupName: group?.name ?? null,
               sportEventId,
               slot: roundOf(match.roundNumber).slot,
               status: MatchStatus.SCHEDULED,

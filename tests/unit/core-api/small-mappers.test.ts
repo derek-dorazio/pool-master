@@ -85,7 +85,6 @@ function match(overrides: HomeAwayFields & Partial<SportEventRoundMatch> = {}): 
     ending: MatchEnding.PLAYED,
     advancesToMatchId: null,
     advancesToSide: null,
-    regionLabel: null,
     homeSpread: null,
     periodScores: [],
     ...overrides,

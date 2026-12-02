@@ -1499,7 +1499,7 @@ function championRun(slotKinds: readonly SlotKind[]): SportEventParticipantView[
     ending: MatchEnding.PLAYED,
     advancesToMatchId: index + 1 < slotKinds.length ? `match-${String(index + 2)}` : null,
     advancesToSide: index + 1 < slotKinds.length ? MatchSide.HOME : null,
-    regionLabel: null,
+    seedGroupId: null,
     homeSpread: null,
     resultSource: null,
     completedAt: null,

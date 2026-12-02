@@ -37,7 +37,9 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatch): Sport
     advancesTo: match.advancesToMatchId === null || match.advancesToSideNumber === null
       ? null
       : { matchId: match.advancesToMatchId, sideNumber: match.advancesToSideNumber },
-    regionLabel: match.regionLabel,
+    seedGroupId: match.seedGroupId,
+    seedGroupCode: match.seedGroupCode,
+    seedGroupName: match.seedGroupName,
     sides: match.sides.map((side) => ({
       sideNumber: side.sideNumber,
       sportEventParticipantId: side.sportEventParticipantId,

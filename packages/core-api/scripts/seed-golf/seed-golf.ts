@@ -66,6 +66,7 @@ import {
   createEvent,
   createParticipant,
   createTestSlot,
+  getSeasonSeedGroups,
   getSeasonSlotBracketSeats,
   getSportLeagueStructure,
   getEvent,
@@ -89,6 +90,7 @@ import {
   removeEventParticipant,
   setEventRoundMatchups,
   setEventSlotStatus,
+  setSeasonSeedGroupNames,
   setSeasonSlotBracketSeats,
   setSeasonTeams,
   updateEvent,
@@ -245,7 +247,7 @@ function bracketChanges(
     const advancesTo = stored.advancesTo === null ? null : placeById.get(stored.advancesTo.matchId) ?? null;
     const sameNext = advancesTo === null || match.advancesTo === null ? advancesTo === match.advancesTo : isAtPlace(advancesTo, match.advancesTo);
     return sameNext && (stored.advancesTo?.sideNumber ?? null) === (match.advancesTo?.sideNumber ?? null)
-      && stored.regionLabel === (match.regionLabel ?? null);
+      && stored.seedGroupCode === (match.seedGroup ?? null);
   };
   /** The team on a stored match's side. */
   const storedRow = (stored: StoredMatch, sideNumber: number): string | null => stored.sides.find((side) => side.sideNumber === sideNumber)?.sportEventParticipantId ?? null;
@@ -784,6 +786,7 @@ class Loader {
       await must(updateEvent({ client, path: { eventId: stored.id }, body: eventPlan.body }), `Update ${event.name}`);
     }
     if (fieldPlan && writesField) await this.writeField(client, stored.id, league, event, participantIds, storedField);
+    if (event.seedGroupNames !== undefined) await this.nameSeedGroups(client, stored.id, event, event.seedGroupNames);
     if (bracketPlan && bracketPlan.conflicts.length === 0 && bracketPlan.changes.length > 0) {
       if (bracketLocked) {
         for (const { place, edit } of bracketPlan.edits) {
@@ -827,7 +830,7 @@ class Loader {
       isNeutralSite: match.isNeutralSite,
       scheduledDate: match.scheduledAt === undefined ? storedTime.get(match) ?? null : new Date(match.scheduledAt).toISOString(),
       advancesTo: match.advancesTo,
-      regionLabel: match.regionLabel ?? null,
+      seedGroupCode: match.seedGroup ?? null,
     }));
     await must(loadEventBracket({ client, path: { eventId }, body: { matches: body } }), `Load the bracket of ${event.name}`);
   }
@@ -865,6 +868,22 @@ class Loader {
     }
     if (seatSlots.length > 0) await this.seatField(client, eventId, league, event, participantIds, seatSlots);
     return picked.map((row) => row.participant.name);
+  }
+
+  /**
+   * Names the event's competition's seed groups for its Season from the file (10h.2f), as a root
+   * admin keys them in: only a name that differs is written. A name holds whatever the event's
+   * status, since a correction is always allowed.
+   */
+  private async nameSeedGroups(client: Client, eventId: string, event: SportDataEvent, names: Readonly<Record<string, string>>): Promise<void> {
+    const { event: stored } = await must(getEvent({ client, path: { eventId } }), `Read event ${eventId}`);
+    const slot = found(stored.slots.at(0), `${event.name}: a Season slot to name its seed groups through`);
+    const { groups } = await must(getSeasonSeedGroups({ client, path: { seasonSlotId: slot.id } }), `Read the seed groups of ${event.name}`);
+    const writes = Object.entries(names).flatMap(([code, name]) => {
+      const group = found(groups.find((each) => each.code === code), `${event.name}: seed group ${code}`);
+      return group.seasonName === name ? [] : [{ seedGroupId: group.id, name }];
+    });
+    if (writes.length > 0) await must(setSeasonSeedGroupNames({ client, path: { seasonSlotId: slot.id }, body: { names: writes } }), `Name the seed groups of ${event.name}`);
   }
 
   /** The event's Season slots that have bracket seats (10h.2c.5), with their seats; none for an unseated event. */

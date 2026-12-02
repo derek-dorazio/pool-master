@@ -53,6 +53,11 @@ const FIXTURE_ROUND_SLOTS: Readonly<Record<number, Game['slot']>> = {
   6: TOURNAMENT_ROUND_SLOTS[5],
 };
 
+/** A game's region in the contract's shape: its seed group's id and the name the API gives it. */
+export function inRegion(name: string): Pick<Game, 'seedGroupId' | 'seedGroupName'> {
+  return { seedGroupId: `group-${name.toLowerCase()}`, seedGroupName: name };
+}
+
 export function bracketGame(overrides: Partial<Game> & Pick<Game, 'matchNumber' | 'roundNumber'>): Game {
   const { matchNumber, roundNumber } = overrides;
   return {
@@ -62,7 +67,8 @@ export function bracketGame(overrides: Partial<Game> & Pick<Game, 'matchNumber' 
     kickoff: BRACKET_START,
     status: 'SCHEDULED',
     isNeutralSite: true,
-    regionLabel: null,
+    seedGroupId: null,
+    seedGroupName: null,
     sides: neutralSides(null, null),
     locked: false,
     revealed: false,
@@ -72,8 +78,8 @@ export function bracketGame(overrides: Partial<Game> & Pick<Game, 'matchNumber' 
 }
 
 /** A first-round game: its teams are the bracket's own, so they are also the ones offered. */
-function openingGame(matchNumber: number, regionLabel: string, sideOne: Team, sideTwo: Team): Game {
-  return bracketGame({ matchNumber, roundNumber: 1, regionLabel, sides: neutralSides(sideOne, sideTwo) });
+function openingGame(matchNumber: number, region: string, sideOne: Team, sideTwo: Team): Game {
+  return bracketGame({ matchNumber, roundNumber: 1, ...inRegion(region), sides: neutralSides(sideOne, sideTwo) });
 }
 
 /** The pick a game holds: its team, still pending until the games are played. */
@@ -97,8 +103,8 @@ export function emptyBracketGames(): Game[] {
     openingGame(2, 'East', TEAMS.houston, TEAMS.texas),
     openingGame(3, 'West', TEAMS.kansas, TEAMS.akron),
     openingGame(4, 'West', TEAMS.gonzaga, TEAMS.yale),
-    bracketGame({ matchNumber: 1, roundNumber: 2, regionLabel: 'East' }),
-    bracketGame({ matchNumber: 2, roundNumber: 2, regionLabel: 'West' }),
+    bracketGame({ matchNumber: 1, roundNumber: 2, ...inRegion('East') }),
+    bracketGame({ matchNumber: 2, roundNumber: 2, ...inRegion('West') }),
     bracketGame({ matchNumber: 1, roundNumber: 3 }),
   ];
 }
@@ -109,8 +115,8 @@ export function emptyBracketGames(): Game[] {
  * The Elite Eight's teams are decided, so they are offered as the first round's are.
  */
 export function secondChanceBracketGames(): Game[] {
-  const eliteEight = (matchNumber: number, regionLabel: string, sideOne: Team, sideTwo: Team) =>
-    bracketGame({ matchNumber, roundNumber: 4, regionLabel, sides: neutralSides(sideOne, sideTwo) });
+  const eliteEight = (matchNumber: number, region: string, sideOne: Team, sideTwo: Team) =>
+    bracketGame({ matchNumber, roundNumber: 4, ...inRegion(region), sides: neutralSides(sideOne, sideTwo) });
   return [
     eliteEight(1, 'East', TEAMS.duke, TEAMS.vermont),
     eliteEight(2, 'East', TEAMS.houston, TEAMS.texas),
@@ -133,8 +139,8 @@ export function filledBracketGames(): Game[] {
     { ...g2, pick: gamePick(TEAMS.houston) },
     { ...g3, pick: gamePick(TEAMS.kansas) },
     { ...g4, pick: gamePick(TEAMS.gonzaga) },
-    bracketGame({ matchNumber: 1, roundNumber: 2, regionLabel: 'East', sides: neutralSides(null, null, { predictedOne: TEAMS.duke, predictedTwo: TEAMS.houston }), pick: gamePick(TEAMS.duke) }),
-    bracketGame({ matchNumber: 2, roundNumber: 2, regionLabel: 'West', sides: neutralSides(null, null, { predictedOne: TEAMS.kansas, predictedTwo: TEAMS.gonzaga }), pick: gamePick(TEAMS.kansas) }),
+    bracketGame({ matchNumber: 1, roundNumber: 2, ...inRegion('East'), sides: neutralSides(null, null, { predictedOne: TEAMS.duke, predictedTwo: TEAMS.houston }), pick: gamePick(TEAMS.duke) }),
+    bracketGame({ matchNumber: 2, roundNumber: 2, ...inRegion('West'), sides: neutralSides(null, null, { predictedOne: TEAMS.kansas, predictedTwo: TEAMS.gonzaga }), pick: gamePick(TEAMS.kansas) }),
     bracketGame({ matchNumber: 1, roundNumber: 3, sides: neutralSides(null, null, { predictedOne: TEAMS.duke, predictedTwo: TEAMS.kansas }), pick: gamePick(TEAMS.duke) }),
   ];
 }

@@ -64,7 +64,7 @@ export type ReleaseCheck = { passed: boolean; holds: ReleaseCheckHold } & (
   | { key: typeof ReleaseCheckKey.PRICES_ASSIGNED; value: number | null }
   | { key: typeof ReleaseCheckKey.BRACKET_COMPLETE; value: string[] }
   | { key: typeof ReleaseCheckKey.SEEDS_PRESENT; value: number }
-  | { key: typeof ReleaseCheckKey.SEATS_FILLED; value: number }
+  | { key: typeof ReleaseCheckKey.SEATS_FILLED; value: { emptySeats: number; unnamedSeedGroups: string[] } }
   | { key: typeof ReleaseCheckKey.CONTEST_SETUPS_ON; value: number }
 );
 
