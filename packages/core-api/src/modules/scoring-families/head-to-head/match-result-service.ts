@@ -149,7 +149,9 @@ function seriesWinsOf(match: SportEventRoundMatch, sideNumber: number): number {
 /**
  * Whether the match already holds this result: completed, the same winner, and each side's score
  * (and a single game's shoot-out) the same. A repeated sync writes nothing; a result that differs
- * on a completed match is a correction.
+ * on a completed match is a correction. A series compares its Game wins, so a Game's score
+ * corrected without changing the series' Game wins is no correction. That is deliberate while
+ * contests score a series on its wins; one that reads a series' per-Game scores must compare them here.
  */
 export function holdsResult(match: SportEventRoundMatch, result: ResultSides): boolean {
   if (match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== result.winnerSideNumber) return false;
@@ -336,13 +338,16 @@ export class MatchResultService {
     const winnerTeam = match.sides.find((side) => side.sideNumber === input.winnerSideNumber)?.sportEventParticipantId ?? null;
     const loserTeam = match.sides.find((side) => side.sideNumber !== input.winnerSideNumber)?.sportEventParticipantId ?? null;
     const sideFills = input.winnerSideNumber === null ? [] : [this.advance(bracket, match, winnerTeam), loserAdvance(match, loserTeam)].flatMap((fill) => (fill === null ? [] : [fill]));
+    // Raised before the write, outside its transaction (findings are written by their own service):
+    // a raise that fails stops the write, so the sync's retry corrects and raises again, and a write
+    // that fails after the raise leaves a finding whose Re-settle changes nothing.
+    if (corrects) await this.raiseIfSettled(sportEvent, match);
     // The game is decided: what follows (its squares contests' settling, the boards' rebuild) is
     // written with its result.
     const jobs = await this.decided(sportEventId, match.id, now);
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
-    if (corrects) await this.raiseIfSettled(sportEvent, match);
     // The bracket as written stands in for a read of it (#1355). A scheduled event's slot can be
     // under way before the event follows it (#2013), so its contests are asked too.
     if (TAKES_RESULTS.includes(sportEvent.status)) {
