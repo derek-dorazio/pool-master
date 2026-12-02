@@ -1425,11 +1425,13 @@ export const ProviderSyncFindingKind = {
    */
   GAME_MATCH_AMBIGUOUS: 'GAME_MATCH_AMBIGUOUS',
   /**
-   * A Match's result changed after its Season slot completed (18.B): a score corrected on a final
-   * Match (24-21 becomes 24-20), whose slot stays COMPLETED. The new result is stored; the settled
-   * standings stay as they were until a root admin re-settles the slot (ADR 0013). WARNING. Raised
-   * by the Match result writer. Subject: league, event and the Season slot; no Provider. Re-settle
-   * on the slot resolves it; a root admin can waive it.
+   * A result changed after its Season slot completed (18.B): a score corrected on a final Match
+   * (24-21 becomes 24-20), a golf round's strokes corrected, or a race's finishing order changed by
+   * the stewards, while the slot stays COMPLETED. The new result is stored; the settled standings
+   * stay as they were until a root admin re-settles the slot (ADR 0013). WARNING. Raised by every
+   * result writer (Match, stroke-play rounds, race order) through their one settled-slot step.
+   * Subject: league, event and the Season slot; no Provider. Re-settle on the slot resolves it; a
+   * root admin can waive it.
    */
   RESULT_CHANGED_AFTER_SETTLEMENT: 'RESULT_CHANGED_AFTER_SETTLEMENT',
 } as const;

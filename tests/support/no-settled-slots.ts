@@ -1,12 +1,12 @@
 /**
- * The Match result writer's correction deps (18.B) for tests that never correct a settled result:
- * no slot of the event has completed, and nothing is raised.
+ * The result writers' settled-slot step (18.B) for tests that never change a settled result: no
+ * slot of the event has completed, and nothing is raised.
  */
-import type { MatchResultServiceDeps } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import type { SettledSlotCorrections } from '../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
-export const NO_FINDINGS_RAISED: MatchResultServiceDeps['findings'] = { raise: () => Promise.resolve() };
-
-export const NO_SETTLED_SLOTS: Pick<MatchResultServiceDeps, 'slots' | 'findings'> = {
-  slots: { findBySportEvent: () => Promise.resolve([]) },
-  findings: NO_FINDINGS_RAISED,
+export const NO_SETTLED_SLOTS: { settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'> } = {
+  settledSlots: { raiseIfSettled: () => Promise.resolve() },
 };
+
+/** A findings service that raises nothing, for writers handed one they never use. */
+export const NO_FINDINGS_RAISED: { raise: () => Promise<void> } = { raise: () => Promise.resolve() };
