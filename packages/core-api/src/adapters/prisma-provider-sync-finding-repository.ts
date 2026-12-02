@@ -133,8 +133,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
       providerValue: raise.providerValue,
       providerValueName: raise.providerValueName,
       syncKind: raise.syncKind ?? null,
-      participantId: raise.participantId ?? null,
-      seasonSlotId: raise.seasonSlotId ?? null,
+      ...ownSubjectOf(raise),
       syncRunId: raise.syncRunId ?? null,
       firstSeenAt: seenAt,
       lastSeenAt: seenAt,
@@ -192,16 +191,21 @@ function subjectWhere(subject: ProviderSyncFindingSubject): Prisma.ProviderSyncF
     providerId: subject.providerId,
     providerValue: subject.providerValue,
     syncKind: subject.syncKind ?? null,
-    participantId: subject.participantId ?? null,
-    seasonSlotId: subject.seasonSlotId ?? null,
+    ...ownSubjectOf(subject),
   };
+}
+
+/** A subject's own-row columns, null where it names none, as the row stores them. */
+function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null } {
+  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null };
 }
 
 /** A subject's parts in a fixed order, to match raises against rows read back in this call. */
 function subjectKey(subject: ProviderSyncFindingSubject): string {
+  const own = ownSubjectOf(subject);
   return JSON.stringify([
     subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue, subject.syncKind ?? null,
-    subject.participantId ?? null, subject.seasonSlotId ?? null,
+    own.participantId, own.seasonSlotId,
   ]);
 }
 
