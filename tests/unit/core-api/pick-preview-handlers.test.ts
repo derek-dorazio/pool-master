@@ -53,11 +53,11 @@ function gamesPreview(withPick: boolean): GamesPreview {
       match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),
       kickoff: KICKOFF,
       sides: [
-        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), predictedTeam: team(AWAY), spread: null },
-        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), predictedTeam: team(HOME), spread: null },
+        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), predictedTeam: team(AWAY), predictedFedSeat: null, spread: null },
+        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), predictedTeam: team(HOME), predictedFedSeat: null, spread: null },
       ],
       locked: false,
-      pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, confidence: null } : null,
+      pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
     }],
   };
 }
@@ -95,10 +95,10 @@ describe('pick preview handlers', () => {
     expect(predictions.previewGames.mock.calls).toEqual([[{
       sportEventId: EVENT,
       rules,
-      picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, confidence: null }],
+      picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null }],
     }]]);
     const body = GamePickPreviewResponseSchema.parse(reply.body);
-    expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locked: false, pick: { sportEventParticipantId: AWAY, confidence: null } });
+    expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locked: false, pick: { sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } });
   });
 
   it('answers a game with no trial pick with none', async () => {

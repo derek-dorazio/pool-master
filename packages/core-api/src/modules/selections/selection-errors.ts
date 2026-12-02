@@ -25,6 +25,9 @@ export class SelectionError extends Error {
 }
 
 export const selectionErrors = {
+  /** A game picks body that breaks a rule the published schema cannot hold (10h.2f.2): exactly one of a team and a fed seat per pick, each game once. */
+  gamePicksInvalid: (message: string) => new SelectionError(message, 'FST_ERR_VALIDATION', 400),
+
   contestNotFound: (contestId: string) =>
     new SelectionError(`Contest ${contestId} was not found`, 'CONTEST_NOT_FOUND', 404),
 
@@ -286,6 +289,22 @@ export const selectionErrors = {
       `SportEventParticipant ${sportEventParticipantId} is not playing in game ${sportEventRoundMatchId}`,
       'PREDICTION_TEAM_NOT_IN_GAME',
       400,
+    ),
+
+  /** A side a play-in feeds is picked as its seat, before and after the play-in (10h.2f.2), never as the team that came through. */
+  fedSideByTeam: (sportEventParticipantId: string, sportEventRoundMatchId: string) =>
+    new SelectionError(
+      `SportEventParticipant ${sportEventParticipantId} came through a play-in onto game ${sportEventRoundMatchId}: pick its seat instead`,
+      'PICK_FED_SIDE_BY_SEAT',
+      422,
+    ),
+
+  /** A seat pick names a seat a play-in feeds in the event's bracket (10h.2f.2); any other seat is picked by its team. */
+  seatNotFed: (seasonSeatId: string, sportEventRoundMatchId: string) =>
+    new SelectionError(
+      `Season seat ${seasonSeatId} is no seat a play-in feeds in game ${sportEventRoundMatchId}'s bracket`,
+      'PICK_SEAT_NOT_FED',
+      422,
     ),
 
   /** Each game's pick locks at its kickoff (#716). */

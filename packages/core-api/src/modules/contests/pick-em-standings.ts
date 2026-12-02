@@ -18,7 +18,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { rankPredictionStandings, type BracketScore } from '../scoring-families/head-to-head/bracket-picks';
-import { gameTotalPoints, scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../scoring-families/head-to-head/game-picks';
+import { gameTotalPoints, scoreGamePicks, slotTiebreakerGame, weeklyTeamPicks, type GamePickScoring, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import type { BracketStandingsReadDeps } from './bracket-standings';
 
 export type PickEmStandingsReadDeps = Pick<BracketStandingsReadDeps, 'configurations' | 'entries' | 'predictions' | 'matches'>;
@@ -113,10 +113,10 @@ export async function loadPickEmWeekStandings(
   const { slotCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(slot, matches);
   // The week's picks are those on its own slot's games; a voided pick counts for nothing (#2016).
   const weekMatchIds = new Set(matches.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId).map((match) => match.id));
-  const predictions = standingPicks(eventPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId))
-    .filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId));
+  const predictions = weeklyTeamPicks(standingPicks(eventPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId))
+    .filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId)));
 
-  const picksByEntry = new Map<string, ContestEntryRoundMatchPrediction[]>();
+  const picksByEntry = new Map<string, TeamPick<ContestEntryRoundMatchPrediction>[]>();
   for (const prediction of predictions) {
     const picks = picksByEntry.get(prediction.contestEntryId);
     if (picks) picks.push(prediction);

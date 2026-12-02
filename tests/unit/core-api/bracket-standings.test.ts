@@ -104,7 +104,7 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
     for (const [matchNumber, team] of picks) {
       games.predictions.set(`${entry.id}:m${matchNumber}`, {
         id: `prediction-${entry.id}-m${matchNumber}`, contestEntryId: entry.id, sportEventRoundMatchId: `m${matchNumber}`,
-        sportEventParticipantId: team, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
+        sportEventParticipantId: team, fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
       });
     }
     return entry;

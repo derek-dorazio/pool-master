@@ -367,6 +367,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
         saves: picked.map((game) => ({
           sportEventRoundMatchId: game.id,
           sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
+          fedSeasonSeatId: null,
           sideNumber: HOME_SIDE,
           confidence: null,
         })),
@@ -443,6 +444,7 @@ async function seedBracketContest(entries: number) {
       saves: [first, second, final].map((game) => ({
         sportEventRoundMatchId: game.id,
         sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
+        fedSeasonSeatId: null,
         sideNumber: HOME_SIDE,
         confidence: null,
       })),

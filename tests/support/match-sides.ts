@@ -341,9 +341,14 @@ export function predictedHomeAndAway(game: PickSides): Array<string | null> {
   return [HOME_SIDE, AWAY_SIDE].map((sideNumber) => pickSideOf(game, sideNumber).predictedTeam?.sportEventParticipantId ?? null);
 }
 
-/** The teams a bracket's picks put on a game's sides, read back home and away as the tests name them. */
-export function homeAndAwayOf(sides: ReadonlyMap<number, string | null> | undefined): { home: string | null; away: string | null } {
-  return { home: sides?.get(HOME_SIDE) ?? null, away: sides?.get(AWAY_SIDE) ?? null };
+/** What a bracket's picks put on a side, as the tests name it: a team's field row, or a fed seat's id (10h.2f.2). */
+function holderName(holder: { kind: string; participantId?: string; seasonSeatId?: string } | null | undefined): string | null {
+  return holder?.participantId ?? holder?.seasonSeatId ?? null;
+}
+
+/** The teams (or fed seats) a bracket's picks put on a game's sides, read back home and away as the tests name them. */
+export function homeAndAwayOf(sides: ReadonlyMap<number, { kind: string; participantId?: string; seasonSeatId?: string } | null> | undefined): { home: string | null; away: string | null } {
+  return { home: holderName(sides?.get(HOME_SIDE)), away: holderName(sides?.get(AWAY_SIDE)) };
 }
 
 /** A squares contest's Game (#2050): Game 1 of the match, as `legacyMatch` names it. */

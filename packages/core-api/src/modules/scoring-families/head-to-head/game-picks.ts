@@ -41,8 +41,37 @@ import type { BracketScore, ScoredBracketPick } from './bracket-picks';
  */
 export interface GamePick {
   sportEventRoundMatchId: string;
-  sportEventParticipantId: string;
+  /**
+   * The team picked; null only for a bracket's pick of a play-in-fed seat (10h.2f.2), which the
+   * prediction service never takes in a pick'em or survivor pool, and which no game result matches.
+   */
+  sportEventParticipantId: string | null;
   confidence: number | null;
+}
+
+/** A pick that names a team: what every pick of a pick'em or survivor pool is. */
+export type TeamPick<Pick extends { sportEventParticipantId: string | null }> = Pick & { sportEventParticipantId: string };
+
+/**
+ * A weekly pool's picks as team picks (10h.2f.2). A seat pick is a bracket's only: the prediction
+ * service refuses one in a pick'em or survivor pool (PICK_SEAT_NOT_FED), so one here is a broken
+ * invariant, thrown, never skipped.
+ */
+export function weeklyTeamPicks<Pick extends { sportEventParticipantId: string | null }>(picks: readonly Pick[]): TeamPick<Pick>[] {
+  return picks.map((pick) => {
+    const team = pick.sportEventParticipantId;
+    if (team === null) throw new Error('A pick\'em or survivor pick names no team.');
+    return { ...pick, sportEventParticipantId: team };
+  });
+}
+
+/** A weekly pool's picks across events as team picks, each with the participant its field row stands for. */
+export function weeklySeasonTeamPicks<Pick extends { sportEventParticipantId: string | null; participantId: string | null }>(picks: readonly Pick[]): Array<TeamPick<Pick> & { participantId: string }> {
+  return weeklyTeamPicks(picks).map((pick) => {
+    const participant = pick.participantId;
+    if (participant === null) throw new Error('A pick\'em or survivor pick names no participant.');
+    return { ...pick, participantId: participant };
+  });
 }
 
 /**
@@ -51,7 +80,7 @@ export interface GamePick {
  */
 function pickCameTrue(game: SportEventRoundMatch, pick: GamePick): boolean {
   const winner = winnerParticipantId(game);
-  return winner !== null && winner === pick.sportEventParticipantId;
+  return winner !== null && pick.sportEventParticipantId !== null && winner === pick.sportEventParticipantId;
 }
 
 /** How a pick'em pool scores its picks: weighted by its mode, and against the spread or straight up. */

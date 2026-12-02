@@ -12,9 +12,12 @@ import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
 
 export const GamePickWriteSchema = z.object({
   sportEventRoundMatchId: z.uuid().describe('The game picked: one of the event\'s games.'),
-  sportEventParticipantId: z.uuid().describe('The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).'),
+  sportEventParticipantId: z.uuid().nullable().optional().describe('The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.'),
+  fedSeasonSeatId: z.uuid().nullable().optional().describe('In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side\'s `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.'),
   confidence: z.number().int().min(1).nullable().optional().describe('A confidence pool\'s value for this pick, 1 to the week\'s number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.'),
-}).describe('One game\'s pick as it is saved.');
+}).refine((pick) => (pick.sportEventParticipantId ?? null) !== null ? (pick.fedSeasonSeatId ?? null) === null : (pick.fedSeasonSeatId ?? null) !== null, {
+  error: 'A pick names a team or a play-in-fed seat, exactly one.',
+}).describe('One game\'s pick as it is saved: a team, or in a bracket a play-in-fed seat.');
 export type GamePickWrite = z.infer<typeof GamePickWriteSchema>;
 
 /** The highest tiebreaker guess taken: a final's combined score is well under it in every sport. */
@@ -41,17 +44,25 @@ export const GamePickTeamDtoSchema = z.object({
 }).describe('One team of a game.');
 export type GamePickTeamDto = z.infer<typeof GamePickTeamDtoSchema>;
 
+const GamePickFedSeatDtoSchema = z.object({
+  seasonSeatId: z.uuid().describe('The seat: what a pick of it names (`fedSeasonSeatId`).'),
+  seedNumber: z.number().int().nullable().describe('The seat\'s seed, which the team that comes through it takes; null where the seat has none.'),
+  candidates: z.array(GamePickTeamDtoSchema).describe('The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner".'),
+}).describe('A bracket seat a play-in feeds (10h.2f.2), picked as the seat: its seed and the teams that may come through it.');
+
 const GamePickSideDtoSchema = z.object({
   sideNumber: z.number().int().min(1).max(2).describe('The side\'s fixed place in the game: 1 or 2.'),
   homeAway: z.enum(HomeAway).describe('Where the side plays the game\'s game 1: HOME, AWAY, or NONE at a neutral site (and until the feed says).'),
   team: GamePickTeamDtoSchema.nullable().describe('The team really playing on this side; null until it is decided.'),
   predictedTeam: GamePickTeamDtoSchema.nullable().describe('The team the entry\'s own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team\'s entry, the real team until the game is revealed.'),
+  predictedFedSeat: GamePickFedSeatDtoSchema.nullable().describe('In a bracket, the play-in-fed seat the entry\'s own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.'),
   spread: z.number().nullable().describe('The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.'),
 }).describe('One side of a game on a pick screen (#2016).');
 
 export const GamePickDtoSchema = z.object({
-  sportEventParticipantId: z.uuid().describe('The team picked to win.'),
-  sideNumber: z.number().int().min(1).max(2).nullable().describe('The side the picked team is on (#2016): its side in the game\'s `sides`, by the entry\'s own predicted teams in a bracket. Null only while the team picked is on neither side as the entry\'s picks now stand.'),
+  sportEventParticipantId: z.uuid().nullable().describe('The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).'),
+  fedSeasonSeatId: z.uuid().nullable().describe('In a bracket, the play-in-fed seat picked to win (10h.2f.2); null when the pick names a team. Exactly one of the two is set.'),
+  sideNumber: z.number().int().min(1).max(2).nullable().describe('The side the picked team or seat is on (#2016): its side in the game\'s `sides`, by the entry\'s own predicted teams in a bracket. Null only while the team picked is on neither side as the entry\'s picks now stand.'),
   confidence: z.number().int().nullable().describe('The pick\'s confidence value; null in a straight-up pool, in a bracket, or until given.'),
   pickedAt: z.iso.datetime(),
   outcome: z.enum(PickOutcome).nullable().describe('How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING.'),
@@ -80,8 +91,8 @@ export type GamePickGameDto = z.infer<typeof GamePickGameDtoSchema>;
 
 const VoidedGamePickDtoSchema = z.object({
   sportEventRoundMatchId: z.uuid().describe('The game the pick was on, no longer one of this week\'s `games`.'),
-  team: GamePickTeamDtoSchema.nullable().describe('The team picked; null when it is no longer in the event\'s field.'),
-  reason: z.enum(PredictionVoidReason).describe('Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.'),
+  team: GamePickTeamDtoSchema.nullable().describe('The team picked; null when it is no longer in the event\'s field, and for a seat pick.'),
+  reason: z.enum(PredictionVoidReason).describe('Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week, PLAY_IN_LINK_CHANGED when the seat it picked is no longer fed by the play-in it was (10h.2f.2).'),
   movedToSlotName: z.string().nullable().describe('What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.'),
 }).describe('A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used.');
 

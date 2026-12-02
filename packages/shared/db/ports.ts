@@ -844,8 +844,10 @@ export interface StandingsEmailPositionRepository {
 /** One game's pick as it is saved (#716): replaces the entry's pick on that game, if any. */
 export interface ContestEntryRoundMatchPredictionWrite {
   sportEventRoundMatchId: string;
-  /** The field row of the team picked to win. */
-  sportEventParticipantId: string;
+  /** The field row of the team picked to win; null for a pick of a play-in-fed seat. */
+  sportEventParticipantId: string | null;
+  /** The play-in-fed Season seat picked (10h.2f.2); null for a team pick. Exactly one is set. */
+  fedSeasonSeatId: string | null;
   confidence: number | null;
 }
 
@@ -899,8 +901,12 @@ export interface ContestEntryRoundMatchPredictionSaveResult {
   week: LockedPredictionWeek;
 }
 
-/** A pick read across several events (#719): which event its game is in, and the participant its field row stands for. */
-export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & { sportEventId: string; participantId: string };
+/**
+ * A pick read across several events (#719): which event its game is in, and the participant its
+ * field row stands for; null for a bracket's pick of a play-in-fed seat, which a survivor or
+ * pick'em pool, the readers of this, never holds.
+ */
+export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & { sportEventId: string; participantId: string | null };
 
 /** A game whose picks are void, and why (#2016). */
 export interface GamePickVoid {

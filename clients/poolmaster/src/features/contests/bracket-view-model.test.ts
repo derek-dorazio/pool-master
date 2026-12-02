@@ -5,7 +5,10 @@ import { bracketHalves, drawBracket, openingRoundIndex, splitMiddle, type Bracke
 function bracketGroups(drawing: BracketDrawing): BracketGroup[] {
   return drawing.middle ? [...drawing.regions, drawing.middle] : drawing.regions;
 }
+import { bracketTeamOf } from './bracket-layout';
 import { TEAMS, emptyBracketGames, filledBracketGames, gamePick } from './test/bracket-fixtures';
+
+const teamLineOf = (team: (typeof TEAMS)['duke']) => bracketTeamOf({ predictedTeam: team, predictedFedSeat: null });
 import { midTournamentGames, tournamentGames } from './test/bracket-tournament-fixture';
 
 
@@ -19,6 +22,24 @@ function lineOf(drawing: ReturnType<typeof drawBracket>, roundNumber: number, ma
 }
 
 describe('drawBracket', () => {
+  it('draws a play-in-fed side as its seat, marks the seat picked, and carries the seat pick to the next round\'s line', () => {
+    const fedSeat = { seasonSeatId: 'seat-4', seedNumber: 4, candidates: [TEAMS.vermont, TEAMS.yale] };
+    const seatPick = { ...gamePick(TEAMS.vermont, { outcome: 'CORRECT', points: 1 }), sportEventParticipantId: null, fedSeasonSeatId: 'seat-4' };
+    const games = emptyBracketGames().map((game) => {
+      if (game.roundNumber === 1 && game.matchNumber === 1) {
+        return { ...game, sides: game.sides.map((side) => (side.sideNumber === 2 ? { ...side, team: null, predictedTeam: null, predictedFedSeat: fedSeat } : side)), pick: seatPick };
+      }
+      if (game.roundNumber === 2 && game.matchNumber === 1) {
+        return { ...game, sides: game.sides.map((side) => (side.sideNumber === 1 ? { ...side, predictedFedSeat: fedSeat } : side)) };
+      }
+      return game;
+    });
+
+    const [firstGame, , secondRound] = bracketGroups(drawBracket(games)).flatMap((group) => group.rounds.flatMap((round) => round.games));
+    expect(firstGame.lines[1]).toMatchObject({ team: { holderId: 'seat-4', name: 'Vermont / Yale', seedNumber: 4 }, isPicked: true });
+    expect(secondRound.lines[0]).toMatchObject({ team: { holderId: 'seat-4' }, mark: 'right' });
+  });
+
   it('groups a four-region bracket by region in the order the bracket lists them, with the Final Four and final in the middle', () => {
     const drawing = drawBracket(midTournamentGames());
 
@@ -87,10 +108,10 @@ describe('drawBracket', () => {
 
   it('has no champion until the final is picked, then the final\'s pick, out once that pick is busted', () => {
     expect(drawBracket(emptyBracketGames()).champion).toBeNull();
-    expect(drawBracket(filledBracketGames()).champion).toEqual({ team: TEAMS.duke, isOut: false });
+    expect(drawBracket(filledBracketGames()).champion).toEqual({ team: teamLineOf(TEAMS.duke), isOut: false });
 
     const busted = filledBracketGames().map((game) => (game.roundNumber === 3 ? { ...game, pick: gamePick(TEAMS.duke, { outcome: 'BUSTED', points: 0 }) } : game));
-    expect(drawBracket(busted).champion).toEqual({ team: TEAMS.duke, isOut: true });
+    expect(drawBracket(busted).champion).toEqual({ team: teamLineOf(TEAMS.duke), isOut: true });
   });
 
   it('draws a bracket with no regions as its middle alone', () => {

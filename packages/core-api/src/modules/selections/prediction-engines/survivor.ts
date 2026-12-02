@@ -10,7 +10,7 @@
  */
 
 import { PickEmMode, ContestType } from '@poolmaster/shared/domain';
-import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
+import { holderOf, predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks } from '../../scoring-families/head-to-head/game-picks';
 import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
@@ -32,7 +32,7 @@ export const survivorPredictionEngine: PredictionEngine = {
     const valid = (prediction: (typeof predictions)[number]) => {
       const game = sides.get(prediction.sportEventRoundMatchId);
       return game !== undefined
-        && predictedSideOf(game, prediction.sportEventParticipantId) !== null;
+        && predictedSideOf(game, holderOf(prediction)) !== null;
     };
     // Each slot (a week, or a playoff's round) holds one pick: the latest valid one stands, and any other is cleared.
     // A valid pick is on one of the games, and every game has its slot, so the lookup always finds one.
@@ -75,13 +75,13 @@ export const survivorPredictionEngine: PredictionEngine = {
       issues.push({ kind: PredictionIssueKind.ONE_PICK_REQUIRED, pickedCount: crowded ?? firstSlotCount });
     }
     const seen = new Set<string>();
-    for (const pick of picked) {
-      const participantId = season?.participantIdOf.get(pick.sportEventParticipantId);
-      if (seen.has(pick.sportEventParticipantId)
-        || (participantId !== undefined && season?.usedTeamWeeks.has(participantId) === true)) {
-        issues.push({ kind: PredictionIssueKind.TEAM_ALREADY_USED, sportEventParticipantId: pick.sportEventParticipantId });
+    // A survivor pick names a team (a seat pick is a bracket's only, 10h.2f.2).
+    for (const team of picked.flatMap((pick) => (pick.sportEventParticipantId === null ? [] : [pick.sportEventParticipantId]))) {
+      const participantId = season?.participantIdOf.get(team);
+      if (seen.has(team) || (participantId !== undefined && season?.usedTeamWeeks.has(participantId) === true)) {
+        issues.push({ kind: PredictionIssueKind.TEAM_ALREADY_USED, sportEventParticipantId: team });
       }
-      seen.add(pick.sportEventParticipantId);
+      seen.add(team);
     }
     return issues;
   },
