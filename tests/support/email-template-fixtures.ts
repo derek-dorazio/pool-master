@@ -128,6 +128,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     entryCount: 14,
     closesAt: new Date('2026-04-09T11:40:00.000Z'),
     hoursBefore: 3,
+    openedSlotName: null,
     standing: { kind: EntryReminderKind.DRAFT, drafts: 1, progress: { made: 4, of: 6 } },
     contestUrl: `${QA_HOST}/league/OFFICE24/contests/contest-1`,
   },

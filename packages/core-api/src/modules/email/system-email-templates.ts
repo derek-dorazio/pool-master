@@ -246,6 +246,11 @@ export interface ContestEntryReminderEmailData {
    * sent less than a day ahead gives the closing time; one sent further ahead, the date only.
    */
   hoursBefore: number;
+  /**
+   * The covered slot whose picks just opened, by name ("Week 15"), when this is its window-opened
+   * notice (18.C): it says the picks are open and when they close, to the minute. Null for a countdown.
+   */
+  openedSlotName: string | null;
   standing: EntryReminderStanding;
   contestUrl: string;
 }
@@ -1635,6 +1640,15 @@ function entryReminderWording(data: ContestEntryReminderEmailData): {
   action: string;
 } {
   const { standing } = data;
+  if (data.openedSlotName !== null) {
+    return {
+      subject: `${data.openedSlotName} picks are open: ${data.contestName}`,
+      title: `${data.openedSlotName} picks are open`,
+      message: `${data.openedSlotName}'s games are set. Make your ${data.contestName} picks for it before they close.`,
+      closesLabel: 'Picks close',
+      action: 'Make your picks',
+    };
+  }
   switch (standing.kind) {
     case EntryReminderKind.NOT_JOINED:
       return {
@@ -1692,7 +1706,8 @@ function renderContestEntryReminderEmail(
   data: ContestEntryReminderEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const closesLine = data.hoursBefore < SAME_DAY_HOURS
+  // The opened notice gives the closing time to the minute however far ahead it is.
+  const closesLine = data.hoursBefore < SAME_DAY_HOURS || data.openedSlotName !== null
     ? formatInstant(data.closesAt, context)
     : formatDay(data.closesAt, context);
   const wording = entryReminderWording(data);
