@@ -365,6 +365,16 @@ describe('SportEventService.importProviderSeason', () => {
     expect(created.map(({ event }) => event.roundCount)).toEqual([1]);
   });
 
+  it('creates a tournament whose feed lists three rounds with three rounds, never the four a 72-hole event plays (#2355)', async () => {
+    const { store, service, sportLeague } = setup();
+    const threeRounds = { ...slate[0], rounds: 3 };
+    slotsFor(store, sportLeague, [threeRounds]);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [threeRounds]));
+
+    expect(created.map(({ event }) => event.roundCount)).toEqual([3]);
+  });
+
   it('puts each created event on the Season slot its code maps to, and gives the slot its games\' dates', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     const [slotId] = slotsFor(store, sportLeague, [slate[0]]);

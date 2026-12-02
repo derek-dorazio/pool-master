@@ -35,6 +35,8 @@ export interface ProviderEventDetailSummary {
   providerSlots: ProviderSlotPlay[];
   /** Its sessions, where the provider lists them (#2045). */
   sessions?: ProviderSession[];
+  /** How many rounds the provider lists for it (a golf tournament's), where it lists them (#2355). */
+  rounds?: number;
 }
 
 export class ProviderSeasonScheduleReader {
@@ -78,6 +80,7 @@ export class ProviderSeasonScheduleReader {
         endDate: event.endDate ?? null,
         providerSlots: event.providerSlots,
         ...(event.sessions !== undefined && { sessions: event.sessions }),
+        ...(event.rounds !== undefined && { rounds: event.rounds }),
       }));
   }
 

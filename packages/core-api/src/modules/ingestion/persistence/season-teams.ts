@@ -49,7 +49,7 @@ const NOTHING: SeasonTeamWrite = { created: 0, findings: [] };
  * CONFERENCE_UNMAPPED, a division code with no row in the team's conference writes the team with
  * its conference alone and raises DIVISION_UNMAPPED, and a team the feed names no conference for,
  * or every team when the league's mappings at this provider code no conference yet, is left for a
- * later sync that does. Nothing is deleted.
+ * later sync that does or for the root admin's Season team PUT. Nothing is deleted.
  */
 export async function writeSeasonTeams(
   prisma: PrismaClient,

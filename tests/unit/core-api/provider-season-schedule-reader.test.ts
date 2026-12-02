@@ -70,6 +70,21 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     }]);
   });
 
+  it('passes on the round count the feed lists for a tournament, and none for one whose feed lists none, so the import never guesses one (#2355)', async () => {
+    const provider = syncedProvider({
+      getUpcomingEvents: jest.fn().mockResolvedValue([
+        buildProviderEvent({ externalId: 'pga-1', providerLeagueCode: 'pga', rounds: 3 }),
+        buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga' }),
+      ]),
+    });
+    const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };
+
+    const events = await new ProviderSeasonScheduleReader(asPrismaClient(prisma), registryWith(provider)).listSeasonEvents('pga', '2027');
+
+    expect(events.map((event) => [event.externalId, event.rounds])).toEqual([['pga-1', 3], ['pga-2', undefined]]);
+    expect(events[1]).not.toHaveProperty('rounds');
+  });
+
   it('asks the provider for the league\'s sport by the provider\'s own Season id, with no date range, naming its provider league so it reads only that league', async () => {
     const provider = syncedProvider();
     const prisma = { sportLeague: { findUnique: jest.fn().mockResolvedValue(pgaLeague) } };

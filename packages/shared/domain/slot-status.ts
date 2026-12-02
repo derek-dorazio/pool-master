@@ -11,7 +11,7 @@ import { ScoringFamily } from './sports/scoring-family';
 export interface SlotStatusFacts {
   current: SeasonSlotStatus;
   matchStatuses: readonly MatchStatus[];
-  /** The provider's feed called the slot's play final (a golf tournament's FINAL status). */
+  /** The provider's feed called the slot's play final (a golf tournament's FINAL status) or called it off (#2384). */
   feedFinal: boolean;
 }
 
