@@ -48,17 +48,16 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: {
-        kind: filter.kind,
-        status: ProviderSyncFindingStatus.OPEN,
-        sportLeagueId: filter.exceptSportLeagueIds === undefined ? filter.sportLeagueId : { notIn: [...filter.exceptSportLeagueIds] },
-        sportEventId: filter.sportEventId,
-        providerId: filter.providerId,
-        providerValue: providerValueWhere(filter),
-        syncKind: filter.syncKind,
-        ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
-      },
+      where: openWhere(filter),
       data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
+    });
+    return count;
+  }
+
+  async escalateOpen(filter: ProviderSyncFindingResolveFilter, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openWhere(filter),
+      data: { severity, lastSeenAt: seenAt, seenCount: { increment: 1 } },
     });
     return count;
   }
@@ -115,6 +114,20 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
  * One read of the subjects already kept, one insert of the new ones, one update per severity for
  * the ones seen again, and one more to open the resolved among them.
  */
+/** The OPEN findings a filter names: every part given narrows it. */
+function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyncFindingWhereInput {
+  return {
+    kind: filter.kind,
+    status: ProviderSyncFindingStatus.OPEN,
+    sportLeagueId: filter.exceptSportLeagueIds === undefined ? filter.sportLeagueId : { notIn: [...filter.exceptSportLeagueIds] },
+    sportEventId: filter.sportEventId,
+    providerId: filter.providerId,
+    providerValue: providerValueWhere(filter),
+    syncKind: filter.syncKind,
+    ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
+  };
+}
+
 async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]> {
   const existing = await tx.providerSyncFinding.findMany({
     where: { OR: raises.map(subjectWhere) },

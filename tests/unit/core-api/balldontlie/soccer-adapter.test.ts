@@ -143,7 +143,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
 
       const detail = await harness.adapter.getEventDetails('epl-2026-matchweek-11', eplWeek(11));
 
-      expect(detail).toMatchObject({ externalId: 'epl-2026-matchweek-11', sport: Sport.SOCCER, rounds: 1 });
+      expect(detail).toMatchObject({ externalId: 'epl-2026-matchweek-11', sport: Sport.SOCCER });
       expect(detail?.participants).toHaveLength(10);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.name])).toEqual([
         ['12', 'Manchester City'],

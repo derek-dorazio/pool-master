@@ -44,6 +44,11 @@ export interface ProviderSyncFindingRepository {
   raise(raises: readonly ProviderSyncFindingRaise[], seenAt: Date): Promise<ProviderSyncFindingOpened[]>;
   /** Resolves the OPEN findings the filter names, as the sync; returns how many. */
   resolveOpen(filter: ProviderSyncFindingResolveFilter, resolvedAt: Date): Promise<number>;
+  /**
+   * Gives the OPEN findings the filter names a new severity, as a sighting (#2355): one statement,
+   * and no finding opens. Returns how many changed.
+   */
+  escalateOpen(filter: ProviderSyncFindingResolveFilter, severity: ProviderSyncFindingSeverity, seenAt: Date): Promise<number>;
   /** Every finding kept, with its league, event, Provider and changer, most recently seen first. */
   findAll(): Promise<ProviderSyncFinding[]>;
   findById(id: string): Promise<ProviderSyncFinding | null>;

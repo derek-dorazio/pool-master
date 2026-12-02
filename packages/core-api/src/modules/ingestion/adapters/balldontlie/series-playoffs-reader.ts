@@ -77,7 +77,6 @@ export class PlayoffsReader {
     return {
       ...toPlayoffsEvent(league, season, games),
       participants: toPlayoffsFieldParticipants(league, games),
-      rounds: league.rounds.length,
       games: toPlayoffSeriesGames(games),
     };
   }

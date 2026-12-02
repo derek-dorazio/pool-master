@@ -161,7 +161,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       expect(detail?.bracket).toBeUndefined();
       expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
-      expect(detail?.rounds).toBe(4);
+      expect(detail).not.toHaveProperty('rounds');
       expect(detail?.games).toHaveLength(15);
       expect(requestLine(harness.api).filter((line) => line.startsWith('/nba/v1/standings'))).toEqual([]);
     });
