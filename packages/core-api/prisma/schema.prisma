@@ -1863,7 +1863,7 @@ model SportLeagueSeasonTeam {
   /// Source: FK (Participant). Write: ONCE.
   participantId       String   @map("participant_id") @db.Uuid
   /// PENDING REFACTOR #2336: conference becomes optional, so a league with no conferences has Season
-  /// team rows, and a past Season's row is no longer rewritten from the current team. Do not copy or extend.
+  /// team rows. Do not copy or extend.
   /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping). Write: SYNCED.
   conferenceId        String   @map("conference_id") @db.Uuid
   /// Null where the conference has no divisions, or the feed names none.
@@ -2537,17 +2537,17 @@ model ContestEntryStanding {
   contestId       String    @map("contest_id") @db.Uuid
   /// Source: FK (ContestEntry). Write: ONCE.
   contestEntryId  String    @unique @map("contest_entry_id") @db.Uuid
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   position        Int?
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   displayPosition String?   @map("display_position") @db.VarChar(20)
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   scoredPickCount Int       @map("scored_pick_count")
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   totalScore      Int?      @map("total_score")
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   asOf            DateTime? @map("as_of") @db.Timestamptz
-  /// Source: SYSTEM (settlement). Write: ONCE.
+  /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt       DateTime  @map("settled_at") @db.Timestamptz
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -2571,17 +2571,17 @@ model ContestEntrySlotStanding {
   contestEntryId      String    @map("contest_entry_id") @db.Uuid
   /// Source: FK (ContestSeasonSlot). Write: ONCE.
   contestSeasonSlotId String    @map("contest_season_slot_id") @db.Uuid
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   position            Int?
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   displayPosition     String?   @map("display_position") @db.VarChar(20)
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   scoredPickCount     Int       @map("scored_pick_count")
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   totalScore          Int?      @map("total_score")
-  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: ONCE.
+  /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   asOf                DateTime? @map("as_of") @db.Timestamptz
-  /// Source: SYSTEM (settlement). Write: ONCE.
+  /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt           DateTime  @map("settled_at") @db.Timestamptz
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
@@ -2764,19 +2764,19 @@ model ContestSquaresWinner {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
   contestId      String   @map("contest_id") @db.Uuid
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   periodNumber   Int      @map("period_number")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   homeScore      Int      @map("home_score")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   awayScore      Int      @map("away_score")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   rowIndex       Int      @map("row_index")
-  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: ONCE.
+  /// Source: COMPUTED (squares settlement, from the Game's period scores and the digits). Write: SYNCED.
   columnIndex    Int      @map("column_index")
-  /// Source: FK (ContestEntry). Write: ONCE.
+  /// Source: FK (ContestEntry). Write: SYNCED.
   contestEntryId String?  @map("contest_entry_id") @db.Uuid
-  /// Source: SYSTEM (settlement). Write: ONCE.
+  /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt      DateTime @map("settled_at") @db.Timestamptz
 
   contest      Contest       @relation(fields: [contestId], references: [id], onDelete: Cascade)
@@ -3122,7 +3122,7 @@ model SportEventRoundMatch {
   /// Source: FEED (game status) | COMPUTED (rolled up from its Games by the result writer) | ADMIN (test slots). Write: SYNCED.
   status               PrismaMatchStatus @default(SCHEDULED)
   /// How the match ended (#704): PLAYED unless it stopped early. A walkover has no scores.
-  /// Source: FEED | ADMIN (test slots). Write: SYNCED.
+  /// Source: ADMIN (match result, test slots) | SYSTEM (PLAYED on cancel). Write: UPDATED.
   ending               PrismaMatchEnding @default(PLAYED)
   /// Source: COMPUTED (`seeded-bracket.ts`, by the generic advancement rule) | FEED (a provider bracket). Write: ONCE.
   advancesToMatchId    String?           @map("advances_to_match_id") @db.Uuid
@@ -3214,14 +3214,15 @@ model SportEventRoundMatchGame {
   scheduledDate              DateTime?         @map("scheduled_date") @db.Timestamptz
   /// Neither side plays at home (#2047): a Super Bowl, a tournament game. Its side results then
   /// say NONE for home or away.
-  /// Source: COPY (SportLeagueCompetitionSlot.isNeutralSite). Write: ONCE.
+  /// Source: COPY (SportLeagueCompetitionSlot.isNeutralSite) | ADMIN (match edit, applied to every Game of the match). Write: UPDATED.
   isNeutralSite              Boolean           @default(false) @map("is_neutral_site")
   /// Where the game is played (#2047): its arena or stadium, and its city. A series moves between
   /// both sides' homes, so each Game has its own. Null until a feed sends one; a golf tournament's
-  /// course stays on its event.
-  /// Source: FEED (the game's venue). Write: SYNCED.
+  /// course stays on its event. No writer sets it today (see the schema-comments findings).
+  /// Source: UNKNOWN. Write: UNKNOWN.
   venue                      String?           @db.VarChar(500)
-  /// Source: FEED (the game's city). Write: SYNCED.
+  /// No writer sets it today (see the schema-comments findings).
+  /// Source: UNKNOWN. Write: UNKNOWN.
   location                   String?           @db.VarChar(500)
   /// Source: FEED (game status) | ADMIN (test slots). Write: SYNCED.
   status                     PrismaMatchStatus @default(SCHEDULED)
@@ -4468,7 +4469,7 @@ model SportLeagueSeasonCompetitionSlot {
   /// Source: MIGRATION. Write: ONCE.
   windowEndsAt                   DateTime?               @map("window_ends_at") @db.Timestamptz
   /// Whether the window is the published dates or a best guess; set exactly when the window is.
-  /// Source: MIGRATION. Write: UPDATED.
+  /// Source: MIGRATION | COMPUTED (the events sync confirms a TENTATIVE window once a play is placed in it). Write: UPDATED.
   windowStatus                   PrismaSlotWindowStatus? @map("window_status")
   /// Source: COMPUTED (`SlotStatusService`, from its Matches) | ADMIN (status by hand). Write: SYNCED.
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
@@ -4728,11 +4729,14 @@ model ProviderSyncFinding {
   sportEventId          String?                           @map("sport_event_id") @db.Uuid
   /// Source: FK (Provider). Write: ONCE.
   providerId            String?                           @map("provider_id") @db.Uuid
-  /// What the feed sent that nothing maps (a participant id). Part of the subject.
-  /// Source: FEED (the unmapped value as sent). Write: ONCE.
+  /// The finding's subject value. Part of the subject. Mostly what the feed sent that nothing maps
+  /// (a participant id); for PLAYER_RATING_HISTORY_MISSING, our own team participant's id; null for
+  /// kinds about our own rows (bracket seats, slot status, tiebreaker, lifecycle).
+  /// Source: FEED (the unmapped value as sent) | SYSTEM (our own subject's id where the finding is about our rows: the team participant for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
   providerValue         String?                           @map("provider_value") @db.VarChar(255)
-  /// The feed's own name for that value, when it sent one. Not part of the subject.
-  /// Source: FEED (the provider's name for the value). Write: ONCE.
+  /// The name for that value: the feed's own, or our team's name for PLAYER_RATING_HISTORY_MISSING.
+  /// Not part of the subject.
+  /// Source: FEED (the provider's name for the value) | SYSTEM (our own subject's name where the finding is about our rows: the team for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
   /// Source: SYSTEM (the sync that raises it). Write: ONCE.
