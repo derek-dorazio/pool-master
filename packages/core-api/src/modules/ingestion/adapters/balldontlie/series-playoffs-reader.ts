@@ -77,12 +77,13 @@ export class PlayoffsReader {
 
   /**
    * A season's playoffs with the teams in them, each series as one game of the slate; null when
-   * the vendor has no postseason game yet. Its bracket is the Season's seats, which a root admin
+   * the vendor has no postseason game yet, play-in or series: a play-in is read before the vendor
+   * lists any series game, so its games place and score while it is played. Its bracket is the Season's seats, which a root admin
    * sets (#2182): the field carries no seed.
    */
   async eventDetails(season: number): Promise<SportEventDetail | null> {
     const games = await this.postseasonGames(season);
-    if (games.series.length === 0) return null;
+    if (games.series.length + games.playIn.length === 0) return null;
     const { league } = this.source;
     return {
       ...toPlayoffsEvent(league, season, games),

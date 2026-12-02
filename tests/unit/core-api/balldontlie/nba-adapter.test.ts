@@ -4,7 +4,7 @@ import { ProviderSeasonScheduleReader } from '../../../../packages/core-api/src/
 import { registryWith } from '../../../support/fake-sport-data-provider';
 import { asPrismaClient } from '../../../support/prisma-double';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
-import { nbaGames, nbaRoutes } from '../../../support/balldontlie-nba-routes';
+import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontlie-nba-routes';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 
 /**
@@ -130,6 +130,22 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
         '/nba/v1/games?seasons[]=2024&season_type=playoffs&per_page=100',
         '/nba/v1/games?seasons[]=2024&season_type=playin&per_page=100',
       ]);
+    });
+
+    it('reads a season during play-in week, before the vendor lists any series game, as its playoffs with the play-in place and its games, in the season list and the event alike', async () => {
+      const playInWeek: FakeRoute = (request) => pagedRoute(request.query.get('season_type') === 'playin' ? nbaPlayInGames : [], (row, query) => query.getAll('seasons[]').map(Number).includes(row.season))(request);
+      const harness = setup({ ...nbaRoutes, '/nba/v1/games': playInWeek });
+      restore = harness.restore;
+
+      const listed = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2024' });
+      const detail = await harness.adapter.getEventDetails('nba-2024-postseason', null);
+
+      expect(listed.map((event) => [event.externalId, event.providerSlots.map((play) => play.code)])).toEqual([['nba-2024-postseason', ['PLAYIN']]]);
+      expect(detail?.providerSlots).toEqual([
+        { code: 'PLAYIN', startsAt: new Date('2025-04-16T02:00:00Z'), endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
+      ]);
+      expect(detail?.games?.map((game) => game.slotCode)).toEqual(['PLAYIN', 'PLAYIN']);
+      expect(detail?.participants.map((team) => team.externalId)).toEqual(['10', '18', '6', '20']);
     });
 
     it('gives each play-in game as a single game placed by the play-in code, and the play-in as one coded place, whatever the vendor\'s postseason mark on it', async () => {

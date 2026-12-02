@@ -143,6 +143,14 @@ describe('a play-in the feed sends apart from the series', () => {
     ]);
   });
 
+  it('makes a season\'s event from its play-in alone while no series game is listed yet', () => {
+    const games = playIn();
+
+    const events = toPlayoffsEvents(LEAGUE, { series: [], playIn: games });
+
+    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => play.code)])).toEqual([[`${LEAGUE.key}-2025-postseason`, ['PLAYIN']]]);
+  });
+
   it('lists no play-in place for a league whose feed sends no play-in', () => {
     expect(toPlayoffsEvent(LEAGUE, 2025, { series: semifinals(), playIn: [] }).providerSlots.some((play) => play.code !== null)).toBe(false);
   });

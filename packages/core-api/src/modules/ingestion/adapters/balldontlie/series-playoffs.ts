@@ -190,12 +190,14 @@ export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduled
   }));
 }
 
-/** Each season's playoffs the series' games cover, as one event each with its play-in, earliest first. */
+/**
+ * Each season's playoffs its games cover, play-in or series, as one event each, earliest first: a
+ * play-in is read before the vendor lists any series game.
+ */
 export function toPlayoffsEvents(league: PlayoffsLeague, { series, playIn }: PostseasonGames): SportEvent[] {
-  const bySeason = new Map<number, PlayoffGame[]>();
-  for (const game of series) bySeason.set(game.season, [...(bySeason.get(game.season) ?? []), game]);
-  return [...bySeason]
-    .map(([season, seasonGames]) => toPlayoffsEvent(league, season, { series: seasonGames, playIn: playIn.filter((game) => game.season === season) }))
+  const seasons = new Set([...playIn, ...series].map((game) => game.season));
+  return [...seasons]
+    .map((season) => toPlayoffsEvent(league, season, { series: series.filter((game) => game.season === season), playIn: playIn.filter((game) => game.season === season) }))
     .sort((left, right) => left.startDate.getTime() - right.startDate.getTime());
 }
 

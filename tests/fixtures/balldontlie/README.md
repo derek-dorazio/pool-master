@@ -41,7 +41,10 @@ published OpenAPI document, not from recorded traffic.
   (Boston v Dallas) are two games in with the third live, with that season's standings; and two
   made-up play-in games of the 2024 season (`games-2024-play-in.json`), served for
   `season_type=playin`, marked `postseason: false` since the document does not say how the vendor
-  marks them. Every one must fit the document (`nba-contract.test.ts`).
+  marks them. The reader takes every game the `playin` request returns as a play-in game whatever
+  its `postseason` flag, so the series filter (`postseason: true`) must never be applied to the
+  play-in list; record a real play-in game's flag here once seen. Every one must fit the document
+  (`nba-contract.test.ts`).
 - `wnba/*.json` are written to the WNBA document's schemas, which give no response examples:
   the 2025 season's playoffs as all seven series of that year's bracket, eight teams to Finals
   Las Vegas won four games to none, each series' games in a made-up order and score, with two
