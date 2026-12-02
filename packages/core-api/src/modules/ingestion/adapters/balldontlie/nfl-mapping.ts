@@ -145,13 +145,13 @@ export function toNflFieldParticipants(games: readonly NflGame[]): ProviderParti
  * its matches from (#1728). Whether a game is at a neutral site is its slot's (#2154), not the feed's.
  */
 export function toNflScheduledGames(games: readonly NflGame[]): ProviderScheduledGame[] {
-  return games.map(toNflScheduledGame);
+  return games.map((game) => ({ ...toNflScheduledGame(game), roundNumber: 1 }));
 }
 
+/** A game as scheduled, naming no round: its caller says where it is played. */
 function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
   return {
     games: [{ providerGameId: String(required(game.id, game.id, 'id')), gameNumber: 1 }],
-    roundNumber: 1,
     homeTeamExternalId: participantFeedId(required(required(game.home_team, game.id, 'home_team').id, game.id, 'home_team.id')),
     awayTeamExternalId: participantFeedId(required(required(game.visitor_team, game.id, 'visitor_team').id, game.id, 'visitor_team.id')),
     scheduledAt: new Date(required(game.date, game.id, 'date')),
@@ -225,9 +225,10 @@ function conferenceOrder(participant: ProviderParticipant): number {
 }
 
 /**
- * The postseason's games with both teams decided, each in its round (#1728). The vendor numbers
- * postseason weeks with a gap before the Super Bowl, so a game's round is its week's place among
- * the weeks played so far. A game with a team the field does not have (an all-star game) is left out.
+ * The postseason's games with both teams decided (#1728), each with its slot code (`POST:3`), which
+ * names its round through the Season slot it maps to (#2341): no round is counted from the weeks,
+ * whose numbers have a gap before the Super Bowl. A game with no code names no round and is left
+ * for the slate to leave out. A game with a team the field does not have (an all-star game) is left out.
  */
 function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlySet<string>): ProviderScheduledGame[] {
   const decided = games.filter((game) => {
@@ -235,9 +236,10 @@ function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlyS
     const away = game.visitor_team?.id;
     return home !== undefined && away !== undefined && fieldTeamIds.has(participantFeedId(home)) && fieldTeamIds.has(participantFeedId(away));
   });
-  const weekOf = (game: NflGame): number => required(game.week, game.id, 'week');
-  const weeks = [...new Set(decided.map(weekOf))].sort((left, right) => left - right);
-  return decided.map((game) => ({ ...toNflScheduledGame(game), roundNumber: weeks.indexOf(weekOf(game)) + 1 }));
+  return decided.map((game) => {
+    const slotCode = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
+    return { ...toNflScheduledGame(game), ...(slotCode !== null && { slotCode }) };
+  });
 }
 
 /** Each game's teams, state and score, for the GAME live-score category. */

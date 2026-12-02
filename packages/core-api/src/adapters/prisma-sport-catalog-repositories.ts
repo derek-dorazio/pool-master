@@ -359,7 +359,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
           slotMappings: {
             where: { matchType: PrismaSlotProviderMatchType.PROVIDER_CODE, slot: { seasonSlots: { some: { eventSlot: { sportEventId } } } } },
-            select: { providerValue: true },
+            select: { providerValue: true, slot: { select: { seasonSlots: { where: { eventSlot: { sportEventId } }, select: { id: true } } } } },
             orderBy: { providerValue: 'asc' },
           },
         } } } } } },
@@ -374,7 +374,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // A Season has one provider id per league mapping (the mappings' season and provider key).
       providerSeasonId: league.seasonMappings.at(0)?.providerSeasonId ?? null,
       eventGrouping: competition.eventGrouping,
-      providerSlotCodes: league.slotMappings.flatMap((slot) => (slot.providerValue === null ? [] : [slot.providerValue])),
+      // Each code with the event's Season slot of the definition it names (#2341).
+      slotCodes: league.slotMappings.flatMap(({ providerValue, slot }) => (providerValue === null ? [] : slot.seasonSlots.map((seasonSlot) => ({ seasonSlotId: seasonSlot.id, code: providerValue })))),
     };
   }
 

@@ -53,7 +53,7 @@ describe('where a synced event is read at its provider (#2004, #2338)', () => {
 });
 
 describe('the id a sync asks its provider by (#2338)', () => {
-  const scope = { providerSeasonId: '2027', providerSlotCodes: ['REG:5'] };
+  const scope = { providerSeasonId: '2027', slotCodes: [{ seasonSlotId: 'slot-REG:5', code: 'REG:5' }] };
 
   it('is the event\'s own id at the provider when it has one, whatever its scope', () => {
     expect(feedEventIdOf({ providerId: 'balldontlie', externalId: '1133' }, scope)).toBe('1133');
@@ -64,7 +64,7 @@ describe('the id a sync asks its provider by (#2338)', () => {
   });
 
   it('is none for an event with no own id and no slot code or Season id to read it by', () => {
-    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, providerSlotCodes: [] })).toBeNull();
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, slotCodes: [] })).toBeNull();
     expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, providerSeasonId: null })).toBeNull();
     expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, null)).toBeNull();
   });

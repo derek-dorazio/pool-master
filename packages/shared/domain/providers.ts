@@ -58,7 +58,12 @@ export interface SportEventProviderMapping {
 export interface ProviderEventScope {
   providerLeagueCode: string;
   providerSeasonId: string | null;
-  providerSlotCodes: readonly string[];
+  /**
+   * The provider's code for each of the event's Season slots placed by code (`REG:5`, `POST:3`),
+   * under the league's selected provider mapping (#2182): what its games are read by, and the slot
+   * (and so the round) a coded game is in (#2341). Empty for an event placed by name or window.
+   */
+  slotCodes: ReadonlyArray<{ seasonSlotId: string; code: string }>;
   /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its codes. */
   eventGrouping: EventGrouping;
 }
@@ -98,9 +103,9 @@ export function eventFeedRef(event: {
  * event found by its Season slots, its Season's provider id, which its slots' codes are read
  * under. Null when it has neither, so nothing can read it.
  */
-export function feedEventIdOf(ref: EventFeedRef, scope: Pick<ProviderEventScope, 'providerSeasonId' | 'providerSlotCodes'> | null): string | null {
+export function feedEventIdOf(ref: EventFeedRef, scope: Pick<ProviderEventScope, 'providerSeasonId' | 'slotCodes'> | null): string | null {
   if (ref.externalId !== null) return ref.externalId;
-  return scope === null || scope.providerSlotCodes.length === 0 ? null : scope.providerSeasonId;
+  return scope === null || scope.slotCodes.length === 0 ? null : scope.providerSeasonId;
 }
 
 /** The sync kinds one event runs: its FIELD and its SCORES; a league's EVENTS is synced by league. */
