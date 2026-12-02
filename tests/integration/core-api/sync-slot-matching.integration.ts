@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Prisma } from '@prisma/client';
-import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -156,6 +156,45 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
     await runSync(buildSync({ events: [week('2027-10-09T00:15:00Z')] }), league.id);
     expect(await reopens()).toEqual([{ payload: { sportEventId: eventIds[0] } }]);
+  });
+
+  it('keeps a COMPLETED week\'s dates when the feed still codes a late game to it, and raises one WARNING SLOT_CHANGED_AFTER_COMPLETED for its event, seen again on the next sync (#2351)', async () => {
+    const { league, slotIds } = await footballLeague([{ code: 'REG:5' }]);
+    const week = (end: string) => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play('REG:5', '2027-10-07T00:15:00Z', end)]);
+    await runSync(buildSync({ events: [week('2027-10-12T00:15:00Z')] }), league.id);
+    const slotId = slotIds.get('REG:5');
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: SeasonSlotStatus.COMPLETED } });
+    const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotId }, select: { sportEventId: true } });
+    const sync = buildSync({ events: [week('2027-12-02T01:15:00Z')] });
+
+    await runSync(sync, league.id);
+    await runSync(sync, league.id);
+
+    const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId } });
+    expect([slot.startsAt, slot.endsAt]).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-12T00:15:00Z')]);
+    const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED } });
+    expect(findings.map((finding) => [finding.sportEventId, finding.severity, finding.providerId, finding.status, finding.seenCount])).toEqual([
+      [sportEventId, ProviderSyncFindingSeverity.WARNING, null, ProviderSyncFindingStatus.OPEN, 2],
+    ]);
+  });
+
+  it('reads and writes the same statements to sync completed weeks with late games, however many weeks there are (#2351)', async () => {
+    const syncOver = async (weeks: number) => {
+      const codes = Array.from({ length: weeks }, (_, index) => `REG:${String(index + 1)}`);
+      const { league } = await weekLeague(codes);
+      const day = (index: number) => `2027-09-${String(10 + index).padStart(2, '0')}`;
+      const slate = { events: [seasonSlateEvent('2027', 'NFL 2027 Regular Season', codes.map((code, index) => play(code, `${day(index)}T00:20:00Z`, `${day(index)}T04:00:00Z`, `NFL Week ${String(index + 1)}`)))] };
+      const sync = buildSync(slate);
+      await runSync(sync, league.id);
+      await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { sportLeagueId: league.id }, data: { status: SeasonSlotStatus.COMPLETED } });
+      slate.events = [seasonSlateEvent('2027', 'NFL 2027 Regular Season', codes.map((code, index) => play(code, `${day(index)}T00:20:00Z`, '2027-12-02T04:00:00Z', `NFL Week ${String(index + 1)}`)))];
+      return recordStatements(() => runSync(sync, league.id));
+    };
+
+    const few = await syncOver(2);
+    const many = await syncOver(6);
+
+    expect(statementCounts(many.statements)).toEqual(statementCounts(few.statements));
   });
 
   it('makes an event per week when the week slots\' competition groups an event per slot, and one event over both weeks when it groups one event (#2182)', async () => {

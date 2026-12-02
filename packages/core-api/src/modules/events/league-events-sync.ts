@@ -70,7 +70,7 @@ export interface LeagueEventsSyncOptions {
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'resolveOfSource' | 'checkRunOutcome'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'checkRunOutcome'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
@@ -324,6 +324,20 @@ export class LeagueEventsSync {
       sportEventId: null,
       providerValue: gameId,
       providerValueName: eventName,
+    })));
+    // A COMPLETED slot the feed still places a late game in keeps its dates (#2351): one finding per
+    // event, the subject the slot status path raises it on, so the two never open two. Unlike that
+    // path it is raised whatever the event's automatic lifecycle: the import dates slots from the
+    // feed either way, so a game the feed moved out of a finished slot is news to the root admin
+    // who keeps that event's slots by hand too.
+    if (imported.changedAfterCompletedEventIds.length > 0) await this.options.findings.raise(imported.changedAfterCompletedEventIds.map((sportEventId) => ({
+      kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId,
+      providerId: null,
+      providerValue: null,
+      providerValueName: null,
     })));
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);

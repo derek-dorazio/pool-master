@@ -67,6 +67,7 @@ import {
   type SyncSeasonSlot,
   EventGrouping,
   ProviderEventIdKind,
+  MatchFormat,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -210,6 +211,11 @@ export interface ProviderSeasonImport {
    * they hold no provider event id, so they are kept current by these.
    */
   slateEvents: ReadonlyMap<string, string>;
+  /**
+   * The events with a COMPLETED slot the feed still places a game in outside its dates (#2351):
+   * the slot keeps its dates, and each event raises one SLOT_CHANGED_AFTER_COMPLETED.
+   */
+  changedAfterCompletedEventIds: string[];
 }
 
 /** One synced event whose details its provider changed, and which details (#1727). */
@@ -446,6 +452,7 @@ export class SportEventService {
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
     const rescheduledEventIds = new Set<string>();
+    const changedAfterCompleted = new Set<string>();
     const confirmedWindows = new Set<string>();
     const placed: ProviderSeasonImport['placed'] = [];
     const unplaced: ProviderSeasonImport['unplaced'] = [];
@@ -481,9 +488,13 @@ export class SportEventService {
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
         const change = slotDatesChange(slot, play);
-        if (change !== null) slotDates.push({ seasonSlotId: slot.seasonSlotId, ...change });
-        // A played slot the feed moved later may move live contests' cutoffs back past now (#2015).
-        if (change !== null && slot.sportEventId !== null && slot.startsAt !== null && change.startsAt > slot.startsAt) rescheduledEventIds.add(slot.sportEventId);
+        // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
+        if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.add(slot.sportEventId);
+        if (change?.kind === 'MOVE') {
+          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
+          // A played slot the feed moved later may move live contests' cutoffs back past now (#2015).
+          if (slot.sportEventId !== null && slot.startsAt !== null && change.startsAt > slot.startsAt) rescheduledEventIds.add(slot.sportEventId);
+        }
         // The feed placed the event's own game in a best-guess window: the window is now the feed's.
         if (slot.window?.status === SlotWindowStatus.TENTATIVE) confirmedWindows.add(slot.seasonSlotId);
       }
@@ -535,7 +546,7 @@ export class SportEventService {
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: input.sportLeagueSeasonId,
           providerId: input.providerId,
-          plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt })),
+          plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt, matchFormat: slot.matchFormat })),
           unplayedSeasonSlotIds: unplayed.map((slot) => slot.seasonSlotId),
           sessionRounds: rounds,
         }));
@@ -576,6 +587,7 @@ export class SportEventService {
         alreadyStartedCount: skipped.filter((row) => row.reason === 'ALREADY_STARTED').length,
         slotsLinkedCount: eventSlots.length,
         slotDatesChangedCount: slotDates.length,
+        changedAfterCompletedEventIds: [...changedAfterCompleted],
         unmatchedCodes: [...unmatched.keys()],
         // Provider events whose games carry no place at all, which no slot mapping can place.
         noCodeCount: input.providerEvents.filter((providerEvent) => providerEvent.providerSlots.length === 0).length,
@@ -591,7 +603,7 @@ export class SportEventService {
       ...slotEventNames,
       ...written.flatMap(({ event }, index) => (editionNames[index] === null ? [] : [[event.id, editionNames[index]] as const])),
     ]);
-    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents };
+    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompletedEventIds: [...changedAfterCompleted] };
   }
 
   /**
@@ -1190,9 +1202,9 @@ function onlyOne(summaries: readonly SportEventAdminSummary[]): SportEventAdminS
 
 /**
  * A provider event as a new edition, with the provider's id for it (#2004), on the Season slots its
- * games matched (#2005): its dates are those slots', which are their games'. The rounds follow the
- * dates unless a round count is given, which falls back to sequential days, so `rounds` always
- * matches the rounds created.
+ * games matched (#2005): its dates are those slots', which are their games'. Its rounds are its
+ * sessions where it lists them, one per head-to-head slot (#2355), else the feed's round count on
+ * sequential days, so `rounds` always matches the rounds created.
  */
 function providerEdition(
   input: ProviderEventDetail & {
@@ -1201,8 +1213,8 @@ function providerEdition(
     sportLeagueSeasonId: string;
     providerId: string;
     rounds?: number;
-    /** The free slots its games matched, at least one, each with its games' span. */
-    plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
+    /** The free slots its games matched, at least one, each with its games' span and its definition's match format. */
+    plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date; matchFormat: MatchFormat }>;
     /** The other free slots of a one-event competition, which no game has reached yet; they date nothing. */
     unplayedSeasonSlotIds?: readonly string[];
     /** The sessions it plays as Rounds, numbered, for an event that lists sessions (#2045); at least one. */
@@ -1211,11 +1223,16 @@ function providerEdition(
 ): NewEdition {
   const dates = eventDatesFromSlots(input.plays);
   if (dates === null) throw new Error(`Provider event ${input.externalId} matched no slot.`);
+  // A head-to-head slot is one round of its event (#2355): two sides meet in it, so its model, not
+  // the feed, says how many rounds it is; an event over several slots has a round per slot.
+  const headToHead = input.plays.every((play) => play.matchFormat === MatchFormat.HEAD_TO_HEAD);
   const schedule = input.sessionRounds !== undefined
     ? input.sessionRounds.map(({ roundNumber, session }) => ({ roundNumber, scheduledDate: session.startsAt }))
-    : input.rounds === undefined
-      ? providerEventRoundSchedule(dates.startDate, dates.endDate)
-      : dailyRoundSchedule(input.rounds, dates.startDate);
+    : headToHead
+      ? dailyRoundSchedule(1, dates.startDate)
+      : input.rounds === undefined
+        ? providerEventRoundSchedule(dates.startDate, dates.endDate)
+        : dailyRoundSchedule(input.rounds, dates.startDate);
   return {
     event: {
       // A slate's id names none of our events (#2338): its events are found by their slots.
