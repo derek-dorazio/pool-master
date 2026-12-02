@@ -27,9 +27,8 @@ export function RatingProfileDialog({ profile, onClose }: {
       facts={facts}
       mode="view"
       onCancel={onClose}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
+      // Always open while shown, so the only change it can ask for is to close.
+      onOpenChange={onClose}
       open
       testId={testId}
       title={words.name}

@@ -10,7 +10,6 @@ const STANDARD: PlatformRatingProfileSummary = { id: 'standard', code: 'STANDARD
 
 const repository: PlatformRatingProfileRepository = {
   findAll: async () => [STANDARD],
-  findById: async (id) => (id === STANDARD.id ? STANDARD : null),
   exists: async (id) => id === STANDARD.id,
 };
 

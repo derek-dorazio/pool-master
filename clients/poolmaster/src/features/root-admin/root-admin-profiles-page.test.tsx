@@ -142,7 +142,7 @@ describe('RootAdminProfilesPage', () => {
     expect(await screen.findByText(/^Not written yet/)).toBeInTheDocument();
   });
 
-  it('lists each scoring profile by its seeded name with what each stat earns in box score order and its use, and opens it to read only, with the sport leagues naming it', async () => {
+  it('lists each scoring profile by its seeded name with what each stat earns in box score order and its use, and opens it to read only, with the sport leagues naming it, and Escape closes it', async () => {
     seed();
     renderPage();
 
@@ -177,7 +177,7 @@ describe('RootAdminProfilesPage', () => {
     await waitFor(() => expect(screen.queryByTestId('root-admin-scoring-profile-dialog')).not.toBeInTheDocument());
   });
 
-  it('lists each rating profile by its seeded name with its window, fill and use, and opens it to read only, with the sport leagues naming it', async () => {
+  it('lists each rating profile by its seeded name with its window, fill and use, and opens it to read only, with the sport leagues naming it, and Escape closes it', async () => {
     seed();
     renderPage();
 
@@ -191,6 +191,9 @@ describe('RootAdminProfilesPage', () => {
     expect(within(dialog).getByTestId('root-admin-rating-profile-dialog-fill')).toHaveTextContent('100% of the position baseline');
     expect(await within(dialog).findByTestId('root-admin-rating-profile-dialog-leagues-nfl')).toHaveTextContent('NFL');
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-rating-profile-dialog')).not.toBeInTheDocument());
   });
 
   it('refuses a new pricing profile with no description before it asks the server', async () => {

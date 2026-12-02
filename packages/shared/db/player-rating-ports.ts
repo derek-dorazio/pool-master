@@ -91,7 +91,6 @@ export interface PlatformRatingProfileSummary extends PlatformRatingProfile {
 export interface PlatformRatingProfileRepository {
   /** Every profile, by code, each with its sport league count. Two reads, however many. */
   findAll(): Promise<PlatformRatingProfileSummary[]>;
-  findById(id: string): Promise<PlatformRatingProfileSummary | null>;
   /** Whether a profile with this id exists. */
   exists(id: string): Promise<boolean>;
 }
