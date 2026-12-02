@@ -130,6 +130,8 @@ export class LeagueService {
     // #202 — `input.createdBy` is not written to the League. It is the userId that
     // becomes the first COMMISSIONER membership below, which is the authoritative
     // record of who runs the league (§12).
+    // Read outside the transaction, so the request's read of the creator is shared (#2405).
+    const creator = await this.deps.users.findById(input.createdBy);
     // One transaction (#2405): a creator whose team cannot be made leaves no league behind.
     const { league, membership } = await this.deps.joins.run(async (repos) => {
       const league = await repos.leagues.create({
@@ -153,7 +155,7 @@ export class LeagueService {
         userId: input.createdBy,
         squadRepo: repos.squads,
         squadMembershipRepo: repos.squadMemberships,
-        users: this.deps.users,
+        owner: creator,
         logger: this.logger,
       });
       return { league, membership };

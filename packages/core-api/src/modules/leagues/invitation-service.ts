@@ -576,6 +576,8 @@ export class InvitationService {
       throw new InvitationInvalidError('League no longer exists', 'LEAGUE_NOT_FOUND');
     }
     this.requireActiveLeague(league, 'accept');
+    // Read outside the transaction, so the request's read of the joiner is shared (#2405).
+    const joiner = await this.deps.users.findById(userId);
     // One transaction (#2405): the membership, the team and the use land together, and the use is
     // counted by the database, so a failed team step counts nothing and a link's last use goes to
     // one taker. The emails and the joined notice follow the commit, never a join that rolled back.
@@ -606,7 +608,7 @@ export class InvitationService {
         userId,
         squadRepo: repos.squads,
         squadMembershipRepo: repos.squadMemberships,
-        users: this.deps.users,
+        owner: joiner,
         logger: this.logger,
       });
       return { membership, used };
