@@ -10,6 +10,7 @@ import {
   ProviderSyncFindingStatus,
   type ProviderSyncFindingSeverity,
   type ProviderSyncKind,
+  type SlotKind,
   type Sport,
 } from './enums';
 
@@ -24,6 +25,10 @@ export interface ProviderSyncFindingSubject {
   providerValue: string | null;
   /** The sync a SYNC_FAILED finding is about (#2092); no other kind has one, so it is left out. */
   syncKind?: ProviderSyncKind | null;
+  /** Our own participant the finding is about, for a kind that declares it (#2347); left out otherwise. */
+  participantId?: string | null;
+  /** Our own Season slot the finding is about, for a kind that declares it (#2347); left out otherwise. */
+  seasonSlotId?: string | null;
 }
 
 /** The sync raising a finding: its subject, how serious it is, and the feed's name for the value. */
@@ -57,6 +62,10 @@ export interface ProviderSyncFinding {
   providerValueName: string | null;
   /** The sync a SYNC_FAILED finding is about; null for every other kind. */
   syncKind: ProviderSyncKind | null;
+  /** Our own participant it is about (a PLAYER_RATING_HISTORY_MISSING finding's team); null for other kinds. */
+  participant: { id: string; name: string } | null;
+  /** Our own Season slot it is about; null for kinds that name none. */
+  seasonSlot: ProviderSyncFindingSeasonSlot | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -65,6 +74,15 @@ export interface ProviderSyncFinding {
   statusChangedAt: Date;
   /** Null when the sync set its status, or the admin's account is gone. */
   statusChangedBy: ProviderSyncFindingChanger | null;
+}
+
+/** A finding's Season slot, named as the screens name a slot. */
+export interface ProviderSyncFindingSeasonSlot {
+  id: string;
+  /** The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind. */
+  name: string | null;
+  slotKind: SlotKind;
+  weekNumber: number | null;
 }
 
 /** A root admin's status change: WAIVED needs a note; the others clear it. */
@@ -113,6 +131,66 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: [ProviderSyncFindingAction.RERUN_RATINGS],
 };
+
+/** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
+export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId';
+
+/**
+ * Each kind's own-row subject columns (#2347): a kind about one of our rows names it here, and
+ * every raise of the kind sets exactly these. A kind with none names our rows by no column, and
+ * our ids never go into `providerValue`, which holds only what a feed sent.
+ */
+const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSyncFindingOwnSubject[]>> = {
+  [ProviderSyncFindingKind.UNMAPPED_PARTICIPANT]: [],
+  [ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING]: [],
+  [ProviderSyncFindingKind.SEASON_MISSING]: [],
+  [ProviderSyncFindingKind.PROVIDER_RATE_LIMITED]: [],
+  [ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS]: [],
+  [ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES]: [],
+  [ProviderSyncFindingKind.GAMES_NOT_SYNCED]: [],
+  [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: [],
+  [ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN]: [],
+  [ProviderSyncFindingKind.SLOT_NAME_UNMATCHED]: [],
+  [ProviderSyncFindingKind.SLOT_NAME_AMBIGUOUS]: [],
+  [ProviderSyncFindingKind.SLOT_SEASON_COMPETITION_MISSING]: [],
+  [ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]: [],
+  [ProviderSyncFindingKind.GAMES_UNPLACED]: [],
+  [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: [],
+  [ProviderSyncFindingKind.FIELD_HAS_NO_ORDER]: [],
+  [ProviderSyncFindingKind.GAME_UNKNOWN]: [],
+  [ProviderSyncFindingKind.GAME_ID_REISSUED]: [],
+  [ProviderSyncFindingKind.GAME_MOVED]: [],
+  [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME]: [],
+  [ProviderSyncFindingKind.SYNC_FAILED]: [],
+  [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: [],
+  [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
+  [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: [],
+  [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
+  [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],
+  [ProviderSyncFindingKind.GAME_OVERDUE]: [],
+  [ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN]: [],
+  [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [],
+  [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [],
+  [ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]: [],
+  [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
+  [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: ['participantId'],
+};
+
+/**
+ * Why a raise's own-row subject does not fit its kind, or null when it does: it leaves out a
+ * column its kind declares, or sets one its kind does not.
+ */
+export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindingSubject, 'kind' | ProviderSyncFindingOwnSubject>): string | null {
+  const declared = KIND_OWN_SUBJECTS[raise.kind];
+  for (const column of ['participantId', 'seasonSlotId'] as const) {
+    const set = raise[column] !== undefined && raise[column] !== null;
+    if (declared.includes(column) && !set) return `${raise.kind} names its ${column}, and the raise leaves it out`;
+    if (!declared.includes(column) && set) return `${raise.kind} has no ${column}, and the raise sets one`;
+  }
+  return null;
+}
 
 /**
  * What an admin can do with a finding, in the dialog's order: an OPEN one can be fixed by its

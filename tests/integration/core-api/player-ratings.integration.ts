@@ -163,8 +163,8 @@ const ratingsOf = async (sportLeagueId: string) => (await getPrisma().sportLeagu
 
 const historyFindings = (sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
   where: { sportLeagueId, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING },
-  select: { id: true, status: true, severity: true, providerValue: true, providerValueName: true },
-  orderBy: { providerValueName: 'asc' },
+  select: { id: true, status: true, severity: true, participantId: true, providerValue: true, providerValueName: true },
+  orderBy: { participant: { name: 'asc' } },
 });
 
 describe('rating a league\'s players', () => {
@@ -192,7 +192,7 @@ describe('rating a league\'s players', () => {
     expect(await ratingsOf(league.id)).toEqual(first);
   });
 
-  it('counts a completed Game with no box score as 0 and raises one WARNING for its team, keyed by the team; a run after the box score arrives resolves it', async () => {
+  it('counts a completed Game with no box score as 0 and raises one WARNING for its team, naming the team as its participant and no feed value; a run after the box score arrives resolves it', async () => {
     const { league, teams, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
     await boxScore(1, () => 12);
 
@@ -200,7 +200,7 @@ describe('rating a league\'s players', () => {
     // 0, 12, 10, 10 with the 0 dropped.
     expect((await ratingsOf(league.id)).map((row) => row.rating)).toEqual([10.67, 10.67]);
     expect(await historyFindings(league.id)).toEqual(teams.map((team) => expect.objectContaining({
-      status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, providerValue: team.id, providerValueName: team.name,
+      status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, participantId: team.id, providerValue: null, providerValueName: null,
     })));
 
     await boxScore(2, () => 12);

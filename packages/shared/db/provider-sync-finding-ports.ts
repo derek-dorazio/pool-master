@@ -23,6 +23,8 @@ export interface ProviderSyncFindingResolveFilter {
   exceptSportLeagueIds?: readonly string[];
   /** Every value but these (#2223): the feed ids a check still finds. */
   exceptProviderValues?: readonly string[];
+  /** Every participant but these (#2347): our own participants a check still finds. */
+  exceptParticipantIds?: readonly string[];
 }
 
 /** A sport league's OPEN findings of one severity, for the Sports page. */

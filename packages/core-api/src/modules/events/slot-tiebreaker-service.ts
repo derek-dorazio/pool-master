@@ -187,5 +187,6 @@ function replacedFinding(slot: SlotTiebreakerState, sportEventId: string): Provi
     providerId: null,
     providerValue: null,
     providerValueName: null,
+    seasonSlotId: slot.seasonSlotId,
   };
 }

@@ -20,7 +20,7 @@ const LEAGUE: RatingLeague = {
 };
 
 const rosterRow = (participantId: string, teamParticipantId: string, overrides: Partial<RatingRosterRow> = {}): RatingRosterRow => ({
-  rosterRowId: `row-${participantId}`, participantId, teamParticipantId, teamName: `Team ${teamParticipantId}`, baselineRating: 10, rating: null, ratingAsOfSeasonSlotId: null, ...overrides,
+  rosterRowId: `row-${participantId}`, participantId, teamParticipantId, baselineRating: 10, rating: null, ratingAsOfSeasonSlotId: null, ...overrides,
 });
 const sideOf = (teamParticipantId: string) => `side-${teamParticipantId}`;
 const game = (id: string, teams: string[], sportEventId = 'event-1'): RatingWindowGame => ({
@@ -79,10 +79,10 @@ function ratingStore(input: {
     findFieldRatings: async () => new Map(),
   };
   const raised: ProviderSyncFindingRaise[] = [];
-  const resolved: { kind: string; sportLeagueId: string; exceptProviderValues: readonly string[] }[] = [];
+  const resolved: { kind: string; sportLeagueId: string; exceptParticipantIds: readonly string[] }[] = [];
   const findings = {
     raise: async (raises: readonly ProviderSyncFindingRaise[]) => { raised.push(...raises); },
-    resolveOfLeague: async (input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptProviderValues: readonly string[] }) => { resolved.push(input); return 0; },
+    resolveOfLeague: async (input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptParticipantIds: readonly string[] }) => { resolved.push(input); return 0; },
   };
   const service = new PlayerRatingService({ ratings, domainEvents: testDomainEvents(), findings, now: () => NOW });
   return { service, written, raised, resolved, scoresAsked };
@@ -221,7 +221,7 @@ describe('PlayerRatingService.rateLeague over a player\'s window', () => {
 });
 
 describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
-  it('counts a Game with no stats as 0 and raises one warning per team missing history, keyed by the team, resolving the rest', async () => {
+  it('counts a Game with no stats as 0 and raises one warning per team missing history, naming the team as its participant, resolving the rest', async () => {
     const store = ratingStore({
       roster: [rosterRow('p1', 'team-a'), rosterRow('p2', 'team-a'), rosterRow('p3', 'team-b')],
       games: [game('g2', ['team-a', 'team-b']), game('g1', ['team-a', 'team-b'])],
@@ -237,10 +237,11 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
       sportLeagueId: 'league-1',
       sportEventId: null,
       providerId: null,
-      providerValue: team,
-      providerValueName: `Team ${team}`,
+      providerValue: null,
+      providerValueName: null,
+      participantId: team,
     })));
-    expect(store.resolved).toEqual([{ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptProviderValues: ['team-a', 'team-b'] }]);
+    expect(store.resolved).toEqual([{ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-a', 'team-b'] }]);
   });
 
   it('counts a Game with stats but no scores under the composite as 0 and writes its scoring with the ratings, by event, raising nothing', async () => {
@@ -253,7 +254,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
 
     await expect(store.service.rateLeague('league-1')).resolves.toMatchObject({ teamsMissingHistory: 0, gamesQueuedForScoring: 2 });
     expect(store.raised).toEqual([]);
-    expect(store.resolved).toEqual([expect.objectContaining({ exceptProviderValues: [] })]);
+    expect(store.resolved).toEqual([expect.objectContaining({ exceptParticipantIds: [] })]);
     expect(store.written[0]?.jobs).toEqual([expect.objectContaining({
       type: BackgroundJobType.SCORE_GAME_PLAYERS,
       payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g2', 'g3'] },

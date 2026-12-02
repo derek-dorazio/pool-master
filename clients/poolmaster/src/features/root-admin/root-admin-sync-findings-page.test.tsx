@@ -41,6 +41,8 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     providerValue: 'golfer-77',
     providerValueName: 'Ludvig Aberg',
     syncKind: null,
+    participant: null,
+    seasonSlot: null,
     waiveNote: null,
     firstSeenAt: '2026-11-20T12:00:00.000Z',
     lastSeenAt: '2026-11-23T12:00:00.000Z',
@@ -70,7 +72,7 @@ const SLOT_CHOICES = [
 ] as const;
 const RATING_HISTORY = finding({
   id: 'finding-6', kind: 'PLAYER_RATING_HISTORY_MISSING', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
-  provider: null, providerValue: 'team-chiefs', providerValueName: 'Kansas City Chiefs', actions: ['RERUN_RATINGS', 'RESOLVE', 'WAIVE'],
+  provider: null, providerValue: null, providerValueName: null, participant: { id: 'team-chiefs', name: 'Kansas City Chiefs' }, actions: ['RERUN_RATINGS', 'RESOLVE', 'WAIVE'],
 });
 const WAIVED = finding({
   id: 'finding-3', status: 'WAIVED', providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',

@@ -30451,7 +30451,7 @@ export interface components {
                 id: string;
                 name: string;
             } | null;
-            /** @description What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. */
+            /** @description What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`. */
             providerValue: string | null;
             /** @description The feed's own name for that value, when it sent one. */
             providerValueName: string | null;
@@ -30460,6 +30460,26 @@ export interface components {
              * @enum {string|null}
              */
             syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES" | null;
+            /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind. */
+            participant: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /** @description Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind. */
+            seasonSlot: {
+                /** Format: uuid */
+                id: string;
+                /** @description The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind. */
+                name: string | null;
+                /**
+                 * @description What kind of slot it is, for the word a screen shows when it has no name.
+                 * @enum {string}
+                 */
+                slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
+                /** @description For a WEEK slot, its week; null otherwise. */
+                weekNumber: number | null;
+            } | null;
             /** @description Why it was waived; set only while WAIVED. */
             waiveNote: string | null;
             /**
@@ -30578,7 +30598,7 @@ export interface components {
                     id: string;
                     name: string;
                 } | null;
-                /** @description What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. */
+                /** @description What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`. */
                 providerValue: string | null;
                 /** @description The feed's own name for that value, when it sent one. */
                 providerValueName: string | null;
@@ -30587,6 +30607,26 @@ export interface components {
                  * @enum {string|null}
                  */
                 syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES" | null;
+                /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind. */
+                participant: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                } | null;
+                /** @description Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind. */
+                seasonSlot: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind. */
+                    name: string | null;
+                    /**
+                     * @description What kind of slot it is, for the word a screen shows when it has no name.
+                     * @enum {string}
+                     */
+                    slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
+                    /** @description For a WEEK slot, its week; null otherwise. */
+                    weekNumber: number | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -30660,7 +30700,7 @@ export interface components {
                     id: string;
                     name: string;
                 } | null;
-                /** @description What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. */
+                /** @description What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`. */
                 providerValue: string | null;
                 /** @description The feed's own name for that value, when it sent one. */
                 providerValueName: string | null;
@@ -30669,6 +30709,26 @@ export interface components {
                  * @enum {string|null}
                  */
                 syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES" | null;
+                /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind. */
+                participant: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                } | null;
+                /** @description Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind. */
+                seasonSlot: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind. */
+                    name: string | null;
+                    /**
+                     * @description What kind of slot it is, for the word a screen shows when it has no name.
+                     * @enum {string}
+                     */
+                    slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
+                    /** @description For a WEEK slot, its week; null otherwise. */
+                    weekNumber: number | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**

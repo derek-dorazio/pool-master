@@ -157,6 +157,8 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           { id: 'league', label: 'Sport league', value: finding.sportLeague.name, testId: `${testId}-league` },
           { id: 'event', label: 'Event', value: finding.sportEvent?.name ?? NONE, testId: `${testId}-event` },
           { id: 'provider', label: 'Provider', value: finding.provider?.name ?? NONE, testId: `${testId}-provider` },
+          ...(finding.participant === null ? [] : [{ id: 'participant', label: 'Participant', value: finding.participant.name, testId: `${testId}-participant` }]),
+          ...(finding.seasonSlot === null ? [] : [{ id: 'slot', label: 'Slot', value: slotLabel(finding.seasonSlot), testId: `${testId}-slot` }]),
           { id: 'value', label: 'Feed value', value: finding.providerValue ?? NONE, detail: finding.providerValueName ?? undefined, testId: `${testId}-value` },
           ...(finding.syncKind === null ? [] : [{ id: 'sync', label: 'Sync', value: enumLabel('ProviderSyncKind', finding.syncKind), testId: `${testId}-sync` }]),
           { id: 'first-seen', label: 'First seen', value: <DateDisplay value={finding.firstSeenAt} />, testId: `${testId}-first-seen` },

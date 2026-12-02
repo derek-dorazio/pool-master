@@ -23,6 +23,7 @@ import {
   ProviderSyncRunStatus,
   providerSourceIdOf,
   providerSyncFindingActions,
+  providerSyncFindingSubjectMismatch,
   RESOLVED_SYNC_FINDING_RETENTION_DAYS,
   SlotKind,
   Sport,
@@ -166,6 +167,44 @@ describe('providerSyncFindingActions for missing rating history', () => {
   it('offers an OPEN rating history finding its re-run action first, then resolve and waive', () => {
     expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN }))
       .toEqual([ProviderSyncFindingAction.RERUN_RATINGS, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
+  });
+});
+
+describe('a finding kind\'s own-row subject columns', () => {
+  it('declares for every kind which of our own rows it names, the rating finding its team and the two slot findings their slot', () => {
+    // A raise naming none of our rows fits every kind but those that declare one; each of those
+    // fits once it names exactly its own column.
+    const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
+    const fitting = Object.values(ProviderSyncFindingKind).flatMap((kind) => (['participantId', 'seasonSlotId'] as const)
+      .filter((column) => providerSyncFindingSubjectMismatch({ kind, [column]: 'row-1' }) === null && providerSyncFindingSubjectMismatch({ kind }) !== null)
+      .map((column) => [kind, column]));
+
+    expect(needing.sort()).toEqual([
+      ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING,
+      ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
+      ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED,
+    ].sort());
+    expect(Object.fromEntries(fitting)).toEqual({
+      [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
+      [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
+    });
+  });
+
+  it.each([
+    ['leaves out the team its kind names', { kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING }],
+    ['sets a slot its kind does not name', { kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: 'team-1', seasonSlotId: 'slot-1' }],
+    ['leaves out the slot its kind names', { kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED }],
+    ['sets a participant on a kind about what the feed sent', { kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, participantId: 'participant-1' }],
+  ] as const)('refuses a raise that %s, writing none of its batch', async (_case, subject) => {
+    const { findings, table } = service();
+    const raise: ProviderSyncFindingRaise = {
+      severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: null, providerId: null, providerValue: null, providerValueName: null, ...subject,
+    };
+    const fine: ProviderSyncFindingRaise = { ...raise, kind: ProviderSyncFindingKind.SEASON_MISSING, participantId: null, seasonSlotId: null };
+
+    await expect(findings.raise([fine, raise])).rejects.toMatchObject({ name: 'ProviderSyncFindingSubjectError' });
+    expect(table.raised).toEqual([]);
   });
 });
 

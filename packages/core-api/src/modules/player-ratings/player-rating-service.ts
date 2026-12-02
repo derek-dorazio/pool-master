@@ -81,12 +81,11 @@ export class PlayerRatingService {
 
     // Games with stats but no scores under the composite: scored again, by event.
     const unscoredByEvent = new Map<string, Set<string>>();
-    const missingTeams = new Map<string, string>();
-    const teamNameById = new Map(rosterRows.map((row) => [row.teamParticipantId, row.teamName]));
+    const missingTeams = new Set<string>();
     for (const window of windowByRow.values()) {
       for (const { game, teamParticipantId } of window) {
         if (!gameIdsWithStats.has(game.sportEventRoundMatchGameId)) {
-          missingTeams.set(teamParticipantId, teamNameById.get(teamParticipantId) ?? '');
+          missingTeams.add(teamParticipantId);
         } else if (!scores.gameIdsScored.has(game.sportEventRoundMatchGameId)) {
           unscoredByEvent.set(game.sportEventId, (unscoredByEvent.get(game.sportEventId) ?? new Set()).add(game.sportEventRoundMatchGameId));
         }
@@ -112,19 +111,20 @@ export class PlayerRatingService {
     await this.deps.ratings.writeRatings({ writes, ratingAsOfSeasonSlotId: asOfSeasonSlotId, ratedAt: this.now(), jobs: followUps.jobs });
     followUps.queued();
 
-    await this.deps.findings.raise([...missingTeams].map(([teamParticipantId, teamName]): ProviderSyncFindingRaise => ({
+    await this.deps.findings.raise([...missingTeams].map((participantId): ProviderSyncFindingRaise => ({
       kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
       sportEventId: null,
       providerId: null,
-      providerValue: teamParticipantId,
-      providerValueName: teamName,
+      providerValue: null,
+      providerValueName: null,
+      participantId,
     })));
     await this.deps.findings.resolveOfLeague({
       kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING,
       sportLeagueId,
-      exceptProviderValues: [...missingTeams.keys()],
+      exceptParticipantIds: [...missingTeams],
     });
 
     const result = {

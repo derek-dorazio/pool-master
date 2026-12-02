@@ -45,6 +45,7 @@ import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { freshEventEdition } from '../../support/event-edition';
+import { linkTestSlot } from '../../support/test-slots';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -159,6 +160,49 @@ describe('the sync findings table', () => {
       { sportEventId: week1.id, status: ProviderSyncFindingStatus.RESOLVED },
       { sportEventId: week2.id, status: ProviderSyncFindingStatus.OPEN },
     ]));
+  });
+
+  it('keeps two slot findings on two slots of one event as two rows, each resolved on its own, and one row per slot when raised again', async () => {
+    const prisma = getPrisma();
+    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Two Slots', startDate: NOW }, select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true } });
+    const [first, second] = [await linkTestSlot(prisma, event), await linkTestSlot(prisma, event)];
+    const changed = (seasonSlotId: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id,
+      providerId: null, providerValue: null, providerValueName: null, seasonSlotId,
+    });
+    const [firstFinding] = await repository().raise([changed(first), changed(second)], NOW);
+
+    await prisma.providerSyncFinding.update({ where: { id: firstFinding.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+    await repository().raise([changed(second)], NOW);
+
+    const rows = await prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id }, select: { seasonSlotId: true, status: true, seenCount: true } });
+    expect(rows).toEqual(expect.arrayContaining([
+      { seasonSlotId: first, status: ProviderSyncFindingStatus.RESOLVED, seenCount: 1 },
+      { seasonSlotId: second, status: ProviderSyncFindingStatus.OPEN, seenCount: 2 },
+    ]));
+    expect(rows).toHaveLength(2);
+  });
+
+  it('raises a rating finding naming its team as its participant, and resolves every team\'s but those a check still finds', async () => {
+    const prisma = getPrisma();
+    const league = await golfLeague();
+    const [kept, cleared] = await Promise.all(['Kept Team', 'Cleared Team'].map((name) => prisma.participant.create({ data: { sportLeagueId: league.id, name, participantType: 'TEAM' }, select: { id: true } })));
+    const missing = (participantId: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.id, sportEventId: null,
+      providerId: null, providerValue: null, providerValueName: null, participantId,
+    });
+    await repository().raise([missing(kept.id), missing(cleared.id)], NOW);
+
+    const resolved = await repository().resolveOpen({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: league.id, exceptParticipantIds: [kept.id] }, NOW);
+
+    expect(resolved).toBe(1);
+    const rows = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { participantId: true, providerValue: true, status: true } });
+    expect(rows).toEqual(expect.arrayContaining([
+      { participantId: kept.id, providerValue: null, status: ProviderSyncFindingStatus.OPEN },
+      { participantId: cleared.id, providerValue: null, status: ProviderSyncFindingStatus.RESOLVED },
+    ]));
+    const found = (await repository().findAll()).find((finding) => finding.participant?.id === kept.id);
+    expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
   });
 
   it('refuses a waived finding with no note, as its check constraint says', async () => {
