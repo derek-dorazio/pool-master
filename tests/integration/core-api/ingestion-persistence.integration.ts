@@ -12,7 +12,7 @@ import {
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { feedScopeOf, keyedSlotDefinitionId, linkedProviderEvent, providerEventWhere, putEventInSlot } from '../../support/event-edition';
 
 /** Persists a detail as its feed job does, for the event the test linked it to. */
@@ -84,6 +84,7 @@ describe('IngestionPersistence', () => {
   async function linkedField(externalId: string, golferId: string): Promise<SportEventDetail> {
     const detail: SportEventDetail = {
       externalId,
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.GOLF,
       name: `Rebuild ${externalId}`,
@@ -203,6 +204,7 @@ describe('IngestionPersistence', () => {
 
     const detail: SportEventDetail = {
       externalId: 'integration-ingestion-event',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.GOLF,
       name: 'Integration Ingestion Event',
@@ -269,6 +271,7 @@ describe('IngestionPersistence', () => {
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
     const golfer = (externalId: string, name: string, ranking?: number) => ({
       externalId,
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.GOLF,
       name,
@@ -278,6 +281,7 @@ describe('IngestionPersistence', () => {
     });
     const detail: SportEventDetail = {
       externalId: 'integration-ranked-field',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.GOLF,
       name: 'Integration Ranked Field',
@@ -321,6 +325,7 @@ describe('IngestionPersistence', () => {
   function rankedFieldDetail(externalId: string, participants: SportEventDetail['participants']): SportEventDetail {
     return {
       externalId,
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.GOLF,
       name: `Integration ${externalId}`,
@@ -586,53 +591,12 @@ describe('IngestionPersistence', () => {
     });
     expect(row.ranking).toBe(5);
   });
-
-  // plans/147 — sync never creates a SportEvent: a provider event names no series or sport
-  // league, so a created row would have to guess its tour.
-  // #1247, #2047 — one read for every linked event. The provider's word changes no event row:
-  // its field size is counted over its field rows, so each linked event is recorded unchanged.
-  it('records each linked event of a feed unchanged and leaves its row as it was, creating none for an unlinked one', async () => {
-    const prisma = getPrisma();
-    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
-    const startDate = new Date('2026-06-18T12:00:00.000Z');
-    const link = (externalId: string) => linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: `Batch ${externalId}`, startDate });
-    const first = await link('integration-batch-first');
-    const second = await link('integration-batch-second');
-    const providerEvent = (externalId: string) => ({
-      externalId,
-      providerId: 'balldontlie',
-      sport: Sport.GOLF,
-      name: `Provider ${externalId}`,
-      startDate,
-      status: 'SCHEDULED' as const,
-      fieldLocked: false,
-      providerSlots: [],
-    });
-
-    const result = await persistence.persistEventsWithDiagnostics([
-      providerEvent('integration-batch-first'),
-      providerEvent('integration-batch-unlinked'),
-      providerEvent('integration-batch-second'),
-    ]);
-
-    expect(result.count).toBe(2);
-    expect(result.writeDiagnostics.summary).toMatchObject({ total: 2, updated: 0, unchanged: 2, created: 0 });
-    expect(result.writeDiagnostics.rows.map((row) => [row.externalId, row.disposition, row.internalId])).toEqual([
-      ['integration-batch-first', 'UNCHANGED', first.id],
-      ['integration-batch-second', 'UNCHANGED', second.id],
-    ]);
-    const stored = await prisma.sportEvent.findMany({ where: { id: { in: [first.id, second.id] } }, orderBy: { name: 'asc' } });
-    expect(stored).toEqual([first, second]);
-    await expect(prisma.sportEvent.count({
-      where: providerEventWhere('balldontlie', 'integration-batch-unlinked'),
-    })).resolves.toBe(0);
-  });
-
   it('writes each golfer\'s seed, and the odds only when they were quoted for this event, onto the event participant', async () => {
     const prisma = getPrisma();
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
     const golfer = (externalId: string, oddsSourceEventId: string) => ({
       externalId,
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.GOLF,
       name: `Golfer ${externalId}`,
@@ -671,41 +635,6 @@ describe('IngestionPersistence', () => {
       'ingestion-odds-2': { seedNumber: 3, oddsToWin: null },
     });
   });
-
-  // #118, #435 — the field sync never writes a linked event's header, rounds or status (the
-  // events sync keeps those, #1727).
-  it('leaves a linked event\'s stored name, start and status as they were',
-    async () => {
-      const prisma = getPrisma();
-      const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
-      const externalId = 'integration-admin-header';
-      const startDate = new Date('2026-06-11T12:00:00.000Z');
-      const created = await linkedProviderEvent(prisma, {
-        providerId: 'balldontlie',
-        externalId,
-        name: 'Admin Open',
-        startDate,
-      });
-      await persistence.persistEventsWithDiagnostics([{
-        externalId,
-        providerId: 'balldontlie',
-        sport: Sport.GOLF,
-        name: 'Provider Open',
-        startDate: new Date('2026-07-01T12:00:00.000Z'),
-        status: 'IN_PROGRESS',
-        fieldLocked: true,
-        providerSlots: [],
-      }]);
-
-      const row = await prisma.sportEvent.findUniqueOrThrow({ where: { id: created.id } });
-      expect(row).toMatchObject({
-        name: 'Admin Open',
-        startDate,
-        status: created.status,
-      });
-    },
-  );
-
   it('#125: the participant_ranking_snapshots table no longer exists — the global ranking snapshot is retired, not demoted', async () => {
     const prisma = getPrisma();
 

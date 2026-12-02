@@ -112,6 +112,21 @@ export const ProviderWebhookEventSetOrder = explicitOrder<ProviderWebhookEventSe
 });
 
 /**
+ * Whether a provider league sends its postseason's seeds (#2182, 10h.2c.4). A root admin loads SENT
+ * seeds into a Season's bracket seats with one press; NOT_SENT seeds are keyed in or pasted.
+ */
+export const ProviderPlayoffSeeds = {
+  SENT: 'SENT',
+  NOT_SENT: 'NOT_SENT',
+} as const;
+export type ProviderPlayoffSeeds = (typeof ProviderPlayoffSeeds)[keyof typeof ProviderPlayoffSeeds];
+/** Sent, then not sent. */
+export const ProviderPlayoffSeedsOrder = explicitOrder<ProviderPlayoffSeeds>({
+  [ProviderPlayoffSeeds.SENT]: 0,
+  [ProviderPlayoffSeeds.NOT_SENT]: 1,
+});
+
+/**
  * The phases a sport league's Season can have (#2002, plans/league-model-redesign.md §1). The
  * order below is the phases' only order.
  */
@@ -227,6 +242,24 @@ export type EventGrouping = (typeof EventGrouping)[keyof typeof EventGrouping];
 export const EventGroupingOrder = explicitOrder<EventGrouping>({
   [EventGrouping.ONE_EVENT]: 0,
   [EventGrouping.EVENT_PER_SLOT]: 1,
+});
+
+/**
+ * What a provider's id for one entry of its schedule names (#2338), as its adapter knows from the
+ * endpoint it read: one of our events (a golf tournament, a Formula 1 weekend), or a Season's slate
+ * of a game league's games, read by the Season's slot codes. A slate's id names none of our events:
+ * the events its games reach are found by their Season slots, and none of them holds the id.
+ */
+export const ProviderEventIdKind = {
+  /** The id names one of our events, which holds it as its provider event mapping. */
+  EVENT: 'EVENT',
+  /** The id names a Season's slate of games; its events are found by their Season slots. */
+  SEASON_SLATE: 'SEASON_SLATE',
+} as const;
+export type ProviderEventIdKind = (typeof ProviderEventIdKind)[keyof typeof ProviderEventIdKind];
+export const ProviderEventIdKindOrder = explicitOrder<ProviderEventIdKind>({
+  [ProviderEventIdKind.EVENT]: 0,
+  [ProviderEventIdKind.SEASON_SLATE]: 1,
 });
 
 /** Where a Season's slot is in play (#2003, plan §2), in the order it moves through them. */

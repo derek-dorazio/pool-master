@@ -8,10 +8,11 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
+import { ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
+import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import {
   SportEventNotSyncedError,
   SportProviderNotFoundError,
@@ -79,6 +80,16 @@ const EVENT_OVERVIEW: SportEventOverview = {
 };
 const contest = { id: 'c1', name: 'Sentry pick 6', status: 'OPEN', league: { id: 'l1', leagueCode: 'HOOPS', name: 'Office Hoops' }, contestTemplate: null, entryCount: 2, createdAt: AT };
 
+const SEASON_SLOT_SEATS: SeasonSlotSeats = {
+  seasonSlotId: 'slot-1',
+  editable: true,
+  sportEventId: EVENT_ID,
+  groups: [{ id: 'group-1', name: 'League' }],
+  teams: [{ participantId: 'p1', name: 'Aces' }],
+  seats: [{ id: 'seat-1', seedGroupId: 'group-1', seed: 1, matchNumber: 1, participantId: 'p1' }],
+  providerSeeds: ProviderPlayoffSeeds.SENT,
+};
+
 function fakes() {
   const fn = <T>(value: T) => jest.fn((..._args: unknown[]) => Promise.resolve(value));
   const services = {
@@ -122,6 +133,11 @@ function fakes() {
       updateMatch: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn([]),
+    },
+    seats: {
+      seasonSlotSeats: fn(SEASON_SLOT_SEATS),
+      setSeasonSlotSeats: fn(SEASON_SLOT_SEATS),
+      loadProviderSeeds: fn(SEASON_SLOT_SEATS),
     },
   };
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
@@ -567,5 +583,30 @@ describe('a slot\'s status set by hand', () => {
     expect(slotStatuses.setSlotStatus).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotId: 'slot-1', actorUserId: admin.userId }));
 
     await expect(callHandler(handlers.setEventSlotStatus, stubRequest({ params: slotParams, body: { toStatus: 'COMPLETED' } }))).rejects.toThrow('without a signed-in user');
+  });
+});
+
+describe('a Season slot\'s bracket seats', () => {
+  const slotParams = { seasonSlotId: 'slot-1' };
+
+  it('answers the seats a root admin sets or loads from the provider, each written as the signed-in root admin', async () => {
+    const { handlers, services } = fakes();
+    const seats = [{ seatId: 'seat-1', participantId: 'p1' }];
+
+    const set = await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seats }, authUser: admin }));
+    const loaded = await callHandler(handlers.loadSeasonSlotProviderSeeds, stubRequest({ params: slotParams, authUser: admin }));
+
+    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', seats, admin.userId);
+    expect(services.seats.loadProviderSeeds).toHaveBeenCalledWith('slot-1', admin.userId);
+    for (const answer of [set, loaded]) {
+      expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1', providerSeeds: ProviderPlayoffSeeds.SENT, seats: [expect.objectContaining({ id: 'seat-1', participantId: 'p1' })] }) });
+    }
+  });
+
+  it('refuses a load from the provider with no one signed in rather than record a blank actor', async () => {
+    const { handlers, services } = fakes();
+
+    await expect(callHandler(handlers.loadSeasonSlotProviderSeeds, stubRequest({ params: slotParams }))).rejects.toThrow('without a signed-in user');
+    expect(services.seats.loadProviderSeeds).not.toHaveBeenCalled();
   });
 });

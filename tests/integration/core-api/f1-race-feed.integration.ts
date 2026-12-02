@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, GameSideStatus, JobTrigger, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, GameSideStatus, JobTrigger, SeasonSlotStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
@@ -71,6 +71,7 @@ function monaco(sessions = [
 ]): ProviderEventDetailSummary & { externalId: string } {
   return {
     externalId: 'f1-1108',
+    idKind: ProviderEventIdKind.EVENT,
     name: 'Monaco Grand Prix',
     venue: 'Circuit de Monaco',
     startDate: new Date('2027-05-28T11:30:00Z'),

@@ -449,6 +449,14 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 
+    /** A root admin loads a Season slot's bracket seats from the league's provider's seeds (#2182, 10h.2c.4), then reviews them. */
+    loadSeasonSlotProviderSeeds: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSlotBracketSeatsResponse> => {
+      const slot = await services.seats.loadProviderSeeds(request.params.seasonSlotId, rootAdminUserId(request));
+      // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
+      if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
+      return { slot: toSeasonSlotBracketSeatsDto(slot) };
+    },
+
     /** A root admin starts, completes or cancels one of the event's slots (#2013); answers the event as it stands after. */
     setEventSlotStatus: async (
       request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string }; Body: SetSeasonSlotStatusRequest }>,

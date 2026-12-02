@@ -48,11 +48,20 @@ The **Non-Negotiables** above apply to every slice regardless of what it touches
 | Adds a follow-up to a change, or a new kind of change | `architecture-rules.md` §4 *Follow-up work is a domain event handler*; `testing-rules.md` §8 *Domain Event Handler Testing* |
 | Defines product behavior, use cases, or screens | `poolmaster-webapp-rules.md`, `ux-rules.md` |
 | Changes process, plans, tracker state, or rules themselves | `workflow-rules.md` — §0 *Document Lifecycle*, §6 *Branching, Review, Merge*; `working-style.md`; a plan that moves facts into the model, the `plan-an-epic` skill and `workflow-rules.md` §1 *Grounding a plan in code before it is reviewed* |
+| Reads a provider feed: adds or changes an adapter, a sync, or code that needs a real-world fact | `domain-model-conventions-rules.md` §17 *Feed fit: right source or none, and a mismatch is raised, not bridged* and *Real-world facts are fed or entered, never inferred* |
 | Raises a question to the owner, claims a settled plan or model decision cannot express a real case, or reviews such a claim | `workflow-rules.md` §1 *Name the kind of every question* and *Raising a gap in a settled plan or model*; a gap about seeds, matchups or results, `domain-model-conventions-rules.md` §17 *Real-world facts are fed or entered, never inferred* |
 | Touches CI, deployment, or infrastructure | `architecture-rules.md`, `workflow-rules.md` §3 *Required Local Validation Before Push*; a Terraform change also `workflow-rules.md` §6 *Applying Terraform* and the `apply-terraform` skill |
 | Lands a Dependabot PR, changes `.github/dependabot.yml`, or upgrades a dependency | the `dependency-updates` skill; `workflow-rules.md` §3 *Required Local Validation Before Push* |
 | Is iOS or Android work | `mobile-rules.md` — one React Native app with Expo, not built or scheduled |
 | Is a review of someone else's diff | the `review-a-pr` skill; `review-triggers.md` — §2 for what the author should have disclosed, §5 *Reviewing for performance cost* when the diff has a performance surface, §9 *Reviewing for hard-coded rules* always, §10 *Reviewing against the ticket: omissions and leftovers* for a ticketed PR |
+
+**Before you plan, build or review anything that reads, writes or works out a fact**, look
+up who owns it: the model's comment in `packages/core-api/prisma/schema.prisma` (what each
+table is definitive for, where each field comes from, and PENDING REFACTOR where it is
+moving) and the concept→owner index in `packages/shared/domain/README.md`. Call the owner;
+never clone, re-derive or re-source the fact. A planner names the owner in the ticket, an
+implementer calls it, and a reviewer rejects a diff that computes a fact its owner already
+gives (`domain-model-conventions-rules.md` §17 *One computation per fact*).
 
 **Before any push**, `workflow-rules.md` §3 defines the required gate set, and
 `testing-rules.md` §3 says what a failing gate means for a test. Neither is optional
@@ -91,6 +100,7 @@ tells an agent what it is not allowed to know; a task tells it what order to do 
 | `dependency-updates` | The Monday dependency run, or a Dependabot security PR midweek: land each Dependabot PR through the gates, review and merge spacing, set aside an update that breaks, propose new major versions to the owner |
 | `review-a-pr` | Reviewing someone else's PR: read the plan, the ticket checklist and the diff, apply the general pass and every lens the diff has a surface for, always the hard-coded-rules lens, tick every ticket line, test layer and retired name against the whole branch, and post the findings on the PR |
 | `plan-an-epic` | Writing or revising a plan and its slice tickets: each fact's model home, the generated list of code that reads it, tickets as checklists (scope, retires, readers, tests), retired names registered, then review against the code and an owner re-map after every split |
+| `wide-scan` | A periodic suite of whole-codebase scans (model drift; redundancy; feed fit), each a findings document labelled Model, Logic/API, Feed or Timing with a fix in the same kind; files no tickets |
 | `scan-hard-coded-rules` | A periodic sweep of the whole codebase for hard-coded per-league facts, name and id-string matching, positional lookups and facts computed in more than one place, reported grouped with the model home for each |
 
 Each skill is a sequence and a set of traps. The authoritative policy stays in `rules/`,

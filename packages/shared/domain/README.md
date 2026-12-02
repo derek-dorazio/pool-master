@@ -1,0 +1,104 @@
+# Domain rules: who owns each fact
+
+Before you compute, copy or re-derive a fact, find its owner here and call it. Every rule in
+this folder is pure and computed once; the server and the web app both import it, so they
+cannot disagree (`rules/domain-model-conventions-rules.md` §17 *One computation per fact*).
+A stored fact's source is in its schema comment (`packages/core-api/prisma/schema.prisma`:
+`Definitive for:` on each model, `Source: ... Write: ...` on each field); a `COMPUTED`
+field's comment names its one writer, which the second table below also lists.
+
+If a concept you need is not here, search this folder before writing it; if it truly has no
+owner, it belongs in a module here (or a service, if it reads the database), never inline in
+a route, mapper, adapter or screen. A new module gets a row in the first table;
+`scripts/domain-index.test.mjs` fails when a module here is missing from it.
+
+## Pure rules in this folder
+
+One row per top-level module (the `domain-index` script test checks that). Files under `sports/`
+are covered by the `sports/` row, not one row each.
+
+| Concept | Module | Use |
+|---|---|---|
+| Enums, their order and their status groups (started, finished, offerable) | `enums.ts`, `enum-order.ts` | `isSportEventStatusStarted`, `hasSeasonSlotStarted`, `compareByEnumOrder`; never a local list of statuses |
+| Exhaustive switches | `assert-never.ts` | `assertNever` in every `default` |
+| Domain types mirroring the schema | `types.ts`, `sport-catalog-types.ts`, `contest-management-types.ts` | |
+| Untrusted JSON read as a shape | `unvalidated.ts` | `Unvalidated<T>` |
+| Sports, their scoring family, vocabulary and league nouns | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `sportLeagueDefinitionOf`, `sportVocabulary`, `sportLeagueNounOf` |
+| Finding the row for a sport | `sport-rows.ts` | `findSportRow` |
+| URL segments | `url-segment.ts` | `isUrlSegment` |
+| A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
+| Seasons: the current Season, which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `seasonsToSync`, `eventDatesFromSlots` |
+| A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
+| Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |
+| Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |
+| Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusOfSlots` |
+| A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
+| Event lifecycle transitions | `sport-event-lifecycle.ts` | `isDeclaredSportEventTransition` |
+| Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
+| Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |
+| A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |
+| A bracket's final rounds | `bracket-final.ts` | `finalRoundNumbers` |
+| Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |
+| A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `homeAwayOf` |
+| A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
+| Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
+| A Game that is overdue | `game-overdue.ts` | `gameOverdueExpectedEnd` |
+| A participant's current round | `latest-participant-round.ts` | `latestParticipantRound` |
+| Each round's progress | `round-progress.ts` | `roundProgressOf` |
+| The order a field is tiered or priced in | `field-ordering.ts` | `orderField` |
+| Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeInTiers`, `placeInRanges` |
+| Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `contestTierSetSlot`, `isTierSetEditable` |
+| Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
+| A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
+| Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
+| A player's rating | `player-rating.ts` | `playerRating` |
+| Contest rules per contest type, and their limits | `contest-rules.ts` | `ContestRulesSchema`, `survivorLivesOf` |
+| Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
+| Contest scoring settings, score order and ranking | `contest-scoring.ts` | `parseContestScoringSettings`, `compareScores`, `rankSortedScores` |
+| Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
+| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `isWeekEvent` |
+| A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `hasSubmittedAnySlot` |
+| The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
+| Contests on one event (root admin) | `sport-event-contests.ts` | |
+| Squares grid, scoring moments and winners | `squares.ts` | `squaresWinners` |
+| Cup and championship points | `cup-points.ts` | `cupFinishPoints`, `rankCupTallies` |
+| The league championship tally | `championship.ts` | `tallyChampionship` |
+| A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
+| League plan limits | `league-plans.ts` | `findFallingPlanLimit` |
+| Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf` |
+| Provider settings ranges | `provider-settings.ts` | |
+| Sync findings and their actions | `provider-sync-findings.ts` | `providerSyncFindingActions` |
+| What the sync tick queues | `sync-due-work.ts` | `isSyncDue`, `scoresDueSince` |
+| Background job kinds | `background-jobs.ts` | `backgroundJobTypesOfKind` |
+| Email delivery outcomes and email images | `email-delivery.ts`, `email-images.ts` | `sportHeaderImagePath` |
+| Event page paths | `event-pages.ts` | `buildEventPagePath` |
+| Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE` |
+| The product's name | `brand.ts` | `PRODUCT_NAME` |
+| Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
+| Participant catalog search | `platform-search.ts` | `isPlatformSearchTerm` |
+
+## Stored facts and their one writer (core-api)
+
+A fact the database stores is written by one service; every other caller goes through it
+(`rules/architecture-rules.md` §4 *Service Topology*). Paths are under
+`packages/core-api/src/modules/`.
+
+| Fact | Writer |
+|---|---|
+| `SportEvent.status` | `EventLifecycleService` (`events/event-lifecycle-service.ts`) |
+| `Contest.status` | `ContestLifecycle` (`contests/contest-lifecycle.ts`) |
+| Season slot status and dates, Season competition status | `SlotStatusService` (`events/slot-status-service.ts`) |
+| A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
+| Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |
+| Events, matches, Games and fields from the feed | the sync (`ingestion/core/sync-orchestrator.ts`, `ingestion/persistence/ingestion-persistence.ts`) |
+| Head-to-head results and standings | `MatchResultService` (`scoring-families/head-to-head/match-result-service.ts`) |
+| Golf results and standings | `StrokePlayResultService` (`scoring-families/stroke-play/stroke-play-result-service.ts`) |
+| Race results | `RaceResultService` (`scoring-families/finish-position/race-result-service.ts`) |
+| Box score lines | `GamePlayerStatWriter` (`ingestion/stats/game-player-stat-writer.ts`) |
+| Player game scores | `GamePlayerScoreService` (`player-scores/game-player-score-service.ts`) |
+| Player ratings | `PlayerRatingService` (`player-ratings/player-rating-service.ts`) |
+| Tiers and prices of a field | `SportEventTierService` (`events/sport-event-tier-service.ts`) (called by the field sync through `SyncedFieldValuationService`, `events/synced-field-valuation.ts`) |
+| Sync findings | `ProviderSyncFindingService` (`ingestion/findings/provider-sync-finding-service.ts`) |
+| Contest standings and settlement | `ContestSettlementService` (`contests/contest-settlement-service.ts`) |
+| Cups and the championship | `CupService` (`cups/service.ts`), `ChampionshipService` (`championship/service.ts`), `ChampionshipYearCloseService` (`championship/year-close-service.ts`) |
+| What a league's plan allows | `PlanEntitlementsService` (`plans/plan-entitlements-service.ts`) |

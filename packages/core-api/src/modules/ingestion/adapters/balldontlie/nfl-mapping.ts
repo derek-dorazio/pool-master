@@ -10,9 +10,9 @@
  * league and kind of participant, so a bare number never collides with a golfer's.
  */
 
-import { Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
 import { NFL_GAMES_ENDPOINT, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
@@ -56,6 +56,8 @@ function toNflGamesEvent(
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), shape.complete);
   return {
     externalId,
+    // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
+    idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.FOOTBALL,
     name,
@@ -190,26 +192,36 @@ export function allPostseason(games: readonly NflGame[]): boolean {
 const STANDINGS_PATH = '/nfl/v1/standings';
 
 /**
- * The postseason's field from a season's standings (#1728): each conference's seeds 1 to 7, each
- * team with its seed, AFC first and best seed first. A team the standings seed below 7 is left out.
+ * The postseason's field from a season's standings (#1728): each conference's seeded teams, AFC
+ * first and best seed first. The field carries no seed: a team's seed is its Season seat's, which a
+ * root admin loads (`toNflPlayoffSeeds`) or keys in (#2182, 10h.2c.4).
  */
 export function toNflPlayoffField(standings: readonly NflStanding[]): ProviderParticipant[] {
+  return seededStandings(standings).map(({ participant }) => participant);
+}
+
+/**
+ * Each team's playoff seed from a season's standings (#2182, 10h.2c.4): each conference's seeds 1
+ * to 7, by the team's feed id, read only when a root admin loads a Season's seeds. A team the
+ * standings seed below 7 is left out.
+ */
+export function toNflPlayoffSeeds(standings: readonly NflStanding[]): ProviderPlayoffSeed[] {
+  return seededStandings(standings).map(({ participant, seed }) => ({ externalId: participant.externalId, seed }));
+}
+
+/** The standings' seeded teams, AFC first and best seed first. */
+function seededStandings(standings: readonly NflStanding[]): Array<{ participant: ProviderParticipant; seed: number }> {
   return standings
     .flatMap((standing) => {
       const seed = standing.playoff_seed;
       if (seed === undefined || seed < 1 || seed > NFL_PLAYOFF_SEEDS || standing.team === undefined) return [];
-      const participant = toNflTeamParticipant(standing.team, STANDINGS_PATH);
-      return [{ ...participant, seed }];
+      return [{ participant: toNflTeamParticipant(standing.team, STANDINGS_PATH), seed }];
     })
-    .sort((left, right) => conferenceOrder(left) - conferenceOrder(right) || seedOf(left) - seedOf(right));
+    .sort((left, right) => conferenceOrder(left.participant) - conferenceOrder(right.participant) || left.seed - right.seed);
 }
 
 function conferenceOrder(participant: ProviderParticipant): number {
   return NFL_CONFERENCES.findIndex((conference) => conference === participant.conference?.providerCode);
-}
-
-function seedOf(participant: ProviderParticipant): number {
-  return participant.seed ?? Number.MAX_SAFE_INTEGER;
 }
 
 /**

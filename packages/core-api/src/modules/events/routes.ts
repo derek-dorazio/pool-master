@@ -9,6 +9,7 @@
  * write needs the root-admin claim (access rule A10). Admin-only fields on the DTOs are
  * annotated, not stripped (plans/145 rule 4).
  */
+import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/shared/dto/api-error-codes';
@@ -115,7 +116,11 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
   const prisma = getAppPrisma(fastify);
   const eventLifecycle = opts.eventLifecycleService;
   const handler = createEventHandlers({
-    services: opts.services ?? createSportEventServices(prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings),
+    services: opts.services ?? createSportEventServices(
+      prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings, undefined,
+      // A root admin's seed load reads the league's provider through the app's registry (#2182).
+      new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
+    ),
     ingestion: opts.ingestionService,
     leaderboards: opts.leaderboards,
     eventOverviews: new SportLeaguePageService({
@@ -700,7 +705,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       tags: TAGS,
       summary: 'Set a Season slot\'s bracket seats',
       description: 'A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season\'s `teams`, or empty. '
-        + 'Seats left out keep their team, and a seat the feed seeds later takes the feed\'s team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
+        + 'Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
         + 'Where an event plays the slot, each seated team\'s field row takes its seat\'s seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
         + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
         + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats. Root admin only.',
@@ -714,6 +719,28 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.setSeasonSlotBracketSeats,
+  });
+
+  fastify.post('/season-slots/:seasonSlotId/bracket-seats/provider-seeds', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Load a Season slot\'s bracket seats from the provider\'s seeds',
+      description: 'A root admin loads one Season slot\'s seats from the playoff seeds the league\'s provider sends (#2182), with one read of the provider, through the same all-or-none write as the PUT, and answers the seats as the PUT does for review. '
+        + 'Each seeded team takes the slot\'s seat with its seed in its group; a seat the provider seeds nowhere keeps its team. A seed whose team is not one of the Season\'s, or that fits no seat or more than one, is left for the admin to key in. Corrections go through the PUT. '
+        + 'Nothing seeds a seat on its own: the provider is read only here. The change and who made it are logged. '
+        + '404 SEASON_SLOT_NOT_FOUND, or PROVIDER_NOT_FOUND when the league\'s provider is not running here. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. '
+        + '422 PROVIDER_PLAYOFF_SEEDS_NOT_SENT when the league\'s provider sends no seeds (`providerSeeds` NOT_SENT), SPORT_LEAGUE_NOT_SYNCED for a league with no selected provider, SPORT_LEAGUE_SEASON_NOT_MAPPED for a Season the provider has no id for, '
+        + 'PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the read, PROVIDER_LEAGUE_UNKNOWN when the provider does not read the league. Root admin only.',
+      operationId: 'loadSeasonSlotProviderSeeds',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(401, 403, 404, 409, 422) },
+    },
+    handler: handler.loadSeasonSlotProviderSeeds,
   });
 
   fastify.post('/:eventId/slots/:seasonSlotId/status', {

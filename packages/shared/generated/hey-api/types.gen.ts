@@ -27498,6 +27498,10 @@ export type SeasonSlotBracketSeatsDto = {
          */
         participantId: string | null;
     }>;
+    /**
+     * Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
+     */
+    providerSeeds: 'SENT' | 'NOT_SENT';
 };
 
 export type SeasonSlotBracketSeatsResponse = {
@@ -27564,6 +27568,10 @@ export type SeasonSlotBracketSeatsResponse = {
              */
             participantId: string | null;
         }>;
+        /**
+         * Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
+         */
+        providerSeeds: 'SENT' | 'NOT_SENT';
     };
 };
 
@@ -42702,6 +42710,49 @@ export type SetSeasonSlotBracketSeatsResponses = {
 };
 
 export type SetSeasonSlotBracketSeatsResponse = SetSeasonSlotBracketSeatsResponses[keyof SetSeasonSlotBracketSeatsResponses];
+
+export type LoadSeasonSlotProviderSeedsData = {
+    body?: never;
+    path: {
+        seasonSlotId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/season-slots/{seasonSlotId}/bracket-seats/provider-seeds';
+};
+
+export type LoadSeasonSlotProviderSeedsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type LoadSeasonSlotProviderSeedsError = LoadSeasonSlotProviderSeedsErrors[keyof LoadSeasonSlotProviderSeedsErrors];
+
+export type LoadSeasonSlotProviderSeedsResponses = {
+    /**
+     * Default Response
+     */
+    200: SeasonSlotBracketSeatsResponse;
+};
+
+export type LoadSeasonSlotProviderSeedsResponse = LoadSeasonSlotProviderSeedsResponses[keyof LoadSeasonSlotProviderSeedsResponses];
 
 export type SetEventSlotStatusData = {
     body: SetSeasonSlotStatusRequest;

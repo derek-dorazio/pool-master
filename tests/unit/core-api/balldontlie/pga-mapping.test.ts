@@ -1,3 +1,4 @@
+import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { GameSideStatus, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
@@ -33,6 +34,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
   it('maps a final tournament with its course, place, dates and rounds', () => {
     expect(toSportEvent(wyndham)).toEqual({
       externalId: '40',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.GOLF,
       name: 'Wyndham Championship',

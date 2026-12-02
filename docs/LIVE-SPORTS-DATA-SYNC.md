@@ -19,11 +19,17 @@ specified in [`BACKGROUND-JOBS.md`](BACKGROUND-JOBS.md).
   games) and Scores (live scores). One ingestion schedule covers every league; webhooks carry
   live scores between scheduled runs.
 - **An event links to a provider by a `sport_event_provider_mappings` row** (#2004): the
-  provider, its id for the event (`external_id`, unique per provider) and the league's provider
-  mapping the event came under. Only the sync writes it; a test event has none. For BALLDONTLIE, which has
-  games but no events, a league read by its slots' codes answers its season as **one provider
-  event under the provider's own season id** (`2026`: the NFL's regular season and postseason, a
-  Premier League season), every game coded by its slot, so no id is built (#2311, #2182). Every
+  provider, its id for the event (`external_id`) and the league's provider
+  mapping the event came under. Only the sync writes it, and only for an id that names one of our
+  events (`ProviderEventIdKind.EVENT`: a golf tournament, an F1 race); a test event has none. For
+  BALLDONTLIE, which has games but no events, a league read by its slots' codes answers its season
+  as **one provider event under the provider's own season id** (`2026`: the NFL's regular season
+  and postseason, a Premier League season), every game coded by its slot, so no id is built
+  (#2311, #2182). The adapter marks that id `SEASON_SLATE`: it is the Season's id, already on the
+  Season's provider mapping, so it is never copied onto an event (#2338). The import finds the
+  slate's events by Season and slot, and a feed job reads such an event by its Season's provider
+  id. An event is **synced** when its league has a sync provider and it is not a test event;
+  whether it holds a mapping row does not decide it. Every
   other league's external id is still a *scope id* the adapter invents (`nba-2025-postseason`),
   on its way out (#2182). A field or scores job for a game
   league's event now asks by where the event is in the schedule, its **feed scope**
@@ -299,10 +305,11 @@ provider's slate name; a `ONE_EVENT` competition with no name takes the provider
 games ("NFL Playoffs"). An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
 games (a play's `name`, "NFL Week 5"), never the provider event's name for the whole Season; the
 one rule is `syncedEventName`. The event a group's slots already have is the group's, whatever
-provider id it was linked by: an import finds it by its slots and links it to the provider event
-that reached it (`relinkProviderRefs`), so week events made under the old week ids, and an NFL
-postseason made under `nfl-<season>-postseason`, answer to their Season's id after one sync
-(#2311, #2182).
+provider id it was linked by: an import finds it by its slots and never writes the slate's id onto
+it (#2338). Migration 036500 deleted the copies of a Season's provider id that earlier imports
+wrote onto week events, and each import of a slate deletes any other id an event it reaches by
+slot still holds at that provider (an old week id such as `nfl-2026-week-5`, or
+`nfl-2026-postseason`), since it names nothing (`deleteProviderRefs`).
 
 **A rest-of-phase event's games and field (#2154).** Where the feed names its games (`gameIds` on
 each play), the sync records the games each rest-of-phase slot holds
@@ -427,16 +434,21 @@ earliest one.
 | League | Shape the provider gives |
 |---|---|
 | NFL weeks, Premier League matchweeks | One round of games. |
-| NFL postseason | Games, and its field with seeds 1–7 per conference from `/nfl/v1/standings` (`playoff_seed`); the bracket is the Season's seats, which those seeds fill. |
+| NFL postseason | Games, and its field: each conference's seeded teams from `/nfl/v1/standings`, with no seed of their own. The bracket is the Season's seats, which a root admin loads from the standings' `playoff_seed` with one press (`getPlayoffSeeds`) and reviews. |
 | NCAA men's tournament | Full bracket from `/ncaab/v1/bracket`; the First Four is round 1, each game's winner advancing into its round of 64 side (#2184). **Which regions meet in the semifinals is read from `region_id` order, which the vendor does not promise**: check it before a live tournament (`crossRegionPairings` log, `EVENT-SETUP-PROCEDURES.md` *Knockout brackets*). |
 | NCAA women's, College Football Playoff | Games only: the women's bracket has no region and the CFP feed has no committee seeds, so an admin builds the bracket and the sync only links games to open matches. |
 | NBA, NHL, MLB playoffs | Each series as one game, and the teams its games have; the bracket is the Season's seats. The feed sends no seed, so a root admin sets them (`set-bracket-seeds` skill); until then `BRACKET_SEATS_EMPTY` stays open. |
-| WNBA playoffs | As the NBA, with each team's seed from `/wnba/v1/standings` (`playoff_seed`), which fills the seats. |
+| WNBA playoffs | As the NBA. Its provider league sends seeds (`playoff_seed` in `/wnba/v1/standings`), so a root admin loads them into the seats with one press. |
 | World Cup knockout | Single games, bracket read back from the final through each match's team sources (`toWorldCupBracket`); third place is left out. |
 
-When the WNBA's standings are refused, the read logs it (`standingsRefused`) and loads the field
-unseeded, so its seats wait for a root admin. Games without a bracket never replace a multi-round
-event's bracket; a draft only takes their kickoffs.
+**Nothing seeds a seat on its own** (#2182, 10h.2c.4). A provider league's `playoff_seeds` says
+whether its provider sends seeds (BALLDONTLIE's NFL and WNBA are `SENT`). For a `SENT` league the
+Seeds dialog offers **Load seeds from provider**: one read of the standings, on the press only,
+through the same all-or-none seat write as the PUT, then the admin reviews and corrects. A
+`NOT_SENT` league's seats are keyed in or pasted (`set-bracket-seeds` skill). The field sync never
+reads standings and seats no team; it lays the bracket from whatever the seats hold. A plan that
+refuses the standings refuses the load (`PROVIDER_LEAGUE_REFUSED`). Games without a bracket never
+replace a multi-round event's bracket; a draft only takes their kickoffs.
 
 ## 4. Triggers, jobs and Activity
 
@@ -793,7 +805,7 @@ League notes that are not obvious from the code:
   whose bracket match its teams hold (`codePlaysByBracket`, read by `BracketSeatService.matchHolders`):
   a first-round match by its two seats, a later one by its stored sides once the winners advance.
   A series no match holds yet stays unplaced and is placed on a later sync; no round is counted
-  from the games. Until a league's seats are set (the feed seeds only the WNBA), its postseason
+  from the games. Until a root admin sets a league's seats (keyed in, pasted, or loaded from a provider that sends seeds), its postseason
   event is not made. The slate finds a series' match by its two teams, with no round from the feed.
 - **Formula 1** (#2045). A Grand Prix weekend is one event, its slot code the event id, placed on
   its Season slot by the Grand Prix's name (`NAME_PATTERN`), as golf's tournaments are. The

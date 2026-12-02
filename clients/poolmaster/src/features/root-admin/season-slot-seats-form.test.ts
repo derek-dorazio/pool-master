@@ -11,6 +11,7 @@ const seats: SeasonSlotBracketSeatsDto = {
     { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'owls' },
     { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, participantId: null },
   ],
+  providerSeeds: 'NOT_SENT',
 };
 
 describe('the Season slot seats form', () => {

@@ -48,6 +48,10 @@ export const enUS = {
       GOLF_ROUNDS: 'Tournament, rounds, players',
       NONE: 'None (schedule only)',
     },
+    ProviderPlayoffSeeds: {
+      SENT: 'Sends playoff seeds',
+      NOT_SENT: 'Sends no playoff seeds',
+    },
     LeaguePhase: {
       PRESEASON: 'Preseason',
       REGULAR: 'Regular season',
@@ -74,6 +78,10 @@ export const enUS = {
     EventGrouping: {
       ONE_EVENT: 'One event',
       EVENT_PER_SLOT: 'An event per slot',
+    },
+    ProviderEventIdKind: {
+      EVENT: 'An event',
+      SEASON_SLATE: 'A Season slate',
     },
     SlotPairing: {
       FIXED: 'Fixed bracket',
@@ -1167,6 +1175,7 @@ export const enUS = {
     PROVIDER_LEAGUE_REFUSED: 'The provider refused this league.',
     PROVIDER_LEAGUE_UNKNOWN: 'The provider does not read this league.',
     PROVIDER_NOT_FOUND: 'Provider not found.',
+    PROVIDER_PLAYOFF_SEEDS_NOT_SENT: 'This league’s provider sends no playoff seeds. Pick each seat’s team instead.',
     PROVIDER_SPORT_MISMATCH: 'This provider does not cover this sport.',
     PROVIDER_WEBHOOK_SECRET_MISSING: 'Webhooks can’t be turned on until the provider’s signing secret is set.',
     PROVIDER_WEBHOOK_UNVERIFIED: 'This delivery is not signed by the provider.',
