@@ -10,6 +10,8 @@
  * annotated, not stripped (plans/145 rule 4).
  */
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
+import { SeasonSlotGamesService } from './season-slot-games-service';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/shared/dto/api-error-codes';
@@ -129,6 +131,11 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     }),
     slotTiebreakers: opts.slotTiebreakers,
     slotStatuses: opts.slotStatuses,
+    slotGames: new SeasonSlotGamesService({
+      seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      seasonSchedule: new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
+      logger: fastify.log.child({ module: 'events.slot-games' }),
+    }),
   });
   const write = { onRequest: requireRootAdmin };
 
@@ -741,6 +748,47 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.loadSeasonSlotProviderSeeds,
+  });
+
+  fastify.get('/season-slots/:seasonSlotId/games', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Get a Season slot\'s confirmed games',
+      description: 'The games a root admin confirmed on one Season slot (#2349), with every game of the Season\'s feed that names no place of its own (a bowl, a conference title game), read from the provider now: '
+        + 'each with its start, its teams, the slot it is confirmed on, and whether this slot\'s window proposes it. A game with no code is placed only by confirmation, never by its date, so these are what a root admin chooses from. '
+        + 'A slot its provider places by code or seat is not `confirmable` and lists no games. 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season, '
+        + 'and PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the events sync. Root admin only.',
+      operationId: 'getSeasonSlotGames',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(401, 403, 404, 422) },
+    },
+    handler: handler.getSeasonSlotGames,
+  });
+
+  fastify.put('/season-slots/:seasonSlotId/games', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Confirm a Season slot\'s games',
+      description: 'A root admin confirms the games one Season slot holds (#2349), from the published bowl and title-game schedule, by hand or through the skill: the slot keeps exactly `gameIds`, and a listed game confirmed on another slot moves here. '
+        + 'The next events sync (or Sync now) places exactly these games and makes or keeps the slot\'s event; its field sync then makes the event\'s Matches from them. The sync never moves a confirmed game: a playoff slot that later seats its teams raises a GAME_PLACEMENT_CONFLICT finding instead. '
+        + 'The change and who made it are logged. 404 and 422 as the read. 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or when a listed game is confirmed on another slot whose event is released (nothing changes). '
+        + '422 SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season\'s feed games with no place of its own. Root admin only.',
+      operationId: 'setSeasonSlotGames',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      body: schemaRef('SetSeasonSlotGamesRequest'),
+      response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.setSeasonSlotGames,
   });
 
   fastify.post('/:eventId/slots/:seasonSlotId/status', {

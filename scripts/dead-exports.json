@@ -193,6 +193,7 @@
   "own:packages/shared/dto/profiles.dto.ts": 9,
   "own:packages/shared/dto/provider-webhooks.dto.ts": 1,
   "own:packages/shared/dto/race-results.dto.ts": 9,
+  "own:packages/shared/dto/season-slot-games.dto.ts": 1,
   "own:packages/shared/dto/selections.dto.ts": 7,
   "own:packages/shared/dto/settings.dto.ts": 5,
   "own:packages/shared/dto/slot-tiebreaker.dto.ts": 2,
