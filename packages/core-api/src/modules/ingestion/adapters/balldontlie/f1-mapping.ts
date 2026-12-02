@@ -6,7 +6,7 @@
  * Rounds is the league's session type mappings to say (`sessionRounds`), never this file's.
  */
 
-import { GameSideStatus, Sport, SportEventParticipantStatus, type ProviderSession } from '@poolmaster/shared/domain';
+import { GameSideStatus, ProviderEventIdKind, Sport, SportEventParticipantStatus, type ProviderSession } from '@poolmaster/shared/domain';
 import type { RaceRunnerUpdate, RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, PROGRESS_BY_STATE, eventStatusOf } from './competition-status';
@@ -57,6 +57,7 @@ export function toF1Event(event: F1Event & { start_date: string }, sessions: rea
   const externalId = f1ScopeId(event.id);
   return {
     externalId,
+    idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.AUTO_RACING,
     name: event.name,
