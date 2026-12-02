@@ -87,12 +87,13 @@ describe('a college football season as one provider event', () => {
 });
 
 describe('College Football Playoff game scores', () => {
-  it('passes on each game\'s teams, state and score, the national championship among them', () => {
+  it('passes on each game\'s teams, kickoff, state and score, the national championship among them', () => {
     const updates = toCfpGameScoreUpdates(season2025);
     expect(updates.at(-1)).toEqual({
       providerGameId: '5041',
       homeTeamExternalId: '64',
       awayTeamExternalId: '76',
+      scheduledAt: '2026-01-20T00:30:00.000Z',
       state: ProviderGameState.FINAL,
       homeScore: 27,
       awayScore: 21,

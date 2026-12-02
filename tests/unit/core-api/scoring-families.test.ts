@@ -2,6 +2,7 @@ import { sportPlay } from '../../support/sport-play';
 import type { PrismaClient } from '@prisma/client';
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
 import {
+  CompetitionFieldSource,
   SPORT_DEFINITIONS,
   ScoringFamily,
   Sport,
@@ -73,7 +74,7 @@ describe('head to head', () => {
 
     const result = await writer.persist(
       { contestActivation: NO_CONTEST_ACTIVATION, prisma: { sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } } as unknown as PrismaClient, providerId: 'balldontlie', domainEvents: testDomainEvents() },
-      { id: 'event-1' },
+      { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', externalEventId: 'scope-1', games: [] },
     );
 
@@ -99,7 +100,7 @@ describe('finish position', () => {
 
     const result = await writer.persist(
       { contestActivation: NO_CONTEST_ACTIVATION, prisma: { sportLeagueProviderSessionTypeMapping: { findMany: findSessionTypes } } as unknown as PrismaClient, providerId: 'balldontlie', domainEvents: testDomainEvents() },
-      { id: 'event-1' },
+      { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );
 

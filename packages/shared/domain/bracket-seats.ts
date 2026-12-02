@@ -30,6 +30,11 @@ export interface BracketSeat {
   matchNumber: number | null;
   startingSideNumber: number | null;
   participantId: string | null;
+  /**
+   * When the team was set on the seat in the real world (10h.2d): the bracket's announcement. Null
+   * while no team is set, or for one set before this was stored. The sides built from the seat take it.
+   */
+  teamSetAt: Date | null;
 }
 
 /** One side of a bracket match: the seat that starts on it, or null for a side a winner fills. */

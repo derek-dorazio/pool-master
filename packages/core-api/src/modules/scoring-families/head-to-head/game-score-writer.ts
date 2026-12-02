@@ -64,6 +64,8 @@ import {
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
   matchIsNeutralSite,
+  sidesSetAt,
+  CompetitionFieldSource,
 } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -154,7 +156,9 @@ export async function writeGameScores(
   const sidesOf = await participantsOfSides(deps, [...matchesOfScored, ...sidedMatches]);
   const teamsOf = await participantsOfTeams(deps, sportEventId, [...scoredOfMapped, ...(sidedMatches.length === 0 ? [] : unmapped)]);
 
-  const placement = placeUnmappedGames(unmapped, sidedMatches, storedGames, new Set(games.map((game) => game.providerGameId)), elsewhere, sidesOf, teamsOf, sportEventId);
+  // A seats-fed competition's feed marks no game as its own (10h.2d): its games link only after both sides were set.
+  const fits = event.fieldSource === CompetitionFieldSource.SEATS ? kicksOffAfterSidesSet : anyGameFits;
+  const placement = placeUnmappedGames(unmapped, sidedMatches, storedGames, new Set(games.map((game) => game.providerGameId)), elsewhere, sidesOf, teamsOf, sportEventId, fits);
   for (const skipped of placement.ambiguous) {
     deps.logger?.warn(
       { action: 'liveScore.game.ambiguous', data: { sportEventId, providerGameId: skipped.providerGameId } },
@@ -298,6 +302,24 @@ interface FinalResult {
   resultOn(match: SportEventRoundMatch): MatchResultFromGame | null;
 }
 
+/** Whether a provider game can be this match's game, by when it kicks off. */
+type GameFit = (game: GameScoreUpdate, match: SportEventRoundMatch) => boolean;
+
+/** Any game of the match's two teams can be its game: a fed competition's feed lists only its own games. */
+const anyGameFits: GameFit = () => true;
+
+/**
+ * A game is the match's only if it kicks off after both sides were set (10h.2d), so an earlier
+ * meeting of the two teams (a regular-season game) never links; a game whose kickoff the feed does
+ * not give is not linked. A match whose sides' times are not known (set before they were stored)
+ * takes any game of its two teams, as before.
+ */
+const kicksOffAfterSidesSet: GameFit = (game, match) => {
+  const setAt = sidesSetAt(match);
+  if (setAt === null) return true;
+  return game.scheduledAt !== undefined && Date.parse(game.scheduledAt) > setAt.getTime();
+};
+
 /** What placing the unmapped games writes, and the findings it raises. */
 interface GamePlacement {
   placed: PlacedGame[];
@@ -329,6 +351,7 @@ function placeUnmappedGames(
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
   sportEventId: string,
+  fits: GameFit,
 ): GamePlacement {
   const placement: GamePlacement = { placed: [], created: [], mapped: [], moved: [], gamesChangedEventIds: new Set(), movedFromEventIds: new Set(), findings: [], ambiguous: [], overLength: new Map() };
   if (games.length === 0) return placement;
@@ -339,18 +362,24 @@ function placeUnmappedGames(
   const gamesByTeams = groupByTeams(games, (game) => [teamsOf.get(game.homeTeamExternalId), teamsOf.get(game.awayTeamExternalId)]);
   const storedByPlace = new Map(storedGames.map((each) => [gamePlaceKey(each.game.sportEventRoundMatchId, each.game.gameNumber), each]));
   for (const [teams, fitting] of gamesByTeams) {
-    const candidates = matchesByTeams.get(teams) ?? [];
+    const matchesOfTeams = matchesByTeams.get(teams) ?? [];
     for (const feed of fitting) {
       const gameNumber = feed.gameNumber ?? 1;
-      const claimants = fitting.filter((other) => (other.gameNumber ?? 1) === gameNumber);
+      const candidates = matchesOfTeams.filter((match) => fits(feed, match));
       const targets = candidates.filter((match) => gameNumber <= match.slot.seriesGames);
       const [onlyCandidate] = candidates;
       if (candidates.length === 1 && targets.length === 0 && onlyCandidate.slot.seriesGames > 1) {
         placement.overLength.set(onlyCandidate.id, [...(placement.overLength.get(onlyCandidate.id) ?? []), feed]);
         continue;
       }
+      const [onlyTarget] = targets;
+      const claimants = targets.length !== 1 ? [] : fitting.filter((other) => (other.gameNumber ?? 1) === gameNumber && fits(other, onlyTarget));
       if (targets.length !== 1 || claimants.length !== 1) {
-        if (targets.length > 1 || claimants.length > 1) placement.ambiguous.push(feed);
+        if (targets.length > 1 || claimants.length > 1) {
+          placement.ambiguous.push(feed);
+          // Where games link by time, two fitting games are an admin's to settle (10h.2d): never by order.
+          if (fits === kicksOffAfterSidesSet) placement.findings.push({ kind: ProviderSyncFindingKind.GAMES_UNPLACED, providerValue: feed.providerGameId });
+        }
         continue;
       }
       const [match] = targets;

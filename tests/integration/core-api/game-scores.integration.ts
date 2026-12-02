@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, ProviderGameState, ProviderSyncKind, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, ProviderGameState, ProviderSyncFindingKind, ProviderSyncKind, ContestType, Sport } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -368,6 +368,56 @@ describe('game scores from a provider', () => {
     expect(final).toMatchObject({ homeSportEventParticipantId: entryOf('Duke').id, awaySportEventParticipantId: entryOf('Florida').id, status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME });
   });
 
+  describe('a competition whose field comes from its seats, whose feed marks no game as its own (10h.2d)', () => {
+    const SEATED_AT = new Date('2027-03-16T00:00:00.000Z');
+
+    /** A bracket of a league of its own, its competition's field from its seats, each first-round side set on Selection Sunday. */
+    async function seatsFedBracket() {
+      const prisma = getPrisma();
+      const bracket = await linkedBracket(Sport.BASKETBALL, `Seats-fed ${randomUUID()}`, [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }], false);
+      const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: bracket.event.id }, select: { seasonSlot: { select: { definition: { select: { sportLeagueCompetitionId: true } } } } } });
+      await prisma.sportLeagueCompetition.update({ where: { id: slot.seasonSlot.definition.sportLeagueCompetitionId }, data: { fieldSource: 'SEATS' } });
+      await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventId: bracket.event.id, sportEventParticipantId: { not: null } }, data: { teamSetAt: SEATED_AT } });
+      return bracket;
+    }
+
+    it('links each semifinal to the game its teams play after their seats were set, never their earlier meeting, and the final to the game after its winners advanced, though the whole season loads today', async () => {
+      const { event, externalId, entryOf, teamId, matches } = await seatsFedBracket();
+
+      await publish(externalId, [
+        { providerGameId: 'regular', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), scheduledAt: '2027-01-10T00:00:00.000Z', state: ProviderGameState.FINAL, homeScore: 50, awayScore: 60 },
+        { providerGameId: 'semi-1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), scheduledAt: '2027-04-03T22:00:00.000Z', state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
+        { providerGameId: 'semi-2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), scheduledAt: '2027-04-04T01:00:00.000Z', state: ProviderGameState.FINAL, homeScore: 60, awayScore: 66 },
+      ]);
+      await publish(externalId, [
+        { providerGameId: 'final', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Florida'), scheduledAt: '2027-04-06T01:00:00.000Z', state: ProviderGameState.FINAL, homeScore: 75, awayScore: 72 },
+      ]);
+
+      expect((await gamesOf(event.id)).map(({ place, providerGameId }) => ({ place, providerGameId }))).toEqual([
+        { place: [1, 1, 1], providerGameId: 'semi-1' },
+        { place: [1, 2, 1], providerGameId: 'semi-2' },
+        { place: [2, 3, 1], providerGameId: 'final' },
+      ]);
+      const [, , final] = await viewsOf(matches, event.id);
+      expect(final).toMatchObject({ homeSportEventParticipantId: entryOf('Duke').id, awaySportEventParticipantId: entryOf('Florida').id, status: MatchStatus.COMPLETED });
+      // The winners take the time their semifinal's sides were set, never the time their results were written.
+      expect((await getPrisma().sportEventRoundMatchSide.findMany({ where: { sportEventRoundMatchId: final.id }, select: { teamSetAt: true } })).map((side) => side.teamSetAt)).toEqual([SEATED_AT, SEATED_AT]);
+    });
+
+    it('links neither of two games its teams play after their seats were set, and raises a GAMES_UNPLACED warning for each', async () => {
+      const { event, externalId, teamId } = await seatsFedBracket();
+
+      await publish(externalId, [
+        { providerGameId: 'listed', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), scheduledAt: '2027-04-03T22:00:00.000Z', state: ProviderGameState.SCHEDULED, homeScore: null, awayScore: null },
+        { providerGameId: 'listed-again', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), scheduledAt: '2027-04-04T22:00:00.000Z', state: ProviderGameState.SCHEDULED, homeScore: null, awayScore: null },
+      ]);
+
+      expect((await gamesOf(event.id)).find((game) => game.place.join('.') === '1.1.1')).toMatchObject({ providerGameId: null });
+      const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAMES_UNPLACED }, select: { providerValue: true } });
+      expect(findings.map((finding) => finding.providerValue).sort((left, right) => (left ?? '').localeCompare(right ?? ''))).toEqual(['listed', 'listed-again']);
+    });
+  });
+
   it('holds each NBA series game at its own Game with its own score, completes a series at four from its Games and sends its winner on, and shows a series still on as its wins so far (#1545)', async () => {
     // The NBA's conference finals and Finals slots are best of seven, as its reference data says.
     const { event, externalId, entryOf, teamId, matches } = await linkedBracket(Sport.BASKETBALL, 'NBA', [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
@@ -487,12 +537,14 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_rounds', 1],
       // The rounds' slots (#2006): each round reads its slot's definition and Season slot.
-      ['SELECT sport_event_slots', 1],
+      ['SELECT sport_event_slots', 2],
       ['SELECT sport_events', 1],
-      ['SELECT sport_league_competition_slots', 1],
+      ['SELECT sport_league_competition_slots', 2],
+      // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
+      ['SELECT sport_league_competitions', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 1],
+      ['SELECT sport_league_season_competition_slots', 2],
       ['SELECT sport_league_seasons', 1],
       ['SELECT sport_leagues', 1],
       // The event's sport, read through its league (#2042), to pick its scoring family's writer.
@@ -618,14 +670,14 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_rounds', 5],
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
-      ['SELECT sport_event_slots', 5],
+      ['SELECT sport_event_slots', 6],
       ['SELECT sport_events', 3],
-      ['SELECT sport_league_competition_slots', 5],
-      ['SELECT sport_league_competitions', 2],
+      ['SELECT sport_league_competition_slots', 6],
+      ['SELECT sport_league_competitions', 3],
       ['SELECT sport_league_phases', 2],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-      ['SELECT sport_league_season_competition_slots', 5],
+      ['SELECT sport_league_season_competition_slots', 6],
       ['SELECT sport_league_seasons', 3],
       ['SELECT sport_leagues', 3],
       ['SELECT sports', 3],

@@ -69,6 +69,7 @@ import {
   type SportEventRoundMatchGame,
   type SlotPeriods,
   hasPeriodScores,
+  sidesSetAt,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { EventLifecycleService } from '../../events/event-lifecycle-service';
@@ -421,10 +422,10 @@ export class MatchResultService {
    */
   private advance(bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, rowId: string | null): MatchSideFill | null {
     if (match.advancesToMatchId !== null && match.advancesToSideNumber !== null) {
-      return { id: match.advancesToMatchId, sideNumber: match.advancesToSideNumber, sportEventParticipantId: rowId };
+      return { id: match.advancesToMatchId, sideNumber: match.advancesToSideNumber, sportEventParticipantId: rowId, teamSetAt: rowId === null ? null : sidesSetAt(match) };
     }
     const placed = placementOf(bracket, match);
-    return placed ? { id: placed.match.id, sideNumber: placed.sideNumber, sportEventParticipantId: rowId } : null;
+    return placed ? { id: placed.match.id, sideNumber: placed.sideNumber, sportEventParticipantId: rowId, teamSetAt: rowId === null ? null : sidesSetAt(match) } : null;
   }
 
   private async write(
@@ -440,7 +441,7 @@ export class MatchResultService {
       if (sideFill && candidate.id === sideFill.id) {
         return {
           ...candidate,
-          sides: candidate.sides.map((side) => (side.sideNumber === sideFill.sideNumber ? { ...side, sportEventParticipantId: sideFill.sportEventParticipantId } : side)),
+          sides: candidate.sides.map((side) => (side.sideNumber === sideFill.sideNumber ? { ...side, sportEventParticipantId: sideFill.sportEventParticipantId, teamSetAt: side.sportEventParticipantId === sideFill.sportEventParticipantId ? side.teamSetAt : sideFill.teamSetAt } : side)),
         };
       }
       return candidate;

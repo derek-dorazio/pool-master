@@ -48,8 +48,9 @@ function recordingFindings() {
 const NO_FINDINGS = recordingFindings();
 
 /** The event the scores job is about, as the publisher reads it, or none once it is gone. */
-function storedEvent<T>(row: T | null) {
-  return row;
+function storedEvent<T extends object>(row: T | null) {
+  // A fed competition's event: no slot of a seats-fed one (10h.2d).
+  return row === null ? null : { slots: [], ...row };
 }
 
 /** The scores job's scope: the event it is about. */

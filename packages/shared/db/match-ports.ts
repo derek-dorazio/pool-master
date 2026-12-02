@@ -11,6 +11,8 @@ export interface MatchSideWrite {
   sideNumber: number;
   sportEventParticipantId: string | null;
   homeAway: HomeAway;
+  /** When the team was set (10h.2d): a seat's own time for a side built from seats; left out, the time of the write. */
+  teamSetAt?: Date | null;
 }
 
 /** One match of a bracket being loaded. `id` is chosen by the caller so links can name it. */
@@ -91,6 +93,11 @@ export interface MatchSideFill {
   id: string;
   sideNumber: number;
   sportEventParticipantId: string | null;
+  /**
+   * When the team was set (10h.2d): the later of the feeding match's two sides' times, so a team
+   * advanced on a past season's load keeps the bracket's announcement time, never the load's.
+   */
+  teamSetAt: Date | null;
 }
 
 /** A team's core standing in the event, written from the bracket's results. */

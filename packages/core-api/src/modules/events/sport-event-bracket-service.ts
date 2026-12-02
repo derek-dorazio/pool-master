@@ -70,6 +70,8 @@ export interface BracketSideInput {
   sideNumber: number;
   sportEventParticipantId: string | null;
   homeAway: HomeAway;
+  /** When the team was set (10h.2d): its seat's time for a bracket built from seats; left out, the time of the load. */
+  teamSetAt?: Date | null;
 }
 
 /** One match of a bracket as the admin loads it, numbered within its round (#2161). */
@@ -111,7 +113,7 @@ function isFedSide(bracket: readonly SportEventRoundMatch[], matchId: string, si
 
 /** A match being created, on its sides (#2046), in side-number order. */
 function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>): MatchSideWrite[] {
-  return match.sides.map(({ sideNumber, sportEventParticipantId, homeAway }) => ({ sideNumber, sportEventParticipantId, homeAway }))
+  return match.sides.map(({ sideNumber, sportEventParticipantId, homeAway, teamSetAt }) => ({ sideNumber, sportEventParticipantId, homeAway, ...(teamSetAt !== undefined && { teamSetAt }) }))
     .sort((left, right) => left.sideNumber - right.sideNumber);
 }
 

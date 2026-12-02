@@ -8,8 +8,11 @@ import type { EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shar
 import { CompetitionFieldSource, HomeAway, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
+/** When the seats' teams were set: Selection Sunday. */
+const SEATED_AT = new Date('2025-12-07T17:00:00Z');
+
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number | null, startingSideNumber: number | null, participantId: string | null = null): BracketSeat {
-  return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId };
+  return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId, teamSetAt: participantId === null ? null : SEATED_AT };
 }
 
 /** A four-team, two-conference playoff: each conference's 1 v 2 in the semifinal, the winners in the final. */
@@ -31,24 +34,24 @@ const FIELD = [
 ];
 
 describe('seededBracketOf', () => {
-  it('lays the seats onto the event\'s rounds: each seated side its team\'s field row, the better seed hosting, winners linked into the final and each match named by its group', () => {
+  it('lays the seats onto the event\'s rounds: each seated side its team\'s field row set when its seat was, the better seed hosting, winners linked into the final and each match named by its group', () => {
     const data = playoff([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1, 'okc'), seat('SF', 'WEST', 2, 2, 2, 'den')]);
     const built = seededBracketOf(data, data.seats, FIELD, new Set([2]));
     if (!('bracket' in built)) throw new Error('Expected a bracket');
     expect(built.bracket).toEqual([
       {
         roundNumber: 1, matchNumber: 1, isNeutralSite: false, scheduledDate: null, regionLabel: 'Eastern Conference',
-        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-bos', homeAway: HomeAway.HOME }, { sideNumber: 2, sportEventParticipantId: 'row-nyk', homeAway: HomeAway.AWAY }],
+        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-bos', homeAway: HomeAway.HOME, teamSetAt: SEATED_AT }, { sideNumber: 2, sportEventParticipantId: 'row-nyk', homeAway: HomeAway.AWAY, teamSetAt: SEATED_AT }],
         advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 1 },
       },
       {
         roundNumber: 1, matchNumber: 2, isNeutralSite: false, scheduledDate: null, regionLabel: 'Western Conference',
-        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-okc', homeAway: HomeAway.HOME }, { sideNumber: 2, sportEventParticipantId: 'row-den', homeAway: HomeAway.AWAY }],
+        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-okc', homeAway: HomeAway.HOME, teamSetAt: SEATED_AT }, { sideNumber: 2, sportEventParticipantId: 'row-den', homeAway: HomeAway.AWAY, teamSetAt: SEATED_AT }],
         advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 2 },
       },
       {
         roundNumber: 2, matchNumber: 1, isNeutralSite: true, scheduledDate: null, regionLabel: null,
-        sides: [{ sideNumber: 1, sportEventParticipantId: null, homeAway: HomeAway.NONE }, { sideNumber: 2, sportEventParticipantId: null, homeAway: HomeAway.NONE }],
+        sides: [{ sideNumber: 1, sportEventParticipantId: null, homeAway: HomeAway.NONE, teamSetAt: null }, { sideNumber: 2, sportEventParticipantId: null, homeAway: HomeAway.NONE, teamSetAt: null }],
         advancesTo: null,
       },
     ]);

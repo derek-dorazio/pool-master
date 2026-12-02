@@ -24708,6 +24708,11 @@ export interface components {
                  */
                 participantId: string | null;
             }[];
+            /**
+             * Format: date-time
+             * @description When the bracket was announced, for a past Season's seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match's game only if it kicks off after both were set, so a past Season's games link only when this is stated.
+             */
+            teamsSetAt?: string;
         };
         /** @description One team of a feed game. */
         SeasonSlotGameTeamDto: {

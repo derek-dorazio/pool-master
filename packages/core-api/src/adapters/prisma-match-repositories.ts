@@ -95,6 +95,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     });
     const roundByNumber = new Map(rounds.map((round) => [round.roundNumber, round]));
     // Ids chosen here, so the sides, Games and side results go in one insert each.
+    const now = new Date();
     const data = matches.map(({ roundNumber, sides, isNeutralSite, ...match }) => {
       const round = roundByNumber.get(roundNumber);
       if (round === undefined) {
@@ -105,7 +106,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         sportEventSlotId: round.sportEventSlotId,
         gameId: randomUUID(),
         isNeutralSite,
-        sides: sides.map((side) => ({ ...side, id: randomUUID() })),
+        // A side's team is set now unless its seat says when (10h.2d).
+        sides: sides.map(({ teamSetAt, ...side }) => ({ ...side, id: randomUUID(), teamSetAt: teamSetAt !== undefined ? teamSetAt : side.sportEventParticipantId === null ? null : now })),
       };
     });
     await this.prisma.$transaction([
@@ -172,9 +174,17 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
 
   async placeSides(matches: readonly { id: string; sides: readonly MatchSideTeam[] }[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      // Only the sides whose team changes are written, so a side keeping its team keeps its time (10h.2d).
+      const stored = await tx.sportEventRoundMatchSide.findMany({
+        where: { sportEventRoundMatchId: { in: matches.map((match) => match.id) } },
+        select: { id: true, sportEventRoundMatchId: true, sideNumber: true, sportEventParticipantId: true },
+      });
+      const storedSide = (matchId: string, sideNumber: number) => stored.find((side) => side.sportEventRoundMatchId === matchId && side.sideNumber === sideNumber);
+      const changed = matches.map(({ id, sides }) => ({ id, sides: sides.filter((side) => storedSide(id, side.sideNumber)?.sportEventParticipantId !== side.sportEventParticipantId) }));
+      const freed = changed.flatMap(({ id, sides }) => sides.flatMap((side) => storedSide(id, side.sideNumber)?.id ?? []));
       // A team moving between two sides of one round is free first, so the unique team-per-match key holds.
-      await tx.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: { in: matches.map((match) => match.id) } }, data: { sportEventParticipantId: null } });
-      for (const { id, sides } of matches) await Promise.all(sideTeamUpdates(tx, id, sides));
+      await tx.sportEventRoundMatchSide.updateMany({ where: { id: { in: freed } }, data: { sportEventParticipantId: null, teamSetAt: null } });
+      for (const { id, sides } of changed) await Promise.all(sideTeamUpdates(tx, id, sides));
       if (jobs.length > 0) await insertBackgroundJobs(tx, jobs);
     });
   }
@@ -191,9 +201,10 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         await writeSideScores(tx, [{ sportEventRoundMatchId: id, gameId: gameOne.gameId, scores: gameOne.scores }]);
       }
       if (sideFill) {
+        // The same team written again keeps its time (10h.2d).
         await tx.sportEventRoundMatchSide.updateMany({
-          where: { sportEventRoundMatchId: sideFill.id, sideNumber: sideFill.sideNumber },
-          data: { sportEventParticipantId: sideFill.sportEventParticipantId },
+          where: { sportEventRoundMatchId: sideFill.id, sideNumber: sideFill.sideNumber, ...otherTeamThan(sideFill.sportEventParticipantId) },
+          data: { sportEventParticipantId: sideFill.sportEventParticipantId, teamSetAt: sideFill.teamSetAt },
         });
       }
       // Every team's standing in a fixed number of statements, however big the bracket (#1252).
@@ -203,13 +214,23 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
   }
 }
 
-/** The statements setting each named side's team. */
-function sideTeamUpdates(db: Db, sportEventRoundMatchId: string, sides: readonly MatchSideTeam[]) {
+/**
+ * The statements setting each named side's team, at the time of the write (10h.2d): a side that
+ * already holds the team is left alone, so it keeps its time.
+ */
+function sideTeamUpdates(db: Db, sportEventRoundMatchId: string, sides: readonly MatchSideTeam[], now = new Date()) {
   // poolmaster-allow-query-in-loop: a match's two sides at most
   return sides.map(({ sideNumber, sportEventParticipantId }) => db.sportEventRoundMatchSide.updateMany({
-    where: { sportEventRoundMatchId, sideNumber },
-    data: { sportEventParticipantId },
+    where: { sportEventRoundMatchId, sideNumber, ...otherTeamThan(sportEventParticipantId) },
+    data: { sportEventParticipantId, teamSetAt: sportEventParticipantId === null ? null : now },
   }));
+}
+
+/** A side that does not hold this team (null: a side that holds one), so a write of the same team changes nothing. */
+function otherTeamThan(sportEventParticipantId: string | null): Prisma.SportEventRoundMatchSideWhereInput {
+  return sportEventParticipantId === null
+    ? { sportEventParticipantId: { not: null } }
+    : { OR: [{ sportEventParticipantId: null }, { sportEventParticipantId: { not: sportEventParticipantId } }] };
 }
 
 /** One Game's side scores to write. */
@@ -314,6 +335,7 @@ export function toSportEventRoundMatch(
       sportEventParticipantId: side.sportEventParticipantId,
       spread: side.spread === null ? null : Number(side.spread),
       outcome: side.outcome,
+      teamSetAt: side.teamSetAt,
     })),
     games: games.map(toGame),
   };

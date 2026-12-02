@@ -17,13 +17,13 @@
  * are the outcome, and callers read those.
  */
 
-import type { PrismaClient } from '@prisma/client';
+import { PrismaCompetitionFieldSource, type PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
 import type { DomainEvents } from '../../domain-events';
@@ -81,7 +81,7 @@ export interface LiveScorePersistenceResult {
 
 /** A provider game id the write raises a finding about, with its kind. */
 export interface LiveScoreGameFinding {
-  kind: typeof ProviderSyncFindingKind.GAME_ID_REISSUED | typeof ProviderSyncFindingKind.GAME_MOVED;
+  kind: typeof ProviderSyncFindingKind.GAME_ID_REISSUED | typeof ProviderSyncFindingKind.GAME_MOVED | typeof ProviderSyncFindingKind.GAMES_UNPLACED;
   /** The provider's game id. */
   providerValue: string;
 }
@@ -123,6 +123,7 @@ export async function publishLiveScoreUpdate(
     where: { id: scope.sportEventId },
     select: {
       id: true, status: true,
+      slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { fieldSource: true } } } } } } } },
       sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
     },
   });
@@ -169,7 +170,9 @@ export async function publishLiveScoreUpdate(
     scoringFamily: sportEvent.sportLeagueSeason.sportLeague.scoringFamily,
   }).liveScores;
   const acceptedCategory = writer?.category ?? null;
-  const target: LiveScoreTargetEvent = { id: sportEvent.id };
+  // An event never crosses competitions (#2154), so its slots' competitions agree.
+  const seatsFed = sportEvent.slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS);
+  const target: LiveScoreTargetEvent = { id: sportEvent.id, fieldSource: seatsFed ? CompetitionFieldSource.SEATS : CompetitionFieldSource.FEED };
   const write = writer === null ? null : writeFor(writer, deps, target, validated);
   if (write === null) {
     deps.logger?.warn(

@@ -1179,10 +1179,13 @@ export class InMemorySportEvents {
       if (!row) throw new Error('unknown match');
       return row;
     };
-    const setTeams = (row: SportEventRoundMatch, teams: readonly MatchSideTeam[]) => {
+    // As the Prisma adapter does: a side given a new team takes its time (or the time of the write); the same team keeps it.
+    const setTeams = (row: SportEventRoundMatch, teams: ReadonlyArray<MatchSideTeam & { teamSetAt?: Date | null }>) => {
       row.sides = row.sides.map((side) => {
         const team = teams.find((each) => each.sideNumber === side.sideNumber);
-        return team === undefined ? side : { ...side, sportEventParticipantId: team.sportEventParticipantId };
+        if (team === undefined || team.sportEventParticipantId === side.sportEventParticipantId) return side;
+        const teamSetAt = team.teamSetAt !== undefined ? team.teamSetAt : team.sportEventParticipantId === null ? null : new Date();
+        return { ...side, sportEventParticipantId: team.sportEventParticipantId, teamSetAt };
       });
     };
     return {
@@ -1208,7 +1211,7 @@ export class InMemorySportEvents {
         this.matchRows = [
           ...this.matchRows.filter((row) => row.sportEventId !== sportEventId),
           ...matches.map(({ sides, isNeutralSite, ...match }) => {
-            const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING }));
+            const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: side.teamSetAt !== undefined ? side.teamSetAt : side.sportEventParticipantId === null ? null : new Date() }));
             return stamp({
               ...match,
               sportEventId,
