@@ -1,6 +1,6 @@
 import { SlotKind } from '@poolmaster/shared/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,14 +13,14 @@ import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '@/features/cont
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 // The Event page's Matches grid and each match's dialog (#1890). Results come only from the feed
-// (#2074), so the grid and dialog show them and offer Settle again, and nothing enters one.
+// (#2074), so the grid and dialog show them, and nothing enters or settles one again here: a correction
+// is re-settled from the finding it raises (18.B).
 
 const {
   getEventMock,
   getEventBracketMock,
   listEventParticipantsMock,
   listSportLeaguesMock,
-  rebuildEventLeaderboardsMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = {
@@ -37,7 +37,6 @@ const {
     getEventBracketMock: vi.fn(),
     listEventParticipantsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
-    rebuildEventLeaderboardsMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -51,7 +50,6 @@ bindApiMocks({
   getEventBracket: getEventBracketMock,
   listEventParticipants: listEventParticipantsMock,
   listSportLeagues: listSportLeaguesMock,
-  rebuildEventLeaderboards: rebuildEventLeaderboardsMock,
 });
 
 vi.mock('@/lib/logger', () => ({
@@ -161,7 +159,7 @@ describe('The Event page\'s Matches grid', () => {
     expect(await screen.findByTestId('root-admin-event-matches-state-error')).toBeInTheDocument();
   });
 
-  it('opens a final match\'s details with its winner and when it was settled, and offers Settle again', async () => {
+  it('opens a final match\'s details with its winner and when it was settled, and offers no Settle again: a correction is re-settled from its finding', async () => {
     seed();
     renderPage();
 
@@ -169,7 +167,7 @@ describe('The Event page\'s Matches grid', () => {
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-score')).toHaveTextContent('80–61');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('(1) Duke');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-settled')).not.toHaveTextContent('Not yet');
-    expect(within(dialog).getByTestId('root-admin-event-match-dialog-settle-again')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /settle/i })).not.toBeInTheDocument();
   });
 
   it('shows each side with how it came out, and each game with each side\'s score, shoot-out and where it played, with no Edit', async () => {
@@ -205,7 +203,7 @@ describe('The Event page\'s Matches grid', () => {
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('Tie');
   });
 
-  it('shows an unplayed match as not announced, not decided and not settled, and offers no Settle again', async () => {
+  it('shows an unplayed match as not announced, not decided and not settled', async () => {
     seed();
     renderPage();
 
@@ -214,21 +212,5 @@ describe('The Event page\'s Matches grid', () => {
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-score')).toHaveTextContent('None yet');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('Not decided');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-settled')).toHaveTextContent('Not yet');
-    expect(within(dialog).queryByTestId('root-admin-event-match-dialog-settle-again')).not.toBeInTheDocument();
-  });
-
-  it('queues a rebuild of the event\'s boards from Settle again once confirmed, and closes the dialog on close', async () => {
-    seed();
-    rebuildEventLeaderboardsMock.mockResolvedValue({ data: { queued: true } });
-    renderPage();
-
-    const dialog = await openMatch(1, 1);
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-match-dialog-settle-again'));
-    await userEvent.click(await screen.findByTestId('root-admin-event-match-dialog-settle-again-confirm'));
-    await waitFor(() => expect(rebuildEventLeaderboardsMock).toHaveBeenCalledTimes(1));
-
-    const reopened = await screen.findByTestId('root-admin-event-match-dialog');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(reopened).not.toBeInTheDocument());
   });
 });

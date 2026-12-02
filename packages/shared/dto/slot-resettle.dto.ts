@@ -20,6 +20,8 @@ const SlotResettleContestDtoSchema = z.object({
 export const SlotResettleResponseSchema = z.object({
   seasonSlotId: z.uuid(),
   contests: z.array(SlotResettleContestDtoSchema).describe('Every contest covering the slot but a draft, by contest id; each with yearClosed false is settled again.'),
+  contestsReached: z.number().int().min(0).describe('How many of the contests are settled again: those whose year is still open.'),
+  canResettle: z.boolean().describe('Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings.'),
 }).describe('What a Re-settle of a Season slot reaches.');
 export type SlotResettleResponse = z.infer<typeof SlotResettleResponseSchema>;
 

@@ -44,7 +44,6 @@ const {
   listSportLeaguesMock,
   listPlatformTierProfilesMock,
   mockLogger,
-  rebuildEventLeaderboardsMock,
   refreshEventParticipantsMock,
   releaseEventMock,
   submitEventSyncMock,
@@ -67,7 +66,6 @@ const {
     listSportLeaguesMock: vi.fn(),
     listPlatformTierProfilesMock: vi.fn(),
     mockLogger: logger,
-    rebuildEventLeaderboardsMock: vi.fn(),
     refreshEventParticipantsMock: vi.fn(),
     releaseEventMock: vi.fn(),
     submitEventSyncMock: vi.fn(),
@@ -89,7 +87,6 @@ bindApiMocks({
   listSportLeagueOverviews: listSportLeagueOverviewsMock,
   listSportLeagues: listSportLeaguesMock,
   listPlatformTierProfiles: listPlatformTierProfilesMock,
-  rebuildEventLeaderboards: rebuildEventLeaderboardsMock,
   refreshEventParticipants: refreshEventParticipantsMock,
   releaseEvent: releaseEventMock,
   submitEventSync: submitEventSyncMock,
@@ -460,25 +457,12 @@ describe('Event page Rounds and matches tab', () => {
     expect(await screen.findByTestId('root-admin-event-round-dialog-edit')).toBeInTheDocument();
   });
 
-  it('offers Settle again on a round with results, which after its confirm queues one rebuild of the event\'s boards', async () => {
+  it('offers no Settle again on a round with results: a correction is re-settled from the finding it raises', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/rounds', { synced: true });
     seedRounds();
-    rebuildEventLeaderboardsMock.mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) });
 
     const dialog = await openRound(1);
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-round-dialog-settle-again'));
-    await userEvent.click(await screen.findByTestId('root-admin-event-round-dialog-settle-again-confirm'));
-
-    await waitFor(() => expect(rebuildEventLeaderboardsMock).toHaveBeenCalledWith({ path: { eventId: 'tour-1' } }));
-    expect(await screen.findByTestId('root-admin-event-round-dialog')).toBeInTheDocument();
-  });
-
-  it('offers no Settle again on a round with no results yet', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/rounds');
-    seedRounds();
-
-    const dialog = await openRound(2);
-    expect(within(dialog).queryByTestId('root-admin-event-round-dialog-settle-again')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /settle/i })).not.toBeInTheDocument();
   });
 
   it('on a synced event offers no rescheduling and none of the results tools, whose results are the feed\'s', async () => {

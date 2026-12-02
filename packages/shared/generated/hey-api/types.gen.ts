@@ -27478,6 +27478,14 @@ export type SlotResettleResponse = {
          */
         resettledAt: string | null;
     }>;
+    /**
+     * How many of the contests are settled again: those whose year is still open.
+     */
+    contestsReached: number;
+    /**
+     * Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings.
+     */
+    canResettle: boolean;
 };
 
 export type SetSeasonSeedGroupNamesRequest = {
@@ -36271,7 +36279,7 @@ export type ProviderSyncFindingDto = {
         name: string;
     } | null;
     /**
-     * Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.
+     * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
      */
     seasonSlot: {
         id: string;
@@ -36321,7 +36329,7 @@ export type ProviderSyncFindingDto = {
     /**
      * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
 };
 
 /**
@@ -36457,7 +36465,7 @@ export type ProviderSyncFindingListResponse = {
             name: string;
         } | null;
         /**
-         * Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.
+         * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
          */
         seasonSlot: {
             id: string;
@@ -36507,7 +36515,7 @@ export type ProviderSyncFindingListResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     }>;
 };
 
@@ -36578,7 +36586,7 @@ export type ProviderSyncFindingResponse = {
             name: string;
         } | null;
         /**
-         * Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.
+         * Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.
          */
         seasonSlot: {
             id: string;
@@ -36628,7 +36636,7 @@ export type ProviderSyncFindingResponse = {
         /**
          * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
     };
 };
 
@@ -42343,41 +42351,6 @@ export type AddEventParticipantsResponses = {
 };
 
 export type AddEventParticipantsResponse = AddEventParticipantsResponses[keyof AddEventParticipantsResponses];
-
-export type RebuildEventLeaderboardsData = {
-    body?: never;
-    path: {
-        eventId: string;
-    };
-    query?: never;
-    url: '/api/v1/events/{eventId}/leaderboards/rebuild';
-};
-
-export type RebuildEventLeaderboardsErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-};
-
-export type RebuildEventLeaderboardsError = RebuildEventLeaderboardsErrors[keyof RebuildEventLeaderboardsErrors];
-
-export type RebuildEventLeaderboardsResponses = {
-    /**
-     * Default Response
-     */
-    204: void;
-};
-
-export type RebuildEventLeaderboardsResponse = RebuildEventLeaderboardsResponses[keyof RebuildEventLeaderboardsResponses];
 
 export type RefreshEventParticipantsData = {
     body?: never;

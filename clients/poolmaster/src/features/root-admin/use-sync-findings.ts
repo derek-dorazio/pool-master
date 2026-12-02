@@ -7,9 +7,12 @@ import {
   listProviderSyncFindings,
   listProviderSyncFindingSlotChoices,
   mapProviderSyncFindingParticipant,
+  previewEventSlotResettle,
+  resettleEventSlot,
   type ChangeProviderSyncFindingStatusRequest,
   type ProviderSyncFindingDto,
   type ProviderSyncFindingSlotChoiceDto,
+  type SlotResettleResponse,
 } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -110,6 +113,42 @@ export function useRerunSyncFindingRatings(findingId: string, options: { onSucce
       return response.data.finding;
     },
     invalidates: FINDING_CHANGE_INVALIDATES,
+    onSuccess: options.onSuccess,
+  });
+}
+
+/** The event and Season slot a Re-settle finding names (18.B): its kinds always name both. */
+export interface ResettleSubject {
+  eventId: string;
+  seasonSlotId: string;
+}
+
+/** The contests a Re-settle of the finding's slot would reach (18.B), read when its confirm opens. */
+export function useSlotResettlePlanQuery(subject: ResettleSubject, enabled: boolean) {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.slotResettlePlan(subject.seasonSlotId),
+    queryFn: async (): Promise<SlotResettleResponse> => {
+      const response = await previewEventSlotResettle({ path: subject });
+      if (!response.data) throwApiError(response.error, 'Re-settle preview response is missing data.');
+      return response.data;
+    },
+    enabled,
+    retry: false,
+  });
+}
+
+/**
+ * Re-settles the finding's slot (18.B): queues its job. The finding resolves once every contest is
+ * settled again, in the background, so the findings and Activity are read again now and later.
+ */
+export function useResettleSyncFindingSlot(subject: ResettleSubject, options: { onSuccess?: (plan: SlotResettleResponse) => void } = {}) {
+  return useInvalidatingMutation({
+    mutationFn: async (): Promise<SlotResettleResponse> => {
+      const response = await resettleEventSlot({ path: subject });
+      if (!response.data) throwApiError(response.error, 'Re-settle response is missing data.');
+      return response.data;
+    },
+    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.activity, QueryKeys.rootAdmin.slotResettlePlan(subject.seasonSlotId)],
     onSuccess: options.onSuccess,
   });
 }

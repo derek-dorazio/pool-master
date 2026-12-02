@@ -24,6 +24,7 @@ import {
   providerSourceIdOf,
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
+  RESETTLE_FINDING_KINDS,
   RESOLVED_SYNC_FINDING_RETENTION_DAYS,
   SlotKind,
   Sport,
@@ -158,6 +159,16 @@ describe('providerSyncFindingActions', () => {
   it('offers an OPEN postponed game with no new date its complete-slot action first, then resolve and waive', () => {
     expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN }))
       .toEqual([ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
+  });
+
+  it('offers every OPEN Re-settle kind Re-settle first, then resolve and waive, and offers it on no other kind', () => {
+    for (const kind of RESETTLE_FINDING_KINDS) {
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN }))
+        .toEqual([ProviderSyncFindingAction.RESETTLE, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
+    }
+    const offering = Object.values(ProviderSyncFindingKind)
+      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN }).includes(ProviderSyncFindingAction.RESETTLE));
+    expect(offering.sort()).toEqual([...RESETTLE_FINDING_KINDS].sort());
   });
 
   it('offers a resolved or waived finding only reopen', () => {

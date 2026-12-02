@@ -45,7 +45,7 @@ export function EventMatchesCard({ event }: { event: SportEventDto }) {
                 tableTestId="root-admin-event-matches-table"
                 urlKey="matches"
               />
-              {openMatch === undefined ? null : <EventMatchDialog eventId={event.id} key={openMatch.id} onClose={() => setOpenMatchId(null)} row={openMatch} />}
+              {openMatch === undefined ? null : <EventMatchDialog key={openMatch.id} onClose={() => setOpenMatchId(null)} row={openMatch} />}
             </>
           );
         }}

@@ -22,7 +22,6 @@ import {
   type RoundScheduleValues,
 } from './event-round-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { useSettleAgain } from './use-settle-again';
 
 const logger = getLogger().child({ feature: 'root-admin-event-round' });
 
@@ -30,8 +29,7 @@ const logger = getLogger().child({ feature: 'root-admin-event-round' });
  * A round on the Event page's Rounds grid (⤢, the Event page spec): when it starts and ends,
  * where it stands and when it was settled. On an event no feed syncs, Edit reschedules it (a
  * rain delay, an irregular schedule), which the background scheduler then follows; a synced
- * event's schedule is the feed's. Once the round has results, Settle again rebuilds the event's
- * contests' boards from them.
+ * event's schedule is the feed's.
  */
 export function EventRoundDialog({
   event,
@@ -80,7 +78,6 @@ export function EventRoundDialog({
   });
 
   const testId = 'root-admin-event-round-dialog';
-  const settleAgain = useSettleAgain(event.id, testId);
   const facts: Fact[] = [
     {
       id: 'starts',
@@ -111,36 +108,32 @@ export function EventRoundDialog({
   const modal = dialog.modalProps(saveMutation);
 
   return (
-    <>
-      <DetailEditModal
-        {...modal}
-        actions={row.resultCount > 0 ? [settleAgain.action] : undefined}
-        canSave={form.formState.isValid && form.formState.isDirty}
-        errorFallback="We could not save this round's schedule."
-        facts={facts}
-        factsTitle="Details"
-        onEdit={isSynced ? undefined : modal.onEdit}
-        open={!settleAgain.confirmOpen}
-        saveLabel="Save schedule"
-        testId={testId}
-        title={dialog.mode === 'view' ? row.label : `${row.label} · Edit`}
-      >
-        <div className="grid gap-4">
-          <FormField error={form.formState.errors.scheduledDate?.message} label="Starts">
-            <DateTimeField
-              data-testid={`${testId}-edit-starts`}
-              {...form.register('scheduledDate')}
-            />
-          </FormField>
-          <FormField label="Ends" optional>
-            <DateTimeField
-              data-testid={`${testId}-edit-ends`}
-              {...form.register('scheduledEndAt')}
-            />
-          </FormField>
-        </div>
-      </DetailEditModal>
-      {settleAgain.confirmDialog}
-    </>
+    <DetailEditModal
+      {...modal}
+      canSave={form.formState.isValid && form.formState.isDirty}
+      errorFallback="We could not save this round's schedule."
+      facts={facts}
+      factsTitle="Details"
+      onEdit={isSynced ? undefined : modal.onEdit}
+      open
+      saveLabel="Save schedule"
+      testId={testId}
+      title={dialog.mode === 'view' ? row.label : `${row.label} · Edit`}
+    >
+      <div className="grid gap-4">
+        <FormField error={form.formState.errors.scheduledDate?.message} label="Starts">
+          <DateTimeField
+            data-testid={`${testId}-edit-starts`}
+            {...form.register('scheduledDate')}
+          />
+        </FormField>
+        <FormField label="Ends" optional>
+          <DateTimeField
+            data-testid={`${testId}-edit-ends`}
+            {...form.register('scheduledEndAt')}
+          />
+        </FormField>
+      </div>
+    </DetailEditModal>
   );
 }
