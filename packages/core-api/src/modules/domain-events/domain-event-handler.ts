@@ -15,8 +15,8 @@ import type { DomainEventOf, DomainEventType } from './domain-event';
  */
 export interface DomainEventHandlerContext {
   queue: Pick<BackgroundJobQueue, 'request'>;
-  /** The contests told an event was moved or cancelled (#1458, #1464). */
-  sportEventChanged: Pick<SportEventChangedNotice, 'sportEventChangedJobs'>;
+  /** The contests told an event was moved or cancelled (#1458, #1464), or a slot's tiebreaker game replaced (#2016). */
+  sportEventChanged: Pick<SportEventChangedNotice, 'sportEventChangedJobs' | 'tiebreakerGamesChangedJobs'>;
 }
 
 export interface DomainEventHandler<T extends DomainEventType> {

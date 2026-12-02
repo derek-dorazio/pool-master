@@ -255,7 +255,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
         <Notice data-testid="pick-em-voided-picks" tone="warning">
           {gamePicks.voidedPicks.map((voided) => (
             <span className="block" data-testid={`pick-em-voided-pick-${voided.sportEventRoundMatchId}`} key={voided.sportEventRoundMatchId}>
-              {`Voided: your pick of ${voided.team?.name ?? `a ${participant.one}`}. ${enumLabel('PredictionVoidReason', voided.reason)}, so it doesn't count${isSurvivor ? ` and the ${participant.one} isn't used` : ''}.`}
+              {`Voided: your pick of ${voided.team?.name ?? `a ${participant.one}`}. ${voided.movedToSlotName === null ? enumLabel('PredictionVoidReason', voided.reason) : `Game moved to ${voided.movedToSlotName}`}, so it doesn't count${isSurvivor ? ` and the ${participant.one} isn't used` : ''}.`}
             </span>
           ))}
         </Notice>
