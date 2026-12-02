@@ -5,8 +5,8 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { BoxScoreGameView, BoxScoreLeagueRef, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
-import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
+import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
+import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 
 /** An event on no test slot: a test event is made by hand, and no provider syncs it (#2074). */
@@ -75,6 +75,24 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       orderBy: [{ sportEventId: 'asc' }, { id: 'asc' }],
     });
     return games.map((game) => ({ sportLeagueId: game.eventSlot.sportEvent.sportLeagueId, sportEventId: game.sportEventId, sportEventRoundMatchGameId: game.id }));
+  }
+
+  async findCoveredSlotsWithoutGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<CoveredSlotWithoutGamesView[]> {
+    if (input.leagues.length === 0) return [];
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: {
+        sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
+        isTestData: false,
+        status: { in: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS] },
+        endsAt: { lt: input.now },
+        contestSlots: { some: { contest: { status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] } } } },
+        // No event covers it yet, or its event has placed no Game in it.
+        OR: [{ eventSlot: null }, { eventSlot: { games: { none: {} } } }],
+      },
+      select: { id: true, sportLeagueId: true, endsAt: true },
+      orderBy: [{ sportLeagueId: 'asc' }, { id: 'asc' }],
+    });
+    return slots.flatMap((slot) => (slot.endsAt === null ? [] : [{ sportLeagueId: slot.sportLeagueId, seasonSlotId: slot.id, endsAt: slot.endsAt }]));
   }
 
   async findSeasonSpans(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<SeasonSpanView[]> {

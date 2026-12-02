@@ -414,6 +414,18 @@ export class ProviderSyncFindingService {
     return this.deps.repository.resolveOpen({ kind, providerId: provider.id, exceptProviderValues: heldGameIds }, this.now());
   }
 
+  /**
+   * The sync tick found these of the Provider's (by its adapter's source id) covered Season slots
+   * past their end with no Game (#2383): every other OPEN SLOT_HAS_NO_GAMES of the Provider
+   * resolves, in one statement, since its slot now has a Game or is completed or cancelled.
+   * Returns how many did.
+   */
+  async resolveSlotsWithoutGamesNoLongerHeld(providerSourceId: string, heldSeasonSlotIds: readonly string[]): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined) return 0;
+    return this.deps.repository.resolveOpen({ kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId: provider.id, exceptSeasonSlotIds: heldSeasonSlotIds }, this.now());
+  }
+
   /** The Provider answered again: its rate-limit findings resolve. Returns how many did. */
   async resolveProviderRateLimited(providerId: string): Promise<number> {
     return this.deps.repository.resolveOpen({ kind: ProviderSyncFindingKind.PROVIDER_RATE_LIMITED, providerId }, this.now());
