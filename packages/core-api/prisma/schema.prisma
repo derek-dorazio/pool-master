@@ -602,6 +602,7 @@ enum PrismaProviderSyncFindingKind {
   GAME_MATCH_AMBIGUOUS
   RESULT_CHANGED_AFTER_SETTLEMENT
   EVENT_ROUNDS_UNLISTED
+  SLOT_HAS_NO_GAMES
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -4864,9 +4865,9 @@ model ProviderSyncFinding {
   /// (`providerSyncFindingSubjectColumns`).
   /// Source: FK (Participant). Write: ONCE.
   participantId         String?                           @map("participant_id") @db.Uuid
-  /// Our own Season slot the finding is about: TIEBREAKER_GAME_REPLACED and
-  /// SLOT_CHANGED_AFTER_COMPLETED (#2347). Part of the subject; null for every kind that does not
-  /// declare it.
+  /// Our own Season slot the finding is about: TIEBREAKER_GAME_REPLACED,
+  /// SLOT_CHANGED_AFTER_COMPLETED (#2347) and SLOT_HAS_NO_GAMES (#2383). Part of the subject; null
+  /// for every kind that does not declare it.
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId          String?                           @map("season_slot_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.

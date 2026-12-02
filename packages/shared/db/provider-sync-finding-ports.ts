@@ -25,6 +25,8 @@ export interface ProviderSyncFindingResolveFilter {
   exceptProviderValues?: readonly string[];
   /** Every participant but these (#2347): our own participants a check still finds. */
   exceptParticipantIds?: readonly string[];
+  /** Every Season slot but these (#2383): our own slots a check still finds. */
+  exceptSeasonSlotIds?: readonly string[];
 }
 
 /** A sport league's OPEN findings of one severity, for the Sports page. */

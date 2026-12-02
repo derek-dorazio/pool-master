@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { BoxScoreGameView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader } from '@poolmaster/shared/db';
+import type { BoxScoreGameView, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader } from '@poolmaster/shared/db';
 import { BackgroundJobType, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type FieldWindowSlot, type SportLeague } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
@@ -74,6 +74,8 @@ function tickOf(options: {
   rostered?: string[];
   /** The Games the overdue read gives: by default none. */
   overdue?: OverdueGameView[];
+  /** The covered slots past their end with no Game: by default none. */
+  slotsWithoutGames?: CoveredSlotWithoutGamesView[];
   /** The leagues offering a contest that picks players: by default none. */
   playerPick?: string[];
   /** The Games whose box scores are due: by default none. */
@@ -84,6 +86,7 @@ function tickOf(options: {
   const findings = {
     raiseOfSource: jest.fn(async (_providerSourceId: string, _raises: unknown) => undefined),
     resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _providerSourceId: string, _heldGameIds: readonly string[]) => 0),
+    resolveSlotsWithoutGamesNoLongerHeld: jest.fn(async (_providerSourceId: string, _heldSeasonSlotIds: readonly string[]) => 0),
   };
   let now = NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
@@ -95,6 +98,7 @@ function tickOf(options: {
     findLiveEvents: jest.fn(async () => options.live ?? []),
     findRosteredLeagueIds: jest.fn(async () => new Set(options.rostered ?? [])),
     findOverdueGames: jest.fn(async () => options.overdue ?? []),
+    findCoveredSlotsWithoutGames: jest.fn(async () => options.slotsWithoutGames ?? []),
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
     findBoxScoreGames: jest.fn(async () => options.boxScoreGames ?? []),
   };
@@ -707,6 +711,62 @@ describe('SyncTick', () => {
 
       expect(queued()).toContainEqual({ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: nfl.id, sportEventId: undefined });
       expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.overdueGamesFailed' }), expect.any(String));
+    });
+  });
+  describe('the covered slot with no Games finding (#2383)', () => {
+    const offSchedule = { ...SCHEDULE, EVENTS: { ...SCHEDULE.EVENTS, enabled: false }, SCORES: { ...SCHEDULE.SCORES, enabled: false } };
+    const slotEnded = (sportLeagueId: string, seasonSlotId: string, agoMs: number): CoveredSlotWithoutGamesView => ({ sportLeagueId, seasonSlotId, endsAt: at(-agoMs) });
+
+    it('raises one WARNING SLOT_HAS_NO_GAMES naming the Season slot on the tick a whole overdue wait after its end, and not again on the next tick', async () => {
+      const nfl = league();
+      const { tick, findings, advance } = tickOf({ leagues: [nfl], schedule: offSchedule, slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + 30_000)] });
+
+      await tick.tick();
+      advance(minutes(1));
+      await tick.tick();
+
+      expect(findings.raiseOfSource).toHaveBeenCalledTimes(1);
+      expect(findings.raiseOfSource).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, [{
+        kind: 'SLOT_HAS_NO_GAMES', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, seasonSlotId: 'week-9', providerValue: null, providerValueName: null,
+      }]);
+    });
+
+    it('raises nothing yet for a slot that ended less than the overdue wait ago, and keeps its finding open', async () => {
+      const nfl = league();
+      const { tick, findings } = tickOf({ leagues: [nfl], schedule: offSchedule, slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS - minutes(1))] });
+
+      await tick.tick();
+
+      expect(findings.raiseOfSource).not.toHaveBeenCalled();
+      expect(findings.resolveSlotsWithoutGamesNoLongerHeld).toHaveBeenCalledWith(nfl.selectedProviderMapping?.providerId, ['week-9']);
+    });
+
+    it('resolves the provider\'s other slot findings on every tick, keeping those of every league\'s slots still without Games, and all of them when none is left', async () => {
+      const nfl = league();
+      const nba = league();
+      const { tick, findings, dueWork } = tickOf({
+        leagues: [nfl, nba],
+        schedule: offSchedule,
+        slotsWithoutGames: [slotEnded(nfl.id, 'week-9', minutes(10)), slotEnded(nba.id, 'round-2', minutes(20))],
+      });
+
+      await tick.tick();
+      jest.mocked(dueWork.findCoveredSlotsWithoutGames).mockResolvedValueOnce([]);
+      await tick.tick();
+
+      expect(findings.resolveSlotsWithoutGamesNoLongerHeld).toHaveBeenNthCalledWith(1, nfl.selectedProviderMapping?.providerId, ['week-9', 'round-2']);
+      expect(findings.resolveSlotsWithoutGamesNoLongerHeld).toHaveBeenNthCalledWith(2, nfl.selectedProviderMapping?.providerId, []);
+    });
+
+    it('still queues the due syncs and logs the failure when the slot check fails', async () => {
+      const nfl = league();
+      const { tick, findings, logger, queued } = tickOf({ leagues: [nfl], slotsWithoutGames: [slotEnded(nfl.id, 'week-9', OVERDUE_AFTER_MS + 30_000)] });
+      findings.resolveSlotsWithoutGamesNoLongerHeld.mockRejectedValueOnce(new Error('findings write failed'));
+
+      await tick.tick();
+
+      expect(queued()).toContainEqual({ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: nfl.id, sportEventId: undefined });
+      expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.slotsWithoutGamesFailed' }), expect.any(String));
     });
   });
 });

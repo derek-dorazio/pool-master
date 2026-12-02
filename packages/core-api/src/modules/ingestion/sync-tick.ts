@@ -32,6 +32,10 @@
  *   postponed wait it stays so. Each tick resolves the Provider's others, whose Games have a new
  *   date or are no longer postponed. Only the feed's POSTPONED postpones a Game: a silent feed, an
  *   open breaker or a rate-limited scores job writes nothing, so the Game is overdue instead.
+ * - SLOT_HAS_NO_GAMES (#2383): a Season slot a contest open or live covers, still scheduled or in
+ *   progress, with no Game in it more than the overdue wait after its end, raises the finding,
+ *   once per overdue wait it stays so. Each tick resolves the Provider's others, whose slots now
+ *   have a Game or were completed or cancelled. Whether it was played is a root admin's call.
  *
  * Each kind's interval is the one for its league's Season state (`syncSeasonStateOf`): in season
  * while one of the league's Seasons' spans holds now, off season otherwise.
@@ -40,7 +44,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { BackgroundJobRepository, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SportLeagueRepository, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   fieldWindowEventIds,
@@ -128,8 +132,8 @@ export interface SyncTickOptions {
   statCorrectionHours: (providerLeagueId: string) => number | undefined;
   /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`, read each tick (#2026). */
   providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
-  /** The quiet live scores finding (#2094) and the two Game findings (#2013) are raised and resolved here. */
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'resolveGameFindingsNoLongerHeld'>;
+  /** The quiet live scores finding (#2094), the two Game findings (#2013) and the slot with no Games (#2383) are raised and resolved here. */
+  findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotsWithoutGamesNoLongerHeld'>;
   jobLock: JobLock;
   now?: () => Date;
   logger?: FastifyBaseLogger;
@@ -202,6 +206,7 @@ export class SyncTick {
       this.rosterJobs(leagues, intervalFor(config.ROSTER), now),
       config.BOX_SCORES.enabled ? this.boxScoreJobs(leagues, intervalFor(config.BOX_SCORES), now) : [],
       this.checkOverdueGames(leagues, now),
+      this.checkSlotsWithoutGames(leagues, now),
     ]);
     // poolmaster-allow-direct-job: the sync tick queues every due provider sync
     const queued = await this.options.jobs.enqueueAll([...events, ...field, ...scores, ...rosters, ...boxScores]);
@@ -409,6 +414,33 @@ export class SyncTick {
   }
 
   /**
+   * The covered Season slots past their end with no Game (#2383), raised on the tick that crosses
+   * each whole overdue wait after the slot's end, and the Provider's others resolved. A slot is
+   * named by its own id. A findings write that fails is logged and never stops the tick.
+   */
+  private async checkSlotsWithoutGames(leagues: readonly TickLeague[], now: Date): Promise<void> {
+    try {
+      const slots = await this.options.dueWork.findCoveredSlotsWithoutGames({ leagues, now });
+      for (const provider of slotsWithoutGamesByProvider(leagues, slots, now)) {
+        if (provider.raises.length > 0) {
+          await this.options.findings.raiseOfSource(provider.providerSourceId, provider.raises.map((slot) => ({
+            kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES,
+            severity: ProviderSyncFindingSeverity.WARNING,
+            sportLeagueId: slot.sportLeagueId,
+            sportEventId: null,
+            seasonSlotId: slot.seasonSlotId,
+            providerValue: null,
+            providerValueName: null,
+          })));
+        }
+        await this.options.findings.resolveSlotsWithoutGamesNoLongerHeld(provider.providerSourceId, provider.heldSeasonSlotIds);
+      }
+    } catch (error) {
+      this.options.logger?.error({ action: 'ingestion.syncFinding.slotsWithoutGamesFailed', err: error }, 'Could not raise or resolve the covered slots with no Games');
+    }
+  }
+
+  /**
    * The events in play whose live scores have been quiet for their provider league's window
    * (#2094): nothing changed by a scores sync and no notification since play got under way, or
    * since the last of either. Raised on the tick that crosses each whole window, so a long quiet
@@ -497,6 +529,36 @@ function gameFindingsByProvider(leagues: readonly TickLeague[], games: readonly 
     provider.heldGameIds[finding.kind].push(externalId);
     const crossesWait = isQuietWarningDue({ playUnderwaySince: finding.since, lastHeardAt: null, quietAfterMs: finding.waitMs, now, tickMs: SYNC_TICK_MS });
     if (crossesWait) provider.raises.push({ kind: finding.kind, sportLeagueId: game.sportLeagueId, sportEventId: game.sportEventId, providerValue: externalId });
+  }
+  return [...byProvider.values()];
+}
+
+/** The covered slots with no Games against one Provider, with those this tick raises. */
+interface ProviderSlotsWithoutGames {
+  providerSourceId: string;
+  /** The findings to keep open. */
+  heldSeasonSlotIds: string[];
+  raises: CoveredSlotWithoutGamesView[];
+}
+
+/**
+ * The covered slots with no Games, grouped by the Provider their league syncs from: every synced
+ * league's Provider appears, even with none, so its stale findings resolve. A slot raises on the
+ * tick that crosses a whole overdue wait after its end.
+ */
+function slotsWithoutGamesByProvider(leagues: readonly TickLeague[], slots: readonly CoveredSlotWithoutGamesView[], now: Date): ProviderSlotsWithoutGames[] {
+  const byProvider = new Map<string, ProviderSlotsWithoutGames>();
+  for (const league of leagues) {
+    if (!byProvider.has(league.providerId)) byProvider.set(league.providerId, { providerSourceId: league.providerId, heldSeasonSlotIds: [], raises: [] });
+  }
+  const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
+  for (const slot of slots) {
+    const league = leaguesById.get(slot.sportLeagueId);
+    const provider = league === undefined ? undefined : byProvider.get(league.providerId);
+    if (provider === undefined) continue;
+    provider.heldSeasonSlotIds.push(slot.seasonSlotId);
+    const crossesWait = isQuietWarningDue({ playUnderwaySince: slot.endsAt, lastHeardAt: null, quietAfterMs: OVERDUE_AFTER_MS, now, tickMs: SYNC_TICK_MS });
+    if (crossesWait) provider.raises.push(slot);
   }
   return [...byProvider.values()];
 }
