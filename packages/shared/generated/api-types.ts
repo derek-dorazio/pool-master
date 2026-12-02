@@ -2597,10 +2597,30 @@ export interface paths {
         get: operations["getSeasonSlotBracketSeats"];
         /**
          * Set a Season slot's bracket seats
-         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team, and a seat the feed seeds later takes the feed's team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, each seated team's field row takes its seat's seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.
+         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, each seated team's field row takes its seat's seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.
          */
         put: operations["setSeasonSlotBracketSeats"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/season-slots/{seasonSlotId}/bracket-seats/provider-seeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load a Season slot's bracket seats from the provider's seeds
+         * @description A root admin loads one Season slot's seats from the playoff seeds the league's provider sends (#2182), with one read of the provider, through the same all-or-none write as the PUT, and answers the seats as the PUT does for review. Each seeded team takes the slot's seat with its seed in its group; a seat the provider seeds nowhere keeps its team. A seed whose team is not one of the Season's, or that fits no seat or more than one, is left for the admin to key in. Corrections go through the PUT. Nothing seeds a seat on its own: the provider is read only here. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND, or PROVIDER_NOT_FOUND when the league's provider is not running here. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 PROVIDER_PLAYOFF_SEEDS_NOT_SENT when the league's provider sends no seeds (`providerSeeds` NOT_SENT), SPORT_LEAGUE_NOT_SYNCED for a league with no selected provider, SPORT_LEAGUE_SEASON_NOT_MAPPED for a Season the provider has no id for, PROVIDER_LEAGUE_REFUSED when the provider's plan refuses the read, PROVIDER_LEAGUE_UNKNOWN when the provider does not read the league. Root admin only.
+         */
+        post: operations["loadSeasonSlotProviderSeeds"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19835,6 +19855,8 @@ export interface components {
                  * @enum {string}
                  */
                 reason: "GAME_MOVED" | "GAME_POSTPONED";
+                /** @description What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game. */
+                movedToSlotName: string | null;
             }[];
         };
         /** @description Request payload for previewing a roster setup's pick screen. */
@@ -24561,6 +24583,11 @@ export interface components {
                  */
                 participantId: string | null;
             }[];
+            /**
+             * @description Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
+             * @enum {string}
+             */
+            providerSeeds: "SENT" | "NOT_SENT";
         };
         SeasonSlotBracketSeatsResponse: {
             /** @description A Season slot's bracket seats, set before or after its event exists. */
@@ -24614,6 +24641,11 @@ export interface components {
                      */
                     participantId: string | null;
                 }[];
+                /**
+                 * @description Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
+                 * @enum {string}
+                 */
+                providerSeeds: "SENT" | "NOT_SENT";
             };
         };
         SetSeasonSlotBracketSeatsRequest: {
@@ -39768,6 +39800,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    loadSeasonSlotProviderSeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonSlotBracketSeatsResponse"];
                 };
             };
             /** @description Standard API error envelope. */

@@ -8,6 +8,7 @@
  * before applying any, and orderings follow each port's documented contract.
  */
 
+import { movedToSlotsOf } from './moved-to-slots';
 import type {
   ParticipantProviderMappingRepository,
   ProviderMappingScope,
@@ -1180,6 +1181,7 @@ export class InMemorySportEvents {
         const row = this.matchRows.find((match) => match.id === id);
         return row ? copyMatch(row) : null;
       },
+      findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
       replaceBracket: async (sportEventId, matches, jobs) => {

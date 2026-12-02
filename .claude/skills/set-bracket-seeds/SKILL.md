@@ -1,6 +1,6 @@
 ---
 name: set-bracket-seeds
-description: Setting a postseason's bracket seeds the feed does not send, and confirming the games of a slot the feed names no place for (bowls, conference title games) — read the empty seats or the slot's feed games, find each in the league's published bracket or schedule, write them through the root admin API (or a migration for test data), and check the findings and the ready check clear. Use when a BRACKET_SEATS_EMPTY or GAMES_UNPLACED finding is open, an event's SEATS_FILLED ready check fails, or a league publishes its playoff bracket or its bowl and title-game schedule.
+description: Setting a postseason's bracket seeds, and confirming the games of a slot the feed names no place for (bowls, conference title games) — load seeds from a provider that sends them, or read the empty seats or the slot's feed games, find each in the league's published bracket or schedule, write them through the root admin API (or a migration for test data), and check the findings and the ready check clear. Use when a BRACKET_SEATS_EMPTY or GAMES_UNPLACED finding is open, an event's SEATS_FILLED ready check fails, or a league publishes its playoff bracket or its bowl and title-game schedule.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Bash]
 ---
@@ -8,8 +8,8 @@ allowed-tools: [Read, Grep, Glob, Bash]
 # Setting a postseason's bracket seeds
 
 A postseason's bracket is its Season's seats: each seat is a seed of a seed group (a conference,
-or the whole league) on a slot, set by migration from the league's published format. The feed
-fills a seat where it sends a seed. Where it sends none, the seat stays empty, a
+or the whole league) on a slot, set by migration from the league's published format. Every seat
+is set by a root admin; no sync fills one. Until it is set, the seat stays empty, a
 `BRACKET_SEATS_EMPTY` finding stays open on the event, and the `SEATS_FILLED` ready check holds
 its release inside the league's automatic release window. A seed is a real-world fact: it is read
 from the league's published bracket, never worked out from standings or a formula
@@ -24,6 +24,10 @@ inferred*).
    before its first round can be placed. A seat with `participantId: null` needs a team; `teams` lists
    every team of the Season, a bye seat's team included.
    A slot with no seats answers an empty list: its sides are earlier winners.
+   `providerSeeds: SENT` means the league's provider sends seeds: `POST` the same path plus
+   `/provider-seeds` (the dialog's **Load seeds from provider**) to fill every seat it seeds in one
+   write, then check each against the published bracket (step 2) and correct any by step 3. A
+   seed it could not place (a team not on the Season's list, or no matching seat) stays empty.
 2. **Find each seed in the league's published bracket.** Use the league's own announcement of
    the playoff field for that Season, not standings: the league applies its own tiebreaks and
    play-in results. A seed the league has not settled yet (a play-in still to play) stays
@@ -80,7 +84,7 @@ the Season's `GAMES_UNPLACED` finding. A CFP game needs no confirming: its seats
   (`SPORT_EVENT_SEEDS_FROM_FEED`): a synced event's field seeds are the feed's. A missing seed is
   a seat, and setting the seat gives the team's field row that seed, which seed tiers, prices,
   the upset bonus and the `SEEDS_PRESENT` ready check read.
-- **A seat the feed seeds later takes the feed's team.** If the feed seeds a team elsewhere, its
-  old seat lets it go. Re-read the seats after a sync before setting them again.
+- **A load from the provider overwrites the seats it seeds.** A seat the provider seeds nowhere
+  keeps its team, but one it seeds takes the provider's team. Load first, then correct.
 - **Test data goes in through the API or a migration**, never by hand in the database
   (`rules/architecture-rules.md` §6 *Manual-testing seed data goes through the admin API*).

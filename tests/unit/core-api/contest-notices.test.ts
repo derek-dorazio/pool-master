@@ -5,6 +5,8 @@
  * outbox, so the tests assert on the emails recorded.
  */
 import { legacyMatch } from '../../support/match-sides';
+import { slotLabel } from '@poolmaster/shared/display-strings';
+import { expectDefined } from '../../support/expect-defined';
 import {
   ContestEntryStatus,
   ContestStatus,
@@ -345,6 +347,79 @@ describe('ContestNotices', () => {
       await expect(notices().contestStarted(contest, event)).rejects.toThrow('database unavailable');
 
       expect(outbox.rows).toHaveLength(0);
+    });
+  });
+
+  describe('tiebreakerGamesChangedJobs (a replaced tiebreaker game, #2016)', () => {
+    const GAME_STARTS_AT = new Date('2026-04-12T23:20:00.000Z');
+
+    /** An entry of the member's squad in the contest, with a tiebreaker guess on every slot or none. */
+    async function enterGuessing(contestId: string, owner: { squad: { id: string } }, tiebreakerValue: number | null) {
+      const created = await world.entryRepo().create({ contestId, squadId: owner.squad.id, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contestId), tiebreakerValue }, { entriesPerContest: () => null });
+      if (created.status !== 'created') throw new Error('entry not created');
+    }
+
+    it('queues one job per open or live contest covering the slot, none for a draft or a contest on another slot, and tells only the owners of entries that guessed, with the slot\'s name and when the guess closes', async () => {
+      const week = world.addSportEvent({ name: 'Week 14', startDate: STARTS_AT });
+      const other = world.addSportEvent({ name: 'Week 15', startDate: STARTS_AT });
+      const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+      const pickEm = world.addContest(league.id, { name: 'Office Pick\'em', contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, sportEventIds: [week.id] });
+      world.addContest(league.id, { status: ContestStatus.DRAFT, sportEventIds: [week.id] });
+      world.addContest(league.id, { sportEventIds: [other.id] });
+      const seasonSlotId = expectDefined(pickEm.coveredSlots[0]).seasonSlotId;
+      const guesser = member(league.id, 'Nora');
+      const silent = member(league.id, 'Dana');
+      member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
+      await enterGuessing(pickEm.id, guesser, 41);
+      await enterGuessing(pickEm.id, silent, null);
+
+      await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId: 'game-9', gameStartsAt: GAME_STARTS_AT }]));
+
+      expect(jobRows.rows.map((row) => row.payload)).toEqual([{
+        contestId: pickEm.id,
+        sportEventId: week.id,
+        change: { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId, tiebreakerGameId: 'game-9', gameStartsAt: GAME_STARTS_AT.toISOString() },
+      }]);
+
+      await runEventChangedJobs();
+
+      expect(recipientIds()).toEqual([guesser.user.id]);
+      const toNora = expectDefined(outbox.rows[0]);
+      expect(toNora.subject).toBe(`New tiebreaker game: ${slotLabel(expectDefined(pickEm.coveredSlots[0]))}`);
+      expect(textTo(guesser.user.id)).toContain(`The tiebreaker game for ${slotLabel(expectDefined(pickEm.coveredSlots[0]))} in Office Pick'em has changed.`);
+      expect(textTo(guesser.user.id)).toContain('Your guess of the total score stays on your entry, and you can change it until it starts on');
+    });
+
+    it('tells a guesser once however often the same replacement is told, and again for a later one', async () => {
+      const week = world.addSportEvent({ name: 'Week 14', startDate: STARTS_AT });
+      const league = world.addLeague();
+      const pickEm = world.addContest(league.id, { contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
+      const seasonSlotId = expectDefined(pickEm.coveredSlots[0]).seasonSlotId;
+      const guesser = member(league.id, 'Nora');
+      await enterGuessing(pickEm.id, guesser, 41);
+      const tell = async (tiebreakerGameId: string) => {
+        await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId, gameStartsAt: null }]));
+        await runEventChangedJobs();
+      };
+
+      await tell('game-9');
+      await tell('game-9');
+      await tell('game-10');
+
+      expect(outbox.rows).toHaveLength(2);
+      expect(textTo(guesser.user.id)).toContain('you can change it until it starts.');
+    });
+
+    it('sends nothing when the contest no longer covers the slot by the time its job runs', async () => {
+      const week = world.addSportEvent({ name: 'Week 14', startDate: STARTS_AT });
+      const league = world.addLeague();
+      const pickEm = world.addContest(league.id, { contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
+      member(league.id, 'Nora');
+
+      const sent = await notices().contestEventChanged(pickEm, week, { kind: ContestEventChangeKind.TIEBREAKER_GAME_CHANGED, seasonSlotId: 'slot-gone', tiebreakerGameId: 'game-9', gameStartsAt: null });
+
+      expect(sent).toBe(0);
+      expect(outbox.rows).toEqual([]);
     });
   });
 

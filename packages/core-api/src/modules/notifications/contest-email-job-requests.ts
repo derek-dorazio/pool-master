@@ -1,14 +1,14 @@
 /**
  * The contest email jobs: "Contest is live" and "Final results" as a contest's move writes them
  * (#1387), and the event moved and cancelled emails one job per contest on the event
- * (#1458), and "Event postponed, picks are open again" as a postponement reopens a contest (#1808). Their payloads
+ * (#1458), and the tiebreaker game changed email one job per contest covering the slot (#2016), and "Event postponed, picks are open again" as a postponement reopens a contest (#1808). Their payloads
  * and the requests that build them; the handlers are in contest-email-jobs.
  */
 
 import { z } from 'zod';
 import { BackgroundJobType, ContestStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import type { ContestStatusChanged, DomainEventType } from '../domain-events/domain-event';
+import type { ContestStatusChanged, DomainEventType, SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import { ContestEventChangeKind } from '../email/system-email-templates';
 import type { SportEventChange } from './contest-notices';
@@ -35,6 +35,13 @@ const isoInstant = z.iso.datetime();
 export const ContestEventChangedEmailsChangeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal(ContestEventChangeKind.RESCHEDULED), startsAt: isoInstant, previousStart: isoInstant }),
   z.object({ kind: z.literal(ContestEventChangeKind.CANCELLED), startsAt: isoInstant }),
+  // A slot's tiebreaker game replaced (#2016): the event's own start did not change.
+  z.object({
+    kind: z.literal(ContestEventChangeKind.TIEBREAKER_GAME_CHANGED),
+    seasonSlotId: z.string().min(1),
+    tiebreakerGameId: z.string().min(1),
+    gameStartsAt: isoInstant.nullable(),
+  }),
 ]);
 
 export const ContestEventChangedEmailsJobPayloadSchema = z.object({
@@ -78,9 +85,14 @@ export function contestSettledEmailsJob(jobs: ContestEmailJobRequests, contestId
  * starts, so a move back to an earlier new date is told again.
  */
 export function sportEventChangeAbout(sportEventId: string, change: ContestEventChangedEmailsJobPayload['change']): string {
-  return change.kind === ContestEventChangeKind.RESCHEDULED
-    ? `${sportEventId}:moved-${change.previousStart}-to-${change.startsAt}`
-    : `${sportEventId}:${change.kind.toLowerCase()}-${change.startsAt}`;
+  switch (change.kind) {
+    case ContestEventChangeKind.RESCHEDULED:
+      return `${sportEventId}:moved-${change.previousStart}-to-${change.startsAt}`;
+    case ContestEventChangeKind.CANCELLED:
+      return `${sportEventId}:${change.kind.toLowerCase()}-${change.startsAt}`;
+    case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
+      return `${sportEventId}:tiebreaker-${change.seasonSlotId}-${change.tiebreakerGameId}`;
+  }
 }
 
 /**
@@ -99,6 +111,28 @@ export function contestEventChangedEmailsJob(
     : { kind: change.kind, startsAt };
   return jobs.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId, sportEventId: sportEvent.id, change: carried }, {
     dedupeKey: `${BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS}:${contestId}:${sportEventChangeAbout(sportEvent.id, carried)}`,
+  });
+}
+
+/**
+ * The change email's job for one contest covering a slot whose tiebreaker game was replaced
+ * (#2016). Its dedupe key is the slot and its new game, so the same replacement told twice queues
+ * one job, and a later one its own.
+ */
+export function tiebreakerGameChangedEmailsJob(
+  jobs: ContestEmailJobRequests,
+  contestId: string,
+  sportEventId: string,
+  slot: SlotTiebreakerGameChange,
+): BackgroundJobRequest {
+  const change: ContestEventChangedEmailsJobPayload['change'] = {
+    kind: ContestEventChangeKind.TIEBREAKER_GAME_CHANGED,
+    seasonSlotId: slot.seasonSlotId,
+    tiebreakerGameId: slot.tiebreakerGameId,
+    gameStartsAt: slot.gameStartsAt?.toISOString() ?? null,
+  };
+  return jobs.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId, sportEventId, change }, {
+    dedupeKey: `${BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS}:${contestId}:${sportEventChangeAbout(sportEventId, change)}`,
   });
 }
 
@@ -136,6 +170,16 @@ export const tellLeaguesEventCancelledHandler: DomainEventHandler<typeof DomainE
   queues: [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS],
   when: (event) => event.to === SportEventStatus.CANCELLED && event.from !== SportEventStatus.CANCELLED,
   jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(event.sportEvent, { kind: ContestEventChangeKind.CANCELLED }),
+};
+
+/**
+ * The change email to the entries that guessed a slot's tiebreaker game, when the game is replaced
+ * by another (#2016): one job per open or live contest covering the slot.
+ */
+export const tellTiebreakerGameChangedHandler: DomainEventHandler<typeof DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED> = {
+  key: 'tell-tiebreaker-game-changed',
+  queues: [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS],
+  jobs: (event, { sportEventChanged }) => sportEventChanged.tiebreakerGamesChangedJobs(event.sportEventId, event.slots),
 };
 
 /**

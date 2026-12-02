@@ -1,7 +1,8 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
-import { FormField, FormModal, Select, Text } from '@/features/shared/ui';
+import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
+import { loadSeasonSlotProviderSeeds, setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
+import { Button, FormField, FormModal, Select, Text } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -11,10 +12,12 @@ import { seatChanges, seatLabel, seatValuesOf, type SeatValues } from './season-
 const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
 
 /**
- * A Season slot's bracket seats (#2182, #2053), set from the published bracket where the feed sends
- * no seed: each seat takes one of the Season's teams, or stays empty. Once the slot's event is
- * released the seats are read-only. Set before the postseason's event exists, they let the sync place its first round; once
- * the event exists, its bracket follows on its next field sync.
+ * A Season slot's bracket seats (#2182, #2053), always set by a root admin and shown here for
+ * review: each seat takes one of the Season's teams, or stays empty. Where the league's provider
+ * sends seeds, one press loads them into the seats (10h.2c.4); otherwise each is keyed in from the
+ * published bracket. Once the slot's event is released the seats are read-only. Set before the
+ * postseason's event exists, they let the sync place its first round; once the event exists, its
+ * bracket follows on its next field sync.
  */
 export function SeasonSlotSeatsDialog({
   invalidates,
@@ -44,12 +47,23 @@ export function SeasonSlotSeatsDialog({
       logger.warn({ action: 'season.slot.seats.set.failed', data: { seasonSlotId: seats.seasonSlotId }, err: error }, 'Setting the slot\'s bracket seats was rejected'),
   });
 
+  const loadMutation = useInvalidatingMutation({
+    mutationFn: async () => {
+      const response = await loadSeasonSlotProviderSeeds({ path: { seasonSlotId: seats.seasonSlotId } });
+      if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
+    },
+    invalidates: [QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seats.seasonSlotId), ...invalidates],
+    onError: (error) =>
+      logger.warn({ action: 'season.slot.seats.load.failed', data: { seasonSlotId: seats.seasonSlotId }, err: error }, 'Loading the slot\'s seeds from the provider was rejected'),
+  });
+  const canLoad = seats.editable && seats.providerSeeds === ProviderPlayoffSeeds.SENT;
+
   return (
     <FormModal
       canSave={seats.editable && form.formState.isDirty && seatChanges(form.getValues(), current).length > 0}
-      error={saveMutation.error}
+      error={saveMutation.error ?? loadMutation.error}
       errorFallback="We could not save the seeds."
-      isPending={saveMutation.isPending}
+      isPending={saveMutation.isPending || loadMutation.isPending}
       onCancel={onClose}
       onOpenChange={(open) => !open && onClose()}
       onSave={() => void form.handleSubmit((values) => saveMutation.mutate(values))()}
@@ -61,8 +75,24 @@ export function SeasonSlotSeatsDialog({
     >
       <div className="grid gap-4">
         <Text tone="muted">
-          Set each seed the feed does not send from the league&apos;s published bracket. The sync places the playoffs&apos; games by these seeds, and an event&apos;s bracket follows on its next field sync; Sync now runs it at once.
+          {canLoad
+            ? 'Load the seeds the league\'s provider sends, then check each against the league\'s published bracket and correct any here.'
+            : 'Set each seed from the league\'s published bracket.'}
+          {' '}The sync places the playoffs&apos; games by these seeds, and an event&apos;s bracket follows on its next field sync; Sync now runs it at once.
         </Text>
+        {canLoad && (
+          <div>
+            <Button
+              data-testid={`${testId}-load-provider-seeds`}
+              disabled={loadMutation.isPending || saveMutation.isPending}
+              onClick={() => loadMutation.mutate()}
+              size="sm"
+              variant="secondary"
+            >
+              {loadMutation.isPending ? 'Loading seeds...' : 'Load seeds from provider'}
+            </Button>
+          </div>
+        )}
         {seats.seats.map((seat) => (
           <FormField key={seat.id} label={seatLabel(seat, groupOf.get(seat.seedGroupId))}>
             <Select data-testid={`${testId}-seat-${seat.id}`} disabled={!seats.editable} {...form.register(seat.id)}>

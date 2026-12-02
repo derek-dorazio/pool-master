@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame } from '../domain';
+import type { BackgroundJobRequest, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot } from '../domain';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
 export interface MatchSideWrite {
@@ -130,6 +130,11 @@ export interface SportEventRoundMatchRepository {
   findBySportEvent(sportEventId: string): Promise<SportEventRoundMatch[]>;
   /** Several events' head-to-head matches in one read (#762), each event's in match-number order. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatch[]>;
+  /**
+   * The slot each of these matches was moved to (#2016): the slot of the Game its Game was moved
+   * to, by the moved match's id, in one read. A match not moved is left out.
+   */
+  findMovedToSlots(sportEventRoundMatchIds: readonly string[]): Promise<Map<string, SportEventRoundSlot>>;
   /**
    * Replaces every match of the event with `matches`, each with its two sides and its Game 1
    * (#2007, #2046), all or none. Every round named must exist. Each bracket write takes the

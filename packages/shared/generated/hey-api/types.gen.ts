@@ -20611,6 +20611,10 @@ export type GamePicksResponse = {
          * Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.
          */
         reason: 'GAME_MOVED' | 'GAME_POSTPONED';
+        /**
+         * What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.
+         */
+        movedToSlotName: string | null;
     }>;
 };
 
@@ -27494,6 +27498,10 @@ export type SeasonSlotBracketSeatsDto = {
          */
         participantId: string | null;
     }>;
+    /**
+     * Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
+     */
+    providerSeeds: 'SENT' | 'NOT_SENT';
 };
 
 export type SeasonSlotBracketSeatsResponse = {
@@ -27560,6 +27568,10 @@ export type SeasonSlotBracketSeatsResponse = {
              */
             participantId: string | null;
         }>;
+        /**
+         * Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
+         */
+        providerSeeds: 'SENT' | 'NOT_SENT';
     };
 };
 
@@ -42876,6 +42888,49 @@ export type SetSeasonSlotBracketSeatsResponses = {
 };
 
 export type SetSeasonSlotBracketSeatsResponse = SetSeasonSlotBracketSeatsResponses[keyof SetSeasonSlotBracketSeatsResponses];
+
+export type LoadSeasonSlotProviderSeedsData = {
+    body?: never;
+    path: {
+        seasonSlotId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/season-slots/{seasonSlotId}/bracket-seats/provider-seeds';
+};
+
+export type LoadSeasonSlotProviderSeedsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type LoadSeasonSlotProviderSeedsError = LoadSeasonSlotProviderSeedsErrors[keyof LoadSeasonSlotProviderSeedsErrors];
+
+export type LoadSeasonSlotProviderSeedsResponses = {
+    /**
+     * Default Response
+     */
+    200: SeasonSlotBracketSeatsResponse;
+};
+
+export type LoadSeasonSlotProviderSeedsResponse = LoadSeasonSlotProviderSeedsResponses[keyof LoadSeasonSlotProviderSeedsResponses];
 
 export type GetSeasonSlotGamesData = {
     body?: never;
