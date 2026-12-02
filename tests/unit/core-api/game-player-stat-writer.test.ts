@@ -7,15 +7,22 @@ import type { DomainEvent } from '../../../packages/core-api/src/modules/domain-
 import type { UnmappedFeedParticipant } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
 /**
- * The box score writer (#2026): each line goes on its player's own side, else their Season roster
- * team's side, of the Game's Match, the same rule in every sport; a player who plays neither is
- * refused with a finding; only Games whose rows changed are rewritten.
+ * The box score writer (#2026, #2340): each line goes on its player's own side; else the side their
+ * stored rows in the Game are on; else, first time, the side of the team the feed's line names, the
+ * same rule in every sport. A first line on no side of the Game is refused with a finding; only the
+ * players whose lines place are rewritten, and only Games whose rows changed.
  */
 
 const SEASON = 'season-2026';
 const CHIEFS = 'team-chiefs';
 const BILLS = 'team-bills';
 const RAVENS = 'team-ravens';
+const JETS = 'team-jets';
+
+/** The feed's team ids, and the team each is mapped to. */
+const TEAM_FEED_IDS = new Map([['12', CHIEFS], ['4', BILLS], ['3', RAVENS], ['20', JETS]]);
+/** The team the feed names on each player's line unless a test says otherwise. */
+const LINE_TEAM: Readonly<Record<string, string | null>> = { 33: '12', 17: '4', 8: '3', 99: null, 2: null, 404: null };
 
 function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS, away = BILLS, coveredBySettledPlayerPickContest = false): StatGame {
   return {
@@ -33,7 +40,13 @@ function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS
   };
 }
 
-const line = (providerGameId: string, playerExternalId: string, stats: ProviderPlayerGameStats['stats'], playerName: string | null = null): ProviderPlayerGameStats => ({ providerGameId, playerExternalId, playerName, stats });
+const line = (
+  providerGameId: string,
+  playerExternalId: string,
+  stats: ProviderPlayerGameStats['stats'],
+  playerName: string | null = null,
+  teamExternalId: string | null = LINE_TEAM[playerExternalId] ?? null,
+): ProviderPlayerGameStats => ({ providerGameId, playerExternalId, playerName, teamExternalId, stats });
 
 /** The writer's port over arrays, counting its reads and writes. */
 class InMemoryStats implements GamePlayerStatRepository {
@@ -53,6 +66,14 @@ class InMemoryStats implements GamePlayerStatRepository {
     })));
   }
 
+  findStatTeams(input: { teamExternalIds: readonly string[] }): Promise<Map<string, string>> {
+    this.calls.push('findStatTeams');
+    return Promise.resolve(new Map(input.teamExternalIds.flatMap((id) => {
+      const team = TEAM_FEED_IDS.get(id);
+      return team === undefined ? [] : [[id, team] as const];
+    })));
+  }
+
   findGameStats(gameIds: readonly string[]): Promise<GamePlayerStatRow[]> {
     this.calls.push('findGameStats');
     return Promise.resolve(this.rows.filter((row) => gameIds.includes(row.sportEventRoundMatchGameId)));
@@ -69,13 +90,14 @@ class InMemoryStats implements GamePlayerStatRepository {
 }
 
 function harness() {
-  const stats = new InMemoryStats(new Map<string, StatPlayer>([
-    ['33', { participantId: 'mahomes', teamParticipantId: CHIEFS }],
-    ['17', { participantId: 'allen', teamParticipantId: BILLS }],
-    ['8', { participantId: 'lamar', teamParticipantId: RAVENS }],
-    ['99', { participantId: 'rookie', teamParticipantId: null }],
-    ['2', { participantId: 'mcilroy', teamParticipantId: null }],
-  ]));
+  const players = new Map<string, StatPlayer>([
+    ['33', { participantId: 'mahomes' }],
+    ['17', { participantId: 'allen' }],
+    ['8', { participantId: 'lamar' }],
+    ['99', { participantId: 'rookie' }],
+    ['2', { participantId: 'mcilroy' }],
+  ]);
+  const stats = new InMemoryStats(players);
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
   const unmapped: UnmappedFeedParticipant[] = [];
   const collected: DomainEvent[] = [];
@@ -94,7 +116,7 @@ function harness() {
     },
   });
   const write = (games: StatGame[], lines: ProviderPlayerGameStats[]) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines });
-  return { stats, raised, unmapped, write, collected, queuedCount: () => queued };
+  return { stats, players, raised, unmapped, write, collected, queuedCount: () => queued };
 }
 
 describe('GamePlayerStatWriter', () => {
@@ -114,7 +136,7 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.rows.map((row) => `${row.sportEventRoundMatchGameId}:${row.participantId}:${row.stat}=${String(row.value)}`)).toEqual([
       'game-1:mahomes:PASSING_TOUCHDOWNS=3', 'game-1:mahomes:PASSING_YARDS=291', 'game-1:allen:RUSHING_TOUCHDOWNS=1', 'game-2:lamar:RUSHING_YARDS=120',
     ]);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findGameStats', 'replaceGameStats:game-1,game-2']);
+    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:game-1,game-2']);
   });
 
   it('says which Games of which event changed, and writes the jobs that follow with the rows, so their players are scored again', async () => {
@@ -149,14 +171,14 @@ describe('GamePlayerStatWriter', () => {
     stats.calls.length = 0;
 
     await write(week, box);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findGameStats', 'replaceGameStats:']);
+    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:']);
 
     const corrected = await write(week, [box[0], box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
     expect(corrected).toMatchObject({ gamesChanged: 1, rowsWritten: 1 });
     expect(stats.rows.find((row) => row.participantId === 'lamar')?.value).toBe(121);
   });
 
-  it('drops a stat the feed no longer sends for a Game it sent a box score for', async () => {
+  it('drops a stat the feed no longer sends for a player whose line it sends again', async () => {
     const { stats, write } = harness();
     await write(week, box);
 
@@ -166,7 +188,7 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.rows.filter((row) => row.sportEventRoundMatchGameId === 'game-2')).toHaveLength(1);
   });
 
-  it('places a player on their Season roster team\'s side of the Match', async () => {
+  it('places a player\'s first line on the side of the team the feed\'s line names', async () => {
     const { stats, write } = harness();
 
     await write([week[0]], [box[0], box[1]]);
@@ -174,7 +196,7 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.rows.map((row) => `${row.participantId}:${row.sportEventRoundMatchSideId}`)).toEqual(['mahomes:side-1-game-1', 'mahomes:side-1-game-1', 'allen:side-2-game-1']);
   });
 
-  it('refuses a stat row whose team is not a side of the Game\'s Match, and a player with no roster row in the Season', async () => {
+  it('refuses a first line whose team is not a side of the Game\'s Match, and one that names no team, raising a finding and writing nothing', async () => {
     const { stats, raised, write } = harness();
 
     const counts = await write([week[0]], [line('7001', '8', [{ stat: SportStat.RUSHING_YARDS, value: 80 }]), line('7001', '99', [{ stat: SportStat.RECEPTIONS, value: 1 }])]);
@@ -184,7 +206,7 @@ describe('GamePlayerStatWriter', () => {
     expect(raised.map((finding) => finding.providerValue)).toEqual(['8', '99']);
   });
 
-  it('places a player who is a side of the Match themselves on their own side, as a golfer or a driver is, with no roster row needed', async () => {
+  it('places a player who is a side of the Match themselves on their own side, as a golfer or a driver is, with no team needed', async () => {
     const { stats, write } = harness();
     const field: StatGame = { ...week[0], sides: [{ sportEventRoundMatchSideId: 'side-scheffler', participantId: 'scheffler' }, { sportEventRoundMatchSideId: 'side-mcilroy', participantId: 'mcilroy' }] };
 
@@ -269,12 +291,47 @@ describe('GamePlayerStatWriter', () => {
     expect(raised).toEqual([]);
   });
 
+  it('places a first line by the team the feed names for that Game, not the team the player is on now', async () => {
+    const { stats, write } = harness();
+
+    // Allen has since moved to the Jets; the feed's line for the Bills game still names the Bills.
+    await write([week[0]], [line('7001', '17', [{ stat: SportStat.RUSHING_YARDS, value: 40 }], null, '4')]);
+
+    expect(stats.rows.map((row) => row.sportEventRoundMatchSideId)).toEqual(['side-2-game-1']);
+  });
+
+  it('updates only the values of a correction for a player traded after the Game, keeping the side their rows are on', async () => {
+    const { stats, raised, write } = harness();
+    await write([week[0]], [box[0], box[1]]);
+
+    // The correction arrives after the trade: the line now names the Jets, who are not in the Game.
+    const counts = await write([week[0]], [box[0], line('7001', '17', [{ stat: SportStat.RUSHING_TOUCHDOWNS, value: 2 }, { stat: SportStat.RUSHING_YARDS, value: 55 }], null, '20')]);
+
+    expect(counts).toMatchObject({ gamesChanged: 1, playersNotInGame: 0 });
+    expect(raised).toEqual([]);
+    expect(stats.rows.filter((row) => row.participantId === 'allen').map((row) => `${row.stat}=${String(row.value)}@${row.sportEventRoundMatchSideId}`)).toEqual([
+      'RUSHING_TOUCHDOWNS=2@side-2-game-1', 'RUSHING_YARDS=55@side-2-game-1',
+    ]);
+  });
+
+  it('leaves the stored rows of a player whose line is refused on a later write, rewriting only the lines that place', async () => {
+    const { stats, players, write } = harness();
+    await write([week[0]], [box[0], box[1]]);
+    // Allen's feed id no longer names a player of the league, so his next line is refused.
+    players.delete('17');
+
+    const counts = await write([week[0]], [line('7001', '33', [{ stat: SportStat.PASSING_YARDS, value: 300 }]), line('7001', '17', [{ stat: SportStat.RUSHING_TOUCHDOWNS, value: 9 }])]);
+
+    expect(counts).toMatchObject({ playersUnmapped: 1, gamesChanged: 1 });
+    expect(stats.rows.map((row) => `${row.participantId}:${row.stat}=${String(row.value)}`).sort()).toEqual(['allen:RUSHING_TOUCHDOWNS=1', 'mahomes:PASSING_YARDS=300']);
+  });
+
   it('ignores a line for a game it was not asked to write, and a Game with no provider id', async () => {
     const { stats, write } = harness();
 
     const counts = await write([headToHeadGame('game-1', null)], box);
 
     expect(counts).toMatchObject({ gamesRead: 0, gamesChanged: 0 });
-    expect(stats.calls).toEqual(['findGameStats', 'replaceGameStats:']);
+    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:']);
   });
 });

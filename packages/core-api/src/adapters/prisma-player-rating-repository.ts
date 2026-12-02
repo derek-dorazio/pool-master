@@ -1,12 +1,13 @@
 /**
  * Prisma adapter for the player rating job (#2028): a league's rating settings, its as-of slot,
  * its current Season's roster rows, its completed Games of the current and last Season with their
- * teams, those Games' box score state under the composite, and the ratings written back to the
- * roster rows. Every read is one or two statements, however many teams and players.
+ * team sides and the side each player played on, those Games' scores under the composite, and
+ * the ratings written back to the roster rows. Every read is at most three statements, however
+ * many teams, players and Games.
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
+import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWindowHistory, RatingWrite } from '@poolmaster/shared/db';
 import { MatchStatus, ParticipantType, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
@@ -68,7 +69,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     }));
   }
 
-  async findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowGame[]> {
+  async findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowHistory> {
     const seasons = await this.prisma.sportLeagueSeason.findMany({
       where: { sportLeagueId },
       select: { id: true, championshipYear: true },
@@ -76,47 +77,55 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     });
     const current = seasons.findIndex((season) => season.id === sportLeagueSeasonId);
     const seasonIds = current === -1 ? [] : seasons.slice(current, current + 2).map((season) => season.id);
-    if (seasonIds.length === 0) return [];
-    const games = await this.prisma.sportEventRoundMatchGame.findMany({
-      where: {
-        status: MatchStatus.COMPLETED,
-        eventSlot: { seasonSlot: { sportLeagueId, sportLeagueSeasonId: { in: seasonIds }, status: SeasonSlotStatus.COMPLETED, isTestData: false } },
-      },
-      select: {
-        id: true,
-        sportEventId: true,
-        match: { select: { sides: { select: { sportEventParticipant: { select: { participant: { select: { id: true, participantType: true } } } } } } } },
-      },
-      // Newest first: by the slot's start, then the Game's own date; a full tie by id, so a window never depends on read order.
-      orderBy: [
-        { eventSlot: { seasonSlot: { startsAt: { sort: 'desc', nulls: 'last' } } } },
-        { scheduledDate: { sort: 'desc', nulls: 'last' } },
-        { id: 'asc' },
-      ],
-    });
-    return games.map((game) => ({
-      sportEventRoundMatchGameId: game.id,
-      sportEventId: game.sportEventId,
-      teamParticipantIds: game.match.sides
-        .flatMap((side) => (side.sportEventParticipant === null ? [] : [side.sportEventParticipant.participant]))
-        .filter((participant) => participant.participantType === ParticipantType.TEAM)
-        .map((participant) => participant.id),
-    }));
+    if (seasonIds.length === 0) return { games: [], playerSides: [] };
+    const windowGame = {
+      status: MatchStatus.COMPLETED,
+      eventSlot: { seasonSlot: { sportLeagueId, sportLeagueSeasonId: { in: seasonIds }, status: SeasonSlotStatus.COMPLETED, isTestData: false } },
+    };
+    const [games, playerSides] = await Promise.all([
+      this.prisma.sportEventRoundMatchGame.findMany({
+        where: windowGame,
+        select: {
+          id: true,
+          sportEventId: true,
+          match: { select: { sides: { select: { id: true, sportEventParticipant: { select: { participant: { select: { id: true, participantType: true } } } } } } } },
+        },
+        // Newest first: by the slot's start, then the Game's own date; a full tie by id, so a window never depends on read order.
+        orderBy: [
+          { eventSlot: { seasonSlot: { startsAt: { sort: 'desc', nulls: 'last' } } } },
+          { scheduledDate: { sort: 'desc', nulls: 'last' } },
+          { id: 'asc' },
+        ],
+      }),
+      // One row per player and Game, whatever the number of stats: a player's rows share one side.
+      this.prisma.sportEventRoundMatchGamePlayerStat.groupBy({
+        by: ['sportEventRoundMatchGameId', 'participantId', 'sportEventRoundMatchSideId'],
+        where: { sportLeagueId, game: windowGame },
+        orderBy: [{ sportEventRoundMatchGameId: 'asc' }, { participantId: 'asc' }],
+      }),
+    ]);
+    return {
+      games: games.map((game) => ({
+        sportEventRoundMatchGameId: game.id,
+        sportEventId: game.sportEventId,
+        sides: game.match.sides.flatMap((side) => {
+          const participant = side.sportEventParticipant?.participant;
+          return participant?.participantType === ParticipantType.TEAM ? [{ sportEventRoundMatchSideId: side.id, teamParticipantId: participant.id }] : [];
+        }),
+      })),
+      playerSides: playerSides.map((row) => ({
+        sportEventRoundMatchGameId: row.sportEventRoundMatchGameId,
+        participantId: row.participantId,
+        sportEventRoundMatchSideId: row.sportEventRoundMatchSideId,
+      })),
+    };
   }
 
   async findGameScores(sportEventRoundMatchGameIds: readonly string[], platformScoringProfileId: string): Promise<RatingGameScores> {
-    const ids = [...sportEventRoundMatchGameIds];
-    const [withStats, scores] = await Promise.all([
-      this.prisma.sportEventRoundMatchGamePlayerStat.findMany({
-        where: { sportEventRoundMatchGameId: { in: ids } },
-        select: { sportEventRoundMatchGameId: true },
-        distinct: ['sportEventRoundMatchGameId'],
-      }),
-      this.prisma.sportEventRoundMatchGamePlayerScore.findMany({
-        where: { sportEventRoundMatchGameId: { in: ids }, platformScoringProfileId },
-        select: { sportEventRoundMatchGameId: true, participantId: true, value: true },
-      }),
-    ]);
+    const scores = await this.prisma.sportEventRoundMatchGamePlayerScore.findMany({
+      where: { sportEventRoundMatchGameId: { in: [...sportEventRoundMatchGameIds] }, platformScoringProfileId },
+      select: { sportEventRoundMatchGameId: true, participantId: true, value: true },
+    });
     const scoreByGameAndPlayer = new Map<string, Map<string, number>>();
     for (const score of scores) {
       const players = scoreByGameAndPlayer.get(score.sportEventRoundMatchGameId) ?? new Map<string, number>();
@@ -124,7 +133,6 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       scoreByGameAndPlayer.set(score.sportEventRoundMatchGameId, players);
     }
     return {
-      gameIdsWithStats: new Set(withStats.map((row) => row.sportEventRoundMatchGameId)),
       gameIdsScored: new Set(scoreByGameAndPlayer.keys()),
       scoreByGameAndPlayer,
     };

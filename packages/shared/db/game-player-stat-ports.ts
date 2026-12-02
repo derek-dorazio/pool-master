@@ -1,7 +1,7 @@
 /**
  * What the box score writer reads and writes (#2026): a Game's player stat rows
- * (`SportEventRoundMatchGamePlayerStat`), the Games' sides, and the players a box score's feed ids
- * name with their Season roster row's team.
+ * (`SportEventRoundMatchGamePlayerStat`), the Games' sides, and the players and teams a box
+ * score's feed ids name.
  */
 
 import type { BackgroundJobRequest, ProviderCode, SportStat } from '../domain';
@@ -29,11 +29,9 @@ export interface StatGame {
   coveredBySettledPlayerPickContest: boolean;
 }
 
-/** A player a box score's feed id names, with the team their Season roster row says they play for. */
+/** A player a box score's feed id names. */
 export interface StatPlayer {
   participantId: string;
-  /** Their roster row's team in the Season asked; null when they have no row in it. */
-  teamParticipantId: string | null;
 }
 
 /** One stat row of a Game. */
@@ -49,11 +47,13 @@ export interface GamePlayerStatRow {
 export interface GamePlayerStatRepository {
   /** The Games, with their sides, their event's Season, the Provider's id for each and whether a settled player-pick contest covers it. One read. */
   findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]>;
+  /** The league's players these feed ids are mapped from, at the Provider. One read, however many players. */
+  findStatPlayers(input: { sportLeagueId: string; providerCode: ProviderCode; playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>>;
   /**
-   * The league's players these feed ids are mapped from, at the Provider, each with their roster
-   * row's team in the Season. Two reads, however many players.
+   * The league's teams these feed ids are mapped from, at the Provider: each feed id's team
+   * participant (#2340). One read, however many teams.
    */
-  findStatPlayers(input: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>>;
+  findStatTeams(input: { sportLeagueId: string; providerCode: ProviderCode; teamExternalIds: readonly string[] }): Promise<Map<string, string>>;
   /** The Games' stat rows. One read. */
   findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<GamePlayerStatRow[]>;
   /**

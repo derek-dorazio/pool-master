@@ -37,6 +37,11 @@ const boxScoreGameSchema = z.object({
   id: z.number().int().optional(),
 });
 
+/** The team a box score row nests: only its id is read, the team the player played for in that game (#2340). */
+const boxScoreTeamSchema = z.object({
+  id: z.number().int().optional(),
+});
+
 /**
  * Each column the adapter reads, by the vendor's name for it, with the stat it is. A league lists
  * each stat once (the contract test holds it).
@@ -91,16 +96,16 @@ function statShape<C extends StatColumns>(columns: C): { [K in keyof C & string]
 
 /** A row that nests its player and its game, as most leagues' stats endpoints send them. */
 function nestedRowSchema<C extends StatColumns>(columns: C) {
-  return z.object({ player: boxScorePlayerSchema.optional(), game: boxScoreGameSchema.optional(), ...statShape(columns) });
+  return z.object({ player: boxScorePlayerSchema.optional(), game: boxScoreGameSchema.optional(), team: boxScoreTeamSchema.optional(), ...statShape(columns) });
 }
 
 const footballStatRowSchema = nestedRowSchema(FOOTBALL_COLUMNS);
 const basketballStatRowSchema = nestedRowSchema(BASKETBALL_COLUMNS);
 const hockeyStatRowSchema = nestedRowSchema(HOCKEY_COLUMNS);
 /** MLB nests the player but names the game by `game_id`. */
-const baseballStatRowSchema = z.object({ player: boxScorePlayerSchema.optional(), game_id: z.number().int().optional(), ...statShape(BASEBALL_COLUMNS) });
-/** Soccer names the player and the match by id, with no name. */
-const soccerStatRowSchema = z.object({ player_id: z.number().int().optional(), match_id: z.number().int().optional(), ...statShape(SOCCER_COLUMNS) });
+const baseballStatRowSchema = z.object({ player: boxScorePlayerSchema.optional(), game_id: z.number().int().optional(), team: boxScoreTeamSchema.optional(), ...statShape(BASEBALL_COLUMNS) });
+/** Soccer names the player, the match and the team by id, with no name. */
+const soccerStatRowSchema = z.object({ player_id: z.number().int().optional(), match_id: z.number().int().optional(), team_id: z.number().int().optional(), ...statShape(SOCCER_COLUMNS) });
 
 function listSchema<Row extends z.ZodType>(row: Row) {
   return z.object({ data: z.array(row), meta: balldontliePaginationSchema.optional() });
@@ -111,6 +116,8 @@ export interface BoxScoreRowIds {
   gameId: number | undefined;
   playerId: number | undefined;
   playerName: string | null;
+  /** The team the player played for in the game, as the row names it; undefined where it names none. */
+  teamId: number | undefined;
 }
 
 /** One league's per-game player stats endpoint. */
@@ -133,8 +140,8 @@ function playerNameOf(player: BoxScorePlayer | undefined): string | null {
 }
 
 function nestedIds(row: Record<string, unknown>): BoxScoreRowIds {
-  const { player, game } = row as { player?: BoxScorePlayer; game?: { id?: number } };
-  return { gameId: game?.id, playerId: player?.id, playerName: playerNameOf(player) };
+  const { player, game, team } = row as { player?: BoxScorePlayer; game?: { id?: number }; team?: { id?: number } };
+  return { gameId: game?.id, playerId: player?.id, playerName: playerNameOf(player), teamId: team?.id };
 }
 
 function nestedEndpoint(path: string, gameIdsParam: string, columns: StatColumns, row: z.ZodObject): BoxScoreEndpoint {
@@ -160,8 +167,8 @@ export const BOX_SCORE_ENDPOINTS: Readonly<Record<string, BoxScoreEndpoint>> = {
     rowSchema: baseballStatRowSchema,
     columns: BASEBALL_COLUMNS,
     ids: (row) => {
-      const { player, game_id: gameId } = row as { player?: BoxScorePlayer; game_id?: number };
-      return { gameId, playerId: player?.id, playerName: playerNameOf(player) };
+      const { player, game_id: gameId, team } = row as { player?: BoxScorePlayer; game_id?: number; team?: { id?: number } };
+      return { gameId, playerId: player?.id, playerName: playerNameOf(player), teamId: team?.id };
     },
   },
   epl: soccerEndpoint('/epl/v2/player_match_stats', 'match_ids'),
@@ -176,8 +183,8 @@ function soccerEndpoint(path: string, gameIdsParam: string): BoxScoreEndpoint {
     rowSchema: soccerStatRowSchema,
     columns: SOCCER_COLUMNS,
     ids: (row) => {
-      const { player_id: playerId, match_id: gameId } = row as { player_id?: number; match_id?: number };
-      return { gameId, playerId, playerName: null };
+      const { player_id: playerId, match_id: gameId, team_id: teamId } = row as { player_id?: number; match_id?: number; team_id?: number };
+      return { gameId, playerId, playerName: null, teamId };
     },
   };
 }

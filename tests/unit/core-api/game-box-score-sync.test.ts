@@ -33,7 +33,8 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
   let rows: GamePlayerStatRow[] = [];
   const stats: GamePlayerStatRepository = {
     findStatGames: () => Promise.resolve([GAME, { ...GAME, sportEventRoundMatchGameId: 'game-unmapped', providerGameId: null }]),
-    findStatPlayers: () => Promise.resolve(new Map([['33', { participantId: 'mahomes', teamParticipantId: 'team-chiefs' }]])),
+    findStatPlayers: () => Promise.resolve(new Map([['33', { participantId: 'mahomes' }]])),
+    findStatTeams: () => Promise.resolve(new Map([['12', 'team-chiefs']])),
     findGameStats: () => Promise.resolve(rows),
     replaceGameStats: (input) => { rows = [...input.rows]; return Promise.resolve(); },
   };
@@ -45,7 +46,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     boxScoreSource: {
       listBoxScores: (sportLeagueId, ids) => {
         asked.push(ids);
-        return options.source?.(sportLeagueId, ids) ?? Promise.resolve([{ providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }] }]);
+        return options.source?.(sportLeagueId, ids) ?? Promise.resolve([{ providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', teamExternalId: '12', stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }] }]);
       },
     },
     stats,
