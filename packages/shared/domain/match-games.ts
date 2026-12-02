@@ -1,5 +1,5 @@
 /**
- * Facts about a match read from its Games (#2047). A match keeps no completion time, venue or
+ * Facts about a match read from its Games (#2047). A match keeps no completion time or
  * neutral-site flag of its own: each is its Games', and every reader takes it from here.
  */
 

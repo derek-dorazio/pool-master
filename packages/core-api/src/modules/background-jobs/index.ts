@@ -1,3 +1,7 @@
+/**
+ * The background jobs module's public surface: the queue, the runner, job payloads and retention.
+ */
+
 export {
   BackgroundJobQueue,
   InvalidBackgroundJobPayloadError,

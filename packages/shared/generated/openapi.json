@@ -13235,18 +13235,6 @@
             "additionalProperties": false,
             "description": "Normalized participant injury or availability state."
           },
-          "photoUrl": {
-            "description": "Optional participant image URL.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "photoLastUpdated": {
-            "description": "When the participant image metadata was last refreshed.",
-            "type": "string",
-            "format": "date-time"
-          },
           "externalIds": {
             "type": "object",
             "additionalProperties": {
@@ -13422,18 +13410,6 @@
                   "additionalProperties": false,
                   "description": "Normalized participant injury or availability state."
                 },
-                "photoUrl": {
-                  "description": "Optional participant image URL.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "photoLastUpdated": {
-                  "description": "When the participant image metadata was last refreshed.",
-                  "type": "string",
-                  "format": "date-time"
-                },
                 "externalIds": {
                   "type": "object",
                   "additionalProperties": {
@@ -13589,18 +13565,6 @@
                 ],
                 "additionalProperties": false,
                 "description": "Normalized participant injury or availability state."
-              },
-              "photoUrl": {
-                "description": "Optional participant image URL.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "photoLastUpdated": {
-                "description": "When the participant image metadata was last refreshed.",
-                "type": "string",
-                "format": "date-time"
               },
               "externalIds": {
                 "type": "object",
@@ -13797,10 +13761,6 @@
             ],
             "additionalProperties": false,
             "description": "Normalized participant injury or availability state."
-          },
-          "photoUrl": {
-            "description": "Participant image URL.",
-            "type": "string"
           }
         },
         "additionalProperties": false,
@@ -28512,18 +28472,6 @@
                 "additionalProperties": false,
                 "description": "Normalized participant injury or availability state."
               },
-              "photoUrl": {
-                "description": "Optional participant image URL.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "photoLastUpdated": {
-                "description": "When the participant image metadata was last refreshed.",
-                "type": "string",
-                "format": "date-time"
-              },
               "externalIds": {
                 "type": "object",
                 "additionalProperties": {
@@ -29057,18 +29005,6 @@
                       ],
                       "additionalProperties": false,
                       "description": "Normalized participant injury or availability state."
-                    },
-                    "photoUrl": {
-                      "description": "Optional participant image URL.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "photoLastUpdated": {
-                      "description": "When the participant image metadata was last refreshed.",
-                      "type": "string",
-                      "format": "date-time"
                     },
                     "externalIds": {
                       "type": "object",
@@ -29730,18 +29666,6 @@
                     ],
                     "additionalProperties": false,
                     "description": "Normalized participant injury or availability state."
-                  },
-                  "photoUrl": {
-                    "description": "Optional participant image URL.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "photoLastUpdated": {
-                    "description": "When the participant image metadata was last refreshed.",
-                    "type": "string",
-                    "format": "date-time"
                   },
                   "externalIds": {
                     "type": "object",
@@ -42547,18 +42471,6 @@
                       ],
                       "additionalProperties": false,
                       "description": "Normalized participant injury or availability state."
-                    },
-                    "photoUrl": {
-                      "description": "Optional participant image URL.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "photoLastUpdated": {
-                      "description": "When the participant image metadata was last refreshed.",
-                      "type": "string",
-                      "format": "date-time"
                     },
                     "externalIds": {
                       "type": "object",

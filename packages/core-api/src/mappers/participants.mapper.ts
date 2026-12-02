@@ -29,8 +29,6 @@ export function mapParticipantToDto(participant: Participant) {
       updatedAt: toIso(participant.injuryStatus.updatedAt),
       source: participant.injuryStatus.source,
     },
-    photoUrl: participant.photoUrl,
-    photoLastUpdated: toIso(participant.photoLastUpdated),
     // Deprecated and always empty (#2040): kept so the response keeps its shape.
     externalIds: {},
     createdAt: participant.createdAt.toISOString(),

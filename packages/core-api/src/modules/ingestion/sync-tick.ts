@@ -158,6 +158,7 @@ function intervalFor(policy: IngestionFeedSchedulePolicy | IngestionAlwaysOnSche
   return (league) => schedulePolicyDelayMs(policy, league.seasonState);
 }
 
+/** The one scheduler of provider syncs: each minute it queues what `sync-due-work` says is due. */
 export class SyncTick {
   private readonly sweep: LockedSweep;
   private readonly now: () => Date;

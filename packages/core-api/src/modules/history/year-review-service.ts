@@ -63,6 +63,7 @@ export interface YearReviewServiceDeps extends LeagueMemberDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns the year-in-review email: whether it can be sent, and sending it once per closed year. */
 export class YearReviewService {
   constructor(private readonly deps: YearReviewServiceDeps) {}
 

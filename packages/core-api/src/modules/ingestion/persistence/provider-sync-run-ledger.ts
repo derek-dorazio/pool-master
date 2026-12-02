@@ -33,6 +33,7 @@ export class SyncRunOutcomeUnrecordedError extends Error {
   }
 }
 
+/** The one writer of sync run records: a run's start, outcome, stats and diagnostics. */
 export class ProviderSyncRunLedger {
   /**
    * `findings` takes each completed run's check of its event (#1999): a field with no

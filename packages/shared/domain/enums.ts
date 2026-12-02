@@ -2150,6 +2150,7 @@ export type OptionalEmailCategory = (typeof OptionalEmailCategory)[keyof typeof 
 /** No natural order: A to Z by its display strings. */
 export const OptionalEmailCategoryOrder = alphabeticalOrder('OptionalEmailCategory');
 
+/** Whether a member can turn this email category off. */
 export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {
   return Object.values<EmailCategory>(OptionalEmailCategory).includes(category);
 }
@@ -2739,6 +2740,7 @@ export const HALL_OF_LAME_RECORD_TYPES: readonly RecordType[] = [
   RecordType.LONGEST_DROUGHT,
 ];
 
+/** Whether a record type belongs to the Hall of Lame. */
 export function isHallOfLameRecord(type: RecordType): boolean {
   return HALL_OF_LAME_RECORD_TYPES.includes(type);
 }

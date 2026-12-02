@@ -124,7 +124,6 @@ export class PrismaUserRepository implements UserRepository {
         ...(user.authProvider !== undefined
           ? { authProvider: toPrismaAuthProvider(user.authProvider) }
           : {}),
-        ...(user.authId !== undefined ? { authId: user.authId } : {}),
         ...(user.timezone !== undefined ? { timezone: user.timezone } : {}),
         ...(user.locale !== undefined ? { locale: user.locale } : {}),
         ...(user.timeFormat !== undefined
@@ -176,9 +175,8 @@ export class PrismaUserRepository implements UserRepository {
 }
 
 /**
- * Row → domain. `passwordHash` and `authId` are the two columns the canonical `User`
- * never carries; `authId` is on the domain type but is provider bookkeeping, so it is
- * mapped, and `passwordHash` is dropped here and nowhere else. A read that embeds users
+ * Row → domain. `passwordHash` is the one column the canonical `User` never carries: it is
+ * dropped here and nowhere else. A read that embeds users
  * through a relation (a squad's owners, #1165) omits `passwordHash` in the query and maps the
  * rest here, which is why the row type leaves it out.
  */
@@ -192,7 +190,6 @@ export function mapToUser(row: Omit<PrismaUser, 'passwordHash'>): User {
     isActive: row.isActive,
     isRootAdmin: row.isRootAdmin,
     authProvider: fromPrismaAuthProvider(row.authProvider),
-    authId: row.authId ?? undefined,
     timezone: row.timezone ?? undefined,
     locale: row.locale ?? undefined,
     timeFormat: fromPrismaTimeFormat(row.timeFormat),

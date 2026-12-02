@@ -85,6 +85,10 @@ export interface SyncOrchestratorOptions {
   now?: () => Date;
 }
 
+/**
+ * Turns every sync trigger's request into the one canonical sync request, checking its actor
+ * matches its source.
+ */
 export class SyncOrchestrator {
   constructor(private readonly options: SyncOrchestratorOptions = {}) {}
 
@@ -93,6 +97,7 @@ export class SyncOrchestrator {
   }
 }
 
+/** A sync request in its one canonical shape, or a `SyncRequestValidationError`. */
 export function normalizeSyncRequest(
   request: SyncOrchestratorRequest,
   options: SyncOrchestratorOptions = {},

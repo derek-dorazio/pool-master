@@ -58,6 +58,7 @@ export interface EventPageServiceDeps {
   logger?: EventPageLogger;
 }
 
+/** Reads event pages and their offers, each with the next Season slot that can take it. */
 export class EventPageService {
   private readonly pages: EventPageRepository;
   private readonly openings: EventPageServiceDeps['openings'];

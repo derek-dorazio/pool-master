@@ -22,6 +22,7 @@ export function jobErrorTypeOfStatus(status: number): JobErrorType {
   return status === 429 ? JobErrorType.RATE_LIMITED : JobErrorType.PROVIDER_ERROR;
 }
 
+/** The Activity error kind of a failed job's error; the one classifier of job errors. */
 export function jobErrorTypeOf(error: unknown): JobErrorType {
   let current: unknown = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH && current instanceof Error; depth += 1) {

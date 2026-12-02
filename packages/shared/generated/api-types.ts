@@ -8858,13 +8858,6 @@ export interface components {
                 /** @description Source that provided the injury-status update. */
                 source?: string;
             };
-            /** @description Optional participant image URL. */
-            photoUrl?: string | null;
-            /**
-             * Format: date-time
-             * @description When the participant image metadata was last refreshed.
-             */
-            photoLastUpdated?: string;
             /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
             externalIds: {
                 [key: string]: string;
@@ -8954,13 +8947,6 @@ export interface components {
                     /** @description Source that provided the injury-status update. */
                     source?: string;
                 };
-                /** @description Optional participant image URL. */
-                photoUrl?: string | null;
-                /**
-                 * Format: date-time
-                 * @description When the participant image metadata was last refreshed.
-                 */
-                photoLastUpdated?: string;
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -9036,13 +9022,6 @@ export interface components {
                     /** @description Source that provided the injury-status update. */
                     source?: string;
                 };
-                /** @description Optional participant image URL. */
-                photoUrl?: string | null;
-                /**
-                 * Format: date-time
-                 * @description When the participant image metadata was last refreshed.
-                 */
-                photoLastUpdated?: string;
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -9129,8 +9108,6 @@ export interface components {
                 /** @description Source that provided the injury-status update. */
                 source?: string;
             };
-            /** @description Participant image URL. */
-            photoUrl?: string;
         };
         /** @description A sport the platform runs contests on. */
         SportDto: {
@@ -14363,13 +14340,6 @@ export interface components {
                     /** @description Source that provided the injury-status update. */
                     source?: string;
                 };
-                /** @description Optional participant image URL. */
-                photoUrl?: string | null;
-                /**
-                 * Format: date-time
-                 * @description When the participant image metadata was last refreshed.
-                 */
-                photoLastUpdated?: string;
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -14560,13 +14530,6 @@ export interface components {
                         /** @description Source that provided the injury-status update. */
                         source?: string;
                     };
-                    /** @description Optional participant image URL. */
-                    photoUrl?: string | null;
-                    /**
-                     * Format: date-time
-                     * @description When the participant image metadata was last refreshed.
-                     */
-                    photoLastUpdated?: string;
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
@@ -14791,13 +14754,6 @@ export interface components {
                         /** @description Source that provided the injury-status update. */
                         source?: string;
                     };
-                    /** @description Optional participant image URL. */
-                    photoUrl?: string | null;
-                    /**
-                     * Format: date-time
-                     * @description When the participant image metadata was last refreshed.
-                     */
-                    photoLastUpdated?: string;
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
@@ -18353,13 +18309,6 @@ export interface components {
                         /** @description Source that provided the injury-status update. */
                         source?: string;
                     };
-                    /** @description Optional participant image URL. */
-                    photoUrl?: string | null;
-                    /**
-                     * Format: date-time
-                     * @description When the participant image metadata was last refreshed.
-                     */
-                    photoLastUpdated?: string;
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;

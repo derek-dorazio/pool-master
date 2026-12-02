@@ -364,6 +364,7 @@ function gameRow(
   };
 }
 
+/** Owns a prediction entry's game picks: reading the week, saving, clearing and submitting. */
 export class PredictionService {
   constructor(private readonly deps: PredictionServiceDeps) {}
 

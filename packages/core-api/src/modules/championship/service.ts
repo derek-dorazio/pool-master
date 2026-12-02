@@ -88,6 +88,7 @@ export interface ChampionshipServiceDeps {
   logger?: ChampionshipLogger;
 }
 
+/** Owns the league championship: the one writer of each squad's stored finish, at settlement. */
 export class ChampionshipService {
   constructor(private readonly deps: ChampionshipServiceDeps) {}
 

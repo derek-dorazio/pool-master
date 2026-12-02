@@ -59,6 +59,7 @@ function readContestViewer(request: FastifyRequest): ContestViewer {
   };
 }
 
+/** The contest route handlers; each calls `ContestService` and holds no rule of its own. */
 export function createContestHandlers(contestService: ContestService) {
   return {
     listContests,

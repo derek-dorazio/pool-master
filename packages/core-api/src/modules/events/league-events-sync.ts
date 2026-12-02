@@ -86,6 +86,9 @@ interface SeasonSync {
   updated: Awaited<ReturnType<SportEventService['keepProviderEventsCurrent']>>;
 }
 
+/**
+ * Runs a sport league's events sync job: the league's Seasons' events from its selected provider.
+ */
 export class LeagueEventsSync {
   private readonly now: () => Date;
 

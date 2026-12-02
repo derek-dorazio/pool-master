@@ -103,6 +103,10 @@ export interface IngestionCallbacks {
   onLiveScores(result: LiveScoreResult, scope: EventFeedScope & { providerId: string }): Promise<LiveScorePersistenceResult>;
 }
 
+/**
+ * Runs one event's field or scores feed from its league's selected provider; it decides nothing
+ * about when.
+ */
 export class EventFeedSync {
   constructor(
     private readonly registry: ProviderRegistry,

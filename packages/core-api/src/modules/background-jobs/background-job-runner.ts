@@ -118,6 +118,7 @@ export function readBackgroundJobMaxTasks(env: NodeJS.ProcessEnv): number {
   return maxTasks;
 }
 
+/** Claims due background jobs and runs each with its type's handler; the only runner of jobs. */
 export class BackgroundJobRunner {
   private timer?: ReturnType<typeof setInterval>;
   /** Resolves once nothing is running and the last claim found nothing more due. */
