@@ -144,7 +144,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           },
           select: SEASON_SLOT_SELECT,
         });
-        await copyBracketSeats(tx, input.sportLeagueId, input.sportLeagueSeasonId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId }]);
+        await copyBracketSeats(tx, input.sportLeagueId, input.sportLeagueSeasonId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId, sportLeagueSeasonCompetitionId: competition.id, isTestData: true }]);
         return created;
       });
     } catch (error) {
@@ -280,7 +280,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           seriesGames: definition.seriesGames,
           pairing: definition.pairing,
         })),
-        select: { id: true, sportLeagueCompetitionSlotId: true },
+        select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true },
       });
       await copyBracketSeats(tx, sportLeagueId, sportLeagueSeasonId, created);
       const codeByDefinition = new Map(input.creates.map((create) => [create.slotDefinitionId, create.code]));
@@ -364,7 +364,7 @@ async function copyBracketSeats(
   tx: Prisma.TransactionClient,
   sportLeagueId: string,
   sportLeagueSeasonId: string,
-  seasonSlots: ReadonlyArray<{ id: string; sportLeagueCompetitionSlotId: string }>,
+  seasonSlots: ReadonlyArray<{ id: string; sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string; isTestData: boolean }>,
 ): Promise<void> {
   if (seasonSlots.length === 0) return;
   const seats = await tx.sportLeagueCompetitionSlotBracketSeat.findMany({
@@ -379,6 +379,8 @@ async function copyBracketSeats(
       sportLeagueCompetitionSlotId: seat.sportLeagueCompetitionSlotId,
       sportLeagueSeasonCompetitionSlotId: slot.id,
       sportLeagueSeasonId,
+      sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId,
+      isTestData: slot.isTestData,
       definitionSeatId: seat.id,
       seedGroupId: seat.seedGroupId,
       seed: seat.seed,

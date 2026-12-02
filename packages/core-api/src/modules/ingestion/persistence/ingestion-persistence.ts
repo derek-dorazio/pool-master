@@ -438,11 +438,12 @@ export class IngestionPersistence {
     const onField = fieldFromFeed ? [...mapped] : [...mapped].filter(([participantId]) => existingByParticipantId.has(participantId));
     const plans = onField.map(([participantId, participant]) => {
       const existing = existingByParticipantId.get(participantId);
-      // The feed's seed, for a bracket with no seats (the NCAA tournament's, until #2350). A seated
-      // event's seeds are its seats' (#2182, 10h.2c.5): its feed sends none, and none is kept.
+      // The feed's seed, for a bracket with no seats (the NCAA tournament's, until #2350); a feed
+      // that sends none leaves the row's seed as it is, as ranking below. A seated event's seeds
+      // are its seats' (#2182, 10h.2c.5): its rows hold none, so none is kept.
       const seedNumber = seedsLocked && existing
         ? existing.seedNumber
-        : participant.seed ?? null;
+        : participant.seed ?? existing?.seedNumber ?? null;
       // #384 — the field's own ranking wins. When the field gives none, the rank already on
       // the row stays rather than being blanked.
       const ranking = participant.ranking ?? existing?.ranking ?? null;

@@ -120,7 +120,7 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
     const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
     const eventSlots = await prisma.sportEventSlot.findMany({
       where: { id: { in: eventSlotIds } },
-      select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } } } },
+      select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } } } },
     });
     const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
     await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
@@ -151,6 +151,7 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
       await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {
           sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: semifinal.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: semifinal.id, sportLeagueSeasonId,
+          sportLeagueSeasonCompetitionId: semifinal.sportLeagueSeasonCompetitionId, isTestData: semifinal.isTestData,
           definitionSeatId: definitionSeat.id, seedGroupId: group.id, seed, matchNumber: definitionSeat.matchNumber, startingSideNumber: definitionSeat.startingSideNumber,
           ...(seated.has(seed) && { seasonTeamId: seasonTeam.id }),
         },

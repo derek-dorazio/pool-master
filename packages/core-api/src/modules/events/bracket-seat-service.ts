@@ -111,7 +111,7 @@ export class BracketSeatService {
   /**
    * A root admin sets a Season's teams, each in its conference and optionally a division of it
    * (10h.2c.5): what a seat holds, for a league the team sync does not fill (test data), all or
-   * none. Teams left out keep their rows. 404 SPORT_LEAGUE_SEASON_NOT_FOUND; 422
+   * none; on a synced league the next team sync wins. Teams left out keep their rows. 404 SPORT_LEAGUE_SEASON_NOT_FOUND; 422
    * SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the
    * Season's league's teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE.
    */

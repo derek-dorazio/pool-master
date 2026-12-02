@@ -151,6 +151,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         sportLeagueId: true,
         sportLeagueSeasonId: true,
         sportLeagueSeasonCompetitionId: true,
+        isTestData: true,
         definition: { select: { sportLeagueCompetitionId: true } },
         eventSlot: { select: { sportEvent: { select: { id: true, status: true } } } },
         // The league's selected provider (#2182, 10h.2c.4): whether it sends seeds, and its id for the Season.
@@ -165,9 +166,12 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     if (slot === null) return null;
     const selected = slot.season.sportLeague.selectedProviderMapping;
     const [seats, seedGroups, teams] = await Promise.all([
-      // Every seat of the competition this Season: a team holds one of them at most.
+      // Every real seat of the Season competition, a team holding one at most (10h.2c.5); a test
+      // slot's seats are its test event's own, so a test slot reads only its own.
       this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
-        where: { seasonSlot: { sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId } },
+        where: slot.isTestData
+          ? { sportLeagueSeasonCompetitionSlotId: seasonSlotId }
+          : { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, isTestData: false },
         orderBy: [{ seed: 'asc' }, { id: 'asc' }],
         select: { ...SEAT_SELECT, sportLeagueSeasonCompetitionSlotId: true },
       }),

@@ -698,7 +698,7 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     const firstRoundId = fixture.slotIds.get('POST:1') ?? '';
     const firstRound = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
       where: { id: firstRoundId },
-      select: { sportLeagueCompetitionSlotId: true, definition: { select: { sportLeagueCompetitionId: true } } },
+      select: { sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { sportLeagueCompetitionId: true } } },
     });
     const competitionId = firstRound.definition.sportLeagueCompetitionId;
     const group = await prisma.sportLeagueCompetitionSeedGroup.create({
@@ -712,6 +712,7 @@ describe('The events sync places a series playoffs\' games by the bracket match 
       const seat = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
         data: {
           sportLeagueId, sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: firstRound.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: firstRoundId, sportLeagueSeasonId: fixture.seasonId,
+          sportLeagueSeasonCompetitionId: firstRound.sportLeagueSeasonCompetitionId, isTestData: firstRound.isTestData,
           definitionSeatId: definitionSeat.id, seedGroupId: group.id, seed, matchNumber: definitionSeat.matchNumber, startingSideNumber: definitionSeat.startingSideNumber,
         },
       });
