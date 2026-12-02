@@ -18,7 +18,6 @@ import {
   ContestType,
   SportEventStatus,
   contestEntrySlotStatus,
-  entrySlotOfEvent,
   type ContestEntry,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -32,6 +31,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the week's first kickoff. */
@@ -74,7 +74,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     ? { configJson: { contestType: ContestType.PICK_EM, mode, againstTheSpread: false } }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
-  const entrySlotId = expectDefined(entrySlotOfEvent(contest, sportEvent.id) ?? undefined);
+  const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
   const aliceEntry: ContestEntry = {
     id: 'entry-alice', contestId: contest.id, squadId: aliceSquad.id, entryNumber: 1, name: 'Alice FC',
     slots: [{ contestSeasonSlotId: entrySlotId, status: ContestEntryStatus.DRAFT }], createdAt: T0, updatedAt: T0,
@@ -137,7 +137,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
       world.contests.set(contest.id, { ...expectDefined(world.contests.get(contest.id)), status });
     },
     setEventStatus: (status: SportEventStatus) => {
-      world.sportEvents.set(sportEvent.id, { ...expectDefined(world.sportEvents.get(sportEvent.id)), status });
+      world.setEventStatus(sportEvent.id, status);
     },
   };
 }

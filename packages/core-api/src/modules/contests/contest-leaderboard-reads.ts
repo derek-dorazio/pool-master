@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   ParticipantContestScoringRuleRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntrySlotStatus, contestRoundCoverage, entrySlotOfEvent, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ScoreDirection } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntrySlotStatus, contestRoundCoverage, entryOnlySlotOf, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ScoreDirection } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
   SportEventParticipantView,
@@ -131,7 +131,7 @@ export async function loadContestLeaderboardEntries(
   contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots'>,
   sportEventId: string,
 ): Promise<ContestLeaderboardEntryInput[]> {
-  const entrySlotId = entrySlotOfEvent(contest, sportEventId);
+  const entrySlotId = entryOnlySlotOf(contest);
   if (entrySlotId === null) return [];
   const entries = await deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId });
   const picks = await loadEventPicks(deps, entries.map((entry) => entry.id), [sportEventId]);

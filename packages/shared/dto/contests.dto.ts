@@ -72,7 +72,6 @@ export const ContestSportEventDtoSchema = z.object({
   status: z.enum(SportEventStatus).describe('The event\'s own status. Each event of a contest is picked, submitted, played and settled on its own (#713).'),
   participantType: z.enum(ParticipantType).describe('Who competes: teams or individuals, from the event\'s sport league. The same on every event of a contest, which covers one sport league.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the event is scored, from its sport league. The same on every event of a contest, which covers one sport league.'),
-  entrySlotId: z.uuid().nullable().describe('The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.'),
   tierSetSeasonSlotId: z.uuid().nullable().optional().describe('The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.'),
 }).describe('One event a contest covers, enough to name, order and pick it without reading the event (#713).');
 export type ContestSportEventDto = z.infer<typeof ContestSportEventDtoSchema>;
@@ -95,6 +94,7 @@ export const ContestCoveredSlotDtoSchema = z.object({
   startsAt: z.iso.datetime().nullable().describe('The earliest start of the slot\'s games; null until the sync has placed one.'),
   endsAt: z.iso.datetime().nullable().describe('The latest end of the slot\'s games; null until the sync has placed one.'),
   sportEventId: z.uuid().nullable().describe('The event that plays the slot, one of the contest\'s `sportEvents`; null until an event does.'),
+  entrySlotId: z.uuid().describe('The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick\'em, survivor) each slot is its own; in any other, every slot names the contest\'s one entry slot, its first.'),
   competitionCode: z.string().describe('The competition the slot is in, such as REGULAR or CFP; nothing parses it.'),
   competitionName: z.string().nullable().describe('That competition\'s name, such as "Bowls", when it has one.'),
   closesAt: z.iso.datetime().nullable().optional().describe('When the slot\'s picks close and are revealed (#2016): its first covered Game\'s start, or a squares grid\'s own Game\'s kickoff. A contest picked slot by slot (pick\'em, survivor) gives each slot its own window; any other (a bracket, a field contest) has one window, its first slot\'s under the whole contest\'s cutoff, which every slot shows. Null until that game is scheduled, and while no event plays the slot. Present on the one-contest read only.'),

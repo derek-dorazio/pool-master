@@ -593,6 +593,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       games: week1Games({
         1: { sportEventRoundMatchId: 'week2-game-3', pick: weekPick(NFL_TEAMS.packers) },
         2: { sportEventRoundMatchId: 'week2-game-1', pick: weekPick(NFL_TEAMS.chiefs) },
+        3: { sportEventRoundMatchId: 'week2-game-2' },
       }),
     }) });
 
@@ -628,7 +629,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     listEventParticipantsMock.mockResolvedValue({ data: { participants: pickEmEventFieldFixture('event-1') } });
     getGamePicksMock.mockResolvedValue({ data: survivorWeekFixture({
       status: 'SUBMITTED',
-      survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }] },
+      survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] },
       games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }),
     }) });
 

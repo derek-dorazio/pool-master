@@ -1,4 +1,3 @@
-import { entrySlotIdOf } from '../support/entry-slots';
 import {
   acceptInvitation,
   createContest,
@@ -6,6 +5,7 @@ import {
   generateInviteLink,
   getContest,
   getEventBracket,
+  getGamePicks,
   getSurvivorLeaderboard,
   listEventParticipants,
   listEvents,
@@ -126,11 +126,20 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     for (const [name, player] of Object.entries(players) as Array<[keyof typeof players, { client: Client }]>) {
       entries[name] = expectDefined((await enterContest({ client: player.client, path: { contestId } })).data).entry.id;
     }
-    const contestSeasonSlotId = entrySlotIdOf(expectDefined(contest.data).contest, eventId);
-    const coveredSlotIds = expectDefined(contest.data).contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
-    const path = (name: keyof typeof players) => ({ contestId, entryId: entries[name], contestSeasonSlotId });
+    const { coveredSlots } = expectDefined(contest.data).contest;
+    const coveredSlotIds = coveredSlots.map((slot) => slot.contestSeasonSlotId);
+    /** Each round is a week of its own (18.A0), picked and submitted on its covered slot's entry slot; covered slots come in play order. */
+    const path = (name: keyof typeof players, roundNumber: number) => ({
+      // poolmaster-allow-position: covered slots come in play order, round n the nth
+      contestId, entryId: entries[name], contestSeasonSlotId: expectDefined(coveredSlots[roundNumber - 1], `round ${String(roundNumber)}'s covered slot`).entrySlotId,
+    });
     const save = async (name: keyof typeof players, roundNumber: number, key: string) =>
-      saveGamePicks({ client: players[name].client, path: path(name), body: { picks: [await pickOf(roundNumber, key)] } });
+      saveGamePicks({ client: players[name].client, path: path(name, roundNumber), body: { picks: [await pickOf(roundNumber, key)] } });
+    /** A round's pick saved and submitted. */
+    const pickRound = async (name: keyof typeof players, roundNumber: number, key: string) => {
+      expect((await save(name, roundNumber, key)).error).toBeUndefined();
+      expect((await submitGamePicks({ client: players[name].client, path: path(name, roundNumber) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    };
     const board = async () => {
       const read = await getSurvivorLeaderboard({ client: players.bob.client, path: { contestId } });
       const leaderboard = expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
@@ -145,16 +154,15 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     const playRound = async (roundNumber: number) => enterSeedRound(a, eventId, played, roundNumber);
     const placeRound = async (roundNumber: number) => placeSeedRound(a, eventId, played, roundNumber);
 
-    // --- Wild Card weekend: one pick each, then the playoffs are submitted --------------------------
-    expectFunctionalError(await submitGamePicks({ client: players.alice.client, path: path('alice') }), { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' });
+    // --- Wild Card weekend: one pick each, each round submitted on its own -------------------------
+    expectFunctionalError(await submitGamePicks({ client: players.alice.client, path: path('alice', 1) }), { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' });
     // A 1 seed is on a bye: it has no Wild Card game to pick.
     expectFunctionalError(
-      await saveGamePicks({ client: players.alice.client, path: path('alice'), body: { picks: [{ ...(await pickOf(1, 'nfl-buffalo-bills')), sportEventParticipantId: rowOf('nfl-denver-broncos') }] } }),
+      await saveGamePicks({ client: players.alice.client, path: path('alice', 1), body: { picks: [{ ...(await pickOf(1, 'nfl-buffalo-bills')), sportEventParticipantId: rowOf('nfl-denver-broncos') }] } }),
       { status: 400, code: 'PREDICTION_TEAM_NOT_IN_GAME' },
     );
     for (const [name, key] of [['alice', 'nfl-buffalo-bills'], ['bob', 'nfl-los-angeles-chargers'], ['cara', 'nfl-los-angeles-rams'], ['dan', 'nfl-san-francisco-49ers']] as const) {
-      expect((await save(name, 1, key)).error).toBeUndefined();
-      expect((await submitGamePicks({ client: players[name].client, path: path(name) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+      await pickRound(name, 1, key);
     }
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data?.event.status).toBe('IN_PROGRESS');
     await playRound(1);
@@ -170,17 +178,21 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
     // Alice changes her mind: the Broncos replace the Patriots, and her Wild Card pick stays.
     await save('alice', 2, 'nfl-new-england-patriots');
     const aliceRound2 = await save('alice', 2, 'nfl-denver-broncos');
+    // The round shows only its own games and pick; the Wild Card pick stays on its own round.
     expect(expectDefined(aliceRound2.data).games.filter((game) => game.pick !== null).map((game) => game.pick?.sportEventParticipantId))
-      .toEqual([rowOf('nfl-buffalo-bills'), rowOf('nfl-denver-broncos')]);
-    await save('dan', 2, 'nfl-new-england-patriots');
+      .toEqual([rowOf('nfl-denver-broncos')]);
+    const aliceRound1 = expectDefined((await getGamePicks({ client: players.alice.client, path: path('alice', 1) })).data);
+    expect(aliceRound1.games.filter((game) => game.pick !== null).map((game) => game.pick?.sportEventParticipantId)).toEqual([rowOf('nfl-buffalo-bills')]);
+    expect((await submitGamePicks({ client: players.alice.client, path: path('alice', 2) })).data?.status).toBe(ContestEntryStatus.SUBMITTED);
+    await pickRound('dan', 2, 'nfl-new-england-patriots');
     await playRound(2);
 
     // --- The conference championships and the Super Bowl ----------------------------------------------
     await placeRound(3);
-    await save('alice', 3, 'nfl-new-england-patriots');
-    await save('dan', 3, 'nfl-seattle-seahawks');
+    await pickRound('alice', 3, 'nfl-new-england-patriots');
+    await pickRound('dan', 3, 'nfl-seattle-seahawks');
     await playRound(3);
-    await save('alice', 4, 'nfl-seattle-seahawks');
+    await pickRound('alice', 4, 'nfl-seattle-seahawks');
     // Dan has used both Super Bowl teams.
     expectFunctionalError(await save('dan', 4, 'nfl-seattle-seahawks'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });
     expectFunctionalError(await save('dan', 4, 'nfl-new-england-patriots'), { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' });

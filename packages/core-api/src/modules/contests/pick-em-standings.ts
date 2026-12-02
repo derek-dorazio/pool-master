@@ -9,10 +9,9 @@ import {
   ContestType,
   SportEventStatus,
   contestEntrySlotTiebreaker,
-  contestRoundCoverage,
-  entrySlotOfEvent,
   standingPicks,
   type Contest,
+  type ContestCoveredSlot,
   type ContestEntryRoundMatchPrediction,
   type SportEvent,
   type SportEventRoundMatch,
@@ -33,6 +32,8 @@ export interface PickEmEntryStanding {
 }
 
 export interface PickEmWeekStandings {
+  /** The covered slot the week is (#2016, 18.A0). */
+  contestSeasonSlotId: string;
   sportEventId: string;
   /** The week was cancelled: it counts for nothing (#743), so no entry scores and no game counts. */
   eventCancelled: boolean;
@@ -74,43 +75,46 @@ export interface PickEmWeekGames {
 }
 
 /**
- * The week's games out of its matches: the games the pick screen asks an entry to pick
- * (`contestPickedGames`), so a cancelled game, a game of a slot the contest does not cover, and a
- * game postponed or moved to another week (#2016) are none of the week's games and score nothing;
- * a cancelled week counts for nothing (#743).
+ * The week's games out of its event's matches: the games the pick screen asks an entry to pick
+ * (`contestPickedGames`) on the week's own slot (18.A0), so a cancelled game, a game of another
+ * week of the event, and a game postponed or moved to another week (#2016) are none of the week's
+ * games and score nothing; a cancelled week counts for nothing (#743).
  */
 export function pickEmWeekGames(
-  contest: Pick<Contest, 'coveredSlotDefinitionIds'>,
+  slot: Pick<ContestCoveredSlot, 'slotDefinitionId'>,
   sportEvent: Pick<SportEvent, 'status' | 'startDate'>,
   matches: readonly SportEventRoundMatch[],
 ): PickEmWeekGames {
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
-  const games = eventCancelled ? [] : contestPickedGames(ContestType.PICK_EM, matches, contestRoundCoverage(contest));
+  const games = eventCancelled ? [] : contestPickedGames(ContestType.PICK_EM, matches, { slotDefinitionIds: [slot.slotDefinitionId] });
   return { eventCancelled, games, tiebreakerTotalPoints: gameTotalPoints(slotTiebreakerGame(games)) };
 }
 
 /**
- * The contest's entries that submitted the week, scored against its games and ranked. A caller
- * that already read the week's matches, or its entries' picks, passes them in, so they are not
- * read again.
+ * The contest's entries that submitted the week, the covered slot `slot` (18.A0), scored against
+ * its games and ranked. A caller that already read the week's event's matches, or its entries'
+ * picks, passes them in, so they are not read again.
  */
 export async function loadPickEmWeekStandings(
   deps: PickEmStandingsReadDeps,
-  contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>,
+  contest: Pick<Contest, 'id'>,
+  slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId' | 'slotDefinitionId'>,
   sportEvent: Pick<SportEvent, 'id' | 'status' | 'startDate'>,
   scoring: GamePickScoring,
-  weekMatches?: readonly SportEventRoundMatch[],
-  weekPredictions?: readonly ContestEntryRoundMatchPrediction[],
+  eventMatches?: readonly SportEventRoundMatch[],
+  eventPredictions?: readonly ContestEntryRoundMatchPrediction[],
 ): Promise<PickEmWeekStandings> {
   const sportEventId = sportEvent.id;
-  const entrySlotId = entrySlotOfEvent(contest, sportEventId);
+  const entrySlotId = slot.contestSeasonSlotId;
   const [entries, matches] = await Promise.all([
-    entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId }),
-    weekMatches ?? deps.matches.findBySportEvent(sportEventId),
+    deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId }),
+    eventMatches ?? deps.matches.findBySportEvent(sportEventId),
   ]);
-  const { eventCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(contest, sportEvent, matches);
-  // A voided pick counts for nothing (#2016).
-  const predictions = standingPicks(weekPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId));
+  const { eventCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(slot, sportEvent, matches);
+  // The week's picks are those on its own slot's games; a voided pick counts for nothing (#2016).
+  const weekMatchIds = new Set(matches.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId).map((match) => match.id));
+  const predictions = standingPicks(eventPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId))
+    .filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId));
 
   const picksByEntry = new Map<string, ContestEntryRoundMatchPrediction[]>();
   for (const prediction of predictions) {
@@ -129,6 +133,7 @@ export async function loadPickEmWeekStandings(
     tiebreakerTotal,
   );
   return {
+    contestSeasonSlotId: entrySlotId,
     sportEventId,
     eventCancelled,
     gameCount: games.length,

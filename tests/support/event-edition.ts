@@ -174,12 +174,12 @@ export async function keyedSlotDefinitionId(
   prisma: Db,
   sportLeagueId: string,
   key: string,
-  options: { phase?: 'REGULAR' | 'POSTSEASON'; slotKind?: PrismaSlotKind; name?: string; pairing?: PrismaSlotPairing; seriesGames?: number; periods?: { unit: PeriodUnit; count: number }; isNeutralSite?: boolean; squaresEligible?: boolean } = {},
+  options: { phase?: 'REGULAR' | 'POSTSEASON'; slotKind?: PrismaSlotKind; weekNumber?: number; name?: string; pairing?: PrismaSlotPairing; seriesGames?: number; periods?: { unit: PeriodUnit; count: number }; isNeutralSite?: boolean; squaresEligible?: boolean } = {},
 ): Promise<string> {
   const { competitionId } = await competitionFor(prisma, { sportLeagueId, phase: options.phase ?? 'REGULAR' });
   await prisma.sportLeagueCompetitionSlot.createMany({
     data: [{
-      sportLeagueId, sportLeagueCompetitionId: competitionId, key, slotKind: options.slotKind ?? 'TOURNAMENT', name: options.name ?? null,
+      sportLeagueId, sportLeagueCompetitionId: competitionId, key, slotKind: options.slotKind ?? 'TOURNAMENT', weekNumber: options.weekNumber ?? null, name: options.name ?? null,
       awardsTrophy: false, squaresEligible: options.squaresEligible ?? false, isNeutralSite: options.isNeutralSite ?? false,
       seriesFormat: (options.seriesGames ?? 1) > 1 ? 'BEST_OF' : 'SINGLE_GAME', seriesGames: options.seriesGames ?? 1, pairing: options.pairing ?? 'FIXED',
       ...(await fixtureSlotPlay(prisma, sportLeagueId)),
@@ -359,6 +359,8 @@ export async function coverLeagueEventsWithTestSlot(prisma: PrismaClient, sportL
 /** A round's slot as `eventRoundSlots` makes it: a definition of the league, keyed by its kind unless `key` is given. */
 export interface TestRoundSlot {
   slotKind: PrismaSlotKind;
+  /** A WEEK slot's number in its season; none for any other kind. */
+  weekNumber?: number;
   key?: string;
   name?: string;
   pairing?: PrismaSlotPairing;

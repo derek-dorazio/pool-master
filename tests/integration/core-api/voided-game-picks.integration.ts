@@ -16,8 +16,7 @@ import {
   ProviderGameState,
   SportEventStatus,
   contestEntrySlotStatus,
-  entrySlotOfEvent,
-} from '@poolmaster/shared/domain';
+  } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
@@ -26,7 +25,7 @@ import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createPredictionService } from '../../../packages/core-api/src/modules/selections/wiring';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { expectDefined } from '../../support/expect-defined';
@@ -110,7 +109,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
     },
   });
   const stored = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));
-  const slotOf = (week: Week) => expectDefined(entrySlotOfEvent(stored, week.event.id));
+  const slotOf = (week: Week) => expectDefined(entrySlotOfEventInFixture(stored, week.event.id));
   const entry = await prisma.contestEntry.create({
     data: {
       contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name,

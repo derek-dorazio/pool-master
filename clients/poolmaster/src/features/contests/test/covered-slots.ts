@@ -1,19 +1,11 @@
 import { currentCoveredSlot, ParticipantType, SlotKind } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 
-type ContestEvent = ContestDto['sportEvents'][number];
-/** A fixture's event: its entry slot may be left out, and is then its covered slot's (`entrySlotIdOf`). */
-type FixtureEvent = Omit<ContestEvent, 'entrySlotId'> & Partial<Pick<ContestEvent, 'entrySlotId'>>;
-type ContestEvents = { sportEvents: readonly FixtureEvent[] };
+type ContestEvents = { sportEvents: readonly ContestDto['sportEvents'][number][] };
 
 /** The covered slot a fixture gives an event (#2016), which its entries pick and submit on. */
 export function entrySlotIdOf(sportEventId: string): string {
   return `contest-slot-${sportEventId}`;
-}
-
-/** The event as the API gives it, with its entry slot. */
-export function withEntrySlot(sportEvent: FixtureEvent): ContestEvent {
-  return { ...sportEvent, entrySlotId: sportEvent.entrySlotId === undefined ? entrySlotIdOf(sportEvent.sportEventId) : sportEvent.entrySlotId };
 }
 
 /**
@@ -37,6 +29,8 @@ export function coverageOfEvents(
     startsAt: null,
     endsAt: null,
     sportEventId: sportEvent.sportEventId,
+    // Each event's one slot is its own entry slot: a fixture's entries pick each event on it.
+    entrySlotId: entrySlotIdOf(sportEvent.sportEventId),
     competitionCode: 'REGULAR',
     competitionName: null,
   }));
@@ -55,7 +49,7 @@ export function withCoverage<Contest extends ContestEvents & Partial<Pick<Contes
   const ownCurrent = contest.coveredSlots === undefined ? derived.currentSlotId : currentCoveredSlot(contest.coveredSlots, eventsById, now ?? new Date())?.seasonSlotId ?? null;
   return {
     ...contest,
-    sportEvents: contest.sportEvents.map(withEntrySlot),
+    sportEvents: [...contest.sportEvents],
     // A fixture contest counts toward the 2026 championship unless it says otherwise (#2021).
     championshipYear: contest.championshipYear ?? 2026,
     coveredSlots: contest.coveredSlots ?? derived.coveredSlots,

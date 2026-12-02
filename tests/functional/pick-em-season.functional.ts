@@ -411,7 +411,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     // Each week's cell counts the picks that came true and names the ones that did not; the board
     // opens on week 2, carrying each entry's picks on its games, all of them kicked off.
     const liveBoard = await leaderboard();
-    expect(liveBoard.currentWeekId).toBe(week2.eventId);
+    expect(liveBoard.currentWeekId).toBe(entrySlotIdOf(expectDefined(contest.data).contest, week2.eventId));
     const team = (name: string) => ({ teamName: `${name} ${RUN}` });
     expect(Object.fromEntries(liveBoard.entries.map((entry) => [entry.entryId, entry.weeks.map((week) => [week.correctPickCount, week.missedPicks])]))).toEqual({
       [entries.alice]: [[2, [team('Purdue'), team('Colgate')]], [2, [team('Houston'), team('Baylor')]]],

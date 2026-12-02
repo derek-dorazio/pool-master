@@ -7,6 +7,7 @@ import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { contestScoreUnit } from './contest-sport';
 import { MineMarker } from './mine-marker';
+import { entrySlotIdOfEvent } from './contest-events';
 import { gamePicksQueryOptions } from './use-game-picks';
 
 export type BracketBoardRow = BracketLeaderboardResponse['entries'][number];
@@ -24,7 +25,7 @@ function describeBracketStanding(row: BracketBoardRow): string {
 
 /** The entry's bracket, drawn read-only once its picks load. */
 function EntryBracket({ contest, entryId, isMine, sportEventId }: { contest: ContestDto; entryId: string; isMine: boolean; sportEventId: string }) {
-  const picksQuery = useQuery(gamePicksQueryOptions(contest, entryId, sportEventId));
+  const picksQuery = useQuery(gamePicksQueryOptions(contest, entryId, entrySlotIdOfEvent(contest, sportEventId) ?? ''));
   if (picksQuery.isError) {
     return (
       <ErrorState

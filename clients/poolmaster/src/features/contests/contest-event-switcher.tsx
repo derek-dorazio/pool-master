@@ -1,5 +1,6 @@
+import { slotLabel } from '@poolmaster/shared/display-strings';
 import { FormField, formatDateDisplay, Select, useDisplayPreferences } from '@/features/shared/ui';
-import type { ContestEvent } from './contest-events';
+import type { ContestCoveredSlot, ContestEvent } from './contest-events';
 
 /**
  * Which of a contest's events a page shows (#713): an NFL pick'em has a week per event, and its
@@ -36,6 +37,53 @@ export function ContestEventSwitcher({
           return (
             <option key={sportEvent.sportEventId} value={sportEvent.sportEventId}>
               {`${sportEvent.name} · ${formatDateDisplay(sportEvent.startDate, displayPreferences)}${note ? ` · ${note}` : ''}`}
+            </option>
+          );
+        })}
+      </Select>
+    </FormField>
+  );
+}
+
+/**
+ * Which week of a contest picked slot by slot a page shows (18.A0): each covered slot an event
+ * plays is a week of its own, a ONE_EVENT season's week 5 as much as a weekly league's. Named by
+ * the slot's label and its first kickoff (its event's start while none is placed). A contest of
+ * one week has nothing to switch, so this renders nothing for it.
+ */
+export function ContestSlotSwitcher({
+  describe,
+  eventStartOf,
+  label,
+  onChange,
+  slots,
+  testId,
+  value,
+}: {
+  /** A short note after a slot's name, such as whether this entry submitted it. */
+  describe?: (slot: ContestCoveredSlot) => string | null;
+  /** A slot's event's start, for a slot the sync has not placed yet. */
+  eventStartOf: (slot: ContestCoveredSlot) => string | null;
+  label: string;
+  onChange: (contestSeasonSlotId: string) => void;
+  slots: readonly ContestCoveredSlot[];
+  testId: string;
+  value: string;
+}) {
+  const displayPreferences = useDisplayPreferences();
+  if (slots.length < 2) {
+    return null;
+  }
+
+  return (
+    <FormField className="max-w-md" label={label}>
+      <Select data-testid={testId} onChange={(event) => onChange(event.target.value)} value={value}>
+        {slots.map((slot) => {
+          const note = describe?.(slot) ?? null;
+          const startsAt = slot.startsAt ?? eventStartOf(slot);
+          return (
+            <option key={slot.contestSeasonSlotId} value={slot.contestSeasonSlotId}>
+              {[slotLabel(slot), startsAt === null ? null : formatDateDisplay(startsAt, displayPreferences), note].filter((part) => part !== null).join(' · ')}
             </option>
           );
         })}

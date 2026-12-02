@@ -9,6 +9,7 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
+  SeasonSlotStatus,
   sideParticipantId,
   entrySlotIdsOf,
 } from '@poolmaster/shared/domain';
@@ -65,6 +66,15 @@ beforeEach(() => cleanupTestData());
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
+/** The status a week's Season slot stands at once its games are where the week's status says. */
+const SEASON_SLOT_STATUS_OF_WEEK: Record<SportEventStatus, SeasonSlotStatus> = {
+  [SportEventStatus.DRAFT]: SeasonSlotStatus.SCHEDULED,
+  [SportEventStatus.SCHEDULED]: SeasonSlotStatus.SCHEDULED,
+  [SportEventStatus.IN_PROGRESS]: SeasonSlotStatus.IN_PROGRESS,
+  [SportEventStatus.COMPLETED]: SeasonSlotStatus.COMPLETED,
+  [SportEventStatus.CANCELLED]: SeasonSlotStatus.CANCELLED,
+};
+
 /** An NFL week of three games (match numbers 1 to 3, an hour apart from `startDate`), its six teams on the field. */
 async function createWeek(label: string, startDate: Date, status: SportEventStatus) {
   const prisma = getPrisma();
@@ -88,6 +98,8 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     autoLifecycleEnabled: false,
   });
   await createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startDate }]);
+  // The week is its Season slot (18.A0): the slot stands where its games' results would have moved it.
+  await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: SEASON_SLOT_STATUS_OF_WEEK[status] } });
   const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.participant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   })));
@@ -298,7 +310,7 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
 
     const leaderboard = (await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
-    expect(leaderboard.currentWeekId).toBe(season.liveWeek.event.id);
+    expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), season.contest.id, season.liveWeek.event.id));
     const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
     expect(row.currentWeekPicks).toEqual(season.liveWeek.games.map((game, index) => ({
       sportEventRoundMatchId: game.id,
@@ -324,7 +336,7 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
 
     const leaderboard = (await serviceOn().getPickEmLeaderboard(contest.id, viewerId)).board;
 
-    expect(leaderboard.currentWeekId).toBe(week.event.id);
+    expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), contest.id, week.event.id));
     expect(leaderboard.entries.map((row) => [row.currentWeekPicks, row.weeks.map((cell) => cell.correctPickCount)])).toEqual([[[], [null]]]);
   });
 });

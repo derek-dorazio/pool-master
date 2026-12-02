@@ -30,15 +30,15 @@ function weekHeading(week: PickEmWeek): ReactNode {
   return (
     <>
       {week.name}
-      <EventScheduleChip status={week.status} testId={`${TEST_ID}-week-${week.sportEventId}-schedule`} />
+      <EventScheduleChip status={week.status} testId={`${TEST_ID}-week-${week.contestSeasonSlotId}-schedule`} />
     </>
   );
 }
 
 /** One entry's cell for one week: its picks right so far, a medal for the week's top three, and a peek on how the week went. */
 function WeekCell({ entry, week }: { entry: PickEmRow; week: PickEmWeek }) {
-  const view = pickEmWeekCell(week, entry.weeks.find((cell) => cell.sportEventId === week.sportEventId));
-  const testId = `${TEST_ID}-week-${week.sportEventId}-${entry.entryId}`;
+  const view = pickEmWeekCell(week, entry.weeks.find((cell) => cell.contestSeasonSlotId === week.contestSeasonSlotId));
+  const testId = `${TEST_ID}-week-${week.contestSeasonSlotId}-${entry.entryId}`;
   if (!view.peek) {
     return <span className="text-muted-foreground" data-testid={testId}>{view.text}</span>;
   }
@@ -76,7 +76,8 @@ function PickCell({ label, pick, testId }: { label: string; pick: Pick<PickEmBoa
 
 /**
  * The viewer's own entries' picks on the current week, game by game: the board shows a pick only
- * once its game kicks off, and an entry's own picks are its own to see before then.
+ * once its game kicks off, and an entry's own picks are its own to see before then. Read on the
+ * week's entry slot, its covered slot (18.A0).
  */
 function useOwnWeekPicks(contest: ContestDto, ownEntryIds: readonly string[], weekId: string): ReadonlyMap<string, ReadonlyMap<string, PickEmBoardPick>> {
   const reads = useQueries({ queries: ownEntryIds.map((entryId) => gamePicksQueryOptions(contest, entryId, weekId)) });
@@ -102,10 +103,13 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
   const { leagueCode, viewer } = useContestLeague(contest.leagueId);
   const mySquadId = viewer.mySquadId;
   const board = leaderboardQuery.data;
-  const currentWeek = board?.weeks.find((week) => week.sportEventId === board.currentWeekId) ?? null;
-  const currentWeekId = currentWeek?.started ? currentWeek.sportEventId : '';
-  const gamesQuery = useLeaderboardEventGames(currentWeekId, contest.status, currentWeekId !== '');
-  const namesQuery = useQuery({ ...eventFieldQueryOptions(currentWeekId), select: teamNamesOf });
+  // A week is its covered slot (18.A0); its games are its event's in that slot.
+  const currentWeek = board?.weeks.find((week) => week.contestSeasonSlotId === board.currentWeekId) ?? null;
+  const currentWeekId = currentWeek?.started ? currentWeek.contestSeasonSlotId : '';
+  const currentEventId = currentWeek?.started ? currentWeek.sportEventId : '';
+  const currentSeasonSlotId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === currentWeekId)?.seasonSlotId;
+  const gamesQuery = useLeaderboardEventGames(currentEventId, contest.status, currentEventId !== '');
+  const namesQuery = useQuery({ ...eventFieldQueryOptions(currentEventId), select: teamNamesOf });
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
   const ownPicks = useOwnWeekPicks(contest, currentWeekId ? ownEntryIds : [], currentWeekId);
   const fallback = useLeaderboardFallback(leaderboardQuery, { action: 'pickEmLeaderboard.load.failed', contestId });
@@ -116,8 +120,9 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
 
   const isUnderWay = board.weeks.some((week) => week.started);
   const names = namesQuery.data;
-  const teamName = teamNameIn(names ?? new Map<string, string>(), reportMissingTeam(currentWeekId));
-  const games = names ? pickEmBoardGames(gamesQuery.data ?? [], teamName, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences)) : [];
+  const teamName = teamNameIn(names ?? new Map<string, string>(), reportMissingTeam(currentEventId));
+  const weekGames = (gamesQuery.data ?? []).filter((match) => match.slot.seasonSlotId === currentSeasonSlotId);
+  const games = names ? pickEmBoardGames(weekGames, teamName, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences)) : [];
 
   const details = (entry: PickEmRow): SeasonWeeksDetail[] => {
     if (!currentWeek) {
@@ -140,7 +145,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
           </span>
         ),
         weeks: pick ? {
-          [currentWeek.sportEventId]: <PickCell label={pickLabel(pick.sportEventParticipantId, teamName)} pick={pick} testId={`${TEST_ID}-pick-${game.id}-${entry.entryId}`} />,
+          [currentWeek.contestSeasonSlotId]: <PickCell label={pickLabel(pick.sportEventParticipantId, teamName)} pick={pick} testId={`${TEST_ID}-pick-${game.id}-${entry.entryId}`} />,
         } : {},
       };
     });
@@ -175,7 +180,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
         trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.totalPoints} testId="pick-em-leaderboard-my-best" />}
         weekCell={(entry, week) => <WeekCell entry={entry} week={week} />}
         weekHeading={weekHeading}
-        weekId={(week) => week.sportEventId}
+        weekId={(week) => week.contestSeasonSlotId}
         weeks={pickEmShownWeeks(board)}
       />
     </LeaderboardFrame>

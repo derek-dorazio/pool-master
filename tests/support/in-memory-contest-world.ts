@@ -52,7 +52,6 @@ import type {
 } from '@poolmaster/shared/domain';
 import {
   entrySlotIdsOf,
-  entrySlotOfEvent,
   hasSportEventStarted,
   isOverSportLeagueCap,
   ContestEntryStatus,
@@ -83,6 +82,7 @@ import { planEntitlementsOver } from './plan-entitlements';
 import { fieldReads } from './field-reads';
 import { InMemoryLeaderboardSnapshots } from './in-memory-leaderboard-snapshots';
 import { sportRowKeys } from './sport-rows';
+import { entrySlotOfEventInFixture } from './contest-rows';
 
 /** The status an event's slots stand at when it is seeded at a status: what bubbling would have left them at. */
 const SEASON_SLOT_STATUS_OF_EVENT: Record<SportEventStatus, SeasonSlotStatus> = {
@@ -265,8 +265,8 @@ export class InMemoryContestWorld {
       sportEventIds: [...new Set(slots.map((slot) => slot.sportEventId))],
       coveredSeasonSlotIds: [...seasonSlotIds],
       coveredSlotDefinitionIds: slots.map((slot) => slot.slotDefinitionId),
-      // A synced slot's start is its first game's, written by the sync; here every slot of an event starts with it.
-      coveredSlots: slots.map((slot) => buildCoveredSlot({ ...slot, startsAt: this.sportEvents.get(slot.sportEventId)?.startDate ?? null })),
+      // A synced slot's start is its first game's, written by the sync; here a slot given no start of its own starts with its event.
+      coveredSlots: slots.map((slot) => buildCoveredSlot({ ...slot, startsAt: slot.startsAt ?? this.sportEvents.get(slot.sportEventId)?.startDate ?? null })),
     };
   }
 
@@ -337,6 +337,21 @@ export class InMemoryContestWorld {
     }
     this.fieldSizes.set(event.id, 40);
     return event;
+  }
+
+  /**
+   * Moves an event to `status`, and its Season slots with it, as the slot refresh moves a weekly
+   * event's one slot with its games; each contest's covered slots read the new status.
+   */
+  setEventStatus(sportEventId: string, status: SportEventStatus): void {
+    const event = this.sportEvents.get(sportEventId);
+    if (event === undefined) throw new Error(`No event ${sportEventId}`);
+    this.sportEvents.set(sportEventId, { ...event, status });
+    const slotStatus = SEASON_SLOT_STATUS_OF_EVENT[status];
+    for (const [id, slot] of this.seasonSlots) if (slot.sportEventId === sportEventId) this.seasonSlots.set(id, { ...slot, status: slotStatus });
+    for (const [id, contest] of this.contests) {
+      this.contests.set(id, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.sportEventId === sportEventId ? { ...slot, status: slotStatus } : slot)) });
+    }
   }
 
   /** Gives an event one more Season slot, with its own start and status (an event's own slots start with it). */
@@ -613,10 +628,10 @@ export class InMemoryContestWorld {
     return updated;
   }
 
-  /** Sets an entry's status for the slot holding one of its contest's events (`entrySlotOfEvent`). */
+  /** Sets an entry's status for the slot holding one of its contest's events (`entrySlotOfEventInFixture`). */
   setEntryEventStatus(id: string, sportEventId: string, status: ContestEntryStatus, at: Date): ContestEntry {
     const contest = this.contests.get(this.entries.get(id)?.contestId ?? '');
-    const slotId = contest ? entrySlotOfEvent(contest, sportEventId) : null;
+    const slotId = contest ? entrySlotOfEventInFixture(contest, sportEventId) : null;
     if (slotId === null) throw new Error(`No entry slot for event ${sportEventId} on entry ${id}`);
     return this.setEntrySlotStatus(id, slotId, status, at);
   }

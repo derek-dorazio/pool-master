@@ -1,4 +1,4 @@
-import { coverageOfEvents, entrySlotIdOf, withEntrySlot } from './test/covered-slots';
+import { coverageOfEvents, entrySlotIdOf } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -164,7 +164,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
   const sport = (overrides['sport'] ?? Sport.GOLF) as Sport;
   const sportEvents = (overrides['sportEvents'] ?? [contestEventFixture()]) as Record<string, unknown>[];
   // Each event carries its league's play, as the contest read does.
-  const events = sportEvents.map((event) => withEntrySlot({ ...sportPlay(sport), ...event } as Parameters<typeof withEntrySlot>[0]));
+  const events = sportEvents.map((event) => ({ ...sportPlay(sport), ...event }) as Parameters<typeof coverageOfEvents>[0]['sportEvents'][number]);
   return {
     ...coverageOfEvents({ sportEvents: events }),
     // The contest's computed start (#2015): its first event's, as the API answers for an event with no scheduled games.
