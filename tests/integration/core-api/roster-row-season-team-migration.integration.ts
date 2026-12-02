@@ -1,5 +1,5 @@
 /**
- * A Season roster row names its team as that Season's team row (#2337, migration 042520). In real
+ * A Season roster row names its team as that Season's team row (#2337, migration 042610). In real
  * Postgres the roster table is put back with its team participant column, roster rows are written by
  * participant, the migration's own statements run from its file, and everything is rolled back. No
  * mocks.

@@ -17980,7 +17980,7 @@
               "teamId": {
                 "type": "string",
                 "format": "uuid",
-                "description": "The player's team (ParticipantDto.id), a TEAM participant of the league, as their Season's team list names it."
+                "description": "The player's team as its participant id (ParticipantDto.id), not the Season team row's id: a TEAM participant of the league, as their Season's team list names it."
               },
               "teamName": {
                 "type": "string",
@@ -18171,7 +18171,7 @@
                     "teamId": {
                       "type": "string",
                       "format": "uuid",
-                      "description": "The player's team (ParticipantDto.id), a TEAM participant of the league, as their Season's team list names it."
+                      "description": "The player's team as its participant id (ParticipantDto.id), not the Season team row's id: a TEAM participant of the league, as their Season's team list names it."
                     },
                     "teamName": {
                       "type": "string",

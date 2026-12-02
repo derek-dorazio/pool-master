@@ -284,7 +284,7 @@ export const SportLeagueEventOverviewListResponseSchema = z.object({
 export type SportLeagueEventOverviewListResponse = z.infer<typeof SportLeagueEventOverviewListResponseSchema>;
 
 const SportLeagueRosterRowDtoSchema = z.object({
-  teamId: z.uuid().describe('The player\'s team (ParticipantDto.id), a TEAM participant of the league, as their Season\'s team list names it.'),
+  teamId: z.uuid().describe('The player\'s team as its participant id (ParticipantDto.id), not the Season team row\'s id: a TEAM participant of the league, as their Season\'s team list names it.'),
   teamName: z.string().describe('The team\'s name.'),
   positionCode: z.string().describe('The player\'s position\'s code in the league (QB). Screens read its words by this code.'),
   lastSeenAt: DateTimeSchema.describe('When the roster sync last saw the player on the roster.'),

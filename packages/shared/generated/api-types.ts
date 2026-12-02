@@ -10755,7 +10755,7 @@ export interface components {
             roster: {
                 /**
                  * Format: uuid
-                 * @description The player's team (ParticipantDto.id), a TEAM participant of the league, as their Season's team list names it.
+                 * @description The player's team as its participant id (ParticipantDto.id), not the Season team row's id: a TEAM participant of the league, as their Season's team list names it.
                  */
                 teamId: string;
                 /** @description The team's name. */
@@ -10821,7 +10821,7 @@ export interface components {
                 roster: {
                     /**
                      * Format: uuid
-                     * @description The player's team (ParticipantDto.id), a TEAM participant of the league, as their Season's team list names it.
+                     * @description The player's team as its participant id (ParticipantDto.id), not the Season team row's id: a TEAM participant of the league, as their Season's team list names it.
                      */
                     teamId: string;
                     /** @description The team's name. */
