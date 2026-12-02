@@ -37,6 +37,9 @@
  *   once per overdue wait it stays so. Each tick resolves the Provider's others, whose slots now
  *   have a Game or were completed or cancelled. Whether it was played is a root admin's call.
  *
+ * The Game and slot findings resolve per Provider of the leagues the tick names, so a league that
+ * stops syncing keeps its open ones until it syncs again; that is by design, not a leak.
+ *
  * Each kind's interval is the one for its league's Season state (`syncSeasonStateOf`): in season
  * while one of the league's Seasons' spans holds now, off season otherwise.
  *

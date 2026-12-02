@@ -614,7 +614,9 @@ filled it, so its contests cannot settle. The sync tick reads such slots (`findC
 a test slot never counts). It raises a `SLOT_HAS_NO_GAMES` WARNING naming the Season slot, once per
 4-hour wait, and on every tick resolves the Provider's other `SLOT_HAS_NO_GAMES` findings, whose slots
 now have a Game or were completed or cancelled. Nothing infers that the slot was not played: a root
-admin completes or cancels it.
+admin completes or cancels it. A slot with no dates has no end, so this check never reads it. A slot
+placed by date window is reported by `SLOT_DATES_NEEDED` until its window is confirmed. A slot placed
+by code that the feed never lists gets no finding yet, and is raised as a Feed question.
 
 **Changed after completed (#2013).** A COMPLETED Season slot is final. When a slot refresh finds
 its Matches no longer complete it (a Match moved back from final, or the feed took back a
