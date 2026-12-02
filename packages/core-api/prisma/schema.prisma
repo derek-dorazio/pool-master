@@ -2907,6 +2907,15 @@ enum PrismaProviderWebhookEventSet {
   NONE
 }
 
+/// Whether a provider league sends its postseason's seeds (#2182, 10h.2c.4): a fact about the
+/// provider's data, read by every sport league mapped to it. A root admin loads SENT seeds into a
+/// Season's bracket seats with one press; NOT_SENT seeds are keyed in or pasted. Nothing seeds a
+/// seat on its own.
+enum PrismaProviderPlayoffSeeds {
+  SENT
+  NOT_SENT
+}
+
 /// One data provider (#1997, plans/league-model-redesign.md §4), with the settings each
 /// environment gives it: QA's free-tier rate and production's paid rate are row values, edited on
 /// the Providers page. Seeded by migration. The API key and webhook secret stay in Secrets
@@ -2965,6 +2974,8 @@ model ProviderLeague {
   /// How long after a contest picking players settles its Games' box scores are still read, in
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
   statCorrectionHours Int                           @map("stat_correction_hours")
+  /// Whether the provider sends this league's playoff seeds, which a root admin then loads (#2182).
+  playoffSeeds        PrismaProviderPlayoffSeeds    @map("playoff_seeds")
   isEnabled           Boolean                       @default(true) @map("is_enabled")
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz

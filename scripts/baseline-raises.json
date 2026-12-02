@@ -1437,6 +1437,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "seatTeamsFromField",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.4)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "standingsRefused",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.4)"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "roundWeeks",
       "now": 0,
       "reason": "retired by #2016"

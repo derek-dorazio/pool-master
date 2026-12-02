@@ -26,6 +26,7 @@ export type SharedEnums = {
   ProviderHealthStatus: Enums.ProviderHealthStatus;
   ProviderCode: Enums.ProviderCode;
   ProviderWebhookEventSet: Enums.ProviderWebhookEventSet;
+  ProviderPlayoffSeeds: Enums.ProviderPlayoffSeeds;
   LeaguePhase: Enums.LeaguePhase;
   SlotKind: Enums.SlotKind;
   SeriesFormat: Enums.SeriesFormat;

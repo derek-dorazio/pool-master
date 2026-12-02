@@ -1,13 +1,14 @@
 /**
  * Prisma adapter for a postseason event's bracket seats (#2182): the event's rounds with their
- * Season slots' seats, its competition's seed groups and its field teams' Season conferences, in a
- * fixed number of statements however many rounds and seats it has; the write that sets seats'
- * teams; and the teams holding each match of a set of Season slots, by their feed ids.
+ * Season slots' seats and its competition's seed groups, in a fixed number of statements however
+ * many rounds and seats it has; a Season slot's seats with the Season's teams and whether the
+ * league's provider sends seeds; the write that sets seats' teams; and the teams holding each match
+ * of a set of Season slots, by their feed ids.
  */
 
 import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, FieldSeed, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
-import { SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
+import { ProviderPlayoffSeeds, SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
 const SEAT_SELECT = {
@@ -28,7 +29,6 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     const event = await this.prisma.sportEvent.findUnique({
       where: { id: sportEventId },
       select: {
-        sportLeagueSeasonId: true,
         roundSchedule: {
           orderBy: { roundNumber: 'asc' },
           select: {
@@ -53,22 +53,15 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     const slots = event.roundSchedule.map((round) => ({ roundNumber: round.roundNumber, slot: round.eventSlot.seasonSlot }));
     if (!slots.some(({ slot }) => slot.bracketSeats.length > 0)) return null;
     const competitionIds = [...new Set(slots.map(({ slot }) => slot.definition.sportLeagueCompetitionId))];
-    const [seedGroups, teamConferences] = await Promise.all([
-      this.prisma.sportLeagueCompetitionSeedGroup.findMany({
-        where: { sportLeagueCompetitionId: { in: competitionIds } },
-        orderBy: [{ sportLeagueCompetitionId: 'asc' }, { orderIndex: 'asc' }],
-        select: { id: true, name: true, conferenceId: true },
-      }),
-      this.prisma.sportLeagueSeasonTeam.findMany({
-        where: { sportLeagueSeasonId: event.sportLeagueSeasonId, team: { sportEventParticipants: { some: { sportEventId } } } },
-        select: { participantId: true, conferenceId: true },
-      }),
-    ]);
+    const seedGroups = await this.prisma.sportLeagueCompetitionSeedGroup.findMany({
+      where: { sportLeagueCompetitionId: { in: competitionIds } },
+      orderBy: [{ sportLeagueCompetitionId: 'asc' }, { orderIndex: 'asc' }],
+      select: { id: true, name: true, conferenceId: true },
+    });
     return {
       rounds: slots.map(({ roundNumber, slot }) => ({ roundNumber, seasonSlotId: slot.id, slotKind: slot.definition.slotKind, pairing: slot.pairing })),
       seats: slots.flatMap(({ slot }) => slot.bracketSeats.map((seat) => seatOf(seat, slot.id))),
       seedGroups,
-      teamConferences,
     };
   }
 
@@ -164,9 +157,17 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         sportLeagueSeasonCompetitionId: true,
         definition: { select: { sportLeagueCompetitionId: true } },
         eventSlot: { select: { sportEvent: { select: { id: true, status: true } } } },
+        // The league's selected provider (#2182, 10h.2c.4): whether it sends seeds, and its id for the Season.
+        season: {
+          select: {
+            providerMappings: { select: { sportLeagueProviderMappingId: true, providerSeasonId: true } },
+            sportLeague: { select: { selectedProviderMapping: { select: { id: true, providerLeague: { select: { providerId: true, playoffSeeds: true } } } } } },
+          },
+        },
       },
     });
     if (slot === null) return null;
+    const selected = slot.season.sportLeague.selectedProviderMapping;
     const [seats, seedGroups, teams] = await Promise.all([
       // Every seat of the competition this Season: a team holds one of them at most.
       this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
@@ -182,7 +183,21 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       this.prisma.sportLeagueSeasonTeam.findMany({
         where: { sportLeagueSeasonId: slot.sportLeagueSeasonId },
         orderBy: [{ team: { name: 'asc' } }, { participantId: 'asc' }],
-        select: { participantId: true, conferenceId: true, team: { select: { name: true } } },
+        select: {
+          participantId: true,
+          conferenceId: true,
+          team: {
+            select: {
+              name: true,
+              // Its feed id at the selected provider, which that provider's seeds name it by.
+              providerMappings: {
+                where: { providerId: { in: selected === null ? [] : [selected.providerLeague.providerId] }, participantType: PrismaParticipantType.TEAM },
+                select: { externalId: true },
+                take: 1,
+              },
+            },
+          },
+        },
       }),
     ]);
     const event = slot.eventSlot?.sportEvent ?? null;
@@ -192,7 +207,9 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       event: event === null ? null : { id: event.id, isDraft: event.status === SportEventStatus.DRAFT },
       seats: seats.map((seat) => seatOf(seat, seat.sportLeagueSeasonCompetitionSlotId)),
       seedGroups,
-      teams: teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId })),
+      teams: teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, feedId: team.team.providerMappings.at(0)?.externalId ?? null })),
+      providerSeeds: selected?.providerLeague.playoffSeeds ?? ProviderPlayoffSeeds.NOT_SENT,
+      providerSeasonId: selected === null ? null : slot.season.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected.id)?.providerSeasonId ?? null,
     };
   }
 }

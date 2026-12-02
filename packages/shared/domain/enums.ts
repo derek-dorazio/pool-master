@@ -112,6 +112,21 @@ export const ProviderWebhookEventSetOrder = explicitOrder<ProviderWebhookEventSe
 });
 
 /**
+ * Whether a provider league sends its postseason's seeds (#2182, 10h.2c.4). A root admin loads SENT
+ * seeds into a Season's bracket seats with one press; NOT_SENT seeds are keyed in or pasted.
+ */
+export const ProviderPlayoffSeeds = {
+  SENT: 'SENT',
+  NOT_SENT: 'NOT_SENT',
+} as const;
+export type ProviderPlayoffSeeds = (typeof ProviderPlayoffSeeds)[keyof typeof ProviderPlayoffSeeds];
+/** Sent, then not sent. */
+export const ProviderPlayoffSeedsOrder = explicitOrder<ProviderPlayoffSeeds>({
+  [ProviderPlayoffSeeds.SENT]: 0,
+  [ProviderPlayoffSeeds.NOT_SENT]: 1,
+});
+
+/**
  * The phases a sport league's Season can have (#2002, plans/league-model-redesign.md §1). The
  * order below is the phases' only order.
  */

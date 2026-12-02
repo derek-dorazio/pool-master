@@ -1,14 +1,15 @@
 /**
  * ProviderSeasonScheduleReader: the one place a sync reads a provider for a sport league's Season,
  * through the provider registry: the events sync its schedule (#2003), the roster sync its roster
- * (#2025), the box score sync its games' box scores (#2026). The sync alone gives an event its provider
+ * (#2025), the box score sync its games' box scores (#2026), and a root admin's load of a Season's
+ * playoff seeds (#2182). The sync alone gives an event its provider
  * id (#2004): there is no manual linking of an event to a provider event.
  */
 
 import type { PrismaClient } from '@prisma/client';
 import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '../../adapters/prisma-sport-catalog-repositories';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
-import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
+import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { ParticipantType, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
@@ -111,6 +112,24 @@ export class ProviderSeasonScheduleReader {
     const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
     if (provider.getLeagueParticipants === undefined) return [];
     return provider.getLeagueParticipants(sportLeague.sport.sport, { providerLeagueCode: mapping.providerLeagueCode }).catch(asScheduleError);
+  }
+
+  /**
+   * The league's playoff seeds for one Season (#2182, 10h.2c.4), from the provider league its
+   * selected mapping names, asked for by the provider's own id for the Season. Read only when a root
+   * admin loads the Season's seats. None from a provider that reads no seeds. Errors as `listSeasonEvents`.
+   */
+  async listPlayoffSeeds(sportLeagueId: string, providerSeasonId: string): Promise<ProviderPlayoffSeed[]> {
+    const sportLeague = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
+    });
+    if (!sportLeague) {
+      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    }
+    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
+    if (provider.getPlayoffSeeds === undefined) return [];
+    return provider.getPlayoffSeeds(sportLeague.sport.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
   }
 
   /**

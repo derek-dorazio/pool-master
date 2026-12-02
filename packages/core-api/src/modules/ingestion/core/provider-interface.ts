@@ -63,6 +63,16 @@ export interface SportDataProvider {
   getLeagueParticipants?(sport: Sport, options: Pick<ProviderEventListOptions, 'providerLeagueCode'>): Promise<ProviderParticipant[]>;
 
   /**
+   * One provider league's playoff seeds for one of its seasons (#2182, 10h.2c.4): each team the feed
+   * seeds, by its feed id, with its seed. Read only when a root admin loads a Season's seeds, for a
+   * provider league that sends them (`ProviderLeague.playoffSeeds`); nothing seeds a seat on its own.
+   * A league whose reader reads no seeds answers none, as a provider with no `getPlayoffSeeds` does;
+   * a code the provider does not read throws `ProviderLeagueUnknownError`, and a refusal by the
+   * provider's plan `ProviderLeagueRefusedError`.
+   */
+  getPlayoffSeeds?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderPlayoffSeed[]>;
+
+  /**
    * One provider league's roster for one of its seasons (#2025): each player with their team and
    * position code as the feed sends them. The league is the `providerLeagueCode` asked for and the
    * season the provider's own id for the league's current Season. A league whose reader reads no
@@ -296,6 +306,12 @@ export interface ProviderPlayerGameStats {
   playerName: string | null;
   /** Each stat the feed sent a value for; a stat it left out or sent empty is not here. */
   stats: ReadonlyArray<{ stat: SportStat; value: number }>;
+}
+
+/** One team's playoff seed as the feed sends it (#2182): the team's feed id and its seed. */
+export interface ProviderPlayoffSeed {
+  externalId: string;
+  seed: number;
 }
 
 /** One player of a provider league's roster (#2025), as the feed sends them. */

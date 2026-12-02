@@ -4,6 +4,7 @@
  * take their services from here, so each service is assembled in one place.
  */
 
+import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { PrismaClient } from '@prisma/client';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { FastifyBaseLogger } from 'fastify';
@@ -237,6 +238,12 @@ export function createSportEventServices(
    * so turning a league's sync on is refused.
    */
   providers: SportDataProviderLookup = NO_PROVIDERS,
+  /**
+   * Where a root admin's load of a Season's playoff seeds reads the league's provider (#2182,
+   * 10h.2c.4): the app's reader over its running providers. Omitted, none runs here, so a load is
+   * refused as the sync's read would be.
+   */
+  providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'> = new ProviderSeasonScheduleReader(prisma),
 ): SportEventServices {
   const sports = new PrismaSportRepository(prisma);
   const sportLeagues = new PrismaSportLeagueRepository(prisma);
@@ -249,6 +256,7 @@ export function createSportEventServices(
     seats: new PrismaBracketSeatRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     findings,
+    providerSeeds,
     logger,
   });
   const sportEventService = new SportEventService({

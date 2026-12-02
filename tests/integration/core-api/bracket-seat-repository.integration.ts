@@ -1,11 +1,12 @@
 /**
  * The Prisma adapter for a postseason event's bracket seats (#2182) against real Postgres: the
  * event's rounds with their Season slots' seats and its competition's seed groups, read in a fixed
- * number of statements however many seats there are, and the write that sets seats' teams. No mocks.
+ * number of statements however many seats there are; a Season slot's seats with whether the
+ * league's provider sends seeds; and the write that sets seats' teams. No mocks.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { SlotKind, SlotPairing, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ProviderPlayoffSeeds, SlotKind, SlotPairing, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
@@ -89,8 +90,6 @@ describe('PrismaBracketSeatRepository', () => {
       [playoff.semifinalId, 1, 1, 1, null], [playoff.semifinalId, 2, 1, 2, null], [playoff.semifinalId, 3, 2, 1, null], [playoff.semifinalId, 4, 2, 2, null],
     ]);
     expect(read?.seedGroups).toEqual([{ id: playoff.groupId, name: 'Seat League', conferenceId: null }]);
-    // The field's teams with their Season conference, which a seat of a conference group is held to.
-    expect(new Set(read?.teamConferences)).toEqual(new Set(playoff.teams.map((participantId) => ({ participantId, conferenceId: playoff.conferenceId }))));
   });
 
   it('reads in the same number of statements for a bracket of twice the seats', async () => {
@@ -101,7 +100,7 @@ describe('PrismaBracketSeatRepository', () => {
 
     expect(result?.seats).toHaveLength(8);
     expect(largeStatements).toHaveLength(smallStatements.length);
-    expect(largeStatements).toHaveLength(8);
+    expect(largeStatements).toHaveLength(7);
   });
 
   it('reads nothing for an event none of whose slots has a seat', async () => {
@@ -218,7 +217,28 @@ describe('PrismaBracketSeatRepository', () => {
       expect(read).toMatchObject({ seasonSlotId: playoff.semifinalId, sportLeagueId: playoff.sportLeagueId, event: { id: playoff.eventId, isDraft: true } });
       expect(read?.seats.map((seat) => [seat.slotId, seat.seed, seat.matchNumber, seat.participantId])).toEqual([1, 2, 3, 4].map((seed) => [playoff.semifinalId, seed, Math.ceil(seed / 2), null]));
       expect(read?.seedGroups).toEqual([{ id: playoff.groupId, name: 'Seat League', conferenceId: null }]);
-      expect(read?.teams).toEqual(playoff.teams.map((participantId, index) => ({ participantId, name: `Seat Team ${String(index + 1)}`, conferenceId: playoff.conferenceId })));
+      expect(read?.teams).toEqual(playoff.teams.map((participantId, index) => ({ participantId, name: `Seat Team ${String(index + 1)}`, conferenceId: playoff.conferenceId, feedId: null })));
+      // A league with no selected provider has no provider seeds to load.
+      expect(read).toMatchObject({ providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: null });
+    });
+
+    it('reads whether the league\'s selected provider sends seeds, the provider\'s id for the Season, and each Season team\'s feed id at that provider', async () => {
+      const prisma = getPrisma();
+      const repository = new PrismaBracketSeatRepository(prisma);
+      const sent = await seatedPlayoff(1);
+      const mappingId = await syncLeagueTo(prisma, sent.sportLeagueId, 'wnba');
+      await prisma.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId: sent.sportLeagueId, sportLeagueSeasonId: sent.sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId, providerSeasonId: '2026' } });
+      await prisma.participantProviderMapping.create({ data: { participantId: sent.teams[0], sportLeagueId: sent.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: 'team-1' } });
+
+      const read = await repository.findForSeasonSlot(sent.semifinalId);
+
+      expect(read).toMatchObject({ providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026' });
+      expect(read?.teams.map((team) => team.feedId)).toEqual(['team-1', null]);
+
+      // The NBA's provider league sends no seeds, and this Season has no id there.
+      const notSent = await seatedPlayoff(1);
+      await syncLeagueTo(prisma, notSent.sportLeagueId, 'nba');
+      await expect(repository.findForSeasonSlot(notSent.semifinalId)).resolves.toMatchObject({ providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: null });
     });
 
     it('reads a slot no event plays with no event, a released event as not a draft, and nothing for a slot that does not exist', async () => {

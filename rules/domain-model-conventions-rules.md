@@ -982,8 +982,9 @@ never works one out from other data, however reliable the inference looks.
   what the slot actually records.
 - **Known violations.** None left for seeds: the BALLDONTLIE adapters' standings ranks
   (`toMlbSeeds`, `toNbaSeedRanks`, `toNhlSeedRanks`) and the bracket built from them were
-  deleted by #2182. A seed is the feed's (NFL, WNBA `playoff_seed`) or a root admin's, through
-  the `set-bracket-seeds` skill.
+  deleted by #2182. A seed is always set by a root admin: loaded with one press from a provider
+  league whose `playoff_seeds` is `SENT` (NFL, WNBA `playoff_seed`), or keyed in or pasted
+  through the `set-bracket-seeds` skill. No sync writes a seat.
 
 ### An admin entry draws its choices from data that exists before it
 
