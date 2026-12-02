@@ -488,4 +488,50 @@ describe('Provider game slate (#1728)', () => {
       expect(writes(scaling.large) - writes(scaling.small)).toBe(LARGE_SEED - SMALL_SEED);
     });
   });
+  describe('a competition whose field comes from its seats (10h.2d)', () => {
+    /** The fixture's playoff with its competition's field from its seats, its field rows only those `fielded` names. */
+    async function seatsFedPlayoff(seated: ReadonlySet<number>, fielded: ReadonlySet<number>) {
+      const prisma = getPrisma();
+      const fixture = await seatedPlayoff(seated);
+      const competition = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: fixture.semifinal.id }, select: { definition: { select: { sportLeagueCompetitionId: true } } } });
+      await prisma.sportLeagueCompetition.update({ where: { id: competition.definition.sportLeagueCompetitionId }, data: { fieldSource: 'SEATS' } });
+      await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: fixture.event.id, participantId: { notIn: [...fielded].map((seed) => fixture.participantOf.get(seed) ?? '') } } });
+      return fixture;
+    }
+    const byText = (one: string, other: string) => one.localeCompare(other);
+    const fieldOf = async (sportEventId: string) => (await getPrisma().sportEventParticipant.findMany({ where: { sportEventId }, select: { participantId: true } })).map((each) => each.participantId).sort(byText);
+
+    it('puts a seated team on the draft\'s field as the root admin seats it, and takes an emptied seat\'s team off, with no field sync', async () => {
+      const { event, semifinal, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3]), new Set([1, 2, 3]));
+      const { seats } = integrationSportEventServices();
+      const slot = await seats.seasonSlotSeats(semifinal.id);
+      const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
+
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: seatOf(4), participantId: participantOf.get(4) ?? '' }, { seatId: seatOf(3), participantId: null }], 'root-admin');
+
+      expect(await fieldOf(event.id)).toEqual([1, 2, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+    });
+
+    it('gives a draft its seated teams on its field sync when its seats were set before it had a field, then loads their bracket', async () => {
+      const { event, externalId, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3, 4]), new Set());
+      const { providerGames } = integrationSportEventServices();
+
+      // A seats-fed event takes no game from the feed (the field load passes none), so its bracket is its seats'.
+      await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] }))
+        .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
+
+      expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+    });
+
+    it('never puts a feed-fed competition\'s seated team on its field', async () => {
+      const { event, semifinal, participantOf } = await seatedPlayoff(new Set([1, 2, 3]));
+      await getPrisma().sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: participantOf.get(4) } });
+      const { seats } = integrationSportEventServices();
+      const slot = await seats.seasonSlotSeats(semifinal.id);
+
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '' }], 'root-admin');
+
+      expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+    });
+  });
 });

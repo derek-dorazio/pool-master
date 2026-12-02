@@ -64,7 +64,7 @@ describe('the id a sync asks its provider by (#2338)', () => {
   });
 
   it('is the Season\'s provider id for an event found by slots with no code, which a provider reads as its whole Season (10h.2d)', () => {
-    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, providerSlotCodes: [] })).toBe('2027');
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { providerSeasonId: '2027' })).toBe('2027');
   });
 
   it('is none for an event with no own id and no Season id to read it by', () => {

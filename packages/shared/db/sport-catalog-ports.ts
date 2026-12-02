@@ -503,8 +503,12 @@ export interface SportEventParticipantRepository {
   updateMany(entries: readonly SportEventParticipantFieldUpdate[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Removes a field row with its valuation, standing and rounds. The caller guards picks. */
   delete(id: string, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  /** Removes field rows as `delete` does, all or none, with the follow-up jobs (10h.2d). The caller guards picks and match sides. */
+  deleteMany(ids: readonly string[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /** Contest-entry picks made of this field row. */
   countPicks(id: string): Promise<number>;
+  /** Which of these field rows a contest entry has picked, in one read. */
+  findPicked(ids: readonly string[]): Promise<string[]>;
 }
 
 export interface SportEventSlotTierRepository {

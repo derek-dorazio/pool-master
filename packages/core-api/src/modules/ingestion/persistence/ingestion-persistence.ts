@@ -6,7 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { PrismaCompetitionFieldSource, PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   ParticipantStatus,
@@ -268,6 +268,8 @@ export class IngestionPersistence {
           select: { seasonSlot: { select: {
             definition: { select: {
               matchFormat: true,
+              // Where its competition's field comes from (10h.2d): a seats-fed one takes no feed team.
+              competition: { select: { fieldSource: true } },
               providerMappings: {
                 where: {
                   matchType: { in: [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE] },
@@ -530,6 +532,9 @@ type FieldFeed = Pick<SportEventDetail, 'providerId' | 'externalId' | 'participa
 
 /**
  * What one event of a provider event takes from its feed (#1715, #2154):
+ * - an event of a competition whose field comes from its seats (the CFP, 10h.2d) takes no team: its
+ *   field is its seated teams, which the feed only refreshes, and it takes no game yet, so its games
+ *   sync builds the bracket from the seats (and sets the field to them while it is a draft);
  * - an event playing no slot placed by window or as the rest of its phase takes the whole feed;
  * - a window holds every game in its dates, other schools' too, so an event playing only window
  *   slots takes no team and no game: its field is the seeds placed on it, which the feed only
@@ -539,8 +544,14 @@ type FieldFeed = Pick<SportEventDetail, 'providerId' | 'externalId' | 'participa
  */
 function feedOfEvent(
   detail: Pick<SportEventDetail, 'participants' | 'games'>,
-  slots: ReadonlyArray<{ seasonSlot: { definition: { providerMappings: ReadonlyArray<{ matchType: PrismaSlotProviderMatchType }> }; placedGames: ReadonlyArray<{ externalId: string }> } }>,
+  slots: ReadonlyArray<{ seasonSlot: {
+    definition: { competition: { fieldSource: PrismaCompetitionFieldSource }; providerMappings: ReadonlyArray<{ matchType: PrismaSlotProviderMatchType }> };
+    placedGames: ReadonlyArray<{ externalId: string }>;
+  } }>,
 ): { participants: SportEventDetail['participants']; games: SportEventDetail['games']; fieldFromFeed: boolean; fromPlacedGames: boolean } {
+  if (slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS)) {
+    return { participants: detail.participants, games: [], fieldFromFeed: false, fromPlacedGames: false };
+  }
   const matchTypes = slots.flatMap(({ seasonSlot }) => seasonSlot.definition.providerMappings.map((mapping) => mapping.matchType));
   if (matchTypes.length === 0) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };
   if (!matchTypes.includes(PrismaSlotProviderMatchType.REST_OF_PHASE)) return { participants: detail.participants, games: undefined, fieldFromFeed: false, fromPlacedGames: false };
