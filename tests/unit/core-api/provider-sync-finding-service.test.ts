@@ -57,6 +57,8 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     providerValue: 'golfer-9',
     providerValueName: 'Avery Hart',
     syncKind: null,
+    participant: null,
+    seasonSlot: null,
     waiveNote: null,
     firstSeenAt: NOW,
     lastSeenAt: NOW,
