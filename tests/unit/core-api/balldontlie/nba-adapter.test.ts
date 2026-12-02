@@ -59,9 +59,9 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nba' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['nba-2024-postseason', 'NBA Playoffs', 'COMPLETED'],
-        ['nba-2025-postseason', 'NBA Playoffs', 'IN_PROGRESS'],
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([
+        ['nba-2024-postseason', 'NBA Playoffs'],
+        ['nba-2025-postseason', 'NBA Playoffs'],
       ]);
       expect(events.map((event) => event.providerLeagueCode)).toEqual(['nba', 'nba']);
       expect(requestLine(harness.api)).toEqual([
@@ -110,7 +110,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
   });
 
   describe('getEventDetails', () => {
-    it('gives a finished playoffs with both Finals teams, done once a side has won four of the last series', async () => {
+    it('gives a finished playoffs with both Finals teams', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -119,8 +119,6 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(detail).toMatchObject({
         externalId: 'nba-2024-postseason',
         sport: Sport.BASKETBALL,
-        status: 'COMPLETED',
-        fieldLocked: true,
         startDate: new Date('2025-06-06T00:30:00Z'),
         endDate: new Date('2025-06-23T00:30:00Z'),
       });
@@ -137,7 +135,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('nba-2025-postseason', null);
 
-      expect(detail).toMatchObject({ status: 'IN_PROGRESS', endDate: new Date('2026-04-21T00:00:00Z') });
+      expect(detail).toMatchObject({ endDate: new Date('2026-04-21T00:00:00Z') });
       expect(detail?.participants).toHaveLength(4);
     });
 

@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, ProviderGameState, ProviderSyncKind, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, ProviderGameState, ProviderSyncKind, ContestType, Sport } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -18,7 +18,9 @@ import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/i
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { expectDefined } from '../../support/expect-defined';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
+import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -232,6 +234,20 @@ async function publishResult(result: LiveScoreResult, scope?: { sportEventId: st
   );
 }
 
+/** Moves the event's slots from their Matches, then the event from its slots, as the refresh jobs do, and answers the event's status. */
+async function refreshStatus(sportEventId: string) {
+  const slots = new SlotStatusService({
+    slots: new PrismaSlotStatusRepository(getAppPrisma()),
+    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    eventLifecycle: integrationEventLifecycle(),
+    domainEvents: testDomainEvents(),
+    findings: integrationSyncFindings(),
+  });
+  await slots.refreshSlots(sportEventId);
+  await slots.refreshEvent(sportEventId);
+  return (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { status: true } })).status;
+}
+
 describe('game scores from a provider', () => {
   it('completes each linked match the provider calls final and sends its winner on, and shows a live game\'s score, scoring the side each team plays', async () => {
     const { event, externalId, entryOf, teamId, matches } = await linkedBracket();
@@ -417,6 +433,39 @@ describe('game scores from a provider', () => {
 
     expect(onThree).toMatchObject({ status: MatchStatus.IN_PROGRESS, homeScore: 3, awayScore: 0 });
     expect((await viewsOf(matches, event.id))[0]).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+  });
+
+  it('completes a series postseason only when its final slot\'s Match is decided, a stray game between two knocked-out teams changing nothing, and never from the games the feed lists', async () => {
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, 'NBA', [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
+    await unmapGames(event.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
+    const refresh = () => refreshStatus(event.id);
+    const sweep = (prefix: string, home: string, away: string): GameScoreUpdate[] => [1, 2, 3, 4].map((gameNumber) =>
+      ({ providerGameId: `${prefix}${String(gameNumber)}`, gameNumber, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state: ProviderGameState.FINAL, homeScore: 100, awayScore: 90 }));
+    // Both semifinals swept, and a final game between the two knocked-out teams that no Match holds.
+    const stray: GameScoreUpdate = { providerGameId: 'x1', gameNumber: 1, homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.FINAL, homeScore: 80, awayScore: 70 };
+
+    await publish(externalId, [...sweep('a', 'Duke', 'Houston'), ...sweep('b', 'Auburn', 'Florida'), stray]);
+    expect(await refresh()).toBe(SportEventStatus.IN_PROGRESS);
+
+    await publish(externalId, sweep('f', 'Duke', 'Auburn'));
+    expect(await refresh()).toBe(SportEventStatus.COMPLETED);
+  });
+
+  it('completes a single-game tournament only when its championship slot\'s Match is decided, never because the championship game is listed', async () => {
+    const { event, externalId, teamId } = await linkedBracket();
+    await unmapGames(event.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { autoLifecycleEnabled: true } });
+    const refresh = () => refreshStatus(event.id);
+    const game = (id: string, home: string, away: string, state: ProviderGameState, homeScore: number | null, awayScore: number | null): GameScoreUpdate =>
+      ({ providerGameId: id, homeTeamExternalId: teamId(home), awayTeamExternalId: teamId(away), state, homeScore, awayScore });
+
+    await publish(externalId, [game('s1', 'Duke', 'Houston', ProviderGameState.FINAL, 70, 67), game('s2', 'Auburn', 'Florida', ProviderGameState.FINAL, 80, 75)]);
+    await publish(externalId, [game('c1', 'Duke', 'Auburn', ProviderGameState.SCHEDULED, null, null)]);
+    expect(await refresh()).toBe(SportEventStatus.IN_PROGRESS);
+
+    await publish(externalId, [game('c1', 'Duke', 'Auburn', ProviderGameState.FINAL, 72, 70)]);
+    expect(await refresh()).toBe(SportEventStatus.COMPLETED);
   });
 
   it('moves a re-issued game id to the Game its teams and game number place it at, scores that Game, and raises a GAME_ID_REISSUED finding', async () => {

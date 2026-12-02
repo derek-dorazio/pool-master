@@ -3,15 +3,16 @@ import type { SportLeagueDto } from '@/lib/api';
 import type { Fact } from '@/features/shared/ui';
 import { ProfileLeagues } from './profile-leagues';
 
-/** Which profile's dialog is open, and whether it shows the profile or its form. */
+/** Which profile's dialog is open: a profile's view, or a new profile's form. */
 export type ProfileDialogState<TProfile> =
-  | { mode: 'view' | 'edit'; profile: TProfile }
+  | { mode: 'view'; profile: TProfile }
   | { mode: 'new' }
   | null;
 
 /**
- * What a profile's dialog needs (`ProfileFormModal`): the mode, the profile (null for a new one),
- * what its view shows, and where Close, Edit, Cancel and Save go.
+ * What a profile's dialog needs (`ProfileFormModal`): the mode (`view` for a profile, `edit` for a
+ * new one's form), the profile (null for a new one), what its view shows, and where Close, Cancel
+ * and Save go. A profile once made is never edited (#2364), so the view has no Edit.
  */
 export type ProfileEditorProps<TProfile> = {
   mode: 'view' | 'edit';
@@ -21,17 +22,14 @@ export type ProfileEditorProps<TProfile> = {
   /** The sport leagues naming the profile, under its values in the view. */
   viewContent: ReactNode;
   onClose: () => void;
-  onEdit: () => void;
-  /** Cancel in the form: back to the view, or closed for a new profile. */
-  onCancelEdit: () => void;
   onSaved: (saved: TProfile) => void;
 };
 
 /**
  * A tier or pricing profile's dialog (#1849), one `DetailEditModal` (rules/ux-rules.md §12 item
- * 14): the view lists its values and the sport leagues naming it, with Close and Edit; Edit turns
- * it into the profile's form, whose Cancel and Save come back to the view. New opens straight on
- * an empty form, and its Save shows the new profile.
+ * 14): the view lists its values and the sport leagues naming it, with Close only, since a profile
+ * is selected, never edited (#2364). New opens straight on an empty form, and its Save shows the
+ * new profile.
  */
 export function ProfileDialog<TProfile extends { id: string; name: string }>({
   facts,
@@ -44,7 +42,7 @@ export function ProfileDialog<TProfile extends { id: string; name: string }>({
 }: {
   /** The profile's values, as the view lists them. */
   facts: (profile: TProfile) => Fact[];
-  /** The profile as the list now holds it, so the view follows a save. */
+  /** The profile as the list now holds it. */
   liveProfile: (id: string) => TProfile | undefined;
   /** Whether a sport league names the profile. */
   names: (league: SportLeagueDto, profile: TProfile) => boolean;
@@ -61,9 +59,7 @@ export function ProfileDialog<TProfile extends { id: string; name: string }>({
     return renderEditor({
       facts: [],
       mode: 'edit',
-      onCancelEdit: close,
       onClose: close,
-      onEdit: close,
       onSaved: showSaved,
       profile: null,
       viewContent: null,
@@ -72,10 +68,8 @@ export function ProfileDialog<TProfile extends { id: string; name: string }>({
   const profile = liveProfile(state.profile.id) ?? state.profile;
   return renderEditor({
     facts: facts(profile),
-    mode: state.mode,
-    onCancelEdit: () => onStateChange({ mode: 'view', profile }),
+    mode: 'view',
     onClose: close,
-    onEdit: () => onStateChange({ mode: 'edit', profile }),
     onSaved: showSaved,
     profile,
     viewContent: <ProfileLeagues names={(league) => names(league, profile)} testId={`${testId}-leagues`} />,

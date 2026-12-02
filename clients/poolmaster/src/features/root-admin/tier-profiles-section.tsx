@@ -53,8 +53,8 @@ const columns = [
 ];
 
 /**
- * The Profiles page's tier profiles (#1849): one grid, a row opening its dialog (see it, then
- * Edit), New for another, and Delete in each row's menu, which the server refuses while a sport
+ * The Profiles page's tier profiles (#1849): one grid, a row opening its view (a profile is never
+ * edited, #2364), New for another, and Delete in each row's menu, which the server refuses while a sport
  * league names the profile.
  */
 export function PlatformTierProfilesSection() {

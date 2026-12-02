@@ -161,7 +161,7 @@ function written<T>(result: T | ProfileTaken): T {
 }
 
 describe('PrismaPlatformTierProfileRepository', () => {
-  it('creates, finds by id, updates and lists a profile, a capped one reading back its cap', async () => {
+  it('creates, finds by id and lists a profile, a capped one reading back its cap', async () => {
     const repo = new PrismaPlatformTierProfileRepository(getAppPrisma());
     const name = uniqueName('Capped');
     const code = uniqueCode();
@@ -169,14 +169,12 @@ describe('PrismaPlatformTierProfileRepository', () => {
     made.platformTierProfileIds.add(created.id);
 
     await expect(repo.findById(created.id)).resolves.toMatchObject({ code, name, description: 'A profile for this test.', lastTier: 'CAPPED', lastTierMax: 15 });
-    const updated = await repo.update(created.id, { code, name: `${name} b`, description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 4, tierSize: 8, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null });
-    expect(updated).toMatchObject({ id: created.id, name: `${name} b`, tierCount: 4, tierSize: 8, lastTier: 'ALL_REMAINING', lastTierMax: null });
     const all = await repo.findAll();
     expect(all.map((profile) => profile.name)).toEqual([...all.map((profile) => profile.name)].sort((left, right) => left.localeCompare(right)));
     expect(all.some((profile) => profile.id === created.id)).toBe(true);
   });
 
-  it('creates a ranges profile with its sources and ranges and no equal-groups columns, then replaces both lists in one write', async () => {
+  it('creates a ranges profile with its sources and ranges and no equal-groups columns', async () => {
     const repo = new PrismaPlatformTierProfileRepository(getAppPrisma());
     const code = uniqueCode();
     const name = uniqueName('Seed ranges');
@@ -184,14 +182,8 @@ describe('PrismaPlatformTierProfileRepository', () => {
     made.platformTierProfileIds.add(created.id);
 
     await expect(repo.findById(created.id)).resolves.toEqual(expect.objectContaining({ type: 'RANGES', sources: SEED_FIRST, ranges: SEED_RANGES }));
-    const twoTiers = [{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: null }];
-    await expect(repo.update(created.id, { code, name, description: 'A profile for this test.', type: TierProfileType.RANGES, sources: [FieldOrderBasis.RANKING], ranges: twoTiers }))
-      .resolves.toEqual(expect.objectContaining({ sources: [FieldOrderBasis.RANKING], ranges: twoTiers }));
-    await expect(getPrisma().platformTierProfileRange.count({ where: { platformTierProfileId: created.id } })).resolves.toBe(2);
-    // Back to equal groups: the ranges go and the columns come back.
-    await expect(repo.update(created.id, { code, name, description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 4, tierSize: 4, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }))
-      .resolves.toEqual(expect.objectContaining({ type: 'EQUAL_GROUPS', tierCount: 4 }));
-    await expect(getPrisma().platformTierProfileRange.count({ where: { platformTierProfileId: created.id } })).resolves.toBe(0);
+    await expect(getPrisma().platformTierProfileRange.count({ where: { platformTierProfileId: created.id } })).resolves.toBe(SEED_RANGES.length);
+    await expect(getPrisma().platformTierProfile.findUniqueOrThrow({ where: { id: created.id }, select: { tierCount: true, tierSize: true } })).resolves.toEqual({ tierCount: null, tierSize: null });
   });
 
   it('refuses in the database a ranges profile that also sets a tier count, and an equal-groups profile with no tier count', async () => {
@@ -207,25 +199,6 @@ describe('PrismaPlatformTierProfileRepository', () => {
     made.platformTierProfileIds.add(profile.id);
 
     await expect(getPrisma().platformTierProfileSource.create({ data: { platformTierProfileId: profile.id, orderIndex: 5, basis: 'ODDS' } })).rejects.toThrow();
-  });
-
-  it('reads the first source of the pricing profile each league naming a tier profile has, and none for a profile no league names', async () => {
-    const prisma = getPrisma();
-    const repo = new PrismaPlatformTierProfileRepository(getAppPrisma());
-    const pricing = new PrismaPlatformPricingProfileRepository(getAppPrisma());
-    const tiers = written(await repo.create({ code: uniqueCode(), name: uniqueName('Paired'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
-    const bySeed = written(await pricing.create({ code: uniqueCode(), name: uniqueName('By seed'), description: 'A profile for this test.', sources: SEED_FIRST, ...STANDARD_VALUES }));
-    made.platformTierProfileIds.add(tiers.id);
-    made.platformPricingProfileIds.add(bySeed.id);
-    const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
-    const league = await prisma.sportLeague.create({
-      data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), platformTierProfileId: tiers.id, platformPricingProfileId: bySeed.id, sportId: golf.id, name: uniqueName('Paired tour') },
-    });
-    made.sportLeagueIds.add(league.id);
-
-    await expect(repo.findPairedFirstSources(tiers.id)).resolves.toEqual([FieldOrderBasis.SEED]);
-    await expect(pricing.findPairedFirstSources(bySeed.id)).resolves.toEqual([FieldOrderBasis.ODDS]);
-    await expect(repo.findPairedFirstSources(randomUUID())).resolves.toEqual([]);
   });
 
   it('refuses a capped last tier with no maximum in the database too', async () => {
@@ -252,30 +225,24 @@ describe('PrismaPlatformTierProfileRepository', () => {
     await expect(repo.countSportLeaguesNaming(randomUUID())).resolves.toBe(0);
   });
 
-  it('answers a create or rename onto a name another tier profile has with nameTaken, writing nothing', async () => {
+  it('answers a create onto a name another tier profile has with nameTaken, writing nothing', async () => {
     const repo = new PrismaPlatformTierProfileRepository(getAppPrisma());
     const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
     const first = written(await repo.create({ code: uniqueCode(), name: uniqueName('Taken'), description: 'A profile for this test.', ...layout }));
-    const second = written(await repo.create({ code: uniqueCode(), name: uniqueName('Other'), description: 'A profile for this test.', ...layout }));
     made.platformTierProfileIds.add(first.id);
-    made.platformTierProfileIds.add(second.id);
 
     await expect(repo.create({ code: uniqueCode(), name: first.name, description: 'A profile for this test.', ...layout, tierSize: 4 })).resolves.toBe('nameTaken');
-    await expect(repo.update(second.id, { code: second.code, name: first.name, description: 'A profile for this test.', ...layout })).resolves.toBe('nameTaken');
-    await expect(repo.findById(second.id)).resolves.toMatchObject({ name: second.name });
+    await expect(repo.findAll()).resolves.toEqual(expect.not.arrayContaining([expect.objectContaining({ tierSize: 4, name: first.name })]));
   });
 
-  it('answers a create or recode onto a code another tier profile has with codeTaken, writing nothing', async () => {
+  it('answers a create onto a code another tier profile has with codeTaken, writing nothing', async () => {
     const repo = new PrismaPlatformTierProfileRepository(getAppPrisma());
     const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
     const first = written(await repo.create({ code: uniqueCode(), name: uniqueName('Coded'), description: 'A profile for this test.', ...layout }));
-    const second = written(await repo.create({ code: uniqueCode(), name: uniqueName('Recoded'), description: 'A profile for this test.', ...layout }));
     made.platformTierProfileIds.add(first.id);
-    made.platformTierProfileIds.add(second.id);
 
     await expect(repo.create({ code: first.code, name: uniqueName('Fresh'), description: 'A profile for this test.', ...layout })).resolves.toBe('codeTaken');
-    await expect(repo.update(second.id, { code: first.code, name: second.name, description: 'A profile for this test.', ...layout })).resolves.toBe('codeTaken');
-    await expect(repo.findById(second.id)).resolves.toMatchObject({ code: second.code });
+    await expect(getPrisma().platformTierProfile.count({ where: { code: first.code } })).resolves.toBe(1);
   });
 
   it('refuses a code that is not capital letters, digits and underscores in the database too', async () => {
@@ -304,7 +271,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
 });
 
 describe('PrismaPlatformPricingProfileRepository', () => {
-  it('creates, reads, updates, and refuses to delete a pricing profile a sport league names', async () => {
+  it('creates and reads a pricing profile, and refuses to delete one a sport league names', async () => {
     const prisma = getPrisma();
     const repo = new PrismaPlatformPricingProfileRepository(getAppPrisma());
     const name = uniqueName('Pricey');
@@ -318,7 +285,6 @@ describe('PrismaPlatformPricingProfileRepository', () => {
     await expect(repo.findById(profile.id)).resolves.toMatchObject({ code, name, description: 'A profile for this test.', steepness: 2.5 });
     await expect(repo.findBySportLeague(league.id)).resolves.toMatchObject({ id: profile.id });
     await expect(repo.findBySportLeague(randomUUID())).resolves.toBeNull();
-    await expect(repo.update(profile.id, { code, name, description: 'A profile for this test.', sources: SEED_FIRST, ...STANDARD_VALUES, unit: 50 })).resolves.toMatchObject({ unit: 50, steepness: 4, sources: SEED_FIRST });
     await expect(repo.create({ code: uniqueCode(), name, description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES })).resolves.toBe('nameTaken');
     await expect(repo.create({ code, name: uniqueName('Recoded'), description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES })).resolves.toBe('codeTaken');
     await expect(repo.countSportLeaguesNaming(profile.id)).resolves.toBe(1);

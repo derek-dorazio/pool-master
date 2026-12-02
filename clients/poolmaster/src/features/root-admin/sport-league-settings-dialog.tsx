@@ -156,6 +156,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     ? 'None'
     : platformScoringProfile ? scoringProfileWords(platformScoringProfile).name : '…';
   const platformRatingProfiles = platformRatingProfilesQuery.data?.platformRatingProfiles ?? [];
+  // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
   const platformRatingProfile = platformRatingProfiles.find((profile) => profile.id === sportLeague.platformRatingProfileId);
   const platformRatingProfileName = sportLeague.platformRatingProfileId === null
     ? 'None'

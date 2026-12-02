@@ -15,7 +15,7 @@ import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
+import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import type { NcaafGame, NcaafTeam } from './ncaaf-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
@@ -44,11 +44,10 @@ const gameName = (game: NcaafGame) => `game ${game.id === undefined ? '(no id)' 
  * One event for a season's games, which must be at least one: the season's whole slate, since the
  * vendor marks no playoff game. It is the Season's slate, named by the vendor's season id (#2182,
  * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id. Each game is a play with no code and
- * its two teams. The slate is the season's every game, so the event is complete once they all are.
+ * its two teams.
  */
 export function toNcaafSeasonEvent(season: number, games: readonly NcaafGame[]): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, NCAAF_GAMES_PATH, gameName(game), 'date')));
-  const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), true);
   return {
     externalId: String(season),
     idKind: ProviderEventIdKind.SEASON_SLATE,
@@ -57,8 +56,6 @@ export function toNcaafSeasonEvent(season: number, games: readonly NcaafGame[]):
     name: slateName(season),
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    status,
-    fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     providerSlots: games.map((game, index) => ({
       code: null,
       startsAt: new Date(times[index]),

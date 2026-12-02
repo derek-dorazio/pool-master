@@ -9,7 +9,7 @@
 import { GameSideStatus, ProviderEventIdKind, Sport, type ProviderSession } from '@poolmaster/shared/domain';
 import type { RaceRunnerUpdate, RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
-import { CompetitionStatusState, PROGRESS_BY_STATE, eventStatusOf } from './competition-status';
+import { CompetitionStatusState } from './competition-status';
 import type { F1DriverWithTeam, F1Event, F1Session, F1SessionResult } from './f1-contract';
 import { participantFeedId } from './participant-feed-id';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
@@ -53,7 +53,6 @@ export function toF1Event(event: F1Event & { start_date: string }, sessions: rea
   const startDate = new Date(event.start_date);
   const endDate = event.end_date == null ? startDate : new Date(event.end_date);
   const location = [event.location, event.country_name].filter(Boolean).join(', ');
-  const status = eventStatusOf([PROGRESS_BY_STATE[event.status_state]], true);
   const externalId = f1ScopeId(event.id);
   return {
     externalId,
@@ -65,9 +64,7 @@ export function toF1Event(event: F1Event & { start_date: string }, sessions: rea
     location: location || undefined,
     startDate,
     endDate,
-    status,
     // Once the weekend is under way the grid cannot change.
-    fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }],
     sessions: sessions.map(toProviderSession),
   };

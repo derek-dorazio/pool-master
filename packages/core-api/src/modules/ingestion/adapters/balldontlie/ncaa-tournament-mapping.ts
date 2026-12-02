@@ -23,7 +23,7 @@ import { MatchSide, ProviderEventIdKind, Sport } from '@poolmaster/shared/domain
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderBracketMatch, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
+import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam } from './ncaa-tournament-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
@@ -106,8 +106,7 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 const gameName = (game: NcaaBracketGame) => `bracket game ${game.game_id === undefined || game.game_id === null ? '(no game id)' : String(game.game_id)}`;
 
 /**
- * One event for a season's bracket, which must hold at least one game with a date. The
- * tournament is over once the bracket lists its championship and every game is done.
+ * One event for a season's bracket, which must hold at least one game with a date.
  */
 export function toNcaaTournamentEvent(scope: NcaaTournamentScope, games: readonly NcaaBracketGame[]): SportEvent {
   const { league } = scope;
@@ -115,8 +114,6 @@ export function toNcaaTournamentEvent(scope: NcaaTournamentScope, games: readonl
   if (times.length === 0) {
     throw new BalldontlieContractError(bracketPathOf(league), [`the ${String(scope.season)} bracket has no game with a date`]);
   }
-  const complete = games.some((game) => game.round === league.championshipRound);
-  const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), complete);
   return {
     externalId: ncaaTournamentScopeId(scope),
     idKind: ProviderEventIdKind.EVENT,
@@ -125,9 +122,7 @@ export function toNcaaTournamentEvent(scope: NcaaTournamentScope, games: readonl
     name: league.eventName,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    status,
     rounds: tournamentRoundsOf(league),
-    fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     // A bracket game's code is the vendor's round, First Four included; an undated game has no place in time yet.
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
       ? [{ code: providerSlotCode(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]

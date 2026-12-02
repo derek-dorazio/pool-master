@@ -13,12 +13,10 @@ import type {
   PlatformPricingProfileResponse,
   PlatformPricingProfileWriteRequest,
   PlatformRatingProfileListResponse,
-  PlatformRatingProfileResponse,
   PlatformScoringProfileListResponse,
   PlatformTierProfileListResponse,
   PlatformTierProfileResponse,
   PlatformTierProfileWriteRequest,
-  UpdatePlatformRatingProfileRequest,
 } from '@poolmaster/shared/dto';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -27,7 +25,7 @@ import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { requireRootAdmin } from '../../core/root-admin-guard';
-import { toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformRatingProfileNumberRangesDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import { toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
 import type { PlatformRatingProfileService } from '../player-ratings/rating-profile-service';
 import type { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
 import type { PlatformPricingProfileService, PlatformTierProfileService } from './profile-service';
@@ -128,24 +126,6 @@ export async function platformTierProfilesModule(fastify: FastifyInstance, opts:
     },
   });
 
-  fastify.put('/:profileId', {
-    schema: {
-      tags,
-      summary: 'Update a tier profile',
-      description: 'Replaces the profile\'s name and layout. Every sport league naming it uses the new layout from then on: a new event starts with its tier count, and the next auto-tiering of a draft event uses it. An event already made keeps its tiers. '
-        + '404 PLATFORM_TIER_PROFILE_NOT_FOUND, 409 PLATFORM_TIER_PROFILE_CODE_TAKEN, 409 PLATFORM_TIER_PROFILE_NAME_TAKEN, 422 PLATFORM_TIER_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the pricing profile a sport league naming it has. Root admin only.' + RATE_LIMITED,
-      operationId: 'updatePlatformTierProfile',
-      params: PROFILE_PARAMS,
-      body: schemaRef('PlatformTierProfileWriteRequest'),
-      response: { 200: schemaRef('PlatformTierProfileResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    config: RATE_LIMIT_CONFIG,
-    handler: async (request: FastifyRequest<ProfileParams & { Body: PlatformTierProfileWriteRequest }>): Promise<PlatformTierProfileResponse> => {
-      const { profile, sportLeagueCount } = await platformTierProfiles.update(request.params.profileId, request.body);
-      return { platformTierProfile: toPlatformTierProfileDto(profile, sportLeagueCount) };
-    },
-  });
-
   fastify.delete('/:profileId', {
     schema: {
       tags,
@@ -220,24 +200,6 @@ export async function platformPricingProfilesModule(fastify: FastifyInstance, op
     },
   });
 
-  fastify.put('/:profileId', {
-    schema: {
-      tags,
-      summary: 'Update a pricing profile',
-      description: 'Replaces the profile\'s name and values. A synced field never priced, of any sport league naming it, is priced with the new values; a field already priced keeps the values it was priced with. '
-        + '404 PLATFORM_PRICING_PROFILE_NOT_FOUND, 409 PLATFORM_PRICING_PROFILE_CODE_TAKEN, 409 PLATFORM_PRICING_PROFILE_NAME_TAKEN, 422 PLATFORM_PRICING_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the tier profile a sport league naming it has. Root admin only.' + RATE_LIMITED,
-      operationId: 'updatePlatformPricingProfile',
-      params: PROFILE_PARAMS,
-      body: schemaRef('PlatformPricingProfileWriteRequest'),
-      response: { 200: schemaRef('PlatformPricingProfileResponse'), ...errors(400, 401, 403, 404, 409, 422) },
-    },
-    config: RATE_LIMIT_CONFIG,
-    handler: async (request: FastifyRequest<ProfileParams & { Body: PlatformPricingProfileWriteRequest }>): Promise<PlatformPricingProfileResponse> => {
-      const { profile, sportLeagueCount } = await platformPricingProfiles.update(request.params.profileId, request.body);
-      return { platformPricingProfile: toPlatformPricingProfileDto(profile, sportLeagueCount) };
-    },
-  });
-
   fastify.delete('/:profileId', {
     schema: {
       tags,
@@ -285,7 +247,7 @@ export interface PlatformRatingProfilesModuleOptions {
   platformRatingProfiles: PlatformRatingProfileService;
 }
 
-/** Rating profiles (#2028): a migration seeds them; the root admin edits their numbers. */
+/** Rating profiles (#2028): read only, since a migration seeds them and a profile is never edited (#2364). */
 export async function platformRatingProfilesModule(fastify: FastifyInstance, opts: PlatformRatingProfilesModuleOptions): Promise<void> {
   void fastify.register(schemaComponentsPlugin);
   await registerProfileRateLimit(fastify);
@@ -296,31 +258,13 @@ export async function platformRatingProfilesModule(fastify: FastifyInstance, opt
     schema: {
       tags: ['Rating profiles'],
       summary: 'List rating profiles',
-      description: 'Every rating profile, by code, each with its numbers and how many sport leagues name it, and the range each number is held to. A migration seeds them. Root admin only.' + RATE_LIMITED,
+      description: 'Every rating profile, by code, each with its numbers and how many sport leagues name it. A migration seeds them and nothing edits them. Root admin only.' + RATE_LIMITED,
       operationId: 'listPlatformRatingProfiles',
       response: { 200: schemaRef('PlatformRatingProfileListResponse'), ...errors(401, 403) },
     },
     config: RATE_LIMIT_CONFIG,
     handler: async (): Promise<PlatformRatingProfileListResponse> => ({
       platformRatingProfiles: (await platformRatingProfiles.list()).map(toPlatformRatingProfileDto),
-      numberRanges: toPlatformRatingProfileNumberRangesDto(),
-    }),
-  });
-
-  fastify.patch<ProfileParams & { Body: UpdatePlatformRatingProfileRequest }>('/:profileId', {
-    schema: {
-      tags: ['Rating profiles'],
-      summary: 'Update a rating profile',
-      description: 'Sets a rating profile\'s three numbers, each held to its range. The next rating run of each league naming it reads them; ratings stored already stay until then. '
-        + '422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for an unknown profile. Root admin only.' + RATE_LIMITED,
-      operationId: 'updatePlatformRatingProfile',
-      params: PROFILE_PARAMS,
-      body: schemaRef('UpdatePlatformRatingProfileRequest'),
-      response: { 200: schemaRef('PlatformRatingProfileResponse'), ...errors(400, 401, 403, 404, 422) },
-    },
-    config: RATE_LIMIT_CONFIG,
-    handler: async (request): Promise<PlatformRatingProfileResponse> => ({
-      platformRatingProfile: toPlatformRatingProfileDto(await platformRatingProfiles.updateNumbers(request.params.profileId, request.body)),
     }),
   });
 }
