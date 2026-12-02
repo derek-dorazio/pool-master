@@ -188,6 +188,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
       ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
       ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
+      ProviderSyncFindingKind.SLOT_HAS_NO_GAMES,
       ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
@@ -196,6 +197,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
       [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
+      [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: 'seasonSlotId',
     });
   });
 
@@ -352,6 +354,15 @@ describe('ProviderSyncFindingService league resolves by source', () => {
     await findings.resolveOfSource(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl' });
 
     expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl', providerId: PROVIDER.id }]);
+  });
+
+  it('resolves the Provider\'s SLOT_HAS_NO_GAMES findings but those of the Season slots still without Games, and none for a source id no Provider row has', async () => {
+    const { findings, table } = service();
+
+    await findings.resolveSlotsWithoutGamesNoLongerHeld(providerSourceIdOf(PROVIDER.code), ['week-9']);
+    await findings.resolveSlotsWithoutGamesNoLongerHeld('mock-contest-feed', ['week-9']);
+
+    expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId: PROVIDER.id, exceptSeasonSlotIds: ['week-9'] }]);
   });
 
   it('resolves nothing for a source id no Provider row has', async () => {

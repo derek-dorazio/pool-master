@@ -25,6 +25,8 @@ export interface ProviderSyncFindingResolveFilter {
   exceptProviderValues?: readonly string[];
   /** Every participant but these (#2347): our own participants a check still finds. */
   exceptParticipantIds?: readonly string[];
+  /** Every Season slot but these (#2383): our own slots a check still finds. */
+  exceptSeasonSlotIds?: readonly string[];
   /**
    * The findings about one of these events and provider values that name a participant other
    * than the one given, none counting as other (#2388): those a raise naming the new one replaces.

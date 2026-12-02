@@ -372,6 +372,7 @@ export const enUS = {
       GAME_MATCH_AMBIGUOUS: 'Two games fit one match',
       RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
+      SLOT_HAS_NO_GAMES: 'Slot ended with no games',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',

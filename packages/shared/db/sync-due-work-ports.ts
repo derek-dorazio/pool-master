@@ -50,6 +50,13 @@ export interface OverdueGameView extends ScoresGame {
   providerGameIds: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
 }
 
+/** A Season slot a contest open or live covers, past its end with no Game in it (#2383). */
+export interface CoveredSlotWithoutGamesView {
+  sportLeagueId: string;
+  seasonSlotId: string;
+  endsAt: Date;
+}
+
 /** One Season's span, as the tick reads it to tell whether its league is in season (`syncSeasonStateOf`). */
 export interface SeasonSpanView {
   sportLeagueId: string;
@@ -83,6 +90,11 @@ export interface SyncDueWorkReader {
    */
   findOverdueGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<OverdueGameView[]>;
   findRosteredLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>>;
+  /**
+   * The leagues' Season slots that a contest open or live covers, still scheduled or in progress,
+   * ended before `now`, with no Game in them (#2383). A test slot never is. In one read.
+   */
+  findCoveredSlotsWithoutGames(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<CoveredSlotWithoutGamesView[]>;
   /**
    * Which of the leagues offer a contest picking players (#2025, #2026): those with an active
    * template of a type in `PLAYER_PICK_CONTEST_TYPES`. Only they read box scores. In one read.
