@@ -94,7 +94,7 @@ const worldCupRequests = (api: FakeBalldontlie) => requestsTo(api, '/fifa/');
 
 
 /** A matchweek event's place in the 2026 season (#2182): the code its slot's mapping names. */
-const eplWeek = (matchweek: number) => ({ providerLeagueCode: 'epl', providerSeasonId: '2026', providerSlotCodes: [`REG:${String(matchweek)}`], eventGrouping: EventGrouping.EVENT_PER_SLOT });
+const eplWeek = (matchweek: number) => ({ providerLeagueCode: 'epl', providerSeasonId: '2026', slotCodes: [{ seasonSlotId: `slot-REG:${String(matchweek)}`, code: `REG:${String(matchweek)}` }], eventGrouping: EventGrouping.EVENT_PER_SLOT });
 
 describe('BalldontlieAdapter (soccer: the Premier League)', () => {
   let restore: (() => void) | undefined;

@@ -45,6 +45,7 @@ import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import type {
   AutoAssignSportEventPricesRequest,
   LoadSportEventBracketRequest,
+  SeasonSlotBracketSeatsDto,
   SportEventBracketResponse,
   SportEventDto,
   SportEventListResponse,
@@ -65,12 +66,14 @@ import {
   createEvent,
   createParticipant,
   createTestSlot,
+  getSeasonSlotBracketSeats,
   getSportLeagueStructure,
   getEvent,
   getEventBracket,
   listEventParticipants,
   listEvents,
   listParticipants,
+  listSportLeagueConferences,
   listSportLeagueParticipants,
   listPlatformPricingProfiles,
   listProviders,
@@ -86,6 +89,8 @@ import {
   removeEventParticipant,
   setEventRoundMatchups,
   setEventSlotStatus,
+  setSeasonSlotBracketSeats,
+  setSeasonTeams,
   updateEvent,
   updateEventBracketMatch,
   updateEventParticipants,
@@ -609,6 +614,7 @@ class Loader {
     event: FieldSource,
     participantIds: ReadonlyMap<string, string | null>,
     storedField: readonly StoredFieldRow[],
+    seated = false,
   ): {
     add: Array<{ name: string; participantId: string | null }>;
     patches: Array<{ participantId: string; patch: Omit<FieldPatch, 'sportEventParticipantId'> }>;
@@ -630,8 +636,9 @@ class Loader {
       if (!row) add.push({ name, participantId });
       const patch: Omit<FieldPatch, 'sportEventParticipantId'> = {};
       if (entry.ranking !== undefined && row?.ranking !== entry.ranking) patch.ranking = entry.ranking;
+      // A seated event's seeds are its Season seats' (10h.2c.5): `seatField` sets them, not the row.
       const seed = entry.seed === undefined ? index + 1 : entry.seed;
-      if (row?.seedNumber !== seed) patch.seedNumber = seed;
+      if (!seated && row?.seedNumber !== seed) patch.seedNumber = seed;
       if (entry.oddsToWin !== undefined && row?.oddsToWin !== entry.oddsToWin) patch.oddsToWin = entry.oddsToWin;
       // Back in the field after a withdrawal (a re-commitment).
       if (!this.testSeed && row && row.status === 'WITHDRAWN') {
@@ -828,7 +835,8 @@ class Loader {
   /** Writes the field; returns the names of rows it withdrew because a contest entry had picked them. */
   private async writeField(client: Client, eventId: string, league: SportDataLeague, event: FieldSource, participantIds: ReadonlyMap<string, string | null>, storedField: readonly StoredFieldRow[]): Promise<string[]> {
     const path = { eventId };
-    const plan = this.fieldChanges(league, event, participantIds, storedField);
+    const seatSlots = await this.seatedSlots(client, eventId);
+    const plan = this.fieldChanges(league, event, participantIds, storedField, seatSlots.length > 0);
     const picked: StoredFieldRow[] = [];
     for (const row of plan.removed) {
       const result = await removeEventParticipant({ client, path: { eventId, sportEventParticipantId: row.id } });
@@ -855,7 +863,76 @@ class Loader {
     if (participants.length > 0) {
       await must(updateEventParticipants({ client, path, body: { participants } }), `Set the field of ${event.name}`);
     }
+    if (seatSlots.length > 0) await this.seatField(client, eventId, league, event, participantIds, seatSlots);
     return picked.map((row) => row.participant.name);
+  }
+
+  /** The event's Season slots that have bracket seats (10h.2c.5), with their seats; none for an unseated event. */
+  private async seatedSlots(client: Client, eventId: string): Promise<SeasonSlotBracketSeatsDto[]> {
+    const { event } = await must(getEvent({ client, path: { eventId } }), `Read event ${eventId}`);
+    const slots: SeasonSlotBracketSeatsDto[] = [];
+    for (const slot of event.slots) {
+      const { slot: seats } = await must(getSeasonSlotBracketSeats({ client, path: { seasonSlotId: slot.id } }), `Read the bracket seats of ${event.name}`);
+      if (seats.seats.length > 0) slots.push(seats);
+    }
+    return slots;
+  }
+
+  /**
+   * Seats a seated draft from its field's seeds (10h.2c.5): a seed lives only on its Season bracket
+   * seat, so the file's seeds go there through the Season seat PUT, as a root admin keys them in,
+   * once the field's teams are the Season's in their conferences (the Season team PUT; a test
+   * league has no team sync to set them). Each entry takes the seat of its seed whose group takes
+   * its team's conference (or any team, for a league-wide group); a seed that fits no seat or more
+   * than one stops the load. Seats already right are not written again, a seat the file gives no
+   * team is emptied, and a released event's seats are locked.
+   */
+  private async seatField(client: Client, eventId: string, league: SportDataLeague, event: FieldSource, participantIds: ReadonlyMap<string, string | null>, seatSlots: readonly SeasonSlotBracketSeatsDto[]): Promise<void> {
+    if (!seatSlots.every((slot) => slot.editable)) return;
+    const { event: stored } = await must(getEvent({ client, path: { eventId } }), `Read ${event.name}`);
+    const { conferences } = await must(listSportLeagueConferences({ client, path: { sportLeagueId: stored.sportLeagueId } }), `Read the conferences of ${league.name}`);
+    const conferenceIdOf = new Map(conferences.map((conference) => [conference.code, conference.id]));
+    const players = new Map(league.players.map((player) => [player.key, player]));
+    const entries = event.field.map((entry, index) => {
+      const player = found(players.get(entry.player), `${event.name}: the player ${entry.player}`);
+      const conferenceCode = found(player.conference, `${event.name}: ${player.name}'s conference, which a seated postseason's teams need`);
+      return {
+        name: player.name,
+        participantId: found(participantIds.get(entry.player) ?? undefined, `${event.name}: the participant id for ${entry.player}`),
+        conferenceId: found(conferenceIdOf.get(conferenceCode), `${league.name}: the conference ${conferenceCode}`),
+        seed: entry.seed === undefined ? index + 1 : entry.seed,
+      };
+    });
+    await must(setSeasonTeams({
+      client,
+      path: { sportLeagueSeasonId: stored.sportLeagueSeasonId },
+      body: { teams: entries.map((entry) => ({ participantId: entry.participantId, conferenceId: entry.conferenceId, divisionId: null })) },
+    }), `Set the Season teams of ${event.name}`);
+    const wanted = new Map<string, string>();
+    for (const entry of entries) {
+      if (entry.seed === null) continue;
+      const fits = seatSlots.flatMap((slot) => slot.seats
+        .filter((seat) => seat.seed === entry.seed && [null, entry.conferenceId].includes(slot.groups.find((group) => group.id === seat.seedGroupId)?.conferenceId ?? null)));
+      if (fits.length !== 1) throw new Error(`${event.name}: ${entry.name}'s seed ${String(entry.seed)} fits ${String(fits.length)} bracket seats, not one.`);
+      wanted.set(fits[0].id, entry.participantId);
+    }
+    // A team holds one seat of a competition, so every seat whose team changes is emptied first,
+    // then the file's teams take theirs: a team moving to another seat, or another slot's seat, is never seated twice.
+    const writes = (pick: (seat: { id: string; participantId: string | null }) => string | null | undefined) => seatSlots.flatMap((slot) => {
+      const seats = slot.seats.flatMap((seat) => {
+        const participantId = pick(seat);
+        return participantId === undefined ? [] : [{ seatId: seat.id, participantId }];
+      });
+      return seats.length === 0 ? [] : [{ seasonSlotId: slot.seasonSlotId, seats }];
+    });
+    const emptied = writes((seat) => (seat.participantId !== null && wanted.get(seat.id) !== seat.participantId ? null : undefined));
+    const seated = writes((seat) => {
+      const participantId = wanted.get(seat.id);
+      return participantId !== undefined && participantId !== seat.participantId ? participantId : undefined;
+    });
+    for (const { seasonSlotId, seats } of [...emptied, ...seated]) {
+      await must(setSeasonSlotBracketSeats({ client, path: { seasonSlotId }, body: { seats } }), `Seat ${event.name}`);
+    }
   }
 
   /**

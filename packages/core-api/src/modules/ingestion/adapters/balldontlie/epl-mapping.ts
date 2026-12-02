@@ -13,7 +13,7 @@
  * A matchweek forms no bracket, so a drawn final is a result like any other.
  */
 
-import { ProviderEventIdKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -79,7 +79,6 @@ export function toEplTeamParticipant(team: SoccerTeam): ProviderParticipant {
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.SOCCER,
     name: required(team.name, EPL_TEAMS_PATH, `team ${String(id)}`, 'name'),
-    status: SportEventParticipantStatus.ACTIVE,
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     metadata: {},
   };

@@ -28,6 +28,7 @@ import { expectDefined } from '../support/expect-defined';
 import { EVERY_GAME_PLAYED } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
+import { deleteRunParticipants } from './season-seats';
 
 // The NBA and WNBA playoffs end to end over HTTP (#706): each test seed loads into its seeded sport
 // league, played out series by series, the play-in tournament's winners seeded 7 and 8. A
@@ -57,7 +58,7 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
 }
 
 afterAll(async () => {

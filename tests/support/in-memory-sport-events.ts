@@ -43,7 +43,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -181,6 +181,8 @@ export class InMemorySportEvents {
   slotPeriods = new Map<string, SlotPeriods>();
   /** The Season slots whose definition says neutral site (#2154), by id; a slot a test leaves out is played at home. */
   neutralSiteSlots = new Set<string>();
+  /** Each event's feed scope, as a test sets it: its Season's provider id and each slot's code (#2341). */
+  feedScopes = new Map<string, ProviderEventScope>();
 
   /**
    * A Season slot of the league's current Season (#2004): a test slot unless `isTestData` is
@@ -253,7 +255,7 @@ export class InMemorySportEvents {
   readonly sessionTypesByMapping = new Map<string, string[]>();
 
   /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
-  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'linkNameMatchedSlots' | 'recordSyncedSlots'> {
+  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames'> {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
     return {
       findSessionTypes: async (sportLeagueProviderMappingId) => [...(this.sessionTypesByMapping.get(sportLeagueProviderMappingId) ?? [])].sort(),
@@ -276,6 +278,7 @@ export class InMemorySportEvents {
           placedByWindow: this.slotWindows.has(slot.id),
           window: this.slotWindows.get(slot.id) ?? null,
           conferenceTeams: this.slotConferenceTeams.get(slot.id) ?? null,
+          confirmedGameIds: new Set(this.placedGameIds.get(slot.id) ?? []),
         })),
       findSlotNamePatterns: async () => [...this.slotNamePatterns],
       linkNameMatchedSlots: async ({ sportLeagueId, sportLeagueSeasonId, links, creates }) => {
@@ -299,11 +302,11 @@ export class InMemorySportEvents {
         }
         return { competitionMissing };
       },
-      recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows, placedGames }) => {
-        for (const { seasonSlotId, externalIds } of placedGames?.bySlot ?? []) {
-          for (const [slotId, ids] of this.placedGameIds) this.placedGameIds.set(slotId, ids.filter((id) => !externalIds.includes(id)));
-          this.placedGameIds.set(seasonSlotId, [...externalIds]);
-        }
+      setSlotGames: async ({ seasonSlotId, externalIds }) => {
+        for (const [slotId, ids] of this.placedGameIds) this.placedGameIds.set(slotId, ids.filter((id) => !externalIds.includes(id)));
+        this.placedGameIds.set(seasonSlotId, [...externalIds]);
+      },
+      recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows }) => {
         for (const slotId of confirmedWindows) {
           const window = this.slotWindows.get(slotId);
           if (window) this.slotWindows.set(slotId, { ...window, status: SlotWindowStatus.CONFIRMED });
@@ -672,7 +675,7 @@ export class InMemorySportEvents {
           : { ...row, providerMappings: row.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) !== providerId) }));
       },
       // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
-      findFeedScope: async () => null,
+      findFeedScope: async (sportEventId) => this.feedScopes.get(sportEventId) ?? null,
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
         const fields = new Map<string, Set<string>>();
@@ -792,7 +795,7 @@ export class InMemorySportEvents {
         scheduledRoundCount: this.roundRows.filter((round) => round.sportEventId === event.id).length,
         contestSetupCount: this.contestSetupCounts.get(event.sportLeagueId) ?? 1,
         rosterSetupCount: this.rosterSetupCounts.get(event.id) ?? 1,
-        unseededParticipantCount: event.pairsBySeed
+        unseededParticipantCount: event.pairsBySeed && !this.emptySeatCounts.has(event.id)
           ? this.field.filter((row) => row.sportEventId === event.id && row.status === SportEventParticipantStatus.ACTIVE && row.seedNumber == null).length
           : 0,
         emptySeatCount: this.emptySeatCounts.get(event.id) ?? null,
@@ -883,6 +886,7 @@ export class InMemorySportEvents {
       findByIds: async (ids) => this.field.filter((row) => ids.includes(row.id)),
       findBySportEvent: async (sportEventId) => bySeed(sportEventId),
       findBySportEvents: async (sportEventIds) => [...sportEventIds].sort().flatMap((sportEventId) => bySeed(sportEventId)),
+      isSeated: async (sportEventId) => this.emptySeatCounts.has(sportEventId),
       findFieldForEvent: async ({ sportEventId, sportLeagueId }, seasonSlotId) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId, seasonSlotId)),
       findFieldsForEvents: async (events) => events.flatMap(({ sportEventId, sportLeagueId }) => bySeed(sportEventId).map((entry) => this.fieldRow(entry, sportLeagueId))),
       findFieldRow: async ({ sportEventId, sportLeagueId }, sportEventParticipantId) => {

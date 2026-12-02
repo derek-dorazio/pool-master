@@ -27,12 +27,6 @@ export interface EventBracketSeats {
   seedGroups: EventSeedGroup[];
 }
 
-/** A field row's seed as its seat gives it: the seat's seed, or null once its team holds no seat. */
-export interface FieldSeed {
-  sportEventParticipantId: string;
-  seedNumber: number | null;
-}
-
 /** One seat's team: a participant, or null to clear it. */
 export interface BracketSeatTeam {
   seatId: string;
@@ -79,14 +73,34 @@ export interface SeasonSlotBracketSeats {
   providerSeasonId: string | null;
 }
 
+/** One team's row for a Season (#2052): its conference, and its division in that conference, if any. */
+export interface SeasonTeamRow {
+  participantId: string;
+  conferenceId: string;
+  divisionId: string | null;
+}
+
+/** A Season team as a root admin reads it back after setting the Season's teams. */
+export interface SeasonTeamView extends SeasonTeamRow {
+  name: string;
+}
+
+/**
+ * What a root admin's write of a Season's teams is checked against (10h.2c.5): the Season's league,
+ * which of the named participants are that league's teams, and the league's conferences with their
+ * divisions; null for a Season that does not exist.
+ */
+export interface SeasonTeamsTarget {
+  sportLeagueId: string;
+  teamIds: ReadonlySet<string>;
+  divisionsOf: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
 export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
-  /**
-   * Sets each seat's team and each field row's seed, all or none: a seated team's field seed is
-   * its seat's, which seed tiers, the upset bonus and SEEDS_PRESENT read.
-   */
-  setTeams(teams: readonly BracketSeatTeam[], seeds?: readonly FieldSeed[]): Promise<void>;
+  /** Sets each seat's team, all or none. A seated event's field reads its seeds from the seats (10h.2c.5). */
+  setTeams(teams: readonly BracketSeatTeam[]): Promise<void>;
   /**
    * Each match of these Season slots (of the one Season) whose two teams are known, with their feed ids at the
    * provider the league's selected provider mapping names: the seats of a match both filled, and every stored match of an event on one of the
@@ -99,4 +113,11 @@ export interface BracketSeatRepository {
    * fixed number of statements however many seats and teams.
    */
   findForSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats | null>;
+  /** The Season's league, the named participants that are its teams, and its conferences; one read each. */
+  findSeasonTeamsTarget(sportLeagueSeasonId: string, participantIds: readonly string[]): Promise<SeasonTeamsTarget | null>;
+  /**
+   * Writes these teams' Season rows, all or none: a new team's row created, a team in another
+   * conference or division moved. Teams left out keep their rows. Answers every team of the Season.
+   */
+  setSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<SeasonTeamView[]>;
 }

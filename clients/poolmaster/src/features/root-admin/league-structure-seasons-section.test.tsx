@@ -153,7 +153,7 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   const seats = {
     seasonSlotId: 'round-1',
     editable: true,
-    groups: [{ id: 'league', name: 'League' }],
+    groups: [{ id: 'league', name: 'League', conferenceId: null }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
       { id: 'seat-1', seedGroupId: 'league', seed: 1, matchNumber: 1, participantId: null },

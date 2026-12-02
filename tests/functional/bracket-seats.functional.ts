@@ -7,9 +7,11 @@ import {
   listEventParticipants,
   loadSeasonSlotProviderSeeds,
   setSeasonSlotBracketSeats,
+  setSeasonTeams,
+  updateEventParticipants,
 } from '@poolmaster/shared/generated/hey-api';
 import { ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
-import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
+import { SeasonSlotBracketSeatsResponseSchema, SeasonTeamListResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, createTestEvent, promoteToRootAdmin, roundSlotDefinitionIds } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -91,7 +93,20 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     // The Season's teams, each in its conference: the teams a root admin can seat.
     const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
     const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
-    await db.sportLeagueSeasonTeam.createMany({ data: teamIds.map((participantId) => ({ sportLeagueId, sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season'), participantId, conferenceId: conference.id })) });
+    const seasonId = expectDefined(sportLeagueSeasonId, 'the event\'s Season');
+    // A test league has no team sync, so a root admin sets its Season's teams (10h.2c.5).
+    const seasonTeams = await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } });
+    const byTeam = (left: string, right: string) => left.localeCompare(right);
+    expect(expectMatchesSchema(SeasonTeamListResponseSchema, seasonTeams.data).teams.map((team) => `${team.participantId} ${team.conferenceId}`).sort(byTeam))
+      .toEqual(teamIds.map((participantId) => `${participantId} ${conference.id}`).sort(byTeam));
+    expectFunctionalError(
+      await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: randomUUID(), conferenceId: conference.id, divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_NOT_IN_LEAGUE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: randomUUID(), divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' },
+    );
     await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds.slice(0, 3) } });
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
@@ -115,9 +130,14 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     });
     const afterSave = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, saved.data).slot;
     expect(afterSave.seats.filter((seat) => seat.participantId !== null).map((seat) => [seat.seed, seat.participantId])).toEqual([[1, teamOf('Owls')], [2, teamOf('Hawks')]]);
-    // A seated team's field row takes its seat's seed, which seed tiers and SEEDS_PRESENT read.
+    // A seated team's field row is read with its seat's seed (10h.2c.5), which seed tiers and the upset bonus read.
     const seedsOfField = async () => new Map(expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants.map((row) => [row.id, row.seedNumber]));
     expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), null]]));
+    // The seat is the seed's one home: the field grid refuses a seed typed onto a seated row.
+    expectFunctionalError(
+      await updateEventParticipants({ client: a, path: { eventId }, body: { participants: [{ sportEventParticipantId: rowOf('Crows'), seedNumber: 3 }] } }),
+      { status: 409, code: 'SPORT_EVENT_SEEDS_FROM_SEATS' },
+    );
     const openWarning = () => db.providerSyncFinding.findMany({ where: { sportEventId: eventId, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } });
     expect(await openWarning()).toHaveLength(1);
     const checks = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];

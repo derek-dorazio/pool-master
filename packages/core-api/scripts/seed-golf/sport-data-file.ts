@@ -70,6 +70,12 @@ const PlayerSchema = z.object({
   feedIds: z.partialRecord(z.enum(ProviderCode), z.string().min(1)).optional(),
   name: z.string().min(1),
   countryCode: z.string().length(2),
+  /**
+   * A team's conference code in its sport league (`AFC`, `SEC`), for a postseason whose seeds are
+   * Season bracket seats (10h.2c.5): the loader sets the team's Season row in that conference, then
+   * seats it by its field entry's seed in the seat of that seed whose group takes its conference.
+   */
+  conference: z.string().min(1).optional(),
   /** The player's ranking on the sport league, set when they join it. */
   ranking: z.number().int().positive(),
 }).strict();

@@ -10,6 +10,8 @@
  * annotated, not stripped (plans/145 rule 4).
  */
 import { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
+import { SeasonSlotGamesService } from './season-slot-games-service';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/shared/dto/api-error-codes';
@@ -129,6 +131,11 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     }),
     slotTiebreakers: opts.slotTiebreakers,
     slotStatuses: opts.slotStatuses,
+    slotGames: new SeasonSlotGamesService({
+      seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      seasonSchedule: new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
+      logger: fastify.log.child({ module: 'events.slot-games' }),
+    }),
   });
   const write = { onRequest: requireRootAdmin };
 
@@ -357,6 +364,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
         + '409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event\'s seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). '
+        + '409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.',
       operationId: 'updateEventParticipants',
       params: EVENT_PARAMS,
@@ -385,7 +393,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     schema: {
       tags: TAGS,
       summary: 'Reload a sport event\'s field from its provider',
-      description: 'Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238). Root admin only.',
+      description: 'Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league\'s correction window, whose Season facts a sync must not rewrite (#2357). Root admin only.',
       operationId: 'refreshEventParticipants',
       params: EVENT_PARAMS,
       response: { 202: schemaRef('ProviderManualSyncSubmissionResponse'), ...errors(401, 403, 404, 409, 422) },
@@ -706,7 +714,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       summary: 'Set a Season slot\'s bracket seats',
       description: 'A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season\'s `teams`, or empty. '
         + 'Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
-        + 'Where an event plays the slot, each seated team\'s field row takes its seat\'s seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
+        + 'Where an event plays the slot, its field rows are read with the seats\' seeds (a seat is a seed\'s one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
         + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
         + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats. Root admin only.',
       operationId: 'setSeasonSlotBracketSeats',
@@ -719,6 +727,28 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.setSeasonSlotBracketSeats,
+  });
+
+  fastify.put('/seasons/:sportLeagueSeasonId/teams', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a Season\'s teams',
+      description: 'A root admin sets teams of a Season, each in one of its league\'s conferences and optionally a division of it (10h.2c.5), all or none: '
+        + 'the teams a bracket seat can hold. The team sync writes them for a synced league, and its next run wins over this write there; this is how test data, which no sync fills, gets them before its seats are set. '
+        + 'Teams left out keep their rows; a team listed again moves to the conference and division given. Answers every team of the Season, by name. The change and who made it are logged. '
+        + 'A fixed number of statements however many teams, but one per team moved. 404 SPORT_LEAGUE_SEASON_NOT_FOUND. '
+        + '422 SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the league\'s teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE. Root admin only.',
+      operationId: 'setSeasonTeams',
+      params: {
+        type: 'object',
+        required: ['sportLeagueSeasonId'],
+        properties: { sportLeagueSeasonId: uuid },
+      },
+      body: schemaRef('SetSeasonTeamsRequest'),
+      response: { 200: schemaRef('SeasonTeamListResponse'), ...errors(400, 401, 403, 404, 422) },
+    },
+    handler: handler.setSeasonTeams,
   });
 
   fastify.post('/season-slots/:seasonSlotId/bracket-seats/provider-seeds', {
@@ -741,6 +771,47 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.loadSeasonSlotProviderSeeds,
+  });
+
+  fastify.get('/season-slots/:seasonSlotId/games', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Get a Season slot\'s confirmed games',
+      description: 'The games a root admin confirmed on one Season slot (#2349), with every game of the Season\'s feed that names no place of its own (a bowl, a conference title game), read from the provider now: '
+        + 'each with its start, its teams, the slot it is confirmed on, and whether this slot\'s window proposes it. A game with no code is placed only by confirmation, never by its date, so these are what a root admin chooses from. '
+        + 'A slot its provider places by code or seat is not `confirmable` and lists no games. 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season, '
+        + 'and PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the events sync. Root admin only.',
+      operationId: 'getSeasonSlotGames',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(401, 403, 404, 422) },
+    },
+    handler: handler.getSeasonSlotGames,
+  });
+
+  fastify.put('/season-slots/:seasonSlotId/games', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Confirm a Season slot\'s games',
+      description: 'A root admin confirms the games one Season slot holds (#2349), from the published bowl and title-game schedule, by hand or through the skill: the slot keeps exactly `gameIds`, and a listed game confirmed on another slot moves here. '
+        + 'The next events sync (or Sync now) places exactly these games and makes or keeps the slot\'s event; its field sync then makes the event\'s Matches from them. The sync never moves a confirmed game: a playoff slot that later seats its teams raises a GAME_PLACEMENT_CONFLICT finding instead. '
+        + 'The change and who made it are logged. 404 and 422 as the read. 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or when a listed game is confirmed on another slot whose event is released (nothing changes). '
+        + '422 SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season\'s feed games with no place of its own. Root admin only.',
+      operationId: 'setSeasonSlotGames',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      body: schemaRef('SetSeasonSlotGamesRequest'),
+      response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.setSeasonSlotGames,
   });
 
   fastify.post('/:eventId/slots/:seasonSlotId/status', {

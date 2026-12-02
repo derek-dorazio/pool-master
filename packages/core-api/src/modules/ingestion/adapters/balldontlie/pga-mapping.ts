@@ -113,7 +113,7 @@ type GolferNames = Pick<PgaPlayerSummary, 'id' | 'display_name'>
 
 function toGolfer(
   player: GolferNames,
-  details: { status: SportEventParticipantStatus; ranking: number | undefined; metadata: ProviderParticipant['metadata'] },
+  details: { status?: SportEventParticipantStatus; ranking: number | undefined; metadata: ProviderParticipant['metadata'] },
 ): ProviderParticipant {
   return {
     externalId: String(player.id),
@@ -140,8 +140,8 @@ export function toFieldParticipants(
     .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
     .map((competitor) => {
       const player = requirePlayer('/pga/v2/tournament_competitors', competitor.player, competitor.id);
+      // The competitor list states no status, so the row keeps the one it has (#2356).
       return toGolfer(player, {
-        status: SportEventParticipantStatus.ACTIVE,
         ranking: owgrByPlayerId.get(player.id) ?? undefined,
         metadata: { competitorId: competitor.id },
       });
@@ -177,7 +177,16 @@ const OUT_ROUND_BY_POSITION: ReadonlyMap<string, OutRound> = new Map<string, Out
 ]);
 
 /** A place on the leaderboard, tied or not: `1`, `T4`. */
-const PLACE_PATTERN = /^T?\d{1,3}$/;
+const PLACE_PATTERN = /^(T?)(\d{1,3})$/;
+
+/** The place a position states (`1`, `T4`), or undefined for none (no position yet, CUT, WD, DQ). */
+function readPlace(position: string | null): GolfRoundUpdate['place'] {
+  const place = position === null ? null : PLACE_PATTERN.exec(position);
+  if (!place || Number(place[2]) < 1) {
+    return undefined;
+  }
+  return { position: Number(place[2]), tied: place[1] === 'T' };
+}
 
 /**
  * Why a golfer is out, or undefined while they are still in it (a place, or no position yet).
@@ -246,7 +255,8 @@ function isPlayed(round: PgaResultRound): boolean {
 /**
  * One golf round update per round a golfer has started. A round before the current one, or
  * any round once the tournament is final, is FINISHED; the current round reads `thru`. A
- * golfer who is out (CUT, WD, DQ) has their last played round marked with how it ended.
+ * golfer who is out (CUT, WD, DQ) has their last played round marked with how it ended. The
+ * golfer's place, where `position` states one, rides on each of their rounds (#2352).
  */
 export function toGolfRoundUpdates(
   tournament: PgaTournament,
@@ -265,6 +275,7 @@ export function toGolfRoundUpdates(
       .filter(isPlayed)
       .sort((a, b) => a.round_number - b.round_number);
     const outRound = readOutRound(path, result.position);
+    const place = readPlace(result.position);
     const lastPlayed = played.at(-1)?.round_number;
 
     return played.map((round): GolfRoundUpdate => {
@@ -273,6 +284,7 @@ export function toGolfRoundUpdates(
         round: round.round_number,
         strokes: round.score,
         scoreToPar: roundScoreToPar(path, tournament, round),
+        ...(place === undefined ? {} : { place }),
       };
       if (outRound && round.round_number === lastPlayed) {
         return { ...base, ...outRound };

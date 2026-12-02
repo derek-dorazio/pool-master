@@ -5,9 +5,9 @@
  * This is the one matcher: the events sync reads a Season's slots once and matches every provider
  * event's codes here. PROVIDER_CODE mappings and the Season slots a tournament was linked to by its
  * name (NAME_PATTERN, slice 12, #2011) match by code; a game whose feed names no place for it
- * (BALLDONTLIE's college football) matches a DATE_WINDOW slot whose Season window holds its start
- * (#2012), and a game no such slot places goes to the REST_OF_PHASE slot whose window holds it
- * (#2154): a phase's bowls, or a conference title weekend. Calendar weeks come with #2142.
+ * (BALLDONTLIE's college football) is placed only explicitly (#2349), never by its date: in the
+ * slot a root admin confirmed it on (a phase's bowls, a conference title weekend), or in the
+ * DATE_WINDOW slot whose window holds it when its teams are seated there (#2012).
  */
 
 import { EventGrouping } from './enums';
@@ -73,8 +73,8 @@ export interface SyncSeasonSlot {
    */
   placedByWindow: boolean;
   /**
-   * Whether that mapping is REST_OF_PHASE (#2154): the slot takes every game in its window that no
-   * other slot places, whoever plays it, and is matched after every other slot.
+   * Whether that mapping is REST_OF_PHASE (#2154): the slot holds the games a root admin confirmed
+   * on it (#2349), whoever plays them; its window only proposes games, and places none.
    */
   restOfPhase: boolean;
   /** The Season slot's date window, when it is placed by one and the Season has dates for it; null otherwise. */
@@ -86,14 +86,19 @@ export interface SyncSeasonSlot {
    * which takes any game.
    */
   conferenceTeams: ReadonlySet<string> | null;
+  /**
+   * The provider's ids of the games a root admin confirmed on the slot (#2349): a game with no code
+   * is the slot's when one of its ids is here, wherever the feed dates it. Empty for none.
+   */
+  confirmedGameIds: ReadonlySet<string>;
 }
 
 /** A provider event's plays, each matched to its Season slot or left unmatched. */
 export interface ProviderSlotMatches<Slot extends SyncSeasonSlot> {
   /**
    * Each slot its plays reach, with the plays that are its own (`games`). `fromGames` says whether
-   * it has any: always for a code; for a DATE_WINDOW slot, only when a game between teams on its
-   * field is in its window; for a REST_OF_PHASE slot, whenever a game is left to it. The play is
+   * it has any: always for a code or a confirmed game; for a DATE_WINDOW slot, only when a game
+   * between teams on its field is in its window. The play is
    * then its games, from the first to the last. A DATE_WINDOW slot holding only other games (a
    * bowl between two unseeded schools, or any game before the seeds are placed) still places the
    * event on the slot, so its seeds can be placed, but its play is the window itself: it takes no
@@ -102,8 +107,13 @@ export interface ProviderSlotMatches<Slot extends SyncSeasonSlot> {
   matched: Array<{ slot: Slot; play: ProviderSlotPlay; fromGames: boolean; games: ProviderSlotPlay[] }>;
   /** The plays whose code no mapping includes: not synced, and raised as a finding. */
   unmatched: CodedSlotPlay[];
-  /** The games with no code that no slot's window holds: not synced, and raised as a finding. */
+  /** The games with no code no slot confirms or seats: not synced, and raised as a finding. */
   unplaced: ProviderSlotPlay[];
+  /**
+   * Confirmed games whose teams a DATE_WINDOW slot holding them has since seated (#2349): kept on
+   * the slot they were confirmed on, never moved, and raised as a finding.
+   */
+  conflicted: ProviderSlotPlay[];
 }
 
 /** A match of a Season slot and the feed ids of the two teams holding it (#2182). */
@@ -160,19 +170,19 @@ export function codePlaysByBracket(
  * tournament of that code was linked to by name. A code names at most one slot (the mappings'
  * unique keys), so a match is never ambiguous.
  *
- * A game with no code goes to the DATE_WINDOW slot whose window holds its start, its window `from`
- * inclusive and `to` exclusive; those windows do not overlap, so that is one slot at most. Of such
- * a window's games, only those whose teams are all on the slot's field (`fieldOf`: the feed ids of
- * the field its event has, empty before its seeds are placed) are the slot's own. Every other game
- * goes to the REST_OF_PHASE slot whose window holds it (#2154): its window spans its phase, it
- * takes whoever plays, and it is matched last, so a game a DATE_WINDOW slot places never lands
- * there too. A game neither places is `unplaced` when no window holds it. A slot's own games are
- * one play, from the earliest start to the latest.
+ * A game with no code is placed only explicitly, never by its date (#2349). A game a root admin
+ * confirmed on a slot (`confirmedGameIds`) is that slot's, wherever the feed dates it; a confirmed
+ * game a DATE_WINDOW slot has since seated stays where it was confirmed and is `conflicted`. Any
+ * other game goes to the DATE_WINDOW slot whose window holds its start (`from` inclusive, `to`
+ * exclusive; those windows do not overlap) only when its teams are all on the slot's field
+ * (`fieldOf`: the feed ids of the field its event has, empty before its seeds are placed). A window
+ * holding only other games still places its event on the slot, so its seeds can be placed, and
+ * those games are `unplaced`. A REST_OF_PHASE slot's window places nothing: it only proposes games
+ * to a root admin. A slot's own games are one play, from the earliest start to the latest.
  *
  * A slot whose competition names a conference (#2052) takes only a game whose teams all hold that
- * conference in the Season (`conferenceTeams`): a game with no code and another conference's team
- * passes it by for the next slot whose window holds it, or is unplaced; a coded play that names its
- * teams and holds another conference's team is unplaced. A coded play that names no teams (a
+ * conference in the Season (`conferenceTeams`): a confirmed game, or a coded play that names its
+ * teams, with another conference's team is unplaced. A coded play that names no teams (a
  * week of games) is the code's to place.
  */
 export function matchProviderSlots<Slot extends SyncSeasonSlot>(
@@ -181,15 +191,14 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   fieldOf: (slot: Slot) => ReadonlySet<string> = () => new Set(),
 ): ProviderSlotMatches<Slot> {
   const slotByCode = new Map(slots.flatMap((slot) => [slot.providerCode, slot.linkedCode].flatMap((code) => (code === null ? [] : [[code, slot] as const]))));
-  const windowed = slots.flatMap((slot) => (slot.window === null ? [] : [{ slot, window: slot.window }]));
-  const byDate = windowed.filter(({ slot }) => !slot.restOfPhase);
-  const rest = windowed.filter(({ slot }) => slot.restOfPhase);
+  const byDate = slots.flatMap((slot) => (slot.window === null || slot.restOfPhase ? [] : [{ slot, window: slot.window }]));
   const holding = (play: ProviderSlotPlay) => ({ slot, window }: { slot: Slot; window: SlotWindow }) =>
     play.startsAt >= window.startsAt && play.startsAt < window.endsAt && inConference(slot, play.teams ?? []);
-  const matches: ProviderSlotMatches<Slot> = { matched: [], unmatched: [], unplaced: [] };
-  /** Each window a game is in, with the games that are its slot's own. */
-  const byWindow = new Map<Slot, { window: SlotWindow; games: ProviderSlotPlay[] }>();
-  const placeIn = (found: { slot: Slot; window: SlotWindow }, own: ProviderSlotPlay | null) => {
+  const confirmedOn = (play: ProviderSlotPlay) => slots.find((slot) => (play.gameIds ?? []).some((gameId) => slot.confirmedGameIds.has(gameId)));
+  const matches: ProviderSlotMatches<Slot> = { matched: [], unmatched: [], unplaced: [], conflicted: [] };
+  /** Each slot a game with no code reaches, with the games that are its own. */
+  const byWindow = new Map<Slot, { window: SlotWindow | null; games: ProviderSlotPlay[] }>();
+  const placeIn = (found: { slot: Slot; window: SlotWindow | null }, own: ProviderSlotPlay | null) => {
     const placed = byWindow.get(found.slot) ?? { window: found.window, games: [] };
     if (own !== null) placed.games.push(own);
     byWindow.set(found.slot, placed);
@@ -204,21 +213,30 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     }
     const dated = byDate.find(holding(play));
     const onField = dated !== undefined && play.teams !== undefined && play.teams.length > 0 && play.teams.every((team) => fieldOf(dated.slot).has(team));
+    const confirmed = confirmedOn(play);
+    if (confirmed !== undefined) {
+      // A root admin's placement stands: a seat that would take it too is reported, never obeyed.
+      if (!inConference(confirmed, play.teams ?? [])) matches.unplaced.push(play);
+      else placeIn({ slot: confirmed, window: confirmed.window }, play);
+      if (dated !== undefined && dated.slot !== confirmed) {
+        // The window still places its event on its slot, as one holding only other games does.
+        placeIn(dated, null);
+        if (onField) matches.conflicted.push(play);
+      }
+      continue;
+    }
     if (dated !== undefined && onField) {
       placeIn(dated, play);
       continue;
     }
-    const leftOver = rest.find(holding(play));
-    if (leftOver !== undefined) placeIn(leftOver, play);
     // A window holding only other teams' games still places its event on the slot, so its seeds can be placed.
     if (dated !== undefined) placeIn(dated, null);
-    if (dated === undefined && leftOver === undefined) matches.unplaced.push(play);
+    matches.unplaced.push(play);
   }
   for (const [slot, { window, games }] of byWindow) {
     const span = spanOf(games);
-    matches.matched.push(span === null
-      ? { slot, play: { code: null, startsAt: window.startsAt, endsAt: window.endsAt }, fromGames: false, games }
-      : { slot, play: span, fromGames: true, games });
+    if (span !== null) matches.matched.push({ slot, play: span, fromGames: true, games });
+    else if (window !== null) matches.matched.push({ slot, play: { code: null, startsAt: window.startsAt, endsAt: window.endsAt }, fromGames: false, games });
   }
   return matches;
 }

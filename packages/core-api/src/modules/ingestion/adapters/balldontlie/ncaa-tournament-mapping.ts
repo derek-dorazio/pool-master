@@ -19,7 +19,7 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { MatchSide, ProviderEventIdKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { MatchSide, ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderBracketMatch, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -143,7 +143,6 @@ export function toNcaaTeamParticipant(league: NcaaTournamentLeague, team: NcaaTe
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.BASKETBALL,
     name: required(team.full_name, path, `team ${String(id)}`, 'full_name'),
-    status: SportEventParticipantStatus.ACTIVE,
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference_id),
     metadata: {},
@@ -173,7 +172,6 @@ export function toNcaaFieldParticipants(league: NcaaTournamentLeague, games: rea
         providerId: BALLDONTLIE_PROVIDER_ID,
         sport: Sport.BASKETBALL,
         name: team.full_name ?? required(team.name, bracketPathOf(league), `a team of ${gameName(game)}`, 'name'),
-        status: SportEventParticipantStatus.ACTIVE,
         ...(Number.isInteger(seed) && { seed }),
         metadata: {},
       });

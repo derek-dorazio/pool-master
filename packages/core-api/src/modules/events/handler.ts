@@ -61,9 +61,11 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSlotBracketSeatsResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotStatusRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotStatusRequest, SetSeasonTeamsRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
-import { toSeasonSlotBracketSeatsDto } from '../../mappers/bracket-seats.mapper';
+import { toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
+import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
+import type { SeasonSlotGamesService } from './season-slot-games-service';
 import { eventFieldCache } from './wiring';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
@@ -113,6 +115,8 @@ export interface EventHandlerDeps {
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin sets a slot's status by hand (#2013): the one manual way an event's status moves. */
   slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
+  /** A root admin confirms the games a Season slot holds (#2349): a game with no code is placed only so. */
+  slotGames: Pick<SeasonSlotGamesService, 'slotGames' | 'setSlotGames'>;
 }
 
 /**
@@ -120,7 +124,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, leaderboards, eventOverviews, slotTiebreakers, slotStatuses }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, leaderboards, eventOverviews, slotTiebreakers, slotStatuses, slotGames }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, bracket, contests } = services;
 
   /** An admin action's answer: the event with the root admin's counts. */
@@ -449,12 +453,29 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
 
+    /** A root admin sets a Season's teams, each in its conference (10h.2c.5): what its bracket seats hold, for test data the team sync does not fill. */
+    setSeasonTeams: async (
+      request: FastifyRequest<{ Params: { sportLeagueSeasonId: string }; Body: SetSeasonTeamsRequest }>,
+    ): Promise<SeasonTeamListResponse> => toSeasonTeamListResponse(await services.seats.setSeasonTeams(request.params.sportLeagueSeasonId, request.body.teams, rootAdminUserId(request))),
+
     /** A root admin loads a Season slot's bracket seats from the league's provider's seeds (#2182, 10h.2c.4), then reviews them. */
     loadSeasonSlotProviderSeeds: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSlotBracketSeatsResponse> => {
       const slot = await services.seats.loadProviderSeeds(request.params.seasonSlotId, rootAdminUserId(request));
       // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
       if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
+    },
+
+    /** A Season slot's confirmed games, and the Season's feed games it can take, read from the provider now (#2349). */
+    getSeasonSlotGames: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSlotGamesResponse> => {
+      return { slot: toSeasonSlotGamesDto(await slotGames.slotGames(request.params.seasonSlotId)) };
+    },
+
+    /** A root admin confirms the games a Season slot holds (#2349); the events sync then places exactly these. */
+    setSeasonSlotGames: async (
+      request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: SetSeasonSlotGamesRequest }>,
+    ): Promise<SeasonSlotGamesResponse> => {
+      return { slot: toSeasonSlotGamesDto(await slotGames.setSlotGames(request.params.seasonSlotId, request.body.gameIds, rootAdminUserId(request))) };
     },
 
     /** A root admin starts, completes or cancels one of the event's slots (#2013); answers the event as it stands after. */

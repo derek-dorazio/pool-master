@@ -378,6 +378,19 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
   });
 
+  it('refuses a seed change on a seated draft test event (409 SPORT_EVENT_SEEDS_FROM_SEATS), whose seeds are its Season seats\'', async () => {
+    const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT);
+    store.emptySeatCounts.set(event.id, 0);
+    const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { ranking: 1 });
+
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2 }]))
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_FROM_SEATS', statusCode: 409 });
+    expect(duke.seedNumber).toBeUndefined();
+    // The rest of a seated row still saves.
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, ranking: 2 }]);
+    expect(view.entry).toMatchObject({ ranking: 2 });
+  });
+
   it('changes a bracket\'s seeds freely while the event is a draft', async () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { seedNumber: 1 });
