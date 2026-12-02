@@ -12,9 +12,10 @@ const seats: SeasonSlotBracketSeatsDto = {
   ],
   teams: [{ participantId: 'owls', name: 'Owls' }, { participantId: 'hawks', name: 'Hawks' }],
   seats: [
-    { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'owls' },
-    { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, participantId: null },
+    { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'owls' },
+    { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, startingSideNumber: 2, participantId: null },
   ],
+  playInLinks: [],
   providerSeeds: 'NOT_SENT',
 };
 
@@ -23,6 +24,10 @@ describe('the Season slot seats form', () => {
     expect(seatLabel(seats.seats[0], seats.groups[0])).toBe('West 1');
     expect(seatLabel(seats.seats[0], seats.groups[1])).toBe('South 1');
     expect(seatLabel(seats.seats[1], undefined)).toBe('Seed 2');
+  });
+
+  it('labels a play-in seat with no seed line by its game and side', () => {
+    expect(seatLabel({ id: 'seat-3', seedGroupId: null, seed: null, matchNumber: 2, startingSideNumber: 1, participantId: null }, undefined)).toBe('Game 2 · side 1');
   });
 
   it('starts each seat at its team, blank while empty', () => {

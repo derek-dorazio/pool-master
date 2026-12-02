@@ -64,8 +64,19 @@ inferred*).
    order (1 v 16, 8 v 9, ... 2 v 15): seat each region's teams in the group whose winner meets the
    right region in the Final Four, then name that group. The feed's region order is never read:
    which regions meet in the national semifinals is the seats' and their names', from the
-   committee's bracket. A seed line a First Four game decides keeps its seat empty until that
-   game is played; the First Four's own seats come with the play-in links.
+   committee's bracket. A seed line a First Four game decides holds no team of its own: link it.
+   **Play-in games.** A PLAY_IN slot's seats have no seed line (`seed: null`): each is a side of
+   one of its games, read as `matchNumber` and `startingSideNumber`. Seat the two teams the
+   published bracket names for each game, then send each game's winner on: `PUT
+   /api/v1/events/season-slots/:seasonSlotId/play-in-links` on the play-in slot with `{ links:
+   [{ matchNumber, outcome: 'WINNER', toSeatId, toMatchNumber: null, toSideNumber: null }] }`,
+   `toSeatId` the main-round seat the published bracket sends the winner to (the empty 16 seat, or
+   11 seat, of that region). A game whose loser also plays on sends it with `outcome: 'LOSER'` to a
+   `toMatchNumber` and `toSideNumber` of another game of the same slot; a loser never goes to a
+   seat. The list replaces the slot's links. A linked seat is refused a team (422
+   BRACKET_SEAT_FED_BY_PLAY_IN), and it stops counting as empty once both its play-in teams are
+   seated; a play-in team's seed is the seed of the seat it plays into. A link can be corrected
+   until its game has a result (422 PLAY_IN_DECIDED after).
 4. **Load the bracket.** The bracket is built from the seats on the event's next field sync; with
    no event yet, the league's next events sync places the first round by the seats and makes the
    event. Run Sync now to load it at once.

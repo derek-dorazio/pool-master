@@ -61,7 +61,7 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonTeamListResponse, SetSeasonSeedGroupNamesRequest, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotStatusRequest, SetSeasonTeamsRequest, SlotResettleResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonTeamListResponse, SetSeasonSeedGroupNamesRequest, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonTeamsRequest, SlotResettleResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toSlotResettleResponse } from '../../mappers/slot-resettle.mapper';
@@ -458,6 +458,16 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
         request.body.teamsSetAt === undefined ? undefined : new Date(request.body.teamsSetAt),
       );
       // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
+      if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
+      return { slot: toSeasonSlotBracketSeatsDto(slot) };
+    },
+
+    /** A root admin sets where a play-in slot's matches send their winners and losers this Season (10h.2f.2). */
+    setSeasonSlotPlayInLinks: async (
+      request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: SetSeasonSlotPlayInLinksRequest }>,
+    ): Promise<SeasonSlotBracketSeatsResponse> => {
+      const slot = await services.seats.setPlayInLinks(request.params.seasonSlotId, request.body.links, rootAdminUserId(request));
+      // A link changes which seats hold release and the First Four's seeds, so the event's field is read afresh (#1163).
       if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },

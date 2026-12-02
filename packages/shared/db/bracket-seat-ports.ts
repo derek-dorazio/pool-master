@@ -2,7 +2,7 @@
  * The port for a postseason event's bracket seats (#2182): what the bracket is built from, and
  * what setting a seat's team writes. Seats belong to the event's Season slots.
  */
-import type { BracketSeat, CompetitionFieldSource, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
+import type { BracketSeat, CompetitionFieldSource, PlayInLink, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
@@ -41,6 +41,8 @@ export interface EventBracketSeats {
   seedGroups: EventSeedGroup[];
   /** Where its competition's field comes from (10h.2d): SEATS, the seated teams are the field. */
   fieldSource: CompetitionFieldSource;
+  /** Its PLAY_IN slots' links this Season (10h.2f.2), `slotId` the play-in Season slot. */
+  playInLinks: PlayInLink[];
 }
 
 /** One seat's team: a participant, or null to clear it, and when it was set (null with no team). */
@@ -76,12 +78,18 @@ export interface SeasonSeatTeam {
 export interface SeasonSlotBracketSeats {
   seasonSlotId: string;
   sportLeagueId: string;
+  /** The slot's kind: only a PLAY_IN slot takes play-in links (10h.2f.2). */
+  slotKind: SlotKind;
+  /** The kind of each Season slot of the competition that `seats` are on, by Season slot id: a play-in link's seat is a main-round one. */
+  slotKinds: ReadonlyMap<string, SlotKind>;
   /** The event playing the slot, and whether it is still a draft; null while no event plays it. */
   event: { id: string; isDraft: boolean } | null;
   /** The Season competition the slot is in, and its competition: what a seed group's Season name is keyed by (10h.2f). */
   sportLeagueSeasonCompetitionId: string;
   sportLeagueCompetitionId: string;
   seats: BracketSeat[];
+  /** Every play-in link of the slot's Season competition (10h.2f.2): a seat one fills holds no team of its own. */
+  playInLinks: PlayInLink[];
   /** Every seed group of the slot's competition, in group order, with its name this Season. */
   seedGroups: SeasonSeedGroup[];
   teams: SeasonSeatTeam[];
@@ -120,6 +128,18 @@ export interface SeasonTeamsTarget {
   divisionsOf: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
+/**
+ * A play-in match's new advance columns on the event's stored bracket (10h.2f.2): where its winner
+ * and loser go now, by the stored match ids; each null where its link is gone.
+ */
+export interface PlayInMatchAdvances {
+  sportEventRoundMatchId: string;
+  advancesToMatchId: string | null;
+  advancesToSideNumber: number | null;
+  loserAdvancesToMatchId: string | null;
+  loserAdvancesToSideNumber: number | null;
+}
+
 export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
@@ -149,4 +169,10 @@ export interface BracketSeatRepository {
    * null name's row removed. Groups left out keep theirs. One statement per group named.
    */
   setSeasonSeedGroupNames(target: { sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, names: readonly SeasonSeedGroupName[]): Promise<void>;
+  /**
+   * Replaces a PLAY_IN Season slot's links (10h.2f.2) and re-applies them to the stored play-in
+   * matches of the event playing it, all in one transaction: every given match's advance columns
+   * cleared, then set. A fixed number of statements, but one per link and one per match re-applied.
+   */
+  setPlayInLinks(target: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, links: readonly PlayInLink[], advances: readonly PlayInMatchAdvances[]): Promise<void>;
 }
