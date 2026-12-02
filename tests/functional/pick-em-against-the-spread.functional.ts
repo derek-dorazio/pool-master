@@ -19,6 +19,7 @@ import {
   releaseEvent,
   saveGamePicks,
   submitGamePicks,
+  updateContestConfiguration,
   updateEventBracketMatch,
 } from '@poolmaster/shared/generated/hey-api';
 import {
@@ -227,6 +228,16 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     const contest = await createAts();
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
     const contestId = expectDefined(contest.data).contest.id;
+    // Every setup against the spread is switched off until a feed sends spreads (#2360); a pool
+    // already made from one is still edited, since only a new contest is refused an inactive setup.
+    const { templateId } = await db.contestConfiguration.findFirstOrThrow({ where: { contestId }, select: { templateId: true } });
+    await db.contestConfigTemplate.update({ where: { id: templateId }, data: { active: false } });
+    const edited = await updateContestConfiguration({
+      client: alice.client,
+      path: { id: league.id, contestId },
+      body: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: true, maxEntriesPerSquad: 1 },
+    });
+    expect([edited.error, edited.response?.status]).toEqual([undefined, 200]);
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client) };

@@ -3,15 +3,19 @@ import { codePlaysByBracket, EventGrouping, eventGroupOf, matchProviderSlots, pl
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
 const slot = (seasonSlotId: string, providerCode: string | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerCode, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null,
+  seasonSlotId, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerCode, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(),
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
-const game = (kickoff: string, teams: readonly string[] = ['seed-1', 'seed-2']) => ({ code: null, startsAt: new Date(kickoff), endsAt: new Date(kickoff), teams });
+const game = (kickoff: string, teams: readonly string[] = ['seed-1', 'seed-2'], gameId?: string) => ({ code: null, startsAt: new Date(kickoff), endsAt: new Date(kickoff), teams, ...(gameId !== undefined && { gameIds: [gameId] }) });
 const SEEDS = new Set(['seed-1', 'seed-2', 'seed-3', 'seed-4']);
 const seeded = () => SEEDS;
-/** A REST_OF_PHASE slot: its window is its phase's span, and it takes the games no other slot places. */
-const restOf = (seasonSlotId: string, from: string, to: string) => ({ ...windowed(seasonSlotId, from, to, SlotWindowStatus.TENTATIVE), restOfPhase: true });
+/**
+ * A REST_OF_PHASE slot: its window is its phase's span, which only proposes games to a root admin,
+ * and it holds the games confirmed on it (#2349).
+ */
+const restOf = (seasonSlotId: string, from: string, to: string, confirmed: readonly string[] = []) =>
+  ({ ...windowed(seasonSlotId, from, to, SlotWindowStatus.TENTATIVE), restOfPhase: true, confirmedGameIds: new Set(confirmed) });
 const play = (code: string) => ({ code, startsAt: new Date('2027-01-10T18:00:00Z'), endsAt: new Date('2027-01-11T01:00:00Z') });
 
 describe('matchProviderSlots', () => {
@@ -25,7 +29,7 @@ describe('matchProviderSlots', () => {
   });
 
   it('matches nothing to a slot its provider names by no code, whatever the play\'s code', () => {
-    expect(matchProviderSlots([play('40')], [slot('masters', null)])).toEqual({ matched: [], unmatched: [play('40')], unplaced: [] });
+    expect(matchProviderSlots([play('40')], [slot('masters', null)])).toEqual({ matched: [], unmatched: [play('40')], unplaced: [], conflicted: [] });
   });
 
   it('places a game with no code in the slot whose window holds its kickoff, from inclusive and to exclusive, and its window\'s games between seeds as one play from the first to the last', () => {
@@ -67,63 +71,71 @@ describe('matchProviderSlots', () => {
   });
 
   it('places no game with no code when no slot has a window', () => {
-    expect(matchProviderSlots([game('2027-01-01T21:00:00Z')], [slot('coded', 'POST:1')])).toEqual({ matched: [], unmatched: [], unplaced: [game('2027-01-01T21:00:00Z')] });
+    expect(matchProviderSlots([game('2027-01-01T21:00:00Z')], [slot('coded', 'POST:1')])).toEqual({ matched: [], unmatched: [], unplaced: [game('2027-01-01T21:00:00Z')], conflicted: [] });
   });
 });
 
-describe('matchProviderSlots rest of phase (#2154)', () => {
+describe('matchProviderSlots rest of phase: a game with no code is placed only explicitly (#2349)', () => {
   const quarterfinal = windowed('quarterfinal', '2026-12-30T10:00:00Z', '2027-01-02T12:00:00Z');
-  const bowls = restOf('bowls', '2026-12-13T10:00:00Z', '2027-01-26T12:00:00Z');
   const byKickoff = (games: readonly { startsAt: Date }[]) => games.map((each) => each.startsAt.toISOString());
 
-  it('puts a postseason game no other slot places in the rest-of-phase slot, whoever plays it, and a quarterfinal between seeds in the quarterfinal, never in the bowls', () => {
-    const cfpQuarterfinal = game('2026-12-31T21:00:00Z', ['seed-1', 'seed-4']);
-    const bowlInTheQuarterfinalWindow = game('2026-12-31T17:00:00Z', ['other-1', 'other-2']);
-    const earlyBowl = game('2026-12-19T17:00:00Z', ['other-3', 'other-4']);
+  it('places neither of two games between conference-mates in a title weekend\'s window by its date, a title game and an Army-Navy-style game, until a root admin confirms one on the slot', () => {
+    const titleGame = game('2026-12-12T00:00:00Z', ['army', 'tulane'], 'aac-title');
+    const rivalryGame = game('2026-12-12T20:00:00Z', ['army', 'navy'], 'army-navy');
+    const unconfirmed = restOf('conference-championships', '2026-12-11T10:00:00Z', '2026-12-14T12:00:00Z');
 
-    const matches = matchProviderSlots([cfpQuarterfinal, bowlInTheQuarterfinalWindow, earlyBowl], [bowls, quarterfinal], seeded);
+    const before = matchProviderSlots([titleGame, rivalryGame], [unconfirmed]);
+    const after = matchProviderSlots([titleGame, rivalryGame], [restOf('conference-championships', '2026-12-11T10:00:00Z', '2026-12-14T12:00:00Z', ['aac-title'])]);
 
-    const gamesOf = new Map(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, byKickoff(games)]));
-    expect(gamesOf.get('quarterfinal')).toEqual(['2026-12-31T21:00:00.000Z']);
-    expect(gamesOf.get('bowls')).toEqual(['2026-12-31T17:00:00.000Z', '2026-12-19T17:00:00.000Z']);
-    expect(matches.unplaced).toEqual([]);
+    expect(before.matched).toEqual([]);
+    expect(before.unplaced).toEqual([titleGame, rivalryGame]);
+    expect(after.matched.map(({ slot: each, games }) => [each.seasonSlotId, byKickoff(games)])).toEqual([['conference-championships', ['2026-12-12T00:00:00.000Z']]]);
+    expect(after.unplaced).toEqual([rivalryGame]);
   });
 
-  it('dates the rest-of-phase slot by its own games, from the first to the last', () => {
-    const matches = matchProviderSlots([game('2026-12-31T17:00:00Z', ['a', 'b']), game('2026-12-19T17:00:00Z', ['c', 'd'])], [bowls], seeded);
+  it('keeps a confirmed game on its slot across syncs wherever the feed dates it, and dates the slot by its confirmed games, from the first to the last', () => {
+    const bowls = restOf('bowls', '2026-12-13T10:00:00Z', '2027-01-26T12:00:00Z', ['bowl-1', 'bowl-2']);
+    // The feed moved one bowl a month out of the slot's proposing window.
+    const moved = game('2027-02-20T17:00:00Z', ['a', 'b'], 'bowl-1');
+
+    const matches = matchProviderSlots([moved, game('2026-12-19T17:00:00Z', ['c', 'd'], 'bowl-2')], [bowls]);
 
     expect(matches.matched.map(({ slot: each, play: span, fromGames }) => [each.seasonSlotId, span.startsAt.toISOString(), span.endsAt.toISOString(), fromGames]))
-      .toEqual([['bowls', '2026-12-19T17:00:00.000Z', '2026-12-31T17:00:00.000Z', true]]);
+      .toEqual([['bowls', '2026-12-19T17:00:00.000Z', '2027-02-20T17:00:00.000Z', true]]);
+    expect(matches.conflicted).toEqual([]);
   });
 
-  it('gives a quarterfinal played before the seeds are placed to the bowls, and to the quarterfinal once both teams are on its field', () => {
-    const cfpQuarterfinal = game('2026-12-31T21:00:00Z', ['seed-1', 'seed-4']);
+  it('keeps a confirmed bowl on its slot when its teams are then seated in a playoff slot whose window holds it, and reports it rather than moving it, the playoff slot keeping its event with none of its games', () => {
+    const cfpGame = game('2026-12-31T21:00:00Z', ['seed-1', 'seed-4'], 'peach');
+    const bowls = restOf('bowls', '2026-12-13T10:00:00Z', '2027-01-26T12:00:00Z', ['peach']);
+
+    const matches = matchProviderSlots([cfpGame], [bowls, quarterfinal], seeded);
+
+    expect(matches.matched.map(({ slot: each, games, fromGames }) => [each.seasonSlotId, games.length, fromGames])).toEqual([['bowls', 1, true], ['quarterfinal', 0, false]]);
+    expect(matches.conflicted).toEqual([cfpGame]);
+  });
+
+  it('never places a playoff game synced before its seats are set in the bowls, leaving it unplaced, and places it in its playoff slot once both teams are seated', () => {
+    const cfpQuarterfinal = game('2026-12-31T21:00:00Z', ['seed-1', 'seed-4'], 'cfp-qf');
+    const bowls = restOf('bowls', '2026-12-13T10:00:00Z', '2027-01-26T12:00:00Z');
 
     const before = matchProviderSlots([cfpQuarterfinal], [bowls, quarterfinal]);
     const after = matchProviderSlots([cfpQuarterfinal], [bowls, quarterfinal], seeded);
 
-    expect(before.matched.map(({ slot: each, games }) => [each.seasonSlotId, games.length])).toEqual([['bowls', 1], ['quarterfinal', 0]]);
+    expect(before.matched.map(({ slot: each, games }) => [each.seasonSlotId, games.length])).toEqual([['quarterfinal', 0]]);
+    expect(before.unplaced).toEqual([cfpQuarterfinal]);
     expect(after.matched.map(({ slot: each, games }) => [each.seasonSlotId, games.length])).toEqual([['quarterfinal', 1]]);
+    expect(after.unplaced).toEqual([]);
   });
 
-  it('takes every game in a title weekend\'s window with no field to place, and leaves a game outside every window unplaced', () => {
-    const titleGames = restOf('conference-championships', '2026-12-04T10:00:00Z', '2026-12-06T12:00:00Z');
-    const secGame = game('2026-12-05T21:00:00Z', ['georgia', 'alabama']);
-    const regularSeasonGame = game('2026-11-28T17:00:00Z', ['ohio-state', 'michigan']);
+  it('leaves a game in a playoff window between unseated teams unplaced rather than giving it to the bowls', () => {
+    const bowlInTheQuarterfinalWindow = game('2026-12-31T17:00:00Z', ['other-1', 'other-2'], 'citrus');
+    const bowls = restOf('bowls', '2026-12-13T10:00:00Z', '2027-01-26T12:00:00Z');
 
-    const matches = matchProviderSlots([secGame, regularSeasonGame], [titleGames, bowls]);
+    const matches = matchProviderSlots([bowlInTheQuarterfinalWindow], [bowls, quarterfinal], seeded);
 
-    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, byKickoff(games)])).toEqual([['conference-championships', ['2026-12-05T21:00:00.000Z']]]);
-    expect(matches.unplaced).toEqual([regularSeasonGame]);
-  });
-
-  it('reads each slot\'s own field: a game between one slot\'s seeds is not another slot\'s', () => {
-    const semifinal = windowed('semifinal', '2027-01-14T10:00:00Z', '2027-01-16T12:00:00Z');
-    const fields = new Map([['quarterfinal', new Set(['seed-1', 'seed-2'])]]);
-
-    const matches = matchProviderSlots([game('2027-01-15T00:00:00Z', ['seed-1', 'seed-2'])], [semifinal, quarterfinal, bowls], (each) => fields.get(each.seasonSlotId) ?? new Set());
-
-    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, games.length])).toEqual([['bowls', 1], ['semifinal', 0]]);
+    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, games.length])).toEqual([['quarterfinal', 0]]);
+    expect(matches.unplaced).toEqual([bowlInTheQuarterfinalWindow]);
   });
 });
 
@@ -227,14 +239,14 @@ describe('matchProviderSlots by a linked tournament code', () => {
 
 describe('matchProviderSlots in a conference\'s competition (#2052)', () => {
   const window = ['2027-03-10T10:00:00Z', '2027-03-16T12:00:00Z'] as const;
-  const inConference = (seasonSlotId: string, teams: readonly string[]) => ({ ...restOf(seasonSlotId, ...window), conferenceTeams: new Set(teams) });
-  const acc = inConference('acc-tournament', ['duke', 'unc', 'virginia']);
-  const sec = inConference('sec-tournament', ['auburn', 'florida']);
+  const inConference = (seasonSlotId: string, teams: readonly string[], confirmed: readonly string[]) => ({ ...restOf(seasonSlotId, ...window, confirmed), conferenceTeams: new Set(teams) });
+  const acc = inConference('acc-tournament', ['duke', 'unc', 'virginia'], ['acc-1', 'cross']);
+  const sec = inConference('sec-tournament', ['auburn', 'florida'], ['sec-1']);
 
-  it('places a game only in the tournament of the conference both its teams hold, and leaves a game between two conferences unplaced', () => {
-    const accGame = game('2027-03-12T23:00:00Z', ['duke', 'unc']);
-    const secGame = game('2027-03-13T01:00:00Z', ['auburn', 'florida']);
-    const crossConference = game('2027-03-13T17:00:00Z', ['duke', 'florida']);
+  it('places a confirmed game only in the tournament of the conference both its teams hold, and leaves one confirmed with another conference\'s team unplaced', () => {
+    const accGame = game('2027-03-12T23:00:00Z', ['duke', 'unc'], 'acc-1');
+    const secGame = game('2027-03-13T01:00:00Z', ['auburn', 'florida'], 'sec-1');
+    const crossConference = game('2027-03-13T17:00:00Z', ['duke', 'florida'], 'cross');
 
     const matches = matchProviderSlots([accGame, secGame, crossConference], [acc, sec]);
 
@@ -242,8 +254,8 @@ describe('matchProviderSlots in a conference\'s competition (#2052)', () => {
     expect(matches.unplaced).toEqual([crossConference]);
   });
 
-  it('leaves a game whose teams the feed does not name out of a conference\'s competition', () => {
-    const unnamed = { code: null, startsAt: new Date('2027-03-12T23:00:00Z'), endsAt: new Date('2027-03-12T23:00:00Z') };
+  it('leaves a confirmed game whose teams the feed does not name out of a conference\'s competition', () => {
+    const unnamed = { code: null, startsAt: new Date('2027-03-12T23:00:00Z'), endsAt: new Date('2027-03-12T23:00:00Z'), gameIds: ['acc-1'] };
 
     expect(matchProviderSlots([unnamed], [acc]).unplaced).toEqual([unnamed]);
   });
@@ -256,10 +268,10 @@ describe('matchProviderSlots in a conference\'s competition (#2052)', () => {
     expect(matchProviderSlots([play('CONF:ACC')], [accFinal]).matched.map(({ slot: each }) => each.seasonSlotId)).toEqual(['acc-final']);
   });
 
-  it('places any game in a competition that names no conference, as before', () => {
-    const titleGames = restOf('conference-championships', ...window);
+  it('places any confirmed game in a competition that names no conference', () => {
+    const titleGames = restOf('conference-championships', ...window, ['any']);
 
-    expect(matchProviderSlots([game('2027-03-12T23:00:00Z', ['duke', 'auburn'])], [titleGames]).matched).toHaveLength(1);
+    expect(matchProviderSlots([game('2027-03-12T23:00:00Z', ['duke', 'auburn'], 'any')], [titleGames]).matched).toHaveLength(1);
   });
 });
 

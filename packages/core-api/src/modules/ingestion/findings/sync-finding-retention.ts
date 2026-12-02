@@ -10,6 +10,7 @@ import { deleteInBatches, type NightlyCleanupStep } from '../../../core/nightly-
 
 const DAY_MS = 24 * 60 * 60_000;
 
+/** The nightly step that deletes resolved sync findings past their retention. */
 export class SyncFindingRetention implements NightlyCleanupStep {
   readonly name = 'syncFindings';
 

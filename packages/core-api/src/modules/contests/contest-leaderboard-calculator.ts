@@ -148,6 +148,10 @@ export function hasUpsetBonus(scoring: ContestScoringSettings): boolean {
     && scoring.config.upsetBonus.rule !== UpsetBonusRule.NONE;
 }
 
+/**
+ * A contest's best-N counting rule from its configuration, or null when every pick counts (a
+ * prediction contest).
+ */
 export function resolveContestCountingRule(
   configuration: ContestScoringConfigurationRow | null,
 ): ContestCountingRule | null {
@@ -192,6 +196,7 @@ export type ContestScoringResolution =
 
 export type ContestScoringResolutionFailure = 'RULE_MISSING' | 'DEFINITION_UNKNOWN' | 'SETTINGS_INVALID';
 
+/** The participant scoring definition a contest uses; the one resolver. */
 export function resolveContestScoringDefinition(
   configuration: ContestScoringConfigurationRow | null,
 ): ContestScoringResolution {
@@ -213,6 +218,9 @@ export function resolveContestScoringDefinition(
   return { ok: true, id, definition: PARTICIPANT_SCORING_DEFINITIONS[id], scoring, coverage: configuration.coverage };
 }
 
+/**
+ * One entry's standing (its score and counted picks) under the contest's rule; the one computation.
+ */
 export function buildContestEntryStanding(
   entry: ContestLeaderboardEntryInput,
   scoreById: Map<string, ParticipantScore>,
@@ -278,6 +286,10 @@ export function buildContestEntryStanding(
   };
 }
 
+/**
+ * Ranks a contest's entry standings by score, ties sharing a place (`rankSortedScores`); every
+ * leaderboard reads this order.
+ */
 export function rankContestEntryStandings(
   entries: ContestEntryStandingRow[],
   direction: ScoreDirection,

@@ -71,3 +71,21 @@ export function migrationStatements(file: string): string[] {
   }
   return statements.filter((statement) => statement.length > 0);
 }
+
+const SEATS = 'sport_league_season_competition_slot_bracket_seats';
+
+/**
+ * The Season bracket seats as they were before 10h.2c.5 (migration 037600) gave each its Season
+ * competition and test flag and the one-real-seat-per-team key: a migration written before it puts
+ * these first, inside its rolled-back transaction, and runs on the tables it was written for.
+ */
+export const SEATS_AS_BEFORE_SEED_ON_SEAT: readonly string[] = [
+  'DROP INDEX "sport_league_season_slot_bracket_seats_competition_team_key"',
+  `ALTER TABLE "${SEATS}" DROP CONSTRAINT "sport_league_season_slot_bracket_seats_season_slot_fkey"`,
+  'DROP INDEX "sport_league_season_slot_bracket_seats_season_slot_idx"',
+  'DROP INDEX "sport_league_season_competition_slots_seat_target_key"',
+  'CREATE UNIQUE INDEX "sport_league_season_competition_slots_season_definition_id_key" ON "sport_league_season_competition_slots"("sport_league_season_id", "sport_league_competition_slot_id", "id")',
+  `CREATE INDEX "sport_league_season_slot_bracket_seats_season_slot_idx" ON "${SEATS}"("sport_league_season_id", "sport_league_competition_slot_id", "sport_league_season_competition_slot_id")`,
+  `ALTER TABLE "${SEATS}" ADD CONSTRAINT "sport_league_season_slot_bracket_seats_season_slot_fkey" FOREIGN KEY ("sport_league_season_id", "sport_league_competition_slot_id", "sport_league_season_competition_slot_id") REFERENCES "sport_league_season_competition_slots"("sport_league_season_id", "sport_league_competition_slot_id", "id") ON DELETE CASCADE ON UPDATE CASCADE`,
+  `ALTER TABLE "${SEATS}" DROP COLUMN "sport_league_season_competition_id", DROP COLUMN "is_test_data"`,
+];

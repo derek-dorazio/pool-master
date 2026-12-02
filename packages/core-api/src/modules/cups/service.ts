@@ -199,6 +199,7 @@ interface CupSeason {
   counted: SettledContest[];
 }
 
+/** Owns cups: makes them, works out open standings on read (`cup-points`), and crowns them. */
 export class CupService {
   private readonly now: () => Date;
 

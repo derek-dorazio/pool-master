@@ -12,6 +12,7 @@ import {
   type YearReviewService,
 } from './year-review-service';
 
+/** The history and year-review route handlers; each calls its service. */
 export function createHistoryHandlers(
   service: HistoryService,
   yearReviews: YearReviewService,

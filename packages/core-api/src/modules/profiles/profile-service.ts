@@ -61,6 +61,10 @@ export interface ProfileServiceDeps<TProfile, TWrite> {
   logger?: FastifyBaseLogger;
 }
 
+/**
+ * The root admin's operations on one profile kind (tier or pricing); a profile in use cannot be
+ * deleted.
+ */
 export class ProfileService<TProfile extends { id: string; code: string; name: string }, TWrite extends { code: string; name: string; sources: readonly FieldOrderBasis[] }> {
   constructor(private readonly deps: ProfileServiceDeps<TProfile, TWrite>) {}
 

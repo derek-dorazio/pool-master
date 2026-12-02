@@ -72,6 +72,7 @@ export interface RosterSyncCounts {
   teamUnmapped: number;
 }
 
+/** Runs a sport league's roster sync job from its selected provider. */
 export class LeagueRosterSync {
   private readonly now: () => Date;
 

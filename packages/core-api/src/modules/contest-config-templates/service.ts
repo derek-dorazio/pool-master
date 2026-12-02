@@ -1,3 +1,8 @@
+/**
+ * Contest templates as the root admin edits them: a template's rules match its contest type and its
+ * coverage passes `templateCoverageProblem`.
+ */
+
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestConfigTemplateRepository, ContestConfigTemplateUpdate } from '@poolmaster/shared/db';
 import type {

@@ -39,6 +39,8 @@ const rankedEventIds = [
   'integration-follow-up-fail',
   'integration-follow-up-finished',
   'integration-window-placed-field',
+  'integration-status-kept',
+  'integration-status-sent',
 ];
 
 /** The feed id a participant is mapped to, as the sync maps one participant to one feed id. */
@@ -461,6 +463,24 @@ describe('IngestionPersistence', () => {
       expect(Object.values(await statuses())).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
     });
 
+    it('makes a withdrawn team active again once its game is placed back in the draft\'s slots when the feed states no status for it', async () => {
+      const prisma = getPrisma();
+      const { event, detail, persistence, statuses } = await bowlsHoldingBoth('integration-stale-unstated');
+      const unstated = { ...detail, participants: detail.participants.map(({ status: _status, ...participant }) => participant) };
+      await persistLinked(persistence, unstated);
+      expect(Object.values(await statuses()).sort()).toEqual(['ACTIVE', 'ACTIVE', 'WITHDRAWN', 'WITHDRAWN']);
+      const { sportLeagueSeasonCompetitionSlotId, sportLeagueProviderMappingId } = await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findFirstOrThrow({
+        where: { sportLeagueId: event.sportLeagueId, externalId: 'integration-stale-unstated-stale-bowl' },
+      });
+      await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({
+        data: { sportLeagueId: event.sportLeagueId, sportLeagueSeasonCompetitionSlotId, sportLeagueProviderMappingId, externalId: 'integration-stale-unstated-stale-cfp-0' },
+      });
+
+      await persistLinked(persistence, unstated);
+
+      expect(Object.values(await statuses())).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+    });
+
     it('withdraws 20 teams in the same statements as 2', async () => {
       await expectSameStatementCount({
         seed: async (teams) => bowlsHoldingBoth(`integration-stale-scaling-${String(teams)}`, teams / 2),
@@ -568,6 +588,35 @@ describe('IngestionPersistence', () => {
       where: { sportEventId: event.id, participant: { providerMappings: { some: { externalId: 'ingestion-ranked-3' } } } },
     });
     expect(row.ranking).toBe(12);
+  });
+
+  it('keeps a released event\'s row a root admin set Withdrawn when a field sync\'s participant states no status, and starts a new row Active', async () => {
+    const prisma = getPrisma();
+    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
+    // The feed states no status for this golfer.
+    const withdrawn = { ...rankedGolfer('ingestion-status-kept-1', 7), status: undefined };
+    const first = rankedFieldDetail('integration-status-kept', [withdrawn]);
+    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: first.name, startDate: first.startDate });
+    await persistLinked(persistence, first);
+    const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id } });
+    expect(row.status).toBe(SportEventParticipantStatus.ACTIVE);
+    await prisma.sportEventParticipant.update({ where: { id: row.id }, data: { status: SportEventParticipantStatus.WITHDRAWN } });
+
+    await persistLinked(persistence, rankedFieldDetail('integration-status-kept', [withdrawn]));
+
+    await expect(prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: row.id } })).resolves.toMatchObject({ status: SportEventParticipantStatus.WITHDRAWN, ranking: 7 });
+  });
+
+  it('writes the status a field sync\'s participant states over the stored one', async () => {
+    const prisma = getPrisma();
+    const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
+    const first = rankedFieldDetail('integration-status-sent', [rankedGolfer('ingestion-status-sent-1', 9)]);
+    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: first.name, startDate: first.startDate });
+    await persistLinked(persistence, first);
+
+    await persistLinked(persistence, rankedFieldDetail('integration-status-sent', [{ ...rankedGolfer('ingestion-status-sent-1', 9), status: SportEventParticipantStatus.WITHDRAWN }]));
+
+    await expect(prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id } })).resolves.toMatchObject({ status: SportEventParticipantStatus.WITHDRAWN });
   });
 
   it('writes the field\'s ranking over the ranking a golfer already has on the event when a refresh carries a new one', async () => {

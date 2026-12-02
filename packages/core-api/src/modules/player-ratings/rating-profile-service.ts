@@ -6,6 +6,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { PlatformRatingProfileRepository, PlatformRatingProfileSummary } from '@poolmaster/shared/db';
 
+/** The root admin's reads and number edits of rating profiles; a profile's code never changes. */
 export class PlatformRatingProfileService {
   constructor(private readonly deps: { profiles: PlatformRatingProfileRepository; logger?: FastifyBaseLogger }) {}
 

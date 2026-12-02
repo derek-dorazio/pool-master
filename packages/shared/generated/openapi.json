@@ -13235,18 +13235,6 @@
             "additionalProperties": false,
             "description": "Normalized participant injury or availability state."
           },
-          "photoUrl": {
-            "description": "Optional participant image URL.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "photoLastUpdated": {
-            "description": "When the participant image metadata was last refreshed.",
-            "type": "string",
-            "format": "date-time"
-          },
           "externalIds": {
             "type": "object",
             "additionalProperties": {
@@ -13422,18 +13410,6 @@
                   "additionalProperties": false,
                   "description": "Normalized participant injury or availability state."
                 },
-                "photoUrl": {
-                  "description": "Optional participant image URL.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "photoLastUpdated": {
-                  "description": "When the participant image metadata was last refreshed.",
-                  "type": "string",
-                  "format": "date-time"
-                },
                 "externalIds": {
                   "type": "object",
                   "additionalProperties": {
@@ -13589,18 +13565,6 @@
                 ],
                 "additionalProperties": false,
                 "description": "Normalized participant injury or availability state."
-              },
-              "photoUrl": {
-                "description": "Optional participant image URL.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "photoLastUpdated": {
-                "description": "When the participant image metadata was last refreshed.",
-                "type": "string",
-                "format": "date-time"
               },
               "externalIds": {
                 "type": "object",
@@ -13797,10 +13761,6 @@
             ],
             "additionalProperties": false,
             "description": "Normalized participant injury or availability state."
-          },
-          "photoUrl": {
-            "description": "Participant image URL.",
-            "type": "string"
           }
         },
         "additionalProperties": false,
@@ -24129,7 +24089,7 @@
               ],
               "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
             },
-            "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+            "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
           },
           "createdAt": {
             "type": "string",
@@ -25573,7 +25533,7 @@
                     ],
                     "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
                   },
-                  "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+                  "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
                 },
                 "createdAt": {
                   "type": "string",
@@ -26972,7 +26932,7 @@
                   ],
                   "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
                 },
-                "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled, in play or completed, and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+                "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
               },
               "createdAt": {
                 "type": "string",
@@ -28512,18 +28472,6 @@
                 "additionalProperties": false,
                 "description": "Normalized participant injury or availability state."
               },
-              "photoUrl": {
-                "description": "Optional participant image URL.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "photoLastUpdated": {
-                "description": "When the participant image metadata was last refreshed.",
-                "type": "string",
-                "format": "date-time"
-              },
               "externalIds": {
                 "type": "object",
                 "additionalProperties": {
@@ -29057,18 +29005,6 @@
                       ],
                       "additionalProperties": false,
                       "description": "Normalized participant injury or availability state."
-                    },
-                    "photoUrl": {
-                      "description": "Optional participant image URL.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "photoLastUpdated": {
-                      "description": "When the participant image metadata was last refreshed.",
-                      "type": "string",
-                      "format": "date-time"
                     },
                     "externalIds": {
                       "type": "object",
@@ -29730,18 +29666,6 @@
                     ],
                     "additionalProperties": false,
                     "description": "Normalized participant injury or availability state."
-                  },
-                  "photoUrl": {
-                    "description": "Optional participant image URL.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "photoLastUpdated": {
-                    "description": "When the participant image metadata was last refreshed.",
-                    "type": "string",
-                    "format": "date-time"
                   },
                   "externalIds": {
                     "type": "object",
@@ -42547,18 +42471,6 @@
                       ],
                       "additionalProperties": false,
                       "description": "Normalized participant injury or availability state."
-                    },
-                    "photoUrl": {
-                      "description": "Optional participant image URL.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "photoLastUpdated": {
-                      "description": "When the participant image metadata was last refreshed.",
-                      "type": "string",
-                      "format": "date-time"
                     },
                     "externalIds": {
                       "type": "object",
@@ -60712,6 +60624,132 @@
         ],
         "additionalProperties": false
       },
+      "SeasonTeamDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The team (ParticipantDto.id)."
+          },
+          "name": {
+            "type": "string",
+            "description": "The team's name."
+          },
+          "conferenceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its conference this Season (SportLeagueConferenceDto.id)."
+          },
+          "divisionId": {
+            "description": "Its division in that conference this Season; null when it has none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "participantId",
+          "name",
+          "conferenceId",
+          "divisionId"
+        ],
+        "additionalProperties": false,
+        "description": "One team of a Season, in its conference: what a bracket seat can hold."
+      },
+      "SeasonTeamListResponse": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The team (ParticipantDto.id)."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The team's name."
+                },
+                "conferenceId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Its conference this Season (SportLeagueConferenceDto.id)."
+                },
+                "divisionId": {
+                  "description": "Its division in that conference this Season; null when it has none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "participantId",
+                "name",
+                "conferenceId",
+                "divisionId"
+              ],
+              "additionalProperties": false,
+              "description": "One team of a Season, in its conference: what a bracket seat can hold."
+            },
+            "description": "Every team of the Season, by name."
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "additionalProperties": false
+      },
+      "SetSeasonTeamsRequest": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "One of the Season's league's teams (ParticipantDto.id), each once."
+                },
+                "conferenceId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "One of the league's conferences (SportLeagueConferenceDto.id)."
+                },
+                "divisionId": {
+                  "description": "One of that conference's divisions, or null.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "participantId",
+                "conferenceId",
+                "divisionId"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The teams to set; teams left out keep their rows."
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "additionalProperties": false
+      },
       "SeasonSlotSeatTeamDto": {
         "type": "object",
         "properties": {
@@ -60743,11 +60781,20 @@
           "name": {
             "type": "string",
             "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
+          },
+          "conferenceId": {
+            "description": "The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "conferenceId"
         ],
         "additionalProperties": false,
         "description": "One seed group of a Season slot's seats."
@@ -60824,11 +60871,20 @@
                 "name": {
                   "type": "string",
                   "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
+                },
+                "conferenceId": {
+                  "description": "The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
                 }
               },
               "required": [
                 "id",
-                "name"
+                "name",
+                "conferenceId"
               ],
               "additionalProperties": false,
               "description": "One seed group of a Season slot's seats."
@@ -60958,11 +61014,20 @@
                     "name": {
                       "type": "string",
                       "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
+                    },
+                    "conferenceId": {
+                      "description": "The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
                     }
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "conferenceId"
                   ],
                   "additionalProperties": false,
                   "description": "One seed group of a Season slot's seats."
@@ -61104,6 +61169,335 @@
         },
         "required": [
           "seats"
+        ],
+        "additionalProperties": false
+      },
+      "SeasonSlotGameTeamDto": {
+        "type": "object",
+        "properties": {
+          "feedId": {
+            "type": "string",
+            "description": "The provider's id for the team."
+          },
+          "name": {
+            "description": "The team's name where it is one of the Season's teams; null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "feedId",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "One team of a feed game."
+      },
+      "SeasonSlotGameDto": {
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "string",
+            "description": "The provider's id for the game: what a root admin confirms."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The game's start, as the feed dates it."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "feedId": {
+                  "type": "string",
+                  "description": "The provider's id for the team."
+                },
+                "name": {
+                  "description": "The team's name where it is one of the Season's teams; null otherwise.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "feedId",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "One team of a feed game."
+            },
+            "description": "Its teams, as the feed sends them."
+          },
+          "seasonSlotId": {
+            "description": "The Season slot it is confirmed on (SportLeagueSeasonSlotDto.id); null while it is on none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "proposed": {
+            "type": "boolean",
+            "description": "Whether the slot's window holds its start: a proposal only, which places nothing."
+          }
+        },
+        "required": [
+          "gameId",
+          "startsAt",
+          "teams",
+          "seasonSlotId",
+          "proposed"
+        ],
+        "additionalProperties": false,
+        "description": "One of the Season's feed games with no place of its own."
+      },
+      "SeasonSlotGamesDto": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season slot (SportLeagueSeasonSlotDto.id)."
+          },
+          "confirmable": {
+            "type": "boolean",
+            "description": "Whether the league's provider places the slot by confirmed games: only such a slot takes them."
+          },
+          "editable": {
+            "type": "boolean",
+            "description": "Whether a root admin can set its games now: a confirmable slot, until the event playing it is released."
+          },
+          "windowStartsAt": {
+            "description": "The start of the slot's window, which proposes games; null while it has none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "windowEndsAt": {
+            "description": "The end of the slot's window, exclusive; null while it has none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "gameId": {
+                  "type": "string",
+                  "description": "The provider's id for the game: what a root admin confirms."
+                },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "The game's start, as the feed dates it."
+                },
+                "teams": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "feedId": {
+                        "type": "string",
+                        "description": "The provider's id for the team."
+                      },
+                      "name": {
+                        "description": "The team's name where it is one of the Season's teams; null otherwise.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "feedId",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One team of a feed game."
+                  },
+                  "description": "Its teams, as the feed sends them."
+                },
+                "seasonSlotId": {
+                  "description": "The Season slot it is confirmed on (SportLeagueSeasonSlotDto.id); null while it is on none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "proposed": {
+                  "type": "boolean",
+                  "description": "Whether the slot's window holds its start: a proposal only, which places nothing."
+                }
+              },
+              "required": [
+                "gameId",
+                "startsAt",
+                "teams",
+                "seasonSlotId",
+                "proposed"
+              ],
+              "additionalProperties": false,
+              "description": "One of the Season's feed games with no place of its own."
+            },
+            "description": "The Season's feed games with no place of their own, by start, read from the provider now; empty for a slot that is not confirmable."
+          }
+        },
+        "required": [
+          "seasonSlotId",
+          "confirmable",
+          "editable",
+          "windowStartsAt",
+          "windowEndsAt",
+          "games"
+        ],
+        "additionalProperties": false,
+        "description": "A Season slot's confirmed games and the feed games it can take."
+      },
+      "SeasonSlotGamesResponse": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "object",
+            "properties": {
+              "seasonSlotId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season slot (SportLeagueSeasonSlotDto.id)."
+              },
+              "confirmable": {
+                "type": "boolean",
+                "description": "Whether the league's provider places the slot by confirmed games: only such a slot takes them."
+              },
+              "editable": {
+                "type": "boolean",
+                "description": "Whether a root admin can set its games now: a confirmable slot, until the event playing it is released."
+              },
+              "windowStartsAt": {
+                "description": "The start of the slot's window, which proposes games; null while it has none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "windowEndsAt": {
+                "description": "The end of the slot's window, exclusive; null while it has none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "games": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "gameId": {
+                      "type": "string",
+                      "description": "The provider's id for the game: what a root admin confirms."
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "The game's start, as the feed dates it."
+                    },
+                    "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "feedId": {
+                            "type": "string",
+                            "description": "The provider's id for the team."
+                          },
+                          "name": {
+                            "description": "The team's name where it is one of the Season's teams; null otherwise.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "feedId",
+                          "name"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One team of a feed game."
+                      },
+                      "description": "Its teams, as the feed sends them."
+                    },
+                    "seasonSlotId": {
+                      "description": "The Season slot it is confirmed on (SportLeagueSeasonSlotDto.id); null while it is on none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "proposed": {
+                      "type": "boolean",
+                      "description": "Whether the slot's window holds its start: a proposal only, which places nothing."
+                    }
+                  },
+                  "required": [
+                    "gameId",
+                    "startsAt",
+                    "teams",
+                    "seasonSlotId",
+                    "proposed"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One of the Season's feed games with no place of its own."
+                },
+                "description": "The Season's feed games with no place of their own, by start, read from the provider now; empty for a slot that is not confirmable."
+              }
+            },
+            "required": [
+              "seasonSlotId",
+              "confirmable",
+              "editable",
+              "windowStartsAt",
+              "windowEndsAt",
+              "games"
+            ],
+            "additionalProperties": false,
+            "description": "A Season slot's confirmed games and the feed games it can take."
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "additionalProperties": false
+      },
+      "SetSeasonSlotGamesRequest": {
+        "type": "object",
+        "properties": {
+          "gameIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Every game the slot holds, by the provider's id (SeasonSlotGameDto.gameId): the slot keeps exactly these, and one confirmed on another slot moves here. Empty takes every game off it."
+          }
+        },
+        "required": [
+          "gameIds"
         ],
         "additionalProperties": false
       },
@@ -83777,7 +84171,8 @@
               "STATS_CHANGED_AFTER_SETTLEMENT",
               "BRACKET_SEATS_EMPTY",
               "BRACKET_SEATS_UNREADABLE",
-              "PLAYER_RATING_HISTORY_MISSING"
+              "PLAYER_RATING_HISTORY_MISSING",
+              "GAME_PLACEMENT_CONFLICT"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -84202,7 +84597,8 @@
                     "STATS_CHANGED_AFTER_SETTLEMENT",
                     "BRACKET_SEATS_EMPTY",
                     "BRACKET_SEATS_UNREADABLE",
-                    "PLAYER_RATING_HISTORY_MISSING"
+                    "PLAYER_RATING_HISTORY_MISSING",
+                    "GAME_PLACEMENT_CONFLICT"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -84480,7 +84876,8 @@
                   "STATS_CHANGED_AFTER_SETTLEMENT",
                   "BRACKET_SEATS_EMPTY",
                   "BRACKET_SEATS_UNREADABLE",
-                  "PLAYER_RATING_HISTORY_MISSING"
+                  "PLAYER_RATING_HISTORY_MISSING",
+                  "GAME_PLACEMENT_CONFLICT"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },
@@ -96052,7 +96449,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.",
+        "description": "Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.",
         "requestBody": {
           "required": true,
           "content": {
@@ -96201,7 +96598,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238). Root admin only.",
+        "description": "Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league's correction window, whose Season facts a sync must not rewrite (#2357). Root admin only.",
         "parameters": [
           {
             "schema": {
@@ -98030,7 +98427,7 @@
         "tags": [
           "Events"
         ],
-        "description": "A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, each seated team's field row takes its seat's seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.",
+        "description": "A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.",
         "requestBody": {
           "required": true,
           "content": {
@@ -98126,6 +98523,99 @@
         }
       }
     },
+    "/api/v1/events/seasons/{sportLeagueSeasonId}/teams": {
+      "put": {
+        "operationId": "setSeasonTeams",
+        "summary": "Set a Season's teams",
+        "tags": [
+          "Events"
+        ],
+        "description": "A root admin sets teams of a Season, each in one of its league's conferences and optionally a division of it (10h.2c.5), all or none: the teams a bracket seat can hold. The team sync writes them for a synced league, and its next run wins over this write there; this is how test data, which no sync fills, gets them before its seats are set. Teams left out keep their rows; a team listed again moves to the conference and division given. Answers every team of the Season, by name. The change and who made it are logged. A fixed number of statements however many teams, but one per team moved. 404 SPORT_LEAGUE_SEASON_NOT_FOUND. 422 SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the league's teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE. Root admin only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeasonTeamsRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueSeasonId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonTeamListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/season-slots/{seasonSlotId}/bracket-seats/provider-seeds": {
       "post": {
         "operationId": "loadSeasonSlotProviderSeeds",
@@ -98152,6 +98642,180 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SeasonSlotBracketSeatsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/season-slots/{seasonSlotId}/games": {
+      "get": {
+        "operationId": "getSeasonSlotGames",
+        "summary": "Get a Season slot's confirmed games",
+        "tags": [
+          "Events"
+        ],
+        "description": "The games a root admin confirmed on one Season slot (#2349), with every game of the Season's feed that names no place of its own (a bowl, a conference title game), read from the provider now: each with its start, its teams, the slot it is confirmed on, and whether this slot's window proposes it. A game with no code is placed only by confirmation, never by its date, so these are what a root admin chooses from. A slot its provider places by code or seat is not `confirmable` and lists no games. 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season, and PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the events sync. Root admin only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSlotGamesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setSeasonSlotGames",
+        "summary": "Confirm a Season slot's games",
+        "tags": [
+          "Events"
+        ],
+        "description": "A root admin confirms the games one Season slot holds (#2349), from the published bowl and title-game schedule, by hand or through the skill: the slot keeps exactly `gameIds`, and a listed game confirmed on another slot moves here. The next events sync (or Sync now) places exactly these games and makes or keeps the slot's event; its field sync then makes the event's Matches from them. The sync never moves a confirmed game: a playoff slot that later seats its teams raises a GAME_PLACEMENT_CONFLICT finding instead. The change and who made it are logged. 404 and 422 as the read. 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or when a listed game is confirmed on another slot whose event is released (nothing changes). 422 SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season's feed games with no place of its own. Root admin only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeasonSlotGamesRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSlotGamesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }

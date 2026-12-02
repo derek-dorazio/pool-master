@@ -300,6 +300,10 @@ function templateOffersSpread(template: Pick<ContestConfigTemplate, 'configJson'
   return configJson.contestType === ContestType.PICK_EM && configJson.againstTheSpread;
 }
 
+/**
+ * Owns a contest's configuration and setup checks (templates, coverage, year limits); every setup
+ * path goes through it.
+ */
 export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
   private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;

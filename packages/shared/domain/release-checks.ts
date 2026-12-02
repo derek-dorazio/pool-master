@@ -31,6 +31,7 @@ const PAIRING_NEEDS_SEEDS: Readonly<Record<SlotPairing, boolean>> = {
   [SlotPairing.RESEEDED]: true,
 };
 
+/** Whether a slot pairing needs seeds to be set before release. */
 export function pairingNeedsSeeds(pairing: SlotPairing): boolean {
   return PAIRING_NEEDS_SEEDS[pairing];
 }

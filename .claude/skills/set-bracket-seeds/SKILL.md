@@ -1,6 +1,6 @@
 ---
 name: set-bracket-seeds
-description: Setting a postseason's bracket seeds — load them from a provider that sends them, or read the empty seats, find each seed in the league's published bracket, write them through the root admin API (or a migration for test data), and check the finding and the ready check clear. Use when a BRACKET_SEATS_EMPTY finding is open, an event's SEATS_FILLED ready check fails, or a league publishes its playoff bracket.
+description: Setting a postseason's bracket seeds, and confirming the games of a slot the feed names no place for (bowls, conference title games) — load seeds from a provider that sends them, or read the empty seats or the slot's feed games, find each in the league's published bracket or schedule, write them through the root admin API (or a migration for test data), and check the findings and the ready check clear. Use when a BRACKET_SEATS_EMPTY or GAMES_UNPLACED finding is open, an event's SEATS_FILLED ready check fails, or a league publishes its playoff bracket or its bowl and title-game schedule.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Bash]
 ---
@@ -49,12 +49,49 @@ inferred*).
    and its `SEATS_FILLED` ready check passes. Open the Bracket tab and compare each first-round
    pairing with the published bracket.
 
+## Confirming a slot's games
+
+A feed that names no place for a game (a season's bowls, a weekend of conference title games)
+sends it with no code, and the sync never places such a game by its date: a title game and an
+Army-Navy game share a weekend, and a CFP game before its seats are set falls in the bowls' dates.
+Each game is placed only on the slot a root admin confirms it on; until then it is unplaced, under
+the Season's `GAMES_UNPLACED` finding. A CFP game needs no confirming: its seats place it.
+
+**After the release that brought explicit placement deploys, confirm every bowls and title-games
+slot of the current Season before its first game.** That deploy deleted the games the sync had
+placed by date in every slot whose event was still a draft, so those slots hold nothing until
+their games are confirmed. A slot whose event was already released kept its games.
+
+1. **Read the slot's feed games.** `GET /api/v1/events/season-slots/:seasonSlotId/games` for each
+   bowls or title-games slot. `confirmable: false` means its provider places it by code or seat,
+   so it takes no games here. `games` lists every game of the Season's feed with no code, read from
+   the provider now: its `gameId`, start, teams, the slot it is confirmed on, and `proposed` when
+   the slot's window holds its start. A proposal is only a starting point.
+2. **Match each game to the published schedule.** Use the league's own list of that Season's bowls
+   or title games. Match a game by its two teams and its date, never by being in the window: drop
+   the Army-Navy game from the title games, and every CFP game from the bowls. Show the slot's list
+   (date, teams, game id) before the write, and ask when a line could be two games or none.
+3. **Write the slot's games.** `PUT` the same path with `{ gameIds: [...] }`: the slot keeps
+   exactly these, and a game confirmed on another slot moves here. An id that is not one of the
+   Season's feed games with no code is refused (422 `SEASON_SLOT_GAME_NOT_IN_FEED`), and so is a
+   slot placed by code or seat (409). Once the event playing the slot is released its games are
+   locked (409 `SPORT_EVENT_GAMES_LOCKED`).
+4. **Sync.** The league's next events sync, or Sync now, places exactly the confirmed games, makes
+   or keeps the slot's event and dates the slot; its field sync makes the event's Matches from them.
+   Check the `GAMES_UNPLACED` finding now counts only games no slot should hold.
+5. **Watch for a conflict.** The sync never moves a confirmed game. If a playoff slot later seats a
+   confirmed game's teams, a `GAME_PLACEMENT_CONFLICT` WARNING names the game: take it off the slot
+   it was confirmed on with another `PUT`. Once the event playing that slot is released its games
+   are locked, and a `PUT` that would move the game off it answers 409 `SPORT_EVENT_GAMES_LOCKED`:
+   the game stays where it was confirmed, the warning stays open, and the playoff slot's event plays
+   without that game. Raise it with the owner rather than working around the lock.
+
 ## Traps
 
-- **Never type a seed onto a synced event's field row.** The field grid refuses it
-  (`SPORT_EVENT_SEEDS_FROM_FEED`): a synced event's field seeds are the feed's. A missing seed is
-  a seat, and setting the seat gives the team's field row that seed, which seed tiers, prices,
-  the upset bonus and the `SEEDS_PRESENT` ready check read.
+- **Never type a seed onto a seated event's field row.** The field grid refuses it
+  (`SPORT_EVENT_SEEDS_FROM_SEATS`, or `SPORT_EVENT_SEEDS_FROM_FEED` on a synced event). A seed is
+  a seat, and the team's field row is read with its seat's seed, which seed tiers, prices,
+  the upset bonus and the bracket read; `SEATS_FILLED` is a seated event's one seed check.
 - **A load from the provider overwrites the seats it seeds.** A seat the provider seeds nowhere
   keeps its team, but one it seeds takes the provider's team. Load first, then correct.
 - **Test data goes in through the API or a migration**, never by hand in the database

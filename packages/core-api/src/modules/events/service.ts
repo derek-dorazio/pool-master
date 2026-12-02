@@ -178,8 +178,10 @@ export interface ProviderSeasonImport {
   unmatched: Array<{ code: string; eventName: string }>;
   /** Each place the slot mappings placed games in, with the name of the event they are in (#2012). */
   placed: Array<ProviderSlotPlay & { eventName: string }>;
-  /** Each game with no code that no slot's window holds, with its event's name: not synced (#2012). */
+  /** Each game with no code no slot confirms or seats, with its event's name: not synced (#2012, #2349). */
   unplaced: Array<ProviderSlotPlay & { eventName: string }>;
+  /** Each confirmed game a seated playoff slot would also take: kept where it was confirmed, and reported (#2349). */
+  conflicted: Array<ProviderSlotPlay & { eventName: string }>;
   /**
    * The keys of the slots placed by date window that still need their dates after this import
    * (#2012, #1924); null when the Season has no slot placed by date window.
@@ -276,6 +278,10 @@ function isDateOnlyPlaceholder(start: Date): boolean {
   return start.getUTCHours() === 12 && start.getUTCMinutes() === 0 && start.getUTCSeconds() === 0 && start.getUTCMilliseconds() === 0;
 }
 
+/**
+ * Owns sport events: creation, reads, updates, release and deletion; status moves go through
+ * `EventLifecycleService`.
+ */
 export class SportEventService {
   constructor(private readonly deps: SportEventServiceDeps) {}
 
@@ -442,14 +448,8 @@ export class SportEventService {
     const rescheduledEventIds = new Set<string>();
     const confirmedWindows = new Set<string>();
     const placed: ProviderSeasonImport['placed'] = [];
-    /**
-     * The provider games each matched rest-of-phase slot now holds, for a feed that names its games
-     * (#2154): its event's Matches and field come from them. A date-window slot's event is a bracket
-     * on the seeds placed on it, whose games link by their teams, so it records none.
-     */
-    const placedGames = new Map<string, string[]>();
-    let namesGames = false;
     const unplaced: ProviderSeasonImport['unplaced'] = [];
+    const conflicted: ProviderSeasonImport['conflicted'] = [];
     /** Slots an event of this slate takes, so a second provider event cannot take one too. */
     const taken = new Set(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.seasonSlotId])));
     for (const providerEvent of providerEvents) {
@@ -467,19 +467,17 @@ export class SportEventService {
         const linkedId = linkedIn(eventGroupOf(slot));
         return (linkedId === undefined ? undefined : fields.get(linkedId)) ?? new Set<string>();
       };
-      const { matched, unmatched: missed, unplaced: unplacedGames } = matchProviderSlots(providerEvent.providerSlots, slots, fieldOf);
-      if (providerEvent.providerSlots.some((play) => play.gameIds !== undefined)) namesGames = true;
+      const { matched, unmatched: missed, unplaced: unplacedGames, conflicted: conflictedGames } = matchProviderSlots(providerEvent.providerSlots, slots, fieldOf);
       for (const play of missed) {
         // A tournament name matching handled is reported by its name, not again by its code.
         if (!unmatched.has(play.code) && !named.handledCodes.has(play.code)) unmatched.set(play.code, { code: play.code, eventName: name });
       }
       unplaced.push(...unplacedGames.map((game) => ({ ...game, eventName: name })));
-      for (const { slot, play, fromGames, games } of matched) {
+      conflicted.push(...conflictedGames.map((game) => ({ ...game, eventName: name })));
+      for (const { slot, play, fromGames } of matched) {
         placed.push({ ...play, eventName: name });
         const playName = syncedEventName(slot, play);
         if (slot.sportEventId !== null && playName !== null) slotEventNames.set(slot.sportEventId, playName);
-        const gameIds = games.flatMap((game) => game.gameIds ?? []);
-        if (slot.restOfPhase) placedGames.set(slot.seasonSlotId, [...(placedGames.get(slot.seasonSlotId) ?? []), ...gameIds]);
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
         const change = slotDatesChange(slot, play);
@@ -551,9 +549,6 @@ export class SportEventService {
       eventSlots,
       slotDates,
       confirmedWindows: [...confirmedWindows],
-      placedGames: namesGames
-        ? { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: input.sportLeagueProviderMappingId, bySlot: [...placedGames].map(([seasonSlotId, externalIds]) => ({ seasonSlotId, externalIds })) }
-        : null,
     });
     rescheduled.queued();
     // A slate's events are found by Season and slot, so an id one still holds at this provider (an
@@ -596,7 +591,7 @@ export class SportEventService {
       ...slotEventNames,
       ...written.flatMap(({ event }, index) => (editionNames[index] === null ? [] : [[event.id, editionNames[index]] as const])),
     ]);
-    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents };
+    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents };
   }
 
   /**

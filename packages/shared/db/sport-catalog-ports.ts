@@ -213,7 +213,7 @@ export interface SportEventReleaseFacts {
   contestSetupCount: number;
   /** The active tiered and budget setups covering one of the event's slots: those the field's tiers and prices serve. */
   rosterSetupCount: number;
-  /** Active field participants with no seed; 0 unless asked for an event that pairs by seed (#2049). */
+  /** Active field participants with no seed; 0 unless asked for an unseated event that pairs by seed (#2049, #2182). */
   unseededParticipantCount: number;
   /** Seats of the event's Season bracket holding no team; null when none of its slots has a seat (#2182). */
   emptySeatCount: number | null;
@@ -469,8 +469,13 @@ export interface SportEventParticipantRepository {
   findById(id: string): Promise<SportEventParticipant | null>;
   /** The rows with these ids, in no set order; an id with no row is left out (#1201). */
   findByIds(ids: readonly string[]): Promise<SportEventParticipant[]>;
-  /** Ordered by seed, unseeded last. */
+  /**
+   * Ordered by seed, unseeded last. A seated event's rows carry their Season seats' seeds (#2182,
+   * 10h.2c.5), as every read of a field row does.
+   */
   findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
+  /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
+  isSeated(sportEventId: string): Promise<boolean>;
   /** Several events' fields in one read (#1201), each event's ordered by seed, unseeded last. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /**
@@ -954,6 +959,24 @@ export interface SportLeagueSeasonRepository {
    * its games.
    */
   recordSyncedSlots(input: SyncedSlotsRecord): Promise<void>;
+  /**
+   * What a root admin confirms a Season slot's games from (#2349), in a fixed number of reads: the
+   * slot, whether its league's selected provider mapping places it by confirmation, the provider's id
+   * for its Season, the games confirmed on the Season's slots and the Season's teams' feed ids. Null
+   * for an unknown slot.
+   */
+  findSlotGameChoices(seasonSlotId: string): Promise<SeasonSlotGameChoices | null>;
+  /**
+   * A root admin's confirmation of the provider games a Season slot holds (#2349), in one
+   * transaction: the slot keeps only these games, and a listed game confirmed on another slot of the
+   * provider mapping moves here. The events sync places a game with no code only so, and never moves one.
+   */
+  setSlotGames(input: {
+    sportLeagueId: string;
+    sportLeagueProviderMappingId: string;
+    seasonSlotId: string;
+    externalIds: readonly string[];
+  }): Promise<void>;
 }
 
 /**
@@ -996,22 +1019,32 @@ export interface NameMatchedSlotsRecord {
   creates: ReadonlyArray<{ slotDefinitionId: string; code: string }>;
 }
 
+/** A Season slot as a root admin confirms its games (#2349): `findSlotGameChoices`. */
+export interface SeasonSlotGameChoices {
+  seasonSlotId: string;
+  sportLeagueId: string;
+  /** The league's selected provider mapping and its id for the Season; null without a mapping. */
+  provider: { sportLeagueProviderMappingId: string; providerSeasonId: string | null } | null;
+  /** Whether that mapping places the slot by confirmation (REST_OF_PHASE): only such a slot takes confirmed games. */
+  confirmable: boolean;
+  /** The slot's window, which proposes games; null while it has none. */
+  window: { startsAt: Date; endsAt: Date } | null;
+  /** The event playing the slot; null while none does. */
+  event: { id: string; isDraft: boolean } | null;
+  /** Each game confirmed on a slot of the Season under the mapping, by the provider's game id: that slot. */
+  confirmed: ReadonlyMap<string, string>;
+  /** The slots among `confirmed`'s whose event is released: their games are locked, so no confirmation moves one off them. */
+  lockedSlotIds: ReadonlySet<string>;
+  /** The Season's teams' names, by the provider's feed id. */
+  teamNames: ReadonlyMap<string, string>;
+}
+
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
   slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
-  /**
-   * The provider's games each slot now holds (#2154), for a sync whose feed names its games: each
-   * listed game moves to its slot, and a listed slot keeps only its listed games. Null when the feed
-   * names no game ids.
-   */
-  placedGames?: {
-    sportLeagueId: string;
-    sportLeagueProviderMappingId: string;
-    bySlot: ReadonlyArray<{ seasonSlotId: string; externalIds: readonly string[] }>;
-  } | null;
   /** The jobs the write carries (#2015): a slot moved later reopens its live contests. */
   jobs?: readonly BackgroundJobRequest[];
 }

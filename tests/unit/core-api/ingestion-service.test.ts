@@ -66,7 +66,7 @@ describe('IngestionService manual sync submission', () => {
 
     it('queues a Season slate\'s event, which holds no id of its own, for its Season\'s provider id, and refuses one with no Season id to read it by with 409 EVENT_NOT_LINKED', async () => {
       const slotFound = event({ providerMappings: [] });
-      const scope = { providerLeagueCode: 'NFL', providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', providerSlotCodes: ['REG:5'] };
+      const scope = { providerLeagueCode: 'NFL', providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', slotCodes: [{ seasonSlotId: 'slot-REG:5', code: 'REG:5' }] };
       const withSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue(scope));
       const withoutSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue({ ...scope, providerSeasonId: null }));
 

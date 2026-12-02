@@ -29,6 +29,7 @@ export interface CsvImportResult {
   duplicates: string[];
 }
 
+/** Imports a league's members from CSV. */
 export class BulkService {
   constructor(
       private readonly leagueRepo: LeagueRepository,

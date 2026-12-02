@@ -34,6 +34,7 @@ import type { UserService, UserWriteActor } from './user-service';
 /** `me` is the caller. Every other value is a user id the authority rules then check. */
 const SELF = 'me';
 
+/** The user route handlers, account and root admin alike; each calls `UserService`. */
 export function createUserHandlers(
   userService: UserService,
   authService: AuthService,

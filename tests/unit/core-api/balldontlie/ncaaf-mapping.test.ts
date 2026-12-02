@@ -80,7 +80,7 @@ describe('a college football season as one provider event', () => {
     expect(() => toCfpEvent(CFP_2025, [undated])).toThrow(BalldontlieContractError);
   });
 
-  it('names each team its games have once, by the feed\'s raw id', () => {
+  it('names each team its games have once, by the feed\'s raw id, with no status the feed does not state', () => {
     const teams = teamsOfGames(season2025);
     expect(new Set(teams.map((team) => team.externalId)).size).toBe(teams.length);
     expect(teams.find((team) => team.externalId === '93')).toEqual({
@@ -88,7 +88,6 @@ describe('a college football season as one provider event', () => {
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
       name: 'Navy Midshipmen',
-      status: 'ACTIVE',
       abbreviation: 'NAVY',
       conference: { providerCode: 'American' },
       metadata: {},

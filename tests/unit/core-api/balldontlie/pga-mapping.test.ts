@@ -109,7 +109,6 @@ describe('BALLDONTLIE PGA field to participants', () => {
       firstName: 'Scottie',
       lastName: 'Scheffler',
       nationality: 'USA',
-      status: 'ACTIVE',
       ranking: 1,
       metadata: { competitorId: 5103 },
     });
@@ -154,20 +153,20 @@ describe('BALLDONTLIE PGA results to golf round updates', () => {
   it('marks rounds before the current one FINISHED and the current one still being played (no side status) with the holes played', () => {
     const updates = toGolfRoundUpdates(bmw, [resultFor(liveResults, 185)]);
     expect(updates).toEqual([
-      { participantExternalId: '185', round: 1, strokes: 65, scoreToPar: -5, status: GameSideStatus.FINISHED },
-      { participantExternalId: '185', round: 2, strokes: 66, scoreToPar: -4, status: GameSideStatus.FINISHED },
-      { participantExternalId: '185', round: 3, strokes: 67, scoreToPar: -3, status: null, thru: 12 },
+      { participantExternalId: '185', round: 1, strokes: 65, scoreToPar: -5, place: { position: 1, tied: false }, status: GameSideStatus.FINISHED },
+      { participantExternalId: '185', round: 2, strokes: 66, scoreToPar: -4, place: { position: 1, tied: false }, status: GameSideStatus.FINISHED },
+      { participantExternalId: '185', round: 3, strokes: 67, scoreToPar: -3, place: { position: 1, tied: false }, status: null, thru: 12 },
     ]);
   });
 
   it('reads thru "F" as the current round finished', () => {
     const updates = toGolfRoundUpdates(bmw, [resultFor(liveResults, 75)]);
-    expect(updates.at(-1)).toEqual({ participantExternalId: '75', round: 3, strokes: 67, scoreToPar: -3, status: GameSideStatus.FINISHED });
+    expect(updates.at(-1)).toEqual({ participantExternalId: '75', round: 3, strokes: 67, scoreToPar: -3, place: { position: 2, tied: true }, status: GameSideStatus.FINISHED });
   });
 
   it('reads a back-nine start ("4*") as four holes played, keeping a par-relative score that has no strokes yet', () => {
     const updates = toGolfRoundUpdates(bmw, [resultFor(liveResults, 3)]);
-    expect(updates.at(-1)).toEqual({ participantExternalId: '3', round: 3, strokes: null, scoreToPar: 0, status: null, thru: 4 });
+    expect(updates.at(-1)).toEqual({ participantExternalId: '3', round: 3, strokes: null, scoreToPar: 0, place: { position: 2, tied: true }, status: null, thru: 4 });
   });
 
   it('reads a hole count as the round under way through those holes, leaving how many a round has to its slot, and a missing thru as under way', () => {
@@ -175,7 +174,15 @@ describe('BALLDONTLIE PGA results to golf round updates', () => {
     expect(toGolfRoundUpdates(bmw, [{ ...scheffler, thru: '18' }]).at(-1)).toMatchObject({ status: null, thru: 18 });
     expect(toGolfRoundUpdates(bmw, [{ ...scheffler, thru: '19' }]).at(-1)).toMatchObject({ status: null, thru: 19 });
     const noThru = toGolfRoundUpdates(bmw, [{ ...scheffler, thru: null }]).at(-1);
-    expect(noThru).toEqual({ participantExternalId: '185', round: 3, strokes: 67, scoreToPar: -3, status: null });
+    expect(noThru).toEqual({ participantExternalId: '185', round: 3, strokes: 67, scoreToPar: -3, place: { position: 1, tied: false }, status: null });
+  });
+
+  it('carries the place a position states on each of the golfer\'s rounds, tied when it shows a "T", and none for a golfer with no position yet', () => {
+    const scheffler = resultFor(liveResults, 185);
+    const places = (position: string | null) => toGolfRoundUpdates(bmw, [{ ...scheffler, position }]).map((update) => update.place);
+    expect(places('7')).toEqual([{ position: 7, tied: false }, { position: 7, tied: false }, { position: 7, tied: false }]);
+    expect(places('T12')).toEqual([{ position: 12, tied: true }, { position: 12, tied: true }, { position: 12, tied: true }]);
+    expect(places(null)).toEqual([undefined, undefined, undefined]);
   });
 
   it('marks a golfer who missed the cut on their last played round and sends no unplayed rounds', () => {

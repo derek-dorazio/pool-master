@@ -122,6 +122,7 @@ export type InvitationServiceDeps = InvitationServiceBaseDeps & (
   | { email?: undefined; invitationEmails?: undefined }
 );
 
+/** Owns league invitations: email invitations, invite links and accepting them. */
 export class InvitationService {
   private readonly logger?: FastifyBaseLogger;
   private readonly appBaseUrl: string;

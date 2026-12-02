@@ -5,6 +5,7 @@ import type { SquadService } from './service';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 
+/** The squad route handlers; each calls `SquadService`. */
 export function createSquadHandlers(service: SquadService) {
   return {
     listSquads: async (

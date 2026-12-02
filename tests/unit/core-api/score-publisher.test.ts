@@ -103,6 +103,8 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
             { id: 'sep-rory', participantId: 'pp-rory' },
           ]),
         },
+        // A golf event has no Season seats, so its field rows keep their own seeds.
+        sportLeagueSeasonCompetitionSlotBracketSeat: { findMany: jest.fn().mockResolvedValue([]) },
         sportEventParticipantRound: {
           upsert: jest.fn().mockResolvedValue({}),
           findMany: jest.fn(),

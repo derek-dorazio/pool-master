@@ -11,6 +11,7 @@ import { createSessionCookieHeaders } from '../../core/session-cookies';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 
+/** The squad owner invitation route handlers; each calls `SquadOwnerInvitationService`. */
 export function createSquadOwnerInvitationHandlers(
   service: SquadOwnerInvitationService,
   /**

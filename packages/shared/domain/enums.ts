@@ -1226,11 +1226,11 @@ export const ProviderSyncFindingKind = {
    */
   SLOT_OUTSIDE_SEASON: 'SLOT_OUTSIDE_SEASON',
   /**
-   * The events sync read games whose feed names no place for them (no round or week) that no
-   * Season slot's date window holds (#2012): they are not synced. INFO, since a feed with no round
-   * marker lists every game of its days (college football's other bowls); inclusion only. Only
-   * games inside the Season's span count. Subject: league, Provider and the provider's id for the
-   * Season.
+   * The events sync read games whose feed names no place for them (no round or week) that no root
+   * admin confirmed on a Season slot and no seat places (#2012, #2349): they are not synced until a
+   * root admin confirms a slot's games. INFO, since a feed with no round marker lists every game of
+   * its days (college football's other bowls); inclusion only. Only games inside the Season's span
+   * count. Subject: league, Provider and the provider's id for the Season.
    */
   GAMES_UNPLACED: 'GAMES_UNPLACED',
   /**
@@ -1386,6 +1386,13 @@ export const ProviderSyncFindingKind = {
    * that finds the history resolves it.
    */
   PLAYER_RATING_HISTORY_MISSING: 'PLAYER_RATING_HISTORY_MISSING',
+  /**
+   * A game a root admin confirmed on one Season slot whose teams a playoff slot holding it has since
+   * seated (#2349): the game stays where it was confirmed, never moved by the sync. WARNING until a
+   * root admin confirms it elsewhere or takes it off. Subject: league, Provider and the provider's
+   * game id.
+   */
+  GAME_PLACEMENT_CONFLICT: 'GAME_PLACEMENT_CONFLICT',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2143,6 +2150,7 @@ export type OptionalEmailCategory = (typeof OptionalEmailCategory)[keyof typeof 
 /** No natural order: A to Z by its display strings. */
 export const OptionalEmailCategoryOrder = alphabeticalOrder('OptionalEmailCategory');
 
+/** Whether a member can turn this email category off. */
 export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {
   return Object.values<EmailCategory>(OptionalEmailCategory).includes(category);
 }
@@ -2732,6 +2740,7 @@ export const HALL_OF_LAME_RECORD_TYPES: readonly RecordType[] = [
   RecordType.LONGEST_DROUGHT,
 ];
 
+/** Whether a record type belongs to the Hall of Lame. */
 export function isHallOfLameRecord(type: RecordType): boolean {
   return HALL_OF_LAME_RECORD_TYPES.includes(type);
 }

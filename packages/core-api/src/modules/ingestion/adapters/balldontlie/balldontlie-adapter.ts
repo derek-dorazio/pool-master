@@ -503,9 +503,9 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
    * first enabled league that knows it.
    */
   private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
-    if (scope !== null && scope.providerSlotCodes.length > 0 && scope.providerSeasonId !== null
+    if (scope !== null && scope.slotCodes.length > 0 && scope.providerSeasonId !== null
       && this.servesLeague(scope.providerLeagueCode) && Object.hasOwn(this.slotGameLeagues, scope.providerLeagueCode)) {
-      return this.slotGameLeagues[scope.providerLeagueCode].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.providerSlotCodes));
+      return this.slotGameLeagues[scope.providerLeagueCode].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
     }
     for (const league of this.leagues) {
       const event = league.reader.event(eventId);

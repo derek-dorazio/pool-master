@@ -12,6 +12,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerReader } from '@poolmaster/shared/db';
 import type { CustomerLeague, CustomerLeagueOwner, CustomerUser } from '@poolmaster/shared/domain';
 
+/** Reads the root admin's Customers grids, whole; it writes nothing. */
 export class CustomerService {
   constructor(private readonly deps: {
     reader: CustomerReader;

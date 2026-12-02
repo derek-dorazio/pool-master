@@ -11,6 +11,7 @@ export interface SportEventContestServiceDeps {
   reader: SportEventContestReader;
 }
 
+/** Reads every customer contest on one event for the root admin; it writes nothing. */
 export class SportEventContestService {
   constructor(private readonly deps: SportEventContestServiceDeps) {}
 

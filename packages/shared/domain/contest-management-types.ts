@@ -1,3 +1,5 @@
+/** Domain types for contest setup: the events a contest can run on and their configuration. */
+
 import type {
   TemplateCoverageMode,
   LeaguePhase,
@@ -77,6 +79,12 @@ export interface SportEvent extends DomainEntity {
   syncProviderId?: string;
   /** That provider's name (#1999), read with it; absent with it. */
   syncProviderName?: string;
+  /**
+   * How long after it completes the provider still corrects the event, in hours (#2357): its
+   * league's provider league's `statCorrectionHours`, read with the provider; absent when no
+   * provider syncs the league.
+   */
+  syncCorrectionHours?: number;
   /** False stops the lifecycle scheduler moving this event's status. */
   autoLifecycleEnabled: boolean;
   /**

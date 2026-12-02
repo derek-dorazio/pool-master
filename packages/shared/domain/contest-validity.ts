@@ -18,6 +18,7 @@ export const LEAGUE_PLAY_BY_SCORING_FAMILY = {
 
 /** Whether a sport league of this scoring family may field these participants in games of this match format. */
 // poolmaster-allow-test-export: sport leagues are written only by migrations, so the reference-data test that checks every seeded league is its reader
+/** Whether a scoring family can score a league of this participant type and match format. */
 export function isLeaguePlayValid(scoringFamily: ScoringFamily, participantType: ParticipantType, matchFormat: MatchFormat): boolean {
   const play = LEAGUE_PLAY_BY_SCORING_FAMILY[scoringFamily];
   return (play.matchFormats as readonly MatchFormat[]).includes(matchFormat)
@@ -63,10 +64,12 @@ export type PredictionContestType = {
   [Type in ContestType]: (typeof CONTEST_FORMAT_BY_CONTEST_TYPE)[Type] extends typeof ContestFormat.PREDICTION ? Type : never
 }[ContestType];
 
+/** The contest format a contest type plays; the one mapping. */
 export function contestFormatForContestType(contestType: ContestType): ContestFormat {
   return CONTEST_FORMAT_BY_CONTEST_TYPE[contestType];
 }
 
+/** Whether a contest type picks games rather than a roster. */
 export function isPredictionContestType(contestType: ContestType): contestType is PredictionContestType {
   return contestFormatForContestType(contestType) === ContestFormat.PREDICTION;
 }

@@ -39,6 +39,7 @@ export interface EmailPreferencesServiceOptions {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns a member's email category switches and one-click unsubscribe. */
 export class EmailPreferencesService {
   constructor(private readonly options: EmailPreferencesServiceOptions) {}
 

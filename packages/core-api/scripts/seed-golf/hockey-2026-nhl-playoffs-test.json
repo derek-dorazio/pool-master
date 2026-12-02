@@ -19,7 +19,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-20",
-    "gatheredBy": "load-sport-data, the 2026 Stanley Cup playoffs as played: pairings, division seeds and every series' games won from the NHL's playoff bracket feed, cross-checked against Wikipedia's 2026 Stanley Cup playoffs page, which agrees on every series. A series is one match, its scores the games each side won. Seeds are the NHL's own: the division's first, second and third places are seeds 1-3 and both wild cards are 4. Ranking is regular-season points. Each first-round series' Game 1 puck drop is ESPN's; later rounds' Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The team with home ice hosts. Odds to win are made up.",
+    "gatheredBy": "load-sport-data, the 2026 Stanley Cup playoffs as played: pairings, division seeds and every series' games won from the NHL's playoff bracket feed, cross-checked against Wikipedia's 2026 Stanley Cup playoffs page, which agrees on every series. A series is one match, its scores the games each side won. Seeds are the conference bracket seats' (10h.2c.5): each team's place on the NHL's published bracket, read as the seat lines 1 v 8, 4 v 5, 3 v 6 and 2 v 7 in each conference (the first division's winner 1 and its wild card 8, its second and third places 4 and 5; the other division's winner 3 and its wild card 6, its second and third places 2 and 7). Ranking is regular-season points. Each first-round series' Game 1 puck drop is ESPN's; later rounds' Game 1 dates are Wikipedia's, at an assumed 7 p.m. Eastern. The team with home ice hosts. Odds to win are made up.",
     "sources": [
       {
         "name": "NHL playoff bracket, 2026",
@@ -55,96 +55,112 @@
           "key": "nhl-colorado-avalanche",
           "name": "Colorado Avalanche",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 1
         },
         {
           "key": "nhl-carolina-hurricanes",
           "name": "Carolina Hurricanes",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 2
         },
         {
           "key": "nhl-dallas-stars",
           "name": "Dallas Stars",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 3
         },
         {
           "key": "nhl-buffalo-sabres",
           "name": "Buffalo Sabres",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 4
         },
         {
           "key": "nhl-tampa-bay-lightning",
           "name": "Tampa Bay Lightning",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 5
         },
         {
           "key": "nhl-montreal-canadiens",
           "name": "Montreal Canadiens",
           "countryCode": "CA",
+          "conference": "EAST",
           "ranking": 6
         },
         {
           "key": "nhl-minnesota-wild",
           "name": "Minnesota Wild",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 7
         },
         {
           "key": "nhl-boston-bruins",
           "name": "Boston Bruins",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 8
         },
         {
           "key": "nhl-ottawa-senators",
           "name": "Ottawa Senators",
           "countryCode": "CA",
+          "conference": "EAST",
           "ranking": 9
         },
         {
           "key": "nhl-pittsburgh-penguins",
           "name": "Pittsburgh Penguins",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 10
         },
         {
           "key": "nhl-philadelphia-flyers",
           "name": "Philadelphia Flyers",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 11
         },
         {
           "key": "nhl-vegas-golden-knights",
           "name": "Vegas Golden Knights",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 12
         },
         {
           "key": "nhl-edmonton-oilers",
           "name": "Edmonton Oilers",
           "countryCode": "CA",
+          "conference": "WEST",
           "ranking": 13
         },
         {
           "key": "nhl-anaheim-ducks",
           "name": "Anaheim Ducks",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 14
         },
         {
           "key": "nhl-utah-mammoth",
           "name": "Utah Mammoth",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 15
         },
         {
           "key": "nhl-los-angeles-kings",
           "name": "Los Angeles Kings",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 16
         }
       ],
@@ -169,25 +185,25 @@
             {
               "player": "nhl-tampa-bay-lightning",
               "ranking": 5,
-              "seed": 2,
+              "seed": 4,
               "oddsToWin": 12.0
             },
             {
               "player": "nhl-montreal-canadiens",
               "ranking": 6,
-              "seed": 3,
+              "seed": 5,
               "oddsToWin": 14.0
             },
             {
               "player": "nhl-boston-bruins",
               "ranking": 8,
-              "seed": 4,
+              "seed": 8,
               "oddsToWin": 18.0
             },
             {
               "player": "nhl-carolina-hurricanes",
               "ranking": 2,
-              "seed": 1,
+              "seed": 3,
               "oddsToWin": 6.0
             },
             {
@@ -199,13 +215,13 @@
             {
               "player": "nhl-philadelphia-flyers",
               "ranking": 11,
-              "seed": 3,
+              "seed": 7,
               "oddsToWin": 24.0
             },
             {
               "player": "nhl-ottawa-senators",
               "ranking": 9,
-              "seed": 4,
+              "seed": 6,
               "oddsToWin": 20.0
             },
             {
@@ -217,25 +233,25 @@
             {
               "player": "nhl-dallas-stars",
               "ranking": 3,
-              "seed": 2,
+              "seed": 4,
               "oddsToWin": 8.0
             },
             {
               "player": "nhl-minnesota-wild",
               "ranking": 7,
-              "seed": 3,
+              "seed": 5,
               "oddsToWin": 16.0
             },
             {
               "player": "nhl-los-angeles-kings",
               "ranking": 16,
-              "seed": 4,
+              "seed": 8,
               "oddsToWin": 34.0
             },
             {
               "player": "nhl-vegas-golden-knights",
               "ranking": 12,
-              "seed": 1,
+              "seed": 3,
               "oddsToWin": 26.0
             },
             {
@@ -247,13 +263,13 @@
             {
               "player": "nhl-anaheim-ducks",
               "ranking": 14,
-              "seed": 3,
+              "seed": 7,
               "oddsToWin": 30.0
             },
             {
               "player": "nhl-utah-mammoth",
               "ranking": 15,
-              "seed": 4,
+              "seed": 6,
               "oddsToWin": 32.0
             }
           ],

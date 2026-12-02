@@ -35,6 +35,7 @@ export interface ContestExpansionServiceDeps {
   logger: FastifyBaseLogger;
 }
 
+/** Owns a contest's entry cap and its expansions; read the cap here, never recompute it. */
 export class ContestExpansionService {
   constructor(private readonly deps: ContestExpansionServiceDeps) {}
 

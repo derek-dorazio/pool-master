@@ -240,7 +240,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
 
       expect(scores.category).toBe('GOLF');
       expect(scores.externalEventId).toBe('41');
-      expect(golfRoundsOf(scores)).toContainEqual({ participantExternalId: '185', round: 3, strokes: 67, scoreToPar: -3, status: null, thru: 12 });
+      expect(golfRoundsOf(scores)).toContainEqual({ participantExternalId: '185', round: 3, strokes: 67, scoreToPar: -3, place: { position: 1, tied: false }, status: null, thru: 12 });
       expect(golfRoundsOf(scores)).toContainEqual({ participantExternalId: '10', round: 2, strokes: 73, scoreToPar: 3, status: GameSideStatus.FINISHED, missedCut: true });
       expect(requestLine(harness.api)).toEqual([
         '/pga/v2/tournaments?tournament_ids%5B%5D=41&include_format=true',
