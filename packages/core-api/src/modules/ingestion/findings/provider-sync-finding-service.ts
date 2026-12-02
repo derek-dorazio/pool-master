@@ -372,7 +372,7 @@ export class ProviderSyncFindingService {
    * findings of the kind resolve, only those with one of `providerValues` when given, in one
    * statement. Returns how many did.
    */
-  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues?: readonly string[] }): Promise<number> {
+  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues?: readonly string[]; exceptProviderValues?: readonly string[] }): Promise<number> {
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpen({
@@ -380,6 +380,7 @@ export class ProviderSyncFindingService {
       sportLeagueId: input.sportLeagueId,
       providerId: provider.id,
       ...(input.providerValues !== undefined && { providerValues: input.providerValues }),
+      ...(input.exceptProviderValues !== undefined && { exceptProviderValues: input.exceptProviderValues }),
     }, this.now());
   }
 

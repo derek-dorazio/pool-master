@@ -6,7 +6,7 @@
  * mappings (#2011, `placeSlotsByName`).
  */
 
-import { GameSideStatus, ProviderEventIdKind, Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -67,9 +67,33 @@ export function toSportEvent(tournament: PgaTournament): SportEvent {
     startDate: toUtcDate(tournament.start_date),
     endDate: tournament.end_date ? toUtcDate(tournament.end_date) : undefined,
     rounds: tournament.rounds.length > 0 ? tournament.rounds.length : undefined,
+    format: competitionFormatOf(tournament.format_type),
     // A tournament's code is the vendor's id for it.
     providerSlots: [{ code: String(tournament.id), startsAt: toUtcDate(tournament.start_date), endsAt: toUtcDate(tournament.end_date ?? tournament.start_date) }],
   };
+}
+
+/**
+ * The vendor's `format_type` as a competition format (#2430). A tournament the vendor gives no
+ * format, or one it calls special, is OTHER: never scored until it is placed. A code the vendor
+ * adds is refused by the contract's enum before it gets here.
+ */
+export function competitionFormatOf(formatType: PgaFormatType | null): CompetitionFormat {
+  switch (formatType) {
+    case PgaFormatType.STROKE_PLAY:
+      return CompetitionFormat.INDIVIDUAL_SCORE;
+    case PgaFormatType.MATCH_PLAY:
+      return CompetitionFormat.INDIVIDUAL_MATCH;
+    case PgaFormatType.TEAM_STROKE:
+      return CompetitionFormat.TEAM_SCORE;
+    case PgaFormatType.TEAM_CUP:
+      return CompetitionFormat.TEAM_MATCH;
+    case PgaFormatType.UNKNOWN_SPECIAL_FORMAT:
+    case null:
+      return CompetitionFormat.OTHER;
+    default:
+      return assertNever(formatType);
+  }
 }
 
 /** PoolMaster's golf scoring is individual stroke play; any other format is refused, not approximated. */

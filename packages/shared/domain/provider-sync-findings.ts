@@ -136,6 +136,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: [ProviderSyncFindingAction.RESETTLE],
   [ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED]: [],
   [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: [],
+  [ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -189,6 +190,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   // The feed's own id for the tournament, in providerValue: no row of ours exists yet.
   [ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED]: [],
   [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED]: [],
 };
 
 /**

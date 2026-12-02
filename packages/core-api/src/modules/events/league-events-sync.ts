@@ -341,6 +341,8 @@ export class LeagueEventsSync {
       seasonSlotId,
     })));
     await this.checkRoundsListed(sportLeagueId, providerId, providerEvents, imported.skipped);
+    // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
+    if (providerEvents.some((event) => event.format !== undefined)) await this.checkFormatsScored(sportLeagueId, providerId, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
@@ -380,6 +382,30 @@ export class LeagueEventsSync {
       sportLeagueId,
       providerValues: missed,
       severity: ProviderSyncFindingSeverity.WARNING,
+    });
+  }
+
+  /**
+   * One EVENT_FORMAT_NOT_SCORED per provider event of a format its provider does not score
+   * (#2430): INFO for one the import left alone, ERROR for one already made whose feed now names
+   * such a format, since it may be released with contests on it.
+   * The league's others against the Provider resolve in one statement: those the feed no longer
+   * sends with an unscored format.
+   */
+  private async checkFormatsScored(sportLeagueId: string, providerId: string, unscored: ProviderSeasonImport['unscoredFormats']): Promise<void> {
+    if (unscored.length > 0) await this.options.findings.raiseOfSource(providerId, unscored.map((row) => ({
+      kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
+      // One of our events already (it may be released, with contests on it) is a root admin's to act on now.
+      severity: row.linked ? ProviderSyncFindingSeverity.ERROR : ProviderSyncFindingSeverity.INFO,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: row.externalId,
+      providerValueName: row.name,
+    })));
+    await this.options.findings.resolveOfSource(providerId, {
+      kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
+      sportLeagueId,
+      exceptProviderValues: unscored.map((row) => row.externalId),
     });
   }
 

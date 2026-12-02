@@ -7,6 +7,7 @@
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   SeasonSlotStartTiming,
+  CompetitionFormat,
   AutoReleaseCheck,
   BackgroundJobRequest,
   FieldOrderBasis,
@@ -158,6 +159,8 @@ export interface SportEventUpdate {
   name?: string;
   venue?: string | null;
   location?: string | null;
+  /** The feed's format (#2430); a sync writes it only when the feed names one. */
+  format?: CompetitionFormat;
   startDate?: Date;
   endDate?: Date | null;
   autoLifecycleEnabled?: boolean;
@@ -222,6 +225,8 @@ export interface SportEventReleaseFacts {
    * this Season (10h.2f), in group order; read only for a seated event, else empty.
    */
   unnamedSeedGroups: string[];
+  /** Whether its sport league's selected provider scores the format asked about (#2430); null when none was asked about. */
+  formatScored: boolean | null;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */
@@ -332,7 +337,7 @@ export interface SportEventRepository {
    * What only a release's ready checks read of one event (#1823), each a count: its scheduled
    * rounds, and the active contest setups its sport league offers.
    */
-  findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean }): Promise<SportEventReleaseFacts>;
+  findReleaseFacts(event: { id: string; sportLeagueId: string; pairsBySeed: boolean; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts>;
   /**
    * The automatic release sweep's candidates (#1823): DRAFT events with a slot starting after
    * `now` and by `horizon` (#2049), each with its next slot's start, of an active sport league whose event sync names a provider and whose automatic
@@ -949,6 +954,11 @@ export interface SportLeagueSeasonRepository {
    * league whose feed lists no sessions. One read.
    */
   findSessionTypes(sportLeagueProviderMappingId: string): Promise<string[]>;
+  /**
+   * The competition formats a league's provider mapping scores (#2430): PGA TOUR's BALLDONTLIE
+   * mapping's individual stroke play. Empty for a mapping that states none. One read.
+   */
+  findScoredFormats(sportLeagueProviderMappingId: string): Promise<CompetitionFormat[]>;
   /**
    * The session types the event's league plays as Rounds, by its selected provider mapping
    * (#2045); empty when the league has no selected mapping or plays no sessions. One read.

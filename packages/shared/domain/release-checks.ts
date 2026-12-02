@@ -4,7 +4,7 @@
  * sweep and the event read alike; each check carries the value it was judged on, so a held
  * release can say what held it and the log can show it later.
  */
-import { hasSeasonSlotStarted, ReleaseCheckHold, ReleaseCheckKey, type SeasonSlotStartTiming, SeasonSlotStatus, SlotPairing, type SportEventStatus } from './enums';
+import { type CompetitionFormat, hasSeasonSlotStarted, ReleaseCheckHold, ReleaseCheckKey, type SeasonSlotStartTiming, SeasonSlotStatus, SlotPairing, type SportEventStatus } from './enums';
 
 /**
  * The checks only the automatic release waits for (#1823). A root admin's "Release for contests"
@@ -66,6 +66,7 @@ export type ReleaseCheck = { passed: boolean; holds: ReleaseCheckHold } & (
   | { key: typeof ReleaseCheckKey.SEEDS_PRESENT; value: number }
   | { key: typeof ReleaseCheckKey.SEATS_FILLED; value: { emptySeats: number; unnamedSeedGroups: string[] } }
   | { key: typeof ReleaseCheckKey.CONTEST_SETUPS_ON; value: number }
+  | { key: typeof ReleaseCheckKey.FORMAT_SCORED; value: CompetitionFormat }
 );
 
 /** How one automatic release attempt ended (#1823). */

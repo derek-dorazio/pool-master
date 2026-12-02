@@ -3,6 +3,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import {
   AutoReleaseCheckOutcome,
   BackgroundJobType,
+  CompetitionFormat,
   JobErrorType,
   ReleaseAttemptOutcome,
   ReleaseAttemptSkipReason,
@@ -250,6 +251,17 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     store.addToField(event.id, 'participant-untiered');
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('have no tier') });
+  });
+
+  it('refuses every release of a draft whose feed names a format its provider does not score, and releases one of a scored format (#2430)', async () => {
+    const { store, service, sportLeague } = setup();
+    store.scoredFormatsByLeague.set(sportLeague.id, [CompetitionFormat.INDIVIDUAL_SCORE]);
+    const team = await readySyncedDraft(store, sportLeague.id, 3, { format: CompetitionFormat.TEAM_SCORE });
+    const individual = await readySyncedDraft(store, sportLeague.id, 4, { format: CompetitionFormat.INDIVIDUAL_SCORE });
+
+    await expect(service.releaseEvent(team.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('its provider does not score team stroke play') });
+    await expect(service.autoReleaseEvent(team.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
+    await expect(service.releaseEvent(individual.id)).resolves.toMatchObject({ event: { status: SportEventStatus.SCHEDULED } });
   });
 
   it('lets a root admin release a draft whose first slot already started: a late release serves the slots still to start (#2049)', async () => {

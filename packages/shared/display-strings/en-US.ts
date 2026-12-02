@@ -95,6 +95,13 @@ export const enUS = {
       WINNER: 'Winner',
       LOSER: 'Loser',
     },
+    CompetitionFormat: {
+      INDIVIDUAL_SCORE: 'Individual stroke play',
+      INDIVIDUAL_MATCH: 'Individual match play',
+      TEAM_SCORE: 'Team stroke play',
+      TEAM_MATCH: 'Team match play',
+      OTHER: 'Another format',
+    },
     SeasonSlotStatus: {
       SCHEDULED: 'Scheduled',
       IN_PROGRESS: 'In progress',
@@ -308,6 +315,7 @@ export const enUS = {
       SEEDS_PRESENT: 'Every participant seeded',
       SEATS_FILLED: 'Every bracket seat filled',
       CONTEST_SETUPS_ON: 'Contest template on',
+      FORMAT_SCORED: 'Format scored',
     },
     ReleaseCheckHold: {
       EVERY_RELEASE: 'Every release',
@@ -377,6 +385,7 @@ export const enUS = {
       RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
       EVENT_ROUNDS_UNLISTED: 'Event rounds not listed yet',
       SLOT_HAS_NO_GAMES: 'Slot ended with no games',
+      EVENT_FORMAT_NOT_SCORED: 'Event format not scored',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
