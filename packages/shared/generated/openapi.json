@@ -61149,6 +61149,11 @@
               "additionalProperties": false
             },
             "description": "The seats to set, each once; seats left out keep their team."
+          },
+          "teamsSetAt": {
+            "description": "When the bracket was announced, for a past Season's seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match's game only if it kicks off after both were set, so a past Season's games link only when this is stated.",
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -84163,7 +84168,8 @@
               "BRACKET_SEATS_UNREADABLE",
               "PLAYER_RATING_HISTORY_MISSING",
               "GAME_PLACEMENT_CONFLICT",
-              "THIRD_PLACE_SOURCE_MISMATCH"
+              "THIRD_PLACE_SOURCE_MISMATCH",
+              "GAME_MATCH_AMBIGUOUS"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -84590,7 +84596,8 @@
                     "BRACKET_SEATS_UNREADABLE",
                     "PLAYER_RATING_HISTORY_MISSING",
                     "GAME_PLACEMENT_CONFLICT",
-                    "THIRD_PLACE_SOURCE_MISMATCH"
+                    "THIRD_PLACE_SOURCE_MISMATCH",
+                    "GAME_MATCH_AMBIGUOUS"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -84870,7 +84877,8 @@
                   "BRACKET_SEATS_UNREADABLE",
                   "PLAYER_RATING_HISTORY_MISSING",
                   "GAME_PLACEMENT_CONFLICT",
-                  "THIRD_PLACE_SOURCE_MISMATCH"
+                  "THIRD_PLACE_SOURCE_MISMATCH",
+                  "GAME_MATCH_AMBIGUOUS"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },
@@ -98420,7 +98428,7 @@
         "tags": [
           "Events"
         ],
-        "description": "A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.",
+        "description": "A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats, BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only.",
         "requestBody": {
           "required": true,
           "content": {

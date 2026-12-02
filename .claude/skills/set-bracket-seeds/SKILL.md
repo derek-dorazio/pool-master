@@ -42,6 +42,17 @@ inferred*).
    Season's is refused with its code. Once the event playing the slot is released its seats are
    locked (409). In the web app the same write is the league's Seasons section (the slot's Seeds
    button), or an event's Slots tab: open the slot, then Set seeds.
+   For a past Season's seats (a test data load), add `teamsSetAt`, the time the bracket was
+   announced. On a competition whose field comes from its seats, a feed game links to its match
+   only if it kicks off after both sides were set, so a past Season's seats written without it
+   link none of its games. A time in the future is refused (422 BRACKET_SEATS_SET_IN_FUTURE).
+   Seats set before the seat time was stored have none, and their games link as they did
+   before, without the kickoff check: once after the deploy that adds it, PUT a seats-fed
+   competition's seats again (the College Football Playoff's) so each takes a time.
+   A `GAME_MATCH_AMBIGUOUS` warning names two feed games that both fit one match (both kick off
+   after its sides were set, usually the vendor listing a game twice). Neither is linked; check
+   them against the league's schedule, and once the feed lists only the real one the next scores
+   sync links it. Then resolve the warning.
 4. **Load the bracket.** The bracket is built from the seats on the event's next field sync; with
    no event yet, the league's next events sync places the first round by the seats and makes the
    event. Run Sync now to load it at once.

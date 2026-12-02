@@ -68,6 +68,9 @@ export const GameScoreUpdateSchema = z.object({
   gameNumber: z.number().int().min(1).optional().describe('The game\'s number in its best-of series, in the order the provider plays them (#2007); left out for a single game, which is its match\'s Game 1.'),
   homeTeamExternalId: z.string().min(1).describe('Provider-side identifier of the team the provider lists at home.'),
   awayTeamExternalId: z.string().min(1).describe('Provider-side identifier of the team the provider lists away.'),
+  scheduledAt: z.iso.datetime().optional().describe(
+    'When the game kicks off, where the feed says (10h.2d). A competition whose field comes from its seats links a game to its match only if it kicks off after both sides were set, so a game without it is not linked there.',
+  ),
   state: z.enum(ProviderGameState),
   homeScore: z.number().int().min(0).nullable().describe('The home team\'s score; null before the game starts.'),
   awayScore: z.number().int().min(0).nullable().describe('The away team\'s score; null before the game starts.'),

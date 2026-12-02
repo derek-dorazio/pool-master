@@ -176,6 +176,20 @@ describe('MatchResultService.recordResult', () => {
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))).toMatchObject({ homeSportEventParticipantId: vermont.id, awaySportEventParticipantId: null });
   });
 
+  it('sets the winner\'s side of the next match at the later of its match\'s two sides\' times, never the time of the result, so a past season loaded today keeps its bracket\'s time', async () => {
+    const { store, service, event } = await setup();
+    const first = store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }));
+    if (first === undefined) throw new Error('Expected the first semifinal');
+    const [earlier, later] = [new Date('2025-12-07T17:00:00Z'), new Date('2025-12-08T17:00:00Z')];
+    first.sides = first.sides.map((side) => ({ ...side, teamSetAt: side.sideNumber === 1 ? earlier : later }));
+
+    const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
+
+    const final = bracket.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }));
+    expect(final?.sides.map((side) => side.teamSetAt)).toEqual([null, later]);
+    expect(store.matchRows.find((match) => match.id === final?.id)?.sides.map((side) => side.teamSetAt)).toEqual([null, later]);
+  });
+
   it('records when the result came in, and moves it with a correction (#1889)', async () => {
     const { store, event } = await setup();
     const completedAtOf = async () => matchCompletedAt(expectDefined((await store.matchRepo().findBySportEvent(event.id)).find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1'));

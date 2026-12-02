@@ -186,12 +186,13 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
 /** Every round's new sides, then its named side results deleted and inserted again: three statements at most. */
 async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyArray<{ match: FieldMatch; game: FieldGameWrite }>): Promise<void> {
   const added: Prisma.SportEventRoundMatchSideCreateManyInput[] = [];
+  const now = new Date();
   const results = rounds.flatMap(({ match, game }) => {
     let nextSideNumber = Math.max(0, ...match.sides.map((side) => side.sideNumber)) + 1;
     return game.sides.map((side) => {
       const existing = match.sides.find((candidate) => candidate.sportEventParticipantId === side.sportEventParticipantId);
       const sideId = existing?.id ?? randomUUID();
-      if (!existing) added.push({ id: sideId, sportEventId, sportEventRoundMatchId: match.id, sideNumber: nextSideNumber++, sportEventParticipantId: side.sportEventParticipantId });
+      if (!existing) added.push({ id: sideId, sportEventId, sportEventRoundMatchId: match.id, sideNumber: nextSideNumber++, sportEventParticipantId: side.sportEventParticipantId, teamSetAt: now });
       return { match, side, sideId };
     });
   });

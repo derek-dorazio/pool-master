@@ -577,6 +577,39 @@ describe('Provider game slate (#1728)', () => {
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
 
+    it('builds a seated side at the time the root admin\'s seat write says the bracket was announced, never the load\'s, and a side whose seat time is not known with none', async () => {
+      const { event, semifinal, externalId, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3]), new Set([1, 2, 3]));
+      const { seats, providerGames } = integrationSportEventServices();
+      const slot = await seats.seasonSlotSeats(semifinal.id);
+      const announced = new Date('2026-01-11T18:00:00.000Z');
+
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '' }], 'root-admin', announced);
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
+
+      const sides = await getPrisma().sportEventRoundMatchSide.findMany({
+        where: { sportEventId: event.id, sportEventParticipantId: { not: null } },
+        select: { teamSetAt: true, sportEventParticipant: { select: { participantId: true } } },
+      });
+      const timeOf = (seed: number) => sides.find((side) => side.sportEventParticipant?.participantId === participantOf.get(seed))?.teamSetAt;
+      expect(timeOf(4)).toEqual(announced);
+      expect([1, 2, 3].map(timeOf)).toEqual([null, null, null]);
+    });
+
+    it('settles the field in one sync after a seat is emptied: the row the old bracket held goes once the new bracket loads', async () => {
+      const { event, semifinal, externalId, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3, 4]), new Set([1, 2, 3, 4]));
+      const { seats, providerGames } = integrationSportEventServices();
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
+      const slot = await seats.seasonSlotSeats(semifinal.id);
+
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: null }], 'root-admin');
+      // The old bracket's side still holds seed 4's row, so the seat write keeps it.
+      expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+
+      await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
+
+      expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+    });
+
     it('never puts a feed-fed competition\'s seated team on its field', async () => {
       const { event, semifinal, participantOf } = await seatedPlayoff(new Set([1, 2, 3]));
       await getPrisma().sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: participantOf.get(4) } });

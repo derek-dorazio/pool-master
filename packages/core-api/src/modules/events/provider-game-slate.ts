@@ -57,7 +57,7 @@ export interface ProviderGameSlateDeps {
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   /** A postseason event's Season seats (#2182), which its bracket is built from. */
-  seats: Pick<BracketSeatService, 'seatedBracket'>;
+  seats: Pick<BracketSeatService, 'seatedBracket' | 'followLoadedBracket'>;
   bracket: Pick<SportEventBracketService, 'loadBracket' | 'updateMatch' | 'proposeRoundMatchups' | 'setRoundMatchups'>;
   rounds: Pick<SportEventRoundService, 'listRounds' | 'reschedule'>;
   logger?: FastifyBaseLogger;
@@ -243,6 +243,7 @@ export class ProviderGameSlateService {
       const same = load === null || (whole ? sameBracket(stored, load) : samePairings(stored, load));
       if (!same) {
         await this.deps.bracket.loadBracket(event.id, load);
+        if (seeded.kind === 'SEATED') await this.deps.seats.followLoadedBracket(event.id, seeded);
         this.deps.logger?.info(
           { sportEventId: event.id, providerId: input.providerId, externalId: input.externalId, matchCount: load.length, replaced: stored.length },
           'Loaded a synced event\'s games from its provider',

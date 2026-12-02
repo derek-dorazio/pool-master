@@ -266,6 +266,12 @@ export interface SportEventRoundMatchSide {
   spread: number | null;
   /** Rolled up from the Games by the result writer; PENDING until the match is decided. */
   outcome: MatchSideOutcome;
+  /**
+   * When the side's team was set in the real world (10h.2d): a game between the match's two teams
+   * is its game only if it kicks off after both sides were set. Null while the side holds no team,
+   * or for one set before this was stored.
+   */
+  teamSetAt: Date | null;
 }
 
 /**

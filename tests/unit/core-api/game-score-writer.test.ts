@@ -1,4 +1,4 @@
-import { BackgroundJobType, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -17,7 +17,7 @@ import { slotStatusRefreshJob, voidUnplayedGamePicksJob } from '../../support/sl
 
 const EVENT_ID = 'event-1';
 /** A league that plays single games in every round. */
-const EVENT = { id: EVENT_ID };
+const EVENT = { id: EVENT_ID, fieldSource: CompetitionFieldSource.FEED };
 
 /** The provider game id each match's Game 1 is mapped to, by match id; null while it has none. */
 const LINKS = new Map<string, string | null>();
@@ -375,6 +375,66 @@ describe('writeGameScores', () => {
     noFieldRow.findByIds.mockResolvedValue([]);
     await writeGameScores(noFieldRow.deps, EVENT, [game('p-1', 'KC', 'BUF', 1, 0)]);
     expect(mappedOf(noFieldRow.applySync)).toEqual([]);
+  });
+
+  describe('a competition whose field comes from its seats, whose feed marks no game as its own', () => {
+    const SEATS_EVENT = { id: EVENT_ID, fieldSource: CompetitionFieldSource.SEATS };
+    const SEATED_AT = new Date('2026-12-06T17:00:00Z');
+    const seated = (match: SportEventRoundMatch, at: Date | null = SEATED_AT): SportEventRoundMatch => ({ ...linked(match, null), sides: match.sides.map((side) => ({ ...side, teamSetAt: at })) });
+    const kickingOff = (each: GameScoreUpdate, at: string): GameScoreUpdate => ({ ...each, scheduledAt: at });
+
+    it('links the game that kicks off after both sides were set, never the same two teams\' earlier meeting', async () => {
+      const { deps, applySync } = writer(bracket().map((match) => seated(match)));
+
+      const result = await writeGameScores(deps, SEATS_EVENT, [
+        kickingOff(game('regular', 'KC', 'BUF', 20, 17), '2026-10-04T17:00:00Z'),
+        kickingOff(game('playoff', 'KC', 'BUF', 27, 24), '2026-12-19T17:00:00Z'),
+      ]);
+
+      expect(mappedOf(applySync)).toEqual([['m1-g1', 'playoff']]);
+      expect(result.gameFindings ?? []).toEqual([]);
+    });
+
+    it('links neither of two games kicking off after the sides were set, and raises a GAME_MATCH_AMBIGUOUS warning for each, never choosing one by order', async () => {
+      const { deps, applySync, recordResult } = writer(bracket().map((match) => seated(match)));
+
+      const result = await writeGameScores(deps, SEATS_EVENT, [
+        kickingOff(game('first', 'KC', 'BUF', 20, 17), '2026-12-19T17:00:00Z'),
+        kickingOff(game('listed-again', 'KC', 'BUF', 20, 17), '2026-12-20T17:00:00Z'),
+      ]);
+
+      expect(mappedOf(applySync)).toEqual([]);
+      expect(recordResult).not.toHaveBeenCalled();
+      expect(result.gameFindings).toEqual([
+        { kind: ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS, providerValue: 'first' },
+        { kind: ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS, providerValue: 'listed-again' },
+      ]);
+    });
+
+    it('links no game whose kickoff the feed does not give', async () => {
+      const { deps, applySync } = writer(bracket().map((match) => seated(match)));
+
+      await writeGameScores(deps, SEATS_EVENT, [game('no-kickoff', 'KC', 'BUF', 27, 24)]);
+
+      expect(mappedOf(applySync)).toEqual([]);
+    });
+
+    it('takes any game of the two teams for a match whose sides\' times are not known, as a fed competition does', async () => {
+      const { deps, applySync } = writer(bracket().map((match) => seated(match, null)));
+
+      await writeGameScores(deps, SEATS_EVENT, [kickingOff(game('playoff', 'KC', 'BUF', 27, 24), '2026-10-04T17:00:00Z')]);
+
+      expect(mappedOf(applySync)).toEqual([['m1-g1', 'playoff']]);
+    });
+  });
+
+  it('reads no kickoff for a fed competition: its feed lists only its own games, so a game earlier than its sides still links', async () => {
+    const matches = bracket().map((match) => ({ ...linked(match, null), sides: match.sides.map((side) => ({ ...side, teamSetAt: new Date('2026-12-06T17:00:00Z') })) }));
+    const { deps, applySync } = writer(matches);
+
+    await writeGameScores(deps, EVENT, [{ ...game('playoff', 'KC', 'BUF', 27, 24), scheduledAt: '2026-10-04T17:00:00Z' }]);
+
+    expect(mappedOf(applySync)).toEqual([['m1-g1', 'playoff']]);
   });
 
   it('links nothing when a game\'s two teams play two of the event\'s open matches', async () => {

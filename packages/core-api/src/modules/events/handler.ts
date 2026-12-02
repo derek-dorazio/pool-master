@@ -447,7 +447,12 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
     setSeasonSlotBracketSeats: async (
       request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: SetSeasonSlotBracketSeatsRequest }>,
     ): Promise<SeasonSlotBracketSeatsResponse> => {
-      const slot = await services.seats.setSeasonSlotSeats(request.params.seasonSlotId, request.body.seats, rootAdminUserId(request));
+      const slot = await services.seats.setSeasonSlotSeats(
+        request.params.seasonSlotId,
+        request.body.seats,
+        rootAdminUserId(request),
+        request.body.teamsSetAt === undefined ? undefined : new Date(request.body.teamsSetAt),
+      );
       // The route names no event, so the field this container last read of the slot's event is forgotten here (#1163).
       if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };

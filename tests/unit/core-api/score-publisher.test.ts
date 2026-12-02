@@ -23,6 +23,7 @@ import {
 } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { expect } from '@jest/globals';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
+import { CompetitionFieldSource } from '@poolmaster/shared/domain';
 import { scoringFamilyForEvent, type ScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import { strokePlayScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/stroke-play';
 import { fakeLogger } from '../../support/fake-logger';
@@ -48,8 +49,9 @@ function recordingFindings() {
 const NO_FINDINGS = recordingFindings();
 
 /** The event the scores job is about, as the publisher reads it, or none once it is gone. */
-function storedEvent<T>(row: T | null) {
-  return row;
+function storedEvent<T extends object>(row: T | null) {
+  // A fed competition's event: no slot of a seats-fed one (10h.2d).
+  return row === null ? null : { slots: [], ...row };
 }
 
 /** The scores job's scope: the event it is about. */
@@ -269,6 +271,22 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
       expect(result).toBe(persisted);
       expect(persist).toHaveBeenCalledWith(expect.objectContaining({ providerId: 'balldontlie' }), expect.objectContaining({ id: 'evt-1' }), games);
+    });
+
+    it('tells the writer the event\'s competition takes its field from its seats when a slot\'s does, so its games link by kickoff, and from the feed otherwise (10h.2d)', async () => {
+      const persist = jest.fn().mockResolvedValue(persisted);
+      const competitionOf = (fieldSource: string) => ({ seasonSlot: { definition: { competition: { fieldSource } } } });
+      const eventWith = (slots: unknown[]) => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', slots, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) });
+      const publishFor = (slots: unknown[]) => publishLiveScoreUpdate(games, SCOPE, { contestActivation: NO_CONTEST_ACTIVATION, findings: NO_FINDINGS,
+        prisma: asPrismaClient({ sportEvent: eventWith(slots) }),
+        domainEvents: testDomainEvents(), providerId: 'balldontlie',
+        scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist } }),
+      });
+
+      await publishFor([competitionOf('SEATS')]);
+      await publishFor([competitionOf('FEED')]);
+
+      expect(persist.mock.calls.map(([, event]) => (event as { fieldSource: string }).fieldSource)).toEqual([CompetitionFieldSource.SEATS, CompetitionFieldSource.FEED]);
     });
 
     it('hands a GAME batch from the feed to a scheduled event\'s writer too, since the feed\'s first score is what starts its Match, slot and event (#2013)', async () => {
