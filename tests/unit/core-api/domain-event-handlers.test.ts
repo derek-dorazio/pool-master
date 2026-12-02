@@ -867,4 +867,14 @@ describe('recheckEventRemindersJobHandler', () => {
     await expect(recheckEventRemindersJobHandler({ recheckReminders }, () => now)({ sportEventId: 'sport-event-1' })).resolves.toEqual({ changedCount: 0 });
     expect(recheckReminders).toHaveBeenCalledWith({ sportEventId: 'sport-event-1' }, now);
   });
+
+  it('marks them due at the clock\'s time when given no clock of its own', async () => {
+    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const before = Date.now();
+
+    await recheckEventRemindersJobHandler({ recheckReminders })({ sportEventId: 'sport-event-1' });
+
+    const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
+    expect(at.getTime()).toBeGreaterThanOrEqual(before);
+  });
 });
