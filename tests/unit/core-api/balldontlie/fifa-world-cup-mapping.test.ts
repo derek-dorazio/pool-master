@@ -89,14 +89,13 @@ describe('a World Cup knockout bracket as an event', () => {
 });
 
 describe('World Cup teams', () => {
-  it('lists a nation under its raw feed id and name, carrying the league\'s keyword', () => {
+  it('lists a nation under its raw feed id and name, carrying the league\'s keyword and no status, since the feed states none', () => {
     const [argentina] = fifaTeamListSchema.parse(readBalldontlieFixture('fifa', 'teams.json')).data;
     expect(toWorldCupTeamParticipant(argentina, '/fifa/worldcup/v1/teams')).toEqual({
       externalId: '9',
       providerId: 'balldontlie',
       sport: Sport.SOCCER,
       name: 'Argentina',
-      status: 'ACTIVE',
       abbreviation: 'ARG',
       metadata: {},
     });

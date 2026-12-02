@@ -49,6 +49,12 @@ export const GolfRoundUpdateSchema = z.object({
     'True on the last round of a golfer the cut eliminated: that round is FINISHED, and the cut is their standing\'s (ELIMINATED). Left out otherwise.',
   ),
   completedAt: z.iso.datetime().optional(),
+  place: z.object({
+    position: z.number().int().min(1).describe('The golfer\'s place on the event\'s leaderboard, as the feed states it.'),
+    tied: z.boolean().describe('True when the feed shows the place as shared ("T4").'),
+  }).optional().describe(
+    'The golfer\'s place on the leaderboard where the feed states one (#2352); the same on each of the golfer\'s rounds. Left out when the feed states none (a golfer out at the cut, or no place yet): the place is then worked out from to-par.',
+  ),
 }).describe('Golf round update emitted by golf adapters per plans/117 §6.1.');
 export type GolfRoundUpdate = z.infer<typeof GolfRoundUpdateSchema>;
 

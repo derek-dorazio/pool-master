@@ -76,9 +76,9 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
 const requestLine = (api: FakeBalldontlie) => api.requests.filter((request) => request.path.startsWith('/nfl/')).map((request) => `${request.path}?${decodeURIComponent(request.query.toString())}`);
 
 /** Week 12's feed scope: the NFL's 2026 Season and the week's slot code, a competition of an event per slot. */
-const WEEK_12 = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['REG:12'], eventGrouping: EventGrouping.EVENT_PER_SLOT };
+const WEEK_12 = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotCodes: [{ seasonSlotId: 'slot-REG:12', code: 'REG:12' }], eventGrouping: EventGrouping.EVENT_PER_SLOT };
 /** The 2026 postseason's feed scope: its four slots' codes, a competition that is one event. */
-const POSTSEASON = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['POST:1', 'POST:2', 'POST:3', 'POST:5'], eventGrouping: EventGrouping.ONE_EVENT };
+const POSTSEASON = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotCodes: [{ seasonSlotId: 'slot-POST:1', code: 'POST:1' }, { seasonSlotId: 'slot-POST:2', code: 'POST:2' }, { seasonSlotId: 'slot-POST:3', code: 'POST:3' }, { seasonSlotId: 'slot-POST:5', code: 'POST:5' }], eventGrouping: EventGrouping.ONE_EVENT };
 
 describe('BalldontlieAdapter (NFL)', () => {
   let restore: (() => void) | undefined;
@@ -151,7 +151,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(requestLine(harness.api)).toEqual([]);
     });
 
-    it('gives a postseason read by its slots\' codes each conference\'s seven seeds as its field, its games in their rounds and a round per slot, and no bracket: the bracket is the Season\'s seats', async () => {
+    it('gives a postseason read by its slots\' codes each conference\'s seven seeds as its field, each game with its slot code and no counted round, a round per slot, and no bracket: the bracket is the Season\'s seats', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -160,7 +160,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(detail).toMatchObject({ externalId: 'postseason-event', status: 'IN_PROGRESS', rounds: 4 });
       expect(detail?.participants).toHaveLength(14);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', undefined], ['3', undefined]]);
-      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.roundNumber])).toEqual([['403601', 1], ['403602', 1], ['403603', 2]]);
+      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode, game.roundNumber])).toEqual([['403601', 'POST:1', undefined], ['403602', 'POST:1', undefined], ['403603', 'POST:2', undefined]]);
       expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api)).toEqual([
         '/nfl/v1/games?season_types[]=2&season_types[]=3&seasons[]=2026&per_page=100',
@@ -175,12 +175,22 @@ describe('BalldontlieAdapter (NFL)', () => {
       const harness = setup({ ...defaultRoutes, '/nfl/v1/games': withAllStar, '/nfl/v1/standings': () => ({ body: { data: [] } }) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('postseason-event', { ...POSTSEASON, providerSlotCodes: [...POSTSEASON.providerSlotCodes, 'POST:4'] });
+      const detail = await harness.adapter.getEventDetails('postseason-event', { ...POSTSEASON, slotCodes: [...POSTSEASON.slotCodes, { seasonSlotId: 'slot-POST:4', code: 'POST:4' }] });
 
       expect(detail?.participants).toHaveLength(5);
       expect(detail?.participants.map((team) => team.externalId)).not.toContain('901');
       expect(detail?.games?.map((game) => game.games[0]?.providerGameId)).toEqual(['403601', '403602', '403603']);
       expect(detail?.bracket).toBeUndefined();
+    });
+
+    it('gives a Divisional game listed before any Wild Card game has both teams its own POST:2 code, never the first round counted from the weeks played', async () => {
+      const divisionalOnly = pagedRoute(games.filter((row) => row.postseason && row.week === 2), (row, query) => query.getAll('seasons[]').map(Number).includes(row.season));
+      const harness = setup({ ...defaultRoutes, '/nfl/v1/games': divisionalOnly });
+      restore = harness.restore;
+
+      const detail = await harness.adapter.getEventDetails('postseason-event', POSTSEASON);
+
+      expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode, game.roundNumber])).toEqual([['403603', 'POST:2', undefined]]);
     });
 
     it('gives nothing for a scope the vendor has no games in yet', async () => {
@@ -258,7 +268,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       restore = harness.restore;
 
       const result = await harness.adapter.getLiveScores('2026', WEEK_12);
-      const none = await harness.adapter.getLiveScores('2026', { ...WEEK_12, providerSlotCodes: ['REG:13'] });
+      const none = await harness.adapter.getLiveScores('2026', { ...WEEK_12, slotCodes: [{ seasonSlotId: 'slot-REG:13', code: 'REG:13' }] });
 
       expect(result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []).toEqual(['401201', '401202', '401203']);
       expect(none.category === 'GAME' ? none.games : null).toEqual([]);
