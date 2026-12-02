@@ -13,6 +13,7 @@ import {
   fakeSquadMembershipRepo,
   fakeSquadRepo,
   fakeUserRepo,
+  withPassThroughJoins,
 } from '../../support/repo-fakes';
 import { asPrismaClient } from '../../support/prisma-double';
 import { mockFn } from '../../support/mock-fn';
@@ -118,13 +119,13 @@ describe('LeagueService', () => {
       const membershipRepo = createMockMembershipRepo();
       const squadRepo = createMockSquadRepo();
       const squadMembershipRepo = createMockSquadMembershipRepo();
-      const service = new LeagueService({
+      const service = new LeagueService(withPassThroughJoins({
         leagues: leagueRepo,
         memberships: membershipRepo,
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         users: createProvisioningUsers(),
-      });
+      }));
       const result = await service.createLeague({
         createdBy: 'user-1',
         name: 'My League',
@@ -146,13 +147,13 @@ describe('LeagueService', () => {
     it('applies the default first-class lifecycle fields', async () => {
       const leagueRepo = createMockLeagueRepo();
       const membershipRepo = createMockMembershipRepo();
-      const service = new LeagueService({
+      const service = new LeagueService(withPassThroughJoins({
         leagues: leagueRepo,
         memberships: membershipRepo,
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
         users: createProvisioningUsers(),
-      });
+      }));
       await service.createLeague({
         createdBy: 'user-1',
         name: 'My League',
@@ -169,13 +170,13 @@ describe('LeagueService', () => {
         findByCode: jest.fn().mockResolvedValue(buildLeague({ leagueCode: 'MYLEAGUE' })),
       });
       const membershipRepo = createMockMembershipRepo();
-      const service = new LeagueService({
+      const service = new LeagueService(withPassThroughJoins({
         leagues: leagueRepo,
         memberships: membershipRepo,
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
         users: createProvisioningUsers(),
-      });
+      }));
 
       await expect(
         service.createLeague({
@@ -215,14 +216,14 @@ describe('LeagueService', () => {
       membershipRepo?: LeagueMembershipRepository;
       prisma?: object;
     } = {}) {
-      return new LeagueService({
+      return new LeagueService(withPassThroughJoins({
         leagues: options.leagueRepo ?? createMockLeagueRepo(),
         memberships: options.membershipRepo ?? createMockMembershipRepo(),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
         prisma: asPrismaClient(options.prisma ?? createCountingPrisma()),
         users: fakeUserRepo(),
-      });
+      }));
     }
 
     it('hands the search and isActive filters to the member-scoped read, so the query narrows it rather than the service (#1182)', async () => {
@@ -388,7 +389,7 @@ describe('LeagueService', () => {
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(existingLeague),
       });
-      const service = new LeagueService({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() });
+      const service = new LeagueService(withPassThroughJoins({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await service.inactivateLeague('league-1');
 
@@ -407,7 +408,7 @@ describe('LeagueService', () => {
           isActive: false,
         })),
       });
-      const service = new LeagueService({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() });
+      const service = new LeagueService(withPassThroughJoins({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await expect(service.inactivateLeague('league-1')).rejects.toMatchObject({
         code: 'LEAGUE_ALREADY_INACTIVE',
@@ -425,7 +426,7 @@ describe('LeagueService', () => {
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(existingLeague),
       });
-      const service = new LeagueService({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() });
+      const service = new LeagueService(withPassThroughJoins({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await service.activateLeague('league-1');
 
@@ -444,7 +445,7 @@ describe('LeagueService', () => {
           isActive: true,
         })),
       });
-      const service = new LeagueService({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() });
+      const service = new LeagueService(withPassThroughJoins({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await expect(service.activateLeague('league-1')).rejects.toMatchObject({
         code: 'LEAGUE_ALREADY_ACTIVE',
@@ -461,7 +462,7 @@ describe('LeagueService', () => {
           isActive: true,
         })),
       });
-      const service = new LeagueService({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() });
+      const service = new LeagueService(withPassThroughJoins({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await service.updateLeagueDetails('league-1', {
         name: 'Updated League',
@@ -484,7 +485,7 @@ describe('LeagueService', () => {
           isActive: false,
         })),
       });
-      const service = new LeagueService({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() });
+      const service = new LeagueService(withPassThroughJoins({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await expect(
         service.updateLeagueDetails('league-1', {
@@ -508,11 +509,11 @@ describe('LeagueService', () => {
           isActive: true,
         })),
       });
-      const service = new LeagueService({
+      const service = new LeagueService(withPassThroughJoins({
         leagues: leagueRepo,
         memberships: createMockMembershipRepo(),
         users: fakeUserRepo(),
-      });
+      }));
 
       await expect(service.deleteInactiveLeague('league-1', 'ACTIVE1')).rejects.toMatchObject({
         code: 'LEAGUE_DELETE_REQUIRES_INACTIVE',
@@ -528,11 +529,11 @@ describe('LeagueService', () => {
           isActive: false,
         })),
       });
-      const service = new LeagueService({
+      const service = new LeagueService(withPassThroughJoins({
         leagues: leagueRepo,
         memberships: createMockMembershipRepo(),
         users: fakeUserRepo(),
-      });
+      }));
 
       await expect(service.deleteInactiveLeague('league-1', 'WRONG123')).rejects.toMatchObject({
         code: 'LEAGUE_DELETE_CONFIRMATION_MISMATCH',
@@ -545,7 +546,7 @@ describe('LeagueService', () => {
     });
 
     it('answers 500 LEAGUE_DELETE_UNAVAILABLE when the service was built without database access', async () => {
-      const service = new LeagueService({ leagues: inactive(), memberships: createMockMembershipRepo(), users: fakeUserRepo() });
+      const service = new LeagueService(withPassThroughJoins({ leagues: inactive(), memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
 
       await expect(service.deleteInactiveLeague('league-1', 'GONE123')).rejects.toMatchObject({
         code: 'LEAGUE_DELETE_UNAVAILABLE',
@@ -566,7 +567,7 @@ describe('LeagueService', () => {
             }),
       });
       const prisma = asPrismaClient({ $transaction: jest.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)) });
-      const service = new LeagueService({ leagues: inactive(), memberships: createMockMembershipRepo(), users: fakeUserRepo(), prisma });
+      const service = new LeagueService(withPassThroughJoins({ leagues: inactive(), memberships: createMockMembershipRepo(), users: fakeUserRepo(), prisma }));
 
       await service.deleteInactiveLeague('league-1', 'GONE123');
 
@@ -584,11 +585,11 @@ describe('LeagueService', () => {
       const membership = buildMembership({ leagueId: 'league-1', userId: 'user-1' });
       const findByLeague = jest.fn();
       const findByLeagueAndUser = jest.fn().mockResolvedValue(membership);
-      const service = new LeagueService({
+      const service = new LeagueService(withPassThroughJoins({
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(league) }),
         memberships: createMockMembershipRepo({ findByLeague, findByLeagueAndUser }),
         users: fakeUserRepo(),
-      });
+      }));
 
       const result = await service.getLeagueForViewer('league-1', 'user-1');
 
@@ -599,11 +600,11 @@ describe('LeagueService', () => {
 
     it('returns null for a missing league without looking up a membership', async () => {
       const findByLeagueAndUser = jest.fn();
-      const service = new LeagueService({
+      const service = new LeagueService(withPassThroughJoins({
         leagues: createMockLeagueRepo(),
         memberships: createMockMembershipRepo({ findByLeagueAndUser }),
         users: fakeUserRepo(),
-      });
+      }));
 
       await expect(service.getLeagueForViewer('missing', 'user-1')).resolves.toBeNull();
       expect(findByLeagueAndUser).not.toHaveBeenCalled();

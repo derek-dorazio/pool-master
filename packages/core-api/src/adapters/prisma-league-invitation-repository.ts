@@ -82,6 +82,22 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     return mapToInvitation(row);
   }
 
+  async recordUse(id: string, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null> {
+    // The use is counted by the database, under the limit it reads in the same statement, so a
+    // second taker of a one-use link waits on the first's row and then finds it used.
+    const used = await this.prisma.leagueInvitation.updateMany({
+      where: {
+        id,
+        status: SharedInvitationStatus.PENDING,
+        OR: [{ maxUses: 0 }, { currentUses: { lt: this.prisma.leagueInvitation.fields.maxUses } }],
+      },
+      data: { currentUses: { increment: 1 }, acceptedAt: use.acceptedAt, acceptedBy: use.acceptedBy },
+    });
+    if (used.count === 0) return null;
+    const row = await this.prisma.leagueInvitation.findUniqueOrThrow({ where: { id } });
+    if (row.maxUses === 0 || row.currentUses < row.maxUses) return mapToInvitation(row);
+    return mapToInvitation(await this.prisma.leagueInvitation.update({ where: { id }, data: { status: SharedInvitationStatus.ACCEPTED } }));
+  }
 }
 
 function mapToInvitation(row: PrismaLeagueInvitation): LeagueInvitation {

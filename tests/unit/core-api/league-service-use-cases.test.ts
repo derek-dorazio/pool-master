@@ -26,13 +26,12 @@ const ALL_FEATURES: ReadonlySet<PlanFeature> = new Set(Object.values(PlanFeature
  * stored, and which typed error each refusal raises.
  */
 
-function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typeof asPrismaClient>; withSquads?: boolean } = {}) {
-  const withSquads = extra.withSquads ?? true;
+function serviceFor(world: InMemoryLeagueWorld, extra: { prisma?: ReturnType<typeof asPrismaClient> } = {}) {
   return new LeagueService({
     leagues: world.leagues,
     memberships: world.memberships,
+    joins: world.joins,
     users: world.users,
-    ...(withSquads ? { squads: world.squads, squadMemberships: world.squadMemberships } : {}),
     ...(extra.prisma ? { prisma: extra.prisma } : {}),
   });
 }
@@ -79,20 +78,6 @@ describe('LeagueService — creating a league', () => {
     }
     expect(world.tables.leagues.where(() => true)).toHaveLength(0);
     expect(world.tables.memberships.where(() => true)).toHaveLength(0);
-  });
-
-  it('still creates the commissioner membership when squad repositories are not wired, without a team', async () => {
-    const world = inMemoryLeagueWorld();
-    const creator = world.addUser();
-
-    const { league } = await serviceFor(world, { withSquads: false }).createLeague({
-      createdBy: creator.id,
-      name: 'No Squads',
-      leagueCode: 'NOSQUAD',
-    });
-
-    expect(world.membershipOf(league.id, creator.id)?.role).toBe(LeagueRole.COMMISSIONER);
-    expect(world.squadMembershipOf(league.id, creator.id)).toBeNull();
   });
 
   it('stores a whitespace-only description as no description rather than as blank text', async () => {

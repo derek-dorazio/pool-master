@@ -409,6 +409,33 @@ export interface LeagueInvitationRepository {
    */
   createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[]): Promise<LeagueInvitation[]>;
   update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation>;
+  /**
+   * Counts one use of a PENDING invitation by `acceptedBy` (#2405), in the database and only while
+   * it is under its `maxUses` (0 is unlimited); its last use marks it ACCEPTED. Null when it is no
+   * longer PENDING or has no use left, so two people taking a one-use link at once seat one.
+   */
+  recordUse(id: string, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null>;
+}
+
+/**
+ * The writes that make someone a league member (#2405): the league when it is new, the
+ * membership, their team, and the invitation's use when they joined by one.
+ */
+export interface LeagueJoinRepositories {
+  leagues: Pick<LeagueRepository, 'create'>;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'create' | 'update'>;
+  squads: SquadRepository;
+  squadMemberships: SquadMembershipRepository;
+  leagueInvitations: Pick<LeagueInvitationRepository, 'recordUse'>;
+}
+
+/**
+ * Runs `work` in one transaction (#2405): a new league, its commissioner and their team, or a
+ * joiner's membership, team and invitation use, commit together or not at all, so a failed team
+ * step never leaves a member with no team or an invitation counted for nobody.
+ */
+export interface LeagueJoinTransaction {
+  run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>): Promise<T>;
 }
 
 /** The writes an email invite makes: the invitations, and their invite emails in the outbox. */

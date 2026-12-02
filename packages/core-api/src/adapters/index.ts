@@ -7,6 +7,7 @@ export { PrismaSquadMembershipRepository } from './prisma-squad-membership-repos
 export { PrismaSquadOwnerInvitationRepository } from './prisma-squad-owner-invitation-repository';
 export { PrismaInvitationEmailTransaction } from './prisma-invitation-email-transaction';
 export { PrismaMembershipTransaction } from './prisma-membership-transaction';
+export { PrismaLeagueJoinTransaction } from './prisma-league-join-transaction';
 export { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, PrismaContestRepository, coversEventWhere, inPlayOrder } from './prisma-contest-repository';
 export { PrismaParticipantRepository } from './prisma-participant-repository';
 export { PrismaParticipantProviderMappingRepository } from './prisma-participant-provider-mapping-repository';

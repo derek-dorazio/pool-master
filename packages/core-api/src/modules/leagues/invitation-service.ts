@@ -7,10 +7,9 @@ import type {
   EmailMessageState,
   InvitationEmailTransaction,
   LeagueInvitationRepository,
+  LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
-  SquadMembershipRepository,
-  SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
@@ -101,8 +100,8 @@ interface InvitationServiceBaseDeps {
   invitations: LeagueInvitationRepository;
   memberships: LeagueMembershipRepository;
   leagues: LeagueRepository;
-  squads?: SquadRepository;
-  squadMemberships?: SquadMembershipRepository;
+  /** Writes a joiner's membership, team and the invitation's use together (#2405). */
+  joins: LeagueJoinTransaction;
   users: UserRepository;
   /** The league's open contests, listed in the welcome email. */
   contests: Pick<ContestRepository, 'findOpenByLeague'>;
@@ -577,29 +576,40 @@ export class InvitationService {
       throw new InvitationInvalidError('League no longer exists', 'LEAGUE_NOT_FOUND');
     }
     this.requireActiveLeague(league, 'accept');
-    const membership = existingMembership
-      ? await this.deps.memberships.update(existingMembership.id, {
-          role: LeagueRole.MEMBER,
-          status: LeagueMembershipStatus.ACTIVE,
-          joinedAt: new Date(),
-        })
-      : await this.deps.memberships.create({
-          leagueId: invitation.leagueId,
-          userId,
-          role: LeagueRole.MEMBER,
-          status: LeagueMembershipStatus.ACTIVE,
-          joinedAt: new Date(),
-        });
-
-    await this.ensureDefaultSquad(invitation.leagueId, userId);
-
-    const newUses = invitation.currentUses + 1;
-    const isFullyUsed = invitation.maxUses > 0 && newUses >= invitation.maxUses;
-    await this.deps.invitations.update(invitation.id, {
-      currentUses: newUses,
-      acceptedAt: new Date(),
-      acceptedBy: userId,
-      ...(isFullyUsed && { status: InvitationStatus.ACCEPTED }),
+    // One transaction (#2405): the membership, the team and the use land together, and the use is
+    // counted by the database, so a failed team step counts nothing and a link's last use goes to
+    // one taker. The emails and the joined notice follow the commit, never a join that rolled back.
+    const { membership, used } = await this.deps.joins.run(async (repos) => {
+      const used = await repos.leagueInvitations.recordUse(invitation.id, { acceptedBy: userId, acceptedAt: new Date() });
+      if (!used) {
+        this.logger?.warn({
+          action: 'leagueInvitation.accept.exhausted',
+          data: { userId, invitationId: invitation.id },
+        }, 'Cannot accept invitation another join used up');
+        throw new InvitationInvalidError('Invitation has reached maximum uses', 'LEAGUE_INVITATION_EXHAUSTED');
+      }
+      const membership = existingMembership
+        ? await repos.leagueMemberships.update(existingMembership.id, {
+            role: LeagueRole.MEMBER,
+            status: LeagueMembershipStatus.ACTIVE,
+            joinedAt: new Date(),
+          })
+        : await repos.leagueMemberships.create({
+            leagueId: invitation.leagueId,
+            userId,
+            role: LeagueRole.MEMBER,
+            status: LeagueMembershipStatus.ACTIVE,
+            joinedAt: new Date(),
+          });
+      await ensureDefaultSquadForLeagueMember({
+        leagueId: invitation.leagueId,
+        userId,
+        squadRepo: repos.squads,
+        squadMembershipRepo: repos.squadMemberships,
+        users: this.deps.users,
+        logger: this.logger,
+      });
+      return { membership, used };
     });
     await this.deliverLeagueJoinSuccessEmail({
       invitationId: invitation.id,
@@ -614,8 +624,8 @@ export class InvitationService {
         invitationId: invitation.id,
         leagueId: invitation.leagueId,
         membershipId: membership.id,
-        currentUses: newUses,
-        markedAccepted: isFullyUsed,
+        currentUses: used.currentUses,
+        markedAccepted: used.status === InvitationStatus.ACCEPTED,
       },
     }, 'Accepted league invitation');
     return membership;
@@ -731,24 +741,6 @@ export class InvitationService {
     return squadMembership?.squad.name;
   }
 
-  private async ensureDefaultSquad(leagueId: string, userId: string): Promise<void> {
-    if (!this.deps.squads || !this.deps.squadMemberships) {
-      this.logger?.debug({
-        action: 'leagueInvitation.ensureDefaultSquad.skipped',
-        data: { leagueId, userId },
-      }, 'Skipped default squad provisioning because dependencies are unavailable');
-      return;
-    }
-
-    await ensureDefaultSquadForLeagueMember({
-      leagueId,
-      userId,
-      squadRepo: this.deps.squads,
-      squadMembershipRepo: this.deps.squadMemberships,
-      users: this.deps.users,
-      logger: this.logger,
-    });
-  }
 
   async getInvitationPreview(inviteCode: string): Promise<InvitationPreview> {
     this.logger?.debug({
