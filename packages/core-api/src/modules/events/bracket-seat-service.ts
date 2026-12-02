@@ -124,9 +124,14 @@ export class BracketSeatService {
    * 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a
    * team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the
    * seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's
-   * seats. Where an event plays the slot, its empty-seat finding follows.
+   * seats, BRACKET_SEATS_SET_IN_FUTURE for a stated `teamsSetAt` after now. Where an event plays
+   * the slot, its empty-seat finding follows.
    */
   async setSeasonSlotSeats(seasonSlotId: string, changes: readonly SeasonSeatChange[], userId: string, teamsSetAt?: Date): Promise<SeasonSlotSeats> {
+    // A stated announcement is a past bracket's (10h.2d): one in the future would hold back every game until then.
+    if (teamsSetAt !== undefined && teamsSetAt.getTime() > Date.now()) {
+      throw new SportEventError(`Season slot ${seasonSlotId}'s seats cannot have been set at ${teamsSetAt.toISOString()}, which is in the future.`, 'BRACKET_SEATS_SET_IN_FUTURE', 422);
+    }
     const data = await this.readEditableSeasonSlot(seasonSlotId);
     const view = await this.writeSeasonSlotSeats(data, changes, teamsSetAt);
     this.deps.logger?.info({ action: 'events.seasonBracketSeats.set', seasonSlotId, sportEventId: data.event?.id ?? null, userId, seats: changes }, 'A root admin set Season bracket seats');

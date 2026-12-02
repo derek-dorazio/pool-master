@@ -420,7 +420,7 @@ describe('game scores from a provider', () => {
       expect((await getPrisma().sportEventRoundMatchSide.findMany({ where: { sportEventRoundMatchId: final.id }, select: { teamSetAt: true } })).map((side) => side.teamSetAt)).toEqual([SEATED_AT, SEATED_AT]);
     });
 
-    it('links neither of two games its teams play after their seats were set, and raises a GAMES_UNPLACED warning for each', async () => {
+    it('links neither of two games its teams play after their seats were set, and raises a GAME_MATCH_AMBIGUOUS warning for each', async () => {
       const { event, externalId, teamId } = await seatsFedBracket();
 
       await publish(externalId, [
@@ -429,7 +429,7 @@ describe('game scores from a provider', () => {
       ]);
 
       expect((await gamesOf(event.id)).find((game) => game.place.join('.') === '1.1.1')).toMatchObject({ providerGameId: null });
-      const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAMES_UNPLACED }, select: { providerValue: true } });
+      const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS }, select: { providerValue: true } });
       expect(findings.map((finding) => finding.providerValue).sort((left, right) => (left ?? '').localeCompare(right ?? ''))).toEqual(['listed', 'listed-again']);
     });
   });

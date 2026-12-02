@@ -198,6 +198,14 @@ describe('BracketSeatService', () => {
     expect(written).toEqual([[{ seatId: 'SF-LEAGUE-4', participantId: 'd', teamSetAt: announced }]]);
   });
 
+  it('refuses a stated announcement in the future with a 422, writing no seat, since it would hold back every game until then', async () => {
+    const { service, written } = harness({ seats: null, season: season(EMPTY, null) });
+
+    await expect(service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a' }], 'admin-1', new Date(Date.now() + 60_000)))
+      .rejects.toMatchObject({ code: 'BRACKET_SEATS_SET_IN_FUTURE', statusCode: 422 });
+    expect(written).toEqual([]);
+  });
+
   it('empties a seat with no time, so a side built from it later has none', async () => {
     const held = EMPTY.map((each) => (each.seatId === 'SF-LEAGUE-1' ? { ...each, participantId: 'a', teamSetAt: new Date('2025-12-07T17:00:00Z') } : each));
     const { service, written } = harness({ seats: null, season: season(held, null) });

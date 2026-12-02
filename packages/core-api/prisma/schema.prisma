@@ -596,6 +596,7 @@ enum PrismaProviderSyncFindingKind {
   BRACKET_SEATS_UNREADABLE
   PLAYER_RATING_HISTORY_MISSING
   GAME_PLACEMENT_CONFLICT
+  GAME_MATCH_AMBIGUOUS
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -3176,7 +3177,8 @@ model SportEventRoundMatchSide {
   /// two teams is its game only if it kicks off after both sides were set, so an earlier meeting
   /// (a regular-season game) never links. Null while the side holds no team, or for a side set
   /// before this column (no one knows when). A side built from the seats takes its seat's
-  /// `teamSetAt`; a side a result fills takes the feeding match's `completedAt`; any other write
+  /// `teamSetAt`; a side a result fills takes the later of its feeding match's two sides'
+  /// `teamSetAt` (never the result's `completedAt`, the time it was written); any other write
   /// takes the time of the write. The same team written again keeps it.
   /// Source: SYSTEM (the write that sets the side's team, from the seat or the feeding result). Write: UPDATED.
   teamSetAt               DateTime?              @map("team_set_at") @db.Timestamptz

@@ -81,7 +81,7 @@ export interface LiveScorePersistenceResult {
 
 /** A provider game id the write raises a finding about, with its kind. */
 export interface LiveScoreGameFinding {
-  kind: typeof ProviderSyncFindingKind.GAME_ID_REISSUED | typeof ProviderSyncFindingKind.GAME_MOVED | typeof ProviderSyncFindingKind.GAMES_UNPLACED;
+  kind: typeof ProviderSyncFindingKind.GAME_ID_REISSUED | typeof ProviderSyncFindingKind.GAME_MOVED | typeof ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS;
   /** The provider's game id. */
   providerValue: string;
 }

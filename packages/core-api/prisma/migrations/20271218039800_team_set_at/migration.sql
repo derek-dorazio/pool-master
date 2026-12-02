@@ -6,3 +6,6 @@
 ALTER TABLE "sport_league_season_competition_slot_bracket_seats" ADD COLUMN "team_set_at" TIMESTAMPTZ;
 
 ALTER TABLE "sport_event_round_match_sides" ADD COLUMN "team_set_at" TIMESTAMPTZ;
+
+-- Two provider games that could be one match's game on a seats-fed competition: neither is linked.
+ALTER TYPE "PrismaProviderSyncFindingKind" ADD VALUE 'GAME_MATCH_AMBIGUOUS';

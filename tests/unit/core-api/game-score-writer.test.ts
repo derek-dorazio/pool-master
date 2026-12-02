@@ -394,7 +394,7 @@ describe('writeGameScores', () => {
       expect(result.gameFindings ?? []).toEqual([]);
     });
 
-    it('links neither of two games kicking off after the sides were set, and raises GAMES_UNPLACED for each, for an admin to settle', async () => {
+    it('links neither of two games kicking off after the sides were set, and raises a GAME_MATCH_AMBIGUOUS warning for each, never choosing one by order', async () => {
       const { deps, applySync, recordResult } = writer(bracket().map((match) => seated(match)));
 
       const result = await writeGameScores(deps, SEATS_EVENT, [
@@ -405,8 +405,8 @@ describe('writeGameScores', () => {
       expect(mappedOf(applySync)).toEqual([]);
       expect(recordResult).not.toHaveBeenCalled();
       expect(result.gameFindings).toEqual([
-        { kind: ProviderSyncFindingKind.GAMES_UNPLACED, providerValue: 'first' },
-        { kind: ProviderSyncFindingKind.GAMES_UNPLACED, providerValue: 'listed-again' },
+        { kind: ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS, providerValue: 'first' },
+        { kind: ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS, providerValue: 'listed-again' },
       ]);
     });
 

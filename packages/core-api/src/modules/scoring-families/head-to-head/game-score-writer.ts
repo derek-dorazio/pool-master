@@ -378,7 +378,7 @@ function placeUnmappedGames(
         if (targets.length > 1 || claimants.length > 1) {
           placement.ambiguous.push(feed);
           // Where games link by time, two fitting games are an admin's to settle (10h.2d): never by order.
-          if (fits === kicksOffAfterSidesSet) placement.findings.push({ kind: ProviderSyncFindingKind.GAMES_UNPLACED, providerValue: feed.providerGameId });
+          if (fits === kicksOffAfterSidesSet) placement.findings.push({ kind: ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS, providerValue: feed.providerGameId });
         }
         continue;
       }

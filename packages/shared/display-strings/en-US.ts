@@ -368,6 +368,7 @@ export const enUS = {
       BRACKET_SEATS_UNREADABLE: 'Bracket seats unreadable',
       PLAYER_RATING_HISTORY_MISSING: 'Rating history missing',
       GAME_PLACEMENT_CONFLICT: 'Confirmed game now seated elsewhere',
+      GAME_MATCH_AMBIGUOUS: 'Two games fit one match',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -979,6 +980,7 @@ export const enUS = {
     BRACKET_SEAT_TEAM_NOT_IN_GROUP: 'That team is not in the seat\'s conference.',
     BRACKET_SEAT_TEAM_NOT_IN_SEASON: 'That team is not one of the league\'s teams this season.',
     BRACKET_SEAT_TEAM_TAKEN: 'That team already holds another seat.',
+    BRACKET_SEATS_SET_IN_FUTURE: 'The bracket cannot have been announced in the future.',
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over, so no contest can be added to it.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
