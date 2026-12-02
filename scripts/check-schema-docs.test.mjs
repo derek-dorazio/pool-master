@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { compareWithBaseline, countPerModel, findProblems, findStaleComments, parseSchema, sourceLineProblem } from './check-schema-docs.mjs';
+import { compareWithBaseline, findDuplicateClaims, findProblems, findStaleComments, parseSchema, sourceLineProblem } from './check-schema-docs.mjs';
 
 const schema = (body) => body.join('\n');
 
@@ -58,14 +58,45 @@ describe('check-schema-docs', () => {
     assert.match(sourceLineProblem(['What it means.']), /has no `Source:/);
   });
 
-  it('fails a model lacking more lines than its baseline entry, and asks to lower an entry it no longer needs', () => {
-    const { over, under } = compareWithBaseline({ League: 3, NewModel: 2 }, { League: 3, Squad: 4 });
-    assert.deepEqual(over, [{ name: 'NewModel', now: 2, allowed: 0 }]);
-    assert.deepEqual(under, [{ name: 'Squad', now: 0, allowed: 4 }]);
+  it('fails a missing line not listed by name, even when a listed line of the same model was documented in the same diff, and asks to drop a listed line no longer missing', () => {
+    const problems = [{ model: 'League', field: 'newThing', problem: 'has no `Source:` line' }];
+    const { unlisted, fixed } = compareWithBaseline(problems, new Set(['League.name']));
+    assert.deepEqual(unlisted.map(({ field }) => field), ['newThing']);
+    assert.deepEqual(fixed, ['League.name']);
   });
 
-  it('counts missing lines per model', () => {
-    assert.deepEqual(countPerModel([{ model: 'A' }, { model: 'A', field: 'x' }, { model: 'B', field: 'y' }]), { A: 2, B: 1 });
+  it('keeps a model comment separated from its model by a blank line', () => {
+    const models = parseSchema(schema([
+      '/// A league.',
+      '/// Definitive for: a league.',
+      '',
+      'model League {',
+      '  id String @id',
+      '}',
+    ]));
+    assert.deepEqual(findProblems(models), []);
+  });
+
+  it('fails two models claiming the same concept, and allows any number of none lines', () => {
+    const models = parseSchema(schema([
+      '/// Definitive for: a Season, with its dates.',
+      'model Season {',
+      '  id String @id',
+      '}',
+      '/// Definitive for: a season.',
+      'model SeasonCopy {',
+      '  id String @id',
+      '}',
+      '/// Definitive for: none, a log of Season changes.',
+      'model SeasonLog {',
+      '  id String @id',
+      '}',
+      '/// Definitive for: none, a provider mapping of a Season.',
+      'model SeasonMapping {',
+      '  id String @id',
+      '}',
+    ]));
+    assert.deepEqual(findDuplicateClaims(models), [{ concept: 'a season', models: ['Season', 'SeasonCopy'] }]);
   });
 
   it('fails a field whose definition changed while its comment stayed the same, and passes when both changed or only alignment did', () => {

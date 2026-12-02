@@ -6,17 +6,19 @@
  *
  * `packages/core-api/prisma/schema.prisma` is read model by model:
  *
- * - each model's `///` block (the comment lines directly above `model X {`) has a line starting
- *   `Definitive for:`;
+ * - each model's `///` block (the comment lines above `model X {`; blank lines between them and
+ *   the model are skipped) has a line starting `Definitive for:`, and no two models claim the same
+ *   concept (the text before its first comma; `none, …` lines are copies and mappings, not claims);
  * - each scalar or enum field's `///` block has a source line,
  *   `Source: <SOURCE> (<detail>) | <SOURCE> (<detail>). Write: <WRITE>.`, every source from
  *   SOURCES and the write from WRITES. Relation fields are skipped (their foreign key carries the
  *   line), and so are the bookkeeping trio: `id` with `@id`, `createdAt` and `updatedAt`.
  *
- * A model still waiting for its comments is listed in `scripts/schema-docs-baseline.json` with
- * the number of lines it lacks. The check fails when a model lacks more than its entry (a new
- * model, or a new field, with no line) and when it lacks fewer (run `--update`, which only lowers).
- * `rules:check:baseline-ratchet` refuses a raised entry.
+ * A line still waiting is listed by name in `scripts/schema-docs-baseline.json`: `Model` for its
+ * model line, `Model.field` for a field's. The check fails on any missing line not listed by name,
+ * so a new field cannot hide behind one documented in the same diff, and on a listed line that is
+ * no longer missing (run `--update`, which only removes names). `rules:check:baseline-ratchet`
+ * refuses a name added.
  *
  * It also fails a field whose definition changed against the base while its `///` block did not:
  * a changed type, optionality, default or relation is a changed fact, and its comment is re-read in
@@ -49,6 +51,8 @@ export function parseSchema(schema) {
   let doc = [];
   for (const line of lines) {
     const trimmed = line.trim();
+    // A blank line keeps the block: a comment separated from its model or field still belongs to it.
+    if (trimmed === '') continue;
     if (trimmed.startsWith('///')) {
       doc.push(trimmed.replace(/^\/\/\/\s?/, ''));
       continue;
@@ -118,6 +122,29 @@ export function sourceLineProblem(doc) {
   return null;
 }
 
+/** The concept a model's `Definitive for:` line claims, or null for none or a `none, …` line. */
+export function claimedConcept(doc) {
+  const line = doc.find((text) => /^Definitive for: \S/.test(text));
+  if (line === undefined) return null;
+  const concept = line.slice('Definitive for:'.length).split(',')[0].replace(/\.$/, '').trim().toLowerCase();
+  return concept === 'none' ? null : concept;
+}
+
+/** Concepts two or more models claim to be definitive for, as `{ concept, models }`. */
+export function findDuplicateClaims(models) {
+  const byConcept = new Map();
+  for (const model of models) {
+    const concept = claimedConcept(model.doc);
+    if (concept !== null) byConcept.set(concept, [...(byConcept.get(concept) ?? []), model.name]);
+  }
+  return [...byConcept].filter(([, names]) => names.length > 1).map(([concept, names]) => ({ concept, models: names }));
+}
+
+/** The baseline key of a problem: `Model` for its model line, `Model.field` for a field's. */
+export function problemKey(problem) {
+  return problem.field ? `${problem.model}.${problem.field}` : problem.model;
+}
+
 /** Every missing or malformed line, as `{ model, field?, problem }`. */
 export function findProblems(models) {
   const problems = [];
@@ -134,24 +161,13 @@ export function findProblems(models) {
   return problems;
 }
 
-/** Missing lines per model, the shape of the baseline. */
-export function countPerModel(problems) {
-  const counts = {};
-  for (const { model } of problems) counts[model] = (counts[model] ?? 0) + 1;
-  return counts;
-}
-
-/** Models over their entry (a new gap) and models under it (the baseline needs `--update`). */
-export function compareWithBaseline(counts, listed) {
-  const over = [];
-  const under = [];
-  for (const name of new Set([...Object.keys(counts), ...Object.keys(listed)])) {
-    const now = counts[name] ?? 0;
-    const allowed = listed[name] ?? 0;
-    if (now > allowed) over.push({ name, now, allowed });
-    if (now < allowed) under.push({ name, now, allowed });
-  }
-  return { over, under };
+/** Missing lines not listed in the baseline (a new gap) and listed lines no longer missing (run `--update`). */
+export function compareWithBaseline(problems, listed) {
+  const missing = new Set(problems.map(problemKey));
+  return {
+    unlisted: problems.filter((problem) => !listed.has(problemKey(problem))),
+    fixed: [...listed].filter((key) => !missing.has(key)),
+  };
 }
 
 /** Fields present at both refs whose definition changed while their `///` block did not. */
@@ -171,7 +187,7 @@ export function findStaleComments(baseModels, headModels) {
 }
 
 function readBaseline(path) {
-  return Object.fromEntries(Object.entries(JSON.parse(readFileSync(path, 'utf8'))).filter(([key]) => !key.startsWith('$')));
+  return new Set(Object.keys(JSON.parse(readFileSync(path, 'utf8'))).filter((key) => !key.startsWith('$')));
 }
 
 function schemaAt(ref) {
@@ -183,33 +199,30 @@ function main() {
   const repoRoot = new URL('..', import.meta.url).pathname;
   const headModels = parseSchema(readFileSync(join(repoRoot, SCHEMA_FILE), 'utf8'));
   const problems = findProblems(headModels);
-  const counts = countPerModel(problems);
   const baselinePath = join(repoRoot, BASELINE_FILE);
 
   if (process.argv.includes('--update')) {
     const text = JSON.parse(readFileSync(baselinePath, 'utf8'));
-    const lowered = Object.fromEntries(Object.entries(text).filter(([key]) => key.startsWith('$')));
-    for (const [name, allowed] of Object.entries(readBaseline(baselinePath))) {
-      const now = Math.min(allowed, counts[name] ?? 0);
-      if (now > 0) lowered[name] = now;
-    }
-    writeFileSync(baselinePath, `${JSON.stringify(lowered, null, 2)}\n`);
-    console.log(`${BASELINE_FILE} lowered to what the schema lacks now.`);
+    const missing = new Set(problems.map(problemKey));
+    const kept = Object.fromEntries(Object.entries(text).filter(([key]) => key.startsWith('$') || missing.has(key)));
+    writeFileSync(baselinePath, `${JSON.stringify(kept, null, 2)}\n`);
+    console.log(`${BASELINE_FILE}: names no longer missing removed.`);
     return;
   }
 
   let failed = false;
-  const { over, under } = compareWithBaseline(counts, readBaseline(baselinePath));
-  for (const { name, now, allowed } of over) {
+  const { unlisted, fixed } = compareWithBaseline(problems, readBaseline(baselinePath));
+  for (const problem of unlisted) {
     failed = true;
-    console.error(`${name} lacks ${now} model or field comment line(s); ${BASELINE_FILE} allows ${allowed}:`);
-    for (const problem of problems.filter((entry) => entry.model === name)) {
-      console.error(`  ${problem.field ? `${name}.${problem.field}` : name} ${problem.problem}`);
-    }
+    console.error(`${problemKey(problem)} ${problem.problem}.`);
   }
-  for (const { name, now, allowed } of under) {
+  if (fixed.length > 0) {
     failed = true;
-    console.error(`${name} now lacks ${now} line(s), below its entry of ${allowed}: run \`node scripts/check-schema-docs.mjs --update\` and commit the lowered baseline.`);
+    console.error(`${fixed.join(', ')} now documented: run \`node scripts/check-schema-docs.mjs --update\` and commit the shorter baseline.`);
+  }
+  for (const { concept, models } of findDuplicateClaims(headModels)) {
+    failed = true;
+    console.error(`${models.join(' and ')} each say \`Definitive for: ${concept}\`: one table is the home of a concept; make the others \`none, <a copy, mapping or log of …>\` or name what each one alone is for.`);
   }
 
   const ref = resolveBaseRef();
@@ -229,7 +242,7 @@ function main() {
     process.exit(1);
   }
   const unknown = headModels.flatMap((model) => model.fields.filter((field) => field.doc.some((text) => /^Source:.*\bUNKNOWN\b/.test(text))).map((field) => `${model.name}.${field.name}`));
-  const waiting = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const waiting = problems.length;
   console.log(`Schema comments: ${headModels.length} models read, ${waiting} line(s) still waiting in ${BASELINE_FILE}, ${unknown.length} field(s) marked UNKNOWN.`);
 }
 
