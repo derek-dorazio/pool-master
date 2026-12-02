@@ -124,6 +124,13 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     expect(seasonSeatChangeProblem(data, [{ seatId: 'SF-EAST-1', participantId: 'okc' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_GROUP');
   });
 
+  it('reads a Season team with no conference as in none: a league-wide group\'s seat takes it, a conference group\'s refuses it', () => {
+    const leagueWide = { id: 'LEAGUE', name: 'League', conferenceId: null };
+    const clubs = { ...season([seat('SF', 'LEAGUE', 1, 1, 1), seat('SF', 'EAST', 1, 2, 1)], [leagueWide, playoff().seedGroups[0]]), teams: [{ participantId: 'ars', name: 'Arsenal', conferenceId: null, feedId: '3' }] };
+    expect(seasonSeatChangeProblem(clubs, [{ seatId: 'SF-LEAGUE-1', participantId: 'ars' }])).toBeNull();
+    expect(seasonSeatChangeProblem(clubs, [{ seatId: 'SF-EAST-1', participantId: 'ars' }])?.code).toBe('BRACKET_SEAT_TEAM_NOT_IN_GROUP');
+  });
+
   it('refuses a team that would hold two of the competition\'s seats, counting the seats it leaves alone, and takes a swap made in one change', () => {
     const held = season([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2)]);
     expect(seasonSeatChangeProblem(held, [{ seatId: 'SF-EAST-2', participantId: 'bos' }])?.code).toBe('BRACKET_SEAT_TEAM_TAKEN');

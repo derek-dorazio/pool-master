@@ -24577,7 +24577,7 @@ export interface components {
                 shownName: string;
             }[];
         };
-        /** @description One team of a Season, in its conference: what a bracket seat can hold. */
+        /** @description One team of a Season, in its conference where it has one: what a bracket seat can hold. */
         SeasonTeamDto: {
             /**
              * Format: uuid
@@ -24588,9 +24588,9 @@ export interface components {
             name: string;
             /**
              * Format: uuid
-             * @description Its conference this Season (SportLeagueConferenceDto.id).
+             * @description Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.
              */
-            conferenceId: string;
+            conferenceId: string | null;
             /**
              * Format: uuid
              * @description Its division in that conference this Season; null when it has none.
@@ -24609,9 +24609,9 @@ export interface components {
                 name: string;
                 /**
                  * Format: uuid
-                 * @description Its conference this Season (SportLeagueConferenceDto.id).
+                 * @description Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.
                  */
-                conferenceId: string;
+                conferenceId: string | null;
                 /**
                  * Format: uuid
                  * @description Its division in that conference this Season; null when it has none.
@@ -24629,12 +24629,12 @@ export interface components {
                 participantId: string;
                 /**
                  * Format: uuid
-                 * @description One of the league's conferences (SportLeagueConferenceDto.id).
+                 * @description One of the league's conferences (SportLeagueConferenceDto.id), or null for a team in none.
                  */
-                conferenceId: string;
+                conferenceId: string | null;
                 /**
                  * Format: uuid
-                 * @description One of that conference's divisions, or null.
+                 * @description One of that conference's divisions, or null; null when the conference is.
                  */
                 divisionId: string | null;
             }[];
