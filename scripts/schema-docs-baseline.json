@@ -1,0 +1,3 @@
+{
+  "$comment": "Schema comment lines still missing, by name: `Model` for a model line, `Model.field` for a field's. Shrink-only: node scripts/check-schema-docs.mjs --update removes names no longer missing, and rules:check:baseline-ratchet refuses a name added. See rules/domain-model-conventions-rules.md §9 Every model and field says where its facts come from."
+}
