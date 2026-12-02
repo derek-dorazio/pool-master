@@ -364,6 +364,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
         + '409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event\'s seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). '
+        + '409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.',
       operationId: 'updateEventParticipants',
       params: EVENT_PARAMS,
@@ -713,7 +714,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       summary: 'Set a Season slot\'s bracket seats',
       description: 'A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season\'s `teams`, or empty. '
         + 'Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
-        + 'Where an event plays the slot, each seated team\'s field row takes its seat\'s seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
+        + 'Where an event plays the slot, its field rows are read with the seats\' seeds (a seat is a seed\'s one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
         + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
         + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats. Root admin only.',
       operationId: 'setSeasonSlotBracketSeats',
@@ -726,6 +727,28 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.setSeasonSlotBracketSeats,
+  });
+
+  fastify.put('/seasons/:sportLeagueSeasonId/teams', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set a Season\'s teams',
+      description: 'A root admin sets teams of a Season, each in one of its league\'s conferences and optionally a division of it (10h.2c.5), all or none: '
+        + 'the teams a bracket seat can hold. The team sync writes them for a synced league, and its next run wins over this write there; this is how test data, which no sync fills, gets them before its seats are set. '
+        + 'Teams left out keep their rows; a team listed again moves to the conference and division given. Answers every team of the Season, by name. The change and who made it are logged. '
+        + 'A fixed number of statements however many teams, but one per team moved. 404 SPORT_LEAGUE_SEASON_NOT_FOUND. '
+        + '422 SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the league\'s teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE. Root admin only.',
+      operationId: 'setSeasonTeams',
+      params: {
+        type: 'object',
+        required: ['sportLeagueSeasonId'],
+        properties: { sportLeagueSeasonId: uuid },
+      },
+      body: schemaRef('SetSeasonTeamsRequest'),
+      response: { 200: schemaRef('SeasonTeamListResponse'), ...errors(400, 401, 403, 404, 422) },
+    },
+    handler: handler.setSeasonTeams,
   });
 
   fastify.post('/season-slots/:seasonSlotId/bracket-seats/provider-seeds', {

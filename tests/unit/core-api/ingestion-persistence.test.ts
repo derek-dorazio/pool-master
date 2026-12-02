@@ -252,6 +252,50 @@ describe('IngestionPersistence', () => {
     }));
   });
 
+  // An unseated bracket's seed is still the field row's until #2350 seats the NCAA tournament: a
+  // field sync whose feed sends no seed leaves it as it is, even on a draft.
+  it('keeps a draft unseated bracket\'s stored seed 3 when the feed sends no seed', async () => {
+    const detail: SportEventDetail = {
+      ...buildInProgressEvent(),
+      sport: Sport.BASKETBALL,
+      status: 'SCHEDULED',
+      participants: [{
+        externalId: 'team-01',
+        providerId: 'balldontlie',
+        sport: Sport.BASKETBALL,
+        name: 'Duke',
+        status: SportEventParticipantStatus.ACTIVE,
+        // A new ranking makes the row change, so the seed it is written with shows.
+        ranking: 5,
+        metadata: {},
+      }],
+    };
+    const prisma = fieldSyncPrisma({
+      externalId: 'team-01',
+      eventRow: linkedRow({ sport: Sport.BASKETBALL, status: 'DRAFT', rounds: 6 }),
+      linkedEvent: {
+        id: 'sport-event-1',
+        status: 'DRAFT',
+        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', providerMappings: [] } } }],
+        sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.BASKETBALL } } },
+      },
+      fieldRow: {
+        id: 'sport-event-participant-1',
+        status: 'ACTIVE',
+        ranking: null,
+        oddsToWin: null,
+        seedNumber: 3,
+      },
+    });
+    const persistence = new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger());
+
+    await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+
+    expect(prisma.sportEventParticipant.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ seedNumber: 3 }),
+    }));
+  });
+
   // #1163 — a viewer's read of the event's field is shared for 30 seconds; once sync writes the
   // field, this container reads it afresh.
   describe('the event\'s field this container read lately', () => {

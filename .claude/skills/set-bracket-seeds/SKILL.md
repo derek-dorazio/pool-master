@@ -88,10 +88,10 @@ their games are confirmed. A slot whose event was already released kept its game
 
 ## Traps
 
-- **Never type a seed onto a synced event's field row.** The field grid refuses it
-  (`SPORT_EVENT_SEEDS_FROM_FEED`): a synced event's field seeds are the feed's. A missing seed is
-  a seat, and setting the seat gives the team's field row that seed, which seed tiers, prices,
-  the upset bonus and the `SEEDS_PRESENT` ready check read.
+- **Never type a seed onto a seated event's field row.** The field grid refuses it
+  (`SPORT_EVENT_SEEDS_FROM_SEATS`, or `SPORT_EVENT_SEEDS_FROM_FEED` on a synced event). A seed is
+  a seat, and the team's field row is read with its seat's seed, which seed tiers, prices,
+  the upset bonus and the bracket read; `SEATS_FILLED` is a seated event's one seed check.
 - **A load from the provider overwrites the seats it seeds.** A seat the provider seeds nowhere
   keeps its team, but one it seeds takes the provider's team. Load first, then correct.
 - **Test data goes in through the API or a migration**, never by hand in the database

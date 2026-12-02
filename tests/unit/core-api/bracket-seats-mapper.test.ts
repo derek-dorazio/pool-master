@@ -11,7 +11,7 @@ describe('toSeasonSlotBracketSeatsDto', () => {
     const dto = {
       seasonSlotId: 'sf',
       editable: true,
-      groups: [{ id: 'west', name: 'West' }],
+      groups: [{ id: 'west', name: 'West', conferenceId: 'conf-west' }],
       teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
         { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'team-a' },

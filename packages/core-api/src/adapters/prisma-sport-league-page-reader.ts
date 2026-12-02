@@ -4,6 +4,7 @@
  * participants and slots it has.
  */
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { FIELD_ROWS } from './field-rows';
 import type {
   SportEventPageFacts,
@@ -400,7 +401,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     });
     if (event === null) return null;
     const { sportLeagueId, ...eventRow } = event;
-    const [league, latestRunGroups, field, page] = await Promise.all([
+    const [league, latestRunGroups, field, page, seatSeeds] = await Promise.all([
       this.league(sportLeagueId),
       this.prisma.providerSyncRun.groupBy({ by: ['kind'], where: { sportEventId }, _max: { createdAt: true } }),
       this.prisma.sportEventParticipant.findMany({
@@ -414,6 +415,8 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         select: { urlSegment: true, sportConfig: { select: { urlSegment: true } } },
         orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }],
       }),
+      // A seated event's seeds are its seats' (#2182, 10h.2c.5).
+      readSeatSeeds(this.prisma, [sportEventId]),
     ]);
     // Every event names a sport league (a foreign key), so it is there.
     if (league === null) return null;
@@ -442,7 +445,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         id: row.id,
         status: row.status,
         oddsToWin: row.oddsToWin === null ? null : row.oddsToWin.toNumber(),
-        seedNumber: row.seedNumber,
+        seedNumber: seededBySeat({ sportEventId, participantId: row.participantId, seedNumber: row.seedNumber }, seatSeeds).seedNumber,
         ranking: row.ranking,
         name: row.participant.name,
         mapping: mappingByParticipant.get(row.participantId) ?? null,
