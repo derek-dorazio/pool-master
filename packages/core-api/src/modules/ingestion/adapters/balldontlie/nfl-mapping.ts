@@ -10,7 +10,7 @@
  * league and kind of participant, so a bare number never collides with a golfer's.
  */
 
-import { ProviderEventIdKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -102,7 +102,6 @@ export function toNflTeamParticipant(team: NflTeam, path: string): ProviderParti
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.FOOTBALL,
     name: team.full_name,
-    status: SportEventParticipantStatus.ACTIVE,
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),
     ...teamConference(team.conference, team.division),
     metadata: {},

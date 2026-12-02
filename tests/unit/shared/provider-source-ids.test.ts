@@ -71,7 +71,9 @@ describe('the id a sync asks its provider by (#2338)', () => {
 });
 
 describe('the sync kinds a root admin can run on an event now (#2234)', () => {
-  const synced = { syncProviderId: 'balldontlie' };
+  const now = new Date('2026-12-02T12:00:00.000Z');
+  const endedAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+  const synced = { syncProviderId: 'balldontlie', syncCorrectionHours: 72, endDate: endedAgo(1) };
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
@@ -79,12 +81,24 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     [SportEventStatus.IN_PROGRESS, ['FIELD', 'SCORES']],
     [SportEventStatus.COMPLETED, ['FIELD']],
     [SportEventStatus.CANCELLED, []],
-  ])('a synced %s event runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
-    expect(eventSyncKindsOf({ ...synced, status })).toEqual(kinds);
+  ])('a synced %s event an hour past its end runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
+    expect(eventSyncKindsOf({ ...synced, status }, now)).toEqual(kinds);
+  });
+
+  it('a completed event runs its field sync until its correction window closes, and none after it', () => {
+    const completed = { ...synced, status: SportEventStatus.COMPLETED };
+
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(72) }, now)).toEqual(['FIELD']);
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(73) }, now)).toEqual([]);
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(24 * 365) }, now)).toEqual([]);
+  });
+
+  it('a completed event with no stored end has no window to be within, so it runs no field sync', () => {
+    expect(eventSyncKindsOf({ ...synced, endDate: undefined, status: SportEventStatus.COMPLETED }, now)).toEqual([]);
   });
 
   it('an event no provider syncs, such as a test event, runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS })).toEqual([]);
+    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS }, now)).toEqual([]);
   });
 });
 

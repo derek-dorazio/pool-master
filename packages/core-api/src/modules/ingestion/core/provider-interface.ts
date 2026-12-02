@@ -345,8 +345,12 @@ export interface ProviderParticipant {
   nationality?: string;
   /** A team's abbreviation as the feed sends it (KC, LAL); none for a player (#2025). */
   abbreviation?: string;
-  /** The participant's place in the event as the provider lists it: ACTIVE, or how it went out. */
-  status: SportEventParticipantStatus;
+  /**
+   * The participant's status as the feed states it: ACTIVE, or how it went out. Set only from a
+   * feed field that says so (#2356); omitted, the field writer keeps the stored status (a root
+   * admin's Withdrawn included) and a new row starts ACTIVE.
+   */
+  status?: SportEventParticipantStatus;
   /**
    * The participant's ranking as the provider's field reports it (#384). When present, an
    * event field load writes it onto the event participant; when absent, the participant keeps

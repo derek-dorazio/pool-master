@@ -308,7 +308,11 @@ export function rankSortedScores(sortedScores: ReadonlyArray<number | null>): Sc
       lastScore = score;
       lastPosition = index + 1;
     }
-    const tied = (counts.get(score) ?? 1) > 1;
-    return { position: lastPosition, displayPosition: tied ? `T${lastPosition}` : String(lastPosition) };
+    return scoreRankOf(lastPosition, (counts.get(score) ?? 1) > 1);
   });
+}
+
+/** A place and how it is shown: `T3` when it is shared, `3` when it is not. */
+export function scoreRankOf(position: number, tied: boolean): ScoreRank {
+  return { position, displayPosition: tied ? `T${position}` : String(position) };
 }

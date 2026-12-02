@@ -254,14 +254,16 @@ export async function contestTemplateFor(
   const playedDefinitionIds = new Set(played.map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId));
   const own = owned.find((template) => template.slots.some((slot) => playedDefinitionIds.has(slot.sportLeagueCompetitionSlotId))) ?? owned.at(0);
   if (own !== undefined) return placedTemplate(sportEventIds, own.id);
-  const seeded = { contestType, active: true, sportLeague: { displayOrder: { not: null } }, ...configWhere };
+  // Against-the-spread setups are seeded switched off until a feed sends spreads (#2360); the
+  // scoring is still exercised on a run's switched-on copy of one.
+  const seeded = { contestType, ...(setup.againstTheSpread !== true && { active: true }), sportLeague: { displayOrder: { not: null } }, ...configWhere };
   const { configJson, ...source } = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
     ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order });
   // The copy is a new row of the event's league: its own id and timestamps, and no slots yet. One
   // over several events covers each one's listed slot.
   const copy = await prisma.contestConfigTemplate.create({
     data: {
-      ...source, id: undefined, createdAt: undefined, updatedAt: undefined, configJson: configJson ?? {}, sportLeagueId: first.sportLeagueId,
+      ...source, id: undefined, createdAt: undefined, updatedAt: undefined, configJson: configJson ?? {}, sportLeagueId: first.sportLeagueId, active: true,
       ...(sportEventIds.length > 1 && { coverageMode: TemplateCoverageMode.ALL_LISTED }),
     },
     select: { id: true },

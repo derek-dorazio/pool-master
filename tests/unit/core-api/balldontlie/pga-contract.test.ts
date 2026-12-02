@@ -13,6 +13,7 @@ import {
   pgaTournamentRoundSchema,
   pgaTournamentSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
+import { toGolfRoundUpdates } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
 import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -150,5 +151,34 @@ describe('BALLDONTLIE PGA fields the adapter reads', () => {
     expect(contractGaps(asDateTime, spec.component('PGATournamentV2'), 'PGATournamentV2')).toEqual([
       'PGATournamentV2.start_date: the adapter reads format date-time; the vendor documents date',
     ]);
+  });
+});
+
+describe('BALLDONTLIE PGA places', () => {
+  const tournaments = pgaTournamentListSchema.parse(readBalldontlieFixture('pga', 'tournaments-2026.json')).data;
+  // Each vendored results fixture beside the vendor's own numeric position for each golfer.
+  const vendored = ([[41, 'tournament-results-41-live.json'], [40, 'tournament-results-40-final.json']] as const).flatMap(([tournamentId, file]) => {
+    const tournament = tournaments.find((entry) => entry.id === tournamentId);
+    if (!tournament) throw new Error(`no tournament ${String(tournamentId)} in the vendored list`);
+    const raw = readBalldontlieFixture('pga', file) as { data: Array<{ position: string | null; position_numeric: number | null }> };
+    return pgaTournamentResultListSchema.parse(raw).data.map((result, index) => ({
+      position: result.position,
+      positionNumeric: raw.data[index].position_numeric,
+      places: toGolfRoundUpdates(tournament, [result]).map((update) => update.place ?? null),
+    }));
+  });
+
+  it('carries the place every vendored position states as the vendor\'s own numeric position, tied when it shows a "T", and none for CUT or WD', () => {
+    expect(vendored.map(({ position, positionNumeric, places }) => [position, places[0], positionNumeric])).toEqual([
+      ['1', { position: 1, tied: false }, 1],
+      ['T2', { position: 2, tied: true }, 2],
+      ['T2', { position: 2, tied: true }, 2],
+      ['CUT', null, null],
+      ['1', { position: 1, tied: false }, 1],
+      ['WD', null, null],
+    ]);
+    for (const { positionNumeric, places } of vendored) {
+      expect(places.every((place) => (place?.position ?? null) === positionNumeric)).toBe(true);
+    }
   });
 });
