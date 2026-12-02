@@ -166,7 +166,8 @@ export class StrokePlayResultService {
     providerId: string,
     /**
      * The feed calls the tournament final (#2013): its slot completes on it. Or the feed called it
-     * off (18.A): its rounds not yet completed are cancelled.
+     * off (18.A): its rounds not yet completed are cancelled, and the call is its final word, so a
+     * slot with a round played completes on it (#2384).
      */
     { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
   ): Promise<GolfRoundPersistenceResult> {
@@ -287,8 +288,10 @@ export class StrokePlayResultService {
     writes: ReadonlyArray<RoundWrite & { participantExternalId?: string }>,
     { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
   ): Promise<SyncWriteDiagnostics> {
-    // The feed repeats FINAL on every tick after it; only its first call is news (#2013).
-    const feedFinal = final && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
+    // The feed's last word on the tournament, FINAL (#2013) or its call-off (#2384), is recorded once:
+    // the slot completes on it with what was played, unless every round was cancelled. The feed
+    // repeats it on every tick after; only its first call is news.
+    const feedFinal = (final || cancelled) && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
     if (writes.length === 0 && !feedFinal && !cancelled) return emptySyncWriteDiagnostics();
     const [stored, standings] = await Promise.all([
       this.deps.fieldGames.findResults(sportEventId),

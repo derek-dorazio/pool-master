@@ -2990,8 +2990,10 @@ model SportEventSlot {
   /// Source: COPY (PlatformPricingProfile.steepness) | ADMIN (pricing dialog). Write: UPDATED.
   steepness                          Float?
   /// When the provider's feed called the slot's play final (a golf tournament's FINAL status,
-  /// #2013); null before. Stroke play completes its Season slot on it, having no known last round.
-  /// Source: FEED (the provider event's final status). Write: ONCE.
+  /// #2013) or called it off (#2384); null before. Stroke play completes its Season slot on it,
+  /// having no known last round: on what was played, or CANCELLED when every round was cancelled.
+  /// It holds either call; a screen that must say "called off" reads that from the Games (some CANCELLED).
+  /// Source: FEED (the provider event's final or called-off status). Write: ONCE.
   feedFinalAt                        DateTime? @map("feed_final_at") @db.Timestamptz
   createdAt                          DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
