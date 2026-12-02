@@ -194,7 +194,7 @@ function slotGameLeague<Row>(
   client: BalldontlieClient,
   endpoint: GamesEndpoint<Row>,
   mapping: {
-    details(eventId: string, season: number, games: readonly Row[], codes: ReadonlySet<string>): Promise<SportEventDetail>;
+    details(eventId: string, season: number, games: readonly Row[]): Promise<SportEventDetail>;
     scores(games: readonly Row[]): GameScoreUpdate[];
   },
 ): SlotGameLeague {
@@ -202,7 +202,7 @@ function slotGameLeague<Row>(
     reads: (eventId, season, codes) => ({
       details: async () => {
         const games = await readSlotGames(client, endpoint, season, codes);
-        return games.length === 0 ? null : mapping.details(eventId, season, games, codes);
+        return games.length === 0 ? null : mapping.details(eventId, season, games);
       },
       liveScores: async () => ({ category: 'GAME', externalEventId: eventId, games: mapping.scores(await readSlotGames(client, endpoint, season, codes)) }),
     }),
@@ -338,7 +338,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     const nflReader = new NflReader(this.client);
     this.slotGameLeagues = {
       nfl: slotGameLeague(this.client, NFL_GAMES_ENDPOINT, {
-        details: (eventId, season, games, codes) => nflReader.slotDetails(eventId, season, games, codes),
+        details: (eventId, season, games) => nflReader.slotDetails(eventId, season, games),
         scores: toGameScoreUpdates,
       }),
       epl: slotGameLeague(this.client, EPL_MATCHES_ENDPOINT, {

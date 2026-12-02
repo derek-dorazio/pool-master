@@ -536,8 +536,8 @@ league's box scores for the Games it is given, by each Game's provider id, and t
 
 - **Correction after settlement.** A change to a Game a settled (`COMPLETED`) player-pick contest
   covers is still written, the feed being the truth, and raises one `STATS_CHANGED_AFTER_SETTLEMENT`
-  WARNING per Game, under its provider id, for a root admin to look at. Nothing re-scores a settled
-  contest.
+  WARNING per Game, under its provider id and naming the Game's Season slot, for a root admin to
+  look at. Nothing re-scores a settled contest.
 
 **Which Games are read, and when** (#2026 part B, `ProviderSyncKind.BOX_SCORES`). The sync tick
 reads box scores only for leagues with an active template of a contest type that picks players
@@ -613,6 +613,13 @@ its Matches no longer complete it (a Match moved back from final, or the feed to
 tournament's final call), the slot stays COMPLETED and the event gets one
 `SLOT_CHANGED_AFTER_COMPLETED` WARNING for a root admin, who corrects it through Re-settle
 (`isSlotChangedAfterCompleted` in `packages/shared/domain/slot-status.ts`).
+
+**Result changed after settlement (18.B).** A score corrected on a final Match whose slot stays
+COMPLETED (24-21 becomes 24-20) is stored, from the feed or a root admin alike, by the Match result
+writer (`MatchResultService.recordResult`). The slot's settled standings stay as they were, and
+the writer raises one `RESULT_CHANGED_AFTER_SETTLEMENT` WARNING naming the slot, for a root admin
+to re-settle. A result saved again unchanged, or corrected while its slot is still being played,
+raises nothing: that slot settles with the corrected result on its own.
 
 ### Webhooks
 

@@ -42,7 +42,7 @@ function required<Value>(value: Value | undefined, gameId: number | undefined, f
 }
 
 /**
- * One event of games, which must be at least one, by the id and name it is given, and its rounds:
+ * One event of games, which must be at least one, by the id and name it is given:
  * the season's under the provider's season id, or an event
  * read by its slots' codes (#2182), which keeps the id it was asked by.
  */
@@ -50,7 +50,7 @@ function toNflGamesEvent(
   externalId: string,
   name: string,
   games: readonly NflGame[],
-  shape: { rounds: number; placeName?: (game: NflGame) => string },
+  shape: { placeName?: (game: NflGame) => string } = {},
 ): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
   return {
@@ -62,7 +62,6 @@ function toNflGamesEvent(
     name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    rounds: shape.rounds,
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const code = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
       return code === null ? [] : [{ code, start: times[index], ...(shape.placeName !== undefined && { name: shape.placeName(game) }) }];
@@ -84,7 +83,6 @@ export function toNflSportEvents(season: number, games: readonly NflGame[]): Spo
   // A game with no postseason flag has no code, so it would drop out unseen: it is refused here.
   for (const game of games) required(game.postseason, game.id, 'postseason');
   return [toNflGamesEvent(String(season), `NFL ${String(season)} Season`, games, {
-    rounds: 1,
     placeName: (game) => (game.postseason === true ? NFL_PLAYOFFS_NAME : `NFL Week ${String(required(game.week, game.id, 'week'))}`),
   })];
 }
@@ -159,7 +157,7 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
  */
 export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): SportEventDetail {
   return {
-    ...toNflGamesEvent(eventId, eventId, games, { rounds: 1 }),
+    ...toNflGamesEvent(eventId, eventId, games),
     participants: toNflFieldParticipants(games),
     games: toNflScheduledGames(games),
   };
@@ -167,11 +165,11 @@ export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): Spo
 
 /**
  * A postseason event read by its slots' codes (#2182): its games in their rounds, its field (the
- * standings' seeds, or until they seed anyone the given teams), and one round per slot.
+ * standings' seeds, or until they seed anyone the given teams); its rounds are its slots.
  */
-export function toNflPostseasonDetail(eventId: string, games: readonly NflGame[], codes: ReadonlySet<string>, participants: ProviderParticipant[]): SportEventDetail {
+export function toNflPostseasonDetail(eventId: string, games: readonly NflGame[], participants: ProviderParticipant[]): SportEventDetail {
   return {
-    ...toNflGamesEvent(eventId, eventId, games, { rounds: codes.size }),
+    ...toNflGamesEvent(eventId, eventId, games),
     participants,
     games: toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId))),
   };

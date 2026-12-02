@@ -23,6 +23,7 @@ import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
 export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
@@ -40,6 +41,8 @@ export interface LiveScoreWriteDeps {
    * with its "Contest is live" email, as an admin's does (#1954).
    */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
+  /** Where a write raises what a root admin must look at: a result corrected after its slot completed (18.B). */
+  findings: Pick<ProviderSyncFindingService, 'raise'>;
   logger?: FastifyBaseLogger;
 }
 

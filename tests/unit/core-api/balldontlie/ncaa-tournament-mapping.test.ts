@@ -57,7 +57,6 @@ describe('an NCAA men\'s tournament as an event', () => {
       name: 'NCAA Men\'s Tournament',
       startDate: new Date('2026-03-17T23:40:00.000Z'),
       endDate: new Date('2026-04-07T01:20:00.000Z'),
-      rounds: 7,
       providerSlots: [
         { code: 'POST:1', startsAt: new Date('2026-03-17T23:40:00.000Z'), endsAt: new Date('2026-03-17T23:40:00.000Z') },
         { code: 'POST:2', startsAt: new Date('2026-03-19T16:15:00.000Z'), endsAt: new Date('2026-03-19T19:00:00.000Z') },
@@ -163,7 +162,7 @@ describe('NCAA men\'s tournament game scores', () => {
 });
 
 describe('the NCAA women\'s tournament, whose bracket numbers the First Four round 0 and the championship round 6', () => {
-  it('is an event of its own, seven rounds long from its round 0 First Four to its round 6 championship', () => {
+  it('is an event of its own, spanning its round 0 First Four to its round 6 championship', () => {
     expect(toNcaaTournamentEvent(WOMENS_2025, womens2025)).toEqual({
       externalId: 'ncaaw-2025-tournament',
       idKind: ProviderEventIdKind.EVENT,
@@ -172,7 +171,6 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
       name: 'NCAA Women\'s Tournament',
       startDate: new Date('2026-03-18T23:00:00.000Z'),
       endDate: new Date('2026-04-05T19:00:00.000Z'),
-      rounds: 7,
       providerSlots: [
         { code: 'POST:0', startsAt: new Date('2026-03-18T23:00:00.000Z'), endsAt: new Date('2026-03-18T23:00:00.000Z') },
         { code: 'POST:1', startsAt: new Date('2026-03-20T19:00:00.000Z'), endsAt: new Date('2026-03-20T21:30:00.000Z') },

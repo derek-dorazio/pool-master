@@ -133,6 +133,8 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT]: [],
   [ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH]: [],
   [ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS]: [],
+  [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: [],
+  [ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -175,13 +177,16 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN]: [],
   [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [],
   [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: ['seasonSlotId'],
-  [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [],
+  [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: ['seasonSlotId'],
   [ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]: [],
   [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: ['participantId'],
   [ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT]: [],
   [ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH]: [],
   [ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS]: [],
+  [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: ['seasonSlotId'],
+  // The feed's own id for the tournament, in providerValue: no row of ours exists yet.
+  [ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED]: [],
 };
 
 /**

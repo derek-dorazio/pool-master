@@ -70,7 +70,7 @@ export interface LeagueEventsSyncOptions {
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'checkRunOutcome'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource' | 'checkRunOutcome'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
@@ -340,10 +340,47 @@ export class LeagueEventsSync {
       providerValueName: null,
       seasonSlotId,
     })));
+    await this.checkRoundsListed(sportLeagueId, providerId, providerEvents, imported.skipped);
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
+  }
+
+  /**
+   * One INFO EVENT_ROUNDS_UNLISTED per league, Provider and provider event a field plays whose feed
+   * lists no rounds yet (#2355): it is made once the feed lists them. The finding resolves only once
+   * its event is made, or was already: one whose event started while it waited is missed and never
+   * made, so its open finding stays open as a WARNING for a root admin.
+   */
+  private async checkRoundsListed(
+    sportLeagueId: string,
+    providerId: string,
+    providerEvents: ReadonlyArray<{ externalId: string }>,
+    skipped: ProviderSeasonImport['skipped'],
+  ): Promise<void> {
+    const waiting = skipped.filter((row) => row.reason === 'NO_ROUNDS_LISTED');
+    if (waiting.length > 0) await this.options.findings.raiseOfSource(providerId, waiting.map((row) => ({
+      kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED,
+      severity: ProviderSyncFindingSeverity.INFO,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: row.externalId,
+      providerValueName: row.name,
+    })));
+    const skippedIds = new Set(skipped.map((row) => row.externalId));
+    const made = [
+      ...providerEvents.map((event) => event.externalId).filter((externalId) => !skippedIds.has(externalId)),
+      ...skipped.filter((row) => row.reason === 'ALREADY_LINKED').map((row) => row.externalId),
+    ];
+    if (made.length > 0) await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerValues: made });
+    const missed = skipped.filter((row) => row.reason === 'ALREADY_STARTED').map((row) => row.externalId);
+    if (missed.length > 0) await this.options.findings.escalateOfSource(providerId, {
+      kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED,
+      sportLeagueId,
+      providerValues: missed,
+      severity: ProviderSyncFindingSeverity.WARNING,
+    });
   }
 
   /**

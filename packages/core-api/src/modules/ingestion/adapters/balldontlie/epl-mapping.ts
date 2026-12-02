@@ -51,7 +51,6 @@ export function toEplGamesEvent(externalId: string, name: string, matches: reado
     name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    rounds: 1,
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
       const code = gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match);
       return code === null ? [] : [{ code, start: times[index], ...(placeName !== undefined && { name: placeName(match) }) }];

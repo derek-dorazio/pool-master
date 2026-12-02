@@ -64,13 +64,13 @@ export class NflReader {
    * they play (until the standings seed anyone, the NFL teams its games have so far); its bracket is
    * the Season's seats, which a root admin sets. A week's teams are its games'.
    */
-  async slotDetails(eventId: string, season: number, games: readonly NflGame[], codes: ReadonlySet<string>): Promise<SportEventDetail> {
+  async slotDetails(eventId: string, season: number, games: readonly NflGame[]): Promise<SportEventDetail> {
     if (!allPostseason(games)) return toNflSlotDetail(eventId, games);
     const standings = await this.client.get(STANDINGS_PATH, { season }, nflStandingListSchema);
     const seeded = toNflPlayoffField(standings.data);
     // Before the standings seed anyone, the field is the NFL teams the games have so far.
     const participants = seeded.length > 0 ? seeded : await this.nflTeamsPlaying(games);
-    return toNflPostseasonDetail(eventId, games, codes, participants);
+    return toNflPostseasonDetail(eventId, games, participants);
   }
 
   /**

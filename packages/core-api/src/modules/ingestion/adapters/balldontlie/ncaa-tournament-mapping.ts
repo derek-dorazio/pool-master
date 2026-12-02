@@ -62,11 +62,6 @@ export const NCAA_WOMEN: NcaaTournamentLeague = {
 
 export const NCAA_TOURNAMENT_LEAGUES: readonly NcaaTournamentLeague[] = [NCAA_MEN, NCAA_WOMEN];
 
-/** The rounds of PoolMaster's event: the First Four to the championship. */
-export function tournamentRoundsOf(league: NcaaTournamentLeague): number {
-  return league.championshipRound - league.firstFourRound + 1;
-}
-
 /** PoolMaster's round of a vendor round: the First Four is round 1. */
 function eventRoundOf(league: NcaaTournamentLeague, vendorRound: number): number {
   return vendorRound - league.firstFourRound + 1;
@@ -122,7 +117,6 @@ export function toNcaaTournamentEvent(scope: NcaaTournamentScope, games: readonl
     name: league.eventName,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    rounds: tournamentRoundsOf(league),
     // A bracket game's code is the vendor's round, First Four included; an undated game has no place in time yet.
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
       ? [{ code: providerSlotCode(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]

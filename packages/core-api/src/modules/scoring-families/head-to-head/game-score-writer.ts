@@ -86,7 +86,7 @@ import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult } from '../../ingestion/core/score-publisher';
 import { summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
-import type { MatchResultService } from './match-result-service';
+import { holdsResult, storedResultSides, type MatchResultService } from './match-result-service';
 
 export interface GameScoreWriterDeps {
   providerId: string;
@@ -228,9 +228,9 @@ export async function writeGameScores(
       );
       continue;
     }
-    const before = { winnerSideNumber: winningSide(match)?.sideNumber ?? null, sides: resultSidesOf(match, result) };
+    const before = { winnerSideNumber: winningSide(match)?.sideNumber ?? null, sides: storedResultSides(match, result) };
     const row = { id: match.id, entityType: 'SportEventRoundMatch', providerId: deps.providerId, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
-    if (hasResult(match, result)) {
+    if (holdsResult(match, result)) {
       rows.push({ ...row, disposition: 'UNCHANGED' });
       continue;
     }
@@ -661,29 +661,4 @@ function liveStatusOf(
   }
   if (resultFromGame(game, match, sidesOf, teamsOf) === null) return null;
   return match.status === MatchStatus.IN_PROGRESS ? null : MatchStatus.IN_PROGRESS;
-}
-
-/** Each side's score and shoot-out in the match as stored, for the sides a result names. */
-function resultSidesOf(match: SportEventRoundMatch, result: MatchResultFromGame): { sideNumber: number; score: number | null; shootoutScore: number | null }[] {
-  const gameOne = gameNumbered(match, 1);
-  return result.sides.map(({ sideNumber }) => ({
-    sideNumber,
-    score: match.slot.seriesGames === 1 ? (gameOne === null ? null : storedGameScoreOf(gameOne, sideNumber)) : seriesWinsOf(match, sideNumber),
-    shootoutScore: match.slot.seriesGames === 1 && gameOne !== null ? shootoutScoreOf(gameOne, sideNumber) : null,
-  }));
-}
-
-/** A series side's Games won, as stored. */
-function seriesWinsOf(match: SportEventRoundMatch, sideNumber: number): number {
-  return match.games.filter((game) => gameWinnerSideNumber(game) === sideNumber).length;
-}
-
-/** Whether the match already holds this result, so a repeated sync writes nothing. */
-function hasResult(match: SportEventRoundMatch, result: MatchResultFromGame): boolean {
-  if (match.status !== MatchStatus.COMPLETED || (winningSide(match)?.sideNumber ?? null) !== result.winnerSideNumber) return false;
-  const stored = resultSidesOf(match, result);
-  return result.sides.every((side) => {
-    const before = stored.find((each) => each.sideNumber === side.sideNumber);
-    return before?.score === side.score && (match.slot.seriesGames !== 1 || before.shootoutScore === side.shootoutScore);
-  });
 }
