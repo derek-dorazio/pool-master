@@ -187,7 +187,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     });
   }
 
-  async applyResult({ result, sideFill, standings, jobs = [] }: MatchResultApply): Promise<void> {
+  async applyResult({ result, sideFills, standings, jobs = [] }: MatchResultApply): Promise<void> {
     const { id, outcomes, gameOne, completedAt, ...values } = result;
     await this.prisma.$transaction(async (tx) => {
       await tx.sportEventRoundMatch.update({ where: { id }, data: values });
@@ -198,8 +198,9 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         await tx.sportEventRoundMatchGame.update({ where: { id: gameOne.gameId }, data: { status: values.status, completedAt } });
         await writeSideScores(tx, [{ sportEventRoundMatchId: id, gameId: gameOne.gameId, scores: gameOne.scores }]);
       }
-      if (sideFill) {
+      for (const sideFill of sideFills) {
         // The same team written again keeps its time (10h.2d).
+        // poolmaster-allow-query-in-loop: the winner's next match and the loser's third-place match at most
         await tx.sportEventRoundMatchSide.updateMany({
           where: { sportEventRoundMatchId: sideFill.id, sideNumber: sideFill.sideNumber, ...otherTeamThan(sideFill.sportEventParticipantId) },
           data: { sportEventParticipantId: sideFill.sportEventParticipantId, teamSetAt: sideFill.teamSetAt },

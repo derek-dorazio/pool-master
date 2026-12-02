@@ -9,8 +9,9 @@ import { SlotKind, SlotKindOrder, SlotPairing } from './enums';
  * - half as many matches: matches 2n-1 and 2n feed match n, on sides 1 and 2;
  * - the same number: match n feeds match n, on the one side no seed holds.
  * A RESEEDED slot's winners are paired by seed after it, so its next slot is left unlinked. PLAY_IN
- * and THIRD_PLACE slots are never in the chain: a play-in's winners hold seeds, and a third-place
- * game takes the semifinal losers. A shape the rule cannot read is a problem, never a guess.
+ * and THIRD_PLACE slots are never in the chain: a play-in's winners hold seeds, and a THIRD_PLACE
+ * slot's one match takes the semifinal losers (#2353), semifinal n's loser on side n
+ * (`thirdPlaceLinksOf`). A shape the rule cannot read is a problem, never a guess.
  */
 
 /** One knockout slot of a postseason, as its definition says. */
@@ -57,12 +58,14 @@ export interface SeatedBracketMatch {
   sides: readonly [BracketSeatedSide, BracketSeatedSide];
   /** Null for the final, and for every match of a reseeded slot. */
   advancesTo: BracketSeatAdvance | null;
+  /** The third-place match a semifinal's loser goes to (#2353); null for every other match. */
+  loserAdvancesTo: BracketSeatAdvance | null;
   /** The seed groups whose seats can reach the match, in id order: one names its region. */
   seedGroupIds: readonly string[];
 }
 
 /** A shape the rule cannot read (the bracket load raises a finding for it). */
-const BracketShapeProblemKind = {
+export const BracketShapeProblemKind = {
   /**
    * A slot's entrants are not even, or its match count is neither half nor the same as a FIXED
    * previous slot's. A seed seated on a slot that should halve the previous one counts as an
@@ -77,6 +80,11 @@ const BracketShapeProblemKind = {
   SEAT_WITHOUT_MATCH: 'SEAT_WITHOUT_MATCH',
   /** A first-round side no seat holds, which nothing fills. */
   SIDE_NEITHER_SEEDED_NOR_FED: 'SIDE_NEITHER_SEEDED_NOR_FED',
+  /**
+   * A competition with a third-place slot whose bracket is not exactly two semifinal matches,
+   * numbered 1 and 2, and one third-place match (#2353): nothing tells whose loser goes where.
+   */
+  THIRD_PLACE_SHAPE: 'THIRD_PLACE_SHAPE',
 } as const;
 export type BracketShapeProblemKind = (typeof BracketShapeProblemKind)[keyof typeof BracketShapeProblemKind];
 
@@ -110,11 +118,79 @@ function isChainRound(kind: SlotKind): boolean {
   return IS_CHAIN_ROUND[kind];
 }
 
+/** Whether a slot kind's match is played by the semifinals' losers (#2353): third place, never a further round. */
+const PLAYED_BY_LOSERS: Record<SlotKind, boolean> = {
+  [SlotKind.WEEK]: false,
+  [SlotKind.PLAY_IN]: false,
+  [SlotKind.ROUND_OF_64]: false,
+  [SlotKind.ROUND_OF_32]: false,
+  [SlotKind.ROUND_OF_16]: false,
+  [SlotKind.QUARTERFINAL]: false,
+  [SlotKind.SEMIFINAL]: false,
+  [SlotKind.THIRD_PLACE]: true,
+  [SlotKind.FINAL]: false,
+  [SlotKind.TOURNAMENT]: false,
+};
+
+/** Whether a slot kind's matches send their losers on to a third-place match (#2353). */
+const SENDS_LOSERS_ON: Record<SlotKind, boolean> = {
+  [SlotKind.WEEK]: false,
+  [SlotKind.PLAY_IN]: false,
+  [SlotKind.ROUND_OF_64]: false,
+  [SlotKind.ROUND_OF_32]: false,
+  [SlotKind.ROUND_OF_16]: false,
+  [SlotKind.QUARTERFINAL]: false,
+  [SlotKind.SEMIFINAL]: true,
+  [SlotKind.THIRD_PLACE]: false,
+  [SlotKind.FINAL]: false,
+  [SlotKind.TOURNAMENT]: false,
+};
+
+/** One match of a bracket by its slot and number, as the third-place rule reads it. */
+export interface BracketMatchPlace {
+  slotId: string;
+  matchNumber: number;
+}
+
+/** A semifinal and where its loser goes. */
+export interface ThirdPlaceLink {
+  from: BracketMatchPlace;
+  to: BracketSeatAdvance;
+}
+
+/**
+ * Where the semifinals' losers go (#2353), from the slot definitions: when the competition has a
+ * THIRD_PLACE slot, semifinal n's loser fills side n of its one match. Null for a competition with
+ * no THIRD_PLACE slot. Any other shape than exactly two SEMIFINAL matches, numbered 1 and 2, and
+ * one third-place match links nothing and is a THIRD_PLACE_SHAPE problem. The one rule every
+ * bracket load applies: the seated load now, and the fed load in 10h.2g.2.
+ */
+function thirdPlaceLinksOf(slots: readonly BracketSlot[], matches: readonly BracketMatchPlace[]): { links: ThirdPlaceLink[] } | { problem: BracketShapeProblem } | null {
+  const thirdSlotIds = new Set(slots.filter((slot) => PLAYED_BY_LOSERS[slot.slotKind]).map((slot) => slot.slotId));
+  if (thirdSlotIds.size === 0) return null;
+  const semiSlotIds = new Set(slots.filter((slot) => SENDS_LOSERS_ON[slot.slotKind]).map((slot) => slot.slotId));
+  const semis = matches.filter((match) => semiSlotIds.has(match.slotId)).sort((left, right) => left.matchNumber - right.matchNumber);
+  const thirds = matches.filter((match) => thirdSlotIds.has(match.slotId));
+  const [third] = thirds;
+  const fits = thirdSlotIds.size === 1 && thirds.length === 1 && semis.map((semi) => semi.matchNumber).join() === SIDES.join();
+  if (!fits) return { problem: { kind: BracketShapeProblemKind.THIRD_PLACE_SHAPE, slotId: [...thirdSlotIds].sort()[0], matchNumber: null } };
+  return { links: semis.map((semi) => ({ from: { slotId: semi.slotId, matchNumber: semi.matchNumber }, to: { slotId: third.slotId, matchNumber: third.matchNumber, sideNumber: semi.matchNumber } })) };
+}
+
+/**
+ * Whether a slot's match is played by the semifinals' losers (#2353): its winner is neither
+ * champion nor through to a further round, so standings and "rounds reached" pass it by.
+ */
+export function isPlayedByLosers(kind: SlotKind): boolean {
+  return PLAYED_BY_LOSERS[kind];
+}
+
 interface MutableMatch {
   slotId: string;
   matchNumber: number;
   sides: [BracketSeatedSide, BracketSeatedSide];
   advancesTo: BracketSeatAdvance | null;
+  loserAdvancesTo: BracketSeatAdvance | null;
   seedGroupIds: Set<string>;
 }
 
@@ -139,6 +215,7 @@ export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly 
       matchNumber: index + 1,
       sides: [{ sideNumber: SIDES[0], seat: null }, { sideNumber: SIDES[1], seat: null }],
       advancesTo: null,
+      loserAdvancesTo: null,
       seedGroupIds: new Set<string>(),
     }));
     const problem = seatOn(slot, round, here, previous?.slot.pairing === SlotPairing.FIXED) ?? (previous === null ? unfilledFirstRound(slot, round) : linkFrom(previous, slot, round));
@@ -149,10 +226,42 @@ export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly 
     matches.push(...round);
     previous = { slot, matches: round };
   }
+  if (problems.length === 0) {
+    const problem = linkThirdPlace(slots, matches);
+    if (problem !== null) problems.push(problem);
+  }
   return {
     matches: matches.map((match) => ({ ...match, seedGroupIds: [...match.seedGroupIds].sort((left, right) => left.localeCompare(right)) })),
     problems,
   };
+}
+
+/**
+ * Adds a THIRD_PLACE slot's one match, its sides the semifinals' losers by the third-place rule
+ * (#2353), and links each semifinal's loser to it; a problem for a shape the rule cannot read.
+ */
+function linkThirdPlace(slots: readonly BracketSlot[], matches: MutableMatch[]): BracketShapeProblem | null {
+  const thirdSlots = slots.filter((slot) => PLAYED_BY_LOSERS[slot.slotKind]);
+  const thirdPlace: MutableMatch[] = thirdSlots.map((slot) => ({
+    slotId: slot.slotId,
+    matchNumber: 1,
+    sides: [{ sideNumber: SIDES[0], seat: null }, { sideNumber: SIDES[1], seat: null }],
+    advancesTo: null,
+    loserAdvancesTo: null,
+    seedGroupIds: new Set<string>(),
+  }));
+  const result = thirdPlaceLinksOf(slots, [...matches, ...thirdPlace]);
+  if (result === null) return null;
+  if ('problem' in result) return result.problem;
+  for (const { from, to } of result.links) {
+    const semi = matches.find((match) => match.slotId === from.slotId && match.matchNumber === from.matchNumber);
+    const third = thirdPlace.find((match) => match.slotId === to.slotId && match.matchNumber === to.matchNumber);
+    if (semi === undefined || third === undefined) continue;
+    semi.loserAdvancesTo = to;
+    for (const group of semi.seedGroupIds) third.seedGroupIds.add(group);
+  }
+  matches.push(...thirdPlace);
+  return null;
 }
 
 /** Puts each seat with a match on its side; a problem for a match or side the slot lacks, a side taken twice, or a seat that nothing would place. */

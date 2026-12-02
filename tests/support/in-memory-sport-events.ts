@@ -1251,7 +1251,7 @@ export class InMemorySportEvents {
           sideResults: game.sideResults.map((result) => ({ ...result, homeAway: gameOneHomeAway.find((each) => each.sideNumber === result.sideNumber)?.homeAway ?? result.homeAway })),
         }));
       },
-      applyResult: async ({ result, sideFill, standings, jobs }) => {
+      applyResult: async ({ result, sideFills, standings, jobs }) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const { id, outcomes, gameOne, completedAt, ...values } = result;
         const row = requireRow(id);
@@ -1262,7 +1262,7 @@ export class InMemorySportEvents {
           if (!game) throw new Error('unknown game');
           this.putGame(row, withSideScores(row, { ...game, status: values.status, completedAt }, gameOne.scores));
         }
-        if (sideFill) setTeams(requireRow(sideFill.id), [sideFill]);
+        for (const fill of sideFills) setTeams(requireRow(fill.id), [fill]);
         for (const { sportEventParticipantId, ...standing } of standings) {
           let stored = this.standingRows.find((candidate) => candidate.sportEventParticipantId === sportEventParticipantId);
           if (!stored) {

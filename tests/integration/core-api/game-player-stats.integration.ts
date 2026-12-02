@@ -33,11 +33,16 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 const YEAR = 2026;
+/** The feed ids of the Chiefs, Bills, Ravens and Steelers, in that order. */
+const TEAM_FEED_IDS = ['12', '4', '3', '5'] as const;
+const CHIEFS_FEED_ID = TEAM_FEED_IDS[0];
+const RAVENS_FEED_ID = TEAM_FEED_IDS[2];
 
 /**
  * A synced football league of the test's own with one week: the Chiefs at the Bills in Game 7001
  * and the Ravens at the Steelers in Game 7002, each Game mapped to its feed id, and `players`
- * Chiefs players rostered in the week's Season, each mapped from feed id 100, 101, …. A second
+ * Chiefs players rostered in the week's Season, each mapped from feed id 100, 101, …; each team is
+ * mapped from its feed id in `TEAM_FEED_IDS`. A second
  * week in one test names other feed ids for its Games, since a feed id names one Game. More feed
  * ids make more Games, the Chiefs at the Bills and the Ravens at the Steelers in turn.
  */
@@ -53,6 +58,10 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
     data: ['Chiefs', 'Bills', 'Ravens', 'Steelers'].map((name) => ({ sportLeagueId: league.id, name, participantType: ParticipantType.TEAM })),
   });
   const [chiefs, bills, ravens, steelers] = teams;
+  // Each team's feed id, which a box score line names the player's team by (#2340).
+  await prisma.participantProviderMapping.createMany({
+    data: teams.map((team, index) => ({ participantId: team.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: TEAM_FEED_IDS[index] })),
+  });
   const field = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })) });
   const fieldRow = (teamId: string) => field.find((row) => row.participantId === teamId)?.id ?? null;
   const games = [];
@@ -105,11 +114,11 @@ const statRows = (sportLeagueId: string) => getPrisma().sportEventRoundMatchGame
 });
 
 describe('a Game\'s box score', () => {
-  it('writes each rostered player\'s stats on their team\'s side of the Game, and refuses a player whose team is not in it', async () => {
+  it('writes each player\'s stats on the side of the team their line names, and refuses a first line whose team is not in the Game', async () => {
     const { league, games } = await footballWeek(2);
     const { sync, findings } = boxScoreSync(() => [
-      { providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }] },
-      { providerGameId: '7002', playerExternalId: '101', playerName: 'Chief 1', stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] },
+      { providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }] },
+      { providerGameId: '7002', playerExternalId: '101', playerName: 'Chief 1', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] },
     ]);
 
     const result = await sync.syncGames(league.id, games.map((game) => game.id));
@@ -125,7 +134,7 @@ describe('a Game\'s box score', () => {
   it('rewrites a corrected stat and keeps one row per Game, player and stat', async () => {
     const { league, games } = await footballWeek(1);
     let yards = 291;
-    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', stats: [{ stat: SportStat.PASSING_YARDS, value: yards }] }]);
+    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: yards }] }]);
     await sync.syncGames(league.id, games.map((game) => game.id));
 
     yards = 301;
@@ -155,11 +164,11 @@ describe('a Game\'s box score', () => {
   it('reads nothing and writes nothing for no Games or no feed ids, and refuses a stat row of a Game it was not asked to rewrite', async () => {
     const { league, games, roster } = await footballWeek(1);
     const repo = new PrismaGamePlayerStatRepository(getPrisma());
-    const season = await getPrisma().sportLeagueSeason.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { id: true } });
     const ask = { sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE };
 
     expect(await repo.findStatGames({ ...ask, sportEventRoundMatchGameIds: [] })).toEqual([]);
-    expect(await repo.findStatPlayers({ ...ask, sportLeagueSeasonId: season.id, playerExternalIds: [] })).toEqual(new Map());
+    expect(await repo.findStatPlayers({ ...ask, playerExternalIds: [] })).toEqual(new Map());
+    expect(await repo.findStatTeams({ ...ask, teamExternalIds: [] })).toEqual(new Map());
     expect(await repo.findGameStats([])).toEqual([]);
     await repo.replaceGameStats({ sportLeagueId: league.id, sportEventRoundMatchGameIds: [], rows: [], jobs: [] });
     await expect(repo.replaceGameStats({
@@ -171,20 +180,42 @@ describe('a Game\'s box score', () => {
     expect(await statRows(league.id)).toEqual([]);
   });
 
-  it('reads a feed id no player is mapped from as no player, a mapped player with no roster row as teamless, and a Game the provider has no id for as unmapped', async () => {
-    const { league, games, roster } = await footballWeek(1);
+  it('reads a feed id no player or team is mapped from as none, a player\'s and a team\'s feed id as theirs whatever the roster says, and a Game the provider has no id for as unmapped', async () => {
+    const { league, games, roster, chiefs } = await footballWeek(1);
     const prisma = getPrisma();
     const repo = new PrismaGamePlayerStatRepository(prisma);
-    const season = await prisma.sportLeagueSeason.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { id: true } });
     const ask = { sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE };
     await prisma.sportLeagueSeasonParticipantTeam.deleteMany({ where: { participantId: roster[0].id } });
     await prisma.sportEventRoundMatchGameProviderMapping.deleteMany({ where: { sportEventRoundMatchGameId: games[1].id } });
 
-    expect(await repo.findStatPlayers({ ...ask, sportLeagueSeasonId: season.id, playerExternalIds: ['999'] })).toEqual(new Map());
-    expect(await repo.findStatPlayers({ ...ask, sportLeagueSeasonId: season.id, playerExternalIds: ['100'] }))
-      .toEqual(new Map([['100', { participantId: roster[0].id, teamParticipantId: null }]]));
+    expect(await repo.findStatPlayers({ ...ask, playerExternalIds: ['999'] })).toEqual(new Map());
+    expect(await repo.findStatPlayers({ ...ask, playerExternalIds: ['100'] })).toEqual(new Map([['100', { participantId: roster[0].id }]]));
+    // A player's feed id names no team, and a team's names no player.
+    expect(await repo.findStatTeams({ ...ask, teamExternalIds: [CHIEFS_FEED_ID, '100', '999'] })).toEqual(new Map([[CHIEFS_FEED_ID, chiefs.id]]));
+    expect(await repo.findStatPlayers({ ...ask, playerExternalIds: [CHIEFS_FEED_ID] })).toEqual(new Map());
     const read = await repo.findStatGames({ ...ask, sportEventRoundMatchGameIds: [games[1].id] });
     expect(read.map((game) => [game.sportEventRoundMatchGameId, game.providerGameId])).toEqual([[games[1].id, null]]);
+  });
+
+  it('keeps a traded player\'s side when a correction to an earlier Game arrives, replacing only the values', async () => {
+    const { league, games, roster, chiefs, bills } = await footballWeek(1);
+    let line: ProviderPlayerGameStats = { providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }] };
+    const { sync, findings } = boxScoreSync(() => [line]);
+    await sync.syncGames(league.id, games.map((game) => game.id));
+    // Traded to the Bills after the Game: the roster and the feed's line now name the Bills, the other side.
+    await getPrisma().sportLeagueSeasonParticipantTeam.updateMany({ where: { participantId: roster[0].id }, data: { teamParticipantId: bills.id } });
+    findings.raiseOfSource.mockClear();
+    line = { ...line, teamExternalId: TEAM_FEED_IDS[1], stats: [{ stat: SportStat.PASSING_YARDS, value: 301 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 1 }] };
+
+    const result = await sync.syncGames(league.id, games.map((game) => game.id));
+
+    expect(result).toMatchObject({ gamesChanged: 1, playersNotInGame: 0 });
+    expect(await statRows(league.id)).toEqual([
+      { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_TOUCHDOWNS, value: 1 },
+      { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 },
+    ]);
+    expect(chiefs.id).not.toBe(bills.id);
+    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), []);
   });
 
   it('writes a week\'s box scores in the same statements for 2 players as for 20', async () => {
@@ -193,7 +224,7 @@ describe('a Game\'s box score', () => {
         const gameIds = [String(8000 + players), String(9000 + players)] as const;
         const week = await footballWeek(players, gameIds);
         const lines = week.roster.map((_, index): ProviderPlayerGameStats => (
-          { providerGameId: gameIds[0], playerExternalId: String(100 + index), playerName: null, stats: [{ stat: SportStat.RUSHING_YARDS, value: index }, { stat: SportStat.RECEPTIONS, value: 1 }] }
+          { providerGameId: gameIds[0], playerExternalId: String(100 + index), playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RUSHING_YARDS, value: index }, { stat: SportStat.RECEPTIONS, value: 1 }] }
         ));
         return { ...week, sync: boxScoreSync(() => lines).sync };
       },
@@ -213,7 +244,7 @@ describe('a Game\'s box score', () => {
         const week = await footballWeek(2, gameIds);
         // The Chiefs play every other Game; both their players have a line in each of theirs.
         const lines = gameIds.filter((_, index) => index % 2 === 0).flatMap((providerGameId) => week.roster.map((_, index): ProviderPlayerGameStats => (
-          { providerGameId, playerExternalId: String(100 + index), playerName: null, stats: [{ stat: SportStat.RUSHING_YARDS, value: index }] }
+          { providerGameId, playerExternalId: String(100 + index), playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RUSHING_YARDS, value: index }] }
         )));
         return { ...week, sync: boxScoreSync(() => lines).sync };
       },
@@ -239,7 +270,7 @@ async function playerPickContestOnWeek(sportEventId: string, status: ContestStat
 }
 
 describe('a box score corrected after a player-pick contest settled', () => {
-  const corrected = (yards: () => number) => () => [{ providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', stats: [{ stat: SportStat.PASSING_YARDS, value: yards() }] }];
+  const corrected = (yards: () => number) => () => [{ providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: yards() }] }];
 
   it('writes the correction and raises one STATS_CHANGED_AFTER_SETTLEMENT warning naming the Game, when a settled player-pick contest covers it', async () => {
     const { league, games } = await footballWeek(1);
@@ -316,7 +347,7 @@ describe('a Game\'s player scores', () => {
 
   it('queues one scoring job naming the changed Games with the box score it writes, and none when the same box score comes again', async () => {
     const { league, games } = await footballWeek(1);
-    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] }]);
+    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] }]);
     const scoringJobs = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SCORE_GAME_PLAYERS, sportEventId: { not: null } }, select: { payload: true } })
       .then((jobs) => jobs.filter((job) => (job.payload as { sportLeagueId?: string }).sportLeagueId === league.id));
 
@@ -335,8 +366,8 @@ describe('a Game\'s player scores', () => {
     await contestOnWeek([event.sportEventId], ContestStatus.OPEN, 'HAT_TRICK');
     await contestOnWeek([event.sportEventId], ContestStatus.COMPLETED, 'POWER_PLAY');
     const { sync } = boxScoreSync(() => [
-      { providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.PASSING_YARDS, value: 290 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }] },
-      { providerGameId: '7001', playerExternalId: '101', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 5 }] },
+      { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 290 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }] },
+      { providerGameId: '7001', playerExternalId: '101', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 5 }] },
     ]);
     await sync.syncGames(league.id, games.map((game) => game.id));
 
@@ -356,8 +387,8 @@ describe('a Game\'s player scores', () => {
     await rosterRaven(league.id, '200');
     let receptions = 3;
     const { sync } = boxScoreSync(() => [
-      { providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: receptions }] },
-      { providerGameId: '7002', playerExternalId: '200', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 7 }] },
+      { providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: receptions }] },
+      { providerGameId: '7002', playerExternalId: '200', playerName: null, teamExternalId: RAVENS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 7 }] },
     ]);
     await sync.syncGames(league.id, games.map((game) => game.id));
     await service().scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: games.map((game) => game.id) });
@@ -378,7 +409,7 @@ describe('a Game\'s player scores', () => {
 
   it('scores nothing for a league with no composite and no running contest naming one', async () => {
     const { league, games } = await footballWeek(1);
-    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] }]);
+    const { sync } = boxScoreSync(() => [{ providerGameId: '7001', playerExternalId: '100', playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] }]);
     await sync.syncGames(league.id, games.map((game) => game.id));
 
     expect(await service().scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: games.map((game) => game.id) })).toEqual({ gamesScored: 0, rowsWritten: 0 });
@@ -395,7 +426,7 @@ describe('a Game\'s player scores', () => {
         const event = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: week.games[0].id }, select: { sportEventId: true } });
         await contestOnWeek([event.sportEventId], ContestStatus.OPEN, 'HAT_TRICK');
         const lines = gameIds.filter((_, index) => index % 2 === 0).flatMap((providerGameId) => week.roster.map((_, index): ProviderPlayerGameStats => (
-          { providerGameId, playerExternalId: String(100 + index), playerName: null, stats: [{ stat: SportStat.RECEPTIONS, value: index + 1 }, { stat: SportStat.RUSHING_YARDS, value: 40 }] }
+          { providerGameId, playerExternalId: String(100 + index), playerName: null, teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: index + 1 }, { stat: SportStat.RUSHING_YARDS, value: 40 }] }
         )));
         await boxScoreSync(() => lines).sync.syncGames(week.league.id, week.games.map((game) => game.id));
         return week;

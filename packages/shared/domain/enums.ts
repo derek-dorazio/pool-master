@@ -1407,6 +1407,15 @@ export const ProviderSyncFindingKind = {
    */
   GAME_PLACEMENT_CONFLICT: 'GAME_PLACEMENT_CONFLICT',
   /**
+   * A postseason whose competition has a third-place match cannot link its semifinal losers to it
+   * (#2353): its definition is not exactly two SEMIFINAL matches and one THIRD_PLACE match, or the
+   * provider's own loser sources disagree with the definition (semifinal n's loser fills side n;
+   * the fed load, 10h.2g.2). ERROR, as BRACKET_SEATS_UNREADABLE: the bracket is left unloaded, a
+   * mismatch surfaced and never bridged. Subject: league
+   * and event; no Provider. It resolves once the bracket loads.
+   */
+  THIRD_PLACE_SOURCE_MISMATCH: 'THIRD_PLACE_SOURCE_MISMATCH',
+  /**
    * Two provider games could be one match's game (10h.2d): on a competition whose field comes from
    * its seats, both are between the match's two teams and kick off after both sides were set (the
    * vendor listing a game twice). Neither is linked, never one chosen by order. WARNING, one per

@@ -121,6 +121,8 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     scheduledDate: new Date(startDate.getTime() + (matchNumber - 1) * HOUR),
     advancesToMatchId: null,
     advancesToSideNumber: null,
+    loserAdvancesToMatchId: null,
+    loserAdvancesToSideNumber: null,
     regionLabel: null,
   })));
   // The week's last kickoff is its tiebreaker game, as the rule names it (#2048).
@@ -134,7 +136,7 @@ async function playWeek(games: readonly SportEventRoundMatch[]) {
   const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
   for (const game of games) {
     // poolmaster-allow-query-in-loop: a test week's few games
-    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFill: null, standings: [] });
+    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFills: [], standings: [] });
   }
 }
 
@@ -284,7 +286,7 @@ describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)'
     // The live week's first game goes to the away team instead, busting the entry's home pick.
     await new PrismaSportEventRoundMatchRepository(getAppPrisma()).applyResult({
       result: singleGameResult(expectDefined(firstGame), { winnerSideNumber: AWAY_SIDE, scores: [24, 10] }),
-      sideFill: null,
+      sideFills: [],
       standings: [],
     });
     const homeTeam = await getPrisma().sportEventParticipant.findUniqueOrThrow({

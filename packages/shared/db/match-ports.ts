@@ -27,6 +27,9 @@ export interface SportEventRoundMatchWrite {
   scheduledDate: Date | null;
   advancesToMatchId: string | null;
   advancesToSideNumber: number | null;
+  /** The third-place match a semifinal's loser goes to, and its side (#2353); null for every other match. */
+  loserAdvancesToMatchId: string | null;
+  loserAdvancesToSideNumber: number | null;
   regionLabel: string | null;
 }
 
@@ -112,8 +115,11 @@ export interface BracketStandingWrite {
 
 export interface MatchResultApply {
   result: MatchResultWrite;
-  /** The next match's side the winner fills, when the match advances anywhere. */
-  sideFill: MatchSideFill | null;
+  /**
+   * The later matches' sides the result fills: the winner's next match, when the match advances
+   * anywhere, and the loser's third-place match, for a semifinal that sends its loser there (#2353).
+   */
+  sideFills: readonly MatchSideFill[];
   /** Created or replaced, one per team in the bracket. */
   standings: readonly BracketStandingWrite[];
   /** Background jobs the result causes (settling the game's squares contests), written with it. */

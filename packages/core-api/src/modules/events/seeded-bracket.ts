@@ -168,6 +168,7 @@ export function seededBracketOf(
         isNeutralSite: neutral,
         scheduledDate: null,
         advancesTo: match.advancesTo === null ? null : { roundNumber: round(match.advancesTo.slotId), matchNumber: match.advancesTo.matchNumber, sideNumber: match.advancesTo.sideNumber },
+        loserAdvancesTo: match.loserAdvancesTo === null ? null : { roundNumber: round(match.loserAdvancesTo.slotId), matchNumber: match.loserAdvancesTo.matchNumber, sideNumber: match.loserAdvancesTo.sideNumber },
         regionLabel: match.seedGroupIds.length === 1 ? groupName.get(match.seedGroupIds[0]) ?? null : null,
       };
     }),

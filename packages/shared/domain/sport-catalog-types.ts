@@ -237,6 +237,12 @@ export interface SportEventRoundMatch extends DomainEntity {
   advancesToMatchId: string | null;
   /** The `sideNumber` of the next match's side the winner fills; set exactly with `advancesToMatchId`. */
   advancesToSideNumber: number | null;
+  /**
+   * The third-place match a semifinal's loser moves on to, and the side it fills (#2353), as the
+   * bracket load linked them from the slot definitions; both null for every other match.
+   */
+  loserAdvancesToMatchId: string | null;
+  loserAdvancesToSideNumber: number | null;
   /** The bracket region or conference ("East", "AFC"); null where the bracket has none. */
   regionLabel: string | null;
   /** Side 1 then side 2 (#2046). */

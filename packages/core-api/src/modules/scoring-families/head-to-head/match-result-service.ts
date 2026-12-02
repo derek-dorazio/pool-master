@@ -10,8 +10,9 @@
  *   the same round sharing a place below everyone who went further, and a team that lost
  *   ELIMINATED. A week of games that forms no bracket (#768) ranks no team: a team is COMPLETE once its game is played or cancelled.
  *
- * A result can be changed, or cleared, until the match its winner advanced to has a result of its
- * own (409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED): changing an early winner then would leave the later
+ * A semifinal whose competition has a third-place match sends its loser there too (#2353), in the
+ * same write. A result can be changed, or cleared, until the match its winner (or loser) advanced to
+ * has a result of its own (409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED): changing an early winner then would leave the later
  * match between the wrong teams, so the admin clears the later result first. Fixing only the
  * scores never moves a team and is always allowed.
  *
@@ -69,6 +70,7 @@ import {
   type SportEventRoundMatchGame,
   type SlotPeriods,
   hasPeriodScores,
+  isPlayedByLosers,
   sidesSetAt,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
@@ -193,6 +195,9 @@ export function bracketStandings(matches: readonly SportEventRoundMatch[], asOf:
   const finalRounds = finalRoundsOfMatches(matches);
   const progress = new Map<string, { roundReached: number; lostInRound: number | null; champion: boolean }>();
   for (const match of matches) {
+    // The third-place match (#2353) is played by teams already out in the semifinals: its winner
+    // neither becomes champion nor reaches a further round, and its loser goes out no later.
+    if (isPlayedByLosers(match.slot.slotKind)) continue;
     for (const side of match.sides) {
       const rowId = side.sportEventParticipantId;
       if (rowId === null) continue;
@@ -284,11 +289,12 @@ export class MatchResultService {
     };
     // A tie sends nobody on: only a game that forms no bracket can end level.
     const winnerTeam = match.sides.find((side) => side.sideNumber === input.winnerSideNumber)?.sportEventParticipantId ?? null;
-    const sideFill = input.winnerSideNumber === null ? null : this.advance(bracket, match, winnerTeam);
+    const loserTeam = match.sides.find((side) => side.sideNumber !== input.winnerSideNumber)?.sportEventParticipantId ?? null;
+    const sideFills = input.winnerSideNumber === null ? [] : [this.advance(bracket, match, winnerTeam), loserAdvance(match, loserTeam)].flatMap((fill) => (fill === null ? [] : [fill]));
     // The game is decided: what follows (its squares contests' settling, the boards' rebuild) is
     // written with its result.
     const jobs = await this.decided(sportEventId, match.id, now);
-    const after = await this.write(sportEventId, bracket, result, sideFill, jobs.jobs);
+    const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges }, 'Saved a match result');
     // The bracket as written stands in for a read of it (#1355). A scheduled event's slot can be
@@ -335,7 +341,7 @@ export class MatchResultService {
     const result: MatchResultWrite = { id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match), gameOne: null };
     // A squares contest on the game ends Final with no scores (#711, #743), in a job written with it.
     const jobs = await this.decided(sportEventId, match.id, this.deps.now?.() ?? new Date());
-    const after = await this.write(sportEventId, bracket, result, null, jobs.jobs);
+    const after = await this.write(sportEventId, bracket, result, [], jobs.jobs);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, ...place }, 'Cancelled a game');
     return after;
@@ -422,36 +428,39 @@ export class MatchResultService {
    */
   private advance(bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, rowId: string | null): MatchSideFill | null {
     if (match.advancesToMatchId !== null && match.advancesToSideNumber !== null) {
-      return { id: match.advancesToMatchId, sideNumber: match.advancesToSideNumber, sportEventParticipantId: rowId, teamSetAt: rowId === null ? null : sidesSetAt(match) };
+      return sideFillOf({ id: match.advancesToMatchId, sideNumber: match.advancesToSideNumber }, match, rowId);
     }
     const placed = placementOf(bracket, match);
-    return placed ? { id: placed.match.id, sideNumber: placed.sideNumber, sportEventParticipantId: rowId, teamSetAt: rowId === null ? null : sidesSetAt(match) } : null;
+    return placed ? sideFillOf({ id: placed.match.id, sideNumber: placed.sideNumber }, match, rowId) : null;
   }
 
   private async write(
     sportEventId: string,
     bracket: readonly SportEventRoundMatch[],
     result: MatchResultWrite,
-    sideFill: MatchSideFill | null,
+    sideFills: readonly MatchSideFill[],
     jobs: readonly BackgroundJobRequest[],
   ): Promise<SportEventRoundMatch[]> {
     // The standings are read off the bracket as it will stand after this write, which is answered.
     const after = bracket.map((candidate) => {
       if (candidate.id === result.id) return withResult(candidate, result);
-      if (sideFill && candidate.id === sideFill.id) {
-        return {
-          ...candidate,
-          sides: candidate.sides.map((side) => (side.sideNumber === sideFill.sideNumber ? { ...side, sportEventParticipantId: sideFill.sportEventParticipantId, teamSetAt: side.sportEventParticipantId === sideFill.sportEventParticipantId ? side.teamSetAt : sideFill.teamSetAt } : side)),
-        };
-      }
-      return candidate;
+      const fills = sideFills.filter((fill) => fill.id === candidate.id);
+      if (fills.length === 0) return candidate;
+      return {
+        ...candidate,
+        sides: candidate.sides.map((side) => {
+          const fill = fills.find((each) => each.sideNumber === side.sideNumber);
+          // The same team written again keeps its time (10h.2d).
+          return fill === undefined ? side : { ...side, sportEventParticipantId: fill.sportEventParticipantId, teamSetAt: side.sportEventParticipantId === fill.sportEventParticipantId ? side.teamSetAt : fill.teamSetAt };
+        }),
+      };
     });
     const asOf = (this.deps.now ?? (() => new Date()))();
     const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf);
     // Every result write may move the match's status, which its slot's status follows (#2013). Its
     // job rides with the caller's, whose `queued()` wakes the runner once for both.
     const statusChanged = await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId });
-    await this.deps.matches.applyResult({ result, sideFill, standings, jobs: [...jobs, ...statusChanged.jobs] });
+    await this.deps.matches.applyResult({ result, sideFills, standings, jobs: [...jobs, ...statusChanged.jobs] });
     this.deps.logger?.debug({ sportEventId, matchId: result.id }, 'Rewrote the event standings');
     return after;
   }
@@ -467,15 +476,18 @@ export class MatchResultService {
   }
 
   private assertNextMatchOpen(sportEventId: string, bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch): void {
-    const next = bracket.find((candidate) => candidate.id === match.advancesToMatchId) ?? placementOf(bracket, match)?.match;
+    const winnersNext = bracket.find((candidate) => candidate.id === match.advancesToMatchId) ?? placementOf(bracket, match)?.match;
+    // A semifinal's loser plays on in the third-place match (#2353), under the same lock.
+    const losersNext = bracket.find((candidate) => candidate.id === match.loserAdvancesToMatchId);
     // A quarter score belongs to the two teams playing (#772), so a next match with one is locked
     // as one with a result is: changing who plays it would leave the score on another pairing.
-    if (next && (next.status === MatchStatus.COMPLETED || hasPeriodScores(next))) {
+    const next = [winnersNext, losersNext].find((candidate) => candidate !== undefined && (candidate.status === MatchStatus.COMPLETED || hasPeriodScores(candidate)));
+    if (next) {
       this.deps.logger?.warn({ sportEventId, match: matchPlaceOf(match), next: matchPlaceOf(next) }, 'Refused a match result change after the next match was decided or scored');
       throw new SportEventError(
         next.status === MatchStatus.COMPLETED
-          ? `${describeMatchPlace(match, { sentenceStart: true })}'s winner already played the ${describeMatchPlace(next)}, which has a result: clear its result first.`
-          : `${describeMatchPlace(match, { sentenceStart: true })}'s winner is playing the ${describeMatchPlace(next)}, which has scores entered: clear them first.`,
+          ? `${describeMatchPlace(match, { sentenceStart: true })}'s ${next === losersNext ? 'loser' : 'winner'} already played the ${describeMatchPlace(next)}, which has a result: clear its result first.`
+          : `${describeMatchPlace(match, { sentenceStart: true })}'s ${next === losersNext ? 'loser' : 'winner'} is playing the ${describeMatchPlace(next)}, which has scores entered: clear them first.`,
         'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED',
         409,
       );
@@ -522,6 +534,23 @@ export class MatchResultService {
 /** The side number that won a decided match, or null for a tie or a match without a result. */
 function winnerSideNumberOf(match: SportEventRoundMatch): number | null {
   return match.sides.find((side) => side.outcome === MatchSideOutcome.WON)?.sideNumber ?? null;
+}
+
+/** The side of the third-place match a semifinal's result puts its loser on (#2353); null for a match that sends its loser nowhere. */
+function loserAdvance(match: SportEventRoundMatch, rowId: string | null): MatchSideFill | null {
+  return match.loserAdvancesToMatchId === null || match.loserAdvancesToSideNumber === null
+    ? null
+    : sideFillOf({ id: match.loserAdvancesToMatchId, sideNumber: match.loserAdvancesToSideNumber }, match, rowId);
+}
+
+/**
+ * A side a result fills with one of `from`'s teams, the winner's or the loser's: set when `from`'s
+ * own sides were (10h.2d), never when the result came in, so a past season loaded today keeps its
+ * bracket's time. A result is taken only once both of `from`'s sides hold a team
+ * (MATCH_SIDES_NOT_SET), so the side always takes one.
+ */
+function sideFillOf(side: Pick<MatchSideFill, 'id' | 'sideNumber'>, from: SportEventRoundMatch, rowId: string | null): MatchSideFill {
+  return { ...side, sportEventParticipantId: rowId, teamSetAt: sidesSetAt(from) };
 }
 
 /**

@@ -368,6 +368,7 @@ export const enUS = {
       BRACKET_SEATS_UNREADABLE: 'Bracket seats unreadable',
       PLAYER_RATING_HISTORY_MISSING: 'Rating history missing',
       GAME_PLACEMENT_CONFLICT: 'Confirmed game now seated elsewhere',
+      THIRD_PLACE_SOURCE_MISMATCH: 'Third-place match cannot be linked',
       GAME_MATCH_AMBIGUOUS: 'Two games fit one match',
     },
     ProviderSyncFindingAction: {
