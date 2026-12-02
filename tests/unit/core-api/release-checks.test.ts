@@ -127,6 +127,13 @@ describe('the bracket seats check (#2182)', () => {
     expect(checks.map((check) => check.key).slice(-2)).toEqual(['SEATS_FILLED', 'CONTEST_SETUPS_ON']);
   });
 
+  it('judges a seated event that pairs by seed by its seats alone, with no seeds check: its seeds are its seats\'', () => {
+    const checks = evaluateReleaseChecks({ ...seated, pairsBySeed: true, emptySeatCount: 2 });
+
+    expect(checks.map((check) => check.key)).not.toContain(ReleaseCheckKey.SEEDS_PRESENT);
+    expect(checks.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)).toMatchObject({ passed: false, value: 2 });
+  });
+
   it('holds every release, a root admin\'s too, when seats are empty inside the league\'s automatic release window', () => {
     const checks = evaluateReleaseChecks({ ...seated, emptySeatCount: 3 });
 

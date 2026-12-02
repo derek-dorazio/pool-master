@@ -413,6 +413,9 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT sport_league_competition_slots', 4],
       ['SELECT sport_league_competitions', 3],
       ['SELECT sport_league_phases', 1],
+      // Each event's Season seats, which give a seated field its seeds (10h.2c.5), remembered per
+      // event for the request: one read per event, however often its field is read.
+      ['SELECT sport_league_season_competition_slot_bracket_seats', 2],
       ['SELECT sport_league_season_competition_slots', 4], // with the covered slots, and the tier slots'
   ['SELECT sport_league_seasons', 3], // a sport is read through each contest read's event's Season and league (#2042, #2004)
       ['SELECT sport_leagues', 4],

@@ -44,6 +44,7 @@ import { insertTestSportLeague } from '../support/test-sport-league';
 import { bracketMatch, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
+import { deleteRunParticipants } from './season-seats';
 
 // An NFL regular-season week end to end over HTTP (#715). The week is its own event of one round,
 // its field the eight teams playing, and its four games link nowhere: they form no bracket, even
@@ -84,10 +85,10 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   if (created.participantIds.size) {
-    await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
+    await deleteRunParticipants(db, [...created.participantIds], { unfieldedOnly: false });
   }
   // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
   if (created.sportLeagueIds.size) {
     await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
   }

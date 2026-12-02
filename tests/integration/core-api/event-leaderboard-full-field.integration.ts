@@ -26,7 +26,8 @@ const ROUNDS = [1, 2, 3, 4] as const;
 const FULL_FIELD = 150;
 const SMALL_FIELD = 2;
 /** The exact statements the read sends, whatever the field's size and however many rounds are scored. */
-const EVENT_LEADERBOARD_STATEMENTS = 28;
+// 29 since the field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5).
+const EVENT_LEADERBOARD_STATEMENTS = 29;
 
 /** An in-progress golf event of `golfers`, every one scored through four rounds with a standing. */
 async function scoredTournament(golfers: number) {

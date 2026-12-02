@@ -154,6 +154,8 @@ describe('An event\'s field', () => {
       ['SELECT sport_league_competition_slots', 2],
       ['SELECT sport_league_competitions', 1],
       ['SELECT sport_league_phases', 1],
+      // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
+      ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT sport_league_season_competition_slots', 2],
       ['SELECT sport_league_seasons', 1],
       ['SELECT sport_leagues', 1],

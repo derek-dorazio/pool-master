@@ -28,6 +28,7 @@ import { expectDefined } from '../support/expect-defined';
 import { EVERY_GAME_PLAYED } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
+import { deleteRunParticipants } from './season-seats';
 
 // The College Football Playoff end to end over HTTP (#707): the 2025-26 test seed loads into the
 // seeded sport league, its event starting with the league's six tiers, and is played out game by
@@ -58,7 +59,7 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
 }
 
 afterAll(async () => {

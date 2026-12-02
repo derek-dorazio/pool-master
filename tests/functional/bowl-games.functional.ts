@@ -32,6 +32,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 import { rowSideTeam } from '../support/match-rows';
 import { resultBody } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
+import { deleteRunParticipants } from './season-seats';
 
 // NCAA Men's Football's bowl games end to end over HTTP (#2154): two played bowls load into the
 // league's BOWLS slot as one event, a game each, released though its unseeded field fills no seed tier, because no
@@ -67,7 +68,7 @@ async function cleanup(): Promise<void> {
     await db.sportEventSlotTier.deleteMany({ where: { slot: { sportEventId: { in: eventIds } } } });
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
 }
 
 afterAll(async () => {

@@ -91,96 +91,112 @@
           "key": "nba-oklahoma-city-thunder",
           "name": "Oklahoma City Thunder",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 1
         },
         {
           "key": "nba-cleveland-cavaliers",
           "name": "Cleveland Cavaliers",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 2
         },
         {
           "key": "nba-boston-celtics",
           "name": "Boston Celtics",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 3
         },
         {
           "key": "nba-houston-rockets",
           "name": "Houston Rockets",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 4
         },
         {
           "key": "nba-new-york-knicks",
           "name": "New York Knicks",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 5
         },
         {
           "key": "nba-los-angeles-lakers",
           "name": "Los Angeles Lakers",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 6
         },
         {
           "key": "nba-indiana-pacers",
           "name": "Indiana Pacers",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 7
         },
         {
           "key": "nba-denver-nuggets",
           "name": "Denver Nuggets",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 8
         },
         {
           "key": "nba-los-angeles-clippers",
           "name": "Los Angeles Clippers",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 9
         },
         {
           "key": "nba-milwaukee-bucks",
           "name": "Milwaukee Bucks",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 10
         },
         {
           "key": "nba-minnesota-timberwolves",
           "name": "Minnesota Timberwolves",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 11
         },
         {
           "key": "nba-detroit-pistons",
           "name": "Detroit Pistons",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 12
         },
         {
           "key": "nba-golden-state-warriors",
           "name": "Golden State Warriors",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 17
         },
         {
           "key": "nba-orlando-magic",
           "name": "Orlando Magic",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 18
         },
         {
           "key": "nba-memphis-grizzlies",
           "name": "Memphis Grizzlies",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 19
         },
         {
           "key": "nba-miami-heat",
           "name": "Miami Heat",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 20
         }
       ],

@@ -20,6 +20,7 @@ import type {
 import { SportEventStatus, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** The match types that place a game by its Season slot's window (#2012, #2154). */
 const WINDOW_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE];
@@ -144,7 +145,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           },
           select: SEASON_SLOT_SELECT,
         });
-        await copyBracketSeats(tx, input.sportLeagueId, input.sportLeagueSeasonId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId }]);
+        await copyBracketSeats(tx, input.sportLeagueId, input.sportLeagueSeasonId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId, sportLeagueSeasonCompetitionId: competition.id, isTestData: true }]);
         return created;
       });
     } catch (error) {
@@ -283,7 +284,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           seriesGames: definition.seriesGames,
           pairing: definition.pairing,
         })),
-        select: { id: true, sportLeagueCompetitionSlotId: true },
+        select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true },
       });
       await copyBracketSeats(tx, sportLeagueId, sportLeagueSeasonId, created);
       const codeByDefinition = new Map(input.creates.map((create) => [create.slotDefinitionId, create.code]));
@@ -377,7 +378,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
     const jobs = input.jobs ?? [];
     if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && jobs.length === 0) return;
-    await this.prisma.$transaction([
+    // A new event slot gives its event Season seats, so the request's remembered seat seeds go.
+    await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction([
       // A slot that already has an event keeps it: the unique key on the Season slot skips it.
       ...(input.eventSlots.length === 0 ? [] : [this.prisma.sportEventSlot.createMany({
         data: input.eventSlots.map((row) => ({
@@ -398,7 +400,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         data: { windowStatus: PrismaSlotWindowStatus.CONFIRMED },
       })]),
       ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
-    ]);
+    ]));
   }
 }
 
@@ -416,7 +418,7 @@ async function copyBracketSeats(
   tx: Prisma.TransactionClient,
   sportLeagueId: string,
   sportLeagueSeasonId: string,
-  seasonSlots: ReadonlyArray<{ id: string; sportLeagueCompetitionSlotId: string }>,
+  seasonSlots: ReadonlyArray<{ id: string; sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string; isTestData: boolean }>,
 ): Promise<void> {
   if (seasonSlots.length === 0) return;
   const seats = await tx.sportLeagueCompetitionSlotBracketSeat.findMany({
@@ -431,6 +433,8 @@ async function copyBracketSeats(
       sportLeagueCompetitionSlotId: seat.sportLeagueCompetitionSlotId,
       sportLeagueSeasonCompetitionSlotId: slot.id,
       sportLeagueSeasonId,
+      sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId,
+      isTestData: slot.isTestData,
       definitionSeatId: seat.id,
       seedGroupId: seat.seedGroupId,
       seed: seat.seed,
