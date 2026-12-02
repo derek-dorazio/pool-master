@@ -267,6 +267,40 @@ describe('RootAdminSyncFindingsPage', () => {
 
     expect(await screen.findByTestId(`${DIALOG}-resettle-none`)).toBeInTheDocument();
     expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled();
+
+    mocks.resettleEventSlot.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [], contestsReached: 0, canResettle: true } });
+    fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
+    await waitFor(() => expect(mocks.resettleEventSlot).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
+  });
+
+  it('says the contests could not load, and offers nothing to confirm, when the Re-settle preview fails', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({
+      error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Sport event event-1 covers no Season slot slot-3.' } },
+      response: { status: 404 },
+    });
+    renderPage();
+
+    await openFinding('finding-7');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
+
+    expect(await screen.findByTestId(`${DIALOG}-resettle-plan-error`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
+  });
+
+  it('closes the Re-settle confirm on Cancel without queueing anything', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')], contestsReached: 1, canResettle: true } });
+    renderPage();
+
+    await openFinding('finding-7');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
+    await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`);
+    fireEvent.click(within(screen.getByTestId(`${DIALOG}-resettle`)).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
+    expect(mocks.resettleEventSlot).not.toHaveBeenCalled();
   });
 
   it('keeps Re-settle off, and says why, when every contest on the slot is in a closed year', async () => {
