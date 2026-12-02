@@ -98,6 +98,8 @@ export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
     status: MatchStatus.SCHEDULED,
     ending: MatchEnding.PLAYED,
     advancesToMatchId: null,
+    loserAdvancesToMatchId: null,
+    loserAdvancesToSideNumber: null,
     regionLabel: null,
     createdAt: T0,
     updatedAt: T0,

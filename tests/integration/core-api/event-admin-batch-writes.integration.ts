@@ -359,7 +359,7 @@ describe('Entering a bracket match\'s result (#1252)', () => {
           outcomes: [{ sideNumber: AWAY_SIDE, outcome: MatchSideOutcome.LOST }, { sideNumber: HOME_SIDE, outcome: MatchSideOutcome.WON }],
           gameOne: null,
         },
-        sideFill: null,
+        sideFills: [],
         standings: field.map((row, index) => ({ sportEventParticipantId: row.id, position: index + 1, displayPosition: `${index + 1}`, status: ParticipantStandingStatus.ACTIVE, asOf: AS_OF })),
       }));
 

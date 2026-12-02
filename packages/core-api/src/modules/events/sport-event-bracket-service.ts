@@ -80,6 +80,11 @@ export interface BracketMatchInput extends MatchPlace {
   scheduledDate: Date | null;
   /** Null for the final, the one match whose winner goes nowhere; in a reseeded bracket, also a match before a reseed. */
   advancesTo: BracketAdvance | null;
+  /**
+   * Where a semifinal's loser goes (#2353): the third-place match and the side it fills, as the
+   * slot definitions link them. Omitted or null for every other match.
+   */
+  loserAdvancesTo?: BracketAdvance | null;
   /** The bracket region or conference; omitted or null where the bracket has none. */
   regionLabel?: string | null;
 }
@@ -198,23 +203,25 @@ export function findBracketProblems(
       }
     }
 
-    const { advancesTo } = match;
-    if (advancesTo === null) continue;
-    const next = byPlace.get(advancesTo);
-    if (!next) {
-      problems.push(`${describeMatchPlace(match)} advances to ${describeMatchPlace(advancesTo)}, which the bracket does not have`);
-      continue;
-    }
-    if (next.roundNumber <= match.roundNumber) {
-      problems.push(`${describeMatchPlace(match)} advances to ${describeMatchPlace(advancesTo)}, which is not in a later round`);
-    }
-    const fed = describeSide(advancesTo, advancesTo.sideNumber);
-    if (fedSides.has(fed)) {
-      problems.push(`two matches advance to ${fed}`);
-    }
-    fedSides.add(fed);
-    if (inputSideOf(next, advancesTo.sideNumber) !== null) {
-      problems.push(`${fed} names a team, but ${describeMatchPlace(match)}'s winner fills it`);
+    for (const [link, who] of [[match.advancesTo, 'winner'], [match.loserAdvancesTo ?? null, 'loser']] as const) {
+      if (link === null) continue;
+      const verb = who === 'winner' ? 'advances' : 'sends its loser';
+      const next = byPlace.get(link);
+      if (!next) {
+        problems.push(`${describeMatchPlace(match)} ${verb} to ${describeMatchPlace(link)}, which the bracket does not have`);
+        continue;
+      }
+      if (next.roundNumber <= match.roundNumber) {
+        problems.push(`${describeMatchPlace(match)} ${verb} to ${describeMatchPlace(link)}, which is not in a later round`);
+      }
+      const fed = describeSide(link, link.sideNumber);
+      if (fedSides.has(fed)) {
+        problems.push(`two matches advance to ${fed}`);
+      }
+      fedSides.add(fed);
+      if (inputSideOf(next, link.sideNumber) !== null) {
+        problems.push(`${fed} names a team, but ${describeMatchPlace(match)}'s ${who} fills it`);
+      }
     }
   }
 
@@ -223,8 +230,10 @@ export function findBracketProblems(
   if (finalRoundNumbers === null || formsNoBracket(matches, (match) => match.advancesTo !== null)) {
     return problems;
   }
-  // The final is the match of the FINAL slot's round (#2006), never the last round's.
-  const unlinked = matches.filter((match) => match.advancesTo === null);
+  // The final is the match of the FINAL slot's round (#2006), never the last round's. A match the
+  // semifinals' losers play (#2353) sends its winner nowhere either, and is no final.
+  const losersPlay = new MatchPlaceMap(matches.flatMap((match) => (match.loserAdvancesTo ? [[match.loserAdvancesTo, true] as const] : [])));
+  const unlinked = matches.filter((match) => match.advancesTo === null && !losersPlay.has(match));
   const finals = unlinked.filter((match) => finalRoundNumbers.has(match.roundNumber));
   if (finals.length !== 1) {
     problems.push(`a bracket has one final, the one match of its FINAL slot's round, but this one has ${finals.length}`);
@@ -308,6 +317,8 @@ export class SportEventBracketService {
       regionLabel: match.regionLabel ?? null,
       advancesToMatchId: match.advancesTo ? idByPlace.get(match.advancesTo) as string : null,
       advancesToSideNumber: match.advancesTo ? match.advancesTo.sideNumber : null,
+      loserAdvancesToMatchId: match.loserAdvancesTo ? idByPlace.get(match.loserAdvancesTo) as string : null,
+      loserAdvancesToSideNumber: match.loserAdvancesTo ? match.loserAdvancesTo.sideNumber : null,
     }));
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs);
