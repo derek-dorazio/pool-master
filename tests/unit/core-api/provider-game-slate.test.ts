@@ -317,7 +317,7 @@ describe('ProviderGameSlateService', () => {
     const roundDefault = (roundNumber: number) => new Date(KICKOFF.getTime() - 2 * HOUR + (roundNumber - 1) * 24 * HOUR);
     const team = (seed: number) => `seed-${seed}`;
 
-    function playoffSetup({ status = SportEventStatus.DRAFT }: { status?: Status } = {}) {
+    function playoffSetup({ status = SportEventStatus.DRAFT, slotIndexOfRound = (roundNumber: number) => roundNumber - 1 }: { status?: Status; slotIndexOfRound?: (roundNumber: number) => number } = {}) {
       const store = new InMemorySportEvents();
       const sport = store.addSport(Sport.FOOTBALL);
       const league = store.addSportLeague(sport.id, 'NFL');
@@ -333,7 +333,7 @@ describe('ProviderGameSlateService', () => {
       const slots = store.addRoundSlots(event.id, [SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL].map((slotKind) => ({ slotKind, pairing: SlotPairing.RESEEDED })));
       // Its FINAL's definition says neutral site (#2154), as the Super Bowl's does.
       store.neutralSiteSlots.add(slots[2]);
-      void store.addRounds(event.id, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: roundDefault(roundNumber) })), (roundNumber) => slots[roundNumber - 1]);
+      void store.addRounds(event.id, [1, 2, 3].map((roundNumber) => ({ roundNumber, scheduledDate: roundDefault(roundNumber) })), (roundNumber) => slots[slotIndexOfRound(roundNumber)]);
       const field = new Map(SEEDS.map((seed) => {
         const participant = store.addParticipant(sport.id, `Seed ${seed}`, { participantType: 'TEAM' });
         void store.mappingRepo().bind({ participantId: participant.id, sportLeagueId: participant.sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: team(seed), participantType: 'TEAM', mappedAt: KICKOFF });
@@ -534,6 +534,25 @@ describe('ProviderGameSlateService', () => {
 
       expect(sides().slice(3, 5)).toEqual([[2, 1, rowOf(1), rowOf(6)], [2, 2, rowOf(2), rowOf(4)]]);
       expect(sides().filter(([roundNumber]) => roundNumber === 1)).toHaveLength(3);
+    });
+
+    it('leaves out a coded game whose code maps a Season slot that spans several rounds, never picking one of them', async () => {
+      // The first slot plays rounds 1 and 2 here, so its code names no one round.
+      const { sync, sides, store, event, slots, playWildCard } = playoffSetup({ slotIndexOfRound: (roundNumber) => (roundNumber === 3 ? 2 : 0) });
+      store.feedScopes.set(event.id, {
+        providerLeagueCode: 'nfl', providerSeasonId: '2026', eventGrouping: EventGrouping.ONE_EVENT,
+        slotCodes: [{ seasonSlotId: slots[0], code: 'POST:2' }],
+      });
+      const coded = (game: ProviderScheduledGame, slotCode: string): ProviderScheduledGame => ({ ...game, slotCode });
+      await sync(WILD_CARD);
+      await store.sportEventRepo().update(event.id, { status: SportEventStatus.SCHEDULED });
+      playWildCard();
+      const before = sides();
+
+      await expect(sync([...WILD_CARD, coded(playoffGame('d1', 1, 1, 6, 168), 'POST:2'), coded(playoffGame('d2', 1, 2, 4, 170), 'POST:2')]))
+        .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+
+      expect(sides()).toEqual(before);
     });
 
     it('leaves a released reseeded round unplaced, and tells an admin, when the provider pairs its teams differently from the reseed', async () => {

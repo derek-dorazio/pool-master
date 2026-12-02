@@ -200,7 +200,8 @@ export class ProviderGameSlateService {
    * What the event's rounds tell a slate: those played in a slot whose definition says neutral site
    * (#2154), where a provider game is played by neither side at home, whatever the feed says, so it
    * shows "vs"; and, where a game names its place by code, the round of the Season slot each of the
-   * event's codes maps to (#2341), read from its feed scope only when a game carries a code.
+   * event's codes maps to (#2341), read from its feed scope only when a game carries a code. A slot
+   * that plays several rounds maps no round.
    */
   private async eventRounds(sportEventId: string, input: ProviderGameSlateInput): Promise<EventRounds> {
     const coded = input.games.some((game) => game.slotCode !== undefined);
@@ -208,7 +209,10 @@ export class ProviderGameSlateService {
       this.deps.rounds.listRounds(sportEventId),
       coded ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId) : Promise.resolve(null),
     ]);
-    const roundOfSlot = new Map(rounds.map((round) => [round.slot.seasonSlotId, round.roundNumber]));
+    // A Season slot that plays several rounds names no one round, so a game coded to it is left out.
+    const roundOfSlot = new Map(rounds
+      .filter((round) => rounds.filter((other) => other.slot.seasonSlotId === round.slot.seasonSlotId).length === 1)
+      .map((round) => [round.slot.seasonSlotId, round.roundNumber]));
     return {
       neutralRounds: new Set(rounds.filter((round) => round.slot.isNeutralSite).map((round) => round.roundNumber)),
       roundOfCode: new Map((scope?.slotCodes ?? []).flatMap(({ seasonSlotId, code }) => {

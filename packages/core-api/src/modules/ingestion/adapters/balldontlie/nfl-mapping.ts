@@ -227,8 +227,9 @@ function conferenceOrder(participant: ProviderParticipant): number {
 /**
  * The postseason's games with both teams decided (#1728), each with its slot code (`POST:3`), which
  * names its round through the Season slot it maps to (#2341): no round is counted from the weeks,
- * whose numbers have a gap before the Super Bowl. A game with no code names no round and is left
- * for the slate to leave out. A game with a team the field does not have (an all-star game) is left out.
+ * whose numbers have a gap before the Super Bowl. A game with no code takes, in the slate, the round
+ * of the stored match its teams hold, else it is left out. A game with a team the field does not
+ * have (an all-star game) is left out.
  */
 function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlySet<string>): ProviderScheduledGame[] {
   const decided = games.filter((game) => {
