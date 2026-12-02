@@ -4,6 +4,7 @@
  * a champion nor carries anyone further. The Prisma adapter and the database checks are covered in
  * sport-event-matches.integration.
  */
+import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expect } from '@jest/globals';
 import { HomeAway, MatchSideOutcome, ParticipantStandingStatus, SlotKind, Sport, SportEventStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import { findBracketProblems, SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -65,7 +66,7 @@ async function setup() {
   });
   const loaded = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
   event.status = SportEventStatus.IN_PROGRESS;
-  const results = new MatchResultService({ domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
+  const results = new MatchResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => results.recordResult(event.id, { roundNumber, matchNumber }, {
     winnerSideNumber,
     sides: [{ sideNumber: 1, score: winnerSideNumber === 1 ? 2 : 1 }, { sideNumber: 2, score: winnerSideNumber === 2 ? 2 : 1 }],

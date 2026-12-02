@@ -1365,15 +1365,16 @@ export const ProviderSyncFindingKind = {
    * A COMPLETED slot's Matches changed so its family's completion rule no longer holds (#2013): a
    * Match moved back from final, or the feed took back a tournament's final. COMPLETED is final, so
    * the slot stays COMPLETED and this tells a root admin, who corrects it through Re-settle (ADR
-   * 0013). WARNING. Raised by the slot status refresh. Subject: league and event; no Provider.
-   * Nothing resolves it on its own, Re-settle included: the root admin resolves it once corrected.
+   * 0013). WARNING. Raised by the slot status refresh, one per slot. Subject: league, event and the
+   * Season slot; no Provider. Re-settle on the slot resolves it (18.B); a root admin can waive it.
    */
   SLOT_CHANGED_AFTER_COMPLETED: 'SLOT_CHANGED_AFTER_COMPLETED',
   /**
    * A box score changed a Game whose contest picking players has already settled (#2026): a stat
    * correction after settlement. Nothing re-scores the contest: a root admin corrects it through
    * Re-settle (ADR 0013). WARNING. Raised by the box score writer, once per Game and correction.
-   * Subject: league, event, Provider and the provider's game id. A root admin resolves it.
+   * Subject: league, event, the Game's Season slot, Provider and the provider's game id. Re-settle
+   * on the slot resolves it (18.B); a root admin can waive it.
    */
   STATS_CHANGED_AFTER_SETTLEMENT: 'STATS_CHANGED_AFTER_SETTLEMENT',
   /**
@@ -1423,6 +1424,14 @@ export const ProviderSyncFindingKind = {
    * scores sync once the feed lists only one of them; a root admin resolves the finding then.
    */
   GAME_MATCH_AMBIGUOUS: 'GAME_MATCH_AMBIGUOUS',
+  /**
+   * A Match's result changed after its Season slot completed (18.B): a score corrected on a final
+   * Match (24-21 becomes 24-20), whose slot stays COMPLETED. The new result is stored; the settled
+   * standings stay as they were until a root admin re-settles the slot (ADR 0013). WARNING. Raised
+   * by the Match result writer. Subject: league, event and the Season slot; no Provider. Re-settle
+   * on the slot resolves it; a root admin can waive it.
+   */
+  RESULT_CHANGED_AFTER_SETTLEMENT: 'RESULT_CHANGED_AFTER_SETTLEMENT',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
