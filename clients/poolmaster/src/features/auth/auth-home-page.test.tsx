@@ -219,6 +219,19 @@ describe('AuthHomePage', () => {
     );
   });
 
+  it('tells the person to wait a minute when sign-in has been tried too often, and keeps them on the sign-in form', async () => {
+    loginUserMock.mockResolvedValue({ error: { error: { code: 'SIGN_IN_RATE_LIMITED', message: 'Rate limited' } }, status: 429 });
+
+    renderAuthHomePage({ pathname: '/' });
+
+    fireEvent.change(screen.getByTestId('auth-login-identifier'), { target: { value: 'derek@example.com' } });
+    fireEvent.change(screen.getByTestId('auth-login-password'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByTestId('auth-login-submit'));
+
+    expect(await screen.findByText('Too many sign-in tries. Wait a minute and try again.')).toBeInTheDocument();
+    expect(screen.getByTestId('auth-login-submit')).toBeInTheDocument();
+  });
+
   it('sends an inactive account to its own account page after login, even with another destination requested', async () => {
     loginUserMock.mockResolvedValue({
       data: {

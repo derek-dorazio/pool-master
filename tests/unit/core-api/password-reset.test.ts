@@ -14,6 +14,7 @@ import {
 } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/handler';
 import {
   EMAIL_SETTINGS,
@@ -321,7 +322,7 @@ describe('password reset request handler', () => {
         return Promise.resolve();
       }),
     });
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}));
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit());
     const reply = createReply(order);
 
     await handlers.requestPasswordReset(createRequest() as never, reply);

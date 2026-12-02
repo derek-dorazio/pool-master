@@ -22,8 +22,9 @@ import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { createSquadOwnerInvitationHandlers } from '../squads/owner-invitation-handler';
 import { SquadOwnerInvitationService } from '../squads/owner-invitation-service';
 import { AuthService } from '../auth/auth-service';
+import type { SignInRateLimitModuleOptions } from '../auth/sign-in-rate-limit';
 
-export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions): void {
+export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions & SignInRateLimitModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
   const prisma = getAppPrisma(fastify);
@@ -46,10 +47,10 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
     logger: fastify.log,
   });
   // #217 — this module is the only one that exposes register-and-accept, so it is the only one
-  // that hands the handlers an AuthService.
+  // that hands the handlers an AuthService, with the process's one sign-up limit.
   const handlers = createSquadOwnerInvitationHandlers(
     service,
-    new AuthService(userRepo, prisma, fastify.log),
+    { authService: new AuthService(userRepo, prisma, fastify.log), signInRateLimit: opts.signInRateLimit },
   );
 
   fastify.get('/:inviteCode', {
@@ -73,7 +74,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
       tags: ['Squads'],
       summary: 'Accept a co-owner invitation using an invite code',
       description:
-        'Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`.',
+        'Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`. It counts against the same per-address sign-up limit as `registerUser`: 429 `SIGN_UP_RATE_LIMITED` when this address has created too many accounts in the last minute.',
       operationId: 'acceptTeamOwnerInvitation',
       body: schemaRef('AcceptTeamOwnerInvitationRequest'),
       response: {
@@ -99,6 +100,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: MailModule
         400: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
         409: schemaRef('ErrorEnvelope'),
+        429: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handlers.registerAndAcceptInvitation,

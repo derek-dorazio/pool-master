@@ -26,6 +26,7 @@ import { countingQueries } from './core/request-query-usage';
 
 // Domain modules (core-api)
 import { authModule } from './modules/auth/routes';
+import { SignInRateLimit } from './modules/auth/sign-in-rate-limit';
 import { RefreshTokenRetention } from './modules/auth/refresh-token-retention';
 import { AbandonedDraftRetention } from './modules/contests/abandoned-draft-retention';
 import { leaguesModule } from './modules/leagues/routes';
@@ -374,7 +375,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   // =========================================================================
   // Auth (public routes — no JWT required)
   // =========================================================================
-  app.register(authModule, { prefix: '/api/v1/auth', email });
+  // One sign-in and sign-up limit for every route that signs in or creates an account (#2404).
+  const signInRateLimit = new SignInRateLimit({ logger: app.log });
+  app.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
   app.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences });
   app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
 
@@ -600,7 +603,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   app.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
-  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined });
+  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
   app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents });
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',

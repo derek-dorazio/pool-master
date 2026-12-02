@@ -1246,6 +1246,8 @@ export const enUS = {
     SETTINGS_GROUP_NOT_FOUND: 'Settings not found.',
     SETTINGS_INVALID: 'These settings are not valid.',
     SETTINGS_KEY_MISMATCH: 'These settings do not belong together.',
+    SIGN_IN_RATE_LIMITED: 'Too many sign-in tries. Wait a minute and try again.',
+    SIGN_UP_RATE_LIMITED: 'Too many new accounts from here. Wait a minute and try again.',
     SLOT_DEFINITION_NOT_FOUND: 'That slot is not one of this league\'s.',
     SLOT_HOLDS_NO_TIER_SET: 'No tiered or budget contest starts at this slot, so it has no tiers or prices.',
     SLOT_NAME_PATTERN_TAKEN: 'That tournament name already places a tournament on a slot.',

@@ -8,6 +8,7 @@ import type { AuthService } from './auth-service';
 import { AuthError } from './auth-service';
 import { PasswordResetError, type PasswordResetService } from './password-reset-service';
 import { EmailChangeUndoError, type EmailChangeUndoService } from './email-change-undo-service';
+import type { SignInRateLimit } from './sign-in-rate-limit';
 import { PASSWORD_RESET_LINK_MINUTES, type EmailChangeUndoRequest, type PasswordResetConfirmRequest, type PasswordResetRequest } from '@poolmaster/shared/dto';
 import {
   createClearedSessionCookieHeaders,
@@ -29,6 +30,7 @@ export function createAuthHandlers(
   authService: AuthService,
   passwordResetService: PasswordResetService,
   emailChangeUndoService: EmailChangeUndoService,
+  signInRateLimit: SignInRateLimit,
 ) {
   return {
     register: handleRegister,
@@ -49,6 +51,7 @@ export function createAuthHandlers(
     const logger = request.contextLogger ?? request.log;
 
     try {
+      signInRateLimit.assertSignUpAllowed(request.ip);
       const { username, email, password, firstName, lastName, timezone, locale } = request.body;
       logger.debug({
         action: 'auth.register.request',
@@ -104,6 +107,7 @@ export function createAuthHandlers(
 
     try {
       const { identifier, password } = request.body;
+      signInRateLimit.assertSignInAllowed(request.ip, identifier);
       logger.debug({
         action: 'auth.login.request',
         data: {

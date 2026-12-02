@@ -193,6 +193,12 @@ async function startDaemon(runId) {
       // covered in tests/unit/core-api/password-reset.test.ts.
       PASSWORD_RESET_REQUESTS_PER_MIN: '10000',
       PASSWORD_RESET_CONFIRMS_PER_MIN: '10000',
+      // #2404 — the same for sign-in and sign-up: every suite signs in and signs up from 127.0.0.1.
+      // Their refusal is covered in tests/unit/core-api/sign-in-rate-limit.test.ts and the auth
+      // route integration test.
+      SIGN_IN_PER_ADDRESS_PER_MIN: '10000',
+      SIGN_IN_PER_IDENTIFIER_PER_MIN: '10000',
+      SIGN_UP_PER_ADDRESS_PER_MIN: '10000',
       POOLMASTER_DISABLE_AUTO_START: 'true',
       TS_NODE_PROJECT: tsConfigPath,
     },
