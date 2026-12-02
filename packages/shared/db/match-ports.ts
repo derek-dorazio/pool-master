@@ -11,7 +11,7 @@ export interface MatchSideWrite {
   sideNumber: number;
   sportEventParticipantId: string | null;
   homeAway: HomeAway;
-  /** When the team was set (10h.2d): a seat's own time for a side built from seats; left out, the time of the write. */
+  /** When the team was set (10h.2d): the bracket service gives its seat's time, else the time of the load; left out, not known. */
   teamSetAt?: Date | null;
 }
 

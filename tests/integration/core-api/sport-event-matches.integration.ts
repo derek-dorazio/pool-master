@@ -421,17 +421,16 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     expect(edited.sides.map((side) => side.teamSetAt)).toEqual([announced, null]);
   });
 
-  it('loads a bracket\'s sides at the time each says its team was set, else the time of the load, and an empty side with none', async () => {
+  it('loads each side at the time it is handed for its team, and a side handed none as not known', async () => {
     const { event, entryOf } = await createBracketEvent();
     const announced = new Date('2027-03-16T00:00:00.000Z');
     const [first, ...rest] = fourTeamBracket(entryOf);
-    const before = new Date();
 
     await repos().matches.replaceBracket(event.id, [{ ...first, sides: first.sides.map((side) => ({ ...side, teamSetAt: announced })) }, ...rest]);
 
-    const [seated, loaded, final] = await repos().matches.findBySportEvent(event.id);
+    const [seated, unknown, final] = await repos().matches.findBySportEvent(event.id);
     expect(seated.sides.map((side) => side.teamSetAt)).toEqual([announced, announced]);
-    expect(loaded.sides.every((side) => (side.teamSetAt?.getTime() ?? 0) >= before.getTime())).toBe(true);
+    expect(unknown.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
     expect(final.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
   });
 

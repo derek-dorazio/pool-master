@@ -1211,7 +1211,7 @@ export class InMemorySportEvents {
         this.matchRows = [
           ...this.matchRows.filter((row) => row.sportEventId !== sportEventId),
           ...matches.map(({ sides, isNeutralSite, ...match }) => {
-            const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: side.teamSetAt !== undefined ? side.teamSetAt : side.sportEventParticipantId === null ? null : new Date() }));
+            const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: side.teamSetAt ?? null }));
             return stamp({
               ...match,
               sportEventId,

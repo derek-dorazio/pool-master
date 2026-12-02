@@ -95,7 +95,6 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     });
     const roundByNumber = new Map(rounds.map((round) => [round.roundNumber, round]));
     // Ids chosen here, so the sides, Games and side results go in one insert each.
-    const now = new Date();
     const data = matches.map(({ roundNumber, sides, isNeutralSite, ...match }) => {
       const round = roundByNumber.get(roundNumber);
       if (round === undefined) {
@@ -106,8 +105,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         sportEventSlotId: round.sportEventSlotId,
         gameId: randomUUID(),
         isNeutralSite,
-        // A side's team is set now unless its seat says when (10h.2d).
-        sides: sides.map(({ teamSetAt, ...side }) => ({ ...side, id: randomUUID(), teamSetAt: teamSetAt !== undefined ? teamSetAt : side.sportEventParticipantId === null ? null : now })),
+        sides: sides.map((side) => ({ ...side, id: randomUUID() })),
       };
     });
     await this.prisma.$transaction([
