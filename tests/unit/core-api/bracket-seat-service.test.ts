@@ -73,7 +73,7 @@ function harness(options: {
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string }[] = [];
   /** Each time the field was set to the seats: the event and the teams seated, in order. */
-  const followed: [string, string[]][] = [];
+  const followed: [string, string[], string[] | null][] = [];
   /** The field reads and field follows, in the order they ran. */
   const reads: string[] = [];
   const event = { id: EVENT_ID, sportLeagueId: LEAGUE_ID, status: SportEventStatus.DRAFT } as SportEvent;
@@ -97,9 +97,10 @@ function harness(options: {
       return Promise.resolve((options.field ?? FIELD).map((row) => ({ ...row, sportEventId: EVENT_ID })));
     }) as never },
     fieldWriter: {
-      followSeats: (sportEventId, teams) => {
+      followSeats: (sportEventId, teams, removable) => {
         reads.push('follow');
-        followed.push([sportEventId, [...teams].sort((one, other) => one.localeCompare(other))]);
+        const sorted = (each: ReadonlySet<string>) => [...each].sort((one, other) => one.localeCompare(other));
+        followed.push([sportEventId, sorted(teams), removable === undefined ? null : sorted(removable)]);
         return Promise.resolve({ added: 0, removed: 0, kept: 0 });
       },
     },
@@ -189,13 +190,14 @@ describe('BracketSeatService', () => {
     expect([...raised, ...resolved]).toEqual([]);
   });
 
-  it('sets a seats-fed competition\'s draft field to its seated teams when a seat is written, before the empty-seat check reads the field', async () => {
-    const seated = [seat('SF', 'LEAGUE', 1, 1, 1, 'a'), seat('SF', 'LEAGUE', 4, 1, 2), seat('SF', 'LEAGUE', 2, 2, 1, 'c'), seat('SF', 'LEAGUE', 3, 2, 2)];
-    const { service, followed, reads } = harness({ seats: playoff(seated, CompetitionFieldSource.SEATS), season: season(EMPTY, { id: EVENT_ID, isDraft: true }) });
+  it('puts a seats-fed draft\'s seated teams on its field when a seat is written, and lets only the teams the write unseated leave, before the empty-seat check reads the field', async () => {
+    const before = [seat('SF', 'LEAGUE', 1, 1, 1, 'b'), seat('SF', 'LEAGUE', 4, 1, 2), seat('SF', 'LEAGUE', 2, 2, 1, 'c'), seat('SF', 'LEAGUE', 3, 2, 2, 'd')];
+    const after = [seat('SF', 'LEAGUE', 1, 1, 1, 'a'), seat('SF', 'LEAGUE', 4, 1, 2), seat('SF', 'LEAGUE', 2, 2, 1, 'c'), seat('SF', 'LEAGUE', 3, 2, 2, 'd')];
+    const { service, followed, reads } = harness({ seats: playoff(after, CompetitionFieldSource.SEATS), season: season(before, { id: EVENT_ID, isDraft: true }) });
 
     await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a' }], 'admin-1');
 
-    expect(followed).toEqual([[EVENT_ID, ['a', 'c']]]);
+    expect(followed).toEqual([[EVENT_ID, ['a', 'c', 'd'], ['b']]]);
     expect(reads).toEqual(['follow', 'field']);
   });
 
@@ -224,7 +226,7 @@ describe('BracketSeatService', () => {
     const built = await service.seatedBracket({ id: EVENT_ID, sportLeagueId: LEAGUE_ID }, new Set());
 
     expect(built.kind).toBe('SEATED');
-    expect(followed).toEqual([[EVENT_ID, ['a', 'b', 'c', 'd']]]);
+    expect(followed).toEqual([[EVENT_ID, ['a', 'b', 'c', 'd'], null]]);
     expect(reads).toEqual(['follow', 'field']);
   });
 

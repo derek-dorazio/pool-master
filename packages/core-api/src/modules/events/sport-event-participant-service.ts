@@ -328,17 +328,20 @@ export class SportEventParticipantService implements EventFieldReads {
 
   /** The job rebuilding the event's boards, written with a field write that may change them (#1466, #1946). */
   /**
-   * Makes a draft's field its seated teams (#2182, 10h.2d), for an event whose competition takes its
-   * field from seats: each seated team not on the field is added, and each row whose team no seat
+   * Keeps a draft's field to its seated teams (#2182, 10h.2d), for an event whose competition takes
+   * its field from seats: each seated team not on the field is added, and a row whose team no seat
    * holds is removed once nothing holds it (no pick, and on no match side: a bracket built from the
-   * old seats keeps its row until the next field sync rebuilds the bracket from the new ones). One
-   * write each way, with the field's follow-up jobs.
+   * old seats keeps its row until the next field sync rebuilds the bracket from the new ones).
+   * `removable` limits the removals to those teams (a seat write's unseated teams), so one Season
+   * slot's write never takes off the teams another slot's seats are still to take; omitted, any
+   * unseated row goes (the field sync, once every seat is set). One write each way, with the
+   * field's follow-up jobs.
    */
-  async followSeats(sportEventId: string, seatedParticipantIds: ReadonlySet<string>): Promise<{ added: number; removed: number; kept: number }> {
+  async followSeats(sportEventId: string, seatedParticipantIds: ReadonlySet<string>, removable?: ReadonlySet<string>): Promise<{ added: number; removed: number; kept: number }> {
     const field = await this.deps.field.findBySportEvent(sportEventId);
     const onField = new Set(field.map((entry) => entry.participantId));
     const toAdd = [...seatedParticipantIds].filter((participantId) => !onField.has(participantId));
-    const unseated = field.filter((entry) => !seatedParticipantIds.has(entry.participantId));
+    const unseated = field.filter((entry) => !seatedParticipantIds.has(entry.participantId) && (removable === undefined || removable.has(entry.participantId)));
     const held = unseated.length === 0 ? new Set<string>() : await this.heldRows(sportEventId, unseated.map((entry) => entry.id));
     const toRemove = unseated.filter((entry) => !held.has(entry.id));
     if (toAdd.length > 0 || toRemove.length > 0) {

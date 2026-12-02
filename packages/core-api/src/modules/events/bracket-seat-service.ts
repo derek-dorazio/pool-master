@@ -15,9 +15,10 @@
  * once that sync runs (Sync now runs it at once).
  *
  * A competition whose field comes from its seats (`fieldSource` SEATS, the CFP; 10h.2d) has a draft
- * field of exactly its seated teams: a seat write adds a newly seated team's row and removes an
- * unseated one's, and the field sync does the same before it builds the bracket, so an event the
- * events sync makes after its seats were set takes its seated teams then. A FEED competition's
+ * field of its seated teams: a seat write adds a newly seated team's row and removes the row of a
+ * team it unseated, and the field sync, before it builds the bracket, adds any seated team missing
+ * and removes any row no seat holds, so an event the events sync makes after its seats were set
+ * takes its seated teams then. A FEED competition's
  * field is never written here.
  */
 
@@ -194,7 +195,11 @@ export class BracketSeatService {
     await this.deps.seats.setTeams(teams);
     if (event !== null) {
       const eventSeats = await this.deps.seats.findForEvent(event.id);
-      if (eventSeats?.fieldSource === CompetitionFieldSource.SEATS) await this.deps.fieldWriter.followSeats(event.id, seatedTeams(eventSeats.seats));
+      if (eventSeats?.fieldSource === CompetitionFieldSource.SEATS) {
+        // Only the teams this write unseated may leave: another slot's seats may still be to come.
+        const unseated = new Set(data.seats.flatMap((seat) => (seat.participantId !== null && teams.some((team) => team.seatId === seat.seatId && team.participantId !== seat.participantId) ? [seat.participantId] : [])));
+        await this.deps.fieldWriter.followSeats(event.id, seatedTeams(eventSeats.seats), unseated);
+      }
       const field = await this.deps.field.findBySportEvent(event.id);
       const empty = eventSeats === null ? 0 : eventSeats.seats.filter((seat) => seat.participantId === null).length;
       await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? empty : 0);

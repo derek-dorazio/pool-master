@@ -350,6 +350,17 @@ describe('SportEventParticipantService.followSeats — a seats-fed draft\'s fiel
     expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id)]);
   });
 
+  it('removes only the teams it is told may leave, so one slot\'s seat write never takes off a team another slot is still to seat', async () => {
+    const { store, service, sport, event } = setup(Sport.FOOTBALL);
+    const [seated, unseatedByWrite, otherSlots] = ['Seated', 'Unseated', 'Other slot'].map((name) => store.addParticipant(sport.id, name));
+    for (const team of [seated, unseatedByWrite, otherSlots]) store.addToField(event.id, team.id);
+
+    const result = await service.followSeats(event.id, new Set([seated.id]), new Set([unseatedByWrite.id]));
+
+    expect(result).toEqual({ added: 0, removed: 1, kept: 0 });
+    expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([seated.id, otherSlots.id].sort());
+  });
+
   it('keeps an unseated team\'s row while a pick or a bracket side holds it, and writes nothing when the field already is the seats', async () => {
     const { store, service, sport, event } = setup(Sport.FOOTBALL);
     const [seated, picked, sided] = ['Seated', 'Picked', 'Sided'].map((name) => store.addParticipant(sport.id, name));
