@@ -1036,6 +1036,8 @@ export interface SeasonSlotGameChoices {
   event: { id: string; isDraft: boolean } | null;
   /** Each game confirmed on a slot of the Season under the mapping, by the provider's game id: that slot. */
   confirmed: ReadonlyMap<string, string>;
+  /** The slots among `confirmed`'s whose event is released: their games are locked, so no confirmation moves one off them. */
+  lockedSlotIds: ReadonlySet<string>;
   /** The Season's teams' names, by the provider's feed id. */
   teamNames: ReadonlyMap<string, string>;
 }

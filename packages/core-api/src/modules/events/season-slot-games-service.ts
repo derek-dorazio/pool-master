@@ -61,7 +61,8 @@ export class SeasonSlotGamesService {
    * listed game confirmed on another slot moves here. The events sync then places them, and the
    * field sync makes the slot's event's Matches from them. 404 as `slotGames`; 409
    * SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, and
-   * SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released; 422
+   * SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or the event playing the
+   * slot a listed game is confirmed on; 422
    * SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season's feed games with no code.
    */
   async setSlotGames(seasonSlotId: string, gameIds: readonly string[], userId: string): Promise<SeasonSlotGames> {
@@ -71,6 +72,14 @@ export class SeasonSlotGamesService {
     }
     if (choices.event !== null && !choices.event.isDraft) {
       throw new SportEventError(`Sport event ${choices.event.id} has been released, so its games are locked.`, 'SPORT_EVENT_GAMES_LOCKED', 409);
+    }
+    // A listed game confirmed on another slot would leave that slot's event: never a released one's.
+    const lockedElsewhere = [...new Set(gameIds)].filter((gameId) => {
+      const slotId = choices.confirmed.get(gameId);
+      return slotId !== undefined && slotId !== seasonSlotId && choices.lockedSlotIds.has(slotId);
+    });
+    if (lockedElsewhere.length > 0) {
+      throw new SportEventError(`Games ${lockedElsewhere.join(', ')} are confirmed on a slot whose event has been released, so they are locked there.`, 'SPORT_EVENT_GAMES_LOCKED', 409);
     }
     const feedGames = await this.feedGames(choices);
     const known = new Set(feedGames.map((game) => game.gameId));

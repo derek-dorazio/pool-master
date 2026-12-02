@@ -57,6 +57,11 @@ Army-Navy game share a weekend, and a CFP game before its seats are set falls in
 Each game is placed only on the slot a root admin confirms it on; until then it is unplaced, under
 the Season's `GAMES_UNPLACED` finding. A CFP game needs no confirming: its seats place it.
 
+**After the release that brought explicit placement deploys, confirm every bowls and title-games
+slot of the current Season before its first game.** That deploy deleted the games the sync had
+placed by date in every slot whose event was still a draft, so those slots hold nothing until
+their games are confirmed. A slot whose event was already released kept its games.
+
 1. **Read the slot's feed games.** `GET /api/v1/events/season-slots/:seasonSlotId/games` for each
    bowls or title-games slot. `confirmable: false` means its provider places it by code or seat,
    so it takes no games here. `games` lists every game of the Season's feed with no code, read from
@@ -76,7 +81,10 @@ the Season's `GAMES_UNPLACED` finding. A CFP game needs no confirming: its seats
    Check the `GAMES_UNPLACED` finding now counts only games no slot should hold.
 5. **Watch for a conflict.** The sync never moves a confirmed game. If a playoff slot later seats a
    confirmed game's teams, a `GAME_PLACEMENT_CONFLICT` WARNING names the game: take it off the slot
-   it was confirmed on with another `PUT`.
+   it was confirmed on with another `PUT`. Once the event playing that slot is released its games
+   are locked, and a `PUT` that would move the game off it answers 409 `SPORT_EVENT_GAMES_LOCKED`:
+   the game stays where it was confirmed, the warning stays open, and the playoff slot's event plays
+   without that game. Raise it with the owner rather than working around the lock.
 
 ## Traps
 

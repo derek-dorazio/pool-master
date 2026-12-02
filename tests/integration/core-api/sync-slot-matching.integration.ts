@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Prisma } from '@prisma/client';
-import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -795,6 +795,23 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     expect(await confirmedIn(league.id)).toEqual([]);
   });
 
+  it('refuses with 409 SPORT_EVENT_GAMES_LOCKED, changing nothing, a game that would leave a slot whose event is released', async () => {
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const { league, sportLeagueProviderMappingId, slotIds } = await windowedLeague([
+      { key: 'titles', window: windowOf('2027-12-03T10:00:00Z', '2027-12-12T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'CONFERENCE_CHAMPIONSHIPS' },
+      { key: 'bowls', window: windowOf('2027-12-13T10:00:00Z', '2028-01-26T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'BOWLS' },
+    ]);
+    const slate = feedOf([kickoff('2027-12-04T21:00:00Z', ['sec-1', 'sec-2'], ['sec-title'])]);
+    await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('titles'), ['sec-title']);
+    await runSync(buildSync({ events: [slate] }), league.id);
+    await getPrisma().sportEvent.updateMany({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, data: { status: SportEventStatus.SCHEDULED } });
+
+    const moved = await put(slotIds.get('bowls'), ['sec-title'], rootAdmin);
+
+    expect([moved.statusCode, moved.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SPORT_EVENT_GAMES_LOCKED']);
+    expect(await confirmedIn(league.id)).toEqual([[slotIds.get('titles'), 'sec-title']]);
+  });
+
   it('confirms 20 games in the same statements as 2', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await expectSameStatementCount({
@@ -1241,5 +1258,42 @@ describe('Migration 036500 deletes the copies of a Season\'s provider id from it
 
     expect(String(failure)).toContain('1 event(s) hold their Season\'s provider id and have no Season slot to be found by; nothing deleted');
     expect(await getPrisma().sportEventProviderMapping.count({ where: { sportEventId: { in: [weekOne, weekTwo] } } })).toBe(2);
+  });
+});
+
+describe('Migration 037400 deletes the games the events sync placed by date, keeping a released event\'s (#2349)', () => {
+  const MIGRATION = readFileSync(join(__dirname, '../../../packages/core-api/prisma/migrations/20271218037400_explicit_game_placement/migration.sql'), 'utf8');
+  /** The migration's delete alone: its enum value is already in the test database. */
+  const DELETE = MIGRATION.slice(MIGRATION.indexOf('DELETE FROM'));
+
+  class Rollback extends Error {}
+
+  it('keeps the placed games of a slot whose event is released and deletes those of a draft event\'s slot and of a slot with no event', async () => {
+    const { league, sportLeagueProviderMappingId, slotIds } = await windowedLeague([
+      { key: 'titles', window: windowOf('2027-12-03T10:00:00Z', '2027-12-12T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'CONFERENCE_CHAMPIONSHIPS' },
+      { key: 'bowls', window: windowOf('2027-12-13T10:00:00Z', '2028-01-26T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'BOWLS' },
+      { key: 'cups', window: windowOf('2028-02-01T10:00:00Z', '2028-02-10T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'CUPS', covered: false },
+    ]);
+    await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('titles'), ['sec-title']);
+    await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('bowls'), ['rose-bowl']);
+    await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('cups'), ['cup-game']);
+    await runSync(buildSync({ events: [seasonSlate([
+      kickoff('2027-12-04T21:00:00Z', ['sec-1', 'sec-2'], ['sec-title']),
+      kickoff('2028-01-01T21:00:00Z', ['big-1', 'pac-1'], ['rose-bowl']),
+      kickoff('2028-02-05T21:00:00Z', ['cup-1', 'cup-2'], ['cup-game']),
+    ])] }), league.id);
+    await getPrisma().sportEvent.updateMany({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, data: { status: SportEventStatus.SCHEDULED } });
+
+    let left: unknown[] = [];
+    await getPrisma().$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(DELETE);
+      left = (await tx.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({ where: { sportLeagueId: league.id }, select: { sportLeagueSeasonCompetitionSlotId: true, externalId: true } }))
+        .map((row) => [row.sportLeagueSeasonCompetitionSlotId, row.externalId]);
+      throw new Rollback();
+    }).catch((error: unknown) => {
+      if (!(error instanceof Rollback)) throw error;
+    });
+
+    expect(left).toEqual([[slotIds.get('titles'), 'sec-title']]);
   });
 });

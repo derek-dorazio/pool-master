@@ -14,6 +14,7 @@ const choicesOf = (overrides: Partial<SeasonSlotGameChoices> = {}): SeasonSlotGa
   window: { startsAt: new Date('2027-12-03T00:00:00Z'), endsAt: new Date('2027-12-07T00:00:00Z') },
   event: null,
   confirmed: new Map([['army-navy', 'bowls']]),
+  lockedSlotIds: new Set(),
   teamNames: new Map([['sec-1', 'Georgia']]),
   ...overrides,
 });
@@ -80,6 +81,21 @@ describe('SeasonSlotGamesService', () => {
 
     await expect(service.setSlotGames('titles', ['sec-title'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED', statusCode: 409 });
     expect(writes).toEqual([]);
+  });
+
+  it('refuses with 409 SPORT_EVENT_GAMES_LOCKED, writing nothing, a listed game confirmed on another slot whose event is released', async () => {
+    const { service, writes } = serviceOver(choicesOf({ lockedSlotIds: new Set(['bowls']) }));
+
+    await expect(service.setSlotGames('titles', ['sec-title', 'army-navy'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED', statusCode: 409 });
+    expect(writes).toEqual([]);
+  });
+
+  it('keeps the slot\'s own games and confirms a game on no slot when another slot\'s event is released', async () => {
+    const { service, writes } = serviceOver(choicesOf({ lockedSlotIds: new Set(['bowls']) }));
+
+    await service.setSlotGames('titles', ['sec-title'], 'admin');
+
+    expect(writes).toHaveLength(1);
   });
 
   it('refuses with 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES a slot with no provider mapping', async () => {

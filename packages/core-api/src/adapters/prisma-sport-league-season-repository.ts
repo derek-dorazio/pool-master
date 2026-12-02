@@ -326,7 +326,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       window: slot.windowStartsAt === null || slot.windowEndsAt === null ? null : { startsAt: slot.windowStartsAt, endsAt: slot.windowEndsAt },
       event: event === null ? null : { id: event.id, isDraft: event.status === SportEventStatus.DRAFT },
     };
-    if (mappingId === null) return { ...base, provider: null, confirmable: false, confirmed: new Map(), teamNames: new Map() };
+    if (mappingId === null) return { ...base, provider: null, confirmable: false, confirmed: new Map(), lockedSlotIds: new Set(), teamNames: new Map() };
     const [season, restOfPhase, confirmed, teams] = await Promise.all([
       this.prisma.sportLeagueSeasonProviderMapping.findFirst({
         where: { sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId },
@@ -337,7 +337,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       }),
       this.prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findMany({
         where: { sportLeagueProviderMappingId: mappingId, seasonSlot: { sportLeagueSeasonId: slot.sportLeagueSeasonId } },
-        select: { externalId: true, sportLeagueSeasonCompetitionSlotId: true },
+        // Each game's slot, and whether the event playing that slot is released (#2349): its games are locked.
+        select: { externalId: true, sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { status: true } } } } } } },
       }),
       this.prisma.sportLeagueSeasonTeam.findMany({
         where: { sportLeagueSeasonId: slot.sportLeagueSeasonId },
@@ -352,6 +353,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       provider: { sportLeagueProviderMappingId: mappingId, providerSeasonId: season?.providerSeasonId ?? null },
       confirmable: restOfPhase > 0,
       confirmed: new Map(confirmed.map((row) => [row.externalId, row.sportLeagueSeasonCompetitionSlotId])),
+      lockedSlotIds: new Set(confirmed.flatMap((row) => {
+        const status = row.seasonSlot.eventSlot?.sportEvent.status;
+        return status === undefined || status === SportEventStatus.DRAFT ? [] : [row.sportLeagueSeasonCompetitionSlotId];
+      })),
       teamNames: new Map(teams.flatMap(({ team }) => team.providerMappings.map((mapping) => [mapping.externalId, team.name] as const))),
     };
   }
@@ -372,7 +377,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
     const jobs = input.jobs ?? [];
     if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && jobs.length === 0) return;
-    await this.prisma.$transaction([      // A slot that already has an event keeps it: the unique key on the Season slot skips it.
+    await this.prisma.$transaction([
+      // A slot that already has an event keeps it: the unique key on the Season slot skips it.
       ...(input.eventSlots.length === 0 ? [] : [this.prisma.sportEventSlot.createMany({
         data: input.eventSlots.map((row) => ({
           sportEventId: row.sportEventId,
