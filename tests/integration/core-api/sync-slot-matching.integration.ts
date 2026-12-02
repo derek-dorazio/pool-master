@@ -740,7 +740,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
   /** Sets the provider's feed to the season's slate of `plays`, as the college football adapter sends it. */
   const feedOf = (plays: ReturnType<typeof kickoff>[]) => {
     const slate = seasonSlate(plays);
-    feed.events = [{ ...slate, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, status: 'SCHEDULED', fieldLocked: false, providerLeagueCode: 'ncaaf', venue: undefined, endDate: slate.endDate ?? undefined }];
+    feed.events = [{ ...slate, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, providerLeagueCode: 'ncaaf', venue: undefined, endDate: slate.endDate ?? undefined }];
     return slate;
   };
   const titleWeekend = () => windowedLeague([
@@ -773,7 +773,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
     await persistence.persistEventDetailWithDiagnostics({
-      ...slate, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, status: 'SCHEDULED', fieldLocked: false, venue: undefined, endDate: undefined,
+      ...slate, providerId: SYNCED_PROVIDER_ID, sport: Sport.FOOTBALL, venue: undefined, endDate: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
       games: [game('sec-title', 'sec-1', 'sec-2'), game('army-navy', 'army', 'navy'), game('quarterfinal', 'seed-1', 'seed-4')],
     }, { sportEventId: event.id });

@@ -270,8 +270,6 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
       sport: Sport.FOOTBALL,
       name: `Conference Week ${suffix}`,
       startDate: new Date('2026-10-04T17:00:00.000Z'),
-      status: 'SCHEDULED',
-      fieldLocked: false,
       providerSlots: [],
       participants: [feedTeam(`${suffix}-1`, 'AFC', 'EAST'), feedTeam(`${suffix}-2`, 'UFL')],
     };

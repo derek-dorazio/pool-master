@@ -98,13 +98,12 @@ describe('toWnbaPlayoffGame', () => {
     expect(() => toWnbaPlayoffGame(without(playoffFinal, field))).toThrow(new BalldontlieContractError('/wnba/v1/games', [`${row} has no ${field}`]));
   });
 
-  it('makes a full playoffs, eight teams to Finals won four games to none, a completed event of 2025', () => {
+  it('makes a full playoffs, eight teams to Finals won four games to none, an event of 2025', () => {
     const event = toPlayoffsEvent(WNBA_PLAYOFFS, 2025, season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason));
     expect(event).toMatchObject({
       externalId: 'wnba-2025-postseason',
       name: 'WNBA Playoffs',
       sport: Sport.BASKETBALL,
-      status: 'COMPLETED',
       startDate: new Date('2025-09-14T23:30:00.000Z'),
       endDate: new Date('2025-10-09T23:30:00.000Z'),
     });

@@ -1575,6 +1575,30 @@
       "key": "weeks.indexOf",
       "now": 0,
       "reason": "retired by #2341"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventStatusOf",
+      "now": 0,
+      "reason": "retired by #2354"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "fieldLocked",
+      "now": 0,
+      "reason": "retired by #2354"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "mapEventStatus",
+      "now": 0,
+      "reason": "retired by #2354"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PROGRESS_BY_STATE",
+      "now": 0,
+      "reason": "retired by #2354"
     }
   ]
 }

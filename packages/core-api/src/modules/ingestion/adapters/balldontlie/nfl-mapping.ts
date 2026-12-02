@@ -14,7 +14,7 @@ import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
+import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { NFL_GAMES_ENDPOINT, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
@@ -42,18 +42,17 @@ function required<Value>(value: Value | undefined, gameId: number | undefined, f
 }
 
 /**
- * One event of games, which must be at least one, by the id and name it is given, and its rounds and
- * whether its games are all it will have: the season's under the provider's season id, or an event
+ * One event of games, which must be at least one, by the id and name it is given, and its rounds:
+ * the season's under the provider's season id, or an event
  * read by its slots' codes (#2182), which keeps the id it was asked by.
  */
 function toNflGamesEvent(
   externalId: string,
   name: string,
   games: readonly NflGame[],
-  shape: { rounds: number; complete: boolean; placeName?: (game: NflGame) => string },
+  shape: { rounds: number; placeName?: (game: NflGame) => string },
 ): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
-  const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), shape.complete);
   return {
     externalId,
     // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
@@ -63,9 +62,7 @@ function toNflGamesEvent(
     name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    status,
     rounds: shape.rounds,
-    fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const code = gameSlotCodeOf(NFL_GAMES_ENDPOINT, game);
       return code === null ? [] : [{ code, start: times[index], ...(shape.placeName !== undefined && { name: shape.placeName(game) }) }];
@@ -88,7 +85,6 @@ export function toNflSportEvents(season: number, games: readonly NflGame[]): Spo
   for (const game of games) required(game.postseason, game.id, 'postseason');
   return [toNflGamesEvent(String(season), `NFL ${String(season)} Season`, games, {
     rounds: 1,
-    complete: true,
     placeName: (game) => (game.postseason === true ? NFL_PLAYOFFS_NAME : `NFL Week ${String(required(game.week, game.id, 'week'))}`),
   })];
 }
@@ -163,7 +159,7 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
  */
 export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): SportEventDetail {
   return {
-    ...toNflGamesEvent(eventId, eventId, games, { rounds: 1, complete: true }),
+    ...toNflGamesEvent(eventId, eventId, games, { rounds: 1 }),
     participants: toNflFieldParticipants(games),
     games: toNflScheduledGames(games),
   };
@@ -171,13 +167,11 @@ export function toNflSlotDetail(eventId: string, games: readonly NflGame[]): Spo
 
 /**
  * A postseason event read by its slots' codes (#2182): its games in their rounds, its field (the
- * standings' seeds, or until they seed anyone the given teams), one round per slot, and over only
- * once every slot has a game and every game is played.
+ * standings' seeds, or until they seed anyone the given teams), and one round per slot.
  */
 export function toNflPostseasonDetail(eventId: string, games: readonly NflGame[], codes: ReadonlySet<string>, participants: ProviderParticipant[]): SportEventDetail {
-  const played = new Set(games.map((game) => gameSlotCodeOf(NFL_GAMES_ENDPOINT, game)));
   return {
-    ...toNflGamesEvent(eventId, eventId, games, { rounds: codes.size, complete: [...codes].every((code) => played.has(code)) }),
+    ...toNflGamesEvent(eventId, eventId, games, { rounds: codes.size }),
     participants,
     games: toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId))),
   };

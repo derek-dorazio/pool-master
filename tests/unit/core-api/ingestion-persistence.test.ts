@@ -25,8 +25,6 @@ function buildInProgressEvent(): SportEvent {
     sport: Sport.GOLF,
     name: 'Manual Test Golf Tournament',
     startDate: new Date('2026-05-02T20:00:00.000Z'),
-    status: 'IN_PROGRESS',
-    fieldLocked: true,
     providerSlots: [],
   };
 }
@@ -45,7 +43,6 @@ function linkedRow(overrides: Record<string, unknown> & { sport?: Sport } = {}) 
     status: 'SCHEDULED',
     releaseAt: new Date('2026-05-01T20:00:00.000Z'),
     fieldLocksAt: new Date('2026-05-02T19:00:00.000Z'),
-    fieldLocked: false,
     providerSlots: [],
     metadata: {},
     // The event's sport league, which the sync's new participants belong to (#1853).
@@ -129,7 +126,6 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
-      status: 'SCHEDULED',
       participants: [
         {
           externalId: 'golfer-01',
@@ -161,7 +157,6 @@ describe('IngestionPersistence', () => {
         rounds: null,
         releaseAt: new Date('2026-05-01T20:00:00.000Z'),
         fieldLocksAt: new Date('2026-05-02T19:00:00.000Z'),
-        fieldLocked: true,
         providerSlots: [],
       },
       linkedEvent: { id: 'sport-event-1', status: 'SCHEDULED', sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
@@ -212,7 +207,6 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       sport: Sport.BASKETBALL,
-      status: 'SCHEDULED',
       participants: [{
         externalId: 'team-01',
         providerId: 'balldontlie',
@@ -258,7 +252,6 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       sport: Sport.BASKETBALL,
-      status: 'SCHEDULED',
       participants: [{
         externalId: 'team-01',
         providerId: 'balldontlie',
@@ -376,7 +369,6 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
-      status: 'SCHEDULED',
       participants: [
         {
           externalId: 'golfer-01',
@@ -408,7 +400,6 @@ describe('IngestionPersistence', () => {
         rounds: null,
         releaseAt: new Date('2026-05-01T20:00:00.000Z'),
         fieldLocksAt: new Date('2026-05-02T19:00:00.000Z'),
-        fieldLocked: true,
         providerSlots: [],
       },
       linkedEvent: { id: 'sport-event-1', status: 'SCHEDULED', sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
@@ -439,7 +430,6 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
-      status: 'SCHEDULED',
       participants: [{
         externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
         seed: 1, odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' }, metadata: {},
