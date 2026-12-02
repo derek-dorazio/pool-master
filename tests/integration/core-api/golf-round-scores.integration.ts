@@ -520,7 +520,7 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     const contest = await prisma.contest.create({
       data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: 'Part Played Pool', status: 'ACTIVE', contestType: 'TIERED' },
     });
-    // Its rules: the golfer's total to par, a round not played counting by the rule (#2384 settles on them).
+    // Its rules: the golfer's total to par, with a penalty for a round the golfer missed (#2384 settles on them).
     await prisma.contestConfiguration.create({
       data: {
         contestId: contest.id,
@@ -550,8 +550,9 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     expect(slot.feedFinalAt).toBeInstanceOf(Date);
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
-    // Settled on what was played: each golfer's round 1 to par, and the cancelled round 2 at the rule's unplayedRoundToPar (+8): (-4 + 8) + (-2 + 8).
+    // Settled on what was played: each golfer's round 1 to par, -4 and -2. The called-off round 2 was played by nobody, so it counts for
+    // nobody: the rule's unplayedRoundToPar (+8) is for a golfer who missed a round the field played, and does not apply.
     await expect(prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, totalScore: true, position: true } }))
-      .resolves.toEqual([{ contestEntryId: entry.id, totalScore: 10, position: 1 }]);
+      .resolves.toEqual([{ contestEntryId: entry.id, totalScore: -6, position: 1 }]);
   });
 });
