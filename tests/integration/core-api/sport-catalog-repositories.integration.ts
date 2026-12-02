@@ -28,6 +28,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
+import { seasonTeamIdOf } from '../../support/season-team';
 
 // The catalog and event-core ports against real Postgres: each query returns the right
 // rows, scoping actually scopes, ordering is what the port promises, and the bulk writes
@@ -407,10 +408,12 @@ describe('ParticipantRepository — search and matching', () => {
     const bills = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Buffalo Bills', abbreviation: 'BUF', participantType: ParticipantType.TEAM } });
     const qb = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
     const mahomes = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Patrick Mahomes', participantType: ParticipantType.INDIVIDUAL } });
+    const chiefsNow = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: chiefs.id });
+    const billsEarlier = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: bills.id });
     await prisma.sportLeagueSeasonParticipantTeam.createMany({
       data: [
-        { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: mahomes.id, teamParticipantId: chiefs.id, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
-        { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: mahomes.id, teamParticipantId: bills.id, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
+        { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: mahomes.id, seasonTeamId: chiefsNow, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
+        { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: mahomes.id, seasonTeamId: billsEarlier, sportLeaguePositionId: qb.id, lastSeenAt: new Date() },
       ],
     });
     const participants = new PrismaParticipantRepository(getAppPrisma());

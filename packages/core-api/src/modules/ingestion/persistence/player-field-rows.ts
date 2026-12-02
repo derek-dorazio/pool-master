@@ -61,10 +61,11 @@ export async function writePlayerFieldRows(
     .map((row) => [row.participantId, row.id]));
   const playerRows = rows.filter((row) => row.teamSportEventParticipantId !== null);
   const roster = teamRowIdByParticipantId.size === 0 ? [] : await prisma.sportLeagueSeasonParticipantTeam.findMany({
-    where: { sportLeagueId, sportLeagueSeasonId, teamParticipantId: { in: [...teamRowIdByParticipantId.keys()] } },
-    select: { participantId: true, teamParticipantId: true },
+    // The field teams' players, through each team's row in the Season (#2337).
+    where: { sportLeagueId, sportLeagueSeasonId, seasonTeam: { participantId: { in: [...teamRowIdByParticipantId.keys()] } } },
+    select: { participantId: true, seasonTeam: { select: { participantId: true } } },
   });
-  const teamRowIdByPlayerId = new Map(roster.map((row) => [row.participantId, teamRowIdByParticipantId.get(row.teamParticipantId) as string]));
+  const teamRowIdByPlayerId = new Map(roster.map((row) => [row.participantId, teamRowIdByParticipantId.get(row.seasonTeam.participantId) as string]));
   const playerRowByPlayerId = new Map(playerRows.map((row) => [row.participantId, row]));
 
   const toCreate = [...teamRowIdByPlayerId].filter(([playerId]) => !playerRowByPlayerId.has(playerId));

@@ -19,14 +19,14 @@ const LEAGUE: RatingLeague = {
   providerCode: ProviderCode.BALLDONTLIE,
 };
 
-const rosterRow = (participantId: string, teamParticipantId: string, overrides: Partial<RatingRosterRow> = {}): RatingRosterRow => ({
-  rosterRowId: `row-${participantId}`, participantId, teamParticipantId, baselineRating: 10, rating: null, ratingAsOfSeasonSlotId: null, ...overrides,
+const rosterRow = (participantId: string, teamId: string, overrides: Partial<RatingRosterRow> = {}): RatingRosterRow => ({
+  rosterRowId: `row-${participantId}`, participantId, teamId, baselineRating: 10, rating: null, ratingAsOfSeasonSlotId: null, ...overrides,
 });
-const sideOf = (teamParticipantId: string) => `side-${teamParticipantId}`;
+const sideOf = (teamId: string) => `side-${teamId}`;
 const game = (id: string, teams: string[], sportEventId = 'event-1'): RatingWindowGame => ({
   sportEventRoundMatchGameId: id,
   sportEventId,
-  sides: teams.map((teamParticipantId) => ({ sportEventRoundMatchSideId: sideOf(teamParticipantId), teamParticipantId })),
+  sides: teams.map((teamId) => ({ sportEventRoundMatchSideId: sideOf(teamId), teamId })),
 });
 
 /** A rating store over the given league, roster, Games newest first, and each Game's state. */
@@ -47,7 +47,7 @@ function ratingStore(input: {
   const written: { writes: readonly RatingWrite[]; ratingAsOfSeasonSlotId: string | null; ratedAt: Date; jobs: readonly BackgroundJobRequest[] }[] = [];
   const scoresAsked: string[][] = [];
   const scored = input.scored ?? {};
-  const teamByPlayer = new Map((input.roster ?? []).map((row) => [row.participantId, row.teamParticipantId]));
+  const teamByPlayer = new Map((input.roster ?? []).map((row) => [row.participantId, row.teamId]));
   const played = input.played ?? Object.fromEntries(Object.entries(scored).map(([gameId, players]) => [
     gameId,
     Object.fromEntries(Object.keys(players).flatMap((participantId) => {

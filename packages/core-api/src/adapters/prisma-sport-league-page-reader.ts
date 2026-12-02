@@ -266,10 +266,10 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         where: { sportLeagueId, season: { currentOf: { is: { id: sportLeagueId } } } },
         select: {
           participantId: true,
-          teamParticipantId: true,
           lastSeenAt: true,
           rating: true,
-          team: { select: { name: true } },
+          // Their team, through its row in the Season (#2337).
+          seasonTeam: { select: { participantId: true, team: { select: { name: true } } } },
           position: { select: { code: true } },
           // The slot the stored rating is as of (#2028), named as every screen names a slot.
           ratingAsOf: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
@@ -284,8 +284,8 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       }
     }
     const rosterByPlayer = new Map(rosterRows.map((row) => [row.participantId, {
-      teamParticipantId: row.teamParticipantId,
-      teamName: row.team.name,
+      teamId: row.seasonTeam.participantId,
+      teamName: row.seasonTeam.team.name,
       positionCode: row.position.code,
       lastSeenAt: row.lastSeenAt,
       rating: row.rating,

@@ -28,6 +28,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
+import { seasonTeamIdOf } from '../../support/season-team';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { linkTestSlot } from '../../support/test-slots';
@@ -179,10 +180,11 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/participants/overview', () =
     const mahomes = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Patrick Mahomes', participantType: 'INDIVIDUAL' } });
     const retired = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Retired Passer', participantType: 'INDIVIDUAL' } });
     const seenAt = fromNow(-HOUR_MS);
+    const [chiefsNow, chiefsEarlier] = await Promise.all([currentSeasonId, earlierSeasonId].map((sportLeagueSeasonId) => seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId, participantId: chiefs.id })));
     await prisma.sportLeagueSeasonParticipantTeam.createMany({
       data: [
-        { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: mahomes.id, teamParticipantId: chiefs.id, sportLeaguePositionId: qb.id, lastSeenAt: seenAt },
-        { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: retired.id, teamParticipantId: chiefs.id, sportLeaguePositionId: qb.id, lastSeenAt: seenAt },
+        { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: mahomes.id, seasonTeamId: chiefsNow, sportLeaguePositionId: qb.id, lastSeenAt: seenAt },
+        { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: retired.id, seasonTeamId: chiefsEarlier, sportLeaguePositionId: qb.id, lastSeenAt: seenAt },
       ],
     });
 
@@ -190,7 +192,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/participants/overview', () =
 
     const participants = SportLeagueParticipantOverviewListResponseSchema.parse(response.json()).participants;
     expect(participants.find((participant) => participant.id === mahomes.id)?.roster).toEqual({
-      teamParticipantId: chiefs.id, teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: seenAt.toISOString(), rating: null, ratingAsOf: null,
+      teamId: chiefs.id, teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: seenAt.toISOString(), rating: null, ratingAsOf: null,
     });
     expect(participants.find((participant) => participant.id === retired.id)?.roster).toBeNull();
     expect(participants.find((participant) => participant.id === chiefs.id)?.roster).toBeNull();

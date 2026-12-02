@@ -445,7 +445,7 @@ describe('League page', () => {
           name: 'Patrick Mahomes',
           participantType: 'INDIVIDUAL',
           shortName: null,
-          roster: { teamParticipantId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z', rating: null, ratingAsOf: null },
+          roster: { teamId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z', rating: null, ratingAsOf: null },
         }), participant({ id: 'p-free', name: 'Free Agent', participantType: 'INDIVIDUAL', shortName: null })],
       },
     });
@@ -465,7 +465,7 @@ describe('League page', () => {
       participantType: 'INDIVIDUAL',
       shortName: null,
       roster: {
-        teamParticipantId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z', rating,
+        teamId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z', rating,
         ratingAsOf: rating === null ? null : { seasonSlotId: 'slot-5', name: null, slotKind: 'WEEK', weekNumber: 5 },
       },
     });
