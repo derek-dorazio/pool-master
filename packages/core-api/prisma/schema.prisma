@@ -4268,8 +4268,12 @@ model SportLeagueCompetitionSlotBracketSeat {
   slot        SportLeagueCompetitionSlot                    @relation(fields: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId], references: [sportLeagueCompetitionId, id], onDelete: Cascade, map: "sport_league_competition_slot_bracket_seats_slot_fkey")
   seedGroup   SportLeagueCompetitionSeedGroup?              @relation(fields: [sportLeagueCompetitionId, seedGroupId], references: [sportLeagueCompetitionId, id], onDelete: Restrict, map: "sport_league_competition_slot_bracket_seats_seed_group_fkey")
   seasonSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
+  /// The definition play-in links whose winner fills this seat (#2369).
+  playInLinks SportLeagueCompetitionPlayInLink[]
 
   @@unique([sportLeagueCompetitionSlotId, seedGroupId, seed], map: "sport_league_competition_slot_bracket_seats_seed_key")
+  /// The target of a definition play-in link's composite key (#2369).
+  @@unique([sportLeagueCompetitionId, id], map: "sport_league_competition_slot_bracket_seats_competition_id_key")
   @@unique([sportLeagueCompetitionSlotId, matchNumber, startingSideNumber], map: "sport_league_competition_slot_bracket_seats_side_key")
   /// The target of a Season seat's composite key.
   @@unique([sportLeagueCompetitionId, sportLeagueCompetitionSlotId, id], map: "sport_league_competition_slot_bracket_seats_slot_id_key")
@@ -4346,6 +4350,8 @@ model SportLeagueCompetitionSlot {
   templateSlots    ContestConfigTemplateSlot[]
   eventPages       EventPage[]
   bracketSeats     SportLeagueCompetitionSlotBracketSeat[]
+  /// The play-in links of a PLAY_IN definition slot (#2369).
+  playInLinks      SportLeagueCompetitionPlayInLink[]
 
   @@unique([sportLeagueId, key])
   /// The target of a provider mapping's composite key.
@@ -4754,6 +4760,52 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   @@map("sport_league_season_competition_slot_bracket_seats")
 }
 
+/// Where a play-in match's winner or loser goes, timeless (#2369, plan 10h.2h): a league whose
+/// play-in has the same shape every year (the NBA's: per conference, 7 v 8 and 9 v 10, then game C)
+/// keeps its links here, set by migration, and each Season slot made from the definition copies them
+/// to `SportLeagueSeasonCompetitionPlayInLink`. A league whose play-in lines change every year (the
+/// NCAA's First Four) has none here: a root admin links each Season. Exactly one target, a database
+/// check: a main-round definition seat (a WINNER only) or a side of another match of the same slot.
+/// Definitive for: where a play-in match's winner or loser goes, timeless.
+model SportLeagueCompetitionPlayInLink {
+  id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Carried so both keys below go through one competition (#2335: the scoped form, no data of its own).
+  /// Source: COPY (SportLeagueCompetitionSlot.sportLeagueCompetitionId). Write: ONCE.
+  sportLeagueCompetitionId String              @map("sport_league_competition_id") @db.Uuid
+  /// The PLAY_IN definition slot the source match is played in.
+  /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
+  slotId                   String              @map("slot_id") @db.Uuid
+  /// The source match: the slot's match number, the key its seats use, never an array position.
+  /// Source: MIGRATION. Write: ONCE.
+  matchNumber              Int                 @map("match_number")
+  /// Which result of the match goes on: its winner or its loser.
+  /// Source: MIGRATION. Write: ONCE.
+  outcome                  PrismaPlayInOutcome
+  /// The main-round definition seat the winner fills; null for a side target.
+  /// Source: FK (SportLeagueCompetitionSlotBracketSeat). Write: ONCE.
+  toDefinitionSeatId       String?             @map("to_definition_seat_id") @db.Uuid
+  /// The match of the same slot whose side it fills; null for a seat target.
+  /// Source: MIGRATION. Write: ONCE.
+  toMatchNumber            Int?                @map("to_match_number")
+  /// That match's side (the side sense, never home or away); null for a seat target.
+  /// Source: MIGRATION. Write: ONCE.
+  toSideNumber             Int?                @map("to_side_number")
+  createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+
+  /// Through the competition, so the play-in slot is one of its own.
+  slot        SportLeagueCompetitionSlot               @relation(fields: [sportLeagueCompetitionId, slotId], references: [sportLeagueCompetitionId, id], onDelete: Cascade, map: "sport_league_competition_play_in_links_slot_fkey")
+  /// Through the competition, so the seat is one of its own.
+  toSeat      SportLeagueCompetitionSlotBracketSeat?   @relation(fields: [sportLeagueCompetitionId, toDefinitionSeatId], references: [sportLeagueCompetitionId, id], onDelete: Cascade, map: "sport_league_competition_play_in_links_to_seat_fkey")
+  seasonLinks SportLeagueSeasonCompetitionPlayInLink[]
+
+  @@unique([slotId, matchNumber, outcome], map: "sport_league_competition_play_in_links_source_key")
+  @@unique([slotId, toMatchNumber, toSideNumber], map: "sport_league_competition_play_in_links_side_key")
+  @@unique([sportLeagueCompetitionId, toDefinitionSeatId], map: "sport_league_competition_play_in_links_seat_key")
+  @@index([sportLeagueCompetitionId, slotId], map: "sport_league_competition_play_in_links_slot_idx")
+  @@map("sport_league_competition_play_in_links")
+}
+
 /// Where one play-in match's winner or loser goes this Season (10h.2f.2): into a main-round Season
 /// seat (the NCAA's First Four winner into its round-of-64 seat), or onto a side of another match of
 /// the same play-in slot (the NBA's game A loser into game C, 10h.2h). The bracket load lays each
@@ -4790,18 +4842,25 @@ model SportLeagueSeasonCompetitionPlayInLink {
   /// That match's side (the side sense, never home or away); null for a seat target.
   /// Source: ADMIN (the play-in links PUT). Write: UPDATED.
   toSideNumber                   Int?                @map("to_side_number")
+  /// The definition link this Season's link was copied from (#2369); null for a link a root admin
+  /// set for the Season alone (the NCAA's First Four). An admin's correction keeps it: the link
+  /// still answers for the same definition match and outcome.
+  /// Source: COPY (SportLeagueCompetitionPlayInLink.id, when the Season slot is made). Write: ONCE.
+  definitionLinkId               String?             @map("definition_link_id") @db.Uuid
   createdAt                      DateTime            @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                      DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
   /// Through the Season competition, so the play-in slot is one of its own.
-  seasonSlot SportLeagueSeasonCompetitionSlot             @relation(fields: [sportLeagueSeasonCompetitionId, seasonSlotId], references: [sportLeagueSeasonCompetitionId, id], onDelete: Cascade, map: "sport_league_season_play_in_links_season_slot_fkey")
+  seasonSlot     SportLeagueSeasonCompetitionSlot             @relation(fields: [sportLeagueSeasonCompetitionId, seasonSlotId], references: [sportLeagueSeasonCompetitionId, id], onDelete: Cascade, map: "sport_league_season_play_in_links_season_slot_fkey")
   /// Through the Season competition, so the seat is one of its own.
-  toSeat     SportLeagueSeasonCompetitionSlotBracketSeat? @relation(fields: [sportLeagueSeasonCompetitionId, toSeasonSeatId], references: [sportLeagueSeasonCompetitionId, id], onDelete: Cascade, map: "sport_league_season_play_in_links_to_seat_fkey")
+  toSeat         SportLeagueSeasonCompetitionSlotBracketSeat? @relation(fields: [sportLeagueSeasonCompetitionId, toSeasonSeatId], references: [sportLeagueSeasonCompetitionId, id], onDelete: Cascade, map: "sport_league_season_play_in_links_to_seat_fkey")
+  definitionLink SportLeagueCompetitionPlayInLink?            @relation(fields: [definitionLinkId], references: [id], onDelete: Restrict, map: "sport_league_season_play_in_links_definition_link_fkey")
 
   @@unique([seasonSlotId, matchNumber, outcome], map: "sport_league_season_play_in_links_source_key")
   @@unique([seasonSlotId, toMatchNumber, toSideNumber], map: "sport_league_season_play_in_links_side_key")
   @@unique([sportLeagueSeasonCompetitionId, toSeasonSeatId], map: "sport_league_season_play_in_links_seat_key")
   @@index([sportLeagueSeasonCompetitionId, seasonSlotId], map: "sport_league_season_play_in_links_season_slot_idx")
+  @@index([definitionLinkId], map: "sport_league_season_play_in_links_definition_link_idx")
   @@map("sport_league_season_competition_play_in_links")
 }
 

@@ -53,7 +53,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
   afterEach(() => restore?.());
 
   describe('getUpcomingEvents', () => {
-    it('lists each season\'s playoffs starting in the range, and no round as an event of its own, reading the seasons whose playoffs fall in its years and only their playoff games', async () => {
+    it('lists each season\'s playoffs starting in the range, and no round as an event of its own, reading the seasons whose playoffs fall in its years: their playoff games and their play-in games', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -66,7 +66,9 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(events.map((event) => event.providerLeagueCode)).toEqual(['nba', 'nba']);
       expect(requestLine(harness.api)).toEqual([
         '/nba/v1/games?seasons[]=2024&season_type=playoffs&per_page=100',
+        '/nba/v1/games?seasons[]=2024&season_type=playin&per_page=100',
         '/nba/v1/games?seasons[]=2025&season_type=playoffs&per_page=100',
+        '/nba/v1/games?seasons[]=2025&season_type=playin&per_page=100',
       ]);
     });
 
@@ -77,7 +79,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nba' });
 
       expect(events.map((event) => event.externalId)).toEqual(['nba-2025-postseason']);
-      expect(seasonsRead(harness.api)).toEqual(['2025']);
+      expect(seasonsRead(harness.api)).toEqual(['2025', '2025']);
     });
 
     it('reads no season when the range is too wide to walk and no Season is named, rather than guessing one from the clock', async () => {
@@ -105,12 +107,12 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeagueCode: 'nba', providerSeasonId: '2025' });
 
       expect(events.map((event) => event.externalId)).toEqual(['nba-2025-postseason']);
-      expect(seasonsRead(harness.api)).toEqual(['2025']);
+      expect(seasonsRead(harness.api)).toEqual(['2025', '2025']);
     });
   });
 
   describe('getEventDetails', () => {
-    it('gives a finished playoffs with both Finals teams', async () => {
+    it('gives a finished playoffs from its play-in to its Finals, with the play-in teams and both Finals teams', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -119,14 +121,30 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       expect(detail).toMatchObject({
         externalId: 'nba-2024-postseason',
         sport: Sport.BASKETBALL,
-        startDate: new Date('2025-06-06T00:30:00Z'),
+        startDate: new Date('2025-04-16T02:00:00Z'),
         endDate: new Date('2025-06-23T00:30:00Z'),
       });
-      expect(detail?.participants.map((team) => [team.externalId, team.name, team.abbreviation, team.conference])).toEqual([
-        ['21', 'Oklahoma City Thunder', 'OKC', { providerCode: 'West', divisionProviderCode: 'Northwest' }],
-        ['12', 'Indiana Pacers', 'IND', { providerCode: 'East', divisionProviderCode: 'Central' }],
+      expect(detail?.participants.map((team) => team.externalId)).toEqual(['10', '18', '6', '20', '21', '12']);
+      expect(detail?.participants.find((team) => team.externalId === '21')).toMatchObject({ name: 'Oklahoma City Thunder', abbreviation: 'OKC', conference: { providerCode: 'West', divisionProviderCode: 'Northwest' } });
+      expect(requestLine(harness.api)).toEqual([
+        '/nba/v1/games?seasons[]=2024&season_type=playoffs&per_page=100',
+        '/nba/v1/games?seasons[]=2024&season_type=playin&per_page=100',
       ]);
-      expect(requestLine(harness.api)).toEqual(['/nba/v1/games?seasons[]=2024&season_type=playoffs&per_page=100']);
+    });
+
+    it('gives each play-in game as a single game placed by the play-in code, and the play-in as one coded place, whatever the vendor\'s postseason mark on it', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      const detail = await harness.adapter.getEventDetails('nba-2024-postseason', null);
+
+      expect(detail?.games?.filter((game) => game.slotCode !== undefined).map((game) => [game.slotCode, game.games, game.homeTeamExternalId, game.awayTeamExternalId])).toEqual([
+        ['PLAYIN', [{ providerGameId: '18443001', gameNumber: 1 }], '10', '18'],
+        ['PLAYIN', [{ providerGameId: '18443002', gameNumber: 1 }], '6', '20'],
+      ]);
+      expect(detail?.providerSlots.filter((play) => play.code !== null)).toEqual([
+        { code: 'PLAYIN', startsAt: new Date('2025-04-16T02:00:00Z'), endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
+      ]);
     });
 
     it('gives a playoffs under way with the teams its games have so far, starting on the day of a game with no tip-off time yet', async () => {
@@ -193,8 +211,10 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
     expect(result).toMatchObject({ category: 'GAME', externalEventId: 'nba-2024-postseason' });
     const scores = result.category === 'GAME' ? result.games : [];
-    expect(scores).toHaveLength(7);
-    expect(scores[0]).toEqual({
+    // The Finals' seven games and the season's two play-in games.
+    expect(scores).toHaveLength(9);
+    expect(scores.find((score) => score.providerGameId === '18443001')).toMatchObject({ gameNumber: 1, homeTeamExternalId: '10', awayTeamExternalId: '18', homeScore: 121, awayScore: 116 });
+    expect(scores.find((score) => score.providerGameId === '18444001')).toEqual({
       providerGameId: '18444001',
       gameNumber: 1,
       homeTeamExternalId: '21',
@@ -221,13 +241,14 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
   it('reads every page of a season\'s playoff games', async () => {
     const many = Array.from({ length: 101 }, (_, index) => ({ ...nbaGames[0], id: 500000 + index }));
-    const harness = setup({ ...nbaRoutes, '/nba/v1/games': pagedRoute(many) });
+    const harness = setup({ ...nbaRoutes, '/nba/v1/games': pagedRoute(many, (_row, query) => query.get('season_type') === 'playoffs') });
     restore = harness.restore;
 
     const result = await harness.adapter.getLiveScores('nba-2024-postseason', null);
 
     expect(result.category === 'GAME' ? result.games : []).toHaveLength(101);
-    expect(harness.api.requests).toHaveLength(2);
+    // Two pages of playoff games, and one empty page of play-in games.
+    expect(harness.api.requests).toHaveLength(3);
   });
 
   it('refuses a game the vendor sends without the teams it is between, naming the game', async () => {

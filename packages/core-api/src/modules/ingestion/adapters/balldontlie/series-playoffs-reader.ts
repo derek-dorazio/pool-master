@@ -18,7 +18,9 @@ import {
   toPlayoffsGameScoreUpdates,
   toPlayoffSeriesGames,
   toPlayoffsTeamParticipant,
+  toPlayInGames,
   type PlayoffGame,
+  type PostseasonGames,
   type PlayoffsLeague,
   type PlayoffTeam,
 } from './series-playoffs';
@@ -32,6 +34,12 @@ export interface PlayoffsSource {
    * that ignores a filter cannot pass a regular season or another season off as the playoffs.
    */
   games(season: number): Promise<PlayoffGame[]>;
+  /**
+   * A season's play-in games, for a league whose feed sends its play-in as a season type of its
+   * own (#2369); absent where the feed sends none. The reader keeps that season's games, whatever
+   * the vendor's postseason mark on them says.
+   */
+  playInGames?(season: number): Promise<PlayoffGame[]>;
   /** Every team of the league. */
   teams(): Promise<PlayoffTeam[]>;
   /**
@@ -57,9 +65,11 @@ export class PlayoffsReader {
    * season whose postseason has no game scheduled yet lists nothing.
    */
   async upcomingEvents(dateRange?: DateRange, season?: number): Promise<SportEvent[]> {
-    const games: PlayoffGame[] = [];
+    const games: { series: PlayoffGame[]; playIn: PlayoffGame[] } = { series: [], playIn: [] };
     for (const each of season === undefined ? this.seasonsFor(dateRange) : [season]) {
-      games.push(...await this.postseasonGames(each));
+      const read = await this.postseasonGames(each);
+      games.series.push(...read.series);
+      games.playIn.push(...read.playIn);
     }
     return toPlayoffsEvents(this.source.league, games)
       .filter((event) => season !== undefined || !dateRange || (event.startDate >= dateRange.from && event.startDate <= dateRange.to));
@@ -72,12 +82,12 @@ export class PlayoffsReader {
    */
   async eventDetails(season: number): Promise<SportEventDetail | null> {
     const games = await this.postseasonGames(season);
-    if (games.length === 0) return null;
+    if (games.series.length === 0) return null;
     const { league } = this.source;
     return {
       ...toPlayoffsEvent(league, season, games),
-      participants: toPlayoffsFieldParticipants(league, games),
-      games: toPlayoffSeriesGames(games),
+      participants: toPlayoffsFieldParticipants(league, [...games.playIn, ...games.series]),
+      games: [...toPlayInGames(games.playIn), ...toPlayoffSeriesGames(games.series)],
     };
   }
 
@@ -103,9 +113,16 @@ export class PlayoffsReader {
     return { category: 'GAME', externalEventId: playoffsScopeId(this.source.league, season), games: toPlayoffsGameScoreUpdates(games) };
   }
 
-  /** The season's games the vendor marks as its postseason, whatever the query's filters did. */
-  private async postseasonGames(season: number): Promise<PlayoffGame[]> {
-    return (await this.source.games(season)).filter((game) => game.postseason && game.season === season);
+  /**
+   * The season's games the vendor marks as its postseason, whatever the query's filters did, and
+   * its play-in's games of that season where the league's feed sends them.
+   */
+  private async postseasonGames(season: number): Promise<PostseasonGames> {
+    const [games, playIn] = await Promise.all([this.source.games(season), this.source.playInGames?.(season) ?? Promise.resolve([])]);
+    return {
+      series: games.filter((game) => game.postseason && game.season === season),
+      playIn: playIn.filter((game) => game.season === season),
+    };
   }
 
   private seasonsFor(dateRange?: DateRange): number[] {

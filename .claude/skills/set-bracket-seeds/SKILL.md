@@ -77,6 +77,11 @@ inferred*).
    BRACKET_SEAT_FED_BY_PLAY_IN), and it stops counting as empty once both its play-in teams are
    seated; a play-in team's seed is the seed of the seat it plays into. A link can be corrected
    until its game has a result (422 PLAY_IN_DECIDED after).
+   **A play-in with seed lines (the NBA's).** Its seats carry seeds (each conference's 7 v 8 and
+   9 v 10) and its links come with the Season slot, copied from the league's own: the 7-8 winner
+   to the 7 seat, its loser and the 9-10 winner to the third game, that game's winner to the 8
+   seat. Seat seeds 7 to 10 of each conference before the play-in, as for any seeded seat; leave
+   the main round's 7 and 8 seats empty, since the play-in fills them. Set links only to correct one.
 4. **Load the bracket.** The bracket is built from the seats on the event's next field sync; with
    no event yet, the league's next events sync places the first round by the seats and makes the
    event. Run Sync now to load it at once.

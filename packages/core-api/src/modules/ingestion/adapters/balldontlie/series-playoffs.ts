@@ -8,6 +8,10 @@
  * match of the bracket, and the GAME writer counts its games' winners, so every postseason game
  * of the season is handed over on each sync.
  *
+ * A league whose feed sends a play-in (#2369) sends its games apart from the series: single games
+ * the vendor places by their season type alone, so each is sent with that code and placed in the
+ * slot its league's mapping names (the PLAY_IN slot), never grouped into a series.
+ *
  * Team ids are the provider's own (`participantFeedId`, #2040): a mapping is kept per sport
  * league and kind of participant.
  */
@@ -18,6 +22,7 @@ import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
+import { ProviderSeasonType, providerSlotCode } from './provider-slot-codes';
 
 /** One league's playoffs, as the shared mapping needs it. */
 export interface PlayoffsLeague {
@@ -64,6 +69,15 @@ export interface PlayoffGame {
   homeScore: number | null;
   awayScore: number | null;
 }
+
+/** A season's postseason games: its series' games, and its play-in's where the league's feed sends one. */
+export interface PostseasonGames {
+  series: readonly PlayoffGame[];
+  playIn: readonly PlayoffGame[];
+}
+
+/** The code a play-in game is placed by: its season type alone, as the vendor places it (#2369). */
+const PLAY_IN_CODE = providerSlotCode(ProviderSeasonType.PLAY_IN);
 
 export function playoffsScopeId(league: PlayoffsLeague, season: number): string {
   return `${league.key}-${String(season)}-postseason`;
@@ -132,8 +146,8 @@ export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderSch
 }
 
 /** One season's playoffs as an event, from its games, which must be at least one. */
-export function toPlayoffsEvent(league: PlayoffsLeague, season: number, games: readonly PlayoffGame[]): SportEvent {
-  const times = games.map((game) => game.start);
+export function toPlayoffsEvent(league: PlayoffsLeague, season: number, { series: games, playIn }: PostseasonGames): SportEvent {
+  const times = [...games, ...playIn].map((game) => game.start);
   return {
     externalId: playoffsScopeId(league, season),
     idKind: ProviderEventIdKind.EVENT,
@@ -143,8 +157,9 @@ export function toPlayoffsEvent(league: PlayoffsLeague, season: number, games: r
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     // The vendor names no round, so a series' play has no code, only its two teams: the events sync
-    // places it in the slot of the bracket match they hold (#2182).
-    providerSlots: seriesOf(games).map((series) => {
+    // places it in the slot of the bracket match they hold (#2182). The play-in's games are placed
+    // by their code (#2369).
+    providerSlots: [...playInSlots(playIn), ...seriesOf(games).map((series) => {
       const first = seriesGameOne(series);
       const times = series.games.map(({ game }) => game.start);
       return {
@@ -153,16 +168,34 @@ export function toPlayoffsEvent(league: PlayoffsLeague, season: number, games: r
         endsAt: new Date(Math.max(...times)),
         teams: [participantFeedId(first.home.id), participantFeedId(first.away.id)],
       };
-    }),
+    })],
   };
 }
 
-/** Each season's playoffs the games cover, as one event each, earliest first. */
-export function toPlayoffsEvents(league: PlayoffsLeague, games: readonly PlayoffGame[]): SportEvent[] {
+/** The play-in's one place, with its games' first and last starts and their ids; none without a play-in game. */
+function playInSlots(playIn: readonly PlayoffGame[]): SportEvent['providerSlots'] {
+  if (playIn.length === 0) return [];
+  const times = playIn.map((game) => game.start);
+  return [{ code: PLAY_IN_CODE, startsAt: new Date(Math.min(...times)), endsAt: new Date(Math.max(...times)), gameIds: playIn.map((game) => String(game.id)) }];
+}
+
+/** Each play-in game as one single-game match of the slate, placed by its code (#2369). */
+export function toPlayInGames(playIn: readonly PlayoffGame[]): ProviderScheduledGame[] {
+  return playIn.map((game) => ({
+    games: [{ providerGameId: String(game.id), gameNumber: 1 }],
+    slotCode: PLAY_IN_CODE,
+    homeTeamExternalId: participantFeedId(game.home.id),
+    awayTeamExternalId: participantFeedId(game.away.id),
+    scheduledAt: new Date(game.start),
+  }));
+}
+
+/** Each season's playoffs the series' games cover, as one event each with its play-in, earliest first. */
+export function toPlayoffsEvents(league: PlayoffsLeague, { series, playIn }: PostseasonGames): SportEvent[] {
   const bySeason = new Map<number, PlayoffGame[]>();
-  for (const game of games) bySeason.set(game.season, [...(bySeason.get(game.season) ?? []), game]);
+  for (const game of series) bySeason.set(game.season, [...(bySeason.get(game.season) ?? []), game]);
   return [...bySeason]
-    .map(([season, seasonGames]) => toPlayoffsEvent(league, season, seasonGames))
+    .map(([season, seasonGames]) => toPlayoffsEvent(league, season, { series: seasonGames, playIn: playIn.filter((game) => game.season === season) }))
     .sort((left, right) => left.startDate.getTime() - right.startDate.getTime());
 }
 
@@ -188,10 +221,16 @@ export function toPlayoffsFieldParticipants(league: PlayoffsLeague, games: reado
   return [...teams.values()].map((team) => toPlayoffsTeamParticipant(league, team));
 }
 
-/** Each game's teams, state, score and number in its series, for the GAME live-score category. */
-export function toPlayoffsGameScoreUpdates(games: readonly PlayoffGame[]): GameScoreUpdate[] {
-  const numberOf = new Map(seriesOf(games).flatMap((series) => series.games.map(({ game, gameNumber }) => [game, gameNumber] as const)));
-  return games.flatMap((game) => {
+/**
+ * Each game's teams, state, score and number in its match, for the GAME live-score category: a
+ * series' game its number in the series, a play-in game 1 (#2369).
+ */
+export function toPlayoffsGameScoreUpdates({ series, playIn }: PostseasonGames): GameScoreUpdate[] {
+  const numberOf = new Map([
+    ...seriesOf(series).flatMap((each) => each.games.map(({ game, gameNumber }) => [game, gameNumber] as const)),
+    ...playIn.map((game) => [game, 1] as const),
+  ]);
+  return [...playIn, ...series].flatMap((game) => {
     if (game.state === CompetitionStatusState.UNKNOWN) return [];
     const gameNumber = numberOf.get(game);
     const state = GAME_STATE_BY_STATUS[game.state];
