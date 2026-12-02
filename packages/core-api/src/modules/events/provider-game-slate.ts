@@ -36,6 +36,12 @@ import type { BracketSeatService } from './bracket-seat-service';
 import type { BracketMatchInput, BracketSideInput, SportEventBracketService } from './sport-event-bracket-service';
 import type { SportEventRoundService } from './sport-event-round-service';
 
+/** The event's rounds as a slate places games in them: its neutral-site rounds, and the round each provider code's slot is. */
+interface EventRounds {
+  neutralRounds: ReadonlySet<number>;
+  roundOfCode: ReadonlyMap<string, number>;
+}
+
 /** What one slate sync did to the event's games, and why when it did nothing. */
 export type ProviderGameSlateOutcome =
   | { outcome: 'LOADED'; sportEventId: string; matchCount: number }
@@ -44,7 +50,8 @@ export type ProviderGameSlateOutcome =
   | { outcome: 'SKIPPED'; reason: 'NO_EVENT' | 'NOT_SYNCED' | 'PLAYS_NO_GAMES' | 'FINISHED' | 'TEAMS_NOT_IN_FIELD' };
 
 export interface ProviderGameSlateDeps {
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  /** The event, and its feed scope: the Season slot each of its provider codes names (#2341). */
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent' | 'findByProviderExternalIds' | 'applySync'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
@@ -144,11 +151,11 @@ export class ProviderGameSlateService {
     // Only a draft loads the bracket, so a released event reads none: a side it names may have left
     // the field since, and must not hold up the games.
     const sync = event.status === SportEventStatus.DRAFT ? input : { ...input, bracket: undefined };
-    const [fieldRowOf, neutralRounds] = await Promise.all([this.fieldRows(event, sync), this.neutralSiteRounds(event.id)]);
+    const [fieldRowOf, rounds] = await Promise.all([this.fieldRows(event, sync), this.eventRounds(event.id, sync)]);
     if (fieldRowOf === null) {
       return { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' };
     }
-    const outcome = await this.syncMatches(event, sync, fieldRowOf, neutralRounds);
+    const outcome = await this.syncMatches(event, sync, fieldRowOf, rounds);
     if (outcome.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
     await this.mapProviderGames(event, input, fieldRowOf);
     return outcome;
@@ -190,22 +197,39 @@ export class ProviderGameSlateService {
   }
 
   /**
-   * The event's rounds played in a slot whose definition says neutral site (#2154): a provider game
-   * of one is played by neither side at home, whatever the feed says, so it shows "vs".
+   * What the event's rounds tell a slate: those played in a slot whose definition says neutral site
+   * (#2154), where a provider game is played by neither side at home, whatever the feed says, so it
+   * shows "vs"; and, where a game names its place by code, the round of the Season slot each of the
+   * event's codes maps to (#2341), read from its feed scope only when a game carries a code. A slot
+   * that plays several rounds maps no round.
    */
-  private async neutralSiteRounds(sportEventId: string): Promise<ReadonlySet<number>> {
-    const rounds = await this.deps.rounds.listRounds(sportEventId);
-    return new Set(rounds.filter((round) => round.slot.isNeutralSite).map((round) => round.roundNumber));
+  private async eventRounds(sportEventId: string, input: ProviderGameSlateInput): Promise<EventRounds> {
+    const coded = input.games.some((game) => game.slotCode !== undefined);
+    const [rounds, scope] = await Promise.all([
+      this.deps.rounds.listRounds(sportEventId),
+      coded ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId) : Promise.resolve(null),
+    ]);
+    // A Season slot that plays several rounds names no one round, so a game coded to it is left out.
+    const roundOfSlot = new Map(rounds
+      .filter((round) => rounds.filter((other) => other.slot.seasonSlotId === round.slot.seasonSlotId).length === 1)
+      .map((round) => [round.slot.seasonSlotId, round.roundNumber]));
+    return {
+      neutralRounds: new Set(rounds.filter((round) => round.slot.isNeutralSite).map((round) => round.roundNumber)),
+      roundOfCode: new Map((scope?.slotCodes ?? []).flatMap(({ seasonSlotId, code }) => {
+        const roundNumber = roundOfSlot.get(seasonSlotId);
+        return roundNumber === undefined ? [] : [[code, roundNumber] as const];
+      })),
+    };
   }
 
   private async syncMatches(
     event: SportEvent,
     input: ProviderGameSlateInput,
     fieldRowOf: (teamExternalId: string) => string,
-    neutralRounds: ReadonlySet<number>,
+    { neutralRounds, roundOfCode }: EventRounds,
   ): Promise<ProviderGameSlateOutcome> {
     const stored = await this.deps.matches.findBySportEvent(event.id);
-    const slate = slateOf(input.games, fieldRowOf, neutralRounds, stored);
+    const slate = slateOf(input.games, fieldRowOf, { neutralRounds, roundOfCode }, stored);
     const draft = event.status === SportEventStatus.DRAFT;
     if (draft) {
       // A seated postseason's bracket is its seats' (#2182), never the provider's. Games with no
@@ -377,21 +401,23 @@ function skipReason(event: SportEvent | null): Extract<ProviderGameSlateOutcome,
 
 /**
  * The provider's games as the event's matches, in round and kickoff order, numbered within each
- * round (#2161). A game whose feed names no round (a series playoffs', #2182)
+ * round (#2161). A game whose feed names its place by code is in the round of the event's slot
+ * that code maps to (#2341). A game whose feed names neither (a series playoffs', #2182)
  * takes the round of the stored match its two teams hold; one no stored match holds yet is left
  * out until its teams are placed, so no round is worked out from the games.
  */
 function slateOf(
   games: readonly ProviderScheduledGame[],
   fieldRowOf: (teamExternalId: string) => string,
-  neutralRounds: ReadonlySet<number>,
+  { neutralRounds, roundOfCode }: EventRounds,
   stored: readonly SportEventRoundMatch[],
 ): BracketMatchInput[] {
   const storedRoundOf = new Map(stored.map((match) => [pairKey(match), match.roundNumber]));
   const numbered = new Map<number, number>();
   return games
     .flatMap((game) => {
-      const roundNumber = game.roundNumber
+      // A coded game is in the round its code's slot is (#2341), and nowhere when no slot takes the code.
+      const roundNumber = game.slotCode !== undefined ? roundOfCode.get(game.slotCode) : game.roundNumber
         ?? storedRoundOf.get(pairKey({ sides: sidesOfProviderGame(fieldRowOf(game.homeTeamExternalId), fieldRowOf(game.awayTeamExternalId), false) }));
       return roundNumber === undefined ? [] : [{ game, roundNumber }];
     })

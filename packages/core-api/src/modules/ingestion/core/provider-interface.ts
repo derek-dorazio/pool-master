@@ -278,6 +278,12 @@ export interface ProviderScheduledGame {
    * #2182): the match is then the stored one its two teams hold, never a round worked out.
    */
   roundNumber?: number;
+  /**
+   * The provider's own code for the place the game is in (`POST:3`, #2341), where the feed names
+   * one: the match is then in the event's round whose Season slot that code maps to, never a round
+   * counted from the games. A game whose code maps none of the event's slots is left out.
+   */
+  slotCode?: string;
   homeTeamExternalId: string;
   awayTeamExternalId: string;
   scheduledAt: Date | null;
