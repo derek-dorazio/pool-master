@@ -391,9 +391,9 @@ export class LiveStandings implements DueNotifications {
     lastPositions: ReadonlyMap<string, number>,
   ): Promise<StandingsBoard> {
     const leaderboard = await this.deps.leaderboards.pickEmLeaderboardOf(contest);
-    // The event's last week: a weekly league's event plays one; a season played as one event is
-    // told of its weeks as each settles from 18.A.
-    const shownWeekId = leaderboard.weeks.filter((week) => week.sportEventId === sportEvent.id).at(-1)?.contestSeasonSlotId;
+    // The event's latest started week, in play order: a weekly league's event plays one; a season
+    // played as one event covers weeks still to come, and is told of its weeks as each settles from 18.A.
+    const shownWeekId = leaderboard.weeks.filter((week) => week.sportEventId === sportEvent.id && week.started).at(-1)?.contestSeasonSlotId;
     const winnerIds = new Set(leaderboard.weeks.find((week) => week.contestSeasonSlotId === shownWeekId)?.winnerEntryIds);
     const weekRows = leaderboard.entries
       .flatMap((entry) => {
@@ -490,8 +490,8 @@ export class LiveStandings implements DueNotifications {
     lastPositions: ReadonlyMap<string, number>,
   ): Promise<StandingsBoard> {
     const leaderboard = await this.deps.leaderboards.survivorLeaderboardOf(contest);
-    const eventWeeks = leaderboard.weeks.filter((week) => week.sportEventId === sportEvent.id);
-    const lastWeek = eventWeeks.at(-1);
+    // The event's latest started week, in play order: a season played as one event covers weeks still to come.
+    const lastWeek = leaderboard.weeks.filter((week) => week.sportEventId === sportEvent.id && week.started).at(-1);
     const outThisWeek = new Map<string, Omit<StandingsElimination, 'entryUrl'>>();
     for (const entry of leaderboard.entries) {
       const week = entry.eliminatedInWeek === null ? undefined : leaderboard.weeks.at(entry.eliminatedInWeek - 1);
