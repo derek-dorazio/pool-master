@@ -6,7 +6,7 @@
  */
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { bracketFromSeats, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
+import { bracketFromSeats, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
@@ -112,6 +112,11 @@ describe('the World Cup\'s round-of-32 seats (migration 043800)', () => {
     expect(new Map(values.map((value) => [value.providerValue, codeOf(value.seedGroupId)]))).toEqual(new Map(GROUPS.map((group) => [group, `GROUP_${group}`])));
     const providerLeague = await prisma.providerLeague.findFirstOrThrow({ where: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, code: 'worldcup' }, select: { playoffSeeds: true } });
     expect(providerLeague.playoffSeeds).toBe(ProviderPlayoffSeeds.SENT);
+  });
+
+  it('keeps the World Cup\'s field the feed\'s, since its competition holds the group matchdays that read the whole field', async () => {
+    const competition = await getPrisma().sportLeagueCompetition.findUniqueOrThrow({ where: { sportLeagueId_code: { sportLeagueId: WORLD_CUP, code: 'POSTSEASON' } }, select: { fieldSource: true } });
+    expect(competition.fieldSource).toBe(CompetitionFieldSource.FEED);
   });
 
   it('accepts a seat with a seed and no group, and refuses a seat with a group and no seed', async () => {
