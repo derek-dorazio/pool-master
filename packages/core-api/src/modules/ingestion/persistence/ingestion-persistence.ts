@@ -448,8 +448,12 @@ export class IngestionPersistence {
       const ranking = participant.ranking ?? existing?.ranking ?? null;
       // A status is written only when the feed states one (#2356): omitted, the row keeps the one
       // it has (a root admin's Withdrawn included), and a new row starts on the column's ACTIVE.
+      // A draft whose field is its placed games' teams is the exception: there being listed is the
+      // stated fact (the team plays one of its games), as being unlisted is the one it withdraws
+      // on, so a listed team is ACTIVE and a team whose game comes back returns.
+      const status = participant.status ?? (unlistedTeams === UnlistedTeams.WITHDRAW ? SportEventParticipantStatus.ACTIVE : undefined);
       const values = {
-        ...(participant.status === undefined ? {} : { status: participant.status }),
+        ...(status === undefined ? {} : { status }),
         ranking,
         oddsToWin: readEventScopedOddsToWin(participant, detail.externalId),
         seedNumber,

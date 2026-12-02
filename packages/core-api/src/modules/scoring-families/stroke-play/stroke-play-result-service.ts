@@ -545,8 +545,9 @@ function gameWritesOf(changed: readonly RoundWrite[], merged: ReadonlyArray<Fiel
  *
  * Places come from one source per write, chosen by whether the feed states them (#2352). When
  * the write carries the feed's places, each named golfer takes theirs ("T3" when shared), a
- * named golfer out of the event with none is unplaced, and the rest keep what is stored: a
- * playoff the feed settled is never undone by a to-par tie. When it carries none (a test
+ * named golfer out of the event with none is unplaced, a named golfer still in it with none
+ * yet (no position before the first tee time) keeps their stored place, and unnamed golfers keep
+ * theirs too: a playoff the feed settled is never undone by a to-par tie. When it carries none (a test
  * event's admin scores), the whole field is ranked (#246) on to-par, lower is better, ties
  * shown as "T3", a withdrawn or cut golfer unranked. Either way it is decided here once per
  * write and no reader re-derives it.

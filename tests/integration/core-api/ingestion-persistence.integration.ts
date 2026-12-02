@@ -463,6 +463,24 @@ describe('IngestionPersistence', () => {
       expect(Object.values(await statuses())).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
     });
 
+    it('makes a withdrawn team active again once its game is placed back in the draft\'s slots when the feed states no status for it', async () => {
+      const prisma = getPrisma();
+      const { event, detail, persistence, statuses } = await bowlsHoldingBoth('integration-stale-unstated');
+      const unstated = { ...detail, participants: detail.participants.map(({ status: _status, ...participant }) => participant) };
+      await persistLinked(persistence, unstated);
+      expect(Object.values(await statuses()).sort()).toEqual(['ACTIVE', 'ACTIVE', 'WITHDRAWN', 'WITHDRAWN']);
+      const { sportLeagueSeasonCompetitionSlotId, sportLeagueProviderMappingId } = await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.findFirstOrThrow({
+        where: { sportLeagueId: event.sportLeagueId, externalId: 'integration-stale-unstated-stale-bowl' },
+      });
+      await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({
+        data: { sportLeagueId: event.sportLeagueId, sportLeagueSeasonCompetitionSlotId, sportLeagueProviderMappingId, externalId: 'integration-stale-unstated-stale-cfp-0' },
+      });
+
+      await persistLinked(persistence, unstated);
+
+      expect(Object.values(await statuses())).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+    });
+
     it('withdraws 20 teams in the same statements as 2', async () => {
       await expectSameStatementCount({
         seed: async (teams) => bowlsHoldingBoth(`integration-stale-scaling-${String(teams)}`, teams / 2),
