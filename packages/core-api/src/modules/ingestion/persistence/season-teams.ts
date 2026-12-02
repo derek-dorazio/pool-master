@@ -1,0 +1,148 @@
+/**
+ * A Season's teams (#2052, #2336, plans/league-model-redesign.md §4), written from a team payload:
+ * the league's own team list, read by each events sync (#2182, 10h.2c.3), and the teams an event's
+ * field sync reads. Every listed team of every league gets its Season row; where the league has
+ * conferences, the feed's conference and division codes place the team through the league's
+ * conference provider mappings.
+ */
+
+import { randomUUID } from 'node:crypto';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import {
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  requireProviderCodeOfSourceId,
+  type ProviderSyncFindingRaise,
+} from '@poolmaster/shared/domain';
+import type { ProviderParticipant } from '../core/provider-interface';
+
+/** A team the feed listed, with its participant id in the league. */
+export interface SeasonTeamOfFeed {
+  participantId: string;
+  participant: ProviderParticipant;
+}
+
+/** What the write did, and the codes it could not place. */
+export interface SeasonTeamWrite {
+  created: number;
+  findings: Array<Omit<ProviderSyncFindingRaise, 'providerId'>>;
+}
+
+type Finding = SeasonTeamWrite['findings'][number];
+type Placement = { conferenceId: string | null; divisionId: string | null };
+
+const NOTHING: SeasonTeamWrite = { created: 0, findings: [] };
+
+/**
+ * Writes the Season rows of the teams that have none, in a fixed number of statements whatever the
+ * number of teams: the league's conferences with their codes at this provider in one read, the
+ * teams' rows in the Season in one, and the new rows in one `createMany`.
+ *
+ * The first write stands (#2336): a team's row, its conference and division included, is never
+ * changed by a later sync. The feed's team object is the team as it is today, not as it was that
+ * Season, so a later sync of an older event must not rewrite the Season; a wrong first write is
+ * corrected through the root admin's Season team PUT.
+ *
+ * A league with no conferences gives every listed team a row with no conference. A league with
+ * conferences places a team only by the feed's code, never by a guess: inclusion only, as for
+ * positions. A conference code with no row leaves the team without a row and raises
+ * CONFERENCE_UNMAPPED, a division code with no row in the team's conference writes the team with
+ * its conference alone and raises DIVISION_UNMAPPED, and a team the feed names no conference for,
+ * or every team when the league's mappings at this provider code no conference yet, is left for a
+ * later sync that does. Nothing is deleted.
+ */
+export async function writeSeasonTeams(
+  prisma: PrismaClient,
+  input: { sportLeagueId: string; sportLeagueSeasonId: string; providerSourceId: string; teams: readonly SeasonTeamOfFeed[] },
+): Promise<SeasonTeamWrite> {
+  const { sportLeagueId, sportLeagueSeasonId, providerSourceId, teams } = input;
+  if (teams.length === 0) return NOTHING;
+
+  const providerCode = requireProviderCodeOfSourceId(providerSourceId);
+  const atProvider = { sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } };
+  const conferences = await prisma.sportLeagueConference.findMany({
+    where: { sportLeagueId },
+    select: {
+      id: true,
+      name: true,
+      providerCodes: { where: atProvider, select: { providerCode: true, sportLeagueProviderMappingId: true } },
+      divisions: { select: { id: true, providerCodes: { where: atProvider, select: { providerCode: true, sportLeagueProviderMappingId: true } } } },
+    },
+  });
+
+  const { wanted, findings } = conferences.length === 0
+    ? { wanted: new Map(teams.map(({ participantId }) => [participantId, { conferenceId: null, divisionId: null }] as const)), findings: [] }
+    : placeByCodes(sportLeagueId, conferences, teams);
+  if (wanted.size === 0) return { ...NOTHING, findings };
+
+  const existing = new Set((await prisma.sportLeagueSeasonTeam.findMany({
+    where: { sportLeagueSeasonId, participantId: { in: [...wanted.keys()] } },
+    select: { participantId: true },
+  })).map((row) => row.participantId));
+  const created: Prisma.SportLeagueSeasonTeamCreateManyInput[] = [...wanted]
+    .filter(([participantId]) => !existing.has(participantId))
+    .map(([participantId, row]) => ({ id: randomUUID(), sportLeagueId, sportLeagueSeasonId, participantId, ...row }));
+  // A concurrent sync of the same Season may have written a row since the read: its first write stands too.
+  if (created.length > 0) await prisma.sportLeagueSeasonTeam.createMany({ data: created, skipDuplicates: true });
+  return { created: created.length, findings };
+}
+
+/**
+ * Each team's conference and division from the feed's codes, through the league's conference
+ * mappings at the provider; a league whose mappings there code no conference places no team.
+ */
+function placeByCodes(
+  sportLeagueId: string,
+  conferences: ReadonlyArray<{
+    id: string;
+    name: string;
+    providerCodes: ReadonlyArray<{ providerCode: string; sportLeagueProviderMappingId: string }>;
+    divisions: ReadonlyArray<{ id: string; providerCodes: ReadonlyArray<{ providerCode: string; sportLeagueProviderMappingId: string }> }>;
+  }>,
+  teams: readonly SeasonTeamOfFeed[],
+): { wanted: Map<string, Placement>; findings: Finding[] } {
+  const conferenceByCode = new Map(conferences.flatMap((conference) => conference.providerCodes.map((code) => [code.providerCode, {
+    id: conference.id,
+    name: conference.name,
+    // A division code counts only on the mapping that named the conference's code.
+    divisionByCode: new Map(conference.divisions.flatMap((division) => division.providerCodes
+      .filter((divisionCode) => divisionCode.sportLeagueProviderMappingId === code.sportLeagueProviderMappingId)
+      .map((divisionCode) => [divisionCode.providerCode, division.id] as const))),
+  }] as const)));
+  const wanted = new Map<string, Placement>();
+  if (conferenceByCode.size === 0) return { wanted, findings: [] };
+
+  // One finding per kind and code, however many teams sent it.
+  const unmappedConferences = new Map<string, Finding>();
+  const unmappedDivisions = new Map<string, Finding>();
+  for (const { participantId, participant } of teams) {
+    if (participant.conference === undefined) continue;
+    const { providerCode: code, divisionProviderCode } = participant.conference;
+    const conference = conferenceByCode.get(code);
+    if (conference === undefined) {
+      // Named by the first team the feed sent in it.
+      if (!unmappedConferences.has(code)) unmappedConferences.set(code, {
+        kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId,
+        sportEventId: null,
+        providerValue: code,
+        providerValueName: participant.name,
+      });
+      continue;
+    }
+    const divisionId = divisionProviderCode === undefined ? null : conference.divisionByCode.get(divisionProviderCode) ?? null;
+    if (divisionProviderCode !== undefined && divisionId === null && !unmappedDivisions.has(divisionProviderCode)) {
+      unmappedDivisions.set(divisionProviderCode, {
+        kind: ProviderSyncFindingKind.DIVISION_UNMAPPED,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId,
+        sportEventId: null,
+        providerValue: divisionProviderCode,
+        providerValueName: conference.name,
+      });
+    }
+    wanted.set(participantId, { conferenceId: conference.id, divisionId });
+  }
+  return { wanted, findings: [...unmappedConferences.values(), ...unmappedDivisions.values()] };
+}

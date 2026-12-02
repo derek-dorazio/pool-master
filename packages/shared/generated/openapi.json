@@ -60637,9 +60637,12 @@
             "description": "The team's name."
           },
           "conferenceId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Its conference this Season (SportLeagueConferenceDto.id)."
+            "description": "Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "divisionId": {
             "description": "Its division in that conference this Season; null when it has none.",
@@ -60657,7 +60660,7 @@
           "divisionId"
         ],
         "additionalProperties": false,
-        "description": "One team of a Season, in its conference: what a bracket seat can hold."
+        "description": "One team of a Season, in its conference where it has one: what a bracket seat can hold."
       },
       "SeasonTeamListResponse": {
         "type": "object",
@@ -60677,9 +60680,12 @@
                   "description": "The team's name."
                 },
                 "conferenceId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "Its conference this Season (SportLeagueConferenceDto.id)."
+                  "description": "Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
                 },
                 "divisionId": {
                   "description": "Its division in that conference this Season; null when it has none.",
@@ -60697,7 +60703,7 @@
                 "divisionId"
               ],
               "additionalProperties": false,
-              "description": "One team of a Season, in its conference: what a bracket seat can hold."
+              "description": "One team of a Season, in its conference where it has one: what a bracket seat can hold."
             },
             "description": "Every team of the Season, by name."
           }
@@ -60722,12 +60728,15 @@
                   "description": "One of the Season's league's teams (ParticipantDto.id), each once."
                 },
                 "conferenceId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "One of the league's conferences (SportLeagueConferenceDto.id)."
+                  "description": "One of the league's conferences (SportLeagueConferenceDto.id), or null for a team in none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
                 },
                 "divisionId": {
-                  "description": "One of that conference's divisions, or null.",
+                  "description": "One of that conference's divisions, or null; null when the conference is.",
                   "type": [
                     "string",
                     "null"

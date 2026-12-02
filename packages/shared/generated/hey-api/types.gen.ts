@@ -27322,7 +27322,7 @@ export type SportEventSlotTiebreakerResponse = {
 };
 
 /**
- * One team of a Season, in its conference: what a bracket seat can hold.
+ * One team of a Season, in its conference where it has one: what a bracket seat can hold.
  */
 export type SeasonTeamDto = {
     /**
@@ -27334,9 +27334,9 @@ export type SeasonTeamDto = {
      */
     name: string;
     /**
-     * Its conference this Season (SportLeagueConferenceDto.id).
+     * Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.
      */
-    conferenceId: string;
+    conferenceId: string | null;
     /**
      * Its division in that conference this Season; null when it has none.
      */
@@ -27357,9 +27357,9 @@ export type SeasonTeamListResponse = {
          */
         name: string;
         /**
-         * Its conference this Season (SportLeagueConferenceDto.id).
+         * Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.
          */
-        conferenceId: string;
+        conferenceId: string | null;
         /**
          * Its division in that conference this Season; null when it has none.
          */
@@ -27377,11 +27377,11 @@ export type SetSeasonTeamsRequest = {
          */
         participantId: string;
         /**
-         * One of the league's conferences (SportLeagueConferenceDto.id).
+         * One of the league's conferences (SportLeagueConferenceDto.id), or null for a team in none.
          */
-        conferenceId: string;
+        conferenceId: string | null;
         /**
-         * One of that conference's divisions, or null.
+         * One of that conference's divisions, or null; null when the conference is.
          */
         divisionId: string | null;
     }>;

@@ -42,11 +42,11 @@ export interface BracketMatchHolder {
   teamFeedIds: readonly [string, string];
 }
 
-/** A team of the Season a seat can take, with its Season conference. */
+/** A team of the Season a seat can take, with its Season conference (null: none, #2336). */
 export interface SeasonSeatTeam {
   participantId: string;
   name: string;
-  conferenceId: string;
+  conferenceId: string | null;
   /** Its feed id at the league's selected provider, which the provider's seeds name it by; null without one. */
   feedId: string | null;
 }
@@ -73,10 +73,13 @@ export interface SeasonSlotBracketSeats {
   providerSeasonId: string | null;
 }
 
-/** One team's row for a Season (#2052): its conference, and its division in that conference, if any. */
+/**
+ * One team's row for a Season (#2052, #2336): its conference, if the team has one that Season, and
+ * its division in that conference, if any.
+ */
 export interface SeasonTeamRow {
   participantId: string;
-  conferenceId: string;
+  conferenceId: string | null;
   divisionId: string | null;
 }
 

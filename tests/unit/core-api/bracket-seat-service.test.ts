@@ -281,6 +281,15 @@ describe('BracketSeatService', () => {
       expect(seasonTeamWrites).toEqual([rows]);
     });
 
+    it('writes a team with no conference and no division, as a league with no conferences has, and refuses a division with no conference', async () => {
+      const { service, seasonTeamWrites } = harness({ seats: null, seasonTeams: target });
+      const rows = [{ participantId: 'a', conferenceId: null, divisionId: null }];
+
+      await expect(service.setSeasonTeams('season', rows, 'admin-1')).resolves.toEqual([{ ...rows[0], name: 'A' }]);
+      await expect(service.setSeasonTeams('season', [{ participantId: 'b', conferenceId: null, divisionId: 'div-north' }], 'admin-1')).rejects.toMatchObject({ code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE', statusCode: 422 });
+      expect(seasonTeamWrites).toEqual([rows]);
+    });
+
     it('refuses, writing nothing, a team listed twice, a participant that is not one of the league\'s teams, a conference of another league and a division of another conference, and a Season that does not exist', async () => {
       const { service, seasonTeamWrites } = harness({ seats: null, seasonTeams: target });
       const row = { participantId: 'a', conferenceId: 'conf-east', divisionId: null };

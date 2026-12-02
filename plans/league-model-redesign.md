@@ -33,7 +33,7 @@ code lives only in a table whose name ends in `ProviderMapping`.
 | none | `SportLeagueSeasonCompetition` | A competition in one Season: status and champion (slice 6b). |
 | `SportLeagueSeasonPhaseSlot` (slices 6-13) | `SportLeagueSeasonCompetitionSlot` | A slot in one Season: dates, status, series format. |
 | team conference/division in `metadata` JSON | `SportLeagueConference`, `SportLeagueConferenceDivision` (+ `…ProviderMapping` each) | A league's conferences (AFC, American League, Big Ten) and their divisions (AFC East); set by migration. |
-| none | `SportLeagueSeasonTeamConference` | One row per Season and team: conference required, division optional, composite FK keeps the division inside the conference. |
+| none | `SportLeagueSeasonTeam` | One row per Season and team in every league of teams (#2336): conference and division optional, composite FK keeps the division inside the conference; the first sync's write stands. |
 | `Participant.teamAffiliation` | `SportLeagueSeasonParticipantTeam` | Roster row: one per Season and player, with team, position and rating. |
 | `Participant` | `Participant` (same) | A team or player, across Seasons. |
 | `ParticipantProviderMapping` | same name | Provider ids for a participant; `providerId` becomes a `Provider` FK. |
@@ -546,8 +546,8 @@ Each moves into the model in the slice named. None is new design; each follows a
 - Conferences and divisions (Derek 2026-11-23), from team `metadata` JSON into the model:
   SportLeagueConference (FK to the league, code unique per league, proper name) and
   SportLeagueConferenceDivision (FK to its conference), each set by migration with a
-  provider mapping; SportLeagueSeasonTeamConference per Season and team (conference
-  required, division optional, composite FK). Divisions sit inside conferences in every feed
+  provider mapping; SportLeagueSeasonTeam per Season and team (conference and division
+  optional, #2336; composite FK). Divisions sit inside conferences in every feed
   (MLB calls its top level "league"); WNBA and NCAA have conferences only; soccer and golf
   have neither. The existing team sync writes the Season rows from the team payload (NCAA
   conferences come as an id from the feed's conference list); no new sync. Bracket pairing

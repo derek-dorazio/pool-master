@@ -52,9 +52,9 @@ export type SetSeasonSlotBracketSeatsRequest = z.infer<typeof SetSeasonSlotBrack
 const SeasonTeamDtoSchema = z.object({
   participantId: z.uuid().describe('The team (ParticipantDto.id).'),
   name: z.string().describe('The team\'s name.'),
-  conferenceId: z.uuid().describe('Its conference this Season (SportLeagueConferenceDto.id).'),
+  conferenceId: z.uuid().nullable().describe('Its conference this Season (SportLeagueConferenceDto.id); null in a league with no conferences, or for a team in none.'),
   divisionId: z.uuid().nullable().describe('Its division in that conference this Season; null when it has none.'),
-}).describe('One team of a Season, in its conference: what a bracket seat can hold.');
+}).describe('One team of a Season, in its conference where it has one: what a bracket seat can hold.');
 
 export const SeasonTeamListResponseSchema = z.object({
   teams: z.array(SeasonTeamDtoSchema).describe('Every team of the Season, by name.'),
@@ -64,8 +64,8 @@ export type SeasonTeamListResponse = z.infer<typeof SeasonTeamListResponseSchema
 const SetSeasonTeamsRequestSchema = z.object({
   teams: z.array(z.object({
     participantId: z.uuid().describe('One of the Season\'s league\'s teams (ParticipantDto.id), each once.'),
-    conferenceId: z.uuid().describe('One of the league\'s conferences (SportLeagueConferenceDto.id).'),
-    divisionId: z.uuid().nullable().describe('One of that conference\'s divisions, or null.'),
+    conferenceId: z.uuid().nullable().describe('One of the league\'s conferences (SportLeagueConferenceDto.id), or null for a team in none.'),
+    divisionId: z.uuid().nullable().describe('One of that conference\'s divisions, or null; null when the conference is.'),
   })).min(1).describe('The teams to set; teams left out keep their rows.'),
 });
 export type SetSeasonTeamsRequest = z.infer<typeof SetSeasonTeamsRequestSchema>;
