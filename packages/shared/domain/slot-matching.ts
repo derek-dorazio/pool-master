@@ -10,7 +10,7 @@
  * DATE_WINDOW slot whose window holds it when its teams are seated there (#2012).
  */
 
-import { EventGrouping } from './enums';
+import { EventGrouping, SeasonSlotStatus, type MatchFormat } from './enums';
 import type { SlotWindow } from './sport-league-seasons';
 
 /**
@@ -91,6 +91,13 @@ export interface SyncSeasonSlot {
    * is the slot's when one of its ids is here, wherever the feed dates it. Empty for none.
    */
   confirmedGameIds: ReadonlySet<string>;
+  /** Where the Season slot stands (#2013): a COMPLETED slot keeps its dates (#2351). */
+  status: SeasonSlotStatus;
+  /**
+   * Whether its definition's games are two sides meeting or a whole field ranked (#2043): a
+   * head-to-head slot is one round of its event (#2355).
+   */
+  matchFormat: MatchFormat;
 }
 
 /** A provider event's plays, each matched to its Season slot or left unmatched. */
@@ -255,13 +262,25 @@ function spanOf(games: readonly ProviderSlotPlay[]): ProviderSlotPlay | null {
   return { code: null, startsAt: new Date(Math.min(...starts)), endsAt: new Date(Math.max(...ends)) };
 }
 
+/** What a slot's games do to its dates (`slotDatesChange`). */
+export type SlotDatesChange =
+  /** The slot takes the play's span. */
+  | { kind: 'MOVE'; startsAt: Date; endsAt: Date }
+  /** A COMPLETED slot keeps its dates although a game of its falls outside them: a root admin's finding. */
+  | { kind: 'CHANGED_AFTER_COMPLETED' };
+
 /**
  * A slot's dates from its games (#2003, #2005): the play's earliest and latest start, or null when
- * the slot already has them.
+ * the slot already has them. A COMPLETED slot is final (#2013, #2351): it keeps its dates, and a
+ * game the feed still places in it outside them is reported rather than moving it.
  */
-export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'endsAt'>, play: ProviderSlotPlay): { startsAt: Date; endsAt: Date } | null {
+export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'status'>, play: ProviderSlotPlay): SlotDatesChange | null {
+  if (slot.status === SeasonSlotStatus.COMPLETED) {
+    const inside = slot.startsAt !== null && slot.endsAt !== null && play.startsAt >= slot.startsAt && play.endsAt <= slot.endsAt;
+    return inside ? null : { kind: 'CHANGED_AFTER_COMPLETED' };
+  }
   const same = slot.startsAt?.getTime() === play.startsAt.getTime() && slot.endsAt?.getTime() === play.endsAt.getTime();
-  return same ? null : { startsAt: play.startsAt, endsAt: play.endsAt };
+  return same ? null : { kind: 'MOVE', startsAt: play.startsAt, endsAt: play.endsAt };
 }
 
 /**

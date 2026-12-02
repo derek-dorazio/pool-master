@@ -210,6 +210,11 @@ export interface ProviderSeasonImport {
    * they hold no provider event id, so they are kept current by these.
    */
   slateEvents: ReadonlyMap<string, string>;
+  /**
+   * The events with a COMPLETED slot the feed still places a game in outside its dates (#2351):
+   * the slot keeps its dates, and each event raises one SLOT_CHANGED_AFTER_COMPLETED.
+   */
+  changedAfterCompletedEventIds: string[];
 }
 
 /** One synced event whose details its provider changed, and which details (#1727). */
@@ -446,6 +451,7 @@ export class SportEventService {
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
     const rescheduledEventIds = new Set<string>();
+    const changedAfterCompleted = new Set<string>();
     const confirmedWindows = new Set<string>();
     const placed: ProviderSeasonImport['placed'] = [];
     const unplaced: ProviderSeasonImport['unplaced'] = [];
@@ -481,9 +487,13 @@ export class SportEventService {
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
         const change = slotDatesChange(slot, play);
-        if (change !== null) slotDates.push({ seasonSlotId: slot.seasonSlotId, ...change });
-        // A played slot the feed moved later may move live contests' cutoffs back past now (#2015).
-        if (change !== null && slot.sportEventId !== null && slot.startsAt !== null && change.startsAt > slot.startsAt) rescheduledEventIds.add(slot.sportEventId);
+        // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
+        if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.add(slot.sportEventId);
+        if (change?.kind === 'MOVE') {
+          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
+          // A played slot the feed moved later may move live contests' cutoffs back past now (#2015).
+          if (slot.sportEventId !== null && slot.startsAt !== null && change.startsAt > slot.startsAt) rescheduledEventIds.add(slot.sportEventId);
+        }
         // The feed placed the event's own game in a best-guess window: the window is now the feed's.
         if (slot.window?.status === SlotWindowStatus.TENTATIVE) confirmedWindows.add(slot.seasonSlotId);
       }
@@ -576,6 +586,7 @@ export class SportEventService {
         alreadyStartedCount: skipped.filter((row) => row.reason === 'ALREADY_STARTED').length,
         slotsLinkedCount: eventSlots.length,
         slotDatesChangedCount: slotDates.length,
+        changedAfterCompletedEventIds: [...changedAfterCompleted],
         unmatchedCodes: [...unmatched.keys()],
         // Provider events whose games carry no place at all, which no slot mapping can place.
         noCodeCount: input.providerEvents.filter((providerEvent) => providerEvent.providerSlots.length === 0).length,
@@ -591,7 +602,7 @@ export class SportEventService {
       ...slotEventNames,
       ...written.flatMap(({ event }, index) => (editionNames[index] === null ? [] : [[event.id, editionNames[index]] as const])),
     ]);
-    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents };
+    return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompletedEventIds: [...changedAfterCompleted] };
   }
 
   /**
