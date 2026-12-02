@@ -493,6 +493,16 @@ export interface ContestReopenedEmailData {
   contestUrl: string;
 }
 
+/** "Results corrected" (18.B): a root admin re-settled a slot of the commissioner's contest. */
+export interface ContestResultsCorrectedEmailData {
+  userName: string;
+  leagueName: string;
+  contestName: string;
+  /** The slot whose results were corrected, by its label ("Week 12", "Final Four"). */
+  slotName: string;
+  leaderboardUrl: string;
+}
+
 /** The league's contest on an event's previous edition, and who won it. */
 export interface PreviousContestWinners {
   contestName: string;
@@ -773,6 +783,7 @@ export interface SystemEmailTemplateDataByKey {
   CONTEST_EXPANDED: ContestExpandedEmailData;
   LEAGUE_PLAN_PREVIEW_ENDING: LeaguePlanPreviewEndingEmailData;
   CONTEST_REOPENED: ContestReopenedEmailData;
+  CONTEST_RESULTS_CORRECTED: ContestResultsCorrectedEmailData;
 }
 
 /** What a renderer knows about the person it renders for, beyond the template's own data. */
@@ -872,6 +883,7 @@ export interface EmailTemplateScopeByKey {
   CONTEST_EXPANDED: typeof EmailTemplateScope.LEAGUE;
   LEAGUE_PLAN_PREVIEW_ENDING: typeof EmailTemplateScope.LEAGUE;
   CONTEST_REOPENED: typeof EmailTemplateScope.LEAGUE;
+  CONTEST_RESULTS_CORRECTED: typeof EmailTemplateScope.LEAGUE;
 }
 
 type EmailTemplateRegistry = {
@@ -1147,6 +1159,15 @@ export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
     keepsContent: true,
     sendWithinMs: null,
     render: renderContestReopenedEmail,
+  },
+  CONTEST_RESULTS_CORRECTED: {
+    // Every league's commissioners hear of a correction to their settled results: no plan leaves it out.
+    category: EmailCategory.COMMISSIONER_UPDATES,
+    planFeature: null,
+    settingsSwitch: true,
+    keepsContent: true,
+    sendWithinMs: null,
+    render: renderContestResultsCorrectedEmail,
   },
 };
 
@@ -2131,6 +2152,35 @@ function renderContestReopenedEmail(
       '',
       `${closesLabel}: ${closesLine}`,
       `Make your picks: ${data.contestUrl}`,
+    ],
+  });
+}
+
+function renderContestResultsCorrectedEmail(
+  data: ContestResultsCorrectedEmailData,
+  context: EmailRenderContext,
+): SystemEmailMessage {
+  const corrected = `A result in ${data.slotName} was corrected after ${data.contestName} settled, so ${data.slotName} was settled again.`;
+  const counted = 'The standings and finishes now count the corrected result.';
+  return buildMessage(context, {
+    templateKey: 'CONTEST_RESULTS_CORRECTED',
+    subject: `Results corrected: ${data.contestName}`,
+    preheader: corrected,
+    title: 'Results corrected',
+    leagueName: data.leagueName,
+    bodyBlocks: [
+      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(`A result in ${strong(data.slotName)} was corrected after ${strong(data.contestName)} settled, so ${escapeHtml(data.slotName)} was settled again.`),
+      paragraph(escapeHtml(counted)),
+      button('See the standings', data.leaderboardUrl),
+    ].join(''),
+    textLines: [
+      `Hi ${data.userName},`,
+      '',
+      corrected,
+      counted,
+      '',
+      `See the standings: ${data.leaderboardUrl}`,
     ],
   });
 }

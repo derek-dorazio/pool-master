@@ -5,6 +5,7 @@ import {
   BackgroundJobRunner,
   DISCARD_BACKGROUND_JOB,
   PermanentBackgroundJobError,
+  RunAgainLater,
   readBackgroundJobMaxTasks,
   readBackgroundJobPollMs,
   type BackgroundJobAnswer,
@@ -251,6 +252,61 @@ describe('background job runner (#1440)', () => {
     expect(handler).toHaveBeenCalledTimes(6);
     expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, attempts: 1 });
     expect(handler).toHaveBeenLastCalledWith(syncPayload(), expect.objectContaining({ attempt: 1 }));
+  });
+
+  it('queues a job that answers it is not done yet again for the time it names, with no error, logged at INFO, and never fails it for waiting', async () => {
+    let looks = 0;
+    let now = () => new Date(START);
+    const { jobs, runner, queue, logger, handler, time } = setup({
+      handler: () => {
+        looks += 1;
+        if (looks <= 5) return Promise.resolve(new RunAgainLater(new Date(now().getTime() + 10 * MINUTE), 'contests not settled yet'));
+        return Promise.resolve({ changedCount: 1 });
+      },
+    });
+    now = time.now;
+    await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+    await runner.drain();
+
+    expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.QUEUED, runAt: new Date(START + 10 * MINUTE), attempts: 0 });
+    expect(only(jobs).lastError).toBeUndefined();
+    expect(only(jobs).errorType).toBeUndefined();
+    const waitingData: unknown = expect.objectContaining({ runAgainAt: new Date(START + 10 * MINUTE).toISOString(), reason: 'contests not settled yet' });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'backgroundJobs.waiting', data: waitingData }),
+      expect.any(String),
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+
+    // Waiting more times than the job's attempts allow, it still runs once what it waits on is done.
+    for (let turn = 0; turn < 4; turn += 1) {
+      time.advance(10 * MINUTE);
+      await runner.drain();
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 0 });
+    }
+    time.advance(10 * MINUTE);
+    await runner.drain();
+
+    expect(handler).toHaveBeenCalledTimes(6);
+    expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, attempts: 1, changedCount: 1 });
+  });
+
+  it('records no wait, and warns, when another task claimed a waiting job again before this one could queue it for later', async () => {
+    const { jobs, runner, queue, logger } = setup({
+      handler: () => {
+        jobs.rows[0].attempts += 1;
+        return Promise.resolve(new RunAgainLater(new Date(START + MINUTE), 'not yet'));
+      },
+    });
+    await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
+
+    await runner.drain();
+
+    expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.RUNNING, attempts: 2 });
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.claimLost' }), expect.any(String));
+    expect(logger.info).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.waiting' }), expect.any(String));
   });
 
   it('fails a permanent failure for good even when its cause was a rate limit, so a refused league is never deferred forever', async () => {

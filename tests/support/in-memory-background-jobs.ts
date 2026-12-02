@@ -90,6 +90,8 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.QUEUED, runAt, lastError: error, errorType, leaseUntil: undefined })),
     markDeferred: (claim, { runAt, error, errorType }) =>
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.QUEUED, runAt, attempts: claim.attempts - 1, lastError: error, errorType, leaseUntil: undefined })),
+    markWaiting: (claim, { runAt }) =>
+      Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.QUEUED, runAt, attempts: claim.attempts - 1, lastError: undefined, errorType: undefined, leaseUntil: undefined })),
     markFailed: (claim, { error, errorType, completedAt }) =>
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.FAILED, lastError: error, errorType, completedAt, leaseUntil: undefined })),
     deleteClaimed: (claim) => {
