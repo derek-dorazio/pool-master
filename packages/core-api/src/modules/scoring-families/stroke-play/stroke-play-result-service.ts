@@ -43,6 +43,7 @@ import {
   PARTICIPANT_SCORING_DEFINITIONS,
   ParticipantStandingStatus,
   rankSortedScores,
+  scoreRankOf,
   type SportEvent,
   type SportEventRound,
   requireProviderCodeOfSourceId,
@@ -144,6 +145,8 @@ interface RoundWrite {
   status: GolfRoundStatus;
   missedCut: boolean;
   completedAt: Date | null;
+  /** The golfer's place as the feed states it (#2352); none from admin scores or a feed that states none. */
+  place?: { position: number; tied: boolean };
 }
 
 /**
@@ -244,6 +247,7 @@ export class StrokePlayResultService {
         status: round.status,
         missedCut: round.missedCut ?? false,
         completedAt: round.completedAt ? new Date(round.completedAt) : null,
+        ...(round.place === undefined ? {} : { place: round.place }),
       });
     }
     if (unmappedExternalIds.size > 0) {
@@ -537,9 +541,16 @@ function gameWritesOf(changed: readonly RoundWrite[], merged: ReadonlyArray<Fiel
 /**
  * Every golfer's standing after the write. A named golfer's totals are the sums of their rounds,
  * and their status is their latest round's when the write names it (a missed cut ELIMINATED, a
- * withdrawal WITHDRAWN); the rest keep theirs. The whole field is then ranked (#246) on to-par,
- * lower is better, ties shown as "T3", a withdrawn or cut golfer unranked: the provider sends no
- * live rank, so it is computed here once per write and no reader re-derives it.
+ * withdrawal WITHDRAWN); the rest keep theirs.
+ *
+ * Places come from one source per write, chosen by whether the feed states them (#2352). When
+ * the write carries the feed's places, each named golfer takes theirs ("T3" when shared), a
+ * named golfer out of the event with none is unplaced, a named golfer still in it with none
+ * yet (no position before the first tee time) keeps their stored place, and unnamed golfers keep
+ * theirs too: a playoff the feed settled is never undone by a to-par tie. When it carries none (a test
+ * event's admin scores), the whole field is ranked (#246) on to-par, lower is better, ties
+ * shown as "T3", a withdrawn or cut golfer unranked. Either way it is decided here once per
+ * write and no reader re-derives it.
  */
 function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<FieldSideWrite & { roundNumber: number }>, standings: readonly FieldStanding[], asOf: Date): FieldStandingWrite[] {
   const named = new Set(writes.map((write) => write.sportEventParticipantId));
@@ -559,10 +570,19 @@ function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<F
       scoreToPar: rounds.reduce((sum, result) => sum + (result.scoreToPar ?? 0), 0),
     });
   }
-  const { direction } = PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL;
-  const rankedScore = (standing: FieldStandingWrite): number | null => (
-    standing.status === ParticipantStandingStatus.WITHDRAWN || standing.status === ParticipantStandingStatus.ELIMINATED ? null : standing.scoreToPar
+  const isOut = (standing: FieldStandingWrite): boolean => (
+    standing.status === ParticipantStandingStatus.WITHDRAWN || standing.status === ParticipantStandingStatus.ELIMINATED
   );
+  const feedPlaces = new Map(writes.flatMap((write) => (write.place === undefined ? [] : [[write.sportEventParticipantId, write.place] as const])));
+  if (feedPlaces.size > 0) {
+    return [...byEntry.values()].map((standing) => {
+      const place = feedPlaces.get(standing.sportEventParticipantId);
+      if (place) return { ...standing, ...scoreRankOf(place.position, place.tied) };
+      return named.has(standing.sportEventParticipantId) && isOut(standing) ? { ...standing, position: null, displayPosition: null } : standing;
+    });
+  }
+  const { direction } = PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL;
+  const rankedScore = (standing: FieldStandingWrite): number | null => (isOut(standing) ? null : standing.scoreToPar);
   const sorted = [...byEntry.values()].sort((left, right) =>
     compareScores(direction, rankedScore(left), rankedScore(right))
     || left.sportEventParticipantId.localeCompare(right.sportEventParticipantId),

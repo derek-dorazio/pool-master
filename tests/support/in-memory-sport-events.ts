@@ -43,7 +43,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -181,6 +181,8 @@ export class InMemorySportEvents {
   slotPeriods = new Map<string, SlotPeriods>();
   /** The Season slots whose definition says neutral site (#2154), by id; a slot a test leaves out is played at home. */
   neutralSiteSlots = new Set<string>();
+  /** Each event's feed scope, as a test sets it: its Season's provider id and each slot's code (#2341). */
+  feedScopes = new Map<string, ProviderEventScope>();
 
   /**
    * A Season slot of the league's current Season (#2004): a test slot unless `isTestData` is
@@ -673,7 +675,7 @@ export class InMemorySportEvents {
           : { ...row, providerMappings: row.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) !== providerId) }));
       },
       // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
-      findFeedScope: async () => null,
+      findFeedScope: async (sportEventId) => this.feedScopes.get(sportEventId) ?? null,
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[requireProviderCodeOfSourceId(providerId)].id;
         const fields = new Map<string, Set<string>>();

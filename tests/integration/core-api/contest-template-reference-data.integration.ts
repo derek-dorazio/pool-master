@@ -1600,3 +1600,20 @@ describe('Seeded knockout round points cover every round a template lists', () =
     expect(champion.score).toBe(31);
   });
 });
+
+describe('Against-the-spread pick\'em waits for a spread feed (#2360)', () => {
+  it('offers no against-the-spread template on any league, an NFL week included, keeping each of them stored but switched off', async () => {
+    const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ active: true });
+    const nfl = expectDefined(await getPrisma().sportLeague.findFirst({ where: { sport: { sport: Sport.FOOTBALL }, name: 'NFL' }, select: { id: true } }));
+    const nflPickEm = offered.filter((template) => template.sportLeagueId === nfl.id && template.configJson.contestType === ContestType.PICK_EM);
+
+    expect(nflPickEm.length).toBeGreaterThan(0);
+    expect(offered.filter((template) => template.configJson.contestType === ContestType.PICK_EM && template.configJson.againstTheSpread).map((template) => template.templateKey)).toEqual([]);
+    const spreadSetups = await getPrisma().contestConfigTemplate.findMany({ where: { configJson: { path: ['againstTheSpread'], equals: true } }, select: { templateKey: true, active: true }, orderBy: { templateKey: 'asc' } });
+    expect(spreadSetups).toEqual([
+      { templateKey: 'bowls-pick-em-against-the-spread', active: false },
+      { templateKey: 'conference-championships-pick-em-against-the-spread', active: false },
+      { templateKey: 'nfl-pick-em-against-the-spread', active: false },
+    ]);
+  });
+});

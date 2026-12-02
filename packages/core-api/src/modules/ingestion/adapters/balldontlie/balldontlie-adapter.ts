@@ -520,10 +520,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
   private eventReads(eventId: string, scope: ProviderEventScope | null): LeagueEventReads | null {
     const league = scope === null ? undefined : this.leagues.find((each) => each.code === scope.providerLeagueCode);
     if (scope !== null && league !== undefined) {
-      if (scope.providerSeasonId !== null && scope.providerSlotCodes.length > 0 && Object.hasOwn(this.slotGameLeagues, league.code)) {
-        return this.slotGameLeagues[league.code].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.providerSlotCodes));
+      if (scope.providerSeasonId !== null && scope.slotCodes.length > 0 && Object.hasOwn(this.slotGameLeagues, league.code)) {
+        return this.slotGameLeagues[league.code].reads(eventId, seasonOfId(scope.providerSeasonId), new Set(scope.slotCodes.map((slot) => slot.code)));
       }
-      if (scope.providerSeasonId !== null && scope.providerSlotCodes.length === 0 && league.reader.seasonReads !== undefined) {
+      if (scope.providerSeasonId !== null && scope.slotCodes.length === 0 && league.reader.seasonReads !== undefined) {
         return league.reader.seasonReads(eventId, seasonOfId(scope.providerSeasonId));
       }
       return league.reader.event(eventId);

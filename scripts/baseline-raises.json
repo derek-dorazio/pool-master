@@ -1572,6 +1572,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "weeks.indexOf",
+      "now": 0,
+      "reason": "retired by #2341"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "cfpScopeId",
       "now": 0,
       "reason": "retired by #2182"

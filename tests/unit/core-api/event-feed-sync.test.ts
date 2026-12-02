@@ -162,7 +162,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
 
 
 /** A game league's event's place in its provider's schedule (#2182). */
-const WEEK_SCOPE = { providerLeagueCode: 'nfl', providerSeasonId: '2026', providerSlotCodes: ['REG:12'], eventGrouping: EventGrouping.EVENT_PER_SLOT };
+const WEEK_SCOPE = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotCodes: [{ seasonSlotId: 'slot-REG:12', code: 'REG:12' }], eventGrouping: EventGrouping.EVENT_PER_SLOT };
 
 describe('EventFeedSync', () => {
   let mockProvider: SportDataProvider;
