@@ -809,6 +809,7 @@ export const enUS = {
       ACTIVATE_EVENT_CONTESTS: 'Contests go live',
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'Mapped participant findings',
       REFRESH_SLOT_TIEBREAKERS: 'Tiebreaker games',
+      RECHECK_EVENT_REMINDERS: 'Entry reminders',
       SYNC_LEAGUE_ROSTER: 'Roster',
       REFRESH_SLOT_STATUS: 'Slot status',
       REFRESH_EVENT_STATUS: 'Event status',

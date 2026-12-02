@@ -53,6 +53,7 @@ import {
   getTieredRosterSize,
   picksSlotBySlot,
   type Contest,
+  type ContestCoveredSlot,
   type ContestEntry,
   survivorLivesOf,
   standingPicks,
@@ -67,10 +68,14 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   ContestCutoffKind,
+  PickWindowScope,
   areContestEntriesOpen,
   contestCutoff,
   cutoffTiming,
+  slotPickWindow,
+  type ContestCutoff,
 } from '../contests/entry-window';
+import { slotLabel } from '@poolmaster/shared/display-strings';
 import { loadSurvivorWeeks, survivorPicksByEntry, survivorWeeksOf, type SurvivorSeasonPick } from '../contests/survivor-standings';
 import {
   emailRecipientOf,
@@ -100,6 +105,9 @@ import { errorMessage } from '../../core/error-message';
 const ENTRY_REMINDER_GRACE_MS = 60 * 60_000;
 
 const HOUR_MS = 60 * 60_000;
+
+/** The outbox key's offset for a slot's window-opened notice (18.C), beside the countdowns' "48h". */
+const WINDOW_OPENED = 'opened';
 
 /**
  * No reminder lands this soon after the "New contest open" email (D1): a contest opened the day
@@ -162,7 +170,10 @@ interface DueReminder {
   /** What the window is, for the outbox: the slot a week reminder is about, else the event. */
   subjectId: string;
   closesAt: Date;
+  /** Its countdown: one of the reminder offsets, or for the opened notice the whole hours left. */
   hours: number;
+  /** The covered slot whose window just opened (18.C), named, for the opened notice; else null. */
+  openedSlotName: string | null;
   /** Whether the contest still takes entries, so members with none are told too. */
   entriesOpen: boolean;
   now: Date;
@@ -270,7 +281,8 @@ export class EntryReminders implements DueNotifications {
         }];
       })
       : contestEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), subjectId: sportEvent.id, coverage: contestRoundCoverage(contest), cutoff }));
-    const games: SportEventRoundMatch[] = cutoff.kind !== ContestCutoffKind.GAME_START
+    // A slot's window opens once its matchups are known (`slotPickWindow`), read from its games.
+    const games: SportEventRoundMatch[] = cutoff.kind !== ContestCutoffKind.GAME_START && !picksSlotBySlot(contest)
       ? []
       : await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id));
     const windows = scopes.map((scope) => ({
@@ -282,12 +294,28 @@ export class EntryReminders implements DueNotifications {
     const open = windows.flatMap(({ window, ...scope }) => (
       hasSportEventStarted(window, now) || window.startDate === null ? [] : [{ ...scope, closesAt: window.startDate }]
     ));
-    const due = open.flatMap(({ sportEvent, entrySlotId, subjectId, coverage, closesAt }) => {
+    const countdowns = open.flatMap(({ sportEvent, entrySlotId, subjectId, coverage, closesAt }) => {
       const hours = dueReminderHours(closesAt, reminderHours, now);
-      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, entrySlotId, subjectId, closesAt, hours, entriesOpen, now }];
+      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, entrySlotId, subjectId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
     });
-    const ahead = open.flatMap(({ closesAt }) => reminderHours
-      .map((hours) => closesAt.getTime() - hours * HOUR_MS)
+    // The opened notice comes before the countdown: once a slot's first reminder is due, the
+    // reminders tell of it instead.
+    const firstReminderMs = Math.max(...reminderHours) * HOUR_MS;
+    const openedSlot = openedWindow(contest, cutoff, eventsById, games, now);
+    const opened = (openedSlot === null || openedSlot.closesAt.getTime() - now.getTime() <= firstReminderMs ? [] : [openedSlot])
+      .flatMap(({ slot, closesAt }) => open
+        .filter((scope) => scope.subjectId === slot.contestSeasonSlotId)
+        .map(({ sportEvent, entrySlotId, subjectId, coverage }) => ({
+          contest, rules, coverage, sportEvent, entrySlotId, subjectId, closesAt,
+          hours: Math.floor((closesAt.getTime() - now.getTime()) / HOUR_MS),
+          openedSlotName: slotLabel(slot),
+          entriesOpen,
+          now,
+        })));
+    const due = [...opened, ...countdowns];
+    // A contest picked slot by slot is looked at again as each slot's picks close, when the next
+    // slot's opened notice can fall due.
+    const ahead = open.flatMap(({ closesAt }) => [...reminderHours.map((hours) => closesAt.getTime() - hours * HOUR_MS), ...(picksSlotBySlot(contest) ? [closesAt.getTime()] : [])]
       .filter((at) => at > now.getTime()));
     return { due, next: ahead.length === 0 ? null : new Date(Math.min(...ahead)) };
   }
@@ -315,7 +343,8 @@ export class EntryReminders implements DueNotifications {
     for (const { user, standing } of recipients) {
       await this.deps.email.send('CONTEST_ENTRY_REMINDER', {
         to: emailRecipientOf(user),
-        about: `${contest.id}:${due.subjectId}:${due.hours}h`,
+        // The opened notice goes once per slot and person; each countdown once per offset.
+        about: `${contest.id}:${due.subjectId}:${due.openedSlotName === null ? `${String(due.hours)}h` : WINDOW_OPENED}`,
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         refs: { contestId: contest.id },
         data: {
@@ -328,6 +357,7 @@ export class EntryReminders implements DueNotifications {
           entryCount,
           closesAt: due.closesAt,
           hoursBefore: due.hours,
+          openedSlotName: due.openedSlotName,
           standing,
           contestUrl,
         },
@@ -492,6 +522,34 @@ function checkAgainAt(contest: Contest, now: Date): Date | null | undefined {
   if (contest.openedAt === undefined) return undefined;
   const quietUntil = contest.openedAt.getTime() + AFTER_OPENED_QUIET_MS;
   return now.getTime() < quietUntil ? new Date(quietUntil) : undefined;
+}
+
+/**
+ * The covered slot of a contest picked slot by slot whose opened notice is due (18.C): the open
+ * window that closes soonest (`slotPickWindow`: its matchups known, its picks not yet closed), once
+ * some covered slot's picks have closed. Before then the "New contest open" email has told everyone
+ * of the first slot. Only the soonest is told, so a season whose games are all known from the start
+ * (a regular season) sends each week's notice as the week before it closes, not every week at once.
+ */
+function openedWindow(
+  contest: Contest,
+  cutoff: ContestCutoff,
+  eventsById: ReadonlyMap<string, SportEvent>,
+  games: readonly SportEventRoundMatch[],
+  now: Date,
+): { slot: ContestCoveredSlot; closesAt: Date } | null {
+  if (!picksSlotBySlot(contest)) return null;
+  const windows = contest.coveredSlots.map((slot) => {
+    const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
+    const ofEvent = sportEvent === undefined ? [] : games.filter((game) => game.sportEventId === sportEvent.id);
+    return { slot, window: slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now, PickWindowScope.SLOT) };
+  });
+  if (!windows.some(({ window }) => window.hasClosed)) return null;
+  const open = windows.flatMap(({ slot, window }) => (window.isOpen && window.closesAt !== null ? [{ slot, closesAt: window.closesAt }] : []));
+  return open.reduce<{ slot: ContestCoveredSlot; closesAt: Date } | null>(
+    (soonest, candidate) => (soonest === null || candidate.closesAt < soonest.closesAt ? candidate : soonest),
+    null,
+  );
 }
 
 function countBy(keys: readonly string[]): Map<string, number> {
