@@ -100,6 +100,7 @@ function harness() {
   ]);
   const stats = new InMemoryStats(players);
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
+  const moved: Array<{ kind: string; sportLeagueId: string; subjects: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }> }> = [];
   const unmapped: UnmappedFeedParticipant[] = [];
   const collected: DomainEvent[] = [];
   let queued = 0;
@@ -114,10 +115,11 @@ function harness() {
     findings: {
       raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: (input) => { unmapped.push(...input.participants); return Promise.resolve(); },
+      resolveMovedSubjectsOfSource: (_source, input) => { moved.push(input); return Promise.resolve(0); },
     },
   });
   const write = (games: StatGame[], lines: ProviderPlayerGameStats[]) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines });
-  return { stats, players, raised, unmapped, write, collected, queuedCount: () => queued };
+  return { stats, players, raised, unmapped, moved, write, collected, queuedCount: () => queued };
 }
 
 describe('GamePlayerStatWriter', () => {
@@ -133,7 +135,7 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write(week, box);
 
-    expect(counts).toEqual({ gamesRead: 2, gamesChanged: 2, rowsWritten: 4, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+    expect(counts).toEqual({ gamesRead: 2, gamesChanged: 2, rowsWritten: 4, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
     expect(stats.rows.map((row) => `${row.sportEventRoundMatchGameId}:${row.participantId}:${row.stat}=${String(row.value)}`)).toEqual([
       'game-1:mahomes:PASSING_TOUCHDOWNS=3', 'game-1:mahomes:PASSING_YARDS=291', 'game-1:allen:RUSHING_TOUCHDOWNS=1', 'game-2:lamar:RUSHING_YARDS=120',
     ]);
@@ -242,16 +244,22 @@ describe('GamePlayerStatWriter', () => {
     }]);
   });
 
-  it('names the team the feed\'s line gave on a player-not-in-Game finding where that team is mapped, and no team where it is unmapped or the line names none', async () => {
-    const { raised, write } = harness();
+  it('names the team the feed\'s line gave on a player-not-in-Game finding where that team is mapped, and no team where it is unmapped or the line names none, counting the unmapped ones, and closes each player\'s finding naming another team first', async () => {
+    const { raised, moved, write } = harness();
 
-    await write([week[0]], [
+    const counts = await write([week[0]], [
       line('7001', '8', [{ stat: SportStat.RUSHING_YARDS, value: 80 }]),
       line('7001', '2', [{ stat: SportStat.RECEPTIONS, value: 2 }], null, '77'),
       line('7001', '99', [{ stat: SportStat.RECEPTIONS, value: 1 }]),
     ]);
 
     expect(raised.map((finding) => [finding.providerValue, finding.participantId])).toEqual([['8', RAVENS], ['2', null], ['99', null]]);
+    expect(counts).toMatchObject({ playersNotInGame: 3, playersNotInGameTeamUnmapped: 1 });
+    expect(moved).toEqual([{
+      kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
+      sportLeagueId: 'league-nfl',
+      subjects: raised.map((finding) => ({ sportEventId: finding.sportEventId, providerValue: finding.providerValue, participantId: finding.participantId })),
+    }]);
   });
 
   it('raises an unmapped participant for a feed id no player is mapped from, once', async () => {

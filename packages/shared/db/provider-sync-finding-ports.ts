@@ -25,6 +25,11 @@ export interface ProviderSyncFindingResolveFilter {
   exceptProviderValues?: readonly string[];
   /** Every participant but these (#2347): our own participants a check still finds. */
   exceptParticipantIds?: readonly string[];
+  /**
+   * The findings about one of these events and provider values that name a participant other
+   * than the one given, none counting as other (#2388): those a raise naming the new one replaces.
+   */
+  movedFrom?: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }>;
   /** The findings naming this Season slot (18.B): those a Re-settle of it corrects. */
   seasonSlotId?: string;
   /**

@@ -127,6 +127,16 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
     seasonSlotId: filter.seasonSlotId,
     ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
+    ...(filter.movedFrom !== undefined && {
+      OR: filter.movedFrom.map(({ sportEventId, providerValue, participantId }) => ({
+        sportEventId,
+        providerValue,
+        // A null participant matches no comparison, so "another participant" spells it out.
+        ...(participantId === null
+          ? { participantId: { not: null } }
+          : { OR: [{ participantId: null }, { participantId: { not: participantId } }] }),
+      })),
+    }),
   };
 }
 

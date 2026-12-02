@@ -38,7 +38,7 @@ export interface GamePlayerStatWriterOptions {
   stats: GamePlayerStatRepository;
   /** Collects the jobs that follow a box score change (#2027: its players are scored again). */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'raiseUnmappedParticipants'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>;
 }
 
 /** What one write did. */
@@ -51,6 +51,11 @@ export interface GamePlayerStatWriteCounts {
   rowsWritten: number;
   /** Players refused, once per event: they play no side of their Game. */
   playersNotInGame: number;
+  /**
+   * Of those, the ones whose line names a team the league does not map (#2388): their finding
+   * names no team, as one whose line names none does, so the run says which it was.
+   */
+  playersNotInGameTeamUnmapped: number;
   /** Feed ids no player of the league is mapped from. */
   playersUnmapped: number;
   /** Changed Games a settled contest picking players covers, each raised for a root admin. */
@@ -153,6 +158,7 @@ export class GamePlayerStatWriter {
     const placedByGame = new Map<string, Set<string>>();
     const unmapped = new Map<string, UnmappedFeedParticipant>();
     const notInGame = new Map<string, Omit<ProviderSyncFindingRaise, 'providerId'>>();
+    const notInGameTeamUnmapped = new Set<string>();
     for (const line of lines) {
       const game = gameByProviderId.get(line.providerGameId);
       if (game === undefined) continue;
@@ -162,7 +168,12 @@ export class GamePlayerStatWriter {
       const placed = placeStatLine(game, player, line, keptSideId, lineTeamParticipantId);
       if (!placed.placed) {
         if (placed.reason === StatLineRefusal.UNMAPPED) unmapped.set(line.playerExternalId, { externalId: line.playerExternalId, name: line.playerName });
-        else notInGame.set(`${game.sportEventId}|${line.playerExternalId}`, notInGameFinding(input.sportLeagueId, game, line, lineTeamParticipantId ?? null));
+        else {
+          const key = `${game.sportEventId}|${line.playerExternalId}`;
+          notInGame.set(key, notInGameFinding(input.sportLeagueId, game, line, lineTeamParticipantId ?? null));
+          if (line.teamExternalId !== null && lineTeamParticipantId === undefined) notInGameTeamUnmapped.add(key);
+          else notInGameTeamUnmapped.delete(key);
+        }
         continue;
       }
       const rows = rowsByGame.get(game.sportEventRoundMatchGameId) ?? new Map<string, GamePlayerStatRow>();
@@ -201,12 +212,25 @@ export class GamePlayerStatWriter {
     const changedAfterSettlement = input.games
       .filter((game) => game.coveredBySettledPlayerPickContest && changed.includes(game.sportEventRoundMatchGameId))
       .map((game) => statsChangedAfterSettlementFinding(input.sportLeagueId, game));
+    // A player's finding names the team their line gave, so a line whose team changed since the
+    // last sync (most often a team mapped since) closes the finding naming the old one, rather
+    // than leaving two open for one player and event (#2388).
+    await this.options.findings.resolveMovedSubjectsOfSource(input.providerSourceId, {
+      kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
+      sportLeagueId: input.sportLeagueId,
+      subjects: [...notInGame.values()].flatMap((finding) => (finding.sportEventId == null || finding.providerValue == null ? [] : [{
+        sportEventId: finding.sportEventId,
+        providerValue: finding.providerValue,
+        participantId: finding.participantId ?? null,
+      }])),
+    });
     await this.options.findings.raiseOfSource(input.providerSourceId, [...notInGame.values(), ...changedAfterSettlement]);
     return {
       gamesRead: new Set(lines.map((line) => line.providerGameId)).size,
       gamesChanged: changed.length,
       rowsWritten: rows.length,
       playersNotInGame: notInGame.size,
+      playersNotInGameTeamUnmapped: notInGameTeamUnmapped.size,
       playersUnmapped: unmapped.size,
       gamesChangedAfterSettlement: changedAfterSettlement.length,
     };
