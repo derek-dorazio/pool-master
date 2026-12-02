@@ -182,6 +182,16 @@ describe('the roster sync', () => {
     expect(await rowsOf(seasonId)).toEqual([]);
   });
 
+  it('finds no Season team, player or roster row for a feed that lists no team and no player, asking only for the provider', async () => {
+    const { league, seasonId, providerId } = await rosteredLeague();
+
+    const ids = await new PrismaSportLeagueRosterRepository(getPrisma()).findRosterIds({
+      sportLeagueId: league.id, sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, teamExternalIds: [], playerExternalIds: [],
+    });
+
+    expect(ids).toEqual({ providerId, seasonTeamIdByExternalId: new Map(), playerByExternalId: new Map(), rowByPlayerId: new Map() });
+  });
+
   it('keeps a rostered player out of the league\'s team lookups when the provider numbers them as it numbers a team', async () => {
     const { league, chiefs } = await rosteredLeague();
     const { run } = rosterSync(() => [{ externalId: '17', name: 'Player Seventeen', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }]);
