@@ -17,8 +17,9 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   eventFeedRef,
+  feedEventIdOf,
   eventSyncKindsOf,
-  type ProviderEventRef,
+  type EventFeedRef,
   JobErrorType,
   JobTrigger,
   SportEventStatus,
@@ -127,18 +128,18 @@ export class SportEventNotSyncedError extends Error {
 }
 
 /**
- * The provider id a root admin's sync of these kinds reads for one of our events (#2004): refused
- * when its league's provider has no id for it (409 EVENT_NOT_LINKED), and for a kind it cannot run
- * now (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same rule its DTO's `syncKinds` answers.
+ * Where a root admin's sync of these kinds reads one of our events at its provider (#2004, #2338):
+ * refused for an event no provider syncs (409 EVENT_NOT_LINKED), and for a kind it cannot run now
+ * (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same rule its DTO's `syncKinds` answers.
  */
 function requireSyncableEvent(
-  event: Parameters<typeof eventSyncKindsOf>[0] & { id: string },
+  event: Parameters<typeof eventSyncKindsOf>[0] & Parameters<typeof eventFeedRef>[0] & { id: string },
   kinds: readonly EventSyncKind[],
   now: Date,
-): ProviderEventRef {
+): EventFeedRef {
   const feedRef = eventFeedRef(event);
   if (feedRef === undefined) {
-    throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its league's provider, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
+    throw new SportEventNotSyncedError(`Sport event ${event.id} is synced by no provider, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
   }
   const available = eventSyncKindsOf(event, now);
   const unavailable = kinds.filter((kind) => !available.includes(kind));
@@ -309,7 +310,8 @@ export class IngestionService {
 
   /**
    * A root admin's Sync now on one of our events (#2004): the requested sync kinds of the event at its
-   * league's provider, by the id the sync gave it. Each kind's run is submitted with the event sync
+   * league's provider, by its own id there, or its Season's provider id for an event found by Season
+   * and slot (`feedEventIdOf`, #2338). Each kind's run is submitted with the event sync
    * job that runs it (#2009), the same job the sync tick and a webhook queue, in one transaction.
    */
   async syncSportEvent(
@@ -327,7 +329,12 @@ export class IngestionService {
       this.logger?.error({ sport: event.sport, providerId: feedRef.providerId, sportEventId }, 'Manual event sync was requested without a configured provider');
       throw new SportProviderNotFoundError(event.sport, feedRef.providerId);
     }
-    const scope = { type: 'EVENT', sport: event.sport, providerId: provider.providerId, eventId: feedRef.externalId } as const;
+    // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
+    const eventId = feedEventIdOf(feedRef, await this.sportEvents.findFeedScope(event.id, feedRef.providerId));
+    if (eventId === null) {
+      throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season slot codes to read it by.`, 'EVENT_NOT_LINKED', 409);
+    }
+    const scope = { type: 'EVENT', sport: event.sport, providerId: provider.providerId, eventId } as const;
     const actor = { type: 'ROOT_ADMIN', userId: rootAdminUserId, email: rootAdminEmail } as const;
     const requestedKinds = this.syncOrchestrator.normalizeRequest({ source: 'MANUAL', actor, scope: { ...scope, kinds } }).scope.kinds;
     const submittedAt = this.now();
@@ -352,7 +359,7 @@ export class IngestionService {
     }
     this.jobs.queued();
     this.logger?.info({ sport: event.sport, sportEventId, providerId: provider.providerId, requestedKinds, syncRunIds: syncRuns.map((run) => run.id) }, 'Submitted manual event sync');
-    return { sport: event.sport, eventId: feedRef.externalId, requestedKinds, submittedAt, syncRuns };
+    return { sport: event.sport, eventId, requestedKinds, submittedAt, syncRuns };
   }
 }
 

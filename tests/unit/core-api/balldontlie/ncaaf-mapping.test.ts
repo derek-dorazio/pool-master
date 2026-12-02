@@ -1,3 +1,4 @@
+import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -38,6 +39,7 @@ describe('a college football season as one provider event', () => {
     const event = toCfpEvent(CFP_2025, season2025);
     expect(event).toEqual({
       externalId: 'ncaaf-2025-cfp',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
       name: 'College football 2025 season',

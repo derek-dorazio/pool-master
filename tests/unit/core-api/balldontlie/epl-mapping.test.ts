@@ -1,3 +1,4 @@
+import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -41,6 +42,7 @@ describe('a Premier League matchweek as an event', () => {
   it('is under way while one match is live and others are final or to play, spanning its first to its last kick-off', () => {
     expect(matchweekEvent(matchweek11)).toEqual({
       externalId: 'epl-2026-matchweek-11',
+      idKind: ProviderEventIdKind.SEASON_SLATE,
       providerId: 'balldontlie',
       sport: Sport.SOCCER,
       name: 'Premier League Matchweek 11',

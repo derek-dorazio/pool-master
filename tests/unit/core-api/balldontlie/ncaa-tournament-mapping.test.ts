@@ -1,3 +1,4 @@
+import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -51,6 +52,7 @@ describe('an NCAA men\'s tournament as an event', () => {
   it('is complete once its championship is listed and every game is final, spanning the First Four to the championship', () => {
     expect(toNcaaTournamentEvent(SEASON_2025, bracket2025)).toEqual({
       externalId: 'ncaab-2025-tournament',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.BASKETBALL,
       name: 'NCAA Men\'s Tournament',
@@ -177,6 +179,7 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
   it('is an event of its own, seven rounds long from its round 0 First Four, and complete once its round 6 championship is final', () => {
     expect(toNcaaTournamentEvent(WOMENS_2025, womens2025)).toEqual({
       externalId: 'ncaaw-2025-tournament',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.BASKETBALL,
       name: 'NCAA Women\'s Tournament',

@@ -22,7 +22,7 @@
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { MatchSide, Sport } from '@poolmaster/shared/domain';
+import { MatchSide, ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderBracketMatch, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -108,6 +108,7 @@ export function toWorldCupEvent(scope: WorldCupScope, matches: readonly FifaMatc
   const status = eventStatusOf(matches.map((match) => PROGRESS_BY_STATE[match.status_state]), true);
   return {
     externalId: worldCupScopeId(scope),
+    idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.SOCCER,
     name: 'FIFA World Cup',

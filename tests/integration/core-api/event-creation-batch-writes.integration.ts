@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
@@ -67,6 +67,7 @@ function providerSlate(count: number, year: number) {
     const externalId = `slate-${randomUUID()}`;
     return {
       externalId,
+      idKind: ProviderEventIdKind.EVENT,
       name: `Open ${index + 1}`,
       venue: `Course ${index + 1}`,
       startDate,

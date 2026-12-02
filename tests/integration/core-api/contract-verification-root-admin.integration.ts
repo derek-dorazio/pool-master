@@ -122,7 +122,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 
@@ -160,6 +160,7 @@ class OperationalContractProvider implements SportDataProvider {
     return [
       {
         externalId: 'event-1',
+        idKind: ProviderEventIdKind.EVENT,
         providerId: this.providerId,
         sport: 'GOLF',
         name: 'Contract Masters',
@@ -182,6 +183,7 @@ class OperationalContractProvider implements SportDataProvider {
 
     return {
       externalId: 'event-1',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: this.providerId,
       sport: 'GOLF',
       name: 'Contract Masters',
@@ -288,7 +290,7 @@ class TourSlateContractProvider extends OperationalContractProvider {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
-      return { externalId, providerId: this.providerId, sport: 'GOLF', name, startDate, endDate, status: 'SCHEDULED', fieldLocked: false, providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }], providerLeagueCode };
+      return { externalId, idKind: ProviderEventIdKind.EVENT, providerId: this.providerId, sport: 'GOLF', name, startDate, endDate, status: 'SCHEDULED', fieldLocked: false, providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }], providerLeagueCode };
     };
     return [
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
