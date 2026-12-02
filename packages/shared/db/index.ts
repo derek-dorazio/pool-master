@@ -170,6 +170,7 @@ export type {
   SeasonSlotWithEvent,
   CoverableSeasonSlotRow,
   SyncedSlotsRecord,
+  SeasonSlotGameChoices,
   NameMatchedSlotsRecord,
   SlotNamePatternRepository,
   SlotNamePatternChoices,

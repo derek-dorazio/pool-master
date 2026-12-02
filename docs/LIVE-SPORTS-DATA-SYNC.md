@@ -258,7 +258,9 @@ places) is the slot's own: those games give the slot its dates, and the first on
 window confirms it. Any game in a window still places the event on its slot, so the event exists
 for its seeds to be placed, but a window holding only other games (a bowl between two unseeded
 schools on the first round's days, or anything before the seeds are placed) takes no dates and
-confirms nothing. Games no window holds are not synced and raise one `GAMES_UNPLACED` INFO finding
+confirms nothing. A window never places a game by its date (#2349): a game in it that is not
+between two of its seeds is placed only where a root admin confirmed it (*The rest of a phase*
+below), or nowhere. Games no slot places are not synced and raise one `GAMES_UNPLACED` INFO finding
 per league and Season, counting only games inside the Season's span, so a waiver covers one
 Season's known bowls and never a later Season's gap (inclusion only: the other bowls share the
 playoff's days). A Season the sync reads with a date-window slot that has no window, or a tentative one,
@@ -279,15 +281,23 @@ conference yet (the field sync writes a team's Season conference, so a new Seaso
 places nothing in them and raises one `CONFERENCE_TEAMS_MISSING` WARNING naming the slots, which
 resolves once each has teams.
 
-**The rest of a phase (#2154).** A slot whose mapping row is `REST_OF_PHASE` takes every game in
-its window that no other slot places, whoever plays it, and is matched after every other slot. Its
-window is its phase's span (NCAA Men's Football's bowls, from the Sunday after Army-Navy to the day
-after the CFP final) or a weekend of title games (its conference championships, in their own
-`POSTSEASON_CONFERENCE` phase). So a CFP game between two seeds on the CFP's field goes to its CFP
-slot, and every other postseason game to the bowls; a CFP game played before the seeds are placed
-goes to the bowls until they are, and the next sync places it in the CFP. These windows may hold
-other slots' windows. A rest-of-phase slot's own games give it its dates and confirm its tentative
-window, as a date-window slot's do. One provider event's games can reach several competitions (a
+**The rest of a phase: confirmed games (#2154, #2349).** A slot whose mapping row is `REST_OF_PHASE`
+(a season's bowls, a weekend of conference title games in their own `POSTSEASON_CONFERENCE` phase)
+holds exactly the games a root admin confirmed on it, never the games its dates hold: a feed that
+names no place for a game (college football's bowls and title games) cannot tell a title game from
+Army-Navy in the same weekend, or a bowl from a CFP game before its seats are set. A root admin, or
+the `set-bracket-seeds` skill through the same API, confirms each slot's games from the published
+schedule (`GET`/`PUT /api/v1/events/season-slots/{seasonSlotId}/games`), choosing from the
+Season's feed games with no code, read from the provider at that moment; the slot's window only
+proposes games (`proposed`). Until then a game is unplaced, under the Season's `GAMES_UNPLACED`
+finding. The next events sync (or Sync now) places exactly the confirmed games, which give the slot
+its dates and confirm its tentative window, and never moves one: a confirmed game whose teams a
+playoff slot's window then seats stays where it was confirmed and raises a
+`GAME_PLACEMENT_CONFLICT` WARNING naming the game, for the root admin to move it by hand. A
+confirmed game whose teams are not both in the slot's conference is unplaced. A slot's games are
+locked once the event playing it is released (409 `SPORT_EVENT_GAMES_LOCKED`). A CFP game is placed
+in its CFP slot only by its seats, so before they are set it is in no slot, and never in the bowls.
+One provider event's games can reach several competitions (a
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its
 own competition's slots. A competition's `eventGrouping` (#2182) says how its slots form events:
@@ -311,17 +321,17 @@ wrote onto week events, and each import of a slate deletes any other id an event
 slot still holds at that provider (an old week id such as `nfl-2026-week-5`, or
 `nfl-2026-postseason`), since it names nothing (`deleteProviderRefs`).
 
-**A rest-of-phase event's games and field (#2154).** Where the feed names its games (`gameIds` on
-each play), the sync records the games each rest-of-phase slot holds
-(`SportLeagueSeasonCompetitionSlotGameProviderMapping`, one row per game and provider mapping), and
-a later sync that places a game elsewhere moves it: a CFP game the bowls held before its seeds were
-placed leaves the bowls. A field sync then gives each event of the provider event what its slots
-take: an event playing a rest-of-phase slot gets those games, which its Matches are made from, and a
+**A rest-of-phase event's games and field (#2154, #2349).** A root admin's confirmations are the
+rows of `SportLeagueSeasonCompetitionSlotGameProviderMapping`, one per game and provider mapping,
+by the feed's game id (`gameIds` on each play); the events sync reads them and never writes them.
+Migration 037400 deleted the rows earlier syncs wrote by date, so every slot's games are confirmed
+afresh. A field sync then gives each event of the provider event what its slots
+take: an event playing a rest-of-phase slot gets its confirmed games, which its Matches are made from, and a
 field of their teams; an event playing only date-window slots gets no game and no new team (its
 Matches are its seeds' bracket); any other event gets the whole feed. A date-window slot records no
 games. While a rest-of-phase event is a draft, a team on its field with no game left in its slots is
-withdrawn (#2221), so a CFP team the bowls held before the seeds were placed leaves the bowls'
-field with its game; a team whose game comes back is made active again. A released event keeps
+withdrawn (#2221), so a team whose game a root admin takes off the slot leaves its field with its
+game; a team whose game comes back is made active again. A released event keeps
 every row, since a contest may already hold it, and each such team is a `FIELD_TEAM_WITHOUT_GAME`
 WARNING finding on the event, named by its feed id and name (#2223); the field sync that finds the
 team's game back in the slots, or the team withdrawn, resolves it.

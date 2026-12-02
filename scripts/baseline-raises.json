@@ -1551,6 +1551,24 @@
       "key": "relinkProviderRefs",
       "now": 0,
       "reason": "retired by #2338"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/season-slot-games.dto.ts",
+      "now": 1,
+      "reason": "#2349: the Season slot games response schema is exported for its integration test's contract verification, as other DTO files' response schemas are"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "namesGames",
+      "now": 0,
+      "reason": "retired by #2349"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leftOver",
+      "now": 0,
+      "reason": "retired by #2349"
     }
   ]
 }
