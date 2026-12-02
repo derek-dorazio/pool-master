@@ -2519,7 +2519,9 @@ model ContestEntryRoundMatchPrediction {
   /// The main-round Season seat a play-in feeds, picked as the seat, never as a play-in team (the
   /// NCAA's "16 South", whichever team wins the First Four; 10h.2f.2): the team that comes through
   /// the seat is the pick. Null for a team pick. The prediction service holds it to a fed seat of
-  /// the match's event's Season competition, which no scoped key can reach.
+  /// the match's event's Season competition, which no scoped key can reach. ON DELETE RESTRICT is
+  /// intended: a seat a pick names goes only with its event (a test slot's delete, a league's), and
+  /// the pick's match already restricts the event's delete, so the seat adds no new block.
   /// Source: MEMBER (the seat picked). Write: UPDATED.
   fedSeasonSeatId            String?                     @map("fed_season_seat_id") @db.Uuid
   /// The match side picked to win (#2046). There are no tie picks (#2016).
