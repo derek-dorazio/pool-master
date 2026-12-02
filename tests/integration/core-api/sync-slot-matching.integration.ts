@@ -995,7 +995,7 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     const open = await seats.seasonSlotSeats(firstRoundId);
     expect(open.editable).toBe(true);
     expect(new Set(open.teams.map((team) => team.participantId))).toEqual(new Set([league.participantOf.get('1'), league.participantOf.get('2')]));
-    await seats.setSeasonSlotSeats(firstRoundId, open.seats.map((each) => ({ seatId: each.id, participantId: league.participantOf.get(String(each.seed)) ?? null })), 'root-admin');
+    await seats.setSeasonSlotSeats(firstRoundId, open.seats.map((each) => ({ seatId: each.id, participantId: league.participantOf.get(String(each.seed)) ?? null, seedGroupId: null })), 'root-admin');
     await runSync(sync, league.sportLeagueId);
     expect(await eventSlots(league.sportLeagueId)).toContain(league.slotIds.get('POST:1'));
   });

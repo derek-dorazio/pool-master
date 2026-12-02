@@ -35,11 +35,31 @@ export function seatValuesOf(seats: SeasonSlotBracketSeatsDto): SeatValues {
   return Object.fromEntries(seats.seats.map((seat) => [seat.id, seat.participantId ?? '']));
 }
 
-/** The seats a Save sends: only those whose choice changed, blank as empty. */
-export function seatChanges(values: SeatValues, current: SeatValues): { seatId: string; participantId: string | null }[] {
-  return Object.entries(values).flatMap(([seatId, participantId]) => (
-    participantId === current[seatId] ? [] : [{ seatId, participantId: participantId === '' ? null : participantId }]
-  ));
+/** The groups form: each seat whose group the Season sets (a World Cup third's), by id, to its group, blank while unset. */
+export type SeatGroupValues = Record<string, string>;
+
+/** The groups form's values as the seats stand. */
+export function seatGroupValuesOf(seats: SeasonSlotBracketSeatsDto): SeatGroupValues {
+  return Object.fromEntries(seats.seats.filter((seat) => seat.groupSetPerSeason).map((seat) => [seat.id, seat.seedGroupId ?? '']));
+}
+
+/**
+ * The seats a Save sends: only those whose team, or group where the Season sets it, changed, blank
+ * as empty. A seat whose group the Season sets sends its group with its team.
+ */
+export function seatChanges(
+  values: SeatValues,
+  current: SeatValues,
+  groups: SeatGroupValues,
+  currentGroups: SeatGroupValues,
+): { seatId: string; participantId: string | null; seedGroupId?: string | null }[] {
+  return Object.entries(values).flatMap(([seatId, participantId]) => {
+    const group = groups[seatId];
+    const teamChanged = participantId !== current[seatId];
+    if (group === undefined) return teamChanged ? [{ seatId, participantId: participantId === '' ? null : participantId }] : [];
+    if (!teamChanged && group === currentGroups[seatId]) return [];
+    return [{ seatId, participantId: participantId === '' ? null : participantId, seedGroupId: group === '' ? null : group }];
+  });
 }
 
 /** How many of a slot's seats hold a team, as the slot dialog's Seeds fact says it: "12 of 16 set". */

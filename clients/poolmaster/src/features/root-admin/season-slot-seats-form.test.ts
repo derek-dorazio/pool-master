@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeasonSlotBracketSeatsDto } from '@/lib/api';
-import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatLabel, seatsFilledText, seatValuesOf } from './season-slot-seats-form';
+import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatGroupValuesOf, seatLabel, seatsFilledText, seatValuesOf } from './season-slot-seats-form';
 
 const seats: SeasonSlotBracketSeatsDto = {
   seasonSlotId: 'sf',
@@ -12,8 +12,8 @@ const seats: SeasonSlotBracketSeatsDto = {
   ],
   teams: [{ participantId: 'owls', name: 'Owls' }, { participantId: 'hawks', name: 'Hawks' }],
   seats: [
-    { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'owls' },
-    { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: 1, startingSideNumber: 2, participantId: null },
+    { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'owls' },
+    { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: 1, startingSideNumber: 2, participantId: null },
   ],
   playInLinks: [],
   providerSeeds: 'NOT_SENT',
@@ -27,7 +27,7 @@ describe('the Season slot seats form', () => {
   });
 
   it('labels a play-in seat with no seed line by its game and side', () => {
-    expect(seatLabel({ id: 'seat-3', seedGroupId: null, seed: null, matchNumber: 2, startingSideNumber: 1, participantId: null }, undefined)).toBe('Game 2 · side 1');
+    expect(seatLabel({ id: 'seat-3', seedGroupId: null, groupSetPerSeason: false, seed: null, matchNumber: 2, startingSideNumber: 1, participantId: null }, undefined)).toBe('Game 2 · side 1');
   });
 
   it('starts each seat at its team, blank while empty', () => {
@@ -36,11 +36,25 @@ describe('the Season slot seats form', () => {
 
   it('sends only the seats whose choice changed, a blanked seat as empty', () => {
     const current = seatValuesOf(seats);
-    expect(seatChanges({ 'seat-1': '', 'seat-2': 'hawks' }, current)).toEqual([
+    expect(seatChanges({ 'seat-1': '', 'seat-2': 'hawks' }, current, {}, {})).toEqual([
       { seatId: 'seat-1', participantId: null },
       { seatId: 'seat-2', participantId: 'hawks' },
     ]);
-    expect(seatChanges(current, current)).toEqual([]);
+    expect(seatChanges(current, current, {}, {})).toEqual([]);
+  });
+
+  it('starts a seat whose group the Season sets at its group, blank while unset, and gives other seats no group field', () => {
+    const withThird = { ...seats, seats: [...seats.seats, { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, startingSideNumber: 1, participantId: null }] };
+    expect(seatGroupValuesOf(withThird)).toEqual({ 'seat-3': '' });
+  });
+
+  it('sends a seat whose group the Season sets with its group beside its team when either changes, and nothing when neither does', () => {
+    const current = { 'seat-3': '' };
+    const currentGroups = { 'seat-3': '' };
+    expect(seatChanges({ 'seat-3': 'hawks' }, current, { 'seat-3': 'west' }, currentGroups)).toEqual([{ seatId: 'seat-3', participantId: 'hawks', seedGroupId: 'west' }]);
+    expect(seatChanges({ 'seat-3': 'hawks' }, { 'seat-3': 'hawks' }, { 'seat-3': 'region-1' }, { 'seat-3': 'west' })).toEqual([{ seatId: 'seat-3', participantId: 'hawks', seedGroupId: 'region-1' }]);
+    expect(seatChanges({ 'seat-3': '' }, { 'seat-3': 'hawks' }, { 'seat-3': '' }, { 'seat-3': 'west' })).toEqual([{ seatId: 'seat-3', participantId: null, seedGroupId: null }]);
+    expect(seatChanges(current, current, currentGroups, currentGroups)).toEqual([]);
   });
 
   it('says how many of the slot\'s seats hold a team', () => {
