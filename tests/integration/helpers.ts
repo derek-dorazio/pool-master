@@ -384,7 +384,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(requestJobStart);
   testApp.register(healthPlugin);
   testApp.register(etagPlugin);
-  testApp.register(authGuard);
+  testApp.register(authGuard, { users: new PrismaUserRepository(prisma) });
   testApp.setErrorHandler(globalErrorHandler);
 
   // The ingestion, platform and mail services index.ts builds, without the background scheduler.

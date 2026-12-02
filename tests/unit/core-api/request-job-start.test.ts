@@ -12,6 +12,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { buildMembership } from '../../factories';
 import { fakeLeagueMembershipRepo } from '../../support/repo-fakes';
 import { inMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
+import { authUserReads } from '../../support/auth-user-reads';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -23,8 +24,12 @@ process.env.JWT_SECRET = JWT_SECRET;
 
 const LEAGUE_ID = '00000000-0000-4000-8000-000000000010';
 
+/** Root-admin authority is read from the user row (access rule A10, #2407): these are the root admins. */
+const rootAdmins = new Set<string>();
+
 function bearer(userId: string, isRootAdmin: boolean): Record<string, string> {
-  const token = jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
+  if (isRootAdmin) rootAdmins.add(userId);
+  const token = jwt.sign({ sub: userId, email: `${userId}@example.test` } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
   return { authorization: `Bearer ${token}` };
 }
 
@@ -44,7 +49,7 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   const errors: Error[] = [];
   app.addHook('onError', async (_request, _reply, error) => { errors.push(error); });
   await app.register(requestJobStart);
-  await app.register(authGuard);
+  await app.register(authGuard, { users: authUserReads(rootAdmins) });
   app.post('/admin/things', { onRequest: requireRootAdmin }, queueOne);
   app.post('/leagues/:id/tools', { preHandler: requireCommissioner(memberships) }, queueOne);
   app.post('/leagues/:id/admin-tools', { onRequest: requireRootAdmin, preHandler: requireCommissioner(memberships) }, queueOne);

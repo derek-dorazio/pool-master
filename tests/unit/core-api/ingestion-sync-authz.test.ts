@@ -14,19 +14,19 @@ import type { IngestionService } from '../../../packages/core-api/src/modules/in
 import type { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import type { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { SyncRequestValidationError } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
+import { authUserReads } from '../../support/auth-user-reads';
 
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
 
-/**
- * #213 (access rule A10) — root-admin authority is a signed claim, so the token carries it. It
- * used to come from a mocked `user.findUnique` row while the token said nothing, which is the
- * arrangement the rule replaced.
- */
+/** Root-admin authority is read from the user row (access rule A10, #2407): these are the root admins. */
+const rootAdmins = new Set<string>();
+
 function authHeaders(userId: string, isRootAdmin: boolean): Record<string, string> {
+  if (isRootAdmin) rootAdmins.add(userId);
   const token = jwt.sign(
-    { sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload,
+    { sub: userId, email: `${userId}@example.test` } satisfies jwt.JwtPayload,
     JWT_SECRET,
     { expiresIn: '15m' },
   );
@@ -61,7 +61,7 @@ async function buildIngestionSyncApp() {
   app.setErrorHandler(globalErrorHandler);
   // Registered as the app registers it: the module's `requireRootAdmin` hook runs at
   // onRequest, and the auth guard's preHandler sets the user the handlers read.
-  await app.register(authGuard);
+  await app.register(authGuard, { users: authUserReads(rootAdmins) });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService: providerService as unknown as IngestionService,

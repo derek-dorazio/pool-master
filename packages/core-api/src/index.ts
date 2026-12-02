@@ -368,7 +368,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(healthPlugin);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
   app.register(etagPlugin);
-  app.register(authGuard);
+  app.register(authGuard, { users: new PrismaUserRepository(prisma) });
   app.register(requestLoggingContext);
   app.setErrorHandler(globalErrorHandler);
 

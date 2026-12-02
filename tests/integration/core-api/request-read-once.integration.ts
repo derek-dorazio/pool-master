@@ -100,6 +100,7 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_seasons', 1],
   ['SELECT sport_leagues', 1],
   ['SELECT sports', 1], // a sport is read through its event's Season and league since #2042 (#2089)
+  ['SELECT users', 1], // the caller's root-admin flag, from their user row (#2407)
   // The match, its Game 1, each side's outcome and each side's score (#2046).
   ['UPDATE sport_event_round_match_game_side_results', 2],
   ['UPDATE sport_event_round_match_games', 1],
@@ -140,6 +141,7 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_seasons', 2],
   ['SELECT sport_leagues', 2],
   ['SELECT sports', 2], // a sport is read through its event's Season and league since #2042 (#2089)
+  ['SELECT users', 1], // the caller's root-admin flag, from their user row (#2407)
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
 ];
@@ -423,7 +425,7 @@ describe('Opening a contest (#1355)', () => {
   ['SELECT sport_league_seasons', 3], // a sport is read through each contest read's event's Season and league (#2042, #2004)
       ['SELECT sport_leagues', 4],
       ['SELECT sports', 3], // contest setup's reader no longer reads the sport rows: whether an event plays matches is its slots' (#2008)
-      ['SELECT users', 1],
+      ['SELECT users', 2], // the caller's root-admin flag (#2407), and the contest's own read of users
       ['UPDATE contests', 1],
     ]);
   });
@@ -834,6 +836,7 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],
+  ['SELECT users', 1], // the caller's root-admin flag, from their user row (#2407)
   ['UPDATE sport_events', 1],
   ['UPDATE sport_league_season_competition_slots', 1], // the slot a root admin set, guarded by the status it was read in
 ];

@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { requireRootAdmin } from '../../../packages/core-api/src/core/root-admin-guard';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
+import { authUserReads } from '../../support/auth-user-reads';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -14,14 +15,15 @@ process.env.JWT_SECRET = JWT_SECRET;
 // a non-admin is refused with 403 even when the request would fail validation.
 
 function bearer(isRootAdmin: boolean): Record<string, string> {
-  const token = jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
+  const userId = isRootAdmin ? 'root-1' : 'user-1';
+  const token = jwt.sign({ sub: userId, email: `${userId}@example.test` } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
   return { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
 }
 
 async function buildApp() {
   const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard);
+  await app.register(authGuard, { users: authUserReads(['root-1']) });
   app.post('/things/:id', {
     onRequest: requireRootAdmin,
     schema: {

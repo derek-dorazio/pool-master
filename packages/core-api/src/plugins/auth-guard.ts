@@ -17,6 +17,7 @@ import {
   readCsrfCookie,
 } from '../core/session-cookies';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
+import type { UserRepository } from '@poolmaster/shared/db';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -29,10 +30,21 @@ export interface AuthUser {
   sessionId: string | null;
 }
 
+/** Where the guards read a caller's root-admin flag (A10): the user row, once per request. */
+export type AuthUserReads = Pick<UserRepository, 'findById'>;
+
+export interface AuthGuardOptions {
+  users: AuthUserReads;
+}
+
 // Extend Fastify request to carry auth context
 declare module 'fastify' {
   interface FastifyRequest {
     authUser?: AuthUser;
+  }
+  interface FastifyInstance {
+    /** The auth guard's user reads, for the route-level guards that run before it. */
+    authUserReads: AuthUserReads;
   }
 }
 
@@ -160,6 +172,9 @@ export function readRequestAccessToken(request: FastifyRequest): string | undefi
     : readAccessCookie(request.headers.cookie);
 }
 
+/** Who an access token names: its subject, email and session. */
+export type AccessTokenClaims = Omit<AuthUser, 'isRootAdmin'>;
+
 /**
  * Verifies an access token and returns the user it names. Throws when it is invalid or expired,
  * or when it does not name a user (#153).
@@ -168,15 +183,16 @@ export function readRequestAccessToken(request: FastifyRequest): string | undefi
  * signature-valid token without them used to become an authenticated request with an `undefined`
  * user id, which Prisma reads as "omit this filter" — a widened query rather than an error. Every
  * caller turns the throw into a 401.
+ *
+ * The token's `isRootAdmin` claim is not read (#2407): root admin is read from the user row.
  */
-export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
+export function verifyAccessToken(accessToken: string, jwtSecret: string): AccessTokenClaims {
   const payload = jwt.verify(accessToken, jwtSecret);
   if (typeof payload === 'string') {
     throw new Error('Access token payload is not an object');
   }
-  const { sub, email, isRootAdmin, sid } = payload as JwtPayload & {
+  const { sub, email, sid } = payload as JwtPayload & {
     email?: unknown;
-    isRootAdmin?: unknown;
     sid?: unknown;
   };
   if (typeof sub !== 'string' || sub === '') {
@@ -188,32 +204,45 @@ export function verifyAccessToken(accessToken: string, jwtSecret: string): AuthU
   return {
     userId: sub,
     email,
-    isRootAdmin: isRootAdmin === true,
     sessionId: typeof sid === 'string' ? sid : null,
   };
+}
+
+/**
+ * The token's user with their root-admin flag read from their user row (A10, #2407), so a
+ * demotion takes effect on the next request rather than when the access token expires. The read
+ * is the request's memoised user read, shared with every later read of the same user.
+ */
+export async function withRootAdminFlag(claims: AccessTokenClaims, users: AuthUserReads): Promise<AuthUser> {
+  const user = await users.findById(claims.userId);
+  return { ...claims, isRootAdmin: user?.isRootAdmin === true };
 }
 
 // ---------------------------------------------------------------------------
 // Plugin
 // ---------------------------------------------------------------------------
 
-function authGuardPlugin(fastify: FastifyInstance): void {
+function authGuardPlugin(fastify: FastifyInstance, opts: AuthGuardOptions): void {
   // pool-master-rop.76.1 — single bootstrap source, throws if unset.
   const jwtSecret = readJwtSecret();
 
   fastify.decorateRequest('authUser', undefined);
+  fastify.decorate('authUserReads', opts.users);
 
-  function tryAttachOptionalAuthUser(request: FastifyRequest) {
+  async function tryAttachOptionalAuthUser(request: FastifyRequest) {
     const accessToken = readRequestAccessToken(request);
     if (!accessToken) {
       return;
     }
 
+    let claims: AccessTokenClaims;
     try {
-      request.authUser = verifyAccessToken(accessToken, jwtSecret);
+      claims = verifyAccessToken(accessToken, jwtSecret);
     } catch {
       // Optional auth binding should never block a public route.
+      return;
     }
+    request.authUser = await withRootAdminFlag(claims, opts.users);
   }
 
   fastify.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
@@ -221,7 +250,7 @@ function authGuardPlugin(fastify: FastifyInstance): void {
 
     if (isPublicRoute(request.method, request.url)) {
       if (PUBLIC_ROUTE_OPTIONAL_AUTH_PATTERNS.some((pattern) => pattern.test(signature))) {
-        tryAttachOptionalAuthUser(request);
+        await tryAttachOptionalAuthUser(request);
       }
       return;
     }
@@ -232,19 +261,9 @@ function authGuardPlugin(fastify: FastifyInstance): void {
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
 
+    let claims: AccessTokenClaims;
     try {
-      const authUser = verifyAccessToken(accessToken, jwtSecret);
-
-      const usingCookieSession = !authHeader?.startsWith('Bearer ');
-      if (usingCookieSession && isStateChangingMethod(request.method)) {
-        const csrfCookie = readCsrfCookie(request.headers.cookie);
-        const csrfHeader = request.headers['x-csrf-token'];
-        if (!csrfCookie || csrfHeader !== csrfCookie) {
-          return sendError(reply, 403, 'AUTH_CSRF_INVALID', 'Missing or invalid CSRF token');
-        }
-      }
-
-      request.authUser = authUser;
+      claims = verifyAccessToken(accessToken, jwtSecret);
     } catch {
       return sendError(
         reply,
@@ -253,6 +272,17 @@ function authGuardPlugin(fastify: FastifyInstance): void {
         'Invalid or expired access token',
       );
     }
+
+    const usingCookieSession = !authHeader?.startsWith('Bearer ');
+    if (usingCookieSession && isStateChangingMethod(request.method)) {
+      const csrfCookie = readCsrfCookie(request.headers.cookie);
+      const csrfHeader = request.headers['x-csrf-token'];
+      if (!csrfCookie || csrfHeader !== csrfCookie) {
+        return sendError(reply, 403, 'AUTH_CSRF_INVALID', 'Missing or invalid CSRF token');
+      }
+    }
+
+    request.authUser = await withRootAdminFlag(claims, opts.users);
   });
 }
 

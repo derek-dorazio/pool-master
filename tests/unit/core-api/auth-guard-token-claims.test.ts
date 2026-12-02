@@ -3,6 +3,7 @@ import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/stri
 import jwt from 'jsonwebtoken';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard, requireAuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
+import { authUserReads } from '../../support/auth-user-reads';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -19,7 +20,7 @@ function bearer(payload: object): Record<string, string> {
 async function buildApp() {
   const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard);
+  await app.register(authGuard, { users: authUserReads() });
   app.get('/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));
   // A route the guard skips, so the handler runs with no user: the case `requireAuthUser` covers.
   app.get('/health/whoami', async (request) => ({ userId: requireAuthUser(request).userId }));

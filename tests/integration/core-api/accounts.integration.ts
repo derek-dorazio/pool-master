@@ -725,7 +725,7 @@ describe('account lifecycle', () => {
 });
 
 describe('the root-admin role', () => {
-  it('grants the role without signing anyone out, takes effect on the next sign-in, and revokes sessions on removal', async () => {
+  it('grants the role without signing anyone out and takes effect on the session they hold, then revokes sessions on removal and refuses that session at once', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const session = await signedIn();
     const setRole = (isRootAdmin: boolean) => getApp().inject({
@@ -734,22 +734,15 @@ describe('the root-admin role', () => {
       headers: admin.headers,
       payload: { isRootAdmin },
     });
+    const customers = () => getApp().inject({ method: 'GET', url: '/api/v1/customers/users', headers: session.bearer });
 
     expect((await setRole(true)).statusCode).toBe(200);
     expect(await liveRefreshTokens(session.userId)).toBe(1);
-    const stillOldToken = await getApp().inject({ method: 'GET', url: '/api/v1/customers/users', headers: session.bearer });
-    const relogin = (await login(session.identity.email)).json<AuthResponse>();
-    const withNewToken = await getApp().inject({
-      method: 'GET',
-      url: '/api/v1/customers/users',
-      headers: { authorization: `Bearer ${relogin.tokens.accessToken}` },
-    });
-
-    expect(stillOldToken.statusCode).toBe(403);
-    expect(withNewToken.statusCode).toBe(200);
+    expect((await customers()).statusCode).toBe(200);
 
     expect((await setRole(false)).statusCode).toBe(200);
     expect(await liveRefreshTokens(session.userId)).toBe(0);
+    expect((await customers()).statusCode).toBe(403);
   });
 
   it('refuses a user who is not a root admin granting themselves the role with 403', async () => {

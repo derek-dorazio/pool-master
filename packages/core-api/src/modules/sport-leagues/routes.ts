@@ -4,7 +4,7 @@
  * event list, filtered by sport league and Season. Before #236 the same operations were reachable
  * only as `adminGetGolfLeagueRoster` and siblings, golf-named doors onto cross-sport
  * services. Reads need a signed-in user, except the list, which the public How to Play page reads;
- * writes need the root-admin claim (A10).
+ * writes need a root admin (A10).
  */
 import type { FastifyInstance } from 'fastify';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
