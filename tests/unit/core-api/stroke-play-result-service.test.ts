@@ -9,6 +9,8 @@ import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
+import { expectDefined } from '../../support/expect-defined';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -34,7 +36,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
   const benEntry = store.addToField(event.id, ben.id);
   const domainEvents = new RecordingDomainEvents();
   const fieldGames = store.fieldGameRepo();
-  const service = new StrokePlayResultService({
+  const service = new StrokePlayResultService({ ...NO_SETTLED_SLOTS,
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -363,7 +365,7 @@ describe('StrokePlayResultService — provider sync', () => {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-ben', participantId: ben.id, sportLeagueId: ben.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt });
     const logger = fakeLogger();
     const fieldGames = store.fieldGameRepo();
-    const service = new StrokePlayResultService({ domainEvents: testDomainEvents(),
+    const service = new StrokePlayResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -711,7 +713,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
 
   it('wakes no runner when the write carrying the rebuild fails, and the failure reaches the caller', async () => {
     const { store, event, anaEntry, domainEvents, fieldGames } = setup();
-    const failing = new StrokePlayResultService({
+    const failing = new StrokePlayResultService({ ...NO_SETTLED_SLOTS,
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -725,5 +727,37 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
     await expect(failing.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }])).rejects.toThrow('results write failed');
     expect(domainEvents.handedOutSportEventIds).toEqual([event.id]);
     expect(domainEvents.changedSportEventIds).toEqual([]);
+  });
+});
+
+describe('StrokePlayResultService — a round changed after its slot settled (18.B)', () => {
+  it('hands each changed round\'s slot to the settled-slot step before the write, and nothing for a round sent again unchanged', async () => {
+    const { store, event, anaEntry, domainEvents, fieldGames } = setup();
+    const named: string[][] = [];
+    const service = new StrokePlayResultService({
+      events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
+      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
+      settledSlots: { raiseIfSettled: (_sportEventId, seasonSlotIds) => { named.push([...seasonSlotIds]); return Promise.resolve(); } },
+    });
+    const round1Slot = expectDefined((await store.roundRepo().findBySportEvent(event.id)).find((round) => round.roundNumber === 1), 'round 1').slot.seasonSlotId;
+
+    await service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }]);
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2 });
+    await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 71, scoreToPar: -1 });
+
+    expect(named).toEqual([[round1Slot], [], [round1Slot]]);
+  });
+
+  it('writes no round when the settled-slot step fails, and the failure reaches the caller', async () => {
+    const { store, event, anaEntry, domainEvents, fieldGames } = setup();
+    const service = new StrokePlayResultService({
+      events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
+      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, domainEvents,
+      settledSlots: { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) },
+    });
+
+    await expect(service.applyRoundScores(event.id, 1, [{ participantId: anaEntry.participantId, ...row() }])).rejects.toThrow('findings write failed');
+
+    expect(store.fieldSideRows).toEqual([]);
   });
 });

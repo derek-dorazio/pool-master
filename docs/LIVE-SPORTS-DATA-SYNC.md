@@ -614,12 +614,16 @@ tournament's final call), the slot stays COMPLETED and the event gets one
 `SLOT_CHANGED_AFTER_COMPLETED` WARNING for a root admin, who corrects it through Re-settle
 (`isSlotChangedAfterCompleted` in `packages/shared/domain/slot-status.ts`).
 
-**Result changed after settlement (18.B).** A score corrected on a final Match whose slot stays
-COMPLETED (24-21 becomes 24-20) is stored, from the feed or a root admin alike, by the Match result
-writer (`MatchResultService.recordResult`). The slot's settled standings stay as they were, and
-the writer raises one `RESULT_CHANGED_AFTER_SETTLEMENT` WARNING naming the slot, for a root admin
-to re-settle. A result saved again unchanged, or corrected while its slot is still being played,
-raises nothing: that slot settles with the corrected result on its own.
+**Result changed after settlement (18.B).** A result changed in a slot that stays COMPLETED is
+stored, from the feed or a root admin alike, by its family's writer: a score corrected on a final
+Match (24-21 becomes 24-20, `MatchResultService.recordResult`), a golf round's strokes corrected
+(`StrokePlayResultService`), or a race's finishing order changed by the stewards
+(`RaceResultService`, the admin's order and the feed's sessions). The slot's settled standings stay
+as they were, and each writer, before its write, takes the one settled-slot step
+(`SettledSlotCorrections.raiseIfSettled`, one slot read): it raises one
+`RESULT_CHANGED_AFTER_SETTLEMENT` WARNING naming each COMPLETED slot the change is in, for a root
+admin to re-settle. A result saved again unchanged, or changed while its slot is still being
+played, raises nothing: that slot settles with the change on its own.
 
 ### Webhooks
 
