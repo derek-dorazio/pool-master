@@ -205,6 +205,18 @@ describe('the sync findings table', () => {
     expect(found?.participant).toEqual({ id: kept.id, name: 'Kept Team' });
   });
 
+  it('refuses, in the database, a finding naming a team or a Season slot of another league than its own', async () => {
+    const prisma = getPrisma();
+    const [own, other] = [await golfLeague(), await golfLeague()];
+    const team = await prisma.participant.create({ data: { sportLeagueId: other.id, name: 'Other League Team', participantType: 'TEAM' }, select: { id: true } });
+    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Other League Slot', startDate: NOW }, select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true } });
+    const slot = await linkTestSlot(prisma, event);
+    const data = { severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: own.id, firstSeenAt: NOW, lastSeenAt: NOW, statusChangedAt: NOW };
+
+    await expect(prisma.providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: team.id } })).rejects.toThrow(/provider_sync_findings_participant_id_fkey/);
+    await expect(prisma.providerSyncFinding.create({ data: { ...data, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: slot } })).rejects.toThrow(/provider_sync_findings_season_slot_id_fkey/);
+  });
+
   it('refuses a waived finding with no note, as its check constraint says', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();

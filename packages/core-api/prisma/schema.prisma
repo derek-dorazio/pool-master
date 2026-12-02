@@ -4823,8 +4823,10 @@ model ProviderSyncFinding {
   provider        Provider?        @relation(fields: [providerId], references: [id], onDelete: Cascade)
   syncRun         ProviderSyncRun? @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
   statusChangedBy User?            @relation("SyncFindingStatusChangedBy", fields: [statusChangedByUserId], references: [id], onDelete: SetNull)
-  participant     Participant?                       @relation(fields: [participantId], references: [id], onDelete: Cascade)
-  seasonSlot      SportLeagueSeasonCompetitionSlot?  @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
+  /// Scoped to the finding's league: the team is one of its league's participants (#2332).
+  participant     Participant?                       @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_participant_id_fkey")
+  /// Scoped to the finding's league: the slot is one of its league's Season slots (#2332).
+  seasonSlot      SportLeagueSeasonCompetitionSlot?  @relation(fields: [sportLeagueId, seasonSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_season_slot_id_fkey")
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
