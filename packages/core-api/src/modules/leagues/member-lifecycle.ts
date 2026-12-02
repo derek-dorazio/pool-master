@@ -78,33 +78,36 @@ export async function inactivateLeagueMemberUnit(
 }
 
 /**
- * Refuses an operation that would leave a league with no active commissioner (#218).
+ * Refuses a write that would leave a league with no active commissioner (#218): `leavingUserIds`
+ * are the members the write demotes or removes, and it is refused when they include an active
+ * commissioner and no other active commissioner stays.
  *
- * Shared because two operations can now end a league membership: a commissioner removing a
- * member outright, and an owner or commissioner removing a squad co-owner — and a co-owner can
- * be the league's last commissioner, sitting on somebody else's squad. One rule, one place.
+ * The one home of the rule (#2409). It runs inside the write's own transaction, through that
+ * transaction's membership repository: it takes the league's row lock before it reads the
+ * commissioners, so two commissioners demoting each other at the same moment take turns and the
+ * second is refused, instead of both passing and leaving the league with none. Role changes,
+ * member removal (leaving included), team inactivation, co-owner removal and owner replacement
+ * all call it.
  */
-export async function requireAnotherActiveCommissioner(input: {
+export async function requireCommissionerLeft(input: {
   leagueId: string;
-  targetUserId: string;
-  membershipRepo: LeagueMembershipRepository;
+  leavingUserIds: readonly string[];
+  /** The write's transaction's repository. */
+  leagueMemberships: Pick<LeagueMembershipRepository, 'lockLeague' | 'findByLeague'>;
   logger?: FastifyBaseLogger;
 }): Promise<void> {
-  const memberships = await input.membershipRepo.findByLeague(input.leagueId);
-  const remaining = memberships.filter(
-    (membership) =>
-      membership.status === LeagueMembershipStatus.ACTIVE &&
-      membership.role === LeagueRole.COMMISSIONER &&
-      membership.userId !== input.targetUserId,
-  );
-
-  if (remaining.length === 0) {
-    input.logger?.warn({
-      action: 'leagueMemberLifecycle.ensureCommissioner.missingReplacement',
-      data: { leagueId: input.leagueId, targetUserId: input.targetUserId },
-    }, 'Rejected operation because it would remove the last active commissioner');
-    throw new LastCommissionerError();
-  }
+  await input.leagueMemberships.lockLeague(input.leagueId);
+  const leaving = new Set(input.leavingUserIds);
+  // findByLeague answers ACTIVE memberships only, read fresh through the transaction.
+  const commissioners = (await input.leagueMemberships.findByLeague(input.leagueId))
+    .filter((membership) => membership.role === LeagueRole.COMMISSIONER);
+  if (!commissioners.some((membership) => leaving.has(membership.userId))) return;
+  if (commissioners.some((membership) => !leaving.has(membership.userId))) return;
+  input.logger?.warn({
+    action: 'leagueMemberLifecycle.ensureCommissioner.missingReplacement',
+    data: { leagueId: input.leagueId, leavingUserIds: [...leaving] },
+  }, 'Rejected operation because it would remove the last active commissioner');
+  throw new LastCommissionerError();
 }
 
 /** Thrown when an operation would leave a league with no active commissioner. */

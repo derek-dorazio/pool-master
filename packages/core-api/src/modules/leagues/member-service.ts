@@ -12,7 +12,7 @@ import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
   inactivateLeagueMemberUnit,
   LastCommissionerError,
-  requireAnotherActiveCommissioner,
+  requireCommissionerLeft,
 } from './member-lifecycle';
 import { revokePendingOwnerInvitations } from '../squads/owner-membership';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -80,16 +80,18 @@ export class MemberService {
         'LEAGUE_MEMBER_INACTIVE',
       );
     }
-    if (
-      membership.role === LeagueRole.COMMISSIONER &&
-      input.newRole !== LeagueRole.COMMISSIONER
-    ) {
-      await this.ensureAnotherActiveCommissioner(input.leagueId, membership.userId);
-    }
-    const updates: Partial<LeagueMembership> = {
-      role: input.newRole,
-    };
-    const updatedMembership = await this.membershipRepo.update(membership.id, updates);
+    const demotesCommissioner = membership.role === LeagueRole.COMMISSIONER && input.newRole !== LeagueRole.COMMISSIONER;
+    const updatedMembership = await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+      if (demotesCommissioner) {
+        await requireCommissionerLeft({
+          leagueId: input.leagueId,
+          leavingUserIds: [membership.userId],
+          leagueMemberships: repos.leagueMemberships,
+          logger: this.logger,
+        });
+      }
+      return repos.leagueMemberships.update(membership.id, { role: input.newRole });
+    }));
     this.logger?.info({
       action: 'leagueMember.changeRole.success',
       data: {
@@ -122,10 +124,15 @@ export class MemberService {
       }, 'Cannot remove inactive league member');
       throw new MemberOperationError('Member is already inactive', 'LEAGUE_MEMBER_ALREADY_INACTIVE');
     }
-    if (membership.role === LeagueRole.COMMISSIONER) {
-      await this.ensureAnotherActiveCommissioner(leagueId, membership.userId);
-    }
-    await this.membershipTransaction.run(async (repos) => {
+    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+      if (membership.role === LeagueRole.COMMISSIONER) {
+        await requireCommissionerLeft({
+          leagueId,
+          leavingUserIds: [membership.userId],
+          leagueMemberships: repos.leagueMemberships,
+          logger: this.logger,
+        });
+      }
       const { inactivatedSquadId } = await inactivateLeagueMemberUnit({
         leagueId,
         userId,
@@ -142,29 +149,17 @@ export class MemberService {
           logger: this.logger,
         });
       }
-    });
+    }));
     this.logger?.info({
       action: 'leagueMember.remove.success',
       data: { leagueId, userId },
     }, 'Removed league member');
   }
 
-  /**
-   * #218 — delegates to the shared rule in `member-lifecycle.ts`, translating its error into this
-   * module's `MemberOperationError` so the route's error mapping is unchanged. Squad co-owner
-   * removal can now also end a league membership, so the rule needed one home.
-   */
-  private async ensureAnotherActiveCommissioner(
-    leagueId: string,
-    targetUserId: string,
-  ): Promise<void> {
+  /** The shared last-commissioner refusal (#218), raised as this module's operation error. */
+  private async refusingLastCommissioner<T>(work: () => Promise<T>): Promise<T> {
     try {
-      await requireAnotherActiveCommissioner({
-        leagueId,
-        targetUserId,
-        membershipRepo: this.membershipRepo,
-        logger: this.logger,
-      });
+      return await work();
     } catch (err) {
       if (err instanceof LastCommissionerError) {
         throw new MemberOperationError(err.message, err.code);
