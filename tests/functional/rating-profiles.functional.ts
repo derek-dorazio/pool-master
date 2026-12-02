@@ -1,6 +1,6 @@
-import { getSportLeague, listPlatformRatingProfiles, rerunProviderSyncFindingRatings, updatePlatformRatingProfile, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
+import { getSportLeague, listPlatformRatingProfiles, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/shared/generated/hey-api';
 import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
-import { PlatformRatingProfileListResponseSchema, PlatformRatingProfileResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
+import { PlatformRatingProfileListResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { deleteTestSportLeagues } from '../support/test-slots';
@@ -9,16 +9,14 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { insertTestSportLeague } from '../support/test-sport-league';
 
 // The rating profiles (#2028) through the generated SDK: the root admin reads the seeded profile,
-// sets a test profile's numbers, a sport league names one, and Re-run on a missing rating history
+// which nothing can change, a sport league names one, and Re-run on a missing rating history
 // finding queues the league's rating.
 
 const RUN = `rating-profiles-${Date.now()}`;
 const sportLeagueIds: string[] = [];
-const platformRatingProfileIds: string[] = [];
 
 afterAll(async () => {
   await deleteTestSportLeagues(getFunctionalPrisma(), sportLeagueIds);
-  await getFunctionalPrisma().platformRatingProfile.deleteMany({ where: { id: { in: platformRatingProfileIds } } });
   await cleanupFunctionalData();
   await disconnectFunctionalPrisma();
 });
@@ -30,21 +28,13 @@ async function rootAdminClient() {
 }
 
 describe('SDK Functional: rating profiles, a sport league\'s pick of one, and Re-run', () => {
-  it('lists the seeded profile and the number ranges, sets a profile\'s numbers, and refuses numbers that drop every Game with 422', async () => {
+  it('lists the seeded STANDARD profile with its numbers', async () => {
     const c = await rootAdminClient();
-    const { id } = await getFunctionalPrisma().platformRatingProfile.create({
-      data: { code: `TEST_${RUN.toUpperCase().replaceAll('-', '_')}`, description: 'A profile for this test.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 },
-    });
-    platformRatingProfileIds.push(id);
 
     const listed = expectMatchesSchema(PlatformRatingProfileListResponseSchema, (await listPlatformRatingProfiles({ client: c })).data);
-    const updated = await updatePlatformRatingProfile({ client: c, path: { profileId: id }, body: { gamesCounted: 5, lowestDropped: 2, baselineFillPercent: 75 } });
-    const refused = await updatePlatformRatingProfile({ client: c, path: { profileId: id }, body: { gamesCounted: 2, lowestDropped: 2, baselineFillPercent: 75 } });
+    const standard = expectDefined(listed.platformRatingProfiles.find((profile) => profile.code === 'STANDARD'));
 
-    expect(expectDefined(listed.platformRatingProfiles.find((profile) => profile.code === 'STANDARD'))).toMatchObject({ gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 });
-    expect(listed.numberRanges.baselineFillPercent).toEqual({ min: 0, max: 100 });
-    expect(expectMatchesSchema(PlatformRatingProfileResponseSchema, updated.data).platformRatingProfile).toMatchObject({ gamesCounted: 5, lowestDropped: 2, baselineFillPercent: 75 });
-    expectFunctionalError(refused, { status: 422, code: 'PLATFORM_RATING_PROFILE_INVALID' });
+    expect(standard).toMatchObject({ gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 });
   });
 
   it('names a rating profile for a sport league and reads it back, then names none', async () => {

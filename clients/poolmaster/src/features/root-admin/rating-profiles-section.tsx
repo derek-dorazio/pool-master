@@ -35,9 +35,9 @@ const columns = [
 ];
 
 /**
- * The Profiles page's rating profiles (#2028): one grid, a row opening its view, whose Edit sets
- * the profile's three numbers. A migration seeds them, so there is no New or Delete; a sport league
- * picks one in its settings.
+ * The Profiles page's rating profiles (#2028): one grid, a row opening its view. A migration seeds
+ * them and nothing edits one (#2364), so there is no New, Edit or Delete; a sport league picks one in
+ * its settings.
  */
 export function PlatformRatingProfilesSection() {
   const profilesQuery = usePlatformRatingProfilesQuery();
@@ -51,8 +51,7 @@ export function PlatformRatingProfilesSection() {
         query={profilesQuery}
         testId="root-admin-rating-profiles-state"
       >
-        {({ platformRatingProfiles, numberRanges }) => {
-          // The saved profile is read from the list again, so the view shows the new numbers.
+        {({ platformRatingProfiles }) => {
           const viewing = platformRatingProfiles.find((profile) => profile.id === viewingId);
           return (
             <>
@@ -68,7 +67,7 @@ export function PlatformRatingProfilesSection() {
                 urlKey="platformRatingProfiles"
               />
               {viewing === undefined ? null : (
-                <RatingProfileDialog onClose={() => setViewingId(null)} profile={viewing} ranges={numberRanges} />
+                <RatingProfileDialog onClose={() => setViewingId(null)} profile={viewing} />
               )}
             </>
           );

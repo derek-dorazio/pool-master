@@ -1168,7 +1168,6 @@ export const enUS = {
     PLATFORM_PRICING_PROFILE_NOT_FOUND: 'Pricing profile not found.',
     PLATFORM_SCORING_PROFILE_NOT_FOUND: 'Scoring profile not found.',
     PLATFORM_RATING_PROFILE_NOT_FOUND: 'Rating profile not found.',
-    PLATFORM_RATING_PROFILE_INVALID: 'These rating numbers can\'t be used together.',
     PLATFORM_TIER_PROFILE_CODE_TAKEN: 'A tier profile already uses that code.',
     PLATFORM_TIER_PROFILE_INVALID: 'A capped last tier needs the most it takes, and one that takes everyone left has no cap.',
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',

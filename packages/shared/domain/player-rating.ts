@@ -60,15 +60,3 @@ export interface PlatformRatingProfile extends RatingProfileNumbers {
   /** Plain English for agents and root admins. */
   description: string;
 }
-
-/**
- * Why a rating profile's numbers can't be used together, or null when they can: the window must
- * keep at least one value after dropping (`lowestDropped < gamesCounted`). Each number's own range
- * is the API schema's to hold.
- */
-export function ratingProfileProblem(numbers: RatingProfileNumbers): string | null {
-  if (numbers.lowestDropped >= numbers.gamesCounted) {
-    return `Dropping the lowest ${String(numbers.lowestDropped)} of ${String(numbers.gamesCounted)} Games leaves nothing to average; drop fewer than the Games counted.`;
-  }
-  return null;
-}
