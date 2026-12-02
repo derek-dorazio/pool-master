@@ -1850,12 +1850,15 @@ model SportLeagueSeasonParticipantTeam {
   @@map("sport_league_season_participant_teams")
 }
 
-/// One of a Season's teams (#2052, #2053): the league's definitive list of the teams playing that
-/// Season, each with its conference, and division where its conference has them. Written by the
-/// league's team sync for its current Season and by the events sync from each event's field; a
-/// team the feed moves is updated, and nothing is deleted. A playoff seat holds one of these rows. Every key runs through the sport
-/// league, and the division's runs through the conference, so a division is always one of the
-/// row's conference.
+/// One of a Season's teams (#2052, #2053, #2336): the league's definitive list of the teams playing
+/// that Season, in every league of teams, each with its conference where the league has
+/// conferences, and division where its conference has them. Written by the league's team sync for
+/// its current Season and by the events sync from each event's field. The first write stands: a
+/// later sync never changes a row, because the feed's team is today's team, not that Season's; a
+/// root admin corrects one through the Season team PUT. Nothing is deleted. A playoff seat holds
+/// one of these rows. Every key runs through the sport league, and the division's runs through the
+/// conference, so a division is always one of the row's conference, and a row with no conference
+/// has no division (a database check).
 /// Definitive for: the teams playing a Season, with each team's conference and division that Season.
 model SportLeagueSeasonTeam {
   id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1866,20 +1869,20 @@ model SportLeagueSeasonTeam {
   /// The team, a TEAM participant of the league.
   /// Source: FK (Participant). Write: ONCE.
   participantId       String   @map("participant_id") @db.Uuid
-  /// PENDING REFACTOR #2336: conference becomes optional, so a league with no conferences has Season
-  /// team rows. Do not copy or extend.
-  /// The Season team PUT sets it for a league the team sync does not fill (test data); on a synced league the next team sync wins.
-  /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping) | ADMIN (the Season team PUT). Write: SYNCED.
-  conferenceId        String   @map("conference_id") @db.Uuid
-  /// Null where the conference has no divisions, or the feed names none.
-  /// Source: FEED (the team's division, through SportLeagueConferenceDivisionProviderMapping) | ADMIN (the Season team PUT). Write: SYNCED.
+  /// Null in a league with no conferences (Premier League, World Cup), or for a team a root admin
+  /// sets in none. The first sync's code stands; the Season team PUT corrects it, and sets it for
+  /// a league the team sync does not fill (test data).
+  /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping) | ADMIN (the Season team PUT). Write: UPDATED.
+  conferenceId        String?  @map("conference_id") @db.Uuid
+  /// Null where the row has no conference, its conference has no divisions, or the feed names none.
+  /// Source: FEED (the team's division, through SportLeagueConferenceDivisionProviderMapping) | ADMIN (the Season team PUT). Write: UPDATED.
   divisionId          String?  @map("division_id") @db.Uuid
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   season       SportLeagueSeason                             @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_teams_season_fkey")
   team         Participant                                   @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_teams_team_fkey")
-  conference   SportLeagueConference                         @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], map: "sport_league_season_teams_conference_fkey")
+  conference   SportLeagueConference?                        @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], map: "sport_league_season_teams_conference_fkey")
   division     SportLeagueConferenceDivision?                @relation(fields: [sportLeagueId, conferenceId, divisionId], references: [sportLeagueId, conferenceId, id], map: "sport_league_season_teams_division_fkey")
   /// The bracket seats this Season team holds (#2053).
   bracketSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
