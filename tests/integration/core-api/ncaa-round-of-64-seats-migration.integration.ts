@@ -35,12 +35,13 @@ async function postseasonOf(sportLeagueId: string) {
 }
 
 describe.each(TOURNAMENTS)('the NCAA %s tournament\'s round-of-64 seats (migration 042600)', (_label, sportLeagueId) => {
-  it('seats each region\'s sixteen seeds on the round of 64 in bracket order, 1 v 16, 8 v 9, 5 v 12, 4 v 13, 6 v 11, 3 v 14, 7 v 10, 2 v 15, the better seed on side 1, and no other slot', async () => {
+  it('seats each region\'s sixteen seeds on the round of 64 in bracket order, 1 v 16, 8 v 9, 5 v 12, 4 v 13, 6 v 11, 3 v 14, 7 v 10, 2 v 15, the better seed on side 1, and no main-round slot but that one', async () => {
     const { slots, codeOf } = await postseasonOf(sportLeagueId);
-    const seated = slots.filter((slot) => slot.bracketSeats.length > 0);
+    // The First Four's PLAY_IN seats are migration 042800's (below).
+    const seated = slots.filter((slot) => slot.bracketSeats.length > 0 && slot.slotKind !== SlotKind.PLAY_IN);
     expect(seated.map((slot) => slot.slotKind)).toEqual([SlotKind.ROUND_OF_64]);
     const seats = seated[0].bracketSeats
-      .map((seat) => [seat.matchNumber, seat.startingSideNumber, codeOf(seat.seedGroupId), seat.seed] as const)
+      .map((seat) => [seat.matchNumber, seat.startingSideNumber, codeOf(seat.seedGroupId ?? ''), seat.seed] as const)
       .sort(([leftMatch, leftSide], [rightMatch, rightSide]) => (leftMatch ?? 0) - (rightMatch ?? 0) || (leftSide ?? 0) - (rightSide ?? 0));
     expect(seats).toHaveLength(64);
     const pairs = [[1, 16], [8, 9], [5, 12], [4, 13], [6, 11], [3, 14], [7, 10], [2, 15]];
@@ -63,6 +64,8 @@ describe.each(TOURNAMENTS)('the NCAA %s tournament\'s round-of-64 seats (migrati
       .toEqual([32, 16, 8, 4, 2, 1]);
     expect(ofKind(SlotKind.QUARTERFINAL).map((match) => match.seedGroupIds.map(codeOf))).toEqual([['REGION_1'], ['REGION_2'], ['REGION_3'], ['REGION_4']]);
     expect(ofKind(SlotKind.SEMIFINAL).map((match) => match.seedGroupIds.map(codeOf).sort())).toEqual([['REGION_1', 'REGION_2'], ['REGION_3', 'REGION_4']]);
+    // The First Four's four games stand apart, each winner linked to its round-of-64 seat only each Season.
+    expect(ofKind(SlotKind.PLAY_IN).map((match) => [match.matchNumber, match.advancesTo])).toEqual([[1, null], [2, null], [3, null], [4, null]]);
   });
 
   it('gives every Season slot of the round of 64 a copy of each of its 64 seats, with no team yet', async () => {
@@ -73,5 +76,27 @@ describe.each(TOURNAMENTS)('the NCAA %s tournament\'s round-of-64 seats (migrati
     });
     expect(seasonSlots.length).toBeGreaterThan(0);
     expect(seasonSlots.map((slot) => [slot.bracketSeats.length, slot.bracketSeats.filter((seat) => seat.seasonTeamId !== null).length])).toEqual(seasonSlots.map(() => [64, 0]));
+  });
+});
+
+describe.each(TOURNAMENTS)('the NCAA %s tournament\'s First Four seats (migration 042800)', (_label, sportLeagueId) => {
+  it('seats four play-in games of two seats each with no seed line, since the First Four\'s lines change every year', async () => {
+    const { slots } = await postseasonOf(sportLeagueId);
+    const playIn = slots.find((slot) => slot.slotKind === SlotKind.PLAY_IN);
+    const seats = (playIn?.bracketSeats ?? [])
+      .map((seat) => [seat.matchNumber, seat.startingSideNumber, seat.seedGroupId, seat.seed] as const)
+      .sort(([leftMatch, leftSide], [rightMatch, rightSide]) => (leftMatch ?? 0) - (rightMatch ?? 0) || (leftSide ?? 0) - (rightSide ?? 0));
+    expect(seats).toEqual([1, 2, 3, 4].flatMap((match) => [[match, 1, null, null], [match, 2, null, null]]));
+  });
+
+  it('gives every Season slot of the First Four a copy of its eight seats, with no team and no link yet', async () => {
+    const prisma = getPrisma();
+    const seasonSlots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { sportLeagueId, definition: { slotKind: SlotKind.PLAY_IN } },
+      select: { bracketSeats: { select: { seasonTeamId: true, seed: true } }, playInLinks: { select: { id: true } } },
+    });
+    expect(seasonSlots.length).toBeGreaterThan(0);
+    expect(seasonSlots.map((slot) => [slot.bracketSeats.length, slot.bracketSeats.filter((seat) => seat.seasonTeamId !== null || seat.seed !== null).length, slot.playInLinks.length]))
+      .toEqual(seasonSlots.map(() => [8, 0, 0]));
   });
 });

@@ -23,10 +23,11 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository } from '@poolmaster/shared/db';
-import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
+import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatTeams, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
@@ -34,8 +35,10 @@ import type { BracketMatchInput } from './sport-event-bracket-service';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 
 export interface BracketSeatServiceDeps {
-  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'findSeasonTeamsTarget' | 'setSeasonTeams' | 'setSeasonSeedGroupNames'>;
+  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'findSeasonTeamsTarget' | 'setSeasonTeams' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
+  /** The event's stored bracket, which a play-in link correction re-applies to (10h.2f.2). */
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The field's writer, which makes a seats-fed competition's draft field its seated teams (10h.2d). */
   fieldWriter: Pick<SportEventParticipantService, 'followSeats'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
@@ -68,7 +71,10 @@ export interface SeasonSlotSeats {
   teams: { participantId: string; name: string }[];
   /** Whether the league's provider sends its playoff seeds, which a root admin can load (10h.2c.4). */
   providerSeeds: ProviderPlayoffSeeds;
-  seats: { id: string; seedGroupId: string; seed: number; matchNumber: number | null; participantId: string | null }[];
+  /** A PLAY_IN seat with no seed line (10h.2f.2) has a null group and seed. */
+  seats: { id: string; seedGroupId: string | null; seed: number | null; matchNumber: number | null; startingSideNumber: number | null; participantId: string | null }[];
+  /** Where the slot's play-in matches send their winners and losers this Season (10h.2f.2); empty for any other slot. */
+  playInLinks: PlayInLink[];
 }
 
 /** The one writer of a Season bracket seat's team. */
@@ -88,7 +94,7 @@ export class BracketSeatService {
     if (fieldSeats !== null) await this.deps.fieldWriter.followSeats(event.id, fieldSeats);
     const field = await this.deps.field.findBySportEvent(event.id);
     const seats = data.seats;
-    await this.followEmptySeats(event, field.length > 0 ? seats.filter((seat) => seat.participantId === null).length : 0);
+    await this.followEmptySeats(event, field.length > 0 ? emptySeatCount(data) : 0);
     const built = seededBracketOf(data, seats, field, neutralRounds);
     const unreadable = { kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
     const thirdPlace = { kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
@@ -219,6 +225,57 @@ export class BracketSeatService {
   }
 
   /**
+   * A root admin sets where a PLAY_IN Season slot's matches send their winners and losers this
+   * Season (10h.2f.2), replacing the slot's links, all or none: the NCAA's First Four winners into
+   * their round-of-64 seats, set with the seats on Selection Sunday. A link can be corrected until its
+   * match has a result: where an event plays the slot and its bracket is stored, each changed play-in
+   * match's advance columns are re-applied in the same transaction. Answers the slot's seats and
+   * links. 404 as `seasonSlotSeats`; 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored
+   * bracket lacks a target match; 422 PLAY_IN_DECIDED for a change to a decided match, and each
+   * `playInLinkProblem` code. Where an event plays the slot, its empty-seat finding follows: a seat a
+   * ready play-in fills no longer holds release.
+   */
+  async setPlayInLinks(seasonSlotId: string, inputs: readonly PlayInLinkInput[], userId: string): Promise<SeasonSlotSeats> {
+    const data = await this.readSeasonSlot(seasonSlotId);
+    const links: PlayInLink[] = [];
+    for (const input of inputs) {
+      const link = playInLinkOf(seasonSlotId, input);
+      if ('code' in link) throw this.refuseLinks(seasonSlotId, link);
+      links.push(link);
+    }
+    const problem = playInLinkProblem(data, links);
+    if (problem !== null) throw this.refuseLinks(seasonSlotId, problem);
+    const event = data.event;
+    const eventSeats = event === null ? null : await this.deps.seats.findForEvent(event.id);
+    const advances = event === null || eventSeats === null ? [] : playInAdvancesOf(
+      seasonSlotId,
+      { isDraft: event.isDraft, seats: eventSeats },
+      await this.deps.matches.findBySportEvent(event.id),
+      changedPlayInMatches(seasonSlotId, data.playInLinks, links),
+      links,
+    );
+    if (!Array.isArray(advances)) {
+      if (advances.kind === 'DECIDED') {
+        throw new SportEventError(`Play-in match ${String(advances.matchNumber)} has a result, so where its teams go cannot change.`, 'PLAY_IN_DECIDED', 422);
+      }
+      throw new SportEventError(`Sport event ${event?.id ?? ''} has been released and its bracket has no match for play-in match ${String(advances.matchNumber)}'s new link to fill.`, 'SPORT_EVENT_BRACKET_LOCKED', 409);
+    }
+    await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, advances);
+    this.deps.logger?.info({ action: 'events.playInLinks.set', seasonSlotId, sportEventId: event?.id ?? null, userId, links, reapplied: advances.length }, 'A root admin set Season play-in links');
+    const playInLinks = [...data.playInLinks.filter((link) => link.slotId !== seasonSlotId), ...links];
+    if (event !== null && eventSeats !== null) {
+      const field = await this.deps.field.findBySportEvent(event.id);
+      await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? emptySeatCount({ ...eventSeats, playInLinks: eventSeats.playInLinks.filter((link) => link.slotId !== seasonSlotId).concat(links) }) : 0);
+    }
+    return seasonViewOf({ ...data, playInLinks });
+  }
+
+  private refuseLinks(seasonSlotId: string, problem: { code: ApiErrorCode; message: string }): SportEventError {
+    this.deps.logger?.warn({ seasonSlotId, problem }, 'Refused a root admin\'s Season play-in links');
+    return new SportEventError(problem.message, problem.code, 422);
+  }
+
+  /**
    * A Season slot's seats, refused once the event playing the slot is released: 404
    * SEASON_SLOT_NOT_FOUND, 409 SPORT_EVENT_BRACKET_LOCKED.
    */
@@ -257,7 +314,7 @@ export class BracketSeatService {
         await this.deps.fieldWriter.followSeats(event.id, seatedTeams(eventSeats.seats), unseated);
       }
       const field = await this.deps.field.findBySportEvent(event.id);
-      const empty = eventSeats === null ? 0 : eventSeats.seats.filter((seat) => seat.participantId === null).length;
+      const empty = eventSeats === null ? 0 : emptySeatCount(eventSeats);
       await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? empty : 0);
     }
     return seasonViewOf({ ...data, seats });
@@ -277,6 +334,11 @@ export class BracketSeatService {
     }
     await this.deps.findings.raise([{ ...subject, severity: ProviderSyncFindingSeverity.WARNING, providerId: null, providerValue: null, providerValueName: null }]);
   }
+}
+
+/** The event's seats that hold release (`seatsHoldingRelease`). */
+function emptySeatCount(data: Pick<EventBracketSeats, 'seats' | 'playInLinks'>): number {
+  return seatsHoldingRelease(data.seats, data.playInLinks);
 }
 
 /** The teams the seats hold. */
@@ -325,10 +387,12 @@ function seedGroupNameProblem(groups: readonly SeasonSeedGroup[], names: readonl
 
 function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   const groupOrder = new Map(data.seedGroups.map((group, index) => [group.id, index]));
+  // A seat with no seed line (a First Four seat) sorts by its match and side.
   const seats = data.seats
     .filter((seat) => seat.slotId === data.seasonSlotId)
-    .sort((left, right) => (groupOrder.get(left.seedGroupId) ?? 0) - (groupOrder.get(right.seedGroupId) ?? 0) || left.seed - right.seed);
-  const groupIds = new Set(seats.map((seat) => seat.seedGroupId));
+    .sort((left, right) => (groupOrder.get(left.seedGroupId ?? '') ?? 0) - (groupOrder.get(right.seedGroupId ?? '') ?? 0)
+      || (left.seed ?? 0) - (right.seed ?? 0) || (left.matchNumber ?? 0) - (right.matchNumber ?? 0) || (left.startingSideNumber ?? 0) - (right.startingSideNumber ?? 0));
+  const groupIds = new Set(seats.flatMap((seat) => (seat.seedGroupId === null ? [] : [seat.seedGroupId])));
   return {
     seasonSlotId: data.seasonSlotId,
     editable: data.event === null || data.event.isDraft,
@@ -336,6 +400,7 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
     groups: data.seedGroups.filter((group) => groupIds.has(group.id)),
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
     providerSeeds: data.providerSeeds,
-    seats: seats.map((seat) => ({ id: seat.seatId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, participantId: seat.participantId })),
+    seats: seats.map((seat) => ({ id: seat.seatId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.participantId })),
+    playInLinks: data.playInLinks.filter((link) => link.slotId === data.seasonSlotId),
   };
 }

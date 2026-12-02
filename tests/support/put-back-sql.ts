@@ -75,11 +75,28 @@ export function migrationStatements(file: string): string[] {
 const SEATS = 'sport_league_season_competition_slot_bracket_seats';
 
 /**
+ * The seats as they were before 10h.2f.2 (migration 042800) added the play-in links: the link table
+ * is gone, the First Four seats with no seed line are gone, and every seat holds a seed line again.
+ */
+export const SEATS_AS_BEFORE_PLAY_IN_LINKS: readonly string[] = [
+  'DROP TABLE "sport_league_season_competition_play_in_links"',
+  'DROP TYPE "PrismaPlayInOutcome"',
+  'DROP INDEX "sport_league_season_competition_slots_season_competition_id_key"',
+  'DROP INDEX "sport_league_season_slot_bracket_seats_competition_id_key"',
+  `DELETE FROM "${SEATS}" WHERE "seed" IS NULL`,
+  'DELETE FROM "sport_league_competition_slot_bracket_seats" WHERE "seed" IS NULL',
+  `ALTER TABLE "${SEATS}" DROP CONSTRAINT "sport_league_season_slot_bracket_seats_seed_line_check", ALTER COLUMN "seed_group_id" SET NOT NULL, ALTER COLUMN "seed" SET NOT NULL`,
+  'ALTER TABLE "sport_league_competition_slot_bracket_seats" DROP CONSTRAINT "sport_league_competition_slot_bracket_seats_seed_line_check", ALTER COLUMN "seed_group_id" SET NOT NULL, ALTER COLUMN "seed" SET NOT NULL',
+];
+
+/**
  * The Season bracket seats as they were before 10h.2c.5 (migration 037600) gave each its Season
  * competition and test flag and the one-real-seat-per-team key: a migration written before it puts
  * these first, inside its rolled-back transaction, and runs on the tables it was written for.
  */
 export const SEATS_AS_BEFORE_SEED_ON_SEAT: readonly string[] = [
+  // The play-in links a later migration (042800) keys on the seats' Season competition go first.
+  ...SEATS_AS_BEFORE_PLAY_IN_LINKS,
   'DROP INDEX "sport_league_season_slot_bracket_seats_competition_team_key"',
   `ALTER TABLE "${SEATS}" DROP CONSTRAINT "sport_league_season_slot_bracket_seats_season_slot_fkey"`,
   'DROP INDEX "sport_league_season_slot_bracket_seats_season_slot_idx"',
@@ -95,6 +112,7 @@ export const SEATS_AS_BEFORE_SEED_ON_SEAT: readonly string[] = [
  * 64 in their regions: those definition seats and their Season copies are gone.
  */
 export const SEATS_AS_BEFORE_NCAA_ROUND_OF_64: readonly string[] = [
+  ...SEATS_AS_BEFORE_PLAY_IN_LINKS,
   `DELETE FROM "${SEATS}" WHERE "seed_group_id" IN (SELECT "id" FROM "sport_league_competition_seed_groups" WHERE "code" IN ('REGION_1', 'REGION_2', 'REGION_3', 'REGION_4'))`,
   `DELETE FROM "sport_league_competition_slot_bracket_seats" WHERE "seed_group_id" IN (SELECT "id" FROM "sport_league_competition_seed_groups" WHERE "code" IN ('REGION_1', 'REGION_2', 'REGION_3', 'REGION_4'))`,
 ];

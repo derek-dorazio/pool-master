@@ -62,7 +62,7 @@ async function seatsOf(sportLeagueId: string): Promise<string[]> {
     select: { seed: true, matchNumber: true, startingSideNumber: true, slot: { select: { key: true } }, seedGroup: { select: { code: true } } },
   });
   return seats
-    .map((seat) => `${seat.slot.key} ${seat.seedGroup.code} ${String(seat.seed)} ${seat.matchNumber === null ? '-' : `@${String(seat.matchNumber)}/${String(seat.startingSideNumber)}`}`)
+    .map((seat) => `${seat.slot.key} ${seat.seedGroup?.code ?? '-'} ${String(seat.seed)} ${seat.matchNumber === null ? '-' : `@${String(seat.matchNumber)}/${String(seat.startingSideNumber)}`}`)
     .sort((left, right) => left.localeCompare(right));
 }
 

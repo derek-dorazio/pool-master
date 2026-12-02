@@ -14,9 +14,10 @@ describe('toSeasonSlotBracketSeatsDto', () => {
       groups: [{ id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null }],
       teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
-        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'team-a' },
-        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, participantId: null },
+        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'team-a' },
+        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, startingSideNumber: null, participantId: null },
       ],
+      playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.SENT,
     };
 

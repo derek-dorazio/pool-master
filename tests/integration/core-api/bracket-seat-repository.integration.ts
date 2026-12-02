@@ -109,8 +109,8 @@ describe('PrismaBracketSeatRepository', () => {
     expect(result?.seats).toHaveLength(8);
     expect(largeStatements).toHaveLength(smallStatements.length);
     // The event, its rounds, their event and Season slots, the slot definitions, their competitions'
-    // field source (10h.2d), the seats and the seed groups.
-    expect(largeStatements).toHaveLength(8);
+    // field source (10h.2d), the seats, the seed groups and the play-in links (10h.2f.2).
+    expect(largeStatements).toHaveLength(9);
   });
 
   it('reads nothing for an event none of whose slots has a seat', async () => {
@@ -125,7 +125,7 @@ describe('PrismaBracketSeatRepository', () => {
     const repository = new PrismaBracketSeatRepository(prisma);
     const playoff = await seatedPlayoff(1);
     const seats = (await repository.findForEvent(playoff.eventId))?.seats ?? [];
-    const [first, second] = seats.sort((left, right) => left.seed - right.seed);
+    const [first, second] = seats.sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
     const [teamA, teamB] = playoff.teams;
 
     await repository.setTeams([{ seatId: first.seatId, participantId: teamA, teamSetAt: SET_AT }, { seatId: second.seatId, participantId: teamB, teamSetAt: SET_AT }]);
@@ -138,7 +138,7 @@ describe('PrismaBracketSeatRepository', () => {
   it('writes each seat\'s team with the time it was set, reads it back on the event\'s seats, and clears it with the team', async () => {
     const repository = new PrismaBracketSeatRepository(getPrisma());
     const playoff = await seatedPlayoff(1);
-    const [first] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => left.seed - right.seed);
+    const [first] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
 
     await repository.setTeams([{ seatId: first.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }]);
     expect((await repository.findForEvent(playoff.eventId))?.seats.find((seat) => seat.seatId === first.seatId)).toMatchObject({ participantId: playoff.teams[0], teamSetAt: SET_AT });
@@ -152,7 +152,7 @@ describe('PrismaBracketSeatRepository', () => {
     const repository = new PrismaBracketSeatRepository(prisma);
     await expect(repository.findForEvent(randomUUID())).resolves.toBeNull();
     const playoff = await seatedPlayoff(1);
-    const [first] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => left.seed - right.seed);
+    const [first] = ((await repository.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
     await repository.setTeams([{ seatId: first.seatId, participantId: playoff.teams[0], teamSetAt: SET_AT }]);
 
     const { statements } = await recordStatements(() => repository.setTeams([]));
@@ -168,7 +168,7 @@ describe('PrismaBracketSeatRepository', () => {
       const seats = new PrismaBracketSeatRepository(prisma);
       const field = new PrismaSportEventParticipantRepository(prisma);
       const playoff = await seatedPlayoff(2);
-      const bySeed = ((await seats.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => left.seed - right.seed);
+      const bySeed = ((await seats.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
       const [teamA, teamB, teamC] = playoff.teams;
       // The rows hold seeds 1-4 of their own (an old copy); the seats say A is 2, B is 1, and C and D hold none.
       await seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamB, teamSetAt: SET_AT }, { seatId: bySeed[1].seatId, participantId: teamA, teamSetAt: SET_AT }]);
@@ -191,7 +191,7 @@ describe('PrismaBracketSeatRepository', () => {
       const seats = new PrismaBracketSeatRepository(prisma);
       const field = new PrismaSportEventParticipantRepository(prisma);
       const playoff = await seatedPlayoff(2);
-      const bySeed = ((await seats.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => left.seed - right.seed);
+      const bySeed = ((await seats.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => (left.seed ?? 0) - (right.seed ?? 0));
       const [teamA, teamB] = playoff.teams;
       await seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamA, teamSetAt: SET_AT }]);
       const seedOf = async (participantId: string) => (await field.findBySportEvent(playoff.eventId)).find((row) => row.participantId === participantId)?.seedNumber ?? null;

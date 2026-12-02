@@ -1021,7 +1021,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false })).rosterSetupCount).toBe(1);
   });
 
-  it('names a seated event\'s groups that take a name each Season and have none in its Season, in one more statement, and none once named (10h.2f)', async () => {
+  it('names a seated event\'s groups that take a name each Season and have none in its Season, in two more statements (the seed group names and the play-in links), and none once named (10h.2f)', async () => {
     const prisma = getPrisma();
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
@@ -1051,7 +1051,8 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const seated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false }));
     expect(unseated.result.unnamedSeedGroups).toEqual([]);
     expect([seated.result.emptySeatCount, seated.result.unnamedSeedGroups]).toEqual([3, ['Region 1', 'Region 2']]);
-    expect(seated.statements).toHaveLength(unseated.statements.length + 1);
+    // A seated event reads its Season seed group names and its play-in links (10h.2f.2): two more statements.
+    expect(seated.statements).toHaveLength(unseated.statements.length + 2);
 
     await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: first.id, name: 'South' } });
     expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false })).unnamedSeedGroups).toEqual(['Region 2']);

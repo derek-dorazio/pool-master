@@ -37,6 +37,7 @@ function playoff(seats: BracketSeat[], fieldSource: CompetitionFieldSource = Com
     seats,
     seedGroups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }],
     fieldSource,
+    playInLinks: [],
   };
 }
 
@@ -59,7 +60,7 @@ function season(
   event: SeasonSlotBracketSeats['event'],
   provider: Pick<SeasonSlotBracketSeats, 'providerSeeds' | 'providerSeasonId'> = { providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: '2025' },
 ): SeasonSlotBracketSeats {
-  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, ...provider };
+  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, ...provider };
 }
 
 const SENT = { providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025' };
@@ -101,7 +102,9 @@ function harness(options: {
         nameWrites.push([target, [...names]]);
         return Promise.resolve();
       },
+      setPlayInLinks: () => Promise.resolve(),
     },
+    matches: { findBySportEvent: () => Promise.resolve([]) },
     field: { findBySportEvent: jest.fn(() => {
       reads.push('field');
       return Promise.resolve((options.field ?? FIELD).map((row) => ({ ...row, sportEventId: EVENT_ID })));
@@ -257,7 +260,8 @@ describe('BracketSeatService', () => {
       sportEventId: null,
       groups: [{ id: 'LEAGUE', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
       teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),
-      seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, participantId: null })),
+      seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null })),
+      playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     });
 

@@ -1,5 +1,5 @@
 import { compareByEnumOrder } from './enum-order';
-import { SlotKind, SlotKindOrder, SlotPairing } from './enums';
+import { PlayInOutcome, SlotKind, SlotKindOrder, SlotPairing } from './enums';
 
 /**
  * A postseason's bracket from its seats (#2182): one generic rule over the competition's ordered
@@ -9,9 +9,10 @@ import { SlotKind, SlotKindOrder, SlotPairing } from './enums';
  * - half as many matches: matches 2n-1 and 2n feed match n, on sides 1 and 2;
  * - the same number: match n feeds match n, on the one side no seed holds.
  * A RESEEDED slot's winners are paired by seed after it, so its next slot is left unlinked. PLAY_IN
- * and THIRD_PLACE slots are never in the chain: a play-in's winners hold seeds, and a THIRD_PLACE
- * slot's one match takes the semifinal losers (#2353), semifinal n's loser on side n
- * (`thirdPlaceLinksOf`). A shape the rule cannot read is a problem, never a guess.
+ * and THIRD_PLACE slots are never in the chain: a THIRD_PLACE slot's one match takes the semifinal
+ * losers (#2353), semifinal n's loser on side n (`thirdPlaceLinksOf`), and a PLAY_IN slot's matches
+ * are its seats' and the ones its links fill, each match's winner and loser going where the Season's
+ * play-in links say (10h.2f.2, `addPlayIns`). A shape the rule cannot read is a problem, never a guess.
  */
 
 /** One knockout slot of a postseason, as its definition says. */
@@ -26,8 +27,12 @@ export interface BracketSeat {
   /** The seat row: a Season seat's id where the bracket is a Season's. */
   seatId: string;
   slotId: string;
-  seedGroupId: string;
-  seed: number;
+  /**
+   * Null, with `seed`, only on a PLAY_IN seat whose seed line changes every Season (the NCAA's
+   * First Four): its team takes the seed of the seat its match's winner is linked to (`playInSeedOf`).
+   */
+  seedGroupId: string | null;
+  seed: number | null;
   matchNumber: number | null;
   startingSideNumber: number | null;
   participantId: string | null;
@@ -36,6 +41,29 @@ export interface BracketSeat {
    * while no team is set, or for one set before this was stored. The sides built from the seat take it.
    */
   teamSetAt: Date | null;
+}
+
+/** What a play-in link's target is: a main-round seat, or a side of another match of its own play-in slot. */
+export const PlayInLinkTargetKind = {
+  SEAT: 'SEAT',
+  SIDE: 'SIDE',
+} as const;
+export type PlayInLinkTargetKind = (typeof PlayInLinkTargetKind)[keyof typeof PlayInLinkTargetKind];
+
+/** Where a play-in link sends its match's winner or loser. */
+export type PlayInLinkTarget =
+  | { kind: typeof PlayInLinkTargetKind.SEAT; seatId: string }
+  | { kind: typeof PlayInLinkTargetKind.SIDE; matchNumber: number; sideNumber: number };
+
+/**
+ * One play-in link (10h.2f.2): where a PLAY_IN slot's match sends its winner or loser this Season.
+ * `matchNumber` is the match's stored number within the slot, the key its seats use.
+ */
+export interface PlayInLink {
+  slotId: string;
+  matchNumber: number;
+  outcome: PlayInOutcome;
+  target: PlayInLinkTarget;
 }
 
 /** One side of a bracket match: the seat that starts on it, or null for a side a winner fills. */
@@ -58,7 +86,7 @@ export interface SeatedBracketMatch {
   sides: readonly [BracketSeatedSide, BracketSeatedSide];
   /** Null for the final, and for every match of a reseeded slot. */
   advancesTo: BracketSeatAdvance | null;
-  /** The third-place match a semifinal's loser goes to (#2353); null for every other match. */
+  /** The third-place match a semifinal's loser goes to (#2353), or a play-in loser's next match (10h.2f.2); null for every other match. */
   loserAdvancesTo: BracketSeatAdvance | null;
   /** The seed groups whose seats can reach the match, in id order: one names its region. */
   seedGroupIds: readonly string[];
@@ -85,6 +113,12 @@ export const BracketShapeProblemKind = {
    * numbered 1 and 2, and one third-place match (#2353): nothing tells whose loser goes where.
    */
   THIRD_PLACE_SHAPE: 'THIRD_PLACE_SHAPE',
+  /**
+   * A play-in link whose source match the play-in slot does not have, whose target seat is not a
+   * main-round seat with a match, or whose target side is not an open side of another of the
+   * slot's matches (10h.2f.2). The link route refuses each; this is a stored row that went stale.
+   */
+  PLAY_IN_LINK_INVALID: 'PLAY_IN_LINK_INVALID',
 } as const;
 export type BracketShapeProblemKind = (typeof BracketShapeProblemKind)[keyof typeof BracketShapeProblemKind];
 
@@ -198,7 +232,7 @@ interface MutableMatch {
  * The bracket the seats make, every match from the first round to the final, and every problem
  * with its shape. The first problem in a slot stops the read there: the matches before it stand.
  */
-export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): { matches: SeatedBracketMatch[]; problems: BracketShapeProblem[] } {
+export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly BracketSeat[], links: readonly PlayInLink[] = []): { matches: SeatedBracketMatch[]; problems: BracketShapeProblem[] } {
   const chain = slots.filter((slot) => isChainRound(slot.slotKind)).sort((left, right) => byKind(left.slotKind, right.slotKind));
   const matches: MutableMatch[] = [];
   const problems: BracketShapeProblem[] = [];
@@ -227,7 +261,7 @@ export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly 
     previous = { slot, matches: round };
   }
   if (problems.length === 0) {
-    const problem = linkThirdPlace(slots, matches);
+    const problem = linkThirdPlace(slots, matches) ?? addPlayIns(slots, seats, links, matches);
     if (problem !== null) problems.push(problem);
   }
   return {
@@ -274,7 +308,7 @@ function seatOn(slot: BracketSlot, round: MutableMatch[], seats: readonly Bracke
     const side = round.find((match) => match.matchNumber === seat.matchNumber)?.sides.find((each) => each.sideNumber === seat.startingSideNumber);
     if (side === undefined || side.seat !== null) return { kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: slot.slotId, matchNumber: seat.matchNumber };
     side.seat = seat;
-    round[seat.matchNumber - 1].seedGroupIds.add(seat.seedGroupId);
+    if (seat.seedGroupId !== null) round[seat.matchNumber - 1].seedGroupIds.add(seat.seedGroupId);
   }
   return null;
 }
@@ -308,6 +342,134 @@ function linkFrom(previous: { slot: BracketSlot; matches: MutableMatch[] }, slot
     return null;
   }
   return { kind: BracketShapeProblemKind.NEITHER_RATIO, slotId: slot.slotId, matchNumber: null };
+}
+
+/**
+ * Adds each PLAY_IN slot's matches (10h.2f.2): every match a seat starts in or a link's side target
+ * names, its seated sides from the seats, and each match's winner and loser sent where the Season's
+ * links say: a WINNER link to a seat onto the main-round match and side the seat starts on, a link to
+ * a side onto that side of the slot's other match. A slot with no seats and no links adds nothing. A
+ * side neither seated nor filled by a link, or a link the slot cannot read, is a problem.
+ */
+function addPlayIns(slots: readonly BracketSlot[], seats: readonly BracketSeat[], links: readonly PlayInLink[], matches: MutableMatch[]): BracketShapeProblem | null {
+  const placed = new Map(matches.map((match) => [match.slotId, match]));
+  const mainMatchOf = (slotId: string, matchNumber: number) => matches.find((match) => match.slotId === slotId && match.matchNumber === matchNumber);
+  for (const slot of slots.filter((each) => each.slotKind === SlotKind.PLAY_IN)) {
+    const here = seats.filter((seat) => seat.slotId === slot.slotId);
+    const slotLinks = links.filter((link) => link.slotId === slot.slotId);
+    const sideTargets = slotLinks.flatMap((link) => (link.target.kind === PlayInLinkTargetKind.SIDE ? [link.target] : []));
+    const numbers = [...new Set([...here.flatMap((seat) => (seat.matchNumber === null ? [] : [seat.matchNumber])), ...sideTargets.map((target) => target.matchNumber)])].sort((left, right) => left - right);
+    if (numbers.length === 0) continue;
+    const round: MutableMatch[] = numbers.map((matchNumber) => ({
+      slotId: slot.slotId,
+      matchNumber,
+      sides: [{ sideNumber: SIDES[0], seat: null }, { sideNumber: SIDES[1], seat: null }],
+      advancesTo: null,
+      loserAdvancesTo: null,
+      seedGroupIds: new Set<string>(),
+    }));
+    const matchOf = (matchNumber: number) => round.find((match) => match.matchNumber === matchNumber);
+    for (const seat of here) {
+      const side = seat.matchNumber === null ? undefined : matchOf(seat.matchNumber)?.sides.find((each) => each.sideNumber === seat.startingSideNumber);
+      if (side === undefined) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: slot.slotId, matchNumber: seat.matchNumber };
+      if (side.seat !== null) return { kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: slot.slotId, matchNumber: seat.matchNumber };
+      side.seat = seat;
+      if (seat.seedGroupId !== null) matchOf(seat.matchNumber ?? 0)?.seedGroupIds.add(seat.seedGroupId);
+    }
+    for (const link of slotLinks) {
+      const from = matchOf(link.matchNumber);
+      const to = from === undefined ? null : playInTarget(link, slot.slotId, seats, mainMatchOf, matchOf);
+      if (from === undefined || to === null) return { kind: BracketShapeProblemKind.PLAY_IN_LINK_INVALID, slotId: slot.slotId, matchNumber: link.matchNumber };
+      if (link.outcome === PlayInOutcome.WINNER) from.advancesTo = to;
+      else from.loserAdvancesTo = to;
+    }
+    const filled = (matchNumber: number, sideNumber: number) => sideTargets.some((target) => target.matchNumber === matchNumber && target.sideNumber === sideNumber);
+    const open = round.find((match) => match.sides.some((side) => side.seat === null && !filled(match.matchNumber, side.sideNumber)));
+    if (open !== undefined) return { kind: BracketShapeProblemKind.SIDE_NEITHER_SEEDED_NOR_FED, slotId: slot.slotId, matchNumber: open.matchNumber };
+    if (placed.has(slot.slotId)) return { kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: slot.slotId, matchNumber: null };
+    matches.push(...round);
+  }
+  return null;
+}
+
+/**
+ * Where a play-in link sends its match's result in the bracket: the main-round match and side its
+ * target seat starts on, or the open side of another of the slot's matches; null for a target the
+ * bracket cannot place (a seat on a PLAY_IN slot or with no match, a LOSER link to a seat, a seated side).
+ */
+function playInTarget(
+  link: PlayInLink,
+  slotId: string,
+  seats: readonly BracketSeat[],
+  mainMatchOf: (slotId: string, matchNumber: number) => MutableMatch | undefined,
+  matchOf: (matchNumber: number) => MutableMatch | undefined,
+): BracketSeatAdvance | null {
+  const { target } = link;
+  if (target.kind === PlayInLinkTargetKind.SEAT) {
+    const seat = seats.find((each) => each.seatId === target.seatId);
+    if (link.outcome !== PlayInOutcome.WINNER || seat === undefined || seat.matchNumber === null || seat.startingSideNumber === null) return null;
+    return mainMatchOf(seat.slotId, seat.matchNumber) === undefined ? null : { slotId: seat.slotId, matchNumber: seat.matchNumber, sideNumber: seat.startingSideNumber };
+  }
+  const side = matchOf(target.matchNumber)?.sides.find((each) => each.sideNumber === target.sideNumber);
+  if (target.matchNumber === link.matchNumber || side === undefined || side.seat !== null) return null;
+  return { slotId, matchNumber: target.matchNumber, sideNumber: target.sideNumber };
+}
+
+/**
+ * The seed a PLAY_IN seat's team plays the main bracket with (10h.2f.2): the seat's own seed, or for
+ * a seat with no seed line (the NCAA's First Four), the seed of the main-round seat its match's
+ * winner is linked to, following WINNER links through the slot's other matches; null while no link
+ * reaches a seat. The one reading of a First Four team's seed.
+ */
+export function playInSeedOf(seat: Pick<BracketSeat, 'slotId' | 'seed' | 'matchNumber'>, seats: ReadonlyArray<Pick<BracketSeat, 'seatId' | 'seed'>>, links: readonly PlayInLink[]): number | null {
+  if (seat.seed !== null) return seat.seed;
+  const seen = new Set<number>();
+  let matchNumber = seat.matchNumber;
+  while (matchNumber !== null && !seen.has(matchNumber)) {
+    seen.add(matchNumber);
+    const from = matchNumber;
+    const link = links.find((each) => each.slotId === seat.slotId && each.matchNumber === from && each.outcome === PlayInOutcome.WINNER);
+    if (link === undefined) return null;
+    const { target } = link;
+    if (target.kind === PlayInLinkTargetKind.SEAT) return seats.find((each) => each.seatId === target.seatId)?.seed ?? null;
+    matchNumber = target.matchNumber;
+  }
+  return null;
+}
+
+/** A seat as the release rule reads it: where it starts, and whether a team holds it. */
+export type ReleaseSeat = Pick<BracketSeat, 'seatId' | 'slotId' | 'matchNumber' | 'startingSideNumber' | 'participantId'>;
+
+/**
+ * How many of an event's seats hold its release (#2182, 10h.2f.2): every seat with no team, except a
+ * main-round seat a ready play-in fills (`readyPlayInFedSeatIds`), which waits for the play-in to be
+ * played. The one count the BRACKET_SEATS_EMPTY finding and the SEATS_FILLED ready check read.
+ */
+export function seatsHoldingRelease(seats: readonly ReleaseSeat[], links: readonly PlayInLink[]): number {
+  const ready = readyPlayInFedSeatIds(seats, links);
+  return seats.filter((seat) => seat.participantId === null && !ready.has(seat.seatId)).length;
+}
+
+/**
+ * The main-round seats a play-in fills (10h.2f.2) that are ready to wait for it: a seat a WINNER
+ * link targets whose source match has every side seated, or filled by a link from another ready
+ * match (the NBA's game C), so release need not wait for the play-in to be played. A seat a link targets but whose play-in teams are not all
+ * seated is not ready, and holds release as any empty seat does.
+ */
+function readyPlayInFedSeatIds(seats: readonly ReleaseSeat[], links: readonly PlayInLink[]): Set<string> {
+  // A play-in match is ready when each side is a seated seat, or a side another ready match fills.
+  const matchReady = (slotId: string, matchNumber: number, seen: ReadonlySet<number>): boolean => SIDES.every((sideNumber) => {
+    const seat = seats.find((each) => each.slotId === slotId && each.matchNumber === matchNumber && each.startingSideNumber === sideNumber);
+    if (seat !== undefined) return seat.participantId !== null;
+    const feeder = links.find((link) => link.slotId === slotId && link.target.kind === PlayInLinkTargetKind.SIDE && link.target.matchNumber === matchNumber && link.target.sideNumber === sideNumber);
+    return feeder !== undefined && !seen.has(feeder.matchNumber) && matchReady(slotId, feeder.matchNumber, new Set([...seen, feeder.matchNumber]));
+  });
+  const ready = new Set<string>();
+  for (const link of links) {
+    if (link.outcome !== PlayInOutcome.WINNER || link.target.kind !== PlayInLinkTargetKind.SEAT) continue;
+    if (matchReady(link.slotId, link.matchNumber, new Set([link.matchNumber]))) ready.add(link.target.seatId);
+  }
+  return ready;
 }
 
 /**

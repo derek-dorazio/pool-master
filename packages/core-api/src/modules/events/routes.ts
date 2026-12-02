@@ -716,7 +716,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
         + 'Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
         + 'Where an event plays the slot, its field rows are read with the seats\' seeds (a seat is a seed\'s one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
         + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
-        + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats, '
+        + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, '
         + 'BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only.',
       operationId: 'setSeasonSlotBracketSeats',
       params: {
@@ -728,6 +728,29 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.setSeasonSlotBracketSeats,
+  });
+
+  fastify.put('/season-slots/:seasonSlotId/play-in-links', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Set where a play-in slot\'s matches send their winners and losers',
+      description: 'A root admin sets a PLAY_IN Season slot\'s links for its Season (10h.2f.2), replacing them all or none: where each play-in match\'s winner goes (a main-round seat, such as a First Four winner\'s round-of-64 seat, or a side of another play-in match) and where its loser goes (only another play-in match). '
+        + 'Set with the seats from the published bracket. A seat a link fills holds no team of its own (422 BRACKET_SEAT_FED_BY_PLAY_IN on the seat PUT); its team arrives by the link. A link can be corrected until its match has a result: where an event plays the slot and its bracket is stored, each changed match\'s winner and loser columns are rewired in the same transaction. '
+        + 'Where an event plays the slot, its BRACKET_SEATS_EMPTY finding follows: a main-round seat a play-in fills stops holding release once that play-in\'s teams are all seated. The change and who made it are logged. One statement per link and per match rewired. '
+        + '404 SEASON_SLOT_NOT_FOUND. 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored bracket has no match a new link fills. 422 PLAY_IN_DECIDED for a change to a match with a result, PLAY_IN_LINK_SLOT_NOT_PLAY_IN, PLAY_IN_LINK_TARGET_INVALID (not exactly one target, or a loser to a seat), '
+        + 'PLAY_IN_LINK_LISTED_TWICE, PLAY_IN_LINK_MATCH_NOT_IN_SLOT, PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND (not a main-round seat of the Season competition that starts in a match), PLAY_IN_LINK_SEAT_TAKEN (the seat holds a team), '
+        + 'PLAY_IN_LINK_SIDE_NOT_OPEN (a seated side, or the source match\'s own), PLAY_IN_LINK_TARGET_TAKEN (two links fill one place), PLAY_IN_LINK_CYCLE. Root admin only.',
+      operationId: 'setSeasonSlotPlayInLinks',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      body: schemaRef('SetSeasonSlotPlayInLinksRequest'),
+      response: { 200: schemaRef('SeasonSlotBracketSeatsResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.setSeasonSlotPlayInLinks,
   });
 
   fastify.get('/season-slots/:seasonSlotId/seed-groups', {

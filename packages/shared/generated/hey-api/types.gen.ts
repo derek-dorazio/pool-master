@@ -27586,17 +27586,21 @@ export type SeasonSlotSeatDto = {
      */
     id: string;
     /**
-     * Its seed group, one of the slot's `groups`.
+     * Its seed group, one of the slot's `groups`; null, with `seed`, for a play-in seat with no seed line (the NCAA's First Four), whose team takes the seed of the seat its match's winner is linked to.
      */
-    seedGroupId: string;
+    seedGroupId: string | null;
     /**
-     * The seed it holds in its group.
+     * The seed it holds in its group; null with `seedGroupId`.
      */
-    seed: number;
+    seed: number | null;
     /**
      * The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds).
      */
     matchNumber: number | null;
+    /**
+     * The side of that match it starts on (the side sense, never home or away); null with `matchNumber`.
+     */
+    startingSideNumber: number | null;
     /**
      * The team that holds it; null while it is empty.
      */
@@ -27662,7 +27666,7 @@ export type SeasonSlotBracketSeatsDto = {
         name: string;
     }>;
     /**
-     * Its seats, by group and seed.
+     * Its seats, by group and seed; a play-in seat with no seed line by its match and side.
      */
     seats: Array<{
         /**
@@ -27670,21 +27674,50 @@ export type SeasonSlotBracketSeatsDto = {
          */
         id: string;
         /**
-         * Its seed group, one of the slot's `groups`.
+         * Its seed group, one of the slot's `groups`; null, with `seed`, for a play-in seat with no seed line (the NCAA's First Four), whose team takes the seed of the seat its match's winner is linked to.
          */
-        seedGroupId: string;
+        seedGroupId: string | null;
         /**
-         * The seed it holds in its group.
+         * The seed it holds in its group; null with `seedGroupId`.
          */
-        seed: number;
+        seed: number | null;
         /**
          * The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds).
          */
         matchNumber: number | null;
         /**
+         * The side of that match it starts on (the side sense, never home or away); null with `matchNumber`.
+         */
+        startingSideNumber: number | null;
+        /**
          * The team that holds it; null while it is empty.
          */
         participantId: string | null;
+    }>;
+    /**
+     * Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot.
+     */
+    playInLinks: Array<{
+        /**
+         * The play-in match, by its number in the slot: a match a seat starts in (`SeasonSlotSeatDto.matchNumber`) or another link's `toMatchNumber`.
+         */
+        matchNumber: number;
+        /**
+         * Which result goes on: the WINNER, or the LOSER (only ever to another match of the slot).
+         */
+        outcome: 'WINNER' | 'LOSER';
+        /**
+         * The main-round Season seat the winner fills (a round-of-64 seat, from another slot's `seats`), which holds no team of its own; null for a match target.
+         */
+        toSeatId: string | null;
+        /**
+         * Another match of the same play-in slot whose side it fills; null for a seat target.
+         */
+        toMatchNumber: number | null;
+        /**
+         * That match's side; null with `toMatchNumber`.
+         */
+        toSideNumber: number | null;
     }>;
     /**
      * Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
@@ -27752,7 +27785,7 @@ export type SeasonSlotBracketSeatsResponse = {
             name: string;
         }>;
         /**
-         * Its seats, by group and seed.
+         * Its seats, by group and seed; a play-in seat with no seed line by its match and side.
          */
         seats: Array<{
             /**
@@ -27760,21 +27793,50 @@ export type SeasonSlotBracketSeatsResponse = {
              */
             id: string;
             /**
-             * Its seed group, one of the slot's `groups`.
+             * Its seed group, one of the slot's `groups`; null, with `seed`, for a play-in seat with no seed line (the NCAA's First Four), whose team takes the seed of the seat its match's winner is linked to.
              */
-            seedGroupId: string;
+            seedGroupId: string | null;
             /**
-             * The seed it holds in its group.
+             * The seed it holds in its group; null with `seedGroupId`.
              */
-            seed: number;
+            seed: number | null;
             /**
              * The slot's match it starts in; null for a seat that waits out a reseeded round (the NFL's 1 seeds).
              */
             matchNumber: number | null;
             /**
+             * The side of that match it starts on (the side sense, never home or away); null with `matchNumber`.
+             */
+            startingSideNumber: number | null;
+            /**
              * The team that holds it; null while it is empty.
              */
             participantId: string | null;
+        }>;
+        /**
+         * Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot.
+         */
+        playInLinks: Array<{
+            /**
+             * The play-in match, by its number in the slot: a match a seat starts in (`SeasonSlotSeatDto.matchNumber`) or another link's `toMatchNumber`.
+             */
+            matchNumber: number;
+            /**
+             * Which result goes on: the WINNER, or the LOSER (only ever to another match of the slot).
+             */
+            outcome: 'WINNER' | 'LOSER';
+            /**
+             * The main-round Season seat the winner fills (a round-of-64 seat, from another slot's `seats`), which holds no team of its own; null for a match target.
+             */
+            toSeatId: string | null;
+            /**
+             * Another match of the same play-in slot whose side it fills; null for a seat target.
+             */
+            toMatchNumber: number | null;
+            /**
+             * That match's side; null with `toMatchNumber`.
+             */
+            toSideNumber: number | null;
         }>;
         /**
          * Whether the league's provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.
@@ -27801,6 +27863,60 @@ export type SetSeasonSlotBracketSeatsRequest = {
      * When the bracket was announced, for a past Season's seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match's game only if it kicks off after both were set, so a past Season's games link only when this is stated.
      */
     teamsSetAt?: string;
+};
+
+/**
+ * Where one play-in match's winner or loser goes this Season: a seat, or a side of another play-in match (exactly one).
+ */
+export type PlayInLinkDto = {
+    /**
+     * The play-in match, by its number in the slot: a match a seat starts in (`SeasonSlotSeatDto.matchNumber`) or another link's `toMatchNumber`.
+     */
+    matchNumber: number;
+    /**
+     * Which result goes on: the WINNER, or the LOSER (only ever to another match of the slot).
+     */
+    outcome: 'WINNER' | 'LOSER';
+    /**
+     * The main-round Season seat the winner fills (a round-of-64 seat, from another slot's `seats`), which holds no team of its own; null for a match target.
+     */
+    toSeatId: string | null;
+    /**
+     * Another match of the same play-in slot whose side it fills; null for a seat target.
+     */
+    toMatchNumber: number | null;
+    /**
+     * That match's side; null with `toMatchNumber`.
+     */
+    toSideNumber: number | null;
+};
+
+export type SetSeasonSlotPlayInLinksRequest = {
+    /**
+     * Every link of the play-in slot, replacing its links; an empty list clears them.
+     */
+    links: Array<{
+        /**
+         * The play-in match, by its number in the slot: a match a seat starts in (`SeasonSlotSeatDto.matchNumber`) or another link's `toMatchNumber`.
+         */
+        matchNumber: number;
+        /**
+         * Which result goes on: the WINNER, or the LOSER (only ever to another match of the slot).
+         */
+        outcome: 'WINNER' | 'LOSER';
+        /**
+         * The main-round Season seat the winner fills (a round-of-64 seat, from another slot's `seats`), which holds no team of its own; null for a match target.
+         */
+        toSeatId: string | null;
+        /**
+         * Another match of the same play-in slot whose side it fills; null for a seat target.
+         */
+        toMatchNumber: number | null;
+        /**
+         * That match's side; null with `toMatchNumber`.
+         */
+        toSideNumber: number | null;
+    }>;
 };
 
 /**
@@ -43094,6 +43210,53 @@ export type SetSeasonSlotBracketSeatsResponses = {
 };
 
 export type SetSeasonSlotBracketSeatsResponse = SetSeasonSlotBracketSeatsResponses[keyof SetSeasonSlotBracketSeatsResponses];
+
+export type SetSeasonSlotPlayInLinksData = {
+    body: SetSeasonSlotPlayInLinksRequest;
+    path: {
+        seasonSlotId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/season-slots/{seasonSlotId}/play-in-links';
+};
+
+export type SetSeasonSlotPlayInLinksErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type SetSeasonSlotPlayInLinksError = SetSeasonSlotPlayInLinksErrors[keyof SetSeasonSlotPlayInLinksErrors];
+
+export type SetSeasonSlotPlayInLinksResponses = {
+    /**
+     * Default Response
+     */
+    200: SeasonSlotBracketSeatsResponse;
+};
+
+export type SetSeasonSlotPlayInLinksResponse = SetSeasonSlotPlayInLinksResponses[keyof SetSeasonSlotPlayInLinksResponses];
 
 export type GetSeasonSeedGroupsData = {
     body?: never;

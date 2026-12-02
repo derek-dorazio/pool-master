@@ -3,12 +3,16 @@
  * field read and the League page's event facts give a field row its seed by.
  */
 import type { PrismaClient } from '@prisma/client';
+import { playInSeedOf } from '@poolmaster/shared/domain';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
+import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 
 /**
  * Each seated event's seeds, by team (#2182, 10h.2c.5): a seated event's seed lives only on its
  * Season seats, so its field rows read it from there. An event none of whose slots has a seat is
- * not in the map and keeps its field rows' own seeds (a feed that seeds an unseated bracket).
+ * not in the map and keeps its field rows' own seeds (a feed that seeds an unseated bracket). A
+ * team on a play-in seat with no seed line (the NCAA's First Four, 10h.2f.2) takes the seed of the
+ * seat its match's winner is linked to (`playInSeedOf`), read with one more read of the links.
  * One read of the seats; a seated field reads its seats' teams with a second, and a read of more
  * than one event reads which event plays each slot with a third. Remembered per event for the
  * request, so a route that reads a field more than once reads its seats once; a seat write forgets it.
@@ -27,9 +31,15 @@ async function loadSeatSeeds(db: PrismaClient, sportEventIds: readonly string[])
   const byEvent = new Map<string, Map<string, number>>();
   const seats = await db.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
     where: { seasonSlot: { eventSlot: { sportEventId: { in: [...sportEventIds] } } } },
-    select: { seed: true, seasonTeamId: true, sportLeagueSeasonCompetitionSlotId: true },
+    select: { id: true, seed: true, matchNumber: true, seasonTeamId: true, sportLeagueSeasonCompetitionSlotId: true },
   });
   if (seats.length === 0) return byEvent;
+  const unlined = seats.filter((seat) => seat.seed === null && seat.seasonTeamId !== null);
+  const links = unlined.length === 0 ? [] : (await db.sportLeagueSeasonCompetitionPlayInLink.findMany({
+    where: { seasonSlotId: { in: [...new Set(unlined.map((seat) => seat.sportLeagueSeasonCompetitionSlotId))] } },
+    select: PLAY_IN_LINK_SELECT,
+  })).map(toPlayInLink);
+  const lineSeats = seats.map((seat) => ({ seatId: seat.id, seed: seat.seed }));
   const teamIds = [...new Set(seats.flatMap((seat) => (seat.seasonTeamId === null ? [] : [seat.seasonTeamId])))];
   const [teams, eventSlots] = await Promise.all([
     teamIds.length === 0 ? Promise.resolve([]) : db.sportLeagueSeasonTeam.findMany({ where: { id: { in: teamIds } }, select: { id: true, participantId: true } }),
@@ -45,7 +55,8 @@ async function loadSeatSeeds(db: PrismaClient, sportEventIds: readonly string[])
     const seeds = byEvent.get(sportEventId) ?? new Map<string, number>();
     byEvent.set(sportEventId, seeds);
     const participantId = seat.seasonTeamId === null ? undefined : participantOf.get(seat.seasonTeamId);
-    if (participantId !== undefined) seeds.set(participantId, seat.seed);
+    const seed = playInSeedOf({ slotId: seat.sportLeagueSeasonCompetitionSlotId, seed: seat.seed, matchNumber: seat.matchNumber }, lineSeats, links);
+    if (participantId !== undefined && seed !== null) seeds.set(participantId, seed);
   }
   return byEvent;
 }
