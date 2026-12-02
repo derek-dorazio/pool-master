@@ -81,6 +81,7 @@ const VoidedGamePickDtoSchema = z.object({
   sportEventRoundMatchId: z.uuid().describe('The game the pick was on, no longer one of this week\'s `games`.'),
   team: GamePickTeamDtoSchema.nullable().describe('The team picked; null when it is no longer in the event\'s field.'),
   reason: z.enum(PredictionVoidReason).describe('Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.'),
+  movedToSlotName: z.string().nullable().describe('What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.'),
 }).describe('A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used.');
 
 export const GamePicksUsedTeamDtoSchema = z.object({

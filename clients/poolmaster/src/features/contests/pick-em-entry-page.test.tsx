@@ -359,14 +359,14 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByTestId('pick-em-game-1-1-schedule')).not.toBeInTheDocument();
   });
 
-  it('tells the entry which of its picks were voided and why, saying each no longer counts', async () => {
+  it('tells the entry which of its picks were voided and why, naming the week a moved game went to, saying each no longer counts', async () => {
     primeMocks({ week: pickEmWeekFixture({ voidedPicks: [
-      { sportEventRoundMatchId: 'game-moved', team: NFL_TEAMS.bills, reason: 'GAME_MOVED' },
-      { sportEventRoundMatchId: 'game-postponed', team: NFL_TEAMS.cowboys, reason: 'GAME_POSTPONED' },
+      { sportEventRoundMatchId: 'game-moved', team: NFL_TEAMS.bills, reason: 'GAME_MOVED', movedToSlotName: 'Week 15' },
+      { sportEventRoundMatchId: 'game-postponed', team: NFL_TEAMS.cowboys, reason: 'GAME_POSTPONED', movedToSlotName: null },
     ] }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-voided-pick-game-moved')).toHaveTextContent('Voided: your pick of Bills. Game moved to another week, so it doesn\'t count.');
+    expect(await screen.findByTestId('pick-em-voided-pick-game-moved')).toHaveTextContent('Voided: your pick of Bills. Game moved to Week 15, so it doesn\'t count.');
     expect(screen.getByTestId('pick-em-voided-pick-game-postponed')).toHaveTextContent('Voided: your pick of Cowboys. Game postponed, so it doesn\'t count.');
   });
 

@@ -434,6 +434,11 @@ export const ContestEventChangeKind = {
   RESCHEDULED: 'RESCHEDULED',
   /** It goes `CANCELLED`: it counts for nothing. */
   CANCELLED: 'CANCELLED',
+  /**
+   * One of its slots' tiebreaker game was replaced by another (#2016): told only to the entries
+   * that guessed it, whose guess stays and reopens until the new game starts.
+   */
+  TIEBREAKER_GAME_CHANGED: 'TIEBREAKER_GAME_CHANGED',
 } as const;
 export type ContestEventChangeKind = (typeof ContestEventChangeKind)[keyof typeof ContestEventChangeKind];
 
@@ -447,6 +452,13 @@ export type ContestEventChange =
   | {
     /** Only for a contest with other events: one it was the only event of ends, and F2 says so. */
     kind: typeof ContestEventChangeKind.CANCELLED;
+  }
+  | {
+    kind: typeof ContestEventChangeKind.TIEBREAKER_GAME_CHANGED;
+    /** What the slot is called on screen, "Week 14". */
+    slotName: string;
+    /** When the new tiebreaker game starts: the guess can be changed until then. Null while it has no start. */
+    gameStartsAt: Date | null;
   };
 
 export interface ContestEventChangedEmailData {
@@ -2031,6 +2043,17 @@ function contestEventChangeWording(data: ContestEventChangedEmailData, dates: Em
         title: 'Event cancelled',
         sentences: [`${data.event.eventName} has been cancelled. It counts for nothing in ${data.contestName}.`],
       };
+    case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
+      const until = change.gameStartsAt === null ? 'it starts' : `it starts on ${formatInstant(change.gameStartsAt, dates)}`;
+      return {
+        subject: `New tiebreaker game: ${change.slotName}`,
+        title: 'Tiebreaker game changed',
+        sentences: [
+          `The tiebreaker game for ${change.slotName} in ${data.contestName} has changed.`,
+          `Your guess of the total score stays on your entry, and you can change it until ${until}.`,
+        ],
+      };
+    }
   }
 }
 

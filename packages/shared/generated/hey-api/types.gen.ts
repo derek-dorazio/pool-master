@@ -20611,6 +20611,10 @@ export type GamePicksResponse = {
          * Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.
          */
         reason: 'GAME_MOVED' | 'GAME_POSTPONED';
+        /**
+         * What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.
+         */
+        movedToSlotName: string | null;
     }>;
 };
 

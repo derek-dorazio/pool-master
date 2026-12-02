@@ -8,6 +8,7 @@
  *
  * Scaffolding only: no assertions and no test-specific data here.
  */
+import { movedToSlotsOf } from './moved-to-slots';
 import type {
   ContestEntryRoundMatchPredictionRepository,
   ContestEntrySeasonPrediction,
@@ -139,7 +140,7 @@ export class InMemoryGamePicks {
     }
   }
 
-  matchRepo(): Pick<SportEventRoundMatchRepository, 'findById' | 'findBySportEvent' | 'findBySportEvents'> {
+  matchRepo(): Pick<SportEventRoundMatchRepository, 'findById' | 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'> {
     // Read as the stored rows are once each slot's rule has run (#2048).
     const findBySportEvents = async (sportEventIds: readonly string[]) => withSlotTiebreakers([...this.matches.values()]
       .filter((match) => sportEventIds.includes(match.sportEventId))
@@ -148,6 +149,7 @@ export class InMemoryGamePicks {
       findById: async (id) => this.matches.get(id) ?? null,
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,
+      findMovedToSlots: async (ids) => movedToSlotsOf([...this.matches.values()], ids),
     };
   }
 

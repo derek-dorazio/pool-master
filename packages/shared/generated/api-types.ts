@@ -19831,6 +19831,8 @@ export interface components {
                  * @enum {string}
                  */
                 reason: "GAME_MOVED" | "GAME_POSTPONED";
+                /** @description What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game. */
+                movedToSlotName: string | null;
             }[];
         };
         /** @description Request payload for previewing a roster setup's pick screen. */

@@ -46955,12 +46955,20 @@
                     "GAME_POSTPONED"
                   ],
                   "description": "Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week."
+                },
+                "movedToSlotName": {
+                  "description": "What the week its game was moved to is called (\"Week 15\"), for a GAME_MOVED pick. Null for a postponed game.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "sportEventRoundMatchId",
                 "team",
-                "reason"
+                "reason",
+                "movedToSlotName"
               ],
               "additionalProperties": false,
               "description": "A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used."
