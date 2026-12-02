@@ -181,6 +181,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: ['participantId'],
   [ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT]: [],
   [ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH]: [],
+  [ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS]: [],
 };
 
 /**
