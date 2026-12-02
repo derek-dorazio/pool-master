@@ -24,7 +24,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
+import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatTeams, type SeasonSeatChange } from './seeded-bracket';
@@ -45,7 +45,12 @@ export interface BracketSeatServiceDeps {
 }
 
 /** An event's bracket as its seats make it: none, seats the rule cannot read, or its matches. */
-export type SeatedBracket = { kind: 'NONE' } | { kind: 'UNREADABLE' } | { kind: 'SEATED'; bracket: BracketMatchInput[] };
+export type SeatedBracket = { kind: 'NONE' } | { kind: 'UNREADABLE' } | {
+  kind: 'SEATED';
+  bracket: BracketMatchInput[];
+  /** A seats-fed competition's seated teams, which its field follows again once this bracket loads (10h.2d); null for a fed one. */
+  fieldSeats: ReadonlySet<string> | null;
+};
 
 /** A Season slot's seats as a root admin sets them, before or after its event exists (#2053). */
 export interface SeasonSlotSeats {
@@ -79,19 +84,32 @@ export class BracketSeatService {
   async seatedBracket(event: Pick<SportEvent, 'id' | 'sportLeagueId'>, neutralRounds: ReadonlySet<number>): Promise<SeatedBracket> {
     const data = await this.deps.seats.findForEvent(event.id);
     if (data === null) return { kind: 'NONE' };
-    if (data.fieldSource === CompetitionFieldSource.SEATS) await this.deps.fieldWriter.followSeats(event.id, seatedTeams(data.seats));
+    const fieldSeats = data.fieldSource === CompetitionFieldSource.SEATS ? seatedTeams(data.seats) : null;
+    if (fieldSeats !== null) await this.deps.fieldWriter.followSeats(event.id, fieldSeats);
     const field = await this.deps.field.findBySportEvent(event.id);
     const seats = data.seats;
     await this.followEmptySeats(event, field.length > 0 ? seats.filter((seat) => seat.participantId === null).length : 0);
     const built = seededBracketOf(data, seats, field, neutralRounds);
     const unreadable = { kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
+    const thirdPlace = { kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
     if ('problems' in built) {
       this.deps.logger?.error({ sportEventId: event.id, problems: built.problems }, 'Left a seeded event\'s bracket unloaded: the rule cannot read its seats');
-      await this.deps.findings.raise([{ ...unreadable, severity: ProviderSyncFindingSeverity.ERROR, providerId: null, providerValue: null, providerValueName: null }]);
+      // A third-place match the definition cannot link is its own finding: the seats are not at fault (#2353).
+      const subject = built.problems.some((problem) => problem.kind === BracketShapeProblemKind.THIRD_PLACE_SHAPE) ? thirdPlace : unreadable;
+      await this.deps.findings.raise([{ ...subject, severity: ProviderSyncFindingSeverity.ERROR, providerId: null, providerValue: null, providerValueName: null }]);
       return { kind: 'UNREADABLE' };
     }
     await this.deps.findings.resolveOfEvent(unreadable);
-    return { kind: 'SEATED', bracket: built.bracket };
+    await this.deps.findings.resolveOfEvent(thirdPlace);
+    return { kind: 'SEATED', bracket: built.bracket, fieldSeats };
+  }
+
+  /**
+   * After a seated bracket loads, a seats-fed field follows its seats once more (10h.2d): a row the
+   * old bracket's match side held, and so kept, is unheld now and goes, so one sync settles the field.
+   */
+  async followLoadedBracket(sportEventId: string, seeded: Extract<SeatedBracket, { kind: 'SEATED' }>): Promise<void> {
+    if (seeded.fieldSeats !== null) await this.deps.fieldWriter.followSeats(sportEventId, seeded.fieldSeats);
   }
 
   async matchHolders(sportLeagueSeasonId: string, seasonSlotIds: readonly string[], sportLeagueProviderMappingId: string): Promise<BracketMatchHolder[]> {
@@ -113,11 +131,16 @@ export class BracketSeatService {
    * 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a
    * team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the
    * seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's
-   * seats. Where an event plays the slot, its empty-seat finding follows.
+   * seats, BRACKET_SEATS_SET_IN_FUTURE for a stated `teamsSetAt` after now. Where an event plays
+   * the slot, its empty-seat finding follows.
    */
-  async setSeasonSlotSeats(seasonSlotId: string, changes: readonly SeasonSeatChange[], userId: string): Promise<SeasonSlotSeats> {
+  async setSeasonSlotSeats(seasonSlotId: string, changes: readonly SeasonSeatChange[], userId: string, teamsSetAt?: Date): Promise<SeasonSlotSeats> {
+    // A stated announcement is a past bracket's (10h.2d): one in the future would hold back every game until then.
+    if (teamsSetAt !== undefined && teamsSetAt.getTime() > Date.now()) {
+      throw new SportEventError(`Season slot ${seasonSlotId}'s seats cannot have been set at ${teamsSetAt.toISOString()}, which is in the future.`, 'BRACKET_SEATS_SET_IN_FUTURE', 422);
+    }
     const data = await this.readEditableSeasonSlot(seasonSlotId);
-    const view = await this.writeSeasonSlotSeats(data, changes);
+    const view = await this.writeSeasonSlotSeats(data, changes, teamsSetAt);
     this.deps.logger?.info({ action: 'events.seasonBracketSeats.set', seasonSlotId, sportEventId: data.event?.id ?? null, userId, seats: changes }, 'A root admin set Season bracket seats');
     return view;
   }
@@ -211,14 +234,18 @@ export class BracketSeatService {
    * The one write of a Season slot's seats, all or none, held to `seasonSeatChangeProblem` (422 with
    * its code). Where an event plays the slot, its empty-seat finding follows; its field reads the
    * seats' seeds, so no seed is written. A seats-fed competition's field then follows its seats.
+   * Each seat whose team changes takes `teamsSetAt` (a past bracket's announcement), else the time
+   * of the write; a seat given its own team again keeps its time (10h.2d).
    */
-  private async writeSeasonSlotSeats(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[]): Promise<SeasonSlotSeats> {
+  private async writeSeasonSlotSeats(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[], teamsSetAt: Date = new Date()): Promise<SeasonSlotSeats> {
     const problem = seasonSeatChangeProblem(data, changes);
     if (problem !== null) {
       this.deps.logger?.warn({ seasonSlotId: data.seasonSlotId, problem }, 'Refused a root admin\'s Season bracket seats');
       throw new SportEventError(problem.message, problem.code, 422);
     }
-    const teams: BracketSeatTeam[] = changes.map((change) => ({ seatId: change.seatId, participantId: change.participantId }));
+    const teams: BracketSeatTeam[] = changes
+      .filter((change) => data.seats.find((seat) => seat.seatId === change.seatId)?.participantId !== change.participantId)
+      .map((change) => ({ seatId: change.seatId, participantId: change.participantId, teamSetAt: change.participantId === null ? null : teamsSetAt }));
     const seats = withSeatTeams(data.seats, teams);
     const event = data.event;
     await this.deps.seats.setTeams(teams);

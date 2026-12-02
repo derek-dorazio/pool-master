@@ -4,7 +4,7 @@
  */
 
 import { MatchStatus, SeasonSlotStatus, SportEventStatus } from './enums';
-import { isMatchUnplayed } from './match-status';
+import { isMatchDecided, isMatchUnplayed } from './match-status';
 import { ScoringFamily } from './sports/scoring-family';
 
 /** What a slot's status is computed from: where it stands, its Matches' statuses, and the feed's word that its play is over. */
@@ -15,12 +15,12 @@ export interface SlotStatusFacts {
   feedFinal: boolean;
 }
 
-/** Statuses a slot never leaves on its own: COMPLETED is final (corrections go through Re-settle, ADR 0013), CANCELLED a root admin's. */
+/** Statuses a slot never leaves on its own: COMPLETED is final (corrections go through Re-settle, ADR 0013), and so is CANCELLED, set by a root admin or by the feed cancelling every Match. */
 const SETTLED_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED];
 
-/** A Match that will not be played further: its result is in, or it was cancelled. */
-function isMatchDecided(status: MatchStatus): boolean {
-  return status === MatchStatus.COMPLETED || status === MatchStatus.CANCELLED;
+/** The feed cancelled every Match of the slot: its play was called off, in every scoring family (18.A). */
+function everyMatchCancelled({ matchStatuses }: SlotStatusFacts): boolean {
+  return matchStatuses.length > 0 && matchStatuses.every((status) => status === MatchStatus.CANCELLED);
 }
 
 function everyMatchDecided({ matchStatuses }: SlotStatusFacts): boolean {
@@ -38,17 +38,30 @@ const SLOT_COMPLETES = {
   [ScoringFamily.STROKE_PLAY]: (facts: SlotStatusFacts) => facts.feedFinal,
 } as const satisfies Record<ScoringFamily, (facts: SlotStatusFacts) => boolean>;
 
-/** Whether a slot never moves on its own from `status`. */
-function isSlotStatusSettled(status: SeasonSlotStatus): boolean {
+/**
+ * Whether a slot's play is over: COMPLETED or CANCELLED, which it never leaves on its own. A
+ * contest settles a slot once it is (18.A), and settles itself once every covered slot is.
+ */
+export function isSlotStatusSettled(status: SeasonSlotStatus): boolean {
   return SETTLED_SLOT_STATUSES.includes(status);
 }
 
 /**
- * The status a slot's Matches give it: COMPLETED by its family's rule, IN_PROGRESS once any Match
- * has started, SCHEDULED before. A COMPLETED or CANCELLED slot keeps its status.
+ * Whether a finished slot counts toward a contest (#743, 18.A): a COMPLETED one. A CANCELLED slot
+ * writes no standings and adds nothing to any total.
+ */
+export function isSlotCounted(status: SeasonSlotStatus): boolean {
+  return status === SeasonSlotStatus.COMPLETED;
+}
+
+/**
+ * The status a slot's Matches give it: CANCELLED when the feed cancelled every one of them (18.A),
+ * COMPLETED by its family's rule, IN_PROGRESS once any Match has started, SCHEDULED before. A
+ * COMPLETED or CANCELLED slot keeps its status.
  */
 export function seasonSlotStatusOf(scoringFamily: ScoringFamily, facts: SlotStatusFacts): SeasonSlotStatus {
   if (isSlotStatusSettled(facts.current)) return facts.current;
+  if (everyMatchCancelled(facts)) return SeasonSlotStatus.CANCELLED;
   if (SLOT_COMPLETES[scoringFamily](facts)) return SeasonSlotStatus.COMPLETED;
   return facts.matchStatuses.some((status) => !isMatchUnplayed(status)) ? SeasonSlotStatus.IN_PROGRESS : SeasonSlotStatus.SCHEDULED;
 }

@@ -8,8 +8,11 @@ import type { EventBracketSeats, EventSeedGroup, SeasonSeedGroup, SeasonSlotBrac
 import { CompetitionFieldSource, HomeAway, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
+/** When the seats' teams were set: Selection Sunday. */
+const SEATED_AT = new Date('2025-12-07T17:00:00Z');
+
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number | null, startingSideNumber: number | null, participantId: string | null = null): BracketSeat {
-  return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId };
+  return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId, teamSetAt: participantId === null ? null : SEATED_AT };
 }
 
 /** A four-team, two-conference playoff: each conference's 1 v 2 in the semifinal, the winners in the final. */
@@ -36,26 +39,45 @@ function seasonGroupOf(group: EventSeedGroup): SeasonSeedGroup {
 }
 
 describe('seededBracketOf', () => {
-  it('lays the seats onto the event\'s rounds: each seated side its team\'s field row, the better seed hosting, winners linked into the final and each match named by its group', () => {
+  it('lays the seats onto the event\'s rounds: each seated side its team\'s field row set when its seat was, the better seed hosting, winners linked into the final and each match named by its group', () => {
     const data = playoff([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1, 'okc'), seat('SF', 'WEST', 2, 2, 2, 'den')]);
     const built = seededBracketOf(data, data.seats, FIELD, new Set([2]));
     if (!('bracket' in built)) throw new Error('Expected a bracket');
     expect(built.bracket).toEqual([
       {
         roundNumber: 1, matchNumber: 1, isNeutralSite: false, scheduledDate: null, seedGroupId: 'EAST',
-        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-bos', homeAway: HomeAway.HOME }, { sideNumber: 2, sportEventParticipantId: 'row-nyk', homeAway: HomeAway.AWAY }],
-        advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 1 },
+        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-bos', homeAway: HomeAway.HOME, teamSetAt: SEATED_AT }, { sideNumber: 2, sportEventParticipantId: 'row-nyk', homeAway: HomeAway.AWAY, teamSetAt: SEATED_AT }],
+        advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 1 }, loserAdvancesTo: null,
       },
       {
         roundNumber: 1, matchNumber: 2, isNeutralSite: false, scheduledDate: null, seedGroupId: 'WEST',
-        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-okc', homeAway: HomeAway.HOME }, { sideNumber: 2, sportEventParticipantId: 'row-den', homeAway: HomeAway.AWAY }],
-        advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 2 },
+        sides: [{ sideNumber: 1, sportEventParticipantId: 'row-okc', homeAway: HomeAway.HOME, teamSetAt: SEATED_AT }, { sideNumber: 2, sportEventParticipantId: 'row-den', homeAway: HomeAway.AWAY, teamSetAt: SEATED_AT }],
+        advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 2 }, loserAdvancesTo: null,
       },
       {
         roundNumber: 2, matchNumber: 1, isNeutralSite: true, scheduledDate: null, seedGroupId: null,
-        sides: [{ sideNumber: 1, sportEventParticipantId: null, homeAway: HomeAway.NONE }, { sideNumber: 2, sportEventParticipantId: null, homeAway: HomeAway.NONE }],
-        advancesTo: null,
+        sides: [{ sideNumber: 1, sportEventParticipantId: null, homeAway: HomeAway.NONE, teamSetAt: null }, { sideNumber: 2, sportEventParticipantId: null, homeAway: HomeAway.NONE, teamSetAt: null }],
+        advancesTo: null, loserAdvancesTo: null,
       },
+    ]);
+  });
+
+  it('links each semifinal\'s loser to its side of the third-place round when the competition has one, by round number', () => {
+    const data: EventBracketSeats = {
+      ...playoff(),
+      rounds: [
+        { roundNumber: 1, seasonSlotId: 'SF', slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED },
+        { roundNumber: 2, seasonSlotId: '3P', slotKind: SlotKind.THIRD_PLACE, pairing: SlotPairing.FIXED },
+        { roundNumber: 3, seasonSlotId: 'F', slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED },
+      ],
+    };
+    const built = seededBracketOf(data, data.seats, FIELD, new Set());
+    if (!('bracket' in built)) throw new Error('Expected a bracket');
+    expect(built.bracket.map(({ roundNumber, matchNumber, advancesTo, loserAdvancesTo }) => ({ roundNumber, matchNumber, advancesTo, loserAdvancesTo }))).toEqual([
+      { roundNumber: 1, matchNumber: 1, advancesTo: { roundNumber: 3, matchNumber: 1, sideNumber: 1 }, loserAdvancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 1 } },
+      { roundNumber: 1, matchNumber: 2, advancesTo: { roundNumber: 3, matchNumber: 1, sideNumber: 2 }, loserAdvancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 2 } },
+      { roundNumber: 3, matchNumber: 1, advancesTo: null, loserAdvancesTo: null },
+      { roundNumber: 2, matchNumber: 1, advancesTo: null, loserAdvancesTo: null },
     ]);
   });
 

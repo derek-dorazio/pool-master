@@ -8,6 +8,7 @@ import {
   HomeAway,
   MatchSideOutcome,
   MatchStatus,
+  sidesSetAt,
   PeriodKind,
   SlotKind,
   gameWinnerSideNumber,
@@ -58,7 +59,7 @@ function game(gameNumber: number, status: MatchStatus, sideResults: readonly Spo
 
 const lonelyMatch = {
   id: 'match-1',
-  sides: [{ id: 'side-1', sideNumber: 1, sportEventParticipantId: null, spread: null, outcome: MatchSideOutcome.PENDING }],
+  sides: [{ id: 'side-1', sideNumber: 1, sportEventParticipantId: null, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: null }],
 };
 
 describe('a match\'s sides', () => {
@@ -129,5 +130,19 @@ describe('a side\'s score in the match', () => {
     ];
     expect([matchScoreOf({ slot: series, games }, 1), matchScoreOf({ slot: series, games }, 2)]).toEqual([2, 1]);
     expect(matchScoreOf({ slot: series, games: games.slice(3) }, 1)).toBeNull();
+  });
+});
+
+describe('when both of a match\'s teams were set', () => {
+  const side = (sideNumber: number, sportEventParticipantId: string | null, teamSetAt: Date | null) => ({ id: `side-${String(sideNumber)}`, sideNumber, sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt });
+  const [earlier, later] = [new Date('2025-12-07T17:00:00Z'), new Date('2025-12-21T17:00:00Z')];
+
+  it('is the later of the two sides\' times', () => {
+    expect(sidesSetAt({ sides: [side(1, 'a', later), side(2, 'b', earlier)] })).toEqual(later);
+  });
+
+  it('is not known while a side holds no team, or a side\'s time is not known', () => {
+    expect(sidesSetAt({ sides: [side(1, 'a', earlier), side(2, null, null)] })).toBeNull();
+    expect(sidesSetAt({ sides: [side(1, 'a', earlier), side(2, 'b', null)] })).toBeNull();
   });
 });

@@ -11,8 +11,10 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
-  integrationBackgroundJobs, integrationSportEventServices, integrationSyncFindings } from '../helpers';
-import { PeriodUnit, Sport } from '@poolmaster/shared/domain';
+  drainBackgroundJobs,
+  integrationBackgroundJobs, integrationSlotStatuses, integrationSportEventServices, integrationSyncFindings } from '../helpers';
+import { ContestStatus, MatchStatus, PeriodUnit, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { contestOnEvents } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
   type GolfScoreRowInput,
@@ -480,5 +482,32 @@ describe('Golf round scores — a live tick\'s leaderboard rebuild (#1466)', () 
     }, { prisma: getAppPrisma(), providerId: 'balldontlie', domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), contestActivation: NO_CONTEST_ACTIVATION, scoringFamilyForEvent, findings: integrationSyncFindings() });
 
     await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id).dedupeKey } })).resolves.toBe(1);
+  });
+});
+
+describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
+  it('cancels its rounds, played or not, so its slot is CANCELLED, and its contest completes with no standings', async () => {
+    const prisma = getPrisma();
+    const { event } = await createField('called off');
+    await prisma.sportEventRound.create({
+      data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date('2026-05-08T12:00:00.000Z') },
+    });
+    const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GCO${event.id.slice(0, 6).toUpperCase()}`, name: `Called Off League ${event.id}` } });
+    const contest = await prisma.contest.create({
+      data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: 'Called Off Pool', status: 'ACTIVE', contestType: 'TIERED' },
+    });
+
+    await createStrokePlayResultService(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }))
+      .persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+    // The REFRESH_SLOT_STATUS job the cancelled rounds queued, which the app's test runner leaves waiting.
+    await integrationSlotStatuses().refreshSlots(event.id);
+    await drainBackgroundJobs();
+
+    const matches = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { status: true } });
+    expect(matches.map(({ status }) => status)).toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
+    const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { status: true } } } });
+    expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.CANCELLED);
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
+    await expect(prisma.contestEntryStanding.count({ where: { contestId: contest.id } })).resolves.toBe(0);
   });
 });

@@ -185,3 +185,14 @@ export function runningPeriodScores(game: Pick<SportEventRoundMatchGame, 'sideRe
 export function sideNumberOfMatchSide(side: MatchSide): number {
   return side === MatchSide.HOME ? 2 : 1;
 }
+
+/**
+ * When both of a match's teams were set (10h.2d): the later of its two sides' `teamSetAt`. Null
+ * while a side holds no team, or when either side's time is not known (set before it was stored).
+ * A game between the match's teams is its game only if it kicks off after this.
+ */
+export function sidesSetAt(match: Pick<SportEventRoundMatch, 'sides'>): Date | null {
+  const times = match.sides.map((side) => (side.sportEventParticipantId === null ? null : side.teamSetAt));
+  if (times.length !== 2 || times.some((time) => time === null)) return null;
+  return new Date(Math.max(...times.map((time) => time?.getTime() ?? 0)));
+}

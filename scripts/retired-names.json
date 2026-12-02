@@ -277,6 +277,7 @@
     "photoUrl": "#2362: dropped; the app shows no participant photos",
     "photoLastUpdated": "#2362: dropped; the app shows no participant photos",
     "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id",
+    "teamWindows": "#2342: one window per player from their own team spans (playerWindow)",
     "namesGames": "#2349 (13b.2): the events sync writes no placed games; a root admin confirms a slot's games",
     "leftOver": "#2349 (13b.2): a rest-of-phase window places nothing by date; a game is placed only where it is confirmed",
     "entrySlotOfEvent": "#2017 (18.A0): entrySlotOfCoveredSlot for a week, entryOnlySlotOf for a contest picked once",
@@ -290,7 +291,12 @@
     "cfpScopeId": "#2182 (10h.2d): the CFP's season event is named by the vendor's season id and read by its scope's season",
     "CfpScope": "#2182 (10h.2d): the event is read by its scope's season, never by an id",
     "toCfpEvent": "#2182 (10h.2d): toNcaafSeasonEvent, the season's slate",
-    "ncaafSlateName": "#2182 (10h.2d): the slate name inside toNcaafSeasonEvent"
+    "ncaafSlateName": "#2182 (10h.2d): the slate name inside toNcaafSeasonEvent",
+    "settleFinishedSportEvent": "#2017 (18.A): ContestSettlementService.settleContest, one contest as its covered slots stand",
+    "SETTLE_SPORT_EVENT_CONTESTS": "#2017 (18.A): SETTLE_SLOT_CONTESTS, queued when a covered slot finishes, and SETTLE_CONTEST per contest",
+    "settleFinishedEventContests": "#2017 (18.A): EventLifecycleService.settleSlotContests",
+    "allEventsFinished": "#2017 (18.A): every covered slot COMPLETED or CANCELLED (isSlotStatusSettled)",
+    "standingSlotOf": "#2017 (18.A): the slot that finished, or the contest's one entry slot (entrySlotOfCoveredSlot)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -568,6 +574,7 @@
   "photoUrl": 0,
   "photoLastUpdated": 0,
   "relinkProviderRefs": 0,
+  "teamWindows": 0,
   "namesGames": 0,
   "leftOver": 0,
   "entrySlotOfEvent": 0,
@@ -581,5 +588,10 @@
   "cfpScopeId": 0,
   "CfpScope": 0,
   "toCfpEvent": 0,
-  "ncaafSlateName": 0
+  "ncaafSlateName": 0,
+  "settleFinishedSportEvent": 0,
+  "SETTLE_SPORT_EVENT_CONTESTS": 0,
+  "settleFinishedEventContests": 0,
+  "allEventsFinished": 0,
+  "standingSlotOf": 0
 }

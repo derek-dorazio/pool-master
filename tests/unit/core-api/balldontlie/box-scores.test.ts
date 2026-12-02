@@ -26,71 +26,71 @@ interface LeagueCase {
   path: string;
   /** The vendor's schema component of one row, and the adapter's. */
   component: string;
-  /** The fixture's first line, as the adapter reads it. */
-  firstLine: { providerGameId: string; playerExternalId: string; playerName: string | null; stats: Array<{ stat: SportStat; value: number }> };
+  /** The fixture's first line, as the adapter reads it, with the team the vendor names on it. */
+  firstLine: { providerGameId: string; playerExternalId: string; playerName: string | null; teamExternalId: string | null; stats: Array<{ stat: SportStat; value: number }> };
 }
 
 const LEAGUES: LeagueCase[] = [
   {
     code: 'nfl', spec: 'nfl', sport: Sport.FOOTBALL, path: '/nfl/v1/stats', component: 'NFLStats',
-    firstLine: { providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', stats: [
+    firstLine: { providerGameId: '7001', playerExternalId: '33', playerName: 'Patrick Mahomes', teamExternalId: '17', stats: [
       { stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }, { stat: SportStat.RUSHING_TOUCHDOWNS, value: 0 },
       { stat: SportStat.PASSING_YARDS, value: 291 }, { stat: SportStat.RUSHING_YARDS, value: 22 },
     ] },
   },
   {
     code: 'ncaaf', spec: 'ncaaf', sport: Sport.FOOTBALL, path: '/ncaaf/v1/player_stats', component: 'NCAAFPlayerStat',
-    firstLine: { providerGameId: '9001', playerExternalId: '501', playerName: 'Arch Manning', stats: [
+    firstLine: { providerGameId: '9001', playerExternalId: '501', playerName: 'Arch Manning', teamExternalId: '251', stats: [
       { stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }, { stat: SportStat.RUSHING_TOUCHDOWNS, value: 1 },
       { stat: SportStat.PASSING_YARDS, value: 310 }, { stat: SportStat.RUSHING_YARDS, value: 45 },
     ] },
   },
   {
     code: 'nba', spec: 'nba', sport: Sport.BASKETBALL, path: '/nba/v1/stats', component: 'NBAStats',
-    firstLine: { providerGameId: '15001', playerExternalId: '175', playerName: 'Shai Gilgeous-Alexander', stats: [
+    firstLine: { providerGameId: '15001', playerExternalId: '175', playerName: 'Shai Gilgeous-Alexander', teamExternalId: '21', stats: [
       { stat: SportStat.POINTS, value: 31 }, { stat: SportStat.REBOUNDS, value: 5 }, { stat: SportStat.ASSISTS, value: 6 },
     ] },
   },
   {
     code: 'wnba', spec: 'wnba', sport: Sport.BASKETBALL, path: '/wnba/v1/player_stats', component: 'WNBAPlayerStat',
-    firstLine: { providerGameId: '2101', playerExternalId: '301', playerName: 'A\'ja Wilson', stats: [
+    firstLine: { providerGameId: '2101', playerExternalId: '301', playerName: 'A\'ja Wilson', teamExternalId: '14', stats: [
       { stat: SportStat.POINTS, value: 27 }, { stat: SportStat.REBOUNDS, value: 11 }, { stat: SportStat.ASSISTS, value: 3 },
     ] },
   },
   {
     code: 'ncaab', spec: 'ncaab', sport: Sport.BASKETBALL, path: '/ncaab/v1/player_stats', component: 'NCAABPlayerStat',
-    firstLine: { providerGameId: '3301', playerExternalId: '4001', playerName: 'Cooper Flagg', stats: [
+    firstLine: { providerGameId: '3301', playerExternalId: '4001', playerName: 'Cooper Flagg', teamExternalId: '150', stats: [
       { stat: SportStat.POINTS, value: 22 }, { stat: SportStat.REBOUNDS, value: 9 }, { stat: SportStat.ASSISTS, value: 4 },
     ] },
   },
   {
     code: 'ncaaw', spec: 'ncaaw', sport: Sport.BASKETBALL, path: '/ncaaw/v1/player_stats', component: 'NCAAWPlayerStat',
-    firstLine: { providerGameId: '3401', playerExternalId: '5001', playerName: 'Paige Bueckers', stats: [
+    firstLine: { providerGameId: '3401', playerExternalId: '5001', playerName: 'Paige Bueckers', teamExternalId: '160', stats: [
       { stat: SportStat.POINTS, value: 28 }, { stat: SportStat.REBOUNDS, value: 6 }, { stat: SportStat.ASSISTS, value: 5 },
     ] },
   },
   {
     code: 'nhl', spec: 'nhl', sport: Sport.HOCKEY, path: '/nhl/v1/box_scores', component: 'NHLBoxScore',
-    firstLine: { providerGameId: '2025030411', playerExternalId: '8478402', playerName: 'Connor McDavid', stats: [
+    firstLine: { providerGameId: '2025030411', playerExternalId: '8478402', playerName: 'Connor McDavid', teamExternalId: '22', stats: [
       { stat: SportStat.GOALS, value: 1 }, { stat: SportStat.ASSISTS, value: 2 }, { stat: SportStat.SHOTS_ON_GOAL, value: 5 },
     ] },
   },
   {
     code: 'mlb', spec: 'mlb', sport: Sport.BASEBALL, path: '/mlb/v1/stats', component: 'MLBStats',
-    firstLine: { providerGameId: '5550001', playerExternalId: '660271', playerName: 'Shohei Ohtani', stats: [
+    firstLine: { providerGameId: '5550001', playerExternalId: '660271', playerName: 'Shohei Ohtani', teamExternalId: '14', stats: [
       { stat: SportStat.TOTAL_BASES, value: 6 }, { stat: SportStat.RUNS, value: 2 }, { stat: SportStat.RUNS_BATTED_IN, value: 3 },
       { stat: SportStat.WALKS, value: 1 }, { stat: SportStat.STOLEN_BASES, value: 1 },
     ] },
   },
   {
     code: 'epl', spec: 'epl', sport: Sport.SOCCER, path: '/epl/v2/player_match_stats', component: 'SoccerPlayerMatchStats',
-    firstLine: { providerGameId: '12001', playerExternalId: '901', playerName: null, stats: [
+    firstLine: { providerGameId: '12001', playerExternalId: '901', playerName: null, teamExternalId: '11', stats: [
       { stat: SportStat.GOALS, value: 2 }, { stat: SportStat.ASSISTS, value: 0 }, { stat: SportStat.SHOTS_ON_TARGET, value: 4 },
     ] },
   },
   {
     code: 'worldcup', spec: 'fifa', sport: Sport.SOCCER, path: '/fifa/worldcup/v1/player_match_stats', component: 'FIFAPlayerMatchStats',
-    firstLine: { providerGameId: '64001', playerExternalId: '701', playerName: null, stats: [
+    firstLine: { providerGameId: '64001', playerExternalId: '701', playerName: null, teamExternalId: '31', stats: [
       { stat: SportStat.GOALS, value: 1 }, { stat: SportStat.ASSISTS, value: 1 }, { stat: SportStat.SHOTS_ON_TARGET, value: 3 },
     ] },
   },
@@ -142,7 +142,7 @@ describe('BALLDONTLIE box score fixtures and contract', () => {
     expect(parsed.error?.issues ?? []).toEqual([]);
   });
 
-  it.each(LEAGUES)('$code: every stat column read from $component is documented with a type the adapter accepts', (league) => {
+  it.each(LEAGUES)('$code: every stat column and the line\'s team read from $component are documented with a type the adapter accepts', (league) => {
     const spec = loadVendorSpec(league.spec);
     const ours = z.toJSONSchema(BOX_SCORE_ENDPOINTS[league.code].rowSchema, { io: 'input' }) as Record<string, unknown>;
     expect(contractGapsAgainst(spec, new Map())(ours, spec.component(league.component), league.component)).toEqual([]);

@@ -394,8 +394,9 @@ function createSportEventReader(overrides?: Partial<{
     // The event's own timing for an ordinary contest; a later round's start would read its games, of which this event has none.
     findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, [])),
     findSquaresGameChoices: jest.fn().mockResolvedValue([]),
-    findById: jest.fn().mockResolvedValue({
-      id: '11111111-1111-1111-1111-111111111111',
+    // Any event asked for is found, as the one it is asked by (#2302): a contest's events are read by their ids.
+    findById: jest.fn(async (id: string) => ({
+      id,
       status: overrides?.status ?? SportEventStatus.SCHEDULED,
       startDate: overrides?.startDate ?? new Date('2026-05-14T12:00:00.000Z'),
       sport: overrides?.sport ?? Sport.GOLF,
@@ -409,7 +410,7 @@ function createSportEventReader(overrides?: Partial<{
       playsOnlyKnockoutRounds: overrides?.playsOnlyKnockoutRounds ?? true,
       ...(overrides?.participantType !== undefined && { participantType: overrides.participantType }),
       ...(overrides?.scoringFamily !== undefined && { scoringFamily: overrides.scoringFamily }),
-    }),
+    })),
     // Each event as `findById` answers it, so a test that changes that answer changes both.
     findByIds: jest.fn(async (ids: readonly string[]): Promise<unknown[]> => (await Promise.all(ids.map((id): Promise<unknown> => (reader.findById as jest.Mock<Promise<unknown>, [string]>)(id)))).filter((state) => state !== null)),
   };
@@ -971,6 +972,14 @@ describe('ContestManagementService', () => {
       const { service } = buildService();
 
       await expect(service.getContest('contest-1')).resolves.toMatchObject({ status: ContestStatus.DRAFT, openBlockedBy: null });
+    });
+
+    it('answers a draft whose event is gone 404 SPORT_EVENT_NOT_FOUND, as Open does, rather than judging it on the events it finds (#2302)', async () => {
+      const reader = createSportEventReader();
+      reader.findById.mockResolvedValue(null);
+      const { service } = buildService({ reader });
+
+      await expect(service.getContest('contest-1')).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
     });
 
     it('tells the manage page a draft past its cutoff cannot open, with openBlockedBy EVENT_STARTED, as Open refuses it (#2015)', async () => {

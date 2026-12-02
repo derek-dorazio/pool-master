@@ -40,6 +40,7 @@ import {
   GameSideStatus,
   latestParticipantRound,
   MatchStatus,
+  isMatchDecided,
   PARTICIPANT_SCORING_DEFINITIONS,
   ParticipantStandingStatus,
   rankSortedScores,
@@ -163,10 +164,13 @@ export class StrokePlayResultService {
     sportEventId: string,
     rounds: readonly GolfRoundUpdate[],
     providerId: string,
-    /** The feed calls the tournament final (#2013): its slot completes on it. */
-    { final = false }: { final?: boolean } = {},
+    /**
+     * The feed calls the tournament final (#2013): its slot completes on it. Or the feed called it
+     * off (18.A): its rounds not yet completed are cancelled.
+     */
+    { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
   ): Promise<GolfRoundPersistenceResult> {
-    if (rounds.length === 0) {
+    if (rounds.length === 0 && !cancelled) {
       return { updatesReturned: 0, updatesPersisted: 0, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics() };
     }
     const { logger } = this.deps;
@@ -262,7 +266,7 @@ export class StrokePlayResultService {
     // A payload can carry the same golfer's round more than once; the last one is what the
     // provider says now, so it is the one compared and written.
     const latest = [...new Map(writes.map((write) => [roundKey(write.sportEventParticipantId, write.round.roundNumber), write])).values()];
-    const diagnostics = await this.writeRounds(sportEventId, latest, final);
+    const diagnostics = await this.writeRounds(sportEventId, latest, { final, cancelled });
     return {
       updatesReturned: rounds.length,
       // A golfer-round sent twice in one payload counts once: it is compared and written once.
@@ -281,11 +285,11 @@ export class StrokePlayResultService {
   private async writeRounds(
     sportEventId: string,
     writes: ReadonlyArray<RoundWrite & { participantExternalId?: string }>,
-    final = false,
+    { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
   ): Promise<SyncWriteDiagnostics> {
     // The feed repeats FINAL on every tick after it; only its first call is news (#2013).
     const feedFinal = final && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
-    if (writes.length === 0 && !feedFinal) return emptySyncWriteDiagnostics();
+    if (writes.length === 0 && !feedFinal && !cancelled) return emptySyncWriteDiagnostics();
     const [stored, standings] = await Promise.all([
       this.deps.fieldGames.findResults(sportEventId),
       this.deps.fieldGames.findStandings(sportEventId),
@@ -314,16 +318,21 @@ export class StrokePlayResultService {
       return before === undefined || !sameStanding(before, write);
     });
 
-    if (games.length > 0 || changedStandings.length > 0 || feedFinal) {
+    // The feed called the tournament off (18.A): its rounds not yet decided are cancelled, once. The
+    // feed repeats the call on every tick after it; with every round decided there is nothing left.
+    const cancelUnfinished = cancelled
+      && (games.some((game) => !isMatchDecided(game.status)) || await this.deps.fieldGames.hasUndecidedRounds(sportEventId));
+    if (games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished) {
       // The event's boards are rebuilt from the write, so the rebuild job commits with it or not at all (#1466).
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-      // A round's Game that moved, or the feed's final, moves the slot's status (#2013).
-      const statusChanged = games.length > 0 || feedFinal ? await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId }) : null;
+      // A round's Game that moved, the feed's final, or its call to cancel moves the slot's status (#2013).
+      const statusChanged = games.length > 0 || feedFinal || cancelUnfinished ? await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId }) : null;
       await this.deps.fieldGames.applyResults(sportEventId, {
         games,
         standings: changedStandings,
         jobs: [...rebuild.jobs, ...(statusChanged?.jobs ?? [])],
         ...(feedFinal && { feedFinalAt: asOf }),
+        ...(cancelUnfinished && { cancelUnfinished }),
       });
       rebuild.queued();
       statusChanged?.queued();

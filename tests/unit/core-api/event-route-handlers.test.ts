@@ -599,11 +599,20 @@ describe('a Season slot\'s bracket seats', () => {
     const set = await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seats }, authUser: admin }));
     const loaded = await callHandler(handlers.loadSeasonSlotProviderSeeds, stubRequest({ params: slotParams, authUser: admin }));
 
-    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', seats, admin.userId);
+    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', seats, admin.userId, undefined);
     expect(services.seats.loadProviderSeeds).toHaveBeenCalledWith('slot-1', admin.userId);
     for (const answer of [set, loaded]) {
       expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1', providerSeeds: ProviderPlayoffSeeds.SENT, seats: [expect.objectContaining({ id: 'seat-1', participantId: 'p1' })] }) });
     }
+  });
+
+  it('hands on the time a past bracket was announced, which each seat set takes, as a date', async () => {
+    const { handlers, services } = fakes();
+    const seats = [{ seatId: 'seat-1', participantId: 'p1' }];
+
+    await callHandler(handlers.setSeasonSlotBracketSeats, stubRequest({ params: slotParams, body: { seats, teamsSetAt: '2025-12-07T17:00:00.000Z' }, authUser: admin }));
+
+    expect(services.seats.setSeasonSlotSeats).toHaveBeenCalledWith('slot-1', seats, admin.userId, new Date('2025-12-07T17:00:00.000Z'));
   });
 
   it('answers a root admin\'s Season teams with every team of the Season, written as the signed-in root admin', async () => {

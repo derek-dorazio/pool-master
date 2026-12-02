@@ -13,13 +13,13 @@ import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
 const SEAT_SELECT = {
-  id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true, seasonTeam: { select: { participantId: true } },
+  id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true, teamSetAt: true, seasonTeam: { select: { participantId: true } },
 } as const;
 
-function seatOf(seat: { id: string; seedGroupId: string; seed: number; matchNumber: number | null; startingSideNumber: number | null; seasonTeam: { participantId: string } | null }, slotId: string): BracketSeat {
+function seatOf(seat: { id: string; seedGroupId: string; seed: number; matchNumber: number | null; startingSideNumber: number | null; teamSetAt: Date | null; seasonTeam: { participantId: string } | null }, slotId: string): BracketSeat {
   return {
     seatId: seat.id, slotId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber,
-    participantId: seat.seasonTeam?.participantId ?? null,
+    participantId: seat.seasonTeam?.participantId ?? null, teamSetAt: seat.teamSetAt,
   };
 }
 
@@ -73,9 +73,9 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     const seasonTeamIdOf = await this.seasonTeamIds(teams);
     // A seat's team is unique on its Season slot, so a swap of two teams clears both before setting either.
     await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction([
-      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null } }),
+      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null, teamSetAt: null } }),
       // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync
-      ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team) } })])),
+      ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team), teamSetAt: team.teamSetAt } })])),
     ]));
   }
 

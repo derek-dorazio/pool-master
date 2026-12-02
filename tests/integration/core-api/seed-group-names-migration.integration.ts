@@ -71,7 +71,7 @@ async function postseason() {
     elsewhere: await group(regularId, 'ELSEWHERE', 'Elsewhere', 1),
   };
   await new PrismaSportEventRoundMatchRepository(prisma).replaceBracket(event.id, Object.keys(LABELS).map((matchNumber) => ({
-    id: randomUUID(), roundNumber: 1, matchNumber: Number(matchNumber), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, seedGroupId: null,
+    id: randomUUID(), roundNumber: 1, matchNumber: Number(matchNumber), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
     sides: [{ sideNumber: 1, sportEventParticipantId: null, homeAway: HomeAway.NONE }, { sideNumber: 2, sportEventParticipantId: null, homeAway: HomeAway.NONE }],
   })));
   return { eventId: event.id, groups };

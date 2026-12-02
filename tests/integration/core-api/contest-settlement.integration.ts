@@ -2,16 +2,22 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { Sport, type Contest } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import type { ContestSettlementService, ContestSettlementSummary } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import {
   cleanupTestData,
   createTestUser,
   getAppPrisma,
   getPrisma,
   integrationBackgroundJobs,
+  integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
 import { writeGolfRounds } from '../golf-rounds';
+import { finishSlotsAndSettle } from '../finish-slots';
+import { expectDefined } from '../../support/expect-defined';
+import { recordStatements, statementCounts } from '../statement-log';
+import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestEmailJobs } from '../../../packages/core-api/src/modules/notifications';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
@@ -21,6 +27,16 @@ import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
+
+/** When the fixtures' events end, and their contests settle. */
+const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
+
+/** The event's slots completed and its contests settled, at its end (18.A). */
+const settleEvent = (service: ContestSettlementService, sportEventId: string) => finishSlotsAndSettle(service, sportEventId, { settleAt: EVENT_END });
+
+/** Each settled contest's outcome, by contest: [completed, standings written]. */
+const outcomes = (summaries: readonly ContestSettlementSummary[]) =>
+  Object.fromEntries(summaries.map((summary) => [summary.contestId, [summary.completed, summary.standingsUpserted]]));
 
 beforeAll(() => setupIntegrationTests());
 afterEach(() => cleanupTestData());
@@ -151,13 +167,12 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
       participants: participants.map((participant) => participant.id),
     });
 
-    const first = await service.settleFinishedSportEvent(event.id);
+    const first = await settleEvent(service, event.id);
 
-    expect(first).toEqual({
-      sportEventId: event.id,
-      contestsSettled: 1,
-      contestsCompleted: 1,
-      standingsUpserted: 2,
+    expect(outcomes(first)).toEqual({
+      [directContest.id]: [true, 2],
+      [invalidContest.id]: [false, 0],
+      [noRuleContest.id]: [false, 0],
     });
     const statuses = await prisma.contest.findMany({
       where: { id: { in: [directContest.id, invalidContest.id, noRuleContest.id] } },
@@ -218,13 +233,12 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
       where: { sportEventParticipantId: participants[0].id },
       data: { scoreToPar: 10 },
     });
-    const second = await service.settleFinishedSportEvent(event.id);
+    const second = await settleEvent(service, event.id);
 
-    expect(second).toEqual({
-      sportEventId: event.id,
-      contestsSettled: 0,
-      contestsCompleted: 0,
-      standingsUpserted: 0,
+    // The COMPLETED contest is not settled again; the two it could not score are tried again.
+    expect(outcomes(second)).toEqual({
+      [invalidContest.id]: [false, 0],
+      [noRuleContest.id]: [false, 0],
     });
     await expect(readStandings()).resolves.toEqual(frozen);
     // #261 — this asserted one `contest.completed` event across both runs. The outcome it
@@ -245,14 +259,11 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     // settled. No route does that today (the unused reopen endpoint was deleted), so the test
     // moves it directly.
     await prisma.contest.update({ where: { id: directContest.id }, data: { status: 'ACTIVE' } });
-    const third = await service.settleFinishedSportEvent(event.id);
+    const third = await settleEvent(service, event.id);
 
-    expect(third).toEqual({
-      sportEventId: event.id,
-      contestsSettled: 1,
-      contestsCompleted: 1,
-      standingsUpserted: 2,
-    });
+    expect(outcomes(third)[directContest.id]).toEqual([true, 2]);
+    // Its slot's standings were frozen at the first settlement, so only the totals are written.
+    expect(third.find((summary) => summary.contestId === directContest.id)?.slotsSettled).toBe(0);
     const resettled = await readStandings();
     expect(resettled.map((standing) => [standing.totalScore, standing.displayPosition])).toEqual([
       [-9, '1'],
@@ -266,7 +277,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
 });
 
 describe('golf contest settlement — which contests settle', () => {
-  async function seedCompletedEvent(status: 'COMPLETED' | 'IN_PROGRESS' = 'COMPLETED') {
+  async function seedCompletedEvent() {
     const prisma = getPrisma();
     const suffix = randomUUID().slice(0, 8);
     const sport = await prisma.sport.upsert({
@@ -283,7 +294,7 @@ describe('golf contest settlement — which contests settle', () => {
         name: `Golf Settlement Draft Open ${suffix}`,
         startDate: new Date('2026-05-28T12:00:00.000Z'),
         endDate: new Date('2026-05-31T22:00:00.000Z'),
-        status,
+        status: 'COMPLETED',
       },
     });
     await createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Golfer ${suffix}`, scoreToPar: -3, strokes: 285 });
@@ -302,9 +313,9 @@ describe('golf contest settlement — which contests settle', () => {
     });
     const active = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Running ${suffix}` });
 
-    const summary = await service.settleFinishedSportEvent(event.id);
+    const summaries = await settleEvent(service, event.id);
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1 });
+    expect(outcomes(summaries)).toEqual({ [active.id]: [true, 0] });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: draft.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'DRAFT' });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: active.id }, select: { status: true } }))
@@ -329,9 +340,9 @@ describe('golf contest settlement — which contests settle', () => {
       scoringRuleConfig: { unplayedRoundToPar: 8, cutRule: { type: 'FIXED_SCORE', fixedScore: 80 }, playoffHandling: 'EXCLUDE_PLAYOFF_HOLES' },
     });
 
-    const summary = await service.settleFinishedSportEvent(event.id);
+    const summaries = await settleEvent(service, event.id);
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1 });
+    expect(outcomes(summaries)).toMatchObject({ [invalidSettings.id]: [false, 0], [retiredKeys.id]: [true, 0] });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: invalidSettings.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'ACTIVE' });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: retiredKeys.id }, select: { status: true } }))
@@ -351,10 +362,10 @@ describe('golf contest settlement — which contests settle', () => {
     const { league, event, suffix } = await seedCompletedEvent();
     const active = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Mail Down ${suffix}` });
 
-    const summary = await service.settleFinishedSportEvent(event.id);
+    const summaries = await settleEvent(service, event.id);
     await runner.drain();
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1 });
+    expect(summaries.map((summary) => summary.completed)).toEqual([true]);
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: active.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'COMPLETED' });
     await expect(prisma.backgroundJob.findMany({
@@ -365,32 +376,92 @@ describe('golf contest settlement — which contests settle', () => {
     ]);
   });
 
-  it('settles nothing while the event is not yet COMPLETED', async () => {
+  it('settles nothing while the contest\'s covered slot is still being played, though its event reads COMPLETED', async () => {
     const prisma = getPrisma();
     const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
-    const { league, event, suffix } = await seedCompletedEvent('IN_PROGRESS');
+    const { league, event, suffix } = await seedCompletedEvent();
     const active = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Still Playing ${suffix}` });
 
-    await expect(service.settleFinishedSportEvent(event.id)).resolves.toEqual({
-      sportEventId: event.id,
-      contestsSettled: 0,
-      contestsCompleted: 0,
+    await expect(service.settleContest(active.id, { settleAt: EVENT_END })).resolves.toEqual({
+      contestId: active.id,
+      slotsSettled: 0,
       standingsUpserted: 0,
+      completed: false,
     });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: active.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'ACTIVE' });
   });
 
-  it('settles nothing for an event that does not exist', async () => {
+  it('settles nothing for a contest that does not exist', async () => {
     const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
     const missingId = randomUUID();
 
-    await expect(service.settleFinishedSportEvent(missingId)).resolves.toEqual({
-      sportEventId: missingId,
-      contestsSettled: 0,
-      contestsCompleted: 0,
+    await expect(service.settleContest(missingId, { settleAt: EVENT_END })).resolves.toEqual({
+      contestId: missingId,
+      slotsSettled: 0,
       standingsUpserted: 0,
+      completed: false,
     });
+  });
+});
+
+describe('settling a finished slot — query scaling (18.A)', () => {
+  /** A completed golf event in its own league, with `contests` tiered contests on it, each with `entries` entries picking its three golfers. */
+  async function seedEvent(contests: number, entries: number) {
+    const prisma = getPrisma();
+    const suffix = randomUUID().slice(0, 8);
+    const sport = await prisma.sport.upsert({ where: { sport: Sport.GOLF }, create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) }, update: {} });
+    const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GQS${suffix.toUpperCase()}`, name: `Golf Scaling League ${suffix}` } });
+    const owner = await createTestUser({ displayName: `Golf Scaling ${suffix}` });
+    const event = await prisma.sportEvent.create({
+      data: { ...(await freshEventEdition(prisma)), name: `Golf Scaling Open ${suffix}`, startDate: new Date('2026-05-28T12:00:00.000Z'), endDate: EVENT_END, status: 'COMPLETED' },
+    });
+    const golfers = await Promise.all([-4, -1, 2].map((scoreToPar, index) =>
+      createSettlementParticipant({ sportId: sport.id, sportEventId: event.id, name: `Scaling Golfer ${index} ${suffix}`, scoreToPar, strokes: 288 + scoreToPar })));
+    const contestIds: string[] = [];
+    for (let number = 1; number <= contests; number++) {
+      // poolmaster-allow-query-in-loop: fixture contests
+      const contest = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Scaling ${suffix} ${number}` });
+      for (let entryNumber = 1; entryNumber <= entries; entryNumber++) {
+        // poolmaster-allow-query-in-loop: fixture entries, each on its own team
+        const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Scaling ${suffix} ${number}.${entryNumber}` } });
+        // poolmaster-allow-query-in-loop: fixture entries
+        const entry = await prisma.contestEntry.create({
+          data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Entry ${entryNumber}`, slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
+        });
+        // poolmaster-allow-query-in-loop: fixture entries
+        await prisma.contestEntryPick.createMany({ data: golfers.map((golfer) => ({ entryId: entry.id, sportEventParticipantId: golfer.id })) });
+      }
+      contestIds.push(contest.id);
+    }
+    const [seasonSlot] = await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const seasonSlotId = expectDefined(seasonSlot).sportLeagueSeasonCompetitionSlotId;
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: 'COMPLETED' } });
+    return { event, seasonSlotId, contestIds };
+  }
+
+  it('reads and writes the same statements to fan a finished slot out to 20 covering contests as to 2', async () => {
+    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const jobs = integrationBackgroundJobs();
+    const lifecycle = createEventLifecycleService(getAppPrisma(), { domainEvents: testDomainEvents({ queue: jobs.queue }), contestSettlement: settlement, jobs: jobs.queue, findings: integrationSyncFindings() });
+    const fanOut = async ({ event, seasonSlotId }: Awaited<ReturnType<typeof seedEvent>>) => statementCounts((await recordStatements(() =>
+      lifecycle.settleSlotContests({ seasonSlotId, sportEventId: event.id, completed: true, settleAt: EVENT_END.toISOString() }))).statements);
+    const [two, twenty] = [await seedEvent(2, 1), await seedEvent(20, 1)];
+
+    expect(await fanOut(twenty)).toEqual(await fanOut(two));
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'SETTLE_CONTEST' } })).resolves.toBe(22);
+  });
+
+  it('reads and writes the same statements to settle a contest of 20 entries as one of 2', async () => {
+    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const settle = async ({ contestIds }: Awaited<ReturnType<typeof seedEvent>>) => {
+      const { result, statements } = await recordStatements(() => settlement.settleContest(expectDefined(contestIds[0]), { settleAt: EVENT_END }));
+      expect(result.completed).toBe(true);
+      return statementCounts(statements);
+    };
+    const [two, twenty] = [await seedEvent(1, 2), await seedEvent(1, 20)];
+
+    expect(await settle(twenty)).toEqual(await settle(two));
   });
 });
 
@@ -479,7 +550,7 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
       ],
     });
 
-    await expect(service.settleFinishedSportEvent(event.id)).resolves.toMatchObject({ contestsSettled: 1, standingsUpserted: 2 });
+    await expect(settleEvent(service, event.id)).resolves.toEqual([expect.objectContaining({ completed: true, standingsUpserted: 2 })]);
 
     // -8 for the leader; +2 played plus +8 for each of rounds 3 and 4 for the cut golfer.
     const standing = await prisma.contestEntryStanding.findFirstOrThrow({

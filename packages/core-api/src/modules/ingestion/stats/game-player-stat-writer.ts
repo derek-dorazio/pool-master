@@ -5,12 +5,18 @@
  *
  * Each line is placed on a side of its Game's Match, the same way in every sport:
  * - the player's own side, where the player is a side of the Match (a golfer, a driver);
- * - otherwise the side of their team, the team of their roster row in the Game's Season.
- * A player who plays neither (their team is not in the Game, or they have no roster row in the
- * Season) is refused, raising one BOX_SCORE_PLAYER_NOT_IN_GAME warning; a feed id no player of the
- * league is mapped from raises UNMAPPED_PARTICIPANT, as the roster sync's does. The rest of the box
- * score is written. A Game the feed sent no line for keeps its rows: an empty answer is not a
- * correction.
+ * - otherwise, once a player has rows in the Game, the side those rows are on (#2340): a
+ *   correction changes only the values, and the side is never recomputed, so a trade after the
+ *   Game moves nothing;
+ * - otherwise, on the first write, the side of the team the feed's line names, the team the
+ *   player played for in that Game, never today's roster.
+ * A first line naming no team, or one that is not a side of the Game, is refused, raising one
+ * BOX_SCORE_PLAYER_NOT_IN_GAME warning; a feed id no player of the league is mapped from raises
+ * UNMAPPED_PARTICIPANT, as the roster sync's does. Only the players whose lines place are
+ * rewritten, each to exactly the stats their line sends (#2340): a player whose line is refused, or
+ * who has no line this time, keeps their stored rows, as a Game the feed sent no line for keeps
+ * its rows. An empty answer is not a correction. So a player line the feed later drops is kept:
+ * nothing here deletes a player's rows from a Game.
  *
  * A change to a Game a settled contest picking players covers is still written, the feed being the
  * truth, and raises one STATS_CHANGED_AFTER_SETTLEMENT warning per Game for a root admin to look
@@ -52,34 +58,45 @@ export interface GamePlayerStatWriteCounts {
 
 /** A line placed on its Game's side, or why it was not. */
 type PlacedStatLine =
-  | { placed: true; rows: GamePlayerStatRow[] }
+  | { placed: true; participantId: string; rows: GamePlayerStatRow[] }
   | { placed: false; reason: typeof StatLineRefusal[keyof typeof StatLineRefusal] };
 
 /** Why a line is not written. */
 const StatLineRefusal = {
   /** No player of the league is mapped from the line's feed id. */
   UNMAPPED: 'UNMAPPED',
-  /** The player is not a side of the Game, nor is their Season roster row's team. */
+  /** The player is not a side of the Game, has no rows in it yet, and their line names no team that is. */
   NOT_IN_GAME: 'NOT_IN_GAME',
 } as const;
 
 /**
- * One line's stat rows, on the side the player played: their own side, else their roster team's.
- * The one rule that places a stat, for every sport.
+ * One line's stat rows, on the side the player played: their own side; else the side their rows
+ * in the Game are already on; else, on a first write, the side of the team the line names. The one
+ * rule that places a stat, for every sport.
  */
-function placeStatLine(game: StatGame, player: StatPlayer | undefined, line: ProviderPlayerGameStats): PlacedStatLine {
+function placeStatLine(
+  game: StatGame,
+  player: StatPlayer | undefined,
+  line: ProviderPlayerGameStats,
+  /** The side the player's stored rows in this Game are on, if they have any. */
+  keptSideId: string | undefined,
+  /** The participant of the team the line names, if the feed names one mapped in the league. */
+  lineTeamParticipantId: string | undefined,
+): PlacedStatLine {
   if (player === undefined) return { placed: false, reason: StatLineRefusal.UNMAPPED };
-  const side = game.sides.find((each) => each.participantId === player.participantId)
-    ?? (player.teamParticipantId === null ? undefined : game.sides.find((each) => each.participantId === player.teamParticipantId));
-  if (side === undefined) return { placed: false, reason: StatLineRefusal.NOT_IN_GAME };
+  const sideId = game.sides.find((each) => each.participantId === player.participantId)?.sportEventRoundMatchSideId
+    ?? keptSideId
+    ?? (lineTeamParticipantId === undefined ? undefined : game.sides.find((each) => each.participantId === lineTeamParticipantId)?.sportEventRoundMatchSideId);
+  if (sideId === undefined) return { placed: false, reason: StatLineRefusal.NOT_IN_GAME };
   // A feed naming one stat twice in a line is taken at its last word.
   const values = new Map(line.stats.map((each) => [each.stat, each.value]));
   return {
     placed: true,
+    participantId: player.participantId,
     rows: [...values].map(([stat, value]) => ({
       sportEventRoundMatchId: game.sportEventRoundMatchId,
       sportEventRoundMatchGameId: game.sportEventRoundMatchGameId,
-      sportEventRoundMatchSideId: side.sportEventRoundMatchSideId,
+      sportEventRoundMatchSideId: sideId,
       participantId: player.participantId,
       stat,
       value,
@@ -91,13 +108,15 @@ function rowKey(row: GamePlayerStatRow): string {
   return [row.sportEventRoundMatchGameId, row.participantId, row.stat].join('|');
 }
 
+function playerKey(gameId: string, participantId: string): string {
+  return [gameId, participantId].join('|');
+}
+
+/** Whether a Game's rows hold the same values: a kept row's side is never recomputed, so it is not compared. */
 function sameRows(left: readonly GamePlayerStatRow[], right: readonly GamePlayerStatRow[]): boolean {
   if (left.length !== right.length) return false;
   const byKey = new Map(left.map((row) => [rowKey(row), row]));
-  return right.every((row) => {
-    const kept = byKey.get(rowKey(row));
-    return kept !== undefined && kept.value === row.value && kept.sportEventRoundMatchSideId === row.sportEventRoundMatchSideId;
-  });
+  return right.every((row) => byKey.get(rowKey(row))?.value === row.value);
 }
 
 export class GamePlayerStatWriter {
@@ -118,26 +137,27 @@ export class GamePlayerStatWriter {
     const gameByProviderId = new Map(input.games.flatMap((game) => (game.providerGameId === null ? [] : [[game.providerGameId, game] as const])));
     const lines = input.lines.filter((line) => gameByProviderId.has(line.providerGameId));
 
-    // One read of the players for each Season the Games are in: one Season in practice.
-    const players = new Map<string, Map<string, StatPlayer>>();
-    for (const season of new Set(lines.map((line) => gameByProviderId.get(line.providerGameId)?.sportLeagueSeasonId))) {
-      if (season === undefined) continue;
-      // poolmaster-allow-query-in-loop: one read per Season the Games are in, one in practice (a slot's Games are one Season's)
-      players.set(season, await this.options.stats.findStatPlayers({
-        sportLeagueId: input.sportLeagueId,
-        sportLeagueSeasonId: season,
-        providerCode: input.providerCode,
-        playerExternalIds: lines.filter((line) => gameByProviderId.get(line.providerGameId)?.sportLeagueSeasonId === season).map((line) => line.playerExternalId),
-      }));
-    }
+    // The players and teams the lines name, and the Games' stored rows: three reads, however many.
+    const [players, teams, kept] = await Promise.all([
+      this.options.stats.findStatPlayers({ sportLeagueId: input.sportLeagueId, providerCode: input.providerCode, playerExternalIds: lines.map((line) => line.playerExternalId) }),
+      this.options.stats.findStatTeams({ sportLeagueId: input.sportLeagueId, providerCode: input.providerCode, teamExternalIds: lines.flatMap((line) => (line.teamExternalId === null ? [] : [line.teamExternalId])) }),
+      this.options.stats.findGameStats([...new Set(lines.flatMap((line) => {
+        const game = gameByProviderId.get(line.providerGameId);
+        return game === undefined ? [] : [game.sportEventRoundMatchGameId];
+      }))]),
+    ]);
+    const keptSideByPlayer = new Map(kept.map((row) => [playerKey(row.sportEventRoundMatchGameId, row.participantId), row.sportEventRoundMatchSideId]));
 
     const rowsByGame = new Map<string, Map<string, GamePlayerStatRow>>();
+    const placedByGame = new Map<string, Set<string>>();
     const unmapped = new Map<string, UnmappedFeedParticipant>();
     const notInGame = new Map<string, Omit<ProviderSyncFindingRaise, 'providerId'>>();
     for (const line of lines) {
       const game = gameByProviderId.get(line.providerGameId);
       if (game === undefined) continue;
-      const placed = placeStatLine(game, players.get(game.sportLeagueSeasonId)?.get(line.playerExternalId), line);
+      const player = players.get(line.playerExternalId);
+      const keptSideId = player === undefined ? undefined : keptSideByPlayer.get(playerKey(game.sportEventRoundMatchGameId, player.participantId));
+      const placed = placeStatLine(game, player, line, keptSideId, line.teamExternalId === null ? undefined : teams.get(line.teamExternalId));
       if (!placed.placed) {
         if (placed.reason === StatLineRefusal.UNMAPPED) unmapped.set(line.playerExternalId, { externalId: line.playerExternalId, name: line.playerName });
         else notInGame.set(`${game.sportEventId}|${line.playerExternalId}`, notInGameFinding(input.sportLeagueId, game, line));
@@ -146,10 +166,17 @@ export class GamePlayerStatWriter {
       const rows = rowsByGame.get(game.sportEventRoundMatchGameId) ?? new Map<string, GamePlayerStatRow>();
       for (const row of placed.rows) rows.set(rowKey(row), row);
       rowsByGame.set(game.sportEventRoundMatchGameId, rows);
+      placedByGame.set(game.sportEventRoundMatchGameId, new Set([...(placedByGame.get(game.sportEventRoundMatchGameId) ?? []), placed.participantId]));
+    }
+    // Only players whose lines place are rewritten (#2340): a player whose line is refused, or who
+    // has no line this time, keeps their stored rows in a Game rewritten for the others.
+    for (const row of kept) {
+      const rows = rowsByGame.get(row.sportEventRoundMatchGameId);
+      if (rows === undefined || placedByGame.get(row.sportEventRoundMatchGameId)?.has(row.participantId) === true) continue;
+      rows.set(rowKey(row), row);
     }
 
     const readGameIds = [...rowsByGame.keys()];
-    const kept = await this.options.stats.findGameStats(readGameIds);
     const changed = readGameIds.filter((gameId) => !sameRows(
       kept.filter((row) => row.sportEventRoundMatchGameId === gameId),
       [...(rowsByGame.get(gameId)?.values() ?? [])],

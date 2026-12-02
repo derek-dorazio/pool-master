@@ -43,7 +43,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -340,6 +340,8 @@ export class InMemorySportEvents {
   standingRows: SportEventParticipantStanding[] = [];
   /** When the feed called each event's play final (`FieldResultsApply.feedFinalAt`), by event id; first call kept, as the adapter keeps it. */
   feedFinalAtByEvent = new Map<string, Date>();
+  /** Each round's FIELD Match status, by round id, once it has one (written results or a cancelled call, 18.A). */
+  fieldMatchStatusByRound = new Map<string, MatchStatus>();
   /**
    * Each competitor's side result in its event's FIELD Games (#2008): a race's one Game, a golf
    * round's, with the round and the Game's status it is read with.
@@ -1182,10 +1184,13 @@ export class InMemorySportEvents {
       if (!row) throw new Error('unknown match');
       return row;
     };
-    const setTeams = (row: SportEventRoundMatch, teams: readonly MatchSideTeam[]) => {
+    // As the Prisma adapter does: a side given a new team takes its time (or the time of the write); the same team keeps it.
+    const setTeams = (row: SportEventRoundMatch, teams: ReadonlyArray<MatchSideTeam & { teamSetAt?: Date | null }>) => {
       row.sides = row.sides.map((side) => {
         const team = teams.find((each) => each.sideNumber === side.sideNumber);
-        return team === undefined ? side : { ...side, sportEventParticipantId: team.sportEventParticipantId };
+        if (team === undefined || team.sportEventParticipantId === side.sportEventParticipantId) return side;
+        const teamSetAt = team.teamSetAt !== undefined ? team.teamSetAt : team.sportEventParticipantId === null ? null : new Date();
+        return { ...side, sportEventParticipantId: team.sportEventParticipantId, teamSetAt };
       });
     };
     return {
@@ -1212,7 +1217,7 @@ export class InMemorySportEvents {
         this.matchRows = [
           ...this.matchRows.filter((row) => row.sportEventId !== sportEventId),
           ...matches.map(({ sides, isNeutralSite, ...match }) => {
-            const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING }));
+            const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: side.teamSetAt ?? null }));
             const group = match.seedGroupId === null ? undefined : [...this.eventSeedGroups.values()].flat().find((each) => each.id === match.seedGroupId);
             return stamp({
               ...match,
@@ -1255,7 +1260,7 @@ export class InMemorySportEvents {
           sideResults: game.sideResults.map((result) => ({ ...result, homeAway: gameOneHomeAway.find((each) => each.sideNumber === result.sideNumber)?.homeAway ?? result.homeAway })),
         }));
       },
-      applyResult: async ({ result, sideFill, standings, jobs }) => {
+      applyResult: async ({ result, sideFills, standings, jobs }) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const { id, outcomes, gameOne, completedAt, ...values } = result;
         const row = requireRow(id);
@@ -1266,7 +1271,7 @@ export class InMemorySportEvents {
           if (!game) throw new Error('unknown game');
           this.putGame(row, withSideScores(row, { ...game, status: values.status, completedAt }, gameOne.scores));
         }
-        if (sideFill) setTeams(requireRow(sideFill.id), [sideFill]);
+        for (const fill of sideFills) setTeams(requireRow(fill.id), [fill]);
         for (const { sportEventParticipantId, ...standing } of standings) {
           let stored = this.standingRows.find((candidate) => candidate.sportEventParticipantId === sportEventParticipantId);
           if (!stored) {
@@ -1314,7 +1319,9 @@ export class InMemorySportEvents {
           .map(({ createdAt: _created, updatedAt: _updated, ...row }) => ({ ...row }));
       },
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
-      applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt }) => {
+      hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
+        && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),
+      applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);
         if ([...games.flatMap((game) => game.sides), ...standings].some((write) => !entryIds.has(write.sportEventParticipantId))) {
           throw new Error('unknown field row');
@@ -1323,6 +1330,7 @@ export class InMemorySportEvents {
         for (const game of games) {
           const round = this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === game.roundNumber);
           if (!round) throw new Error(`no round ${game.roundNumber}`);
+          this.fieldMatchStatusByRound.set(round.id, game.status);
           for (const side of game.sides) {
             const row = { ...side, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };
             const index = this.fieldSideRows.findIndex((candidate) => candidate.sportEventParticipantId === side.sportEventParticipantId && candidate.roundNumber === game.roundNumber);
@@ -1340,6 +1348,13 @@ export class InMemorySportEvents {
             this.standingRows.push(standing);
           }
           Object.assign(standing, values);
+        }
+        if (cancelUnfinished) {
+          for (const round of this.roundRows.filter((row) => row.sportEventId === sportEventId)) {
+            if (isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)) continue;
+            this.fieldMatchStatusByRound.set(round.id, MatchStatus.CANCELLED);
+            for (const row of this.fieldSideRows) if (row.sportEventRoundId === round.id) row.gameStatus = MatchStatus.CANCELLED;
+          }
         }
         if (feedFinalAt && !this.feedFinalAtByEvent.has(sportEventId)) this.feedFinalAtByEvent.set(sportEventId, feedFinalAt);
         this.backgroundJobs.push(...(jobs ?? []));

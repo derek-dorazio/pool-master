@@ -94,6 +94,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |
 | A seated event's playoff seeds (read from its Season seats; a field row holds none) | `readSeatSeeds` (`packages/core-api/src/adapters/seat-seeds.ts`), which every field read and the League page's event facts call |
 | A seats-fed competition's draft field (`SportLeagueCompetition.fieldSource` SEATS: its seated teams) | `SportEventParticipantService.followSeats` (`events/sport-event-participant-service.ts`), called by `BracketSeatService` on a seat write and before the field sync builds the bracket |
+| When both of a match's teams were set (the later of its sides' `teamSetAt`), which a seats-fed competition's games must kick off after to link | `sidesSetAt` (`match-sides.ts`), read by the game score writer's link and by the advance that carries the time to the next match |
 | Events, matches, Games and fields from the feed | the sync (`ingestion/core/sync-orchestrator.ts`, `ingestion/persistence/ingestion-persistence.ts`) |
 | Head-to-head results and standings | `MatchResultService` (`scoring-families/head-to-head/match-result-service.ts`) |
 | Golf results and standings | `StrokePlayResultService` (`scoring-families/stroke-play/stroke-play-result-service.ts`) |

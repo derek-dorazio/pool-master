@@ -64,7 +64,7 @@ async function homeGameIn(competitionCode: string, key: string): Promise<string>
   await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startDate }]);
   const matchId = randomUUID();
   await new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, [
-    { id: matchId, roundNumber: 1, matchNumber: 1, sides: homeGame(null, null), isNeutralSite: false, scheduledDate: startDate, advancesToMatchId: null, advancesToSideNumber: null, seedGroupId: null },
+    { id: matchId, roundNumber: 1, matchNumber: 1, sides: homeGame(null, null), isNeutralSite: false, scheduledDate: startDate, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
   ]);
   return matchId;
 }

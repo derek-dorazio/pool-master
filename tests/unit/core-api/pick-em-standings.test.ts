@@ -155,13 +155,13 @@ type Context = ReturnType<typeof setup>;
 async function settleWeek1(context: Context) {
   context.playWeek1();
   context.setEventStatus(context.week1.id, SportEventStatus.COMPLETED);
-  return context.settlement.settleFinishedSportEvent(context.week1.id, { completedAt: WEEK_1_SETTLED });
+  return context.settlement.settleContest(context.contest.id, { settleAt: WEEK_1_SETTLED });
 }
 
 async function settleWeek2(context: Context) {
   context.playWeek2();
   context.setEventStatus(context.week2.id, SportEventStatus.COMPLETED);
-  return context.settlement.settleFinishedSportEvent(context.week2.id, { completedAt: WEEK_2_SETTLED });
+  return context.settlement.settleContest(context.contest.id, { settleAt: WEEK_2_SETTLED });
 }
 
 describe('loadPickEmWeekStandings', () => {
@@ -173,7 +173,7 @@ describe('loadPickEmWeekStandings', () => {
       matches: context.games.matchRepo(),
     }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
 
-    expect(week).toMatchObject({ gameCount: 3, tiebreakerTotalPoints: 41, eventCancelled: false });
+    expect(week).toMatchObject({ gameCount: 3, tiebreakerTotalPoints: 41, slotCancelled: false });
     expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.tiebreakerValue, standing.displayPosition])).toEqual([
       ['Alice', 2, 40, '1'],
       ['Bob', 2, 50, '2'],
@@ -234,7 +234,7 @@ describe('ContestSettlementService — a pick\'em week', () => {
     const context = setup();
     const summary = await settleWeek1(context);
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0, standingsUpserted: 0 });
+    expect(summary).toMatchObject({ slotsSettled: 1, completed: false, standingsUpserted: 0 });
     const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
     const week1Slot = firstCoveredSlotOfEvent(context.contest, context.week1.id);
     expect(frozen.map((standing) => [standing.contestEntryId, standing.contestSeasonSlotId, standing.totalScore, standing.displayPosition, standing.scoredPickCount]))
@@ -251,7 +251,7 @@ describe('ContestSettlementService — a pick\'em week', () => {
     const context = setup();
     await settleWeek1(context);
     context.play(context.week1Games.g2, MatchSide.HOME, 13, 10);
-    await context.settlement.settleFinishedSportEvent(context.week1.id, { completedAt: WEEK_1_SETTLED });
+    await context.settlement.settleContest(context.contest.id, { settleAt: WEEK_1_SETTLED });
 
     const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
     expect(frozen.find((standing) => standing.contestEntryId === 'entry-bob')?.totalScore).toBe(2);
@@ -262,7 +262,7 @@ describe('ContestSettlementService — a pick\'em week', () => {
     await settleWeek1(context);
     const summary = await settleWeek2(context);
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 3 });
+    expect(summary).toMatchObject({ slotsSettled: 1, completed: true, standingsUpserted: 3 });
     const season = await context.world.standingRepo().findByContest(context.contest.id);
     expect(season.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition]))
       .toEqual(expect.arrayContaining([
@@ -277,7 +277,7 @@ describe('ContestSettlementService — a pick\'em week', () => {
     const context = setup();
     await settleWeek1(context);
     context.setEventStatus(context.week2.id, SportEventStatus.CANCELLED);
-    await context.settlement.settleFinishedSportEvent(context.week2.id, { completedAt: WEEK_2_SETTLED });
+    await context.settlement.settleContest(context.contest.id, { settleAt: WEEK_2_SETTLED });
 
     const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
     expect(frozen.every((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(context.contest, context.week1.id))).toBe(true);
@@ -388,7 +388,7 @@ describe('ContestService.getPickEmLeaderboard', () => {
     const context = setup();
     await settleWeek1(context);
     context.setEventStatus(context.week2.id, SportEventStatus.CANCELLED);
-    await context.settlement.settleFinishedSportEvent(context.week2.id, { completedAt: WEEK_2_SETTLED });
+    await context.settlement.settleContest(context.contest.id, { settleAt: WEEK_2_SETTLED });
 
     const leaderboard = await context.leaderboard();
     expect(leaderboard.weeks[1]).toMatchObject({ settled: true, winnerEntryIds: [] });

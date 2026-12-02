@@ -329,8 +329,9 @@ describe('Playoff survivor leaderboard and settlement', () => {
     const context = setup();
     await context.playRound1();
     await playOut(context);
-    context.world.sportEvents.set(context.playoffs.id, { ...context.playoffs, status: SportEventStatus.COMPLETED });
-    await context.settlement.settleFinishedSportEvent(context.playoffs.id, { completedAt: later(FINAL, 8) });
+    // Every round's slot completes with the playoffs, as the slot refresh moves them (18.A).
+    context.world.setEventStatus(context.playoffs.id, SportEventStatus.COMPLETED);
+    await context.settlement.settleContest(context.contest.id, { settleAt: later(FINAL, 8) });
 
     const slotStandings = [...context.world.slotStandings.values()];
     const round = (roundNumber: number) => Object.fromEntries(slotStandings

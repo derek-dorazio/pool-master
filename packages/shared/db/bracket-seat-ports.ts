@@ -43,10 +43,11 @@ export interface EventBracketSeats {
   fieldSource: CompetitionFieldSource;
 }
 
-/** One seat's team: a participant, or null to clear it. */
+/** One seat's team: a participant, or null to clear it, and when it was set (null with no team). */
 export interface BracketSeatTeam {
   seatId: string;
   participantId: string | null;
+  teamSetAt: Date | null;
 }
 
 /**
@@ -119,7 +120,7 @@ export interface SeasonTeamsTarget {
 export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
-  /** Sets each seat's team, all or none. A seated event's field reads its seeds from the seats (10h.2c.5). */
+  /** Sets each seat's team and its time, all or none. A seated event's field reads its seeds from the seats (10h.2c.5). */
   setTeams(teams: readonly BracketSeatTeam[]): Promise<void>;
   /**
    * Each match of these Season slots (of the one Season) whose two teams are known, with their feed ids at the

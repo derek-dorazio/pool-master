@@ -102,19 +102,19 @@ export function cutoffTiming(
       if (covered.length === 0) {
         return sportEvent;
       }
-      // A test slot is never scheduled by the sync, and its results do not move it: it stands on its
-      // event's own timing until the event is under way. After that, a later round or week (18.A0)
-      // starts with its own games, or when a root admin moves its slot by hand (#2013), so the
-      // weeks after the first still take picks. A caller with no matches to hand keeps the event's
+      // A test slot is never scheduled by the sync: it stands on its event's own timing until the
+      // event is under way. After that, a later round or week (18.A0) opens at its own games' first
+      // kickoff and starts when its slot does, moved by its games' results or by a root admin (#2013),
+      // so the weeks after the first still take picks. A caller with no matches to hand keeps the event's
       // timing. Test and synced events never share a slot.
       if (covered.some((slot) => slot.isTestData)) {
         if (!isSportEventStatusStarted(sportEvent.status) || matches.length === 0) return sportEvent;
         const coveredIds = new Set(covered.map((slot) => slot.seasonSlotId));
         const games = matches.filter((match) => coveredIds.has(match.slot.seasonSlotId)).flatMap((match) => match.games);
-        const gameStarted = games.some((game) => !isMatchUnplayed(game.status) || hasPeriodScores({ games: [game] }));
         const kickoffs = games.flatMap((game) => (game.scheduledDate ? [game.scheduledDate.getTime()] : []));
         return {
-          status: gameStarted || covered.some((slot) => isSeasonSlotStatusStarted(slot.status)) ? SportEventStatus.IN_PROGRESS : SportEventStatus.SCHEDULED,
+          // Started by its slot's status, which its games move as a synced slot's do (18.A).
+          status: covered.some((slot) => isSeasonSlotStatusStarted(slot.status)) ? SportEventStatus.IN_PROGRESS : SportEventStatus.SCHEDULED,
           startDate: kickoffs.length === 0 ? null : new Date(Math.min(...kickoffs)),
         };
       }

@@ -253,7 +253,10 @@ export type {
   PlayerRatingRepository,
   RatingGameScores,
   RatingLeague,
+  RatingPlayerSide,
   RatingRosterRow,
   RatingWindowGame,
+  RatingWindowHistory,
+  RatingWindowSide,
   RatingWrite,
 } from './player-rating-ports';

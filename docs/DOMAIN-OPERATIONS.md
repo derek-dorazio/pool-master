@@ -1032,20 +1032,20 @@ No counting rule's N is frozen with it (#2016): a board counts picks under the r
 
 | Operation | Role | Notes |
 |---|---|---|
-| Write | *(settlement)* | Written once per entry when the contest's last event finishes (completes or is cancelled), as the sum of the entry's `ContestEntrySlotStanding` totals. A cancelled event writes no event standings and adds nothing to any total, so a contest whose every event is cancelled completes with no standings (#743); settlement is its single writer. A contest already `COMPLETED` is skipped, so re-settling cannot rewrite it; a `DRAFT` (never opened) contest is skipped too and keeps its status, since a draft leaves only by being opened or deleted (#117). No route moves a contest back out of `COMPLETED` (the unused reopen, close-early and extend-deadline endpoints were deleted) |
+| Write | *(settlement)* | Written once per entry when the contest's last covered slot finishes (`COMPLETED` or `CANCELLED`, 18.A), in the contest's `SETTLE_CONTEST` job, as the sum of the entry's `ContestEntrySlotStanding` totals. A cancelled slot writes no standings and adds nothing to any total, so a contest whose every covered slot is cancelled completes with no standings (#743); settlement is its single writer. An event's own status settles nothing. A contest already `COMPLETED` is skipped, so re-settling cannot rewrite it; a `DRAFT` (never opened) contest is skipped too and keeps its status, since a draft leaves only by being opened or deleted (#117). No route moves a contest back out of `COMPLETED` (the unused reopen, close-early and extend-deadline endpoints were deleted) |
 | Read | `member` | Through the contest leaderboard of a `COMPLETED` contest |
 
 ### ContestEntrySlotStanding
 
 An entry's result in one covered slot of its contest (#713, #2016), frozen when that play
 completes: the same columns as `ContestEntryStanding` plus `contestSeasonSlotId`, a slot of the
-contest's own. Until settlement works slot by slot (slice 18), an event's result is kept on the
-event's first covered slot. Only entries that submitted the event get one; a contest of one event
-has one per entry, equal to its total.
+contest's own: the finished week itself in a contest picked week by week (pick'em, survivor), the
+contest's one entry slot in any other (18.A). Only entries that submitted get one; a contest of one
+event has one per entry, equal to its total.
 
 | Operation | Role | Notes |
 |---|---|---|
-| Write | *(settlement)* | Once per contest per event, when the event completes; a contest that already holds the event's rows is not rewritten |
+| Write | *(settlement)* | Once per contest per covered slot, when the slot is `COMPLETED` (18.A); a weekly contest's week as it finishes, any other contest's when its last slot does. A slot that already holds its rows is not rewritten, and a `CANCELLED` slot writes none |
 | Read | `member` | As `events` on each entry of the contest leaderboard |
 
 ### ContestEntryPick
@@ -1151,7 +1151,7 @@ In a pick'em pool (#717) a correct pick earns 1 point straight up, or its confid
 confidence pool; a pick on a lost game or a tie earns nothing, and a pick on a game cancelled
 after it was made is not scored or counted, the other values kept as submitted. The rules are in
 `scoring-families/head-to-head/game-picks.ts`, and `contests/pick-em-standings.ts` is the one
-read of a week's standings for the leaderboard and settlement. When a week's event completes,
+read of a week's standings for the leaderboard and settlement. When a week's slot completes,
 settlement freezes each submitted entry's points and place for it as a
 `ContestEntrySlotStanding` (place 1 is the week's winner), once: a later result correction
 changes nothing. When the last week finishes, the weeks are summed into each entry's
@@ -1167,7 +1167,7 @@ picking. A pick on a cancelled game survives, and a cancelled week counts for no
 that is out picks no later week. The
 rules are in `scoring-families/head-to-head/survivor.ts`, and `contests/survivor-standings.ts` is
 the one read of the season for the week screen, the leaderboard and settlement. When a week's
-event completes, settlement freezes 1 for each entry that came in still standing and survived the
+slot completes, settlement freezes 1 for each entry that came in still standing and survived the
 week, 0 for one that went out in it, and nothing for an entry already out; when the last week
 finishes, the weeks survived are summed into `ContestEntryStanding` and the contest is
 `COMPLETED`. Entries still in rank first, then by lives left, then by weeks survived; entries

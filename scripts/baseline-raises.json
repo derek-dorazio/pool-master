@@ -1601,6 +1601,12 @@
       "reason": "retired by #2338"
     },
     {
+      "file": "scripts/retired-names.json",
+      "key": "teamWindows",
+      "now": 0,
+      "reason": "retired by #2342"
+    },
+    {
       "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/season-slot-games.dto.ts",
       "now": 1,
@@ -1689,6 +1695,36 @@
       "key": "ncaafSlateName",
       "now": 0,
       "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleFinishedSportEvent",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SETTLE_SPORT_EVENT_CONTESTS",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleFinishedEventContests",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "allEventsFinished",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "standingSlotOf",
+      "now": 0,
+      "reason": "retired by #2017"
     }
   ]
 }

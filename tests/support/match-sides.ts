@@ -98,6 +98,8 @@ export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
     status: MatchStatus.SCHEDULED,
     ending: MatchEnding.PLAYED,
     advancesToMatchId: null,
+    loserAdvancesToMatchId: null,
+    loserAdvancesToSideNumber: null,
     seedGroupId: null,
     seedGroupCode: null,
     seedGroupName: null,
@@ -110,8 +112,8 @@ export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
     return base.status === MatchStatus.COMPLETED ? MatchSideOutcome.TIED : MatchSideOutcome.PENDING;
   };
   const sides: SportEventRoundMatchSide[] = [
-    { id: `${base.id}-s1`, sideNumber: AWAY_SIDE, sportEventParticipantId: awaySportEventParticipantId, spread: homeSpread === null ? null : 0 - homeSpread, outcome: outcomeOf(MatchSide.AWAY) },
-    { id: `${base.id}-s2`, sideNumber: HOME_SIDE, sportEventParticipantId: homeSportEventParticipantId, spread: null, outcome: outcomeOf(MatchSide.HOME) },
+    { id: `${base.id}-s1`, sideNumber: AWAY_SIDE, sportEventParticipantId: awaySportEventParticipantId, spread: homeSpread === null ? null : 0 - homeSpread, outcome: outcomeOf(MatchSide.AWAY), teamSetAt: null },
+    { id: `${base.id}-s2`, sideNumber: HOME_SIDE, sportEventParticipantId: homeSportEventParticipantId, spread: null, outcome: outcomeOf(MatchSide.HOME), teamSetAt: null },
   ];
   return {
     ...base,
