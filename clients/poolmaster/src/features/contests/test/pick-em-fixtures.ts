@@ -133,6 +133,25 @@ export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): Conte
 }
 
 /**
+ * The pick'em contest as its boards read it (18.A0): each week a covered slot named as the board
+ * names its weeks (`slot-week-N`), played in the Season slot its games are (`weekSlot(N)`).
+ */
+export function pickEmBoardContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
+  const contest = pickEmContestFixture(overrides);
+  const coveredSlots = contest.coveredSlots.map((slot, index) => ({
+    ...slot,
+    contestSeasonSlotId: `slot-week-${String(index + 1)}`,
+    entrySlotId: `slot-week-${String(index + 1)}`,
+    seasonSlotId: weekSlot(index + 1).seasonSlotId,
+  }));
+  return { ...contest, coveredSlots, currentSlotId: coveredSlots.find((slot) => slot.sportEventId === eventOfCurrent(contest))?.seasonSlotId ?? null };
+}
+
+function eventOfCurrent(contest: ContestDto): string | null {
+  return contest.coveredSlots.find((slot) => slot.seasonSlotId === contest.currentSlotId)?.sportEventId ?? null;
+}
+
+/**
  * One of the contest's entries as its entry read returns it: the viewer's own (entry-1), which
  * submitted week 2 only, or another member's (entry-2).
  */
@@ -207,7 +226,7 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
         currentWeekPicks: [],
       },
     ],
-    currentWeekId: 'week-2',
+    currentWeekId: 'slot-week-2',
     ...overrides,
   };
 }
@@ -261,24 +280,41 @@ export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboar
   };
 }
 
+/** A two-round playoff survivor pool's rounds, each a week of its own (#785), as the picks read names them. */
+const PLAYOFF_SLOT_WEEKS = [
+  { contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true },
+  { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true },
+];
+
 /**
- * A playoff survivor pool (#785) on a two-round bracket, each round a week: the Bills beat the
- * Chiefs in round 1, the entry's pick there; round 2's two games are still to kick off and
- * unpicked. The entry submitted the playoffs with its round 1 pick.
+ * One round of a playoff survivor pool (#785) on a two-round bracket, read on that round's own
+ * covered slot (18.A0) with only its own games: in round 1 the entry picked the Bills, who beat the
+ * Chiefs, and submitted it; round 2's two games are still to kick off and unpicked, the Bills used
+ * in round 1. Round 2 unless `round` says otherwise.
  */
-export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
+export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {}, round: 1 | 2 = 2): GamePicksResponse {
   const [, billsAtChiefs] = week1Games();
-  const games: Game[] = [
-    { ...billsAtChiefs, slot: PLAYOFF_ROUND_SLOTS[0], matchNumber: 1, sportEventRoundMatchId: 'match-1', status: 'COMPLETED', locked: true, revealed: true, pick: weekPick(NFL_TEAMS.bills, { outcome: 'CORRECT' }) },
-    // Round 2 numbers its games from 1 again (#2161).
-    game(1, WEEK_2_START, NFL_TEAMS.bills, NFL_TEAMS.eagles, { roundNumber: 2, slot: PLAYOFF_ROUND_SLOTS[1], sportEventRoundMatchId: 'match-2' }),
-    game(2, WEEK_2_START, NFL_TEAMS.bears, NFL_TEAMS.packers, { roundNumber: 2, slot: PLAYOFF_ROUND_SLOTS[1], sportEventRoundMatchId: 'match-3' }),
-  ];
+  const roundGames: Record<1 | 2, Game[]> = {
+    1: [{ ...billsAtChiefs, slot: PLAYOFF_ROUND_SLOTS[0], matchNumber: 1, sportEventRoundMatchId: 'match-1', status: 'COMPLETED', locked: true, revealed: true, pick: weekPick(NFL_TEAMS.bills, { outcome: 'CORRECT' }) }],
+    2: [
+      // Round 2 numbers its games from 1 again (#2161).
+      game(1, WEEK_2_START, NFL_TEAMS.bills, NFL_TEAMS.eagles, { roundNumber: 2, slot: PLAYOFF_ROUND_SLOTS[1], sportEventRoundMatchId: 'match-2' }),
+      game(2, WEEK_2_START, NFL_TEAMS.bears, NFL_TEAMS.packers, { roundNumber: 2, slot: PLAYOFF_ROUND_SLOTS[1], sportEventRoundMatchId: 'match-3' }),
+    ],
+  };
+  const games = roundGames[round];
   return survivorWeekFixture({
     sportEventId: 'playoffs',
-    status: 'SUBMITTED',
-    submittedAt: '2099-09-01T12:00:00.000Z',
-    survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] },
+    contestSeasonSlotId: `slot-round-${String(round)}`,
+    status: round === 1 ? 'SUBMITTED' : 'DRAFT',
+    submittedAt: round === 1 ? '2099-09-01T12:00:00.000Z' : null,
+    gameCount: games.length,
+    pickedCount: games.filter((each) => each.pick !== null).length,
+    survivor: {
+      eliminatedInWeek: null,
+      usedTeams: round === 2 ? [{ participantId: NFL_TEAMS.bills.participantId, weekNumber: 1 }] : [],
+      slotWeeks: PLAYOFF_SLOT_WEEKS,
+    },
     games,
     ...overrides,
   });
@@ -289,13 +325,15 @@ export function playoffSurvivorContestFixture(overrides: Partial<ContestDto> = {
   return pickEmContestFixture({
     contestType: 'SURVIVOR',
     status: 'ACTIVE',
-    sportEvents: [{ sportEventId: 'playoffs', entrySlotId: 'slot-round-1', name: 'Playoffs', startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
+    sportEvents: [{ sportEventId: 'playoffs', name: 'Playoffs', startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     // Each round of the playoff is a covered slot of its own, in play order (#2016).
     coveredSlots: PLAYOFF_ROUND_SLOTS.map((slot, index) => ({
       contestSeasonSlotId: `slot-round-${String(index + 1)}`, seasonSlotId: slot.seasonSlotId, slotDefinitionId: `def-${slot.slotKind}`,
-      key: slot.slotKind, name: slot.name, slotKind: slot.slotKind, weekNumber: null, status: 'SCHEDULED' as const,
-      startsAt: null, endsAt: null, sportEventId: 'playoffs', competitionCode: 'POST', competitionName: null,
+      key: slot.slotKind, name: slot.name, slotKind: slot.slotKind, weekNumber: null, status: index === 0 ? 'COMPLETED' as const : 'SCHEDULED' as const,
+      startsAt: null, endsAt: null, sportEventId: 'playoffs', entrySlotId: `slot-round-${String(index + 1)}`, competitionCode: 'POST', competitionName: null,
     })),
+    // Round 1 is played: the API opens the contest's pages on round 2.
+    currentSlotId: PLAYOFF_ROUND_SLOTS[1].seasonSlotId,
     ...overrides,
   });
 }

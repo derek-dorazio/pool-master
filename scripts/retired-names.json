@@ -263,7 +263,10 @@
     "SportPickEm": "#2016 (17.C2c): a spread is offered by the template's config",
     "ContestEntryMatchPrediction": "#2016 (17.D): ContestEntryRoundMatchPrediction, a pick on one Game of a slot",
     "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction",
-    "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id"
+    "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id",
+    "entrySlotOfEvent": "#2017 (18.A0): entrySlotOfCoveredSlot for a week, entryOnlySlotOf for a contest picked once",
+    "eventOfEntrySlot": "#2017 (18.A0): eventOfCoveredSlot",
+    "currentEventWeek": "#2017 (18.A0): the covered slot the API opens on (currentSlotId)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -527,5 +530,8 @@
   "SportPickEm": 0,
   "ContestEntryMatchPrediction": 0,
   "contestEntryMatchPrediction": 0,
-  "relinkProviderRefs": 0
+  "relinkProviderRefs": 0,
+  "entrySlotOfEvent": 0,
+  "eventOfEntrySlot": 0,
+  "currentEventWeek": 0
 }

@@ -391,10 +391,13 @@ export class LiveStandings implements DueNotifications {
     lastPositions: ReadonlyMap<string, number>,
   ): Promise<StandingsBoard> {
     const leaderboard = await this.deps.leaderboards.pickEmLeaderboardOf(contest);
-    const winnerIds = new Set(leaderboard.weeks.find((week) => week.sportEventId === sportEvent.id)?.winnerEntryIds);
+    // The event's last week: a weekly league's event plays one; a season played as one event is
+    // told of its weeks as each settles from 18.A.
+    const shownWeekId = leaderboard.weeks.filter((week) => week.sportEventId === sportEvent.id).at(-1)?.contestSeasonSlotId;
+    const winnerIds = new Set(leaderboard.weeks.find((week) => week.contestSeasonSlotId === shownWeekId)?.winnerEntryIds);
     const weekRows = leaderboard.entries
       .flatMap((entry) => {
-        const week = entry.weeks.find((candidate) => candidate.sportEventId === sportEvent.id);
+        const week = entry.weeks.find((candidate) => candidate.contestSeasonSlotId === shownWeekId);
         return week?.position == null ? [] : [{ entry, week, position: week.position }];
       })
       .sort((left, right) => left.position - right.position);

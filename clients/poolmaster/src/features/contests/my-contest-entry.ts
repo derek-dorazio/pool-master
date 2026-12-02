@@ -4,7 +4,7 @@ import {
   buildLeagueContestEntryPath,
   buildLeagueContestPath,
 } from '@/features/leagues/league-routing';
-import { entryEventStatus, eventOfCurrentSlot } from './contest-events';
+import { entryCurrentSlotStatus } from './contest-events';
 import { areContestEntriesOpen } from './contest-status';
 import { listedContestStartsAt } from './use-contest-schedule';
 
@@ -59,9 +59,8 @@ export function contestCapacityCount(contest: Pick<ContestDto, 'allEntryCount' |
  * of their entries has its ✎, when they have more than one (#1763).
  */
 function describeEditStep(leagueCode: string, contest: ContestDto, myEntries: readonly ContestEntryDto[]): EntryEditStep {
-  // A contest of several events asks for picks event by event: this is about the current one.
-  const currentEventId = eventOfCurrentSlot(contest)?.sportEventId;
-  const isSubmitted = (entry: ContestEntryDto) => entryEventStatus(entry, contest, currentEventId) === ContestEntryStatus.SUBMITTED;
+  // A contest picked slot by slot asks for picks week by week: this is about the current one.
+  const isSubmitted = (entry: ContestEntryDto) => entryCurrentSlotStatus(entry, contest) === ContestEntryStatus.SUBMITTED;
   const label = myEntries.some(isSubmitted) ? 'Edit picks' : 'Finish your picks';
   const onlyEntry = myEntries.length === 1 ? myEntries[0] : undefined;
   return {

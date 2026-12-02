@@ -13,8 +13,7 @@ import {
   ContestType,
   Sport,
   SportEventStatus,
-  entrySlotOfEvent,
-} from '@poolmaster/shared/domain';
+  } from '@poolmaster/shared/domain';
 import {
   BracketLeaderboardResponseSchema,
   ContestConfigTemplateListResponseSchema,
@@ -53,7 +52,7 @@ import { recordStatements, statementsOn, StatementVerb } from '../statement-log'
 import { oneEventSlotId } from '../../support/test-slots';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam } from '../../support/match-rows';
-import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
+import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 
 // No mocks.
@@ -364,7 +363,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
       await writePicks(predictions, {
         contestEntryId: entry.id,
         sportEventId: week.event.id,
-        contestSeasonSlotId: expectDefined(entrySlotOfEvent(covering, week.event.id)),
+        contestSeasonSlotId: expectDefined(entrySlotOfEventInFixture(covering, week.event.id)),
         saves: picked.map((game) => ({
           sportEventRoundMatchId: game.id,
           sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),

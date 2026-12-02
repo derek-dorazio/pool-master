@@ -278,7 +278,7 @@ class ParticipantLoader {
     const entries = contestId === null ? [] : (await must(listContestEntries({ client, path: { contestId } }), `List entries of ${contestName}`)).entries;
     // The covered slot an entry's status for the event sits on (#2016), as the contest read names it.
     const entrySlotId = contestId === null ? null
-      : (await must(getContest({ client, path: { contestId } }), `Read ${contestName}`)).contest.sportEvents.find((contestEvent) => contestEvent.sportEventId === sportEventId)?.entrySlotId ?? null;
+      : (await must(getContest({ client, path: { contestId } }), `Read ${contestName}`)).contest.coveredSlots.find((slot) => slot.sportEventId === sportEventId)?.entrySlotId ?? null;
     for (const [index, player] of this.players.entries()) {
       const userId = this.userIds.get(player.username);
       const squad = squads.find((candidate) => candidate.isActive && candidate.members.some((member) => member.userId === userId));

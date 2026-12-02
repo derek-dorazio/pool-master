@@ -158,7 +158,7 @@
   "own:packages/shared/domain/contest-events.ts": 1,
   "own:packages/shared/domain/contest-scoring.ts": 3,
   "own:packages/shared/domain/contest-validity.ts": 1,
-  "own:packages/shared/domain/enums.ts": 4,
+  "own:packages/shared/domain/enums.ts": 3,
   "own:packages/shared/domain/field-ordering.ts": 1,
   "own:packages/shared/domain/sports/registry.ts": 1,
   "own:packages/shared/domain/tier-profiles.ts": 2,

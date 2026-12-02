@@ -20,7 +20,6 @@ import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
-import { eventOfFirstSlot } from './contest-events';
 import { canRenameEntries } from './contest-status';
 import { useContestEntryQuery } from './use-contest-entries';
 import { gameEntryFinish, SUBMIT_CLOSED } from './game-entry-finish';
@@ -37,15 +36,15 @@ import { TiebreakerNumberField } from './tiebreaker-number-field';
 export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const { entryId = '' } = useParams<{ entryId: string }>();
   const contestId = contest.id;
-  // A bracket covers one event (#721).
-  const sportEventId = eventOfFirstSlot(contest)?.sportEventId ?? '';
+  // A bracket covers one event (#721) and is picked once, on the contest's one entry slot (#2016).
+  const contestSeasonSlotId = contest.coveredSlots.at(0)?.entrySlotId ?? '';
 
   const { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft } = useGamePicks({
     action: 'bracket',
     contest,
     entryId,
     feature: 'bracket-entry-page',
-    sportEventId,
+    contestSeasonSlotId,
   });
   const entryQuery = useContestEntryQuery(contestId, entryId);
   const leagueCode = useContestLeagueCode();

@@ -439,7 +439,7 @@ describe('Pick\'em contest entry page', () => {
       expect.stringMatching(/^Week 1 · .* · Not submitted$/),
       expect.stringMatching(/^Week 2 · .* · Submitted$/),
     ]);
-    fireEvent.change(switcher, { target: { value: 'week-2' } });
+    fireEvent.change(switcher, { target: { value: 'contest-slot-week-2' } });
 
     await waitFor(() => expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-2' },
@@ -549,8 +549,11 @@ describe('Playoff survivor entry page', () => {
     }
   });
 
-  function primePlayoff(week = playoffSurvivorFixture()) {
-    primeMocks({ week });
+  /** Each round read on its own covered slot (18.A0): round 1 played and picked, round 2 to pick. */
+  function primePlayoff(overrides: Parameters<typeof playoffSurvivorFixture>[0] = {}) {
+    primeMocks();
+    getGamePicksMock.mockImplementation(({ path }: { path: { contestSeasonSlotId: string } }) =>
+      Promise.resolve({ data: playoffSurvivorFixture(overrides, path.contestSeasonSlotId === 'slot-round-1' ? 1 : 2) }));
     getContestMock.mockResolvedValue({ data: { contest: playoffSurvivorContestFixture() } });
   }
 
@@ -558,17 +561,23 @@ describe('Playoff survivor entry page', () => {
     primePlayoff();
     renderPickEmEntry();
 
-    const switcher = await screen.findByTestId('survivor-round-switcher');
-    expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual(['Conference Championship', 'Super Bowl']);
+    const switcher = await screen.findByTestId('pick-em-week-switcher');
+    expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      expect.stringMatching(/^Conference Championship · /),
+      expect.stringMatching(/^Super Bowl · /),
+    ]);
     expect(listEventRoundsMock).not.toHaveBeenCalled();
   });
 
-  it('opens on the round still to be picked, named as the bracket names it, marks the earlier round\'s team used in that round and warns that the round needs a pick', async () => {
+  it('opens on the round the API names, marks the earlier round\'s team used in that round, and says the round is not submitted yet', async () => {
     primePlayoff();
     renderPickEmEntry();
 
-    const switcher = await screen.findByTestId('survivor-round-switcher');
-    expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual(['Conference Championship', 'Super Bowl']);
+    const switcher = await screen.findByTestId('pick-em-week-switcher');
+    expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      expect.stringMatching(/^Conference Championship · /),
+      expect.stringMatching(/^Super Bowl · /),
+    ]);
     expect(switcher).toHaveValue('slot-round-2');
     const bills = team(2, 1, NFL_TEAMS.bills.sportEventParticipantId);
     expect(bills).toBeDisabled();
@@ -577,14 +586,15 @@ describe('Playoff survivor entry page', () => {
     expect(screen.queryByTestId('pick-em-game-1-1')).not.toBeInTheDocument();
     expect(screen.getByTestId('pick-em-game-2-1')).toBeInTheDocument();
     expect(screen.getByTestId('survivor-pick')).toHaveTextContent('None yet');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('No pick yet · pick a team before this round\'s first game');
+    // A round is a week of its own (18.A0): with no pick yet it is not submitted, like any week.
+    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
   });
 
   it('shows an earlier round\'s pick, locked, on switching to it', async () => {
     primePlayoff();
     renderPickEmEntry();
 
-    fireEvent.change(await screen.findByTestId('survivor-round-switcher'), { target: { value: 'slot-round-1' } });
+    fireEvent.change(await screen.findByTestId('pick-em-week-switcher'), { target: { value: 'slot-round-1' } });
 
     expect(await screen.findByTestId('pick-em-game-1-1')).toBeInTheDocument();
     expect(screen.queryByTestId('pick-em-game-2-1')).not.toBeInTheDocument();
@@ -593,18 +603,18 @@ describe('Playoff survivor entry page', () => {
   });
 
   // #704: a tennis survivor pool picks players to win matches.
-  it('words a tennis survivor round in its sport\'s own nouns: a player to pick before the round\'s first match', async () => {
-    primeMocks({ week: playoffSurvivorFixture() });
+  it('words a tennis survivor round\'s help in its sport\'s own nouns: a player to pick, locking when its match starts', async () => {
+    primePlayoff();
     getContestMock.mockResolvedValue({ data: { contest: playoffSurvivorContestFixture({ sport: 'TENNIS' }) } });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent('No pick yet · pick a player before this round\'s first match');
+    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
     fireEvent.click(screen.getByTestId('contest-entry-builder-heading-help'));
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent(/^Tap the one player you think wins this round\..*Your pick locks when its match starts\./);
   });
 
   it('says which round put an entry out', async () => {
-    primePlayoff(playoffSurvivorFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] } }));
+    primePlayoff({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] } });
     renderPickEmEntry();
 
     expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in the Conference Championship$/);

@@ -1,0 +1,40 @@
+/**
+ * A contest picked slot by slot (pick'em, survivor): its weeks are its covered slots (#2016, 18.A0),
+ * each played in one of its events. A weekly league's event plays one slot, so its week is the
+ * event; a ONE_EVENT season's event plays every week, and a playoff's event each of its rounds, so
+ * each of their slots is a week of its own. One read of the weeks for every board, screen and email.
+ */
+import type { Contest, ContestCoveredSlot, SportEvent } from '@poolmaster/shared/domain';
+import { slotLabel } from '@poolmaster/shared/display-strings';
+
+export interface ContestWeek<Event extends Pick<SportEvent, 'id' | 'name' | 'startDate'> = SportEvent> {
+  slot: ContestCoveredSlot;
+  event: Event;
+  /**
+   * Whether the week is one of several covered slots of its event (a ONE_EVENT season's week, a
+   * playoff's round, #785): the one place this is decided, which every screen and email reads.
+   */
+  roundOfEvent: boolean;
+  /** What the week is called: its slot's label when it is one of several of its event, else the event's name. */
+  name: string;
+  /** The week's first kickoff: its slot's, else its event's while the sync has placed none. */
+  startDate: Date;
+}
+
+/** The contest's weeks in play order: each covered slot an event of `eventsById` plays. A covered slot no event plays yet is no week so far. */
+export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'startDate'>>(
+  contest: Pick<Contest, 'coveredSlots'>,
+  eventsById: ReadonlyMap<string, Event>,
+): ContestWeek<Event>[] {
+  const played = contest.coveredSlots.flatMap((slot) => {
+    const event = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
+    return event === undefined ? [] : [{ slot, event }];
+  });
+  const weeksOfEvent = new Map<string, number>();
+  for (const { event } of played) weeksOfEvent.set(event.id, (weeksOfEvent.get(event.id) ?? 0) + 1);
+  return played.map(({ slot, event }) => {
+    // Every played event has a count here, so a round of its event is one of several weeks of it.
+    const roundOfEvent = weeksOfEvent.get(event.id) !== 1;
+    return { slot, event, roundOfEvent, name: roundOfEvent ? slotLabel(slot) : event.name, startDate: slot.startsAt ?? event.startDate };
+  });
+}

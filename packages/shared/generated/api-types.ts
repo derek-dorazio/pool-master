@@ -17687,11 +17687,6 @@ export interface components {
             scoringFamily: "STROKE_PLAY" | "FINISH_POSITION" | "HEAD_TO_HEAD";
             /**
              * Format: uuid
-             * @description The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-             */
-            entrySlotId: string | null;
-            /**
-             * Format: uuid
              * @description The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
              */
             tierSetSeasonSlotId?: string | null;
@@ -17754,6 +17749,11 @@ export interface components {
              * @description The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
              */
             sportEventId: string | null;
+            /**
+             * Format: uuid
+             * @description The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+             */
+            entrySlotId: string;
             /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
             competitionCode: string;
             /** @description That competition's name, such as "Bowls", when it has one. */
@@ -17862,11 +17862,6 @@ export interface components {
                 scoringFamily: "STROKE_PLAY" | "FINISH_POSITION" | "HEAD_TO_HEAD";
                 /**
                  * Format: uuid
-                 * @description The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-                 */
-                entrySlotId: string | null;
-                /**
-                 * Format: uuid
                  * @description The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
                  */
                 tierSetSeasonSlotId?: string | null;
@@ -17919,6 +17914,11 @@ export interface components {
                  * @description The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
                  */
                 sportEventId: string | null;
+                /**
+                 * Format: uuid
+                 * @description The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+                 */
+                entrySlotId: string;
                 /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
                 competitionCode: string;
                 /** @description That competition's name, such as "Bowls", when it has one. */
@@ -18579,11 +18579,6 @@ export interface components {
                     scoringFamily: "STROKE_PLAY" | "FINISH_POSITION" | "HEAD_TO_HEAD";
                     /**
                      * Format: uuid
-                     * @description The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-                     */
-                    entrySlotId: string | null;
-                    /**
-                     * Format: uuid
                      * @description The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
                      */
                     tierSetSeasonSlotId?: string | null;
@@ -18636,6 +18631,11 @@ export interface components {
                      * @description The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
                      */
                     sportEventId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+                     */
+                    entrySlotId: string;
                     /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
                     competitionCode: string;
                     /** @description That competition's name, such as "Bowls", when it has one. */
@@ -18751,11 +18751,6 @@ export interface components {
                     scoringFamily: "STROKE_PLAY" | "FINISH_POSITION" | "HEAD_TO_HEAD";
                     /**
                      * Format: uuid
-                     * @description The covered slot (`ContestCoveredSlotDto.contestSeasonSlotId`) an entry picks and submits this event on (#2016): the entry slot its status, picks and tiebreaker are kept on, and the one game-pick and submit routes name. Null when the contest covers no slot of the event.
-                     */
-                    entrySlotId: string | null;
-                    /**
-                     * Format: uuid
                      * @description The Season slot whose tier set a tiered or budget contest picks from on this event (#2044): the first slot the contest covers that holds a set. Its tiers and prices are read with listEventSlotTiers and listEventSlotParticipants. Null for a contest of another contest type, or an event covering no slot. Present on the one-contest read only.
                      */
                     tierSetSeasonSlotId?: string | null;
@@ -18808,6 +18803,11 @@ export interface components {
                      * @description The event that plays the slot, one of the contest's `sportEvents`; null until an event does.
                      */
                     sportEventId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The covered slot (`contestSeasonSlotId`) an entry picks and submits this slot on (#2016, 18.A0): the entry slot its status, picks and tiebreaker are kept on, and the one the game-pick, roster and submit routes name. In a contest picked slot by slot (pick'em, survivor) each slot is its own; in any other, every slot names the contest's one entry slot, its first.
+                     */
+                    entrySlotId: string;
                     /** @description The competition the slot is in, such as REGULAR or CFP; nothing parses it. */
                     competitionCode: string;
                     /** @description That competition's name, such as "Bowls", when it has one. */
@@ -19463,7 +19463,7 @@ export interface components {
             contestId: string;
             /**
              * Format: uuid
-             * @description The week the board opens on and whose picks each entry carries: the latest week that has started, else the first. Null for a contest with no weeks.
+             * @description The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.
              */
             currentWeekId: string | null;
             /** @enum {string} */
@@ -19474,15 +19474,19 @@ export interface components {
             weeks: {
                 /**
                  * Format: uuid
-                 * @description The covered slot the week is (#2016): its event's first covered slot, the entry slot it is picked and submitted on. Null only for an event the contest no longer covers.
+                 * @description The covered slot the week is (#2016, 18.A0): a weekly league's event, or one week of a season played as one event. The entry slot it is picked and submitted on, and what an entry's weeks and `currentWeekId` key by.
                  */
-                contestSeasonSlotId: string | null;
-                /** Format: uuid */
+                contestSeasonSlotId: string;
+                /**
+                 * Format: uuid
+                 * @description The event that plays the week.
+                 */
                 sportEventId: string;
+                /** @description What the week is called: its slot's label when its event plays several weeks, else the event's name. */
                 name: string;
                 /**
                  * Format: date-time
-                 * @description The week's first kickoff.
+                 * @description The week's first kickoff: its slot's, else its event's start while no game is placed.
                  */
                 startDate: string;
                 /** @enum {string} */
@@ -19521,7 +19525,7 @@ export interface components {
                      * Format: uuid
                      * @description The covered slot the week is, as on the contest's weeks (#2016).
                      */
-                    contestSeasonSlotId: string | null;
+                    contestSeasonSlotId: string;
                     /** Format: uuid */
                     sportEventId: string;
                     /** @description Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing. */
@@ -19618,12 +19622,12 @@ export interface components {
             entryName: string;
             /**
              * Format: uuid
-             * @description The event whose games these are.
+             * @description The event whose games these are: the event that plays the entry slot.
              */
             sportEventId: string;
             /**
              * Format: uuid
-             * @description The entry slot the picks are saved and submitted on (#2016): the event's `entrySlotId`.
+             * @description The entry slot the picks are saved and submitted on (#2016): a covered slot's `entrySlotId`. A pick'em or survivor week is its own covered slot (18.A0), so a season played as one event has a row per week.
              */
             contestSeasonSlotId: string;
             /** @enum {string} */
@@ -19649,11 +19653,11 @@ export interface components {
                     /** @description The week the entry picked it in, 1 for the contest's first week. */
                     weekNumber: number;
                 }[] | null;
-                /** @description The week number each of this event's covered slots is (#2016): a regular-season week's one slot, or each round of a playoff, in play order. */
+                /** @description Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response's. */
                 slotWeeks: {
                     /**
                      * Format: uuid
-                     * @description A covered slot of this event (#2016).
+                     * @description The covered slot the week is (#2016).
                      */
                     contestSeasonSlotId: string;
                     /** @description 1 for the contest's first week. */
@@ -19665,7 +19669,7 @@ export interface components {
                 }[];
             } | null;
             /**
-             * @description The entry's status for this event: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted event counts.
+             * @description The entry's status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.
              * @enum {string}
              */
             status: "DRAFT" | "SUBMITTED";
@@ -19691,7 +19695,7 @@ export interface components {
             points: number | null;
             /** @description Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is. */
             maxPossiblePoints: number | null;
-            /** @description The event's games in game-number order. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016). */
+            /** @description The entry slot's games in game-number order: a pick'em or survivor week's own slot's, a bracket's covered rounds'. Cancelled games are left out: they are not picked. In a pick'em or survivor pool so are games postponed or moved to another week (#2016). */
             games: {
                 /** Format: uuid */
                 sportEventRoundMatchId: string;
