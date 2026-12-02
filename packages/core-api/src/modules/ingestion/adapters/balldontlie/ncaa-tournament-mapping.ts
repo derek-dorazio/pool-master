@@ -19,7 +19,7 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { MatchSide, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { MatchSide, ProviderEventIdKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderBracketMatch, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -119,6 +119,7 @@ export function toNcaaTournamentEvent(scope: NcaaTournamentScope, games: readonl
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), complete);
   return {
     externalId: ncaaTournamentScopeId(scope),
+    idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.BASKETBALL,
     name: league.eventName,

@@ -1,4 +1,4 @@
-import { eventFeedRef, eventProviderNameOf, eventSyncKindsOf, SportEventStatus, isProviderSyncedEvent, ProviderCode, providerCodeOfSourceId, ProviderHealthStatus, providerHealthOfRuns, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, SportEventStatus, isProviderSyncedEvent, ProviderCode, providerCodeOfSourceId, ProviderHealthStatus, providerHealthOfRuns, providerSourceIdOf } from '@poolmaster/shared/domain';
 
 // The providerId a Provider row's events carry, and back: a scheduled sync of synced leagues asks
 // only providers with a row, so a feed with none (the QA mock) syncs no league.
@@ -20,43 +20,58 @@ describe('provider source ids', () => {
   });
 });
 
-describe('an event\'s id at its league\'s sync provider (#2004)', () => {
+describe('where a synced event is read at its provider (#2004, #2338)', () => {
   const balldontlie = { providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: '1133' };
 
-  it('reads the id the league\'s sync provider gave the event, with that provider\'s adapter id and name', () => {
-    const event = { providerMappings: [balldontlie], syncProviderId: 'balldontlie' };
+  it('reads the id the league\'s sync provider gave an event it names, with that provider\'s adapter id and name', () => {
+    const event = { providerMappings: [balldontlie], syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' };
 
     expect(eventFeedRef(event)).toEqual({ providerId: 'balldontlie', externalId: '1133' });
     expect(isProviderSyncedEvent(event)).toBe(true);
     expect(eventProviderNameOf(event)).toBe('BALLDONTLIE');
   });
 
-  it('reads none for a test event, which no provider has an id for', () => {
-    const event = { providerMappings: [], syncProviderId: 'balldontlie' };
+  it('reads an event found by its Season slots as synced by its league\'s provider with no id of its own', () => {
+    const event = { providerMappings: [], syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' };
+
+    expect(eventFeedRef(event)).toEqual({ providerId: 'balldontlie', externalId: null });
+    expect(isProviderSyncedEvent(event)).toBe(true);
+    expect(eventProviderNameOf(event)).toBe('BALLDONTLIE');
+  });
+
+  it('reads none for an event no provider syncs (a test event, or a league no provider syncs), even one a provider once gave an id', () => {
+    const event: { providerMappings: Array<typeof balldontlie>; syncProviderId?: string; syncProviderName?: string } = { providerMappings: [balldontlie] };
 
     expect(eventFeedRef(event)).toBeUndefined();
     expect(isProviderSyncedEvent(event)).toBe(false);
     expect(eventProviderNameOf(event)).toBeNull();
   });
 
-  it('reads none for an event of a league no provider syncs, even one a provider once gave an id', () => {
-    const event = { providerMappings: [balldontlie] };
+  it('reads no own id when the league\'s sync provider is another than the one with an id for the event', () => {
+    expect(eventFeedRef({ providerMappings: [balldontlie], syncProviderId: 'other-feed' })).toEqual({ providerId: 'other-feed', externalId: null });
+  });
+});
 
-    expect(eventFeedRef(event)).toBeUndefined();
-    expect(isProviderSyncedEvent(event)).toBe(false);
-    expect(eventProviderNameOf(event)).toBeNull();
+describe('the id a sync asks its provider by (#2338)', () => {
+  const scope = { providerSeasonId: '2027', providerSlotCodes: ['REG:5'] };
+
+  it('is the event\'s own id at the provider when it has one, whatever its scope', () => {
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: '1133' }, scope)).toBe('1133');
   });
 
-  it('reads none when the league\'s sync provider is another than the one with an id for the event', () => {
-    const event = { providerMappings: [balldontlie], syncProviderId: 'other-feed' };
+  it('is the Season\'s provider id for an event found by its slots, read by their codes', () => {
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, scope)).toBe('2027');
+  });
 
-    expect(eventFeedRef(event)).toBeUndefined();
-    expect(eventProviderNameOf(event)).toBeNull();
+  it('is none for an event with no own id and no slot code or Season id to read it by', () => {
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, providerSlotCodes: [] })).toBeNull();
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, providerSeasonId: null })).toBeNull();
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, null)).toBeNull();
   });
 });
 
 describe('the sync kinds a root admin can run on an event now (#2234)', () => {
-  const linked = { providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: '1133' }], syncProviderId: 'balldontlie' };
+  const synced = { syncProviderId: 'balldontlie' };
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
@@ -64,12 +79,12 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     [SportEventStatus.IN_PROGRESS, ['FIELD', 'SCORES']],
     [SportEventStatus.COMPLETED, ['FIELD']],
     [SportEventStatus.CANCELLED, []],
-  ])('a linked %s event runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
-    expect(eventSyncKindsOf({ ...linked, status })).toEqual(kinds);
+  ])('a synced %s event runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
+    expect(eventSyncKindsOf({ ...synced, status })).toEqual(kinds);
   });
 
-  it('a test event, which no provider has an id for, runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ providerMappings: [], syncProviderId: 'balldontlie', status: SportEventStatus.IN_PROGRESS })).toEqual([]);
+  it('an event no provider syncs, such as a test event, runs no sync kind even in play', () => {
+    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS })).toEqual([]);
   });
 });
 

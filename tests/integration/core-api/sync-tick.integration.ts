@@ -109,23 +109,23 @@ describe("whether each synced league is in season", () => {
 });
 
 describe('the slots each synced league plays next', () => {
-  it("names the events of the league's earliest unstarted synced slot, judged by its start: not a started slot, a later one, a test slot or an unlinked event's", async () => {
+  it("names the events of the league's earliest unstarted synced slot, judged by its start, one found by its slots with no id of its own among them: not a started slot, a later one or a test slot", async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const started = await linkedEventStarting(league, at(-HOUR));
     const next = await linkedEventStarting(league, at(24 * HOUR));
-    const alongside = await linkedEventStarting(league, at(24 * HOUR));
+    // A Season slate's event, found by its slots, holds no provider id of its own and is still synced.
+    const slotFound = await linkedEventStarting(league, at(24 * HOUR));
+    await prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: slotFound.id } });
     const later = await linkedEventStarting(league, at(7 * 24 * HOUR));
-    // A test slot starting sooner, and a synced slot of an event the provider has no id for.
+    // A test slot starting sooner.
     const testSlotEvent = await linkedEventStarting(league, at(2 * HOUR));
     await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: testSlotEvent.id } }, data: { isTestData: true, label: 'a test slot' } });
-    const unlinked = await linkedEventStarting(league, at(3 * HOUR));
-    await prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: unlinked.id } });
 
     const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
 
-    expect(new Set(fieldWindowEventIds(slots, NOW))).toEqual(new Set([next.id, alongside.id]));
-    expect(slots.map((slot) => slot.sportEventId)).toEqual(expect.not.arrayContaining([started.id, later.id]));
+    expect(new Set(fieldWindowEventIds(slots, NOW))).toEqual(new Set([next.id, slotFound.id]));
+    expect(slots.map((slot) => slot.sportEventId)).toEqual(expect.not.arrayContaining([started.id, later.id, testSlotEvent.id]));
   });
 
   it('reads no slot of a league the tick did not name', async () => {
@@ -137,7 +137,7 @@ describe('the slots each synced league plays next', () => {
   });
 });
 
-describe('the linked events whose Games are due or in play', () => {
+describe('the synced events whose Games are due or in play', () => {
   it('reads an event with a Game in play or one whose start has come, with each such Game, and none with only Games yet to start, finished, or long overdue', async () => {
     const league = await syncedLeague();
     const live = await linkedEventStarting(league, at(-2 * HOUR));
@@ -420,7 +420,7 @@ async function mapGame(gameId: string, externalId: string): Promise<void> {
 }
 
 describe('the Games that may be overdue (#2013)', () => {
-  it('reads a linked Game still scheduled, in progress or postponed that started before the overdue wait, with its provider id, and none finished, moved, recent or of an unlinked event', async () => {
+  it('reads a synced event\'s Game still scheduled, in progress or postponed that started before the overdue wait, with its provider id, though the event is found by its slots, and none finished, moved, recent or of a test event', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const event = await linkedEventStarting(league, at(-30 * HOUR));
@@ -432,9 +432,10 @@ describe('the Games that may be overdue (#2013)', () => {
     await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: at(-HOUR) });
     const moved = await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: startEnding(OVERDUE_AFTER_MS + HOUR) });
     await prisma.sportEventRoundMatchGame.update({ where: { id: moved.id }, data: { movedToGameId: late.id } });
-    const unlinked = await linkedEventStarting(league, at(-30 * HOUR));
-    await gameOf(unlinked, { status: MatchStatus.SCHEDULED, scheduledDate: startEnding(OVERDUE_AFTER_MS + HOUR) });
-    await prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: unlinked.id } });
+    await prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: event.id } });
+    const testEvent = await linkedEventStarting(league, at(-30 * HOUR));
+    await gameOf(testEvent, { status: MatchStatus.SCHEDULED, scheduledDate: startEnding(OVERDUE_AFTER_MS + HOUR) });
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: testEvent.id } }, data: { isTestData: true, label: 'a test slot' } });
 
     const { result: games, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [league], now: NOW }));
 

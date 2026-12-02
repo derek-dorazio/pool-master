@@ -229,9 +229,9 @@ describe('SportEvent admin facts on the wire', () => {
     });
   });
 
-  it('answers the sync kinds the event can run now: an in-play linked event its field and scores, a test event none', () => {
+  it('answers the sync kinds the event can run now: an in-play synced event its field and scores, a test event, which no provider syncs, none', () => {
     expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: 'balldontlie' }), 0)).syncKinds).toEqual(['FIELD', 'SCORES']);
-    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: 'balldontlie', providerMappings: [] }), 0)).syncKinds).toEqual([]);
+    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: undefined, providerMappings: [] }), 0)).syncKinds).toEqual([]);
   });
 
 });
@@ -271,8 +271,8 @@ describe('the event\'s rounds and tiers on the wire', () => {
 });
 
 describe('SportEvent provider sync on the wire (ADR 0011)', () => {
-  it('names an event\'s provider when its sport league\'s sync provider has an id for it, and sends every provider\'s id', () => {
-    const dto = mapSportEventToDto(summary(event({ syncProviderId: 'balldontlie' }), 72));
+  it('names an event\'s provider when its sport league\'s sync provider syncs it, and sends every provider\'s id', () => {
+    const dto = mapSportEventToDto(summary(event({ syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' }), 72));
 
     expect(dto).toMatchObject({ isTestData: false, providerName: 'BALLDONTLIE', slots: [] });
     expect(dto.providerMappings).toEqual([{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'mock-major-2026' }]);

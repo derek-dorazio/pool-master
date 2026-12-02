@@ -20,6 +20,9 @@
  * matters: numbers get renumbered, and a number alone then points confidently at
  * the wrong section.
  *
+ * Every markdown file in a skill folder is checked, not only SKILL.md: a suite
+ * skill keeps one file per scan beside it.
+ *
  * Fenced code blocks are exempt so a skill can demonstrate a format -- a commit
  * message, a test name, a SKIP marker -- without the placeholder being read as a
  * live pointer.
@@ -46,7 +49,7 @@ function collectSkillFiles(directory) {
     const path = join(directory, entry);
     return statSync(path).isDirectory()
       ? collectSkillFiles(path)
-      : (entry === 'SKILL.md' ? [path] : []);
+      : (entry.endsWith('.md') ? [path] : []);
   });
 }
 
