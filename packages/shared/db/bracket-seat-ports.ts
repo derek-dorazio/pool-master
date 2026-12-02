@@ -2,7 +2,7 @@
  * The port for a postseason event's bracket seats (#2182): what the bracket is built from, and
  * what setting a seat's team writes. Seats belong to the event's Season slots.
  */
-import type { BracketSeat, SlotKind, SlotPairing } from '../domain';
+import type { BracketSeat, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
@@ -25,8 +25,6 @@ export interface EventBracketSeats {
   /** Each seat with `slotId` the Season slot it is on. */
   seats: BracketSeat[];
   seedGroups: EventSeedGroup[];
-  /** Each field team's conference in the event's Season, for the teams that have one. */
-  teamConferences: { participantId: string; conferenceId: string }[];
 }
 
 /** A field row's seed as its seat gives it: the seat's seed, or null once its team holds no seat. */
@@ -55,6 +53,8 @@ export interface SeasonSeatTeam {
   participantId: string;
   name: string;
   conferenceId: string;
+  /** Its feed id at the league's selected provider, which the provider's seeds name it by; null without one. */
+  feedId: string | null;
 }
 
 /**
@@ -70,6 +70,13 @@ export interface SeasonSlotBracketSeats {
   seats: BracketSeat[];
   seedGroups: EventSeedGroup[];
   teams: SeasonSeatTeam[];
+  /**
+   * Whether the league's selected provider sends its playoff seeds (#2182, 10h.2c.4), which a root
+   * admin then loads; NOT_SENT for a league with no selected provider.
+   */
+  providerSeeds: ProviderPlayoffSeeds;
+  /** The provider's own id for the Season at the league's selected provider; null while it has none. */
+  providerSeasonId: string | null;
 }
 
 export interface BracketSeatRepository {

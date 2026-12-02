@@ -159,7 +159,7 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       expect(detail).toMatchObject({ externalId: 'postseason-event', status: 'IN_PROGRESS', rounds: 4 });
       expect(detail?.participants).toHaveLength(14);
-      expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', 1], ['3', 2]]);
+      expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', undefined], ['3', undefined]]);
       expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.roundNumber])).toEqual([['403601', 1], ['403602', 1], ['403603', 2]]);
       expect(detail?.bracket).toBeUndefined();
       expect(requestLine(harness.api)).toEqual([
@@ -216,6 +216,22 @@ describe('BalldontlieAdapter (NFL)', () => {
     const refused = setup({ ...defaultRoutes, '/nfl/v1/teams': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
     restore = () => { harness.restore(); refused.restore(); };
     await expect(refused.adapter.getLeagueParticipants(Sport.FOOTBALL, { providerLeagueCode: 'nfl' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
+  });
+
+  it('gives the season\'s playoff seeds from its standings, by feed id, only when asked, and refuses a code it does not read or a plan that refuses the standings', async () => {
+    const harness = setup();
+    restore = harness.restore;
+
+    const seeds = await harness.adapter.getPlayoffSeeds(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
+
+    expect(seeds).toHaveLength(14);
+    expect(seeds.slice(0, 2)).toEqual([{ externalId: '17', seed: 1 }, { externalId: '3', seed: 2 }]);
+    expect(requestLine(harness.api)).toEqual(['/nfl/v1/standings?season=2026']);
+    await expect(harness.adapter.getPlayoffSeeds(Sport.FOOTBALL, { providerLeagueCode: 'cfl', providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
+
+    const refused = setup({ ...defaultRoutes, '/nfl/v1/standings': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
+    restore = () => { harness.restore(); refused.restore(); };
+    await expect(refused.adapter.getPlayoffSeeds(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
   });
 
   it('lists no participants for a sport it does not cover', async () => {

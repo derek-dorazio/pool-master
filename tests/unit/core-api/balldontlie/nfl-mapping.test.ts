@@ -6,6 +6,7 @@ import {
   toGameScoreUpdates,
   toNflFieldParticipants,
   toNflPlayoffField,
+  toNflPlayoffSeeds,
   toNflPostseasonDetail,
   toNflSlotDetail,
   toNflSportEvents,
@@ -161,11 +162,18 @@ describe('NFL postseason field and games', () => {
   const field = toNflPlayoffField(standings2025);
   const games = toNflPostseasonDetail('postseason-event', postseason2025, POSTSEASON_CODES, field).games ?? [];
 
-  it('seeds each conference\'s top seven from the standings, AFC first and best seed first, and leaves out the eighth', () => {
-    expect(field.map((participant) => [participant.abbreviation, participant.seed])).toEqual([
-      ['KC', 1], ['BUF', 2], ['BAL', 3], ['HOU', 4], ['LAC', 5], ['PIT', 6], ['DEN', 7],
-      ['DET', 1], ['PHI', 2], ['TB', 3], ['LAR', 4], ['MIN', 5], ['WAS', 6], ['GB', 7],
+  it('fields each conference\'s top seven from the standings, AFC first and best seed first, with no seed of their own, and leaves out the eighth', () => {
+    expect(field.map((participant) => participant.abbreviation)).toEqual([
+      'KC', 'BUF', 'BAL', 'HOU', 'LAC', 'PIT', 'DEN',
+      'DET', 'PHI', 'TB', 'LAR', 'MIN', 'WAS', 'GB',
     ]);
+    expect(field.every((participant) => participant.seed === undefined)).toBe(true);
+  });
+
+  it('gives each conference\'s seeds 1 to 7 from the standings by the team\'s feed id, for a root admin to load, and leaves out the eighth', () => {
+    const seeds = toNflPlayoffSeeds(standings2025);
+    expect(seeds.map((seed) => seed.seed)).toEqual([1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7]);
+    expect(seeds.map((seed) => seed.externalId)).toEqual(field.map((participant) => participant.externalId));
   });
 
   it('puts each postseason game in its round by its week\'s place, the Super Bowl fourth despite the vendor\'s week 5', () => {

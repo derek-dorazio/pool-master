@@ -8,10 +8,8 @@
  * writer counts a series' wins from the games it is handed (#1545).
  */
 
-import type { FastifyBaseLogger } from 'fastify';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import { BalldontlieRequestError } from './balldontlie-client';
-import type { DateRange, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { DateRange, ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import {
   playoffsScopeId,
   toPlayoffsEvent,
@@ -39,8 +37,8 @@ export interface PlayoffsSource {
   /**
    * Each team's playoff seed as the league's feed sends it for a season, by the team's feed id
    * (`participantFeedId`), for a league whose feed sends seeds (the WNBA's `playoff_seed`); a team it seeds nowhere is
-   * left out. A league whose feed sends none has no read here: a root admin sets its seeds as the
-   * Season's bracket seats (#2182). Seeds are never worked out from a rank or a record.
+   * left out, read only when a root admin loads the Season's seats (#2182). A league whose feed sends
+   * none has no read here: a root admin keys its seats in. Seeds are never worked out from a rank or a record.
    */
   seeds?(season: number): Promise<ReadonlyMap<string, number>>;
 }
@@ -50,10 +48,7 @@ const MAX_SEASONS_READ = 3;
 
 /** A league's playoffs as one event a season. */
 export class PlayoffsReader {
-  constructor(
-    private readonly source: PlayoffsSource,
-    private readonly logger?: FastifyBaseLogger,
-  ) {}
+  constructor(private readonly source: PlayoffsSource) {}
 
   /**
    * One season's playoffs, when `season` names it (the events sync asks for a Season by its id,
@@ -72,44 +67,30 @@ export class PlayoffsReader {
 
   /**
    * A season's playoffs with the teams in them, each series as one game of the slate; null when
-   * the vendor has no postseason game yet. Its bracket is the Season's seats (#2182), which the
-   * field's seeds fill where the feed sends them.
+   * the vendor has no postseason game yet. Its bracket is the Season's seats, which a root admin
+   * sets (#2182): the field carries no seed.
    */
   async eventDetails(season: number): Promise<SportEventDetail | null> {
     const games = await this.postseasonGames(season);
     if (games.length === 0) return null;
     const { league } = this.source;
-    const readSeeds = this.source.seeds?.bind(this.source);
-    const seeds = readSeeds === undefined ? null : await this.unlessRefused(season, () => readSeeds(season));
-    const participants = toPlayoffsFieldParticipants(league, games)
-      .map((participant) => {
-        const seed = seeds?.get(participant.externalId);
-        return seed === undefined ? participant : { ...participant, seed };
-      });
     return {
       ...toPlayoffsEvent(league, season, games),
-      participants,
+      participants: toPlayoffsFieldParticipants(league, games),
       rounds: league.rounds.length,
       games: toPlayoffSeriesGames(games),
     };
   }
 
   /**
-   * The feed's seeds, or null when the plan does not include the standings (a 401 or 403): the
-   * field and the series games still load, and the empty seats wait for a root admin. Any other
-   * failure is thrown, so an outage still shows.
+   * The season's playoff seeds as the league's feed sends them (#2182, 10h.2c.4), read only when a
+   * root admin loads the Season's seats; none for a league whose feed sends none. A refusal by the
+   * plan is thrown, so the admin sees it.
    */
-  private async unlessRefused<Value>(season: number, read: () => Promise<Value>): Promise<Value | null> {
-    try {
-      return await read();
-    } catch (error) {
-      if (!(error instanceof BalldontlieRequestError) || (error.status !== 401 && error.status !== 403)) throw error;
-      this.logger?.warn(
-        { action: 'balldontlie.playoffs.standingsRefused', league: this.source.league.key, season, path: error.path, status: error.status },
-        'Read a series playoffs without its standings, which the plan does not include; a root admin sets its seeds',
-      );
-      return null;
-    }
+  async playoffSeeds(season: number): Promise<ProviderPlayoffSeed[]> {
+    if (this.source.seeds === undefined) return [];
+    const seeds = await this.source.seeds(season);
+    return [...seeds].map(([externalId, seed]) => ({ externalId, seed }));
   }
 
   /** Every team of the league. */

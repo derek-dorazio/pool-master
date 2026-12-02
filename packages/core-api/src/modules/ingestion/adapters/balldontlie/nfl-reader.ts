@@ -6,13 +6,14 @@
  * the vendor's document.
  */
 
-import type { DateRange, ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { DateRange, ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { NflSeasonType, nflGameListSchema, nflPlayerListSchema, nflStandingListSchema, nflTeamListSchema, type NflGame } from './nfl-contract';
 import {
   allPostseason,
   toNflFieldParticipants,
   toNflPlayoffField,
+  toNflPlayoffSeeds,
   toNflPostseasonDetail,
   toNflRosterPlayer,
   toNflSlotDetail,
@@ -59,9 +60,9 @@ export class NflReader {
 
   /**
    * An event read by its slots' codes (#2182), from its games. A postseason event's teams are each
-   * conference's seeds 1 to 7 from the season's standings, with their seeds, so the 1 seeds are in
-   * its field before they play (until the standings seed anyone, the NFL teams its games have so
-   * far); its bracket is the Season's seats, which those seeds fill. A week's teams are its games'.
+   * conference's seeded teams from the season's standings, so the 1 seeds are in its field before
+   * they play (until the standings seed anyone, the NFL teams its games have so far); its bracket is
+   * the Season's seats, which a root admin sets. A week's teams are its games'.
    */
   async slotDetails(eventId: string, season: number, games: readonly NflGame[], codes: ReadonlySet<string>): Promise<SportEventDetail> {
     if (!allPostseason(games)) return toNflSlotDetail(eventId, games);
@@ -80,6 +81,15 @@ export class NflReader {
     const nflTeams = new Set((await this.teams()).map((team) => team.externalId));
     const isNflTeam = (teamId: number | undefined) => teamId !== undefined && nflTeams.has(participantFeedId(teamId));
     return toNflFieldParticipants(games.filter((game) => isNflTeam(game.home_team?.id) && isNflTeam(game.visitor_team?.id)));
+  }
+
+  /**
+   * The season's playoff seeds from its standings (#2182, 10h.2c.4): read only when a root admin
+   * loads the Season's seats.
+   */
+  async playoffSeeds(season: number): Promise<ProviderPlayoffSeed[]> {
+    const standings = await this.client.get(STANDINGS_PATH, { season }, nflStandingListSchema);
+    return toNflPlayoffSeeds(standings.data);
   }
 
   /** Every NFL team. */
