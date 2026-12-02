@@ -46,7 +46,9 @@ issue, not raised again.
 
 Search `packages/core-api/src`, `packages/shared` (not its `generated` folder) and
 `clients/poolmaster/src`, leaving out tests and test helpers, unless the scan file says
-otherwise. A search hit is a place to read, not a finding: read every hit in context, and
+otherwise. That is every module, including the ones no recent work has touched (accounts,
+sign-in, memberships, invitations, billing, email): code nobody has changed in a while has also
+not been reviewed in a while. A search hit is a place to read, not a finding: read every hit in context, and
 follow the value to where it is written and every place it is read.
 
 Then do the step no search does: list the concepts, not the code. For each concept the scan
