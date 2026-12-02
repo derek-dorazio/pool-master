@@ -113,6 +113,7 @@ import {
   requireStrokePlay,
   toFieldParticipants,
   toGolfRoundUpdates,
+  isTournamentCancelled,
   isTournamentFinal,
   toSportEvent,
   toTourParticipant,
@@ -611,7 +612,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       { tournament_id: tournament.id },
       pgaTournamentResultListSchema,
     );
-    return { category: 'GOLF', externalEventId: eventId, rounds: toGolfRoundUpdates(tournament, results), final: isTournamentFinal(tournament) };
+    return { category: 'GOLF', externalEventId: eventId, rounds: toGolfRoundUpdates(tournament, results), final: isTournamentFinal(tournament), cancelled: isTournamentCancelled(tournament) };
   }
 
   private async pgaPlayers(): Promise<ProviderParticipant[]> {

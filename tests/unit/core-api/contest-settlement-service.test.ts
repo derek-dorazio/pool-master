@@ -1,7 +1,7 @@
 /**
- * Settlement of a contest of several events (#713): each event's standings freeze when that
- * event completes, and only the last event's completion settles the contest itself, with each
- * entry's total the sum of its frozen event scores.
+ * Settlement of a contest by its covered slots (18.A): a field contest on one golf event settles
+ * once its last covered slot is COMPLETED or CANCELLED, freezing its standings on its one entry
+ * slot, ranking its totals and completing it. A cancelled slot counts for nothing (#743).
  */
 import { sportPlay } from '../../support/sport-play';
 import type {
@@ -17,11 +17,14 @@ import type {
 import {
   ContestStatus,
   ContestType,
+  PickEmMode,
   Sport,
+  SeasonSlotStatus,
   SportEventStatus,
   parseContestScoringSettings,
   type BackgroundJobRequest,
   type Contest,
+  type ContestCoveredSlot,
   type SportEvent,
 } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -44,12 +47,10 @@ import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
 const MASTERS = 'event-masters';
-const PGA = 'event-pga';
-/** Each major's one covered slot; a roster entry's row sits on the first (#2016). */
-const COVERED_SLOTS = [MASTERS, PGA].map((sportEventId) => buildCoveredSlot({ seasonSlotId: `season-slot-${sportEventId}`, sportEventId }));
-const MASTERS_ENTRY_SLOT = `contest-slot-season-slot-${MASTERS}`;
-/** Each event's one covered slot, where its standings are kept. */
-const slotOfEvent = (sportEventId: string) => `contest-slot-season-slot-${sportEventId}`;
+/** The Masters' one covered slot, which is also the contest's one entry slot (#2016). */
+const TOURNAMENT = buildCoveredSlot({ seasonSlotId: 'season-slot-masters', sportEventId: MASTERS });
+const COVERED_SLOTS: ContestCoveredSlot[] = [TOURNAMENT];
+const ENTRY_SLOT = TOURNAMENT.contestSeasonSlotId;
 const T = new Date('2026-05-31T22:00:00.000Z');
 
 /** One golfer's completed event, as the field read publishes it; only the to-par total is scored. */
@@ -80,17 +81,14 @@ function entry(id: string, entryNumber: number, submitted: readonly string[]): C
     squadName: `Squad ${id}`,
     entryNumber,
     name: `Entry ${id}`,
-    // A roster entry keeps one row, on the contest's first covered slot, the Masters' (#2016).
-    slots: [{ contestSeasonSlotId: MASTERS_ENTRY_SLOT, status: submitted.length > 0 ? 'SUBMITTED' as const : 'DRAFT' as const }],
+    // A roster entry keeps one row, on the contest's first covered slot (#2016).
+    slots: [{ contestSeasonSlotId: ENTRY_SLOT, status: submitted.length > 0 ? 'SUBMITTED' as const : 'DRAFT' as const }],
     createdAt: T,
     updatedAt: T,
   };
 }
 
-/**
- * A two-major contest: entry A leads the Masters (-6 against -1) and entry B wins the PGA (-8
- * against +2), so B wins the contest on the sum (-9 against -4). One counted golfer per event.
- */
+/** A Masters contest: entry A leads (-6) and entry B trails (-1). One counted golfer per entry. */
 function world({
   configJson = { contestType: 'TIERED', picksPerTier: 1, countedScores: 1 },
   scoringRules = [parseContestScoringSettings('GOLF_RELATIVE_TO_PAR_TOTAL', { unplayedRoundToPar: 8 })],
@@ -104,35 +102,26 @@ function world({
   contestCount?: number;
   contestType?: ContestType;
   configurationReadFails?: boolean;
-  coveredSlots?: typeof COVERED_SLOTS;
+  coveredSlots?: readonly ContestCoveredSlot[];
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
   const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
   const events = new Map<string, SportEvent>([
-    [MASTERS, { id: MASTERS, sport: Sport.GOLF, ...sportPlay(Sport.GOLF), status: SportEventStatus.SCHEDULED, startDate: new Date('2026-04-09T12:00:00.000Z'), ...course } as SportEvent],
-    [PGA, { id: PGA, sport: Sport.GOLF, ...sportPlay(Sport.GOLF), status: SportEventStatus.SCHEDULED, startDate: new Date('2026-05-14T12:00:00.000Z'), ...course } as SportEvent],
+    [MASTERS, { id: MASTERS, sport: Sport.GOLF, ...sportPlay(Sport.GOLF), status: SportEventStatus.IN_PROGRESS, startDate: new Date('2026-04-09T12:00:00.000Z'), ...course } as SportEvent],
   ]);
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS, PGA], coveredSlots, status: ContestStatus.ACTIVE, ...(contestType && { contestType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS], coveredSlots: [...coveredSlots], status: ContestStatus.ACTIVE, ...(contestType && { contestType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);
     if (!found) throw new Error(`No contest ${id}`);
     return found;
   };
-  const fields = new Map([
-    [MASTERS, [golfer('sep-m1', -6), golfer('sep-m2', -1)]],
-    [PGA, [golfer('sep-p1', 2), golfer('sep-p2', -8)]],
-  ]);
-  const entries = [entry('entry-a', 1, [MASTERS, PGA]), entry('entry-b', 2, [MASTERS, PGA])];
-  const picks = [
-    pick('pick-a-m', 'entry-a', MASTERS, 'sep-m1'),
-    pick('pick-a-p', 'entry-a', PGA, 'sep-p1'),
-    pick('pick-b-m', 'entry-b', MASTERS, 'sep-m2'),
-    pick('pick-b-p', 'entry-b', PGA, 'sep-p2'),
-  ];
+  const fields = new Map([[MASTERS, [golfer('sep-m1', -6), golfer('sep-m2', -1)]]]);
+  const entries = [entry('entry-a', 1, [MASTERS]), entry('entry-b', 2, [MASTERS])];
+  const picks = [pick('pick-a-m', 'entry-a', MASTERS, 'sep-m1'), pick('pick-b-m', 'entry-b', MASTERS, 'sep-m2')];
   const slotStandings: ContestEntrySlotStandingResult[] = [];
   const standings: ContestEntryStandingResult[] = [];
   // What the championship was handed at each recording, with the places frozen by then.
@@ -174,6 +163,7 @@ function world({
     }
   });
 
+  const coveringReads = mockFn<ContestRepository['findIdsCoveringSeasonSlot']>(async () => [...contests.keys()]);
   const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(queue, 'queued');
   /** Each contest move and the jobs written with it. */
@@ -187,6 +177,8 @@ function world({
       findByIds: mockFn<SportEventRepository['findByIds']>(async (ids) => ids.flatMap((id) => events.get(id) ?? [])),
     }),
     contests: fakeContestRepo({
+      findById: mockFn<ContestRepository['findById']>(async (id) => contests.get(id) ?? null),
+      findIdsCoveringSeasonSlot: coveringReads,
       findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, filter) =>
         [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && !filter?.excludeStatuses?.includes(contest.status))),
       transitionStatus: mockFn<ContestRepository['transitionStatus']>(async (id, transition) => {
@@ -261,293 +253,168 @@ function world({
     entries,
     recorded,
     championship,
+    coveringReads,
     contest: () => contestOf('majors'),
-    complete: (sportEventId: string) => {
-      const event = events.get(sportEventId);
-      if (event) events.set(sportEventId, { ...event, status: SportEventStatus.COMPLETED });
-    },
-    cancel: (sportEventId: string) => {
-      const event = events.get(sportEventId);
-      if (event) events.set(sportEventId, { ...event, status: SportEventStatus.CANCELLED });
+    /** Moves a covered slot of every contest to `status`, as the slot's refresh does (18.A). */
+    finish: (seasonSlotId: string, status: SeasonSlotStatus = SeasonSlotStatus.COMPLETED) => {
+      for (const [id, contest] of contests) {
+        contests.set(id, { ...contest, coveredSlots: contest.coveredSlots.map((slot) => (slot.seasonSlotId === seasonSlotId ? { ...slot, status } : slot)) });
+      }
     },
   };
 }
 
-const eventRows = (rows: readonly ContestEntrySlotStandingResult[], sportEventId: string) =>
-  rows.filter((row) => row.contestSeasonSlotId === slotOfEvent(sportEventId))
-    .map((row) => [row.contestEntryId, row.totalScore, row.position]);
+const SLOT = TOURNAMENT.seasonSlotId;
+/** The rows frozen on the contest's one entry slot, as [entry, score, place]. */
+const frozenRows = (rows: readonly ContestEntrySlotStandingResult[]) =>
+  rows.filter((row) => row.contestSeasonSlotId === ENTRY_SLOT).map((row) => [row.contestEntryId, row.totalScore, row.position]);
+const settle = (w: ReturnType<typeof world>, contestId = 'majors', settleAt = T) => w.service.settleContest(contestId, { settleAt });
 
-describe('ContestSettlementService — a contest of two events (#713)', () => {
-  it('freezes only the first event\'s standings when it completes, writing no contest total and leaving the contest ACTIVE', async () => {
-    const w = world();
-    w.complete(MASTERS);
+describe('ContestSettlementService.contestIdsToSettleOnSlot', () => {
+  it('reads the contests covering a finished Season slot once, leaving out those already COMPLETED and the drafts', async () => {
+    const w = world({ contestCount: 2 });
 
-    const summary = await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
+    await expect(w.service.contestIdsToSettleOnSlot(SLOT)).resolves.toEqual(['majors', 'majors-2']);
 
-    expect(eventRows(w.slotStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
-    expect(eventRows(w.slotStandings, PGA)).toEqual([]);
-    expect(w.standings).toEqual([]);
-    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0, standingsUpserted: 0 });
+    expect(w.coveringReads.mock.calls).toEqual([[SLOT, { excludeStatuses: [ContestStatus.COMPLETED, ContestStatus.DRAFT] }]]);
   });
+});
 
-  it('settles the contest when its last event completes: that event\'s standings, totals summed over both events, and COMPLETED', async () => {
-    const w = world();
-    w.complete(MASTERS);
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-    w.complete(PGA);
-
-    const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-
-    expect(eventRows(w.slotStandings, PGA)).toEqual([['entry-b', -8, 1], ['entry-a', 2, 2]]);
-    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position, row.scoredPickCount]))
-      .toEqual([['entry-b', -9, 1, 2], ['entry-a', -4, 2, 2]]);
-    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 2 });
-  });
-
-  it('writes the settled event\'s board rebuild with each contest\'s frozen standings, one job keyed for the event however many contests settle, and wakes the runner once after', async () => {
-    const w = world({ contestCount: 3 });
-    w.complete(MASTERS);
-
-    const summary = await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-
-    expect(summary.contestsSettled).toBe(3);
-    const rebuild = rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.EVENT, MASTERS);
-    expect(w.eventStandingWrites).toHaveBeenCalledTimes(3);
-    expect(w.eventStandingWrites.mock.calls.map(([, , jobs]) => jobs)).toEqual([[rebuild], [rebuild], [rebuild]]);
-    expect(w.wakes).toHaveBeenCalledTimes(1);
-  });
-
-  it('writes no rebuild and wakes nothing when it settles nothing, as for an event that has not completed (#1435)', async () => {
+describe('ContestSettlementService.settleContest — a field contest on one event (18.A)', () => {
+  it('settles nothing while its covered slot is still being played, reading no standings and waking nothing', async () => {
     const w = world();
 
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
+    const summary = await settle(w);
 
-    expect(w.eventStandingWrites).not.toHaveBeenCalled();
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false });
+    expect([w.slotStandings, w.standings]).toEqual([[], []]);
+    expect(w.settledReads).not.toHaveBeenCalled();
     expect(w.wakes).not.toHaveBeenCalled();
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
 
-  it('hands the contest to the league championship as it goes final, after its places are frozen and before it is COMPLETED', async () => {
+  it('settles the contest once its slot completes: standings frozen on its one entry slot, totals ranked, and COMPLETED', async () => {
     const w = world();
-    w.complete(MASTERS);
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-    expect(w.recorded).toEqual([]);
-    w.complete(PGA);
+    w.finish(SLOT);
 
-    await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
+    const summary = await settle(w);
+
+    expect(frozenRows(w.slotStandings)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position, row.scoredPickCount]))
+      .toEqual([['entry-a', -6, 1, 1], ['entry-b', -1, 2, 1]]);
+    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true });
+  });
+
+  it('writes the event\'s board rebuild with the frozen standings and wakes the runner once for it, besides the wake for the contest\'s completion', async () => {
+    const w = world();
+    w.finish(SLOT);
+
+    await settle(w);
+
+    expect(w.eventStandingWrites.mock.calls.map(([, , jobs]) => jobs)).toEqual([[rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.EVENT, MASTERS)]]);
+    expect(w.wakes).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits for the last of its covered slots, then settles on the completed ones', async () => {
+    const second = buildCoveredSlot({ seasonSlotId: 'season-slot-masters-2', sportEventId: MASTERS });
+    const w = world({ coveredSlots: [TOURNAMENT, second] });
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toMatchObject({ slotsSettled: 0, completed: false });
+    expect(w.slotStandings).toEqual([]);
+
+    w.finish(second.seasonSlotId, SeasonSlotStatus.CANCELLED);
+    await expect(settle(w)).resolves.toMatchObject({ slotsSettled: 1, standingsUpserted: 2, completed: true });
+    expect(frozenRows(w.slotStandings)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+  });
+
+  it('hands the contest to the league championship after its places are frozen and before it is COMPLETED', async () => {
+    const w = world();
+    w.finish(SLOT);
+
+    await settle(w);
 
     expect(w.recorded).toEqual([{
       contestId: 'majors', settledAt: T, positions: [1, 2], statusThen: ContestStatus.ACTIVE,
-      ranked: [{ squadId: 'squad-entry-b', position: 1 }, { squadId: 'squad-entry-a', position: 2 }],
+      ranked: [{ squadId: 'squad-entry-a', position: 1 }, { squadId: 'squad-entry-b', position: 2 }],
     }]);
-    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
   });
 
-  it('leaves the contest ACTIVE when its championship finishes cannot be written, so settling the event again completes it', async () => {
+  it('leaves the contest ACTIVE when its championship finishes cannot be written, and a retry completes it without freezing the slot again', async () => {
     const w = world();
-    w.complete(MASTERS);
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-    w.complete(PGA);
+    w.finish(SLOT);
     w.championship.failNext = true;
 
-    await expect(w.service.settleFinishedSportEvent(PGA, { completedAt: T })).rejects.toThrow('championship write failed');
+    await expect(settle(w)).rejects.toThrow('championship write failed');
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
 
-    await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
+    await expect(settle(w)).resolves.toMatchObject({ slotsSettled: 0, completed: true });
+    expect(w.eventStandingWrites).toHaveBeenCalledTimes(1);
     expect(w.recorded.map((row) => row.contestId)).toEqual(['majors']);
   });
 
-  it('writes the last event\'s standings and the contest totals as one write each for the whole contest, after one read of whether the event had settled', async () => {
+  it('does not rewrite a slot\'s frozen standings when a late score correction arrives before a retry', async () => {
     const w = world();
-    w.complete(MASTERS);
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-    w.complete(PGA);
-    w.settledReads.mockClear();
-    w.eventStandingWrites.mockClear();
-
-    await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-
-    expect(w.settledReads.mock.calls).toEqual([[[{ contestId: 'majors', contestSeasonSlotId: slotOfEvent(PGA) }]]]);
-    expect(w.eventStandingWrites.mock.calls.map(([contestId, writes]) => [contestId, writes.length])).toEqual([['majors', 2]]);
-    expect(w.standingWrites.mock.calls.map(([contestId, writes]) => [contestId, writes.map((write) => write.contestEntryId)]))
-      .toEqual([['majors', ['entry-b', 'entry-a']]]);
-  });
-
-  it('does not rewrite an event\'s frozen standings when that event is settled again while the contest is still live', async () => {
-    const w = world();
-    w.complete(MASTERS);
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-    // A late score correction arrives for the Masters after it settled.
+    w.finish(SLOT);
+    w.championship.failNext = true;
+    await expect(settle(w)).rejects.toThrow('championship write failed');
     w.fields.set(MASTERS, [golfer('sep-m1', 4), golfer('sep-m2', -1)]);
 
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
+    await settle(w);
 
-    expect(eventRows(w.slotStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
-    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
+    expect(frozenRows(w.slotStandings)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.settledReads.mock.calls.at(-1)).toEqual([[{ contestId: 'majors', contestSeasonSlotId: ENTRY_SLOT }]]);
   });
 
-  it('settles nothing for an event that has not completed', async () => {
-    const w = world();
-
-    const summary = await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-
-    expect(summary).toMatchObject({ contestsSettled: 0, contestsCompleted: 0 });
-    expect(w.slotStandings).toEqual([]);
-  });
-});
-
-describe('ContestSettlementService — a contest that covers no slot of the event (#2016)', () => {
-  it('refuses to settle, writing no standings, when a contest on the event covers none of its slots, since its standings there would have no slot to sit on', async () => {
-    const subject = world({ coveredSlots: COVERED_SLOTS.filter((slot) => slot.sportEventId === MASTERS) });
-    subject.complete(PGA);
-
-    await expect(subject.service.settleFinishedSportEvent(PGA)).rejects.toThrow('covers no slot of event');
-
-    expect([subject.slotStandings, subject.standings]).toEqual([[], []]);
-    expect(subject.contest().status).toBe(ContestStatus.ACTIVE);
-  });
-});
-
-describe('ContestSettlementService — a contest it cannot score', () => {
-  // Settling under a guessed rule would pay the wrong entries, so each case skips the contest:
-  // no standings, and the contest stays live to be settled again once its configuration is fixed.
-  it.each([
-    ['no counting rule (countedScores missing)', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
-    ['no participant scoring rule', { scoringRules: [] }],
-    ['a scoring rule whose settings are invalid for its definition', { scoringRules: [parseContestScoringSettings('KNOCKOUT_ROUND_POINTS', { roundValues: 'not a table' })] }],
-  ])('skips a contest with %s: no event or contest standings are written and it stays ACTIVE', async (_case, options) => {
-    const subject = world(options);
-    subject.complete(MASTERS);
-    subject.complete(PGA);
-
-    const summary = await subject.service.settleFinishedSportEvent(PGA);
-
-    expect(summary).toEqual({ sportEventId: PGA, contestsSettled: 0, contestsCompleted: 0, standingsUpserted: 0 });
-    expect([subject.slotStandings, subject.standings]).toEqual([[], []]);
-    expect(subject.contest().status).toBe(ContestStatus.ACTIVE);
-  });
-});
-
-describe('ContestSettlementService — a cancelled event counts for nothing (#743)', () => {
-  it('completes the contest on its played event when its last event is cancelled, writing no standings for the cancelled one', async () => {
-    const w = world();
-    w.complete(MASTERS);
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-    w.cancel(PGA);
-
-    const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-
-    expect(eventRows(w.slotStandings, PGA)).toEqual([]);
-    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position]))
-      .toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
-    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 2 });
-  });
-
-  it('keeps the contest ACTIVE when its first event is cancelled, then settles it on the second event alone', async () => {
-    const w = world();
-    w.cancel(MASTERS);
-
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-
-    expect(w.slotStandings).toEqual([]);
-    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
-
-    w.complete(PGA);
-    await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-
-    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position]))
-      .toEqual([['entry-b', -8, 1], ['entry-a', 2, 2]]);
-    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
-  });
-
-  it('completes a contest whose every event is cancelled, with no standings at all', async () => {
-    const w = world();
-    w.cancel(MASTERS);
-    w.cancel(PGA);
-
-    const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-
-    expect(w.slotStandings).toEqual([]);
-    expect(w.standings).toEqual([]);
-    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toMatchObject({ contestsCompleted: 1, standingsUpserted: 0 });
-  });
-
-  it('writes the contest\'s board rebuild with its move to COMPLETED though no standings were written, so its board does not stay Live', async () => {
-    const w = world();
-    w.cancel(MASTERS);
-    w.cancel(PGA);
-
-    await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-
-    expect(w.eventStandingWrites).not.toHaveBeenCalled();
-    expect(w.moves.map(({ contestId, to }) => [contestId, to])).toEqual([['majors', ContestStatus.COMPLETED]]);
-    expect(w.moves[0]?.jobs).toContainEqual(rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.CONTEST, 'majors'));
-  });
-});
-
-describe('ContestSettlementService — edge cases', () => {
-  it('settles from the event the caller has just written rather than reading it again', async () => {
-    const w = world();
-    const written = { ...(w.events.get(MASTERS) as SportEvent), status: SportEventStatus.COMPLETED };
-
-    const summary = await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T, sportEvent: written });
-
-    expect(summary.contestsSettled).toBe(1);
-    expect(eventRows(w.slotStandings, MASTERS)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
-  });
-
-  it('counts no completion when another settle completed the contest first, though it writes the totals', async () => {
-    const w = world();
-    w.complete(MASTERS);
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: T });
-    w.complete(PGA);
-    w.championship.beforeRecord = () => w.contests.set('majors', { ...w.contest(), status: ContestStatus.COMPLETED });
-
-    const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
-
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0, standingsUpserted: 2 });
-  });
-
-  it('stamps an event\'s standings with the settle time when no golfer in the field carries one', async () => {
+  it('stamps the standings with the settle time when no golfer in the field carries one', async () => {
     const w = world();
     const settleAt = new Date('2026-04-13T01:00:00.000Z');
-    for (const [eventId, field] of w.fields) {
-      w.fields.set(eventId, field.map((row) => ({ ...row, standing: { ...row.standing, asOf: null } })));
-    }
-    w.complete(MASTERS);
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: null } })));
+    w.finish(SLOT);
 
-    await w.service.settleFinishedSportEvent(MASTERS, { completedAt: settleAt });
+    await settle(w, 'majors', settleAt);
 
     expect(w.slotStandings.map((row) => row.asOf)).toEqual([settleAt, settleAt]);
   });
 
-  it('settles nothing for a game whose event is not found, or a game it cannot find on the event', async () => {
+  it('counts no completion when another settle completed the contest first, though it writes the totals', async () => {
     const w = world();
-
-    await expect(w.service.settleFinishedGame('no-such-event', 'match-1')).resolves.toBe(0);
-    await expect(w.service.settleFinishedGame(MASTERS, 'no-such-match')).resolves.toBe(0);
-  });
-
-  it.each([ContestType.BRACKET, ContestType.PICK_EM])('fails the settlement of a %s contest when its rules cannot be read, rather than skipping it as unscorable', async (contestType) => {
-    const w = world({ contestType, configurationReadFails: true });
-    w.complete(MASTERS);
-
-    await expect(w.service.settleFinishedSportEvent(MASTERS, { completedAt: T })).rejects.toThrow('database unavailable');
-  });
-
-  it.each([ContestType.BRACKET, ContestType.SQUARES])('counts a %s contest settled but not completed when another settle completed it first', async (contestType) => {
-    const w = world({ contestType });
-    w.cancel(MASTERS);
-    w.cancel(PGA);
+    w.finish(SLOT);
     w.championship.beforeRecord = () => w.contests.set('majors', { ...w.contest(), status: ContestStatus.COMPLETED });
 
-    const summary = await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
+    await expect(settle(w)).resolves.toMatchObject({ slotsSettled: 1, standingsUpserted: 2, completed: false });
+  });
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0 });
+  it('completes with no standings a contest whose slot was completed by hand before it was played in any event', async () => {
+    const w = world({ coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true });
+    expect(w.slotStandings).toEqual([]);
+  });
+});
+
+describe('ContestSettlementService.settleContest — a cancelled slot counts for nothing (#743)', () => {
+  it('completes a contest whose every covered slot is cancelled, with no standings, and writes its board rebuild with the move', async () => {
+    const w = world();
+    w.finish(SLOT, SeasonSlotStatus.CANCELLED);
+
+    const summary = await settle(w);
+
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true });
+    expect([w.slotStandings, w.standings]).toEqual([[], []]);
+    expect(w.eventStandingWrites).not.toHaveBeenCalled();
+    expect(w.moves.map(({ contestId, to }) => [contestId, to])).toEqual([['majors', ContestStatus.COMPLETED]]);
+    expect(w.moves[0]?.jobs).toContainEqual(rebuildLeaderboardsJob(w.queue, LeaderboardRebuildSubject.CONTEST, 'majors'));
+  });
+
+  it('counts a bracket contest whose every slot is cancelled not completed when another settle completed it first', async () => {
+    const w = world({ contestType: ContestType.BRACKET });
+    w.finish(SLOT, SeasonSlotStatus.CANCELLED);
+    w.championship.beforeRecord = () => w.contests.set('majors', { ...w.contest(), status: ContestStatus.COMPLETED });
+
+    await expect(settle(w)).resolves.toMatchObject({ slotsSettled: 0, completed: false });
   });
 
   it('hands the championship only the entries the final standings place', async () => {
@@ -556,10 +423,100 @@ describe('ContestSettlementService — edge cases', () => {
       { id: 'standing-entry-a', contestId: 'majors', contestEntryId: 'entry-a', position: 1, displayPosition: '1', scoredPickCount: 1, totalScore: 10, asOf: T, settledAt: T },
       { id: 'standing-entry-b', contestId: 'majors', contestEntryId: 'entry-b', position: null, displayPosition: null, scoredPickCount: 0, totalScore: null, asOf: T, settledAt: T },
     );
-    w.cancel(PGA);
+    w.finish(SLOT, SeasonSlotStatus.CANCELLED);
 
-    await w.service.settleFinishedSportEvent(PGA, { completedAt: T });
+    await settle(w);
 
     expect(w.recorded.at(-1)?.ranked).toEqual([{ squadId: 'squad-entry-a', position: 1 }]);
+  });
+});
+
+describe('ContestSettlementService.settleContest — contests it leaves alone or cannot score', () => {
+  it.each([
+    ['a contest that is not found', 'no-such-contest', null],
+    ['a COMPLETED contest', 'majors', ContestStatus.COMPLETED],
+    ['a DRAFT contest', 'majors', ContestStatus.DRAFT],
+  ])('settles nothing for %s', async (_case, contestId, status) => {
+    const w = world();
+    if (status) w.contests.set('majors', { ...w.contest(), status });
+    w.finish(SLOT);
+
+    await expect(settle(w, contestId)).resolves.toEqual({ contestId, slotsSettled: 0, standingsUpserted: 0, completed: false });
+    expect(w.slotStandings).toEqual([]);
+  });
+
+  it('leaves a squares contest to its game, settling nothing by its slot', async () => {
+    const w = world({ contestType: ContestType.SQUARES });
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toMatchObject({ slotsSettled: 0, completed: false });
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
+  });
+
+  // Settling under a guessed rule would pay the wrong entries, so each case skips the contest:
+  // no standings, and the contest stays live to be settled again once its configuration is fixed.
+  it.each([
+    ['no counting rule (countedScores missing)', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
+    ['no participant scoring rule', { scoringRules: [] }],
+    ['a scoring rule whose settings are invalid for its definition', { scoringRules: [parseContestScoringSettings('KNOCKOUT_ROUND_POINTS', { roundValues: 'not a table' })] }],
+  ])('skips a contest with %s: no standings are written and it stays ACTIVE', async (_case, options) => {
+    const w = world(options);
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false });
+    expect([w.slotStandings, w.standings]).toEqual([[], []]);
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
+  });
+
+  it.each([
+    ['no counting rule', { configJson: { contestType: 'TIERED', picksPerTier: 1 } }],
+    ['no participant scoring rule', { scoringRules: [] }],
+  ])('skips a contest with %s whose slot was completed by hand before it was played: it stays ACTIVE', async (_case, options) => {
+    const w = world({ ...options, coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false });
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
+  });
+
+  it('skips a pick\'em contest whose stored rules are not pick\'em rules: no week is frozen and it stays ACTIVE', async () => {
+    const w = world({ contestType: ContestType.PICK_EM });
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false });
+    expect([w.slotStandings, w.contest().status]).toEqual([[], ContestStatus.ACTIVE]);
+  });
+
+  it('completes with no standings a bracket contest whose slot was completed by hand before it was played', async () => {
+    const w = world({ contestType: ContestType.BRACKET, coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true });
+    expect(w.slotStandings).toEqual([]);
+  });
+
+  it('fails the settlement of a pick\'em contest whose finished week\'s event is not found, freezing nothing', async () => {
+    const w = world({ contestType: ContestType.PICK_EM, configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false } });
+    w.events.delete(MASTERS);
+    w.finish(SLOT);
+
+    await expect(settle(w)).rejects.toThrow(`covers a slot of event ${MASTERS}, which was not found`);
+    expect(w.slotStandings).toEqual([]);
+  });
+
+  it.each([ContestType.BRACKET, ContestType.PICK_EM])('fails the settlement of a %s contest when its rules cannot be read, rather than skipping it as unscorable', async (contestType) => {
+    const w = world({ contestType, configurationReadFails: true });
+    w.finish(SLOT);
+
+    await expect(settle(w)).rejects.toThrow('database unavailable');
+  });
+});
+
+describe('ContestSettlementService.settleFinishedGame', () => {
+  it('settles nothing for a game whose event is not found, or a game it cannot find on the event', async () => {
+    const w = world();
+
+    await expect(w.service.settleFinishedGame('no-such-event', 'match-1')).resolves.toBe(0);
+    await expect(w.service.settleFinishedGame(MASTERS, 'no-such-match')).resolves.toBe(0);
   });
 });

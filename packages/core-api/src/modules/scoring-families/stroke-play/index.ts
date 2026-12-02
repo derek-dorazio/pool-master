@@ -34,7 +34,7 @@ export const strokePlayScoringFamily: ScoringFamilyModule = {
         event.id,
         result.rounds,
         deps.providerId,
-        { final: result.final ?? false },
+        { final: result.final ?? false, cancelled: result.cancelled ?? false },
       );
     },
   },

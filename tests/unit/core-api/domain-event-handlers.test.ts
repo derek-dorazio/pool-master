@@ -26,6 +26,7 @@ import { slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
+import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
@@ -36,7 +37,6 @@ function statusChanged(from: SportEventStatus, to: SportEventStatus, overrides: 
     sportEvent: { id: 'sport-event-1', startDate: START },
     from,
     to,
-    settleAt: SETTLE_AT,
     ...overrides,
   };
 }
@@ -104,7 +104,6 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     expect(pinned).toEqual({
       SPORT_EVENT_STATUS_CHANGED: [
         'activate-event-contests',
-        'settle-finished-event-contests',
         'tell-leagues-event-cancelled',
         'rebuild-event-leaderboards',
         'refresh-released-event-status',
@@ -126,7 +125,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       MATCH_STATUS_CHANGED: ['refresh-slot-status'],
       GAMES_POSTPONED_OR_MOVED: ['void-unplayed-game-picks'],
       SLOT_TIEBREAKER_GAMES_CHANGED: ['tell-tiebreaker-game-changed'],
-      SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'close-season-championship-years', 'rate-league-on-slot-completed'],
+      SEASON_SLOT_STATUS_CHANGED: ['refresh-event-status', 'activate-slot-contests', 'settle-finished-slot-contests', 'close-season-championship-years', 'rate-league-on-slot-completed'],
       SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests'],
       SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
       GAME_PLAYER_STATS_CHANGED: ['score-changed-game-players'],
@@ -210,22 +209,8 @@ describe('SPORT_EVENT_STATUS_CHANGED handlers', () => {
     }]);
   });
 
-  it('settles the contests of an event that completes or is cancelled, at the moment the event carries, and of no other change', async () => {
-    const settle = handler('settle-finished-event-contests');
-
-    for (const to of [SportEventStatus.COMPLETED, SportEventStatus.CANCELLED]) {
-      const event = statusChanged(SportEventStatus.IN_PROGRESS, to);
-      expect(settle.when?.(event)).toBe(true);
-      expect(await settle.jobs(event, context())).toEqual([{
-        type: BackgroundJobType.SETTLE_SPORT_EVENT_CONTESTS,
-        payload: { sportEventId: 'sport-event-1', completedAt: SETTLE_AT.toISOString() },
-        sportEventId: 'sport-event-1',
-        runAt: undefined,
-        start: TEST_JOB_START,
-        dedupeKey: 'SETTLE_SPORT_EVENT_CONTESTS:sport-event-1',
-      }]);
-    }
-    expect(settle.when?.(statusChanged(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
+  it('settles nothing of its own when an event completes or is cancelled, since it finishes because its slots did (18.A)', () => {
+    expect(DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.flatMap((handler) => handler.queues)).not.toContain(BackgroundJobType.SETTLE_SLOT_CONTESTS);
   });
 });
 
@@ -320,7 +305,7 @@ describe('Status bubbling handlers (#2013)', () => {
   });
 
   it('a Season slot that moved queues one refresh of its event\'s status, held to one waiting per event', async () => {
-    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from: 'SCHEDULED', to: 'IN_PROGRESS' } as const;
+    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from: 'SCHEDULED', to: 'IN_PROGRESS', changedAt: SETTLE_AT } as const;
 
     expect(await refreshEvent.jobs(moved, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
       type: BackgroundJobType.REFRESH_EVENT_STATUS,
@@ -332,7 +317,7 @@ describe('Status bubbling handlers (#2013)', () => {
 
   it('a released event queues one refresh of its status, so it takes up where its slots stand; no other status move does', async () => {
     const released = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_STATUS_CHANGED.find((handler) => handler.key === 'refresh-released-event-status');
-    const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', startDate: new Date('2026-11-28T00:00:00.000Z') }, from, to, settleAt: new Date('2026-11-28T00:00:00.000Z') } as const);
+    const moved = (from: SportEventStatus, to: SportEventStatus) => ({ type: DomainEventType.SPORT_EVENT_STATUS_CHANGED, sportEvent: { id: 'event-1', startDate: new Date('2026-11-28T00:00:00.000Z') }, from, to } as const);
 
     expect(released?.when?.(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED))).toBe(true);
     expect(released?.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
@@ -373,7 +358,7 @@ describe('Status bubbling handlers (#2013)', () => {
 
   it('a slot that starts, or finishes before it was seen to start, queues its event\'s contest activation, held to one waiting per event; a slot moving on from in progress queues none', async () => {
     const context = { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD };
-    const moved = (from: SeasonSlotStatus, to: SeasonSlotStatus) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from, to } as const);
+    const moved = (from: SeasonSlotStatus, to: SeasonSlotStatus) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from, to, changedAt: SETTLE_AT } as const);
 
     for (const to of [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED]) {
       expect(activateSlotContests.when?.(moved(SeasonSlotStatus.SCHEDULED, to))).toBe(true);
@@ -385,6 +370,22 @@ describe('Status bubbling handlers (#2013)', () => {
     }
     expect(activateSlotContests.when?.(moved(SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED))).toBe(false);
   });
+
+  it('a slot that completes or is cancelled queues the settlement of its contests at the moment it finished, held to one waiting per slot; a slot that starts queues none', async () => {
+    const settleSlot = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED.find((handler) => handler.key === 'settle-finished-slot-contests'), 'handler');
+    const moved = (to: SeasonSlotStatus) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to, changedAt: SETTLE_AT } as const);
+
+    for (const to of [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]) {
+      expect(settleSlot.when?.(moved(to))).toBe(true);
+      expect(await settleSlot.jobs(moved(to), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
+        type: BackgroundJobType.SETTLE_SLOT_CONTESTS,
+        payload: { seasonSlotId: 'slot-1', sportEventId: 'event-1', completed: to === SeasonSlotStatus.COMPLETED, settleAt: SETTLE_AT.toISOString() },
+        sportEventId: 'event-1',
+        dedupeKey: 'SETTLE_SLOT_CONTESTS:slot-1',
+      })]);
+    }
+    expect(settleSlot.when?.(moved(SeasonSlotStatus.IN_PROGRESS))).toBe(false);
+  });
 });
 
 describe('Player rating handlers (#2028)', () => {
@@ -394,7 +395,7 @@ describe('Player rating handlers (#2028)', () => {
   const [scoreUnscored] = DOMAIN_EVENT_HANDLERS.PLAYER_RATINGS_WRITTEN;
   const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
   const RATE_LEAGUE: unknown = expect.objectContaining({ type: BackgroundJobType.RATE_LEAGUE_PLAYERS, payload: { sportLeagueId: 'league-1' }, dedupeKey: 'RATE_LEAGUE_PLAYERS:league-1' });
-  const slotMoved = (to: SeasonSlotStatus, isTestSlot = false) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot, from: SeasonSlotStatus.IN_PROGRESS, to } as const);
+  const slotMoved = (to: SeasonSlotStatus, isTestSlot = false) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot, from: SeasonSlotStatus.IN_PROGRESS, to, changedAt: SETTLE_AT } as const);
 
   it('a Season slot completed rates its league again, held to one waiting per league; a test slot or a slot not completed queues none', async () => {
     expect(rateOnSlot.when?.(slotMoved(SeasonSlotStatus.COMPLETED))).toBe(true);
@@ -493,7 +494,7 @@ describe('Championship year close handlers (#2021)', () => {
   });
 
   it('a Season slot finished or cancelled queues one close of the championship years its Season reaches, held to one waiting per slot, and a slot starting queues none', async () => {
-    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from: 'IN_PROGRESS', to: 'COMPLETED' } as const;
+    const moved = { type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueId: 'league-1', isTestSlot: false, from: 'IN_PROGRESS', to: 'COMPLETED', changedAt: SETTLE_AT } as const;
     const event = (from: SeasonSlotStatus, to: SeasonSlotStatus) => ({ ...moved, from, to });
     expect(closeSeasonYears.when?.(event(SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED))).toBe(true);
     expect(closeSeasonYears.when?.(event(SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.CANCELLED))).toBe(true);
@@ -781,7 +782,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| Domain event | Handler | Queues |',
       '|---|---|---|',
       '| `SPORT_EVENT_STATUS_CHANGED` | `activate-event-contests` | `ACTIVATE_EVENT_CONTESTS` |',
-      '| `SPORT_EVENT_STATUS_CHANGED` | `settle-finished-event-contests` | `SETTLE_SPORT_EVENT_CONTESTS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `tell-leagues-event-cancelled` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `rebuild-event-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_STATUS_CHANGED` | `refresh-released-event-status` | `REFRESH_EVENT_STATUS` |',
@@ -805,6 +805,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SLOT_TIEBREAKER_GAMES_CHANGED` | `tell-tiebreaker-game-changed` | `CONTEST_EVENT_CHANGED_EMAILS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `refresh-event-status` | `REFRESH_EVENT_STATUS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `activate-slot-contests` | `ACTIVATE_EVENT_CONTESTS` |',
+      '| `SEASON_SLOT_STATUS_CHANGED` | `settle-finished-slot-contests` | `SETTLE_SLOT_CONTESTS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |',
@@ -829,5 +830,17 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
 
     expect(withDomainEventTable(document, 'TABLE')).toBe('before\nTABLE\nafter');
     expect(() => withDomainEventTable('no markers here', 'TABLE')).toThrow('markers are missing');
+  });
+});
+
+describe('settleContestJobHandler', () => {
+  it.each([
+    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true }, 2],
+    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false }, 1],
+  ])('settles %s at the job\'s settle time and reports each slot it froze, and the contest when it completed', async (_case, settled, changedCount) => {
+    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', ...settled });
+
+    await expect(settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' })).resolves.toEqual({ changedCount });
+    expect(settleContest).toHaveBeenCalledWith('contest-1', { settleAt: new Date('2026-05-31T22:00:00.000Z') });
   });
 });

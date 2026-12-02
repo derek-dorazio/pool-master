@@ -162,8 +162,8 @@ export async function entrySlotOfEventRow(prisma: PrismaClient, contestId: strin
 }
 
 /**
- * The covered slot a contest keeps an event's settled standings and shown board on (#2016): the
- * event's first covered slot, as settlement writes them.
+ * The covered slot a contest keeps an event's shown board on (#2016): the event's first covered
+ * slot. A one-event contest's settled standings sit there too, its one entry slot (18.A).
  */
 export async function standingSlotOfEventRow(prisma: PrismaClient, contestId: string, sportEventId: string): Promise<string> {
   const contest = await new PrismaContestRepository(prisma).findById(contestId);

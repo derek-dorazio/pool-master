@@ -78,7 +78,6 @@
   "own:packages/core-api/src/modules/contests/leaderboard-etag.ts": 2,
   "own:packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests.ts": 1,
   "own:packages/core-api/src/modules/contests/settle-game-job-requests.ts": 1,
-  "own:packages/core-api/src/modules/contests/settle-sport-event-job-requests.ts": 1,
   "own:packages/core-api/src/modules/customers/customer-service.ts": 1,
   "own:packages/core-api/src/modules/customers/routes.ts": 2,
   "own:packages/core-api/src/modules/domain-events/domain-event-table.ts": 2,

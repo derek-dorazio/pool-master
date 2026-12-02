@@ -112,8 +112,8 @@ export function getFunctionalBaseUrl(): string {
 }
 
 /**
- * A write to one event: its status change (a COMPLETED or CANCELLED settles its contests in a job,
- * #1448), its release (each template contest takes the edition in a job, #1318), or a game's
+ * A write to one event: a slot's status change (a COMPLETED or CANCELLED slot settles its contests in
+ * jobs, 18.A), its release (each template contest takes the edition in a job, #1318), or a game's
  * result, late quarter score or cancellation (its squares contests settle in a job, #1460).
  */
 const EVENT_WRITE_PATH = /\/api\/v1\/events\/([^/]+)\//;
@@ -148,16 +148,18 @@ async function awaitJobs(what: string, where: JobWhere): Promise<void> {
 
 /**
  * Waits until the jobs an event's write queued for its contests have run: taking them live when it
- * starts (#1952), settling them when it finishes, or a decided game's squares contests, and choosing
+ * starts (#1952), settling them when a slot of it finishes (18.A), or a decided game's squares contests, and choosing
  * each slot's tiebreaker game after its games change (#2048). The server runs these after the write answers, and the scenarios read the contests
  * next, as a member would once the jobs are done.
  */
 async function awaitEventContestJobs(sportEventId: string, since: Date): Promise<void> {
   await awaitJobs(`Event ${sportEventId}'s contest jobs`, {
-    type: { in: ['ACTIVATE_EVENT_CONTESTS', 'SETTLE_SPORT_EVENT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'REFRESH_SLOT_TIEBREAKERS'] },
+    type: { in: ['ACTIVATE_EVENT_CONTESTS', 'SETTLE_SLOT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'REFRESH_SLOT_TIEBREAKERS'] },
     payload: { path: ['sportEventId'], equals: sportEventId },
     createdAt: { gte: since },
   });
+  // A finished slot's job queues one settle job per contest covering it (18.A), which names no event.
+  await awaitJobs(`Event ${sportEventId}'s contest settle jobs`, { type: 'SETTLE_CONTEST', createdAt: { gte: since } });
 }
 
 /**

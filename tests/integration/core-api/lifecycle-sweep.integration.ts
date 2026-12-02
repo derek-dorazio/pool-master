@@ -80,6 +80,7 @@ function lifecycleSweep(now: Date) {
     domainEvents,
     logger,
     contestSettlement: createContestSettlementService(prisma, logger, { domainEvents }),
+    jobs: jobs.queue,
     findings: integrationSyncFindings(prisma),
   });
   const scheduler = new EventLifecycleScheduler({
