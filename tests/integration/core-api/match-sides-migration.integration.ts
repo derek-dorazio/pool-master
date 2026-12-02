@@ -17,7 +17,7 @@ import { createSportEventRow } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { freshEventEdition } from '../../support/event-edition';
 import { linkTestSlot } from '../../support/test-slots';
-import { GAME_PICKS_TABLE_AS_BEFORE_RENAME, uncachedStatement } from '../../support/put-back-sql';
+import { GAME_PICKS_AS_BEFORE_FED_SEAT, GAME_PICKS_TABLE_AS_BEFORE_RENAME, uncachedStatement } from '../../support/put-back-sql';
 import { contestOnEvents } from '../../support/contest-rows';
 
 beforeAll(async () => {
@@ -41,6 +41,7 @@ function migrationStatements(): string[] {
 
 /** The schema as it was before the migration, for the tables it changes. */
 const PUT_BACK = [
+  ...GAME_PICKS_AS_BEFORE_FED_SEAT,
   ...GAME_PICKS_TABLE_AS_BEFORE_RENAME,
   // Game picks said TEAM or TIE and named their team, a tie none; a later migration (#2016) dropped tie picks.
   'CREATE TYPE "PrismaPredictedResult" AS ENUM (\'TEAM\', \'TIE\')',

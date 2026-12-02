@@ -76,7 +76,8 @@ inferred*).
    seat. The list replaces the slot's links. A linked seat is refused a team (422
    BRACKET_SEAT_FED_BY_PLAY_IN), and it stops counting as empty once both its play-in teams are
    seated; a play-in team's seed is the seed of the seat it plays into. A link can be corrected
-   until its game has a result (422 PLAY_IN_DECIDED after).
+   until its game has a result (422 PLAY_IN_DECIDED after). Members pick a linked seat as the seat,
+   so a correction that changes a seat's play-in teams voids their picks of it: get it right first.
 4. **Load the bracket.** The bracket is built from the seats on the event's next field sync; with
    no event yet, the league's next events sync places the first round by the seats and makes the
    event. Run Sync now to load it at once.

@@ -81,7 +81,7 @@ function PickCell({ label, pick, testId }: { label: string; pick: Pick<PickEmBoa
  */
 function useOwnWeekPicks(contest: ContestDto, ownEntryIds: readonly string[], weekId: string): ReadonlyMap<string, ReadonlyMap<string, PickEmBoardPick>> {
   const reads = useQueries({ queries: ownEntryIds.map((entryId) => gamePicksQueryOptions(contest, entryId, weekId)) });
-  return new Map(ownEntryIds.map((entryId, index) => [entryId, new Map((reads[index]?.data?.games ?? []).flatMap((game) => (game.pick ? [[game.sportEventRoundMatchId, {
+  return new Map(ownEntryIds.map((entryId, index) => [entryId, new Map((reads[index]?.data?.games ?? []).flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, {
     sportEventRoundMatchId: game.sportEventRoundMatchId,
     sportEventParticipantId: game.pick.sportEventParticipantId,
     outcome: game.pick.outcome ?? PickOutcome.PENDING,

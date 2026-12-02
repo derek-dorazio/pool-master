@@ -80,7 +80,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const pick = (game: BracketGame, team: BracketTeam) => {
     saveMutation.reset();
     saveMutation.mutate({
-      picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: team.sportEventParticipantId }],
+      picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }],
     });
   };
   const errorMessage = (error: Error | null, fallback: string) => (error

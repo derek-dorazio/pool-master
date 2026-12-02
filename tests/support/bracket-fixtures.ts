@@ -149,8 +149,13 @@ export function withResults(bracket: readonly SportEventRoundMatch[], results: R
 }
 
 /** One bracket pick: the team (field row id) an entry says wins game `m<matchNumber>`. */
-export function bracketPick(matchNumber: number, team: string): { sportEventRoundMatchId: string; sportEventParticipantId: string } {
-  return { sportEventRoundMatchId: `m${matchNumber}`, sportEventParticipantId: team };
+export function bracketPick(matchNumber: number, team: string): { sportEventRoundMatchId: string; sportEventParticipantId: string; fedSeasonSeatId: null } {
+  return { sportEventRoundMatchId: `m${matchNumber}`, sportEventParticipantId: team, fedSeasonSeatId: null };
+}
+
+/** A bracket pick of a play-in-fed seat (10h.2f.2): the seat, never the team that comes through it. */
+export function bracketSeatPick(matchNumber: number, seasonSeatId: string): { sportEventRoundMatchId: string; sportEventParticipantId: null; fedSeasonSeatId: string } {
+  return { sportEventRoundMatchId: `m${matchNumber}`, sportEventParticipantId: null, fedSeasonSeatId: seasonSeatId };
 }
 
 /** A contest configuration's knockout round-points rule, read back as the adapter reads it. */

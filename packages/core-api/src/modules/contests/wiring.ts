@@ -34,6 +34,7 @@ import { createEventFieldReader, createSportEventTierService } from '../events/w
 import type { EventFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService } from './contest-settlement-service';
 import type { BracketStandingsReadDeps } from './bracket-standings';
+import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
 import { ContestService } from './service';
 import { readLeaderboardSnapshotMaxAgeMs } from './leaderboard-snapshots';
 import { JobLeaderboardRebuilds } from './leaderboard-rebuild-job-requests';
@@ -58,6 +59,7 @@ function createContestLeaderboardReadDeps(
     picks: new PrismaContestEntryPickRepository(prisma),
     predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
+    seats: new PrismaBracketSeatRepository(prisma),
   };
 }
 

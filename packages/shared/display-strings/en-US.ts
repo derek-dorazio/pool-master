@@ -243,6 +243,7 @@ export const enUS = {
     PredictionVoidReason: {
       GAME_POSTPONED: 'Game postponed',
       GAME_MOVED: 'Game moved to another week',
+      PLAY_IN_LINK_CHANGED: 'Play-in changed',
     },
     SurvivorWeekOutcome: {
       SURVIVED: 'Survived',
@@ -1186,6 +1187,8 @@ export const enUS = {
     PREDICTION_ONE_PICK_REQUIRED: 'Pick exactly one team.',
     PREDICTION_TEAM_ALREADY_USED: 'You already picked this team: each team is picked once.',
     PREDICTION_TEAM_NOT_IN_GAME: 'That team is not playing in this game.',
+    PICK_FED_SIDE_BY_SEAT: 'A play-in feeds that spot, so pick the seed, not a team.',
+    PICK_SEAT_NOT_FED: 'No play-in feeds that seed, so pick its team.',
     PREDICTION_TIEBREAKER_MISSING: 'Enter a tiebreaker before you submit.',
     PREDICTION_WEEK_INCOMPLETE: 'Pick every game before you submit.',
     PRICE_MISSING: 'This pick has no price yet, so it can’t be chosen.',

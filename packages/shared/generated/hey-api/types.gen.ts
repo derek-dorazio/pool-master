@@ -19998,9 +19998,13 @@ export type SaveGamePicksRequest = {
          */
         sportEventRoundMatchId: string;
         /**
-         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
+         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.
          */
-        sportEventParticipantId: string;
+        sportEventParticipantId?: string | null;
+        /**
+         * In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side's `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.
+         */
+        fedSeasonSeatId?: string | null;
         /**
          * A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.
          */
@@ -20571,6 +20575,34 @@ export type GamePicksResponse = {
                 seedNumber: number | null;
             } | null;
             /**
+             * In a bracket, the play-in-fed seat the entry's own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.
+             */
+            predictedFedSeat: {
+                /**
+                 * The seat: what a pick of it names (`fedSeasonSeatId`).
+                 */
+                seasonSeatId: string;
+                /**
+                 * The seat's seed, which the team that comes through it takes; null where the seat has none.
+                 */
+                seedNumber: number | null;
+                /**
+                 * The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner".
+                 */
+                candidates: Array<{
+                    /**
+                     * The team's field row in the event: what a pick names.
+                     */
+                    sportEventParticipantId: string;
+                    participantId: string;
+                    name: string;
+                    /**
+                     * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
+                     */
+                    seedNumber: number | null;
+                }>;
+            } | null;
+            /**
              * The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.
              */
             spread: number | null;
@@ -20588,11 +20620,15 @@ export type GamePicksResponse = {
          */
         pick: {
             /**
-             * The team picked to win.
+             * The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).
              */
-            sportEventParticipantId: string;
+            sportEventParticipantId: string | null;
             /**
-             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
+             * In a bracket, the play-in-fed seat picked to win (10h.2f.2); null when the pick names a team. Exactly one of the two is set.
+             */
+            fedSeasonSeatId: string | null;
+            /**
+             * The side the picked team or seat is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
              */
             sideNumber: number | null;
             /**
@@ -20623,7 +20659,7 @@ export type GamePicksResponse = {
          */
         sportEventRoundMatchId: string;
         /**
-         * The team picked; null when it is no longer in the event's field.
+         * The team picked; null when it is no longer in the event's field, and for a seat pick.
          */
         team: {
             /**
@@ -20638,9 +20674,9 @@ export type GamePicksResponse = {
             seedNumber: number | null;
         } | null;
         /**
-         * Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.
+         * Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week, PLAY_IN_LINK_CHANGED when the seat it picked is no longer fed by the play-in it was (10h.2f.2).
          */
-        reason: 'GAME_MOVED' | 'GAME_POSTPONED';
+        reason: 'GAME_MOVED' | 'GAME_POSTPONED' | 'PLAY_IN_LINK_CHANGED';
         /**
          * What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.
          */
@@ -20817,9 +20853,13 @@ export type GamePickPreviewRequest = {
          */
         sportEventRoundMatchId: string;
         /**
-         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
+         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.
          */
-        sportEventParticipantId: string;
+        sportEventParticipantId?: string | null;
+        /**
+         * In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side's `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.
+         */
+        fedSeasonSeatId?: string | null;
         /**
          * A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.
          */
@@ -20959,6 +20999,34 @@ export type GamePickPreviewResponse = {
                 seedNumber: number | null;
             } | null;
             /**
+             * In a bracket, the play-in-fed seat the entry's own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.
+             */
+            predictedFedSeat: {
+                /**
+                 * The seat: what a pick of it names (`fedSeasonSeatId`).
+                 */
+                seasonSeatId: string;
+                /**
+                 * The seat's seed, which the team that comes through it takes; null where the seat has none.
+                 */
+                seedNumber: number | null;
+                /**
+                 * The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner".
+                 */
+                candidates: Array<{
+                    /**
+                     * The team's field row in the event: what a pick names.
+                     */
+                    sportEventParticipantId: string;
+                    participantId: string;
+                    name: string;
+                    /**
+                     * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
+                     */
+                    seedNumber: number | null;
+                }>;
+            } | null;
+            /**
              * The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.
              */
             spread: number | null;
@@ -20972,11 +21040,15 @@ export type GamePickPreviewResponse = {
          */
         pick: {
             /**
-             * The team picked to win.
+             * The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).
              */
-            sportEventParticipantId: string;
+            sportEventParticipantId: string | null;
             /**
-             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
+             * In a bracket, the play-in-fed seat picked to win (10h.2f.2); null when the pick names a team. Exactly one of the two is set.
+             */
+            fedSeasonSeatId: string | null;
+            /**
+             * The side the picked team or seat is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
              */
             sideNumber: number | null;
             /**

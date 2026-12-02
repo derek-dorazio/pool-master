@@ -13,6 +13,7 @@
  * the final: out in round 3. Dan picks T7 and leaves round 2 without a pick: out in round 2. Cara
  * picks T2: out in round 1.
  */
+import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { homeAwayOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -132,6 +133,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
   const contestService = new ContestService(deps);
   const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContest: async () => 0, correctContest: async () => 0 } });
   const predictions = new PredictionService({
+    seats: NO_BRACKET_SEATS,
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
@@ -154,7 +156,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     actorUserId: expectDefined(users.get(name)),
   });
   const game = (matchNumber: number) => expectDefined(games.matches.get(`game-${matchNumber}`));
-  const pick = (matchNumber: number, team: Team) => ({ sportEventRoundMatchId: `game-${matchNumber}`, sportEventParticipantId: teamRow[team], confidence: null });
+  const pick = (matchNumber: number, team: Team) => ({ sportEventRoundMatchId: `game-${matchNumber}`, sportEventParticipantId: teamRow[team], fedSeasonSeatId: null, confidence: null });
   /** A pick saved on the round its game is in. */
   const save = (name: Name, matchNumber: number, team: Team) => predictions.saveGamePicks({ ...input(name, game(matchNumber).roundNumber), picks: [pick(matchNumber, team)] });
   /** A pick saved and its round submitted. */
