@@ -640,5 +640,6 @@ function toStatusTransitionData(transition: ContestStatusTransition): Prisma.Con
     ...(transition.openedAt && { openedAt: transition.openedAt }),
     ...(transition.nextReminderAt && { nextReminderAt: transition.nextReminderAt }),
     ...(transition.endsAt && { endsAt: transition.endsAt }),
+    ...(transition.settledAt && { settledAt: transition.settledAt }),
   };
 }

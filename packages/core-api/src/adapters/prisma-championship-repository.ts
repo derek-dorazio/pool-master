@@ -35,6 +35,17 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     return result.count;
   }
 
+  async replaceContestFinishes(contestId: string, finishes: readonly Omit<LeagueYearFinish, 'settledAt'>[], settledAt: Date): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      // The time the contest first settled stands: a correction does not move it.
+      const first = await tx.leagueYearFinish.findFirst({ where: { contestId }, select: { settledAt: true }, orderBy: { settledAt: 'asc' } });
+      await tx.leagueYearFinish.deleteMany({ where: { contestId } });
+      if (finishes.length === 0) return 0;
+      const result = await tx.leagueYearFinish.createMany({ data: finishes.map((finish) => ({ ...finish, settledAt: first?.settledAt ?? settledAt })) });
+      return result.count;
+    });
+  }
+
   async findByLeague(leagueId: string): Promise<LeagueYearFinish[]> {
     return this.prisma.leagueYearFinish.findMany({
       where: { leagueId },

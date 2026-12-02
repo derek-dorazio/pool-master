@@ -897,6 +897,26 @@ describe('event postponed, picks open again', () => {
   });
 });
 
+describe('results corrected after a contest settled', () => {
+  it('tells a commissioner which slot was settled again on a corrected result, with the contest in the subject and a See the standings button', () => {
+    const data = EMAIL_TEMPLATE_FIXTURES.CONTEST_RESULTS_CORRECTED;
+    const message = renderSystemEmailTemplate('CONTEST_RESULTS_CORRECTED', data, UTC);
+
+    expect(message.subject).toBe('Results corrected: Sunday Pick\'em');
+    expect(message.text).toContain('A result in Week 12 was corrected after Sunday Pick\'em settled, so Week 12 was settled again.\nThe standings and finishes now count the corrected result.');
+    expect(message.text).toContain(`See the standings: ${data.leaderboardUrl}`);
+    expect(message.html).toContain(`href="${data.leaderboardUrl}"`);
+  });
+
+  it('escapes the contest\'s and slot\'s names', () => {
+    const message = renderSystemEmailTemplate('CONTEST_RESULTS_CORRECTED', { ...EMAIL_TEMPLATE_FIXTURES.CONTEST_RESULTS_CORRECTED, contestName: 'Pool <b>One</b>', slotName: 'Week <i>' }, UTC);
+
+    expect(message.html).toContain('Pool &lt;b&gt;One&lt;/b&gt;');
+    expect(message.html).toContain('Week &lt;i&gt;');
+    expect(message.html).not.toContain('<b>One</b>');
+  });
+});
+
 describe('Premium preview period ending', () => {
   it('frames the end as the close of a gifted preview period, with the end time in the reader\'s zone, what Free allows, and a See your plan button', () => {
     const message = renderSystemEmailTemplate('LEAGUE_PLAN_PREVIEW_ENDING', EMAIL_TEMPLATE_FIXTURES.LEAGUE_PLAN_PREVIEW_ENDING, { timeZone: 'America/New_York' });
@@ -962,6 +982,7 @@ describe('the email template registry', () => {
       CONTEST_EXPANDED: EmailCategory.ACCOUNT,
       LEAGUE_PLAN_PREVIEW_ENDING: EmailCategory.ACCOUNT,
       CONTEST_REOPENED: EmailCategory.CONTEST_UPDATES,
+      CONTEST_RESULTS_CORRECTED: EmailCategory.COMMISSIONER_UPDATES,
     });
   });
 
@@ -992,6 +1013,7 @@ describe('the email template registry', () => {
       CONTEST_EXPANDED: null,
       LEAGUE_PLAN_PREVIEW_ENDING: null,
       CONTEST_REOPENED: PlanFeature.EMAIL_CONTEST_OPENED,
+      CONTEST_RESULTS_CORRECTED: null,
     });
   });
 

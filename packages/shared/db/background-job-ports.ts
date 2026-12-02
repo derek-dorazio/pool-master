@@ -69,6 +69,11 @@ export interface BackgroundJobRepository {
    */
   markDeferred(claim: BackgroundJobClaim, deferred: { runAt: Date; error: string; errorType: JobErrorType }): Promise<boolean>;
   /**
+   * Back to QUEUED, due at `runAt`, with the try handed back and no error (18.B): its handler is
+   * waiting on work not done yet, which is no failure.
+   */
+  markWaiting(claim: BackgroundJobClaim, waiting: { runAt: Date }): Promise<boolean>;
+  /**
    * Deletes the job its try ran, leaving no row (#1865): for a try that did nothing worth showing
    * in Activity, such as a release check that held an event for the same reason as before.
    */
