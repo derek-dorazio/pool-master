@@ -132,6 +132,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: [ProviderSyncFindingAction.RERUN_RATINGS],
   [ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT]: [],
   [ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH]: [],
+  [ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */

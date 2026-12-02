@@ -117,6 +117,20 @@ describe('the third-place match', () => {
     expect(teamsOf(at(after, THIRD_PLACE))).toEqual([teams.a, null]);
   });
 
+  it('sets the loser\'s side of the third-place match at the later of its semifinal\'s two sides\' times, as the winner\'s side of the final, never the time of the result', async () => {
+    const { win, store, event } = await setup();
+    const semifinal = at(store.matchRows.filter((match) => match.sportEventId === event.id), SEMIFINALS);
+    const [earlier, later] = [new Date('2030-07-01T17:00:00Z'), new Date('2030-07-02T17:00:00Z')];
+    semifinal.sides = semifinal.sides.map((side) => ({ ...side, teamSetAt: side.sideNumber === 1 ? earlier : later }));
+
+    const after = await win(SEMIFINALS, 1, 2);
+
+    expect(at(after, FINAL).sides.map((side) => side.teamSetAt)).toEqual([later, null]);
+    expect(at(after, THIRD_PLACE).sides.map((side) => side.teamSetAt)).toEqual([later, null]);
+    const stored = store.matchRows.filter((match) => match.sportEventId === event.id);
+    expect(at(stored, THIRD_PLACE).sides.map((side) => side.teamSetAt)).toEqual([later, null]);
+  });
+
   it('swaps the loser along with the winner when a semifinal\'s result is corrected before the next matches start', async () => {
     const { win, teams, store, event } = await setup();
     await win(SEMIFINALS, 1, 2);

@@ -138,6 +138,7 @@ export function toCfpGameScoreUpdates(games: readonly NcaafGame[]): GameScoreUpd
       providerGameId: String(required(game.id, NCAAF_GAMES_PATH, name, 'id')),
       homeTeamExternalId: participantFeedId(home),
       awayTeamExternalId: participantFeedId(visitor),
+      ...(game.date ? { scheduledAt: new Date(game.date).toISOString() } : {}),
       state,
       homeScore: started ? game.home_score ?? null : null,
       awayScore: started ? game.away_score ?? null : null,

@@ -70,6 +70,8 @@ export interface BracketSideInput {
   sideNumber: number;
   sportEventParticipantId: string | null;
   homeAway: HomeAway;
+  /** When the team was set (10h.2d): its seat's time for a bracket built from seats; left out, the time of the load. */
+  teamSetAt?: Date | null;
 }
 
 /** One match of a bracket as the admin loads it, numbered within its round (#2161). */
@@ -115,8 +117,11 @@ function isFedSide(bracket: readonly SportEventRoundMatch[], matchId: string, si
 }
 
 /** A match being created, on its sides (#2046), in side-number order. */
-function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>): MatchSideWrite[] {
-  return match.sides.map(({ sideNumber, sportEventParticipantId, homeAway }) => ({ sideNumber, sportEventParticipantId, homeAway }))
+/** Each side to write, its team set at its seat's time where it says one, else at `now` (10h.2d); an empty side at none. */
+function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>, now: Date): MatchSideWrite[] {
+  return match.sides.map(({ sideNumber, sportEventParticipantId, homeAway, teamSetAt }) => ({
+    sideNumber, sportEventParticipantId, homeAway, teamSetAt: sportEventParticipantId === null ? null : teamSetAt === undefined ? now : teamSetAt,
+  }))
     .sort((left, right) => left.sideNumber - right.sideNumber);
 }
 
@@ -306,12 +311,13 @@ export class SportEventBracketService {
     }
 
     const newId = this.deps.newId ?? randomUUID;
+    const now = new Date();
     const idByPlace = new MatchPlaceMap(matches.map((match) => [match, newId()] as const));
     const writes: SportEventRoundMatchWrite[] = matches.map((match) => ({
       id: idByPlace.get(match) as string,
       roundNumber: match.roundNumber,
       matchNumber: match.matchNumber,
-      sides: sidesOfInput(match),
+      sides: sidesOfInput(match, now),
       isNeutralSite: match.isNeutralSite,
       scheduledDate: match.scheduledDate,
       regionLabel: match.regionLabel ?? null,
