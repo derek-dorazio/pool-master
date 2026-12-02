@@ -1207,6 +1207,7 @@ export const enUS = {
     SEASON_SLOT_GAME_NOT_IN_FEED: 'That game is not one of the Season\'s games without a place.',
     SEASON_SLOT_NOT_CURRENT: 'That slot is not in the league\'s current Season.',
     SEASON_SLOT_NOT_FOUND: 'Slot not found.',
+    SEASON_SLOT_NOT_COMPLETED: 'This slot has not finished yet, so there is nothing to re-settle.',
     SEASON_SLOT_NOT_TEST: 'Events can be made by hand only on a test slot.',
     SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED: 'The slot cannot be set to that status from where it stands now. Reload to see its status.',
     SEASON_SLOT_TAKEN: 'That slot already has an event.',

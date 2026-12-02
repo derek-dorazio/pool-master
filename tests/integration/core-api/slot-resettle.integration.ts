@@ -1,0 +1,161 @@
+/**
+ * Re-settle (18.B) against Postgres through the app's own routes and job runner: a root admin
+ * re-settles a COMPLETED Season slot whose result changed after it settled, every contest
+ * covering it is settled again through the one settlement path, and the slot's findings resolve.
+ */
+import { expect } from '@jest/globals';
+import type { SlotResettleResponse } from '@poolmaster/shared/dto';
+import { ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { expectDefined } from '../../support/expect-defined';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { contestOnEvents } from '../../support/contest-rows';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { get } from '../list-route-seeds';
+import { expectConstantQueries } from '../query-scaling';
+import { GAMES_PER_WEEK, matchResults, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+/** Both weeks completed and settled, then week 1's first game corrected so the away team won: the entry's home pick is now wrong. */
+async function weekOneCorrected() {
+  const season = await seasonPlayed();
+  await season.completeWeek(season.week1);
+  await season.completeWeek(season.week2);
+  const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
+  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+  await drainBackgroundJobs();
+  const admin = await createTestUser({ displayName: 'Re-settle Admin', isRootAdmin: true });
+  const resettle = (user = admin) => getApp().inject({
+    method: 'POST',
+    url: `/api/v1/events/${season.event.id}/slots/${week1Slot.seasonSlotId}/resettle`,
+    headers: user.headers,
+    payload: {},
+  });
+  return { ...season, week1Slot, admin, resettle };
+}
+
+describe('a root admin re-settles a completed slot whose result changed (18.B)', () => {
+  it('settles the contest again on the corrected result, keeps it COMPLETED, records the Re-settle, emails the commissioner and resolves the finding', async () => {
+    const corrected = await weekOneCorrected();
+    const before = await corrected.settled();
+    expect(before.contestStatus).toBe(ContestStatus.COMPLETED);
+    const prisma = getPrisma();
+    const finishesBefore = await prisma.leagueYearFinish.findMany({ where: { contestId: corrected.contest.id }, select: { settledAt: true } });
+    expect(finishesBefore).toHaveLength(1);
+
+    const res = await corrected.resettle();
+    expect(res.statusCode).toBe(200);
+    expect(res.json<SlotResettleResponse>().contests).toEqual([expect.objectContaining({ contestId: corrected.contest.id, yearClosed: false })]);
+    await drainBackgroundJobs();
+
+    const after = await corrected.settled();
+    expect(after.contestStatus).toBe(ContestStatus.COMPLETED);
+    expect(after.slotStandings).toEqual(expect.arrayContaining([
+      { contestSeasonSlotId: corrected.week1.input.contestSeasonSlotId, totalScore: GAMES_PER_WEEK - 1, position: 1 },
+      { contestSeasonSlotId: corrected.week2.input.contestSeasonSlotId, totalScore: GAMES_PER_WEEK, position: 1 },
+    ]));
+    expect(after.totals).toEqual([{ totalScore: 2 * GAMES_PER_WEEK - 1, position: 1 }]);
+    // The finish is written again, keeping when the contest first settled.
+    await expect(prisma.leagueYearFinish.findMany({ where: { contestId: corrected.contest.id }, select: { settledAt: true } })).resolves.toEqual(finishesBefore);
+    await expect(prisma.seasonSlotResettle.findMany({
+      where: { seasonSlotId: corrected.week1Slot.seasonSlotId },
+      select: { resettledByUserId: true, contests: { select: { contestId: true, settledAt: true } } },
+    })).resolves.toEqual([{ resettledByUserId: corrected.admin.user.id, contests: [{ contestId: corrected.contest.id, settledAt: expect.any(Date) }] }]);
+    await expect(prisma.emailMessage.findMany({
+      where: { templateKey: EmailTemplateKey.CONTEST_RESULTS_CORRECTED, contestId: corrected.contest.id },
+      select: { recipientUserId: true },
+    })).resolves.toEqual([{ recipientUserId: corrected.commissioner.user.id }]);
+    await expect(prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId },
+      select: { status: true },
+    })).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
+  });
+
+  it('resolves every Re-settle finding of the slot, a stats change beside the result change, and leaves another slot\'s open', async () => {
+    const corrected = await weekOneCorrected();
+    const prisma = getPrisma();
+    const finding = await prisma.providerSyncFinding.findFirstOrThrow({ where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT } });
+    const week2SeasonSlotId = expectDefined(corrected.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === corrected.week2.input.contestSeasonSlotId)).seasonSlotId;
+    const rest = { severity: finding.severity, sportLeagueId: finding.sportLeagueId, sportEventId: finding.sportEventId, firstSeenAt: finding.firstSeenAt, lastSeenAt: finding.lastSeenAt, statusChangedAt: finding.statusChangedAt };
+    await prisma.providerSyncFinding.createMany({
+      data: [
+        { ...rest, kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId },
+        { ...rest, kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: week2SeasonSlotId },
+      ],
+    });
+
+    expect((await corrected.resettle()).statusCode).toBe(200);
+    await drainBackgroundJobs();
+
+    const statuses = await prisma.providerSyncFinding.findMany({ select: { kind: true, seasonSlotId: true, status: true } });
+    expect(statuses).toEqual(expect.arrayContaining([
+      { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId, status: ProviderSyncFindingStatus.RESOLVED },
+      { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId, status: ProviderSyncFindingStatus.RESOLVED },
+      { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: week2SeasonSlotId, status: ProviderSyncFindingStatus.OPEN },
+    ]));
+  });
+
+  it('answers 409 CHAMPIONSHIP_YEAR_CLOSED and changes nothing when the league has closed the contest\'s year', async () => {
+    const corrected = await weekOneCorrected();
+    const prisma = getPrisma();
+    const contest = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { leagueId: true, championshipYear: true } });
+    await prisma.leagueChampionshipYear.create({ data: { leagueId: contest.leagueId, championshipYear: contest.championshipYear, closedAt: new Date() } });
+    const before = await corrected.settled();
+
+    const res = await corrected.resettle();
+    expect(res.statusCode).toBe(409);
+    expect(res.json<{ error: { code: string } }>().error.code).toBe('CHAMPIONSHIP_YEAR_CLOSED');
+    await drainBackgroundJobs();
+    expect(await corrected.settled()).toEqual(before);
+    await expect(prisma.seasonSlotResettle.count()).resolves.toBe(0);
+    await expect(prisma.providerSyncFinding.count({ where: { status: ProviderSyncFindingStatus.OPEN } })).resolves.toBe(1);
+  });
+
+  it('answers 409 SEASON_SLOT_NOT_COMPLETED for a slot still being played', async () => {
+    const season = await seasonPlayed();
+    const admin = await createTestUser({ displayName: 'Re-settle Admin', isRootAdmin: true });
+    const week1Slot = expectDefined(season.contest.coveredSlots[0]);
+    const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/slots/${week1Slot.seasonSlotId}/resettle`, headers: admin.headers, payload: {} });
+    expect(res.statusCode).toBe(409);
+    expect(res.json<{ error: { code: string } }>().error.code).toBe('SEASON_SLOT_NOT_COMPLETED');
+  });
+
+  it('refuses a league commissioner with 403: Re-settle is a root admin\'s', async () => {
+    const corrected = await weekOneCorrected();
+    expect((await corrected.resettle(corrected.commissioner)).statusCode).toBe(403);
+    await expect(getPrisma().seasonSlotResettle.count()).resolves.toBe(0);
+  });
+});
+
+/** A season of two weeks with `contests` contests covering week 1, for the Re-settle preview's cost. */
+async function seedContestsOnSlot(contests: number) {
+  const season = await seedSeasonOfTwoWeeks();
+  const prisma = getPrisma();
+  const league = await prisma.contest.findUniqueOrThrow({ where: { id: season.contest.id }, select: { leagueId: true } });
+  for (let index = 1; index < contests; index += 1) {
+    // poolmaster-allow-query-in-loop: a fixture's contests
+    await prisma.contest.create({
+      data: { leagueId: league.leagueId, ...(await contestOnEvents(prisma, [season.event.id])), name: `Another pool ${String(index)}`, status: ContestStatus.OPEN, contestType: season.contest.contestType },
+    });
+  }
+  const admin = await createTestUser({ displayName: `Re-settle Preview Admin ${String(contests)}`, isRootAdmin: true });
+  return { eventId: season.event.id, seasonSlotId: expectDefined(season.contest.coveredSlots[0]).seasonSlotId, admin };
+}
+
+describe('the Re-settle preview costs the same statements for 2 contests as for 20', () => {
+  it('GET a slot\'s Re-settle preview: the same statements for 2 contests on the slot as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/{eventId}/slots/{seasonSlotId}/resettle',
+      seed: seedContestsOnSlot,
+      call: ({ eventId, seasonSlotId, admin }) => get(`/api/v1/events/${eventId}/slots/${seasonSlotId}/resettle`, admin),
+      rowsShown: (response) => response.json<SlotResettleResponse>().contests.length,
+    });
+  });
+});
