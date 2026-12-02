@@ -333,8 +333,6 @@ describe('a team\'s Season row is set by the first sync that writes it', () => {
       sport: Sport.FOOTBALL,
       name: `First Write Week ${suffix}`,
       startDate: new Date('2026-10-04T17:00:00.000Z'),
-      status: 'SCHEDULED',
-      fieldLocked: false,
       providerSlots: [],
       participants: [feedTeam(`${suffix}-1`, conference, division)],
     });
@@ -363,8 +361,6 @@ describe('a field sync of a league of individuals', () => {
       sport: Sport.GOLF,
       name: `Golf Open ${suffix}`,
       startDate: new Date('2026-10-04T17:00:00.000Z'),
-      status: 'SCHEDULED',
-      fieldLocked: false,
       providerSlots: [],
       participants: [{ ...feedTeam(`${suffix}-1`), sport: Sport.GOLF, name: `Golfer ${suffix}` }],
     };
