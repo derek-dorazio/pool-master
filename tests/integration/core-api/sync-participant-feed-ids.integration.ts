@@ -10,7 +10,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'crypto';
 import { expect } from '@jest/globals';
-import { Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { Sport, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
@@ -52,6 +52,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   const golfer: ProviderParticipant = { externalId: `golfer-${suffix}`, providerId: PROVIDER, sport: Sport.GOLF, name: `${NAME_PREFIX}${suffix}`, status: SportEventParticipantStatus.ACTIVE, ranking: 7, metadata: {}, ...overrides };
   const detail: SportEventDetail = {
     externalId: `event-${suffix}`,
+    idKind: ProviderEventIdKind.EVENT,
     providerId: PROVIDER,
     sport: Sport.GOLF,
     name: `Feed Id Open ${suffix}`,

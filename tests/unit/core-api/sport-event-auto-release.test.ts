@@ -156,7 +156,8 @@ describe('SportEventService.autoReleaseEvent: one automatic release attempt (#18
   it('skips an event outside its league\'s window, one whose league turned automatic release off, an unsynced one and one already released, changing none', async () => {
     const { store, service, sportLeague } = setup();
     const outside = await readySyncedDraft(store, sportLeague.id, 8);
-    const unsynced = await readySyncedDraft(store, sportLeague.id, 3, { providerMappings: [] });
+    // An event no provider syncs (#2338): a test event, or one of a league no provider syncs.
+    const unsynced = await readySyncedDraft(store, sportLeague.id, 3, { syncProviderId: undefined });
     const released = await readySyncedDraft(store, sportLeague.id, 3, { status: SportEventStatus.SCHEDULED });
 
     await expect(service.autoReleaseEvent(outside.id)).resolves.toEqual({ outcome: ReleaseAttemptOutcome.SKIPPED, reason: ReleaseAttemptSkipReason.OUTSIDE_WINDOW });

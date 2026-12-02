@@ -262,7 +262,8 @@
     "contestBracketGames": "#2016 (17.C2c): contestCoveredGames, every contest type's covered games",
     "SportPickEm": "#2016 (17.C2c): a spread is offered by the template's config",
     "ContestEntryMatchPrediction": "#2016 (17.D): ContestEntryRoundMatchPrediction, a pick on one Game of a slot",
-    "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction"
+    "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction",
+    "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -525,5 +526,6 @@
   "contestBracketGames": 0,
   "SportPickEm": 0,
   "ContestEntryMatchPrediction": 0,
-  "contestEntryMatchPrediction": 0
+  "contestEntryMatchPrediction": 0,
+  "relinkProviderRefs": 0
 }

@@ -1,4 +1,4 @@
-import { SportEventParticipantStatus, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { SportEventParticipantStatus, ProviderCode, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type {
   DateRange,
@@ -399,6 +399,7 @@ function toSportEvent(
   }
   return {
     externalId: detail.event.metadata?.externalEventId ?? detail.event.eventId,
+    idKind: ProviderEventIdKind.EVENT,
     providerId,
     sport: domainSport,
     name: detail.event.name,

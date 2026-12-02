@@ -293,14 +293,14 @@ export class PrismaSportEventRepository implements SportEventRepository {
       select: {
         id: true,
         name: true,
-        providerMappings: { select: { sportLeagueProviderMappingId: true } },
-        sportLeagueSeason: { select: { sportLeagueId: true, sportLeague: { select: { selectedProviderMappingId: true, ...SYNC_PROVIDER_SELECT } } } },
+        slots: { select: { seasonSlot: { select: { isTestData: true } } } },
+        sportLeagueSeason: { select: { sportLeagueId: true, sportLeague: { select: SYNC_PROVIDER_SELECT } } },
       },
     });
     return rows.map((row) => {
-      const league = row.sportLeagueSeason.sportLeague;
-      const synced = row.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId);
-      return { id: row.id, name: row.name, sportLeagueId: row.sportLeagueSeason.sportLeagueId, providerId: synced ? syncProviderIdOf(league) : null };
+      // Its league's sync provider syncs it unless it is a test event (#2338).
+      const synced = !isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
+      return { id: row.id, name: row.name, sportLeagueId: row.sportLeagueSeason.sportLeagueId, providerId: synced ? syncProviderIdOf(row.sportLeagueSeason.sportLeague) : null };
     });
   }
 
@@ -314,14 +314,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map(toSportEvent);
   }
 
-  async relinkProviderRefs(providerId: string, relinks: ReadonlyArray<{ externalId: string; sportEventIds: readonly string[] }>): Promise<void> {
+  async deleteProviderRefs(providerId: string, sportEventIds: readonly string[]): Promise<void> {
     const code = providerCodeOfSourceId(providerId);
-    if (relinks.length === 0 || code === undefined) return;
-    // poolmaster-allow-query-in-loop: one write per provider event that reached events by their slots: a Season import's one regular-season event, and none once every week is linked
-    await this.prisma.$transaction(relinks.map(({ externalId, sportEventIds }) => this.prisma.sportEventProviderMapping.updateMany({
-      where: { sportEventId: { in: [...sportEventIds] }, provider: { code } },
-      data: { externalId },
-    })));
+    if (code === undefined) return;
+    await this.prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: { in: [...sportEventIds] }, provider: { code } } });
   }
 
   async findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
@@ -350,28 +346,29 @@ export class PrismaSportEventRepository implements SportEventRepository {
   async findFeedScope(sportEventId: string, providerId: string): Promise<ProviderEventScope | null> {
     const code = providerCodeOfSourceId(providerId);
     if (code === undefined) return null;
-    const mapping = await this.prisma.sportEventProviderMapping.findFirst({
-      where: { sportEventId, provider: { code } },
+    // The event's league's selected provider mapping, when it is this provider's (#2338): the
+    // event's Season's id there and its slots' codes, never an id held on the event.
+    const event = await this.prisma.sportEvent.findFirst({
+      // Only an event whose league this provider syncs has a feed scope at it.
+      where: { id: sportEventId, sportLeagueSeason: { sportLeague: { selectedProviderMapping: { is: { providerLeague: { provider: { code } } } } } } },
       select: {
         // An event never crosses competitions (#2154), so any of its slots names its competition.
-        sportEvent: { select: { slots: { take: 1, select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { eventGrouping: true } } } } } } } } } },
-        sportLeagueProviderMapping: {
-          select: {
-            providerLeague: { select: { code: true } },
-            seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
-            slotMappings: {
-              where: { matchType: PrismaSlotProviderMatchType.PROVIDER_CODE, slot: { seasonSlots: { some: { eventSlot: { sportEventId } } } } },
-              select: { providerValue: true },
-              orderBy: { providerValue: 'asc' },
-            },
+        slots: { take: 1, select: { seasonSlot: { select: { seasonCompetition: { select: { competition: { select: { eventGrouping: true } } } } } } } },
+        sportLeagueSeason: { select: { sportLeague: { select: { selectedProviderMapping: { select: {
+          providerLeague: { select: { code: true } },
+          seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
+          slotMappings: {
+            where: { matchType: PrismaSlotProviderMatchType.PROVIDER_CODE, slot: { seasonSlots: { some: { eventSlot: { sportEventId } } } } },
+            select: { providerValue: true },
+            orderBy: { providerValue: 'asc' },
           },
-        },
+        } } } } } },
       },
     });
     // poolmaster-allow-position: an event never crosses competitions, so any slot names its competition
-    const competition = mapping?.sportEvent.slots.at(0)?.seasonSlot.seasonCompetition.competition;
-    if (mapping === null || competition === undefined) return null;
-    const league = mapping.sportLeagueProviderMapping;
+    const competition = event?.slots.at(0)?.seasonSlot.seasonCompetition.competition;
+    const league = event?.sportLeagueSeason.sportLeague.selectedProviderMapping;
+    if (competition === undefined || league === null || league === undefined) return null;
     return {
       providerLeagueCode: league.providerLeague.code,
       // A Season has one provider id per league mapping (the mappings' season and provider key).
@@ -1583,8 +1580,10 @@ const SPORT_EVENT_INCLUDE = {
 } as const;
 
 function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_EVENT_INCLUDE }>): SportEvent {
-  const syncProviderId = syncProviderIdOf(row.sportLeagueSeason.sportLeague);
-  const syncProviderName = syncProviderNameOf(row.sportLeagueSeason.sportLeague);
+  // A test event is no provider's to sync (#2338), whether or not its league is synced.
+  const synced = !isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
+  const syncProviderId = synced ? syncProviderIdOf(row.sportLeagueSeason.sportLeague) : null;
+  const syncProviderName = synced ? syncProviderNameOf(row.sportLeagueSeason.sportLeague) : null;
   return {
     id: row.id,
     providerMappings: row.providerMappings.map((mapping) => ({ providerCode: mapping.provider.code, providerName: mapping.provider.name, externalId: mapping.externalId })),

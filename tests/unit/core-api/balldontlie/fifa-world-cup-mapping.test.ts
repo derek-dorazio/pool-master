@@ -1,3 +1,4 @@
+import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -48,6 +49,7 @@ describe('a World Cup knockout bracket as an event', () => {
   it('is complete once every listed knockout match is final, spanning the round of 16 to the final', () => {
     expect(toWorldCupEvent(WC_2022, knockout2022)).toEqual({
       externalId: 'fifa-wc-2022-knockout',
+      idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.SOCCER,
       name: 'FIFA World Cup',

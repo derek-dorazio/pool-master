@@ -244,6 +244,24 @@ export const EventGroupingOrder = explicitOrder<EventGrouping>({
   [EventGrouping.EVENT_PER_SLOT]: 1,
 });
 
+/**
+ * What a provider's id for one entry of its schedule names (#2338), as its adapter knows from the
+ * endpoint it read: one of our events (a golf tournament, a Formula 1 weekend), or a Season's slate
+ * of a game league's games, read by the Season's slot codes. A slate's id names none of our events:
+ * the events its games reach are found by their Season slots, and none of them holds the id.
+ */
+export const ProviderEventIdKind = {
+  /** The id names one of our events, which holds it as its provider event mapping. */
+  EVENT: 'EVENT',
+  /** The id names a Season's slate of games; its events are found by their Season slots. */
+  SEASON_SLATE: 'SEASON_SLATE',
+} as const;
+export type ProviderEventIdKind = (typeof ProviderEventIdKind)[keyof typeof ProviderEventIdKind];
+export const ProviderEventIdKindOrder = explicitOrder<ProviderEventIdKind>({
+  [ProviderEventIdKind.EVENT]: 0,
+  [ProviderEventIdKind.SEASON_SLATE]: 1,
+});
+
 /** Where a Season's slot is in play (#2003, plan §2), in the order it moves through them. */
 export const SeasonSlotStatus = {
   /** Not started. */
