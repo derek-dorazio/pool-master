@@ -105,7 +105,7 @@ export const BASELINES = [
   { file: 'scripts/web-shared-imports-baseline.json', read: webSharedImports },
   { file: 'scripts/dead-exports.json', read: countsPerFile },
   { file: 'scripts/schema-shapes.json', read: listedEntries },
-  { file: 'scripts/schema-docs-baseline.json', read: countsPerFile },
+  { file: 'scripts/schema-docs-baseline.json', read: listedEntries },
 ];
 
 /**

@@ -457,10 +457,15 @@ written up as correct. A change to a field's type,
 optionality, default or relation is a change to its fact, so its comment is re-read and changed
 in the same diff.
 
-`rules:check:schema-docs` fails a model without its `Definitive for:` line, a field without a
-well-formed source line, and a field whose definition changed while its comment did not.
-Models written before the rule are listed in `scripts/schema-docs-baseline.json` with the lines
-each still lacks; the list only shrinks.
+Only one model may claim a concept: two `Definitive for:` lines naming the same concept (the text
+before the first comma) mean two homes, and one of them is a copy, a mapping or a log to say so.
+
+`rules:check:schema-docs` fails a model without its `Definitive for:` line, two models claiming
+one concept, a field without a well-formed source line, and a field whose definition changed
+while its comment did not. A blank line between a comment and its model or field does not detach
+it. Any line still waiting is listed by name (`Model`, `Model.field`) in
+`scripts/schema-docs-baseline.json`, so a new field cannot hide behind one documented in the same
+diff; the list only shrinks, and today it is empty.
 
 ### No nullable either/or parents
 

@@ -1,3 +1,3 @@
 {
-  "$comment": "Models still waiting for their schema comments, with the number of model and field lines each lacks. Shrink-only: node scripts/check-schema-docs.mjs --update lowers it, and rules:check:baseline-ratchet refuses a raise. See rules/domain-model-conventions-rules.md §9 Every model and field says where its facts come from."
+  "$comment": "Schema comment lines still missing, by name: `Model` for a model line, `Model.field` for a field's. Shrink-only: node scripts/check-schema-docs.mjs --update removes names no longer missing, and rules:check:baseline-ratchet refuses a name added. See rules/domain-model-conventions-rules.md §9 Every model and field says where its facts come from."
 }
