@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import type { AssertTrue } from './assert-never';
 
-import { GameSideStatus, TiebreakerKind } from './enums';
+import { ContestType, GameSideStatus, TiebreakerKind } from './enums';
+import { isRosterContestType } from './contest-validity';
+import { ScoringFamily } from './sports/scoring-family';
 import type { ContestTiebreaker } from './contest-management-types';
 import type { SportEventParticipantStanding } from './sport-catalog-types';
 
@@ -357,7 +359,9 @@ export function scoreRankOf(position: number, tied: boolean): ScoreRank {
 
 /**
  * The facts a tiebreaker's actual value is read from (#368): what the slot's event and its
- * tiebreaker Game state now. Each is null while not known, or where the reader has none.
+ * tiebreaker Game state now. Each is null while not known, or where the reader has none: a roster
+ * ranking has no tiebreaker Game, and a game ranking no field to par. A kind whose fact its reader
+ * never has would leave every tie shared, so no contest is created with one (`tiebreakerKindIsRead`).
  */
 export interface TiebreakerFacts {
   /** The event leader's total against par: the standing in first place (`winningScoreToPar`). */
@@ -388,6 +392,21 @@ export function tiebreakerActual(tiebreaker: ContestTiebreaker | null, facts: Ti
  */
 export function winningScoreToPar(standings: ReadonlyArray<Pick<SportEventParticipantStanding, 'position' | 'scoreToPar'> | null>): number | null {
   return standings.find((standing) => standing?.position === 1)?.scoreToPar ?? null;
+}
+
+/**
+ * Whether a contest's ranking reads a tiebreaker of this kind (#2018): the winning score to par is
+ * read by a roster ranking of a stroke-play field, and a game's total points by the pick'em and
+ * bracket rankings, which have a tiebreaker Game. A survivor or squares ranking reads none. This
+ * says which reader supplies which fact; the kind and range themselves are model rows.
+ */
+export function tiebreakerKindIsRead(kind: TiebreakerKind, contestType: ContestType, scoringFamily: ScoringFamily): boolean {
+  switch (kind) {
+    case TiebreakerKind.WINNING_SCORE_TO_PAR:
+      return isRosterContestType(contestType) && scoringFamily === ScoringFamily.STROKE_PLAY;
+    case TiebreakerKind.GAME_TOTAL_POINTS:
+      return contestType === ContestType.PICK_EM || contestType === ContestType.BRACKET;
+  }
 }
 
 /** Why a tiebreaker guess is refused (#2018): the contest has no tiebreaker, or the guess is outside its range. */

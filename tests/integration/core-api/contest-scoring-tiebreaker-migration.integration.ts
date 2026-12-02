@@ -7,7 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestType, ScoringFamily, TiebreakerKind } from '@poolmaster/shared/domain';
+import { ContestType, ScoringFamily, TiebreakerKind, tiebreakerKindIsRead } from '@poolmaster/shared/domain';
 import { PrismaContestConfigurationRepository } from '../../../packages/core-api/src/adapters';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
@@ -51,6 +51,9 @@ describe('the contest tiebreaker migration', () => {
     expect(templates.some((template) => template.scoringConfiguration.tiebreaker?.kind === TiebreakerKind.GAME_TOTAL_POINTS)).toBe(true);
     expect(templates.some((template) => template.scoringConfiguration.tiebreaker?.kind === TiebreakerKind.WINNING_SCORE_TO_PAR)).toBe(true);
     expect(mismatched).toEqual([]);
+    // Every seeded kind is one its contests' ranking reads, so creating a contest never refuses it.
+    expect(templates.filter((template) => template.scoringConfiguration.tiebreaker !== null
+      && !tiebreakerKindIsRead(template.scoringConfiguration.tiebreaker.kind, template.contestType, template.sportLeague.scoringFamily))).toEqual([]);
   });
 
   it('refuses a tiebreaker whose lowest guess is above its highest', async () => {

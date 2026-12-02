@@ -79,6 +79,7 @@ export {
   tiebreakerActual,
   winningScoreToPar,
   tiebreakerGuessIssue,
+  tiebreakerKindIsRead,
   formatTiebreakerGuess,
   compareTieOrders,
   scoreRankOf,

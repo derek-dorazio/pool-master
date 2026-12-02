@@ -99,6 +99,7 @@ import {
   PlanCap,
   survivorLivesOf,
   hasSportEventStarted,
+  tiebreakerKindIsRead,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -383,6 +384,17 @@ export class ContestManagementService {
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
     }
+    // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
+    // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.
+    if (template.tiebreaker !== null && !tiebreakerKindIsRead(template.tiebreaker.kind, input.contestType, sportEvent.scoringFamily)) {
+      this.logger.error({
+        templateId: template.id,
+        contestType: input.contestType,
+        scoringFamily: sportEvent.scoringFamily,
+        tiebreakerKind: template.tiebreaker.kind,
+      }, 'contest management create contest refused a template whose tiebreaker its ranking cannot read');
+      throw new Error(`Template ${template.id}'s ${template.tiebreaker.kind} tiebreaker is not read by a ${input.contestType} contest's ranking.`);
+    }
     // A contest type plays one contest format (#716, #2051): pick'em is a prediction contest.
     const contestFormat = contestFormatForContestType(input.contestType);
     if (!isContestFormatValidForEvent(sportEvent.playsMatches, contestFormat)) {
@@ -445,6 +457,8 @@ export class ContestManagementService {
     }
     const { contest } = created;
 
+    // The contest gets its own scoring configuration, a copy of its template's, made by this create
+    // and never shared (#2018): the service is the guard, as no key across the two tables can be.
     const configuration = await this.contestConfigurationRepo.create({
       contestId: contest.id,
       templateId: template.id,

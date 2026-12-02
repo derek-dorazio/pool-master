@@ -13,7 +13,10 @@ import {
   tiebreakerDistance,
   tiebreakerGuessIssue,
   TiebreakerKind,
+  tiebreakerKindIsRead,
   winningScoreToPar,
+  ContestType,
+  ScoringFamily,
 } from '@poolmaster/shared/domain';
 
 describe('participant scoring definitions', () => {
@@ -230,5 +233,21 @@ describe('contest tiebreaker', () => {
       { position: 4, displayPosition: '4' },
       { position: null, displayPosition: null },
     ]);
+  });
+});
+
+describe('which contests read a tiebreaker kind', () => {
+  it('reads the winning score to par only in a stroke-play roster contest', () => {
+    expect(tiebreakerKindIsRead(TiebreakerKind.WINNING_SCORE_TO_PAR, ContestType.TIERED, ScoringFamily.STROKE_PLAY)).toBe(true);
+    expect(tiebreakerKindIsRead(TiebreakerKind.WINNING_SCORE_TO_PAR, ContestType.BUDGET_PICK, ScoringFamily.STROKE_PLAY)).toBe(true);
+    expect(tiebreakerKindIsRead(TiebreakerKind.WINNING_SCORE_TO_PAR, ContestType.PICK_EM, ScoringFamily.STROKE_PLAY)).toBe(false);
+    expect(tiebreakerKindIsRead(TiebreakerKind.WINNING_SCORE_TO_PAR, ContestType.TIERED, ScoringFamily.HEAD_TO_HEAD)).toBe(false);
+  });
+
+  it('reads the game total points only in a pick\'em or bracket contest, whatever the scoring family', () => {
+    expect(tiebreakerKindIsRead(TiebreakerKind.GAME_TOTAL_POINTS, ContestType.PICK_EM, ScoringFamily.HEAD_TO_HEAD)).toBe(true);
+    expect(tiebreakerKindIsRead(TiebreakerKind.GAME_TOTAL_POINTS, ContestType.BRACKET, ScoringFamily.HEAD_TO_HEAD)).toBe(true);
+    expect(tiebreakerKindIsRead(TiebreakerKind.GAME_TOTAL_POINTS, ContestType.SURVIVOR, ScoringFamily.HEAD_TO_HEAD)).toBe(false);
+    expect(tiebreakerKindIsRead(TiebreakerKind.GAME_TOTAL_POINTS, ContestType.TIERED, ScoringFamily.STROKE_PLAY)).toBe(false);
   });
 });
