@@ -33,6 +33,10 @@ afterAll(async () => {
   await prisma.leagueMembership.deleteMany({
     where: { league: { leagueCode: { startsWith: LEAGUE_CODE_PREFIX } } },
   });
+  // An invitation outlives the account that sent it (#2406), so it is cleared with its league.
+  await prisma.leagueInvitation.deleteMany({
+    where: { league: { leagueCode: { startsWith: LEAGUE_CODE_PREFIX } } },
+  });
   await prisma.league.deleteMany({ where: { leagueCode: { startsWith: LEAGUE_CODE_PREFIX } } });
   await teardownIntegrationTests();
 });
