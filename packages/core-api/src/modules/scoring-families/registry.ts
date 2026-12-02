@@ -15,6 +15,7 @@ const MODULE_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, ScoringFamilyModu
   [ScoringFamily.HEAD_TO_HEAD]: headToHeadScoringFamily,
 };
 
+/** A scoring family's module; the one lookup, exhaustive over `ScoringFamily`. */
 export function getScoringFamilyModule(family: ScoringFamily): ScoringFamilyModule {
   return MODULE_BY_SCORING_FAMILY[family];
 }

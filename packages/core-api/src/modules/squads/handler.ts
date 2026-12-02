@@ -1,3 +1,5 @@
+/** Route handlers for squads. */
+
 import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from 'fastify';
 import type { TeamIconKey } from '@poolmaster/shared/domain';
 import { SquadNotFoundError, SquadOperationError } from './errors';
@@ -5,6 +7,7 @@ import type { SquadService } from './service';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 
+/** The squad route handlers; each calls `SquadService`. */
 export function createSquadHandlers(service: SquadService) {
   return {
     listSquads: async (

@@ -1,7 +1,10 @@
+/** Route handler for the web app's client log batches. */
+
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ClientLogBatch } from '@poolmaster/shared/dto';
 import { type ClientLogService } from './service';
 
+/** The client log route handler; it calls `ClientLogService`. */
 export function createClientLogHandlers(service: ClientLogService) {
   return {
     ingest: async (

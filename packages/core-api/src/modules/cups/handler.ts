@@ -1,3 +1,5 @@
+/** Route handlers for cups. */
+
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { CupSquadPointsQuery, ListCupsQuery } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
@@ -11,6 +13,7 @@ import {
   type CupService,
 } from './service';
 
+/** The cup route handlers; each calls `CupService`. */
 export function createCupHandlers(service: CupService) {
   return { listCups, listCupSeasons, getCup, getCupSquadPoints, getCupProjection, crownCup };
 

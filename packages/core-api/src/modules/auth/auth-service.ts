@@ -77,6 +77,7 @@ export class AuthError extends Error {
 // Service
 // ---------------------------------------------------------------------------
 
+/** Owns sign-up, sign-in, token issue and refresh, and sign-out; no other code issues a token. */
 export class AuthService {
   private readonly jwtSecret: string;
 

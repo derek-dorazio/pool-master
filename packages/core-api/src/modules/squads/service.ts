@@ -55,6 +55,7 @@ export interface SquadServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns squads: creation, reads, edits and membership. */
 export class SquadService {
   private readonly squadRepo: SquadRepository;
   private readonly squadMembershipRepo: SquadMembershipRepository;

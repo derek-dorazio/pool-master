@@ -43,6 +43,7 @@ export interface SeasonSlotSeats {
   seats: { id: string; seedGroupId: string; seed: number; matchNumber: number | null; participantId: string | null }[];
 }
 
+/** The one writer of a Season bracket seat's team; seeds are set here, never derived. */
 export class BracketSeatService {
   constructor(private readonly deps: BracketSeatServiceDeps) {}
 

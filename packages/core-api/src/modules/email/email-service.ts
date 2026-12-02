@@ -164,6 +164,7 @@ export interface EmailServiceOptions {
   now?: () => Date;
 }
 
+/** The one way core-api sends a system email; never render or send one any other way. */
 export class EmailService {
   private readonly sendingDomain: string;
 

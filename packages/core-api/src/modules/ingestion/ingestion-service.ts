@@ -174,6 +174,10 @@ export interface IngestionServiceDependencies {
   logger?: FastifyBaseLogger;
 }
 
+/**
+ * The root admin's ingestion operations: providers, sync submissions and history, unmatched
+ * competitors.
+ */
 export class IngestionService {
   private readonly registry: ProviderRegistry;
   private readonly sportEvents: SportEventRepository;

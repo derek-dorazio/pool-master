@@ -1,3 +1,5 @@
+/** Route handlers for league history and the year in review. */
+
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { GetSquadYearQuery, ListContestResultsQuery } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
@@ -12,6 +14,7 @@ import {
   type YearReviewService,
 } from './year-review-service';
 
+/** The history and year-review route handlers; each calls its service. */
 export function createHistoryHandlers(
   service: HistoryService,
   yearReviews: YearReviewService,

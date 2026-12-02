@@ -1,3 +1,5 @@
+/** Route handlers for contest setup. */
+
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ContestConfigurationRequest, SetContestCoverageRequest, SetContestCupWeightRequest } from '@poolmaster/shared/dto';
 import { createRequestContextLogger } from '../../core/logger';
@@ -7,6 +9,7 @@ import {
   type ContestManagementService,
 } from './service';
 
+/** The contest setup route handlers; each calls `ContestManagementService`. */
 export function createContestManagementHandlers(
   contestManagementService: ContestManagementService,
 ) {

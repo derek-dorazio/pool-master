@@ -44,6 +44,10 @@ export interface StatusRefreshResult {
   changedCount: number;
 }
 
+/**
+ * The one writer of Season slot status (`seasonSlotStatusOf`); moves an event's status through
+ * `EventLifecycleService`.
+ */
 export class SlotStatusService {
   constructor(private readonly deps: SlotStatusServiceDeps) {}
 

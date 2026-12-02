@@ -14,6 +14,7 @@ import { LeaguePaymentKind } from '@poolmaster/shared/domain';
  */
 const PAID_BY_PAYER: readonly LeaguePaymentKind[] = [LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF];
 
+/** Reads a league's and a user's payment history; it writes nothing. */
 export class PaymentHistoryService {
   constructor(private readonly deps: { payments: LeaguePaymentRepository; logger: FastifyBaseLogger }) {}
 

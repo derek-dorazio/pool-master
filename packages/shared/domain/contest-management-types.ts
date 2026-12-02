@@ -1,3 +1,5 @@
+/** Domain types for contest setup: the events a contest can run on and their configuration. */
+
 import type {
   TemplateCoverageMode,
   LeaguePhase,

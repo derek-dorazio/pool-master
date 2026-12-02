@@ -11,6 +11,7 @@ import { mapLeagueMembershipToDto } from '../../mappers';
 import { sendError } from '../../core/error-handler';
 import type { UserRepository } from '@poolmaster/shared/db';
 
+/** The league member route handlers; each calls `MemberService`. */
 export function createMemberHandlers(
   memberService: MemberService,
   memberDirectoryService: MemberDirectoryService,

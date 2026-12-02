@@ -37,6 +37,7 @@ export interface ContestEmailJobDeps {
 /** A job that found nothing to send. */
 const NOTHING_SENT: BackgroundJobOutcome = { changedCount: 0 };
 
+/** The handlers of the contest email jobs ("Contest is live" and "Final results"). */
 export class ContestEmailJobs {
   constructor(private readonly deps: ContestEmailJobDeps) {}
 

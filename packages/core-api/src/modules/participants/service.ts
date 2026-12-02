@@ -58,6 +58,7 @@ const DEFAULT_INJURY_STATUS: InjuryStatus = { status: InjuryStatusCode.HEALTHY }
 
 // --- Service ---
 
+/** Owns participants: their reads, edits and catalog search. */
 export class ParticipantService {
   constructor(
     private readonly participantRepo: ParticipantRepository,

@@ -25,6 +25,10 @@ export interface SportEventRoundServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/**
+ * Owns an event's round schedule: creates it with the event and moves it; nothing else dates a
+ * round.
+ */
 export class SportEventRoundService {
   constructor(private readonly deps: SportEventRoundServiceDeps) {}
 

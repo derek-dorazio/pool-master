@@ -1,7 +1,10 @@
+/** Route handler for the service version. */
+
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { toServiceVersionResponse } from '../../mappers/version.mapper';
 import type { VersionService } from './service';
 
+/** The version route handler; it calls `VersionService`. */
 export function createVersionHandlers(versionService: VersionService) {
   return {
     getVersion,

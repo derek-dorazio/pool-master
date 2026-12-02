@@ -18,6 +18,7 @@ import { mapParticipantProviderMappingToDto, mapParticipantToDto, toUpdatePartic
 import { sendError } from '../../core/error-handler';
 import { isPlatformSearchTerm, PLATFORM_SEARCH_MIN_LENGTH } from '@poolmaster/shared/domain';
 
+/** The participant route handlers; each calls `ParticipantService`. */
 export function createParticipantHandlers(participantService: ParticipantService) {
   return {
     searchParticipants,

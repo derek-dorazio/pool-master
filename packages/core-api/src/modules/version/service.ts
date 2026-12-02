@@ -1,3 +1,5 @@
+/** The service's build and runtime version, for the version route. */
+
 import type { AppEnvironment } from '../../core/config';
 import type { VersionInfo } from '../../core/version-info';
 

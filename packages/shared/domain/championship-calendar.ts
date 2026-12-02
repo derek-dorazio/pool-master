@@ -90,6 +90,10 @@ function lastSlots(slots: readonly UnfinishedYearSlot[]): UnfinishedYearSlot[] {
     .sort((left, right) => slotDate(left) - slotDate(right) || left.sportLeagueName.localeCompare(right.sportLeagueName));
 }
 
+/**
+ * A league's championship calendar from its contests, closed years and Seasons; the one
+ * computation.
+ */
 export function championshipCalendar(input: ChampionshipCalendarInput): ChampionshipCalendar {
   const closed = new Set(input.closedYears);
   const openContestYears = input.contestYears.filter((year) => !closed.has(year));
