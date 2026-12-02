@@ -158,7 +158,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(await reopens()).toEqual([{ payload: { sportEventId: eventIds[0] } }]);
   });
 
-  it('keeps a COMPLETED week\'s dates when the feed still codes a late game to it, and raises one WARNING SLOT_CHANGED_AFTER_COMPLETED for its event, seen again on the next sync (#2351)', async () => {
+  it('keeps a COMPLETED week\'s dates when the feed still codes a late game to it, and raises one WARNING SLOT_CHANGED_AFTER_COMPLETED naming the slot and its event, seen again on the next sync (#2351)', async () => {
     const { league, slotIds } = await footballLeague([{ code: 'REG:5' }]);
     const week = (end: string) => slateEvent('nfl-2027-week-5', 'NFL Week 5', [play('REG:5', '2027-10-07T00:15:00Z', end)]);
     await runSync(buildSync({ events: [week('2027-10-12T00:15:00Z')] }), league.id);
@@ -173,8 +173,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId } });
     expect([slot.startsAt, slot.endsAt]).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-12T00:15:00Z')]);
     const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED } });
-    expect(findings.map((finding) => [finding.sportEventId, finding.severity, finding.providerId, finding.status, finding.seenCount])).toEqual([
-      [sportEventId, ProviderSyncFindingSeverity.WARNING, null, ProviderSyncFindingStatus.OPEN, 2],
+    expect(findings.map((finding) => [finding.sportEventId, finding.seasonSlotId, finding.severity, finding.providerId, finding.status, finding.seenCount])).toEqual([
+      [sportEventId, slotId, ProviderSyncFindingSeverity.WARNING, null, ProviderSyncFindingStatus.OPEN, 2],
     ]);
   });
 
