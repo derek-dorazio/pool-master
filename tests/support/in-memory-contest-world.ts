@@ -309,6 +309,8 @@ export class InMemoryContestWorld {
       // A managed tiered configuration stores picks per tier, never a roster size (#479).
       configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       maxEntriesPerSquad: null,
+      // A configuration has no tiebreaker unless the test gives it one (#2018).
+      tiebreaker: null,
       createdAt: T0,
       updatedAt: T0,
       ...overrides,
@@ -599,7 +601,7 @@ export class InMemoryContestWorld {
         [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
       findByContests: async (contestIds) =>
         [...this.configurations.values()].filter((row) => contestIds.includes(row.contestId)),
-      create: async (input) => this.addConfiguration(input.contestId, input),
+      create: async (input, tiebreaker) => this.addConfiguration(input.contestId, { ...input, tiebreaker }),
       update: async (id, updates) => {
         const existing = this.configurations.get(id);
         if (!existing) throw new Error(`Record to update not found: configuration ${id}`);

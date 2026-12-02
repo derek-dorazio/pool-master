@@ -7,6 +7,13 @@ import {
   PARTICIPANT_SCORING_SETTINGS_SCHEMAS,
   parseContestScoringSettings,
   rankSortedScores,
+  rankSortedStandings,
+  formatTiebreakerGuess,
+  tiebreakerActual,
+  tiebreakerDistance,
+  tiebreakerGuessIssue,
+  TiebreakerKind,
+  winningScoreToPar,
 } from '@poolmaster/shared/domain';
 
 describe('participant scoring definitions', () => {
@@ -166,5 +173,62 @@ describe('finish-position points', () => {
       ...rules,
       scoring: { participantScoringDefinitionId: 'FINISH_POSITION_POINTS', config: {} },
     }).success).toBe(false);
+  });
+});
+
+// #2018: every sport's tiebreaker is read the same way, from its kind and range in the model.
+describe('contest tiebreaker', () => {
+  const golf = { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 };
+  const game = { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };
+
+  it('takes a guess at either end of the range and refuses one past it, whatever the kind', () => {
+    expect([-30, 10, -31, 11].map((guess) => tiebreakerGuessIssue(golf, guess))).toEqual([null, null, 'OUT_OF_RANGE', 'OUT_OF_RANGE']);
+    expect([0, 999, -1, 1000].map((guess) => tiebreakerGuessIssue(game, guess))).toEqual([null, null, 'OUT_OF_RANGE', 'OUT_OF_RANGE']);
+  });
+
+  it('refuses any guess where the contest has no tiebreaker, and always takes clearing the guess', () => {
+    expect(tiebreakerGuessIssue(null, 0)).toBe('NOT_TAKEN');
+    expect(tiebreakerGuessIssue(null, null)).toBeNull();
+    expect(tiebreakerGuessIssue(golf, null)).toBeNull();
+  });
+
+  it('measures the guess against the fact its kind names, and against nothing without a tiebreaker', () => {
+    const facts = { winningScoreToPar: -14, tiebreakerGameTotalPoints: 47 };
+    expect(tiebreakerActual(golf, facts)).toBe(-14);
+    expect(tiebreakerActual(game, facts)).toBe(47);
+    expect(tiebreakerActual(null, facts)).toBeNull();
+  });
+
+  it('reads the winning score as the first-place standing\'s score to par, and none while nobody is first', () => {
+    expect(winningScoreToPar([{ position: 2, scoreToPar: -9 }, null, { position: 1, scoreToPar: -12 }])).toBe(-12);
+    expect(winningScoreToPar([{ position: null, scoreToPar: -3 }])).toBeNull();
+  });
+
+  it('puts a guess its distance from the actual value, a missing guess after every guess, and every guess level before the actual is known', () => {
+    expect(tiebreakerDistance(-10, -14)).toBe(4);
+    expect(tiebreakerDistance(null, -14)).toBe(Number.POSITIVE_INFINITY);
+    expect(tiebreakerDistance(-10, null)).toBe(0);
+    expect(tiebreakerDistance(null, null)).toBe(0);
+  });
+
+  it('writes a winning-score guess as a golf total and a points guess as its number', () => {
+    expect([0, 3, -12].map((guess) => formatTiebreakerGuess(TiebreakerKind.WINNING_SCORE_TO_PAR, guess))).toEqual(['E', '+3', '-12']);
+    expect(formatTiebreakerGuess(TiebreakerKind.GAME_TOTAL_POINTS, 47)).toBe('47');
+  });
+
+  it('shares a place only between entries level on both score and tie order, and places an unscored entry nowhere', () => {
+    expect(rankSortedStandings([
+      { score: 10, tieOrder: 1 },
+      { score: 10, tieOrder: 3 },
+      { score: 10, tieOrder: 3 },
+      { score: 8, tieOrder: 0 },
+      { score: null, tieOrder: 0 },
+    ])).toEqual([
+      { position: 1, displayPosition: '1' },
+      { position: 2, displayPosition: 'T2' },
+      { position: 2, displayPosition: 'T2' },
+      { position: 4, displayPosition: '4' },
+      { position: null, displayPosition: null },
+    ]);
   });
 });

@@ -49,6 +49,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } from '../../support/read-cache-clock';
 import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -389,6 +390,7 @@ async function createGolfLiveVerificationContests(input: {
 async function createGolfLiveContestConfiguration(contestId: string) {
   return getPrisma().contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contestId)),
       contestId,
       templateId: await contestTemplateId(getPrisma(), contestId),
       configJson: {

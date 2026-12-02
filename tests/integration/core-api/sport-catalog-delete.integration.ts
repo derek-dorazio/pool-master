@@ -23,6 +23,7 @@ import { fixtureSeasonId, keyedSlotDefinitionId } from '../../support/event-edit
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 const SMALL = 2;
 const LARGE = 20;
@@ -151,6 +152,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     const sportLeagueId = await tour(await golfSportId());
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
+        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
         sportLeagueId,
         coverageMode: 'ONE_SLOT',
         contestType: 'TIERED',

@@ -13,6 +13,7 @@ import {
   Sport,
   type ContestEntryRoundMatchPrediction,
   type SportLeague,
+  TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryReceipts, type DrawnSquaresBoard, type EntryReceiptDeps } from '../../../packages/core-api/src/modules/notifications';
@@ -158,6 +159,7 @@ describe('EntryReceipts', () => {
       contestType: ContestType.PICK_EM,
       mode: null,
       againstTheSpread: false,
+      tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
       survivor: null,
       status: ContestEntryStatus.SUBMITTED,
       submittedAt: SUBMITTED_AT,

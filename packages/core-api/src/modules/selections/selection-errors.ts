@@ -356,6 +356,22 @@ export const selectionErrors = {
       409,
     ),
 
+  /** A guess on a contest with no tiebreaker (#2018). */
+  tiebreakerNotTaken: (entryId: string) =>
+    new SelectionError(
+      `Entry ${entryId}'s contest has no tiebreaker to guess`,
+      'CONTEST_TIEBREAKER_NOT_TAKEN',
+      409,
+    ),
+
+  /** A guess outside the contest's tiebreaker range (#2018). */
+  tiebreakerOutOfRange: (entryId: string, range: { min: number; max: number }) =>
+    new SelectionError(
+      `Entry ${entryId}'s tiebreaker guess must be from ${String(range.min)} to ${String(range.max)}`,
+      'CONTEST_TIEBREAKER_OUT_OF_RANGE',
+      422,
+    ),
+
   /** The tiebreaker locks with its game's pick: when a bracket starts (#721), at a week's last kickoff (#717). */
   tiebreakerLocked: (entryId: string) =>
     new SelectionError(

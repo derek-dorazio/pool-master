@@ -312,7 +312,14 @@
     "crossRegionPairings": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
     "regionLabel": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
     "useSettleAgain": "#2017 (18.B2): Re-settle on the finding (18.B)",
-    "rebuildEventLeaderboards": "#2017 (18.B2): Re-settle on the finding (18.B)"
+    "rebuildEventLeaderboards": "#2017 (18.B2): Re-settle on the finding (18.B)",
+    "GAME_PICKS_TIEBREAKER_MAX": "#2018 (18b.1): the contest's tiebreaker range, ContestScoringTiebreaker.max",
+    "tiebreakerMax": "#2018 (18b.1): tiebreaker { kind, min, max } from the API",
+    "WINNING_SCORE_OPTIONS": "#2018 (18b.1): the guess list from the contest tiebreaker's min and max",
+    "contestEntryTiebreaker": "#2018 (18b.1): ContestConfiguration.tiebreaker",
+    "entryTiebreaker": "#2018 (18b.1): ContestConfiguration.tiebreaker, not the sport's UI",
+    "parseBracketTiebreaker": "#2018 (18b.1): parseTiebreakerGuess with the contest's range",
+    "GolfTiebreakerSchema": "#2018 (18b.1): ContestScoringTiebreaker"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -625,5 +632,12 @@
   "crossRegionPairings": 0,
   "regionLabel": 0,
   "useSettleAgain": 0,
-  "rebuildEventLeaderboards": 0
+  "rebuildEventLeaderboards": 0,
+  "GAME_PICKS_TIEBREAKER_MAX": 0,
+  "tiebreakerMax": 0,
+  "WINNING_SCORE_OPTIONS": 0,
+  "contestEntryTiebreaker": 0,
+  "entryTiebreaker": 0,
+  "parseBracketTiebreaker": 0,
+  "GolfTiebreakerSchema": 0
 }

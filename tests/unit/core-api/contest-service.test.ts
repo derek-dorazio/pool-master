@@ -82,8 +82,9 @@ function createMockContestConfigurationRepo(
   overrides: Partial<ContestConfigurationRepository> = {},
 ): ContestConfigurationRepository {
   return fakeContestConfigurationRepo({
-    create: mockFn<ContestConfigurationRepository['create']>(async (input) => ({
+    create: mockFn<ContestConfigurationRepository['create']>(async (input, tiebreaker) => ({
       ...input,
+      tiebreaker,
       templateId: 'template-1',
       id: 'new-config-id',
       createdAt: new Date(),
@@ -94,6 +95,7 @@ function createMockContestConfigurationRepo(
       templateId: 'template-1',
       contestId: 'c-1',
       contestType: SharedDomainEnums.ContestType.TIERED,
+      tiebreaker: null,
       createdAt: new Date(),
       updatedAt: new Date(),
       ...updates,
@@ -367,6 +369,16 @@ function receiptInput(contest: Contest, overrides: Partial<EntrySubmittedReceipt
     ...overrides,
   };
 }
+
+/** A golf contest's configuration whose tiebreaker is the winning score to par, from -30 to 10. */
+const GOLF_TIEBREAKER_CONFIGURATION: ContestConfiguration = {
+  id: 'config-1',
+  contestId: 'contest-1',
+  templateId: 'template-1',
+  tiebreaker: { kind: SharedDomainEnums.TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 },
+  createdAt: new Date('2026-01-01'),
+  updatedAt: new Date('2026-01-01'),
+};
 
 /** One golfer as `SportEventParticipantService.listEventParticipants` returns them. */
 function buildGolfFieldView(input: {
@@ -1597,12 +1609,12 @@ describe('ContestService', () => {
         ]),
       });
       entryRepo.findByIdWithSquad = jest.fn().mockResolvedValue({
-        ...submittedEntry(271),
+        ...submittedEntry(-12),
         updatedAt: new Date('2026-01-02'),
       });
       const service = buildService({
         contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
+        configurations: createMockContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue(GOLF_TIEBREAKER_CONFIGURATION) }),
         memberships: membershipRepo,
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo({
@@ -1612,11 +1624,47 @@ describe('ContestService', () => {
       });
 
       const result = await service.updateEntry('contest-1', 'entry-1', 'user-1', {
-        tiebreakerValue: 271,
+        tiebreakerValue: -12,
       });
 
-      expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { tiebreakerValue: 271 });
-      expect(result.tiebreakerValue).toBe(271);
+      expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { tiebreakerValue: -12 });
+      expect(result.tiebreakerValue).toBe(-12);
+    });
+
+    it.each([
+      ['a guess below the contest tiebreaker\'s range', GOLF_TIEBREAKER_CONFIGURATION, -31, 'CONTEST_TIEBREAKER_OUT_OF_RANGE'],
+      ['a guess above the contest tiebreaker\'s range', GOLF_TIEBREAKER_CONFIGURATION, 11, 'CONTEST_TIEBREAKER_OUT_OF_RANGE'],
+      ['a guess in a contest with no tiebreaker', { ...GOLF_TIEBREAKER_CONFIGURATION, tiebreaker: null }, -12, 'CONTEST_TIEBREAKER_NOT_TAKEN'],
+    ])('refuses %s and saves nothing', async (_case, configuration, tiebreakerValue, code) => {
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN, coveredSlots: [coveredSlotOfEvent('event-1')] });
+      const entryRepo = createMockEntryRepo({
+        findByContestAndSquad: jest.fn().mockResolvedValue([{
+          id: 'entry-1',
+          contestId: 'contest-1',
+          squadId: 'squad-1',
+          entryNumber: 1,
+          name: "Derek's Squad 1",
+          slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
+          tiebreakerValue: null,
+          createdAt: new Date('2026-01-01'),
+          updatedAt: new Date('2026-01-01'),
+        }]),
+      });
+      const service = buildService({
+        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        configurations: createMockContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue(configuration) }),
+        memberships: createMockMembershipRepo({
+          findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
+        }),
+        squads: createMockSquadRepo(),
+        squadMemberships: createMockSquadMembershipRepo({
+          findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP),
+        }),
+        entries: entryRepo,
+      });
+
+      await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', { tiebreakerValue })).rejects.toMatchObject({ code });
+      expect(entryRepo.update).not.toHaveBeenCalled();
     });
 
     it('sends the Entry submitted confirmation with each tier\'s golfer, the tiebreaker and a link to the entry', async () => {
@@ -1648,7 +1696,7 @@ describe('ContestService', () => {
         }),
         entries: createMockEntryRepo({
           findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]),
-          findByIdWithSquad: jest.fn().mockResolvedValue(submittedEntry(271)),
+          findByIdWithSquad: jest.fn().mockResolvedValue(submittedEntry(-12)),
         }),
         picks,
         email: emailServiceOver(mailDelivery),
@@ -1657,6 +1705,7 @@ describe('ContestService', () => {
 
       // The event's effective tiers and the entry's picks, as the selection room already holds them.
       await service.sendEntrySubmittedEmails(receiptInput(contest, {
+        configuration: GOLF_TIEBREAKER_CONFIGURATION,
         valuations: [
           receiptValuation('sport-event-participant-1', { tierNumber: 1 }),
           receiptValuation('sport-event-participant-2', { tierNumber: 2 }),
@@ -1684,7 +1733,7 @@ describe('ContestService', () => {
       const sentMessage = mailDelivery.send.mock.calls[0][0];
       expect(sentMessage.text).toContain('Tier 1: Rory McIlroy');
       expect(sentMessage.text).toContain('Tier 2: Tommy Fleetwood');
-      expect(sentMessage.text).toContain('Tiebreaker: +271');
+      expect(sentMessage.text).toContain('Tiebreaker: -12');
       expect(sentMessage.text).toContain(
         'Review entry: https://app.primetimecommissioner.com/league/MATHWORKS/contests/contest-1/entries/entry-1',
       );
@@ -1904,7 +1953,7 @@ describe('ContestService', () => {
       };
       const service = buildService({
         contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
-        configurations: createMockContestConfigurationRepo(),
+        configurations: createMockContestConfigurationRepo({ findByContest: jest.fn().mockResolvedValue(GOLF_TIEBREAKER_CONFIGURATION) }),
         leagues: fakeLeagueRepo({
           findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
         }),

@@ -33,6 +33,7 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { templateForEvent } from '../../support/contest-rows';
 import { inTierSet, tierSetSlot } from '../../support/event-tier-sets';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 // No api-routes manifest entry for the new template list (the manifest is not extended without
 // approval); the literal is the published path.
@@ -491,6 +492,7 @@ describe('Contest management integration', () => {
     });
     const leagueTemplate = await prisma.contestConfigTemplate.create({
       data: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId: otherLeague.id,
         coverageMode: 'ONE_SLOT',
         contestType: 'TIERED',

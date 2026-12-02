@@ -15,6 +15,7 @@ import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -45,11 +46,12 @@ async function seedContest(leagueId: string, status: ContestStatus, sportEventId
       configuration: {
         create: {
           templateId,
+          scoringConfigurationId: await newScoringConfigurationId(prisma),
           participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
         },
       },
     },
-    include: { configuration: { select: { id: true } } },
+    include: { configuration: { select: { id: true, scoringConfigurationId: true } } },
   });
 }
 
@@ -71,7 +73,7 @@ async function remainingContestIds(): Promise<string[]> {
 }
 
 describe('abandoned draft contest retention (#1195)', () => {
-  it('deletes a draft whose only event started more than 90 days ago, with its event links, configuration, scoring rules and prize definitions, and keeps the event', async () => {
+  it('deletes a draft whose only event started more than 90 days ago, with its event links, configuration, scoring rules, scoring configuration and prize definitions, and keeps the event', async () => {
     const { league } = await seedLeagueWithTeams(0);
     const event = await eventStarted(91);
     const draft = await seedContest(league.id, ContestStatus.DRAFT, [event.id]);
@@ -82,8 +84,10 @@ describe('abandoned draft contest retention (#1195)', () => {
     expect(await remainingContestIds()).toEqual([]);
     await expect(prisma.contestSeasonSlot.count({ where: { contestId: draft.id } })).resolves.toBe(0);
     await expect(prisma.contestConfiguration.count({ where: { contestId: draft.id } })).resolves.toBe(0);
-    const contestConfigurationId = expectDefined(draft.configuration, 'the draft configuration').id;
+    const { id: contestConfigurationId, scoringConfigurationId } = expectDefined(draft.configuration, 'the draft configuration');
     await expect(prisma.participantContestScoringRule.count({ where: { contestConfigurationId } })).resolves.toBe(0);
+    // Its scoring configuration goes with it, so no settings are left pointing at nothing (#2018).
+    await expect(prisma.contestScoringConfiguration.count({ where: { id: scoringConfigurationId } })).resolves.toBe(0);
     await expect(prisma.sportEvent.count({ where: { id: event.id } })).resolves.toBe(1);
   });
 

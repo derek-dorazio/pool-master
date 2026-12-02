@@ -26,6 +26,7 @@ import {
   SeasonSlotStatus,
   squaresGameChoices,
   contestFormatForContestType,
+  TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
@@ -226,6 +227,9 @@ function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlo
 /** What every stroke-play template presets (migration 20271218029700): the server picks no settings (#2255). */
 const GOLF_TEMPLATE_SCORING: ContestScoringSettings = { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } };
 
+/** The fixture templates' tiebreaker, as the stroke-play templates seed it: the winning score to par. */
+const TEMPLATE_TIEBREAKER = { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 };
+
 /** The fixture templates, presetting the scoring of the sport the test's contests are in: golf's, else none. */
 function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null = GOLF_TEMPLATE_SCORING): ContestConfigTemplateRepository {
   const template = {
@@ -247,6 +251,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings | null 
       countedScores: 4,
       ...(scoring === null ? {} : { scoring }),
     },
+    tiebreaker: TEMPLATE_TIEBREAKER,
     createdAt: new Date('2026-04-07T12:00:00.000Z'),
     updatedAt: new Date('2026-04-07T12:00:00.000Z'),
   };
@@ -483,6 +488,7 @@ describe('ContestManagementService', () => {
         configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
         maxEntriesPerSquad: 3,
       }),
+      TEMPLATE_TIEBREAKER,
     );
     // The rule's settings are its definition's typed settings: golf's to-par total takes none.
     expect(participantContestScoringRuleRepo.create).toHaveBeenCalledWith({
@@ -613,12 +619,15 @@ describe('ContestManagementService', () => {
     ).resolves.toBe('contest-1');
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 } }),
+      TEMPLATE_TIEBREAKER,
     );
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
       expect.not.objectContaining({ rosterSize: expect.anything() }),
+      TEMPLATE_TIEBREAKER,
     );
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
       expect.not.objectContaining({ pickCount: expect.anything() }),
+      TEMPLATE_TIEBREAKER,
     );
   });
 
@@ -1285,7 +1294,7 @@ describe('ContestManagementService', () => {
     expect(contestConfigurationRepo.create).not.toHaveBeenCalled();
   });
 
-  it('creates a contest from a seeded template and stores template provenance', async () => {
+  it('creates a contest from a seeded template and stores template provenance, with the template\'s tiebreaker copied to the contest', async () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
@@ -1322,6 +1331,7 @@ describe('ContestManagementService', () => {
       expect.objectContaining({
         templateId: '11111111-1111-4111-8111-111111111111',
       }),
+      TEMPLATE_TIEBREAKER,
     );
     // With no configuration supplied, the template's configuration is the contest's.
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
@@ -1329,6 +1339,7 @@ describe('ContestManagementService', () => {
         configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
         maxEntriesPerSquad: 1,
       }),
+      TEMPLATE_TIEBREAKER,
     );
     expect(result).toBe('contest-1');
   });
@@ -1931,7 +1942,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       templateId: templateIdFor(ContestType.BUDGET_PICK),
       configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       maxEntriesPerSquad: 1,
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it.each([
@@ -2101,7 +2112,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       templateId: templateIdFor(ContestType.RANDOM_DRAW),
       configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
       maxEntriesPerSquad: 1,
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it('refuses more counted scores than the draw deals an entry with 422 CONTEST_DRAW_FIELD_OUT_OF_RANGE, writing nothing', async () => {
@@ -2145,6 +2156,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       id: '99999999-9999-4999-8999-999999999999',
       sportLeagueId: PGA_TOUR_LEAGUE_ID,
       coverageMode: TemplateCoverageMode.ONE_SLOT,
+      tiebreaker: null,
       slots: [EVENT_SLOT],
       contestType: ContestType.RANDOM_DRAW,
       templateKey: 'horse-racing-random-draw-win-place-show',
@@ -2929,7 +2941,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false },
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it('refuses a pick\'em contest on an event with no games with 422 CONTEST_EVENT_HAS_NO_GAMES, writing nothing', async () => {
@@ -2957,7 +2969,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111');
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: true },
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it('refuses a pick\'em contest against the spread on a released week with a game lacking a spread with 422 CONTEST_EVENT_SPREAD_MISSING, writing nothing', async () => {
@@ -3020,7 +3032,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       configJson: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, lives: 1 },
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it('stores a survivor contest whose teams can never be picked again as reuseTeamsOnceAllUsed false, with the two lives it was given', async () => {
@@ -3035,7 +3047,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       configJson: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, lives: 2 },
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it('refuses a survivor contest on a week with no games with 422 CONTEST_EVENT_HAS_NO_GAMES, writing nothing', async () => {
@@ -3112,7 +3124,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       configJson: { contestType: ContestType.BRACKET },
       maxEntriesPerSquad: 2,
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it('refuses a bracket on an event whose games cannot be filled in with 422 CONTEST_EVENT_NOT_A_BRACKET naming why, writing nothing', async () => {
@@ -3300,7 +3312,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
       maxEntriesPerSquad: 1,
-    }));
+    }), TEMPLATE_TIEBREAKER);
   });
 
   it('covers the slot its game is played in when its event holds several slots its one-slot template lists, so no starting slot need be chosen', async () => {

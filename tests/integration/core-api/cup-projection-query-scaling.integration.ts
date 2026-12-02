@@ -26,6 +26,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam, type MatchRowWithSides } from '../../support/match-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, entrySlotsCreate } from '../../support/contest-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // No mocks.
 
@@ -106,6 +107,7 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
     });
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: ROSTER_RULES[contestType],
@@ -163,7 +165,7 @@ function livePredictionContest(contestType: typeof ContestType.PICK_EM | typeof 
         contestType,
       },
     });
-    await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: PREDICTION_RULES[contestType] } });
+    await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: PREDICTION_RULES[contestType] } });
     const games = contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games;
     for (const [team, squad] of seeded.squads.entries()) {
       const entry = await prisma.contestEntry.create({
@@ -206,6 +208,7 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: ContestType.BRACKET },

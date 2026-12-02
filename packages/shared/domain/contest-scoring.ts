@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import type { AssertTrue } from './assert-never';
 
-import { GameSideStatus } from './enums';
+import { GameSideStatus, TiebreakerKind } from './enums';
+import type { ContestTiebreaker } from './contest-management-types';
+import type { SportEventParticipantStanding } from './sport-catalog-types';
 
 /**
  * Only ids with a live scoring engine are listed. The exhaustive
@@ -290,29 +292,127 @@ export interface ScoreRank {
 }
 
 /**
- * Standard competition ranking over scores already sorted best-first (`compareScores`):
- * equal scores share a position and are shown as "T<n>", the next distinct score takes its
- * index + 1 (1, T2, T2, 4), and an unscored item is unranked. The one ranking rule for a
- * contest's entries and an event's participants alike.
+ * How far an entry's tiebreaker guess is from the actual value, the key that orders entries tied
+ * on score (#368): the closer guess ranks first. While the actual value is not known, or the
+ * contest has no tiebreaker (`actual` null), every entry is at 0, so ties stay shared. An entry
+ * with no guess is further than any guess. The one tiebreaker rule for every contest type.
  */
-export function rankSortedScores(sortedScores: ReadonlyArray<number | null>): ScoreRank[] {
-  const counts = new Map<number, number>();
-  for (const score of sortedScores) {
-    if (score !== null) counts.set(score, (counts.get(score) ?? 0) + 1);
+export function tiebreakerDistance(guess: number | null, actual: number | null): number {
+  if (actual === null) return 0;
+  return guess === null ? Number.POSITIVE_INFINITY : Math.abs(guess - actual);
+}
+
+/**
+ * Orders two items on equal score by their tie order, lower first: a tiebreaker distance
+ * (`tiebreakerDistance`), or the place an entry took in a contest's one event. 0 when equal.
+ */
+export function compareTieOrders(left: number, right: number): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
+/**
+ * An item as `rankSortedStandings` ranks it: its score, and what orders it among equal scores,
+ * lower first (`compareTieOrders`); 0 for every item where nothing breaks a tie.
+ */
+export interface RankableStanding {
+  score: number | null;
+  tieOrder: number;
+}
+
+/**
+ * Standard competition ranking over standings already sorted best-first (`compareScores`, then
+ * `compareTieOrders`): items equal on score and tie order share a position
+ * and are shown as "T<n>", the next distinct item takes its index + 1 (1, T2, T2, 4), and an
+ * unscored item is unranked. The one ranking rule for a contest's entries and an event's
+ * participants alike.
+ */
+export function rankSortedStandings(sorted: ReadonlyArray<RankableStanding>): ScoreRank[] {
+  const key = (standing: RankableStanding) => `${String(standing.score)}/${String(standing.tieOrder)}`;
+  const counts = new Map<string, number>();
+  for (const standing of sorted) {
+    if (standing.score !== null) counts.set(key(standing), (counts.get(key(standing)) ?? 0) + 1);
   }
-  let lastScore: number | null = null;
+  let lastKey: string | null = null;
   let lastPosition = 0;
-  return sortedScores.map((score, index) => {
-    if (score === null) return { position: null, displayPosition: null };
-    if (lastScore === null || score !== lastScore) {
-      lastScore = score;
+  return sorted.map((standing, index) => {
+    if (standing.score === null) return { position: null, displayPosition: null };
+    if (key(standing) !== lastKey) {
+      lastKey = key(standing);
       lastPosition = index + 1;
     }
-    return scoreRankOf(lastPosition, (counts.get(score) ?? 1) > 1);
+    return scoreRankOf(lastPosition, (counts.get(key(standing)) ?? 1) > 1);
   });
+}
+
+/** `rankSortedStandings` over plain scores, where nothing breaks a tie. */
+export function rankSortedScores(sortedScores: ReadonlyArray<number | null>): ScoreRank[] {
+  return rankSortedStandings(sortedScores.map((score) => ({ score, tieOrder: 0 })));
 }
 
 /** A place and how it is shown: `T3` when it is shared, `3` when it is not. */
 export function scoreRankOf(position: number, tied: boolean): ScoreRank {
   return { position, displayPosition: tied ? `T${position}` : String(position) };
+}
+
+/**
+ * The facts a tiebreaker's actual value is read from (#368): what the slot's event and its
+ * tiebreaker Game state now. Each is null while not known, or where the reader has none.
+ */
+export interface TiebreakerFacts {
+  /** The event leader's total against par: the standing in first place (`winningScoreToPar`). */
+  winningScoreToPar: number | null;
+  /** The combined score of the slot's tiebreaker Game. */
+  tiebreakerGameTotalPoints: number | null;
+}
+
+/**
+ * The value a contest's tiebreaker guesses are measured against, by its kind (#368, #2018): the
+ * same read for every sport and league. Null when the contest has no tiebreaker, or the value is
+ * not known yet; tied entries then share their place.
+ */
+export function tiebreakerActual(tiebreaker: ContestTiebreaker | null, facts: TiebreakerFacts): number | null {
+  if (tiebreaker === null) return null;
+  switch (tiebreaker.kind) {
+    case TiebreakerKind.WINNING_SCORE_TO_PAR:
+      return facts.winningScoreToPar;
+    case TiebreakerKind.GAME_TOTAL_POINTS:
+      return facts.tiebreakerGameTotalPoints;
+  }
+}
+
+/**
+ * The winning score against par of an event's field: the first-place standing's total against
+ * par, as the feed sends it, while the event plays and once it is over. Null while no standing is
+ * in first place, or the family keeps no par. Golfers tied for first share one total.
+ */
+export function winningScoreToPar(standings: ReadonlyArray<Pick<SportEventParticipantStanding, 'position' | 'scoreToPar'> | null>): number | null {
+  return standings.find((standing) => standing?.position === 1)?.scoreToPar ?? null;
+}
+
+/** Why a tiebreaker guess is refused (#2018): the contest has no tiebreaker, or the guess is outside its range. */
+export type TiebreakerGuessIssue = 'NOT_TAKEN' | 'OUT_OF_RANGE';
+
+/**
+ * Whether a contest takes this tiebreaker guess: within its tiebreaker's range, inclusive. Null
+ * (clearing the guess) is always taken. The one check every save of a guess makes, the same for
+ * every sport and league; the range is the contest's, copied from its league's template.
+ */
+export function tiebreakerGuessIssue(tiebreaker: ContestTiebreaker | null, guess: number | null): TiebreakerGuessIssue | null {
+  if (guess === null) return null;
+  if (tiebreaker === null) return 'NOT_TAKEN';
+  return guess < tiebreaker.min || guess > tiebreaker.max ? 'OUT_OF_RANGE' : null;
+}
+
+/**
+ * A tiebreaker guess as words, by its kind (#2018): a winning score reads as a golf total does
+ * ("E", "+3", "-12"), a game's total points as the number.
+ */
+export function formatTiebreakerGuess(kind: TiebreakerKind, guess: number): string {
+  switch (kind) {
+    case TiebreakerKind.WINNING_SCORE_TO_PAR:
+      return formatStrokesToPar(guess);
+    case TiebreakerKind.GAME_TOTAL_POINTS:
+      return String(guess);
+  }
 }

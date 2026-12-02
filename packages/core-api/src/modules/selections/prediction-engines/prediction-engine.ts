@@ -168,7 +168,6 @@ export interface PredictionEngine {
     configuration: ContestRules | undefined;
     gameMatchIds: readonly string[];
     predictions: readonly WeekPrediction[];
-    tiebreakerValue: number | null;
     /** The entry's other weeks; null or left out for an engine that does not read them. */
     season?: PredictionSeason | null;
   }): PredictionIssue[];

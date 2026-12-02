@@ -22,6 +22,7 @@ import {
   type ContestConfiguration,
   type ContestEntry,
   type ParticipantContestScoringRule,
+  TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { loadBracketStandings } from '../../../packages/core-api/src/modules/contests/bracket-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -80,6 +81,7 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
   });
   const configuration = world.addConfiguration(contest.id, {
     configJson: { contestType: ContestType.BRACKET },
+    tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
   });
   const rules = options.rules?.(configuration.id)
     ?? [knockoutScoringRule(configuration.id, { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.NONE } })];

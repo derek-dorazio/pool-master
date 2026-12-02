@@ -16,6 +16,7 @@ import { createSportEventRow } from '../../support/sport-event-rows';
 import { eventRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { asBeforeContestTypeRename, uncachedStatement } from '../../support/put-back-sql';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -203,6 +204,7 @@ describe('the tier set migration', () => {
       }
       await tx.contestConfigTemplate.create({
         data: {
+          scoringConfigurationId: await newScoringConfigurationId(tx),
           sportLeagueId: tournament.sportLeagueId, coverageMode: 'FROM_SLOT', contestType: 'TIERED', name: 'Pick 4', description: 'Pick 4',
           sortOrder: 1, configJson: {}, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } },
         },

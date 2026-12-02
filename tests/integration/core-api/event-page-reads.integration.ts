@@ -31,6 +31,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { linkTestSlot } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents } from '../../support/contest-rows';
+import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // No mocks.
 
@@ -56,6 +57,7 @@ async function templateFor(sportEventId: string) {
   const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
   const template = await prisma.contestConfigTemplate.create({
     data: {
+      scoringConfigurationId: await newScoringConfigurationId(prisma),
       sportLeagueId: event.sportLeagueId,
       coverageMode: 'ONE_SLOT',
       contestType: ContestType.TIERED,
@@ -93,7 +95,7 @@ async function seedEventContests(contests: number) {
       },
     });
     if (index === 0) {
-      await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: template.id, } });
+      await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, template.id), contestId: contest.id, templateId: template.id, } });
     }
     made.push({ contest, league });
   }

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Sport, sportVocabulary } from "@poolmaster/shared/domain";
-import { strokePlayUi } from "./scoring-family-ui/stroke-play";
+import { entryTiebreakerUi } from "./contest-tiebreaker";
 import {
   EditableSelectionGroup,
   LockedSelectionGroup,
@@ -163,12 +163,12 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
     expect(screen.getByTestId("contest-entry-group-tier-a")).toHaveTextContent("No golfer was saved from this tier.");
   });
 
-  it("offers the scoring family's tiebreaker predictions and reports the one picked", async () => {
+  it("offers every guess in the contest's tiebreaker range and reports the one picked", async () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
-    const tiebreaker = strokePlayUi.entryTiebreaker;
+    const tiebreaker = entryTiebreakerUi({ kind: "WINNING_SCORE_TO_PAR", min: -3, max: 2 });
     if (!tiebreaker) {
-      throw new Error("Stroke play asks for a winning score tiebreaker.");
+      throw new Error("A contest with a tiebreaker offers its guesses.");
     }
 
     render(

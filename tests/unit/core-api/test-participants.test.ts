@@ -14,7 +14,7 @@ function row(id: string, price: number, extra: Partial<Group['participants'][num
 function state(contestType: SelectionStateResponse['contestType'], groups: Group[], lineupSummary: SelectionStateResponse['lineupSummary'] = null): SelectionStateResponse {
   return {
     contestId: 'c', contestName: 'Contest', sportEventId: 'e', acceptsPicks: true, contestType, drawnAt: null, rosterSize: 0, status: 'PENDING', myEntryId: null,
-    entries: [], pickHistories: [], availableParticipantIds: [], selectionGroups: groups, isComplete: false, lineupSummary,
+    entries: [], pickHistories: [], availableParticipantIds: [], selectionGroups: groups, isComplete: false, lineupSummary, tiebreakerValue: null, tiebreaker: null,
   };
 }
 

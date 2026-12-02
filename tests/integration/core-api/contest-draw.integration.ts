@@ -27,6 +27,7 @@ import { integrationPlanEntitlements } from '../plan-entitlements';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, coverEvents } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -281,6 +282,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const fixture = await seedRandomDrawContest();
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, fixture.contestId)),
         contestId: fixture.contestId,
         templateId: await contestTemplateId(prisma, fixture.contestId),
         configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },

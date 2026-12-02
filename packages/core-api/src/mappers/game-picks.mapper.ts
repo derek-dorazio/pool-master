@@ -6,7 +6,6 @@
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
 import { finalRoundsOfMatches, matchIsNeutralSite } from '@poolmaster/shared/domain';
 import {
-  GAME_PICKS_TIEBREAKER_MAX,
   type GamePickGameDto,
   type GamePickPreviewGameDto,
   type GamePickPreviewRequest,
@@ -72,7 +71,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     gameCount: view.gameCount,
     tiebreakerMatchId: view.tiebreakerMatchId,
     tiebreakerValue: view.tiebreakerValue,
-    tiebreakerMax: GAME_PICKS_TIEBREAKER_MAX,
+    tiebreaker: view.tiebreaker,
     points: view.points,
     maxPossiblePoints: view.maxPossiblePoints,
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),
@@ -125,7 +124,6 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     pickedCount: preview.pickedCount,
     gameCount: preview.gameCount,
     tiebreakerMatchId: preview.tiebreakerMatchId,
-    tiebreakerMax: GAME_PICKS_TIEBREAKER_MAX,
     games: preview.games.map((game) => toGamePickPreviewGameDto(game, finalRounds)),
   };
 }

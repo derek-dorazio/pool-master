@@ -14,6 +14,7 @@ function template(templateKey: string, overrides: Partial<ContestConfigTemplateD
   return {
     id: `id-${templateKey}`,
     sportLeagueId: NFL,
+    tiebreaker: null,
     coverageMode: 'ALL_LISTED',
     slots: [],
     contestFormat: 'ROSTER',

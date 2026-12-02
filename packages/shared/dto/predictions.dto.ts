@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
+import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { ContestEntryStatus, HomeAway, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '../domain/enums';
 import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
@@ -17,17 +18,14 @@ export const GamePickWriteSchema = z.object({
 }).describe('One game\'s pick as it is saved.');
 export type GamePickWrite = z.infer<typeof GamePickWriteSchema>;
 
-/** The highest tiebreaker guess taken: a final's combined score is well under it in every sport. */
-export const GAME_PICKS_TIEBREAKER_MAX = 999;
-
 export const SaveGamePicksRequestSchema = z.object({
   picks: z.array(GamePickWriteSchema)
     .refine((picks) => new Set(picks.map((pick) => pick.sportEventRoundMatchId)).size === picks.length, {
       error: 'Each game is picked at most once per request.',
     })
     .describe('The picks to save, one per game; may be empty when only the tiebreaker changes. Each replaces the entry\'s pick on that game; the entry\'s other picks are kept, except that in a bracket a later pick that no longer follows from the entry\'s picks is cleared, and in a survivor pool, which takes one pick, the entry\'s pick on another game is cleared. Saved together or not at all, so two confidence values can be swapped, or a whole bracket filled, in one request.'),
-  tiebreakerValue: z.number().int().min(0).max(GAME_PICKS_TIEBREAKER_MAX).nullable().optional()
-    .describe('The event\'s tiebreaker: the total points the entry expects in its tiebreaker game (`tiebreakerMatchId`: a bracket\'s final, a pick\'em week\'s last game), both teams together. Required before submit; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game\'s pick has locked.'),
+  tiebreakerValue: z.number().int().nullable().optional()
+    .describe('The event\'s tiebreaker guess, of what the contest\'s `tiebreaker` names: the total points of its tiebreaker game (`tiebreakerMatchId`: a bracket\'s final, a pick\'em week\'s game its slot names), both teams together. Required before submit when the contest has a tiebreaker; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game\'s pick has locked, 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range.'),
 }).describe('Request payload for saving an entry\'s picks on one event\'s games.');
 export type SaveGamePicksRequest = z.infer<typeof SaveGamePicksRequestSchema>;
 
@@ -121,7 +119,7 @@ export const GamePicksResponseSchema = z.object({
   gameCount: z.number().int(),
   tiebreakerMatchId: z.uuid().nullable().describe('The game whose total points the tiebreaker guesses: a bracket\'s final, a pick\'em week\'s last game by kickoff. Null while there is none.'),
   tiebreakerValue: z.number().int().nullable().describe('The entry\'s tiebreaker for the event, the tiebreaker game\'s total points. Null when not given, and on another team\'s entry until that game\'s picks are revealed.'),
-  tiebreakerMax: z.number().int().describe('The highest tiebreaker a save takes; 0 is the lowest. A higher one is refused with 400.'),
+  tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.'),
   points: z.number().int().nullable().describe('Points so far: a bracket\'s round values and upset bonuses, a pick\'em pick\'s 1 point, or its confidence value, for each correct pick. Null on another team\'s entry until all its picks are revealed.'),
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is.'),
   games: z.array(GamePickGameDtoSchema).describe('The entry slot\'s games in game-number order: a pick\'em or survivor week\'s own slot\'s, a bracket\'s covered rounds\'. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),

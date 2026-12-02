@@ -12,6 +12,7 @@ import type {
   ContestConfiguration,
   ContestConfigurationWrite,
   ContestTemplateSlot,
+  ContestTiebreaker,
   MatchFormat,
   ParticipantContestScoringRule,
   ParticipantContestScoringRuleCreate,
@@ -35,6 +36,7 @@ export class PrismaContestConfigurationRepository
     return memoizedRead(this.prisma, `${ReadMemoKey.contestConfiguration}${contestId}`, async () => {
       const row = await this.prisma.contestConfiguration.findUnique({
         where: { contestId },
+        include: CONFIGURATION_INCLUDE,
       });
       return row ? mapContestConfiguration(row) : null;
     });
@@ -44,20 +46,26 @@ export class PrismaContestConfigurationRepository
     if (contestIds.length === 0) return [];
     const rows = await this.prisma.contestConfiguration.findMany({
       where: { contestId: { in: [...contestIds] } },
+      include: CONFIGURATION_INCLUDE,
     });
     return rows.map(mapContestConfiguration);
   }
 
-  async create(configuration: ContestConfigurationWrite): Promise<ContestConfiguration> {
+  /** Writes a contest's configuration with its own scoring row, the template's tiebreaker copied onto it (#2018). */
+  async create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration> {
     const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.contestConfiguration.create({
       data: {
-        contestId: configuration.contestId,
-        templateId: configuration.templateId,
+        contest: { connect: { id: configuration.contestId } },
+        template: { connect: { id: configuration.templateId } },
         configJson: configuration.configJson,
         minimumEntries: configuration.minimumEntries,
         maxEntriesPerSquad: configuration.maxEntriesPerSquad,
         totalPrizePoolAmount: configuration.totalPrizePoolAmount,
+        scoringConfiguration: {
+          create: tiebreaker === null ? {} : { tiebreaker: { create: { kind: tiebreaker.kind, min: tiebreaker.min, max: tiebreaker.max } } },
+        },
       },
+      include: CONFIGURATION_INCLUDE,
     }));
     return mapContestConfiguration(row);
   }
@@ -85,6 +93,7 @@ export class PrismaContestConfigurationRepository
           totalPrizePoolAmount: updates.totalPrizePoolAmount,
         }),
       },
+      include: CONFIGURATION_INCLUDE,
     }));
     return mapContestConfiguration(row);
   }
@@ -215,6 +224,18 @@ export class PrismaParticipantContestScoringRuleRepository
   }
 }
 
+/** A scoring configuration's tiebreaker, read with its owner (#2018). */
+const SCORING_INCLUDE = { tiebreaker: { select: { kind: true, min: true, max: true } } } as const;
+const CONFIGURATION_INCLUDE = { scoringConfiguration: { include: SCORING_INCLUDE } } as const;
+
+interface ScoringConfigurationRow {
+  tiebreaker: ContestTiebreaker | null;
+}
+
+function mapTiebreaker(scoring: ScoringConfigurationRow): ContestTiebreaker | null {
+  return scoring.tiebreaker === null ? null : { kind: scoring.tiebreaker.kind, min: scoring.tiebreaker.min, max: scoring.tiebreaker.max };
+}
+
 function mapContestConfiguration(row: {
   id: string;
   contestId: string;
@@ -223,6 +244,7 @@ function mapContestConfiguration(row: {
   minimumEntries: number | null;
   maxEntriesPerSquad: number | null;
   totalPrizePoolAmount: number | null;
+  scoringConfiguration: ScoringConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
 }): ContestConfiguration {
@@ -236,6 +258,7 @@ function mapContestConfiguration(row: {
     minimumEntries: row.minimumEntries ?? undefined,
     maxEntriesPerSquad: row.maxEntriesPerSquad ?? undefined,
     totalPrizePoolAmount: row.totalPrizePoolAmount ?? undefined,
+    tiebreaker: mapTiebreaker(row.scoringConfiguration),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -263,7 +286,10 @@ interface TemplateSlotDefinitionRow extends SlotPlaceRow {
 }
 
 /** What every template read joins: the slot definitions it covers (#2010). The event page adapter maps its offers' templates with it too. */
-export const TEMPLATE_INCLUDE = { slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } } } as const;
+export const TEMPLATE_INCLUDE = {
+  slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
+  scoringConfiguration: { include: SCORING_INCLUDE },
+} as const;
 
 function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
   return {
@@ -291,6 +317,7 @@ export function mapContestConfigTemplate(row: {
   isDefault: boolean;
   active: boolean;
   configJson: unknown;
+  scoringConfiguration: ScoringConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
 }): ContestConfigTemplate {
@@ -307,6 +334,7 @@ export function mapContestConfigTemplate(row: {
     isDefault: row.isDefault,
     active: row.active,
     configJson: ContestRulesWithEntryLimitSchema.parse(row.configJson),
+    tiebreaker: mapTiebreaker(row.scoringConfiguration),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

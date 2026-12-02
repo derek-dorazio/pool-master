@@ -44,15 +44,12 @@ export const bracketPredictionEngine: PredictionEngine = {
       : null;
   },
 
-  findWeekIssues({ gameMatchIds, predictions, tiebreakerValue }) {
+  findWeekIssues({ gameMatchIds, predictions }) {
     const issues: PredictionIssue[] = [];
     const games = new Set(gameMatchIds);
     const pickedCount = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId)).length;
     if (pickedCount < games.size) {
       issues.push({ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount, gameCount: games.size });
-    }
-    if (tiebreakerValue === null) {
-      issues.push({ kind: PredictionIssueKind.TIEBREAKER_MISSING });
     }
     return issues;
   },

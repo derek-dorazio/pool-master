@@ -100,7 +100,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
     savedTiebreaker: gamePicks.tiebreakerValue,
     submitFallback: 'We could not submit this bracket. Please try again.',
     submits,
-    tiebreakerMax: gamePicks.tiebreakerMax,
+    tiebreaker: gamePicks.tiebreaker,
     writes: { saveMutation, submitMutation, tiebreakerDraft },
   });
   const pickError = isTiebreakerSave ? null : errorMessage(saveMutation.error, 'We could not save that pick. Please try again.');
@@ -108,7 +108,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   // What still blocks Submit, counting a tiebreaker typed but not yet saved: the button saves it first.
   const hint = stillToPick > 0
     ? `Pick every ${match.one} to submit: ${stillToPick} still to pick.`
-    : (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? 'Enter your tiebreaker to submit.'
+    : gamePicks.tiebreaker !== null && (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? 'Enter your tiebreaker to submit.'
     : canSubmit ? null : SUBMIT_CLOSED;
   const nameEditable = gamePicks.ownEntry && canRenameEntries(contest);
   const status = picksHidden ? null : gamePicks.status;
@@ -182,11 +182,11 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
               testId="bracket-finish"
               title="Name and submit"
             >
-              {canPick ? (
+              {canPick && gamePicks.tiebreaker ? (
                 <TiebreakerNumberField
                   disabled={isFinishing}
                   label={`Tiebreaker · total ${scoreUnit} in the final`}
-                  max={gamePicks.tiebreakerMax}
+                  range={gamePicks.tiebreaker}
                   onChange={setTiebreakerDraft}
                   testId="bracket-tiebreaker-input"
                   text={tiebreakerText}

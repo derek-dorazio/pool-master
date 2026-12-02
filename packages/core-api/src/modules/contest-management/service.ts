@@ -75,6 +75,7 @@ import type {
   OneEventContestType,
   CoverableSeasonSlot,
   SquaresGameChoice,
+  ContestTiebreaker,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_RULES_LIMITS,
@@ -449,7 +450,7 @@ export class ContestManagementService {
       templateId: template.id,
       configJson,
       maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
-    });
+    }, template.tiebreaker);
 
     await syncDerivedScoring(
       configuration,
@@ -1631,6 +1632,7 @@ function buildContestManagementDetail(
     templateId?: string | null;
     configJson?: ContestRules;
     maxEntriesPerSquad?: number | null;
+    tiebreaker: ContestTiebreaker | null;
   },
   sportEvents: ContestManagementSportEventDto[],
   salaryCap: number | null,
@@ -1650,6 +1652,7 @@ function buildContestManagementDetail(
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
     templateId: configuration.templateId ?? null,
+    tiebreaker: configuration.tiebreaker,
     configuration: {
       id: configuration.id,
       contestId: configuration.contestId,
