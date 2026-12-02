@@ -112,7 +112,7 @@ type GolferNames = Pick<PgaPlayerSummary, 'id' | 'display_name'>
 
 function toGolfer(
   player: GolferNames,
-  details: { status: SportEventParticipantStatus; ranking: number | undefined; metadata: ProviderParticipant['metadata'] },
+  details: { status?: SportEventParticipantStatus; ranking: number | undefined; metadata: ProviderParticipant['metadata'] },
 ): ProviderParticipant {
   return {
     externalId: String(player.id),
@@ -139,8 +139,8 @@ export function toFieldParticipants(
     .filter((competitor) => competitor.type === PgaCompetitorType.PLAYER)
     .map((competitor) => {
       const player = requirePlayer('/pga/v2/tournament_competitors', competitor.player, competitor.id);
+      // The competitor list states no status, so the row keeps the one it has (#2356).
       return toGolfer(player, {
-        status: SportEventParticipantStatus.ACTIVE,
         ranking: owgrByPlayerId.get(player.id) ?? undefined,
         metadata: { competitorId: competitor.id },
       });

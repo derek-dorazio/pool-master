@@ -99,14 +99,13 @@ describe('NFL events', () => {
 });
 
 describe('NFL teams', () => {
-  it('makes a team a participant under the feed\'s raw id, as the provider gives it', () => {
+  it('makes a team a participant under the feed\'s raw id, as the provider gives it, with no status the feed does not state', () => {
     const [team] = toNflFieldParticipants([weekFinal]);
     expect(team).toEqual({
       externalId: '25',
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
       name: 'Detroit Lions',
-      status: 'ACTIVE',
       abbreviation: 'DET',
       conference: { providerCode: 'NFC', divisionProviderCode: 'NORTH' },
       metadata: {},

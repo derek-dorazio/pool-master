@@ -3028,8 +3028,9 @@ model SportEventParticipant {
   sportEventId                String                      @map("sport_event_id") @db.Uuid
   /// Source: FK (Participant). Write: ONCE.
   participantId               String                      @map("participant_id") @db.Uuid
-  /// The adapters send ACTIVE for every listed participant (see the findings).
-  /// Source: FEED (the adapter's participant status) | SYSTEM (WITHDRAWN when the feed stops listing a team) | ADMIN (field edit). Write: SYNCED.
+  /// ACTIVE on a new row. A sync writes it only when the feed states a status (#2356); a feed that
+  /// sends none leaves the stored one, an admin's Withdrawn included.
+  /// Source: FEED (a feed field that states a status) | SYSTEM (ACTIVE on creation; WITHDRAWN when the feed stops listing a draft's team) | ADMIN (field edit). Write: SYNCED.
   status                      SportEventParticipantStatus @default(ACTIVE)
   /// The rank that applied to this participant at this event (1 is best) —
   /// seeded from the provider or the sport-league affiliation, then editable.

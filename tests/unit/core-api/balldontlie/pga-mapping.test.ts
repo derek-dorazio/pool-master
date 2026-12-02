@@ -107,7 +107,6 @@ describe('BALLDONTLIE PGA field to participants', () => {
       firstName: 'Scottie',
       lastName: 'Scheffler',
       nationality: 'USA',
-      status: 'ACTIVE',
       ranking: 1,
       metadata: { competitorId: 5103 },
     });

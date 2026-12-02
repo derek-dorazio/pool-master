@@ -75,14 +75,13 @@ describe('a Premier League matchweek as an event', () => {
 });
 
 describe('Premier League teams', () => {
-  it('lists a team under its raw feed id and name, carrying the league\'s keyword', () => {
+  it('lists a team under its raw feed id and name, carrying the league\'s keyword and no status, since the feed states none', () => {
     const [arsenal] = teams2026;
     expect(toEplTeamParticipant(arsenal)).toEqual({
       externalId: '1',
       providerId: 'balldontlie',
       sport: Sport.SOCCER,
       name: 'Arsenal',
-      status: 'ACTIVE',
       abbreviation: 'ARS',
       metadata: {},
     });

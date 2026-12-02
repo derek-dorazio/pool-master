@@ -6,7 +6,7 @@
  * Rounds is the league's session type mappings to say (`sessionRounds`), never this file's.
  */
 
-import { GameSideStatus, Sport, SportEventParticipantStatus, type ProviderSession } from '@poolmaster/shared/domain';
+import { GameSideStatus, Sport, type ProviderSession } from '@poolmaster/shared/domain';
 import type { RaceRunnerUpdate, RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, PROGRESS_BY_STATE, eventStatusOf } from './competition-status';
@@ -82,7 +82,6 @@ export function toF1Driver(driver: F1DriverWithTeam, ranking?: number): Provider
     firstName: driver.first_name ?? undefined,
     lastName: driver.last_name ?? undefined,
     nationality: driver.country_name ?? undefined,
-    status: SportEventParticipantStatus.ACTIVE,
     ranking,
     metadata: {},
   };
