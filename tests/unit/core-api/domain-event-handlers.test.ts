@@ -143,6 +143,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written'],
       PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
       PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores'],
+      CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected'],
     });
   });
 
@@ -829,12 +830,14 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `PLAYER_FIELD_ROWS_WRITTEN` | `rate-league-on-player-field-rows` | `RATE_LEAGUE_PLAYERS` |',
       '| `PLAYER_RATINGS_WRITTEN` | `score-unscored-rating-games` | `SCORE_GAME_PLAYERS` |',
       '| `PLAYER_RATINGS_WRITTEN` | `backfill-rating-box-scores` | `BACKFILL_RATING_BOX_SCORES` |',
+      '| `CONTEST_RESULTS_CORRECTED` | `rebuild-corrected-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
+      '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -876,5 +879,19 @@ describe('recheckEventRemindersJobHandler', () => {
 
     const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe('what follows a Re-settle (18.B)', () => {
+  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+
+  it('rebuilds a re-settled contest\'s boards and tells its commissioners once per contest job that re-settled it', async () => {
+    const event = { type: DomainEventType.CONTEST_RESULTS_CORRECTED, contestId: 'contest-1', seasonSlotId: 'slot-1', resettleJobId: 'job-1' } as const;
+    const jobs = await Promise.all(DOMAIN_EVENT_HANDLERS.CONTEST_RESULTS_CORRECTED.map(async (handler) => handler.jobs(event, context())));
+
+    expect(jobs.flat().map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
+      [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id: 'contest-1' }, 'REBUILD_LEADERBOARDS:CONTEST:contest-1'],
+      [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS, { contestId: 'contest-1', seasonSlotId: 'slot-1', resettleJobId: 'job-1' }, `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:job-1`],
+    ]);
   });
 });

@@ -415,6 +415,31 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     }));
   }
 
+  /**
+   * "Results corrected", from its job (18.B): tells the league's commissioners a root admin
+   * re-settled `slotName` of the contest, each once per contest job that settled it again (`about`). A failure to queue
+   * throws, for its job to retry. Answers how many it queued.
+   */
+  async contestResultsCorrected(contest: Contest, slotName: string, resettleJobId: string): Promise<number> {
+    const [league, members] = await Promise.all([
+      this.deps.leagues.findById(contest.leagueId),
+      activeLeagueMembersWithRoles(this.deps, contest.leagueId),
+    ]);
+    if (!league) {
+      this.skipped('email.contestResultsCorrected.skipped', contest, 'Skipped the results corrected email because its league is gone');
+      return 0;
+    }
+    const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
+    const commissioners = members.filter(({ role }) => role === LeagueRole.COMMISSIONER).map(({ user }) => user);
+    return this.queueEach('CONTEST_RESULTS_CORRECTED', commissioners, (user) => ({
+      to: emailRecipientOf(user),
+      about: resettleJobId,
+      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
+      refs: { contestId: contest.id },
+      data: { userName: formatUserName(user), leagueName: league.name, contestName: contest.name, slotName, leaderboardUrl },
+    }));
+  }
+
   /** The contests with an event besides `sportEventId` that isn't cancelled, so they go on. */
   private async stillToPlay(contests: Contest[], sportEventId: string): Promise<Contest[]> {
     const others = [...new Set(contests.flatMap((contest) => contest.sportEventIds))].filter((id) => id !== sportEventId);

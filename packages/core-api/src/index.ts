@@ -43,6 +43,8 @@ import { SlotTiebreakerService } from './modules/events/slot-tiebreaker-service'
 import { PrismaSlotTiebreakerRepository } from './adapters/prisma-slot-tiebreaker-repository';
 import { SlotStatusService } from './modules/events/slot-status-service';
 import { PrismaSlotStatusRepository } from './adapters/prisma-slot-status-repository';
+import { PrismaContestResettleRepository } from './adapters/prisma-contest-resettle-repository';
+import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
 import { PrismaLeagueChampionshipYearRepository } from './adapters/prisma-league-championship-year-repository';
 import { sportsModule } from './modules/sports/routes';
@@ -285,6 +287,16 @@ export function buildApp(options: BuildAppOptions = {}) {
     eventLifecycle: eventLifecycleService,
     domainEvents,
     findings: syncFindings,
+    logger: app.log,
+  });
+  // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
+  const slotResettles = new SlotResettleService({
+    slots: new PrismaSlotStatusRepository(prisma),
+    resettles: new PrismaContestResettleRepository(prisma),
+    settlement: contestSettlement,
+    findings: syncFindings,
+    domainEvents,
+    jobs: backgroundJobs,
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
@@ -536,8 +548,12 @@ export function buildApp(options: BuildAppOptions = {}) {
       CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
       CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
       CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
+      CONTEST_RESULTS_CORRECTED_EMAILS: (payload) => contestEmailJobs.contestResultsCorrected(payload),
       SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
       SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
+      RESETTLE_SLOT_CONTESTS: (payload) => slotResettles.resettleSlotContests(payload),
+      RESETTLE_CONTEST: (payload, context) => slotResettles.resettleContest(payload, context),
+      CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
       SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
       REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
       SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
@@ -614,6 +630,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     webhookProviderIds,
     slotTiebreakers,
     slotStatuses,
+    slotResettles,
     findings: syncFindings,
   });
   app.register(sportsModule, { prefix: '/api/v1/sports' });

@@ -73,6 +73,10 @@ export const SYSTEM_EMAIL_LABELS: Record<EmailTemplateKey, SystemEmailLabel> = {
     audience: EmailAudience.MEMBERS,
     when: 'A postponement takes a live contest back to open, in place of "Event postponed"',
   },
+  [EmailTemplateKey.CONTEST_RESULTS_CORRECTED]: {
+    audience: EmailAudience.COMMISSIONERS,
+    when: 'A root admin re-settles a slot of a contest after a result in it was corrected',
+  },
   [EmailTemplateKey.EVENT_COMING_UP]: {
     audience: EmailAudience.COMMISSIONERS,
     when: 'An event starts in 7 to 10 days',

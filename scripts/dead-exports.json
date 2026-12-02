@@ -193,6 +193,7 @@
   "own:packages/shared/dto/season-slot-games.dto.ts": 1,
   "own:packages/shared/dto/selections.dto.ts": 7,
   "own:packages/shared/dto/settings.dto.ts": 5,
+  "own:packages/shared/dto/slot-resettle.dto.ts": 1,
   "own:packages/shared/dto/slot-tiebreaker.dto.ts": 2,
   "own:packages/shared/dto/sport-catalog.dto.ts": 36,
   "own:packages/shared/dto/squads.dto.ts": 8,

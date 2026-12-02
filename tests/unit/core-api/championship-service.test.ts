@@ -87,6 +87,23 @@ describe('ChampionshipService (#863)', () => {
     expect(finishes.finishes.map((row) => [row.contestId, row.year])).toEqual([['playoffs', 2025]]);
   });
 
+  it('replaces a re-settled contest\'s finishes with its corrected places, keeps when it first settled, and leaves another contest\'s alone', async () => {
+    const { finishes, service, settle } = build();
+    const firstSettled = new Date('2026-04-13T22:00:00.000Z');
+    await settle('masters', [['eagles', 1], ['birdies', 2]], firstSettled);
+    await settle('pga', [['bogeys', 1]], new Date('2026-05-17T22:00:00.000Z'));
+
+    const written = await service.correctContest({ id: 'masters', leagueId: LEAGUE, cupWeight: CupWeight.NORMAL, championshipYear: 2026 }, NOW, [{ squadId: 'birdies', position: 1 }, { squadId: 'eagles', position: 2 }]);
+
+    expect(written).toBe(2);
+    expect(finishes.finishes.map((row) => [row.contestId, row.squadId, row.place, row.settledAt])).toEqual(expect.arrayContaining([
+      ['pga', 'bogeys', 1, new Date('2026-05-17T22:00:00.000Z')],
+      ['masters', 'birdies', 1, firstSettled],
+      ['masters', 'eagles', 2, firstSettled],
+    ]));
+    expect(finishes.finishes).toHaveLength(3);
+  });
+
   it('writes nothing for a contest nobody placed in', async () => {
     const { finishes, settle } = build();
 

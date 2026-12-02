@@ -201,6 +201,7 @@ describe('EMAIL_CONFIG defaults', () => {
         CONTEST_RESULTS: true,
         CONTEST_EVENT_CHANGED: true,
         CONTEST_REOPENED: true,
+        CONTEST_RESULTS_CORRECTED: true,
         EVENT_COMING_UP: true,
         EVENT_READY_FOR_CONTESTS: true,
         EVENT_WEEKLY_DIGEST: true,

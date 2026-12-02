@@ -19,6 +19,7 @@ export {
   BackgroundJobRunner,
   DISCARD_BACKGROUND_JOB,
   PermanentBackgroundJobError,
+  RunAgainLater,
   readBackgroundJobMaxTasks,
   readBackgroundJobPollMs,
   type BackgroundJobAnswer,

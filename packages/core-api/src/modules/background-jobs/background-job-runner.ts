@@ -18,7 +18,7 @@ import { runWithJobStart, SYSTEM_START } from '../../core/job-start';
 import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
 import { outsideRequest } from '../../core/request-scope';
 import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background-job-payloads';
-import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from './background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from './background-job-outcome';
 
 /** How long after each failed try the next one is due: 1, 5 and 30 minutes, then FAILED. */
 export const BACKGROUND_JOB_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000] as const;
@@ -55,13 +55,14 @@ export interface BackgroundJobContext {
   trigger: JobTrigger;
 }
 
-export { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from './background-job-outcome';
+export { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from './background-job-outcome';
 
 /**
  * One handler per job type, exhaustive, so a new type without a handler fails typecheck. A handler
  * answers what it did (#1861): how many rows it changed, whether it was held back, and anything to
  * keep as its result (#1819). The job keeps it with SUCCEEDED and Activity shows it, unless the
- * handler answers DISCARD_BACKGROUND_JOB: the try did nothing worth a row, and the job is deleted (#1865).
+ * handler answers DISCARD_BACKGROUND_JOB: the try did nothing worth a row, and the job is deleted (#1865),
+ * or RunAgainLater: what it waits on is not done yet, and the job runs again then (18.B).
  */
 export type BackgroundJobHandlers = {
   [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
@@ -79,7 +80,7 @@ export class PermanentBackgroundJobError extends Error {
 }
 
 export interface BackgroundJobRunnerOptions {
-  jobs: Pick<BackgroundJobRepository, 'claimDue' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markFailed' | 'deleteClaimed'>;
+  jobs: Pick<BackgroundJobRepository, 'claimDue' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
   handlers: BackgroundJobHandlers;
   pollMs?: number;
   concurrency?: number;
@@ -280,6 +281,17 @@ export class BackgroundJobRunner {
           action: 'backgroundJobs.discarded',
           data: { ...refs, durationMs: this.now().getTime() - startedAt },
         }, 'Background job succeeded with nothing to keep; its row was deleted');
+        return;
+      }
+      if (outcome instanceof RunAgainLater) {
+        if (!await this.options.jobs.markWaiting(job, { runAt: outcome.at })) {
+          this.lostClaim(job);
+          return;
+        }
+        this.options.logger?.info({
+          action: 'backgroundJobs.waiting',
+          data: { ...refs, runAgainAt: outcome.at.toISOString(), reason: outcome.reason },
+        }, 'Background job is not done yet; it will run again then, and the try does not count');
         return;
       }
       if (!await this.options.jobs.markSucceeded(job, this.now(), outcome)) {

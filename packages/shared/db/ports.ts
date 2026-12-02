@@ -651,6 +651,8 @@ export interface ContestStatusTransition {
   /** When the entry reminder sweep first looks at the contest (#1170): set as it opens. */
   nextReminderAt?: Date;
   endsAt?: Date;
+  /** When settlement completed the contest (18.B): set with its move to COMPLETED. */
+  settledAt?: Date;
   /**
    * The background jobs the move causes, written in its transaction (#1387): given the contests
    * that moved, so a contest already moved by someone else queues nothing.
