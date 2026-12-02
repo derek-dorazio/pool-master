@@ -29,6 +29,7 @@ export interface EventBoxScoreSyncOptions {
   now?: () => Date;
 }
 
+/** Runs an event's box score sync job for its Games that are due. */
 export class EventBoxScoreSync {
   private readonly now: () => Date;
 

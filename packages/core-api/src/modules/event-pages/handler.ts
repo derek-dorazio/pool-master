@@ -25,6 +25,7 @@ async function current<T>(cache: ReadCache<T>, key: string, views: (value: T) =>
   return cache.get(key, now, compute);
 }
 
+/** The event page route handlers; each calls `EventPageService`. */
 export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches) {
   return { listEventPages, getEventPage };
 

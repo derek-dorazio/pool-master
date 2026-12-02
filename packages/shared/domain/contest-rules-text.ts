@@ -22,6 +22,7 @@ const DOLLARS = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 0,
 });
 
+/** A dollar amount as members read it. */
 export function formatDollars(value: number) {
   return DOLLARS.format(value);
 }
@@ -37,6 +38,7 @@ const PICK_EM_MODE_NAMES: Record<PickEmMode, string> = {
   CONFIDENCE: 'Confidence',
 };
 
+/** A pick'em mode's name as members read it. */
 export function formatPickEmModeName(mode: PickEmMode) {
   return PICK_EM_MODE_NAMES[mode];
 }

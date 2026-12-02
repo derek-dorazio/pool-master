@@ -119,6 +119,9 @@ type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents'> & {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
 };
 
+/**
+ * Settles contests and writes their entry standings; the one writer of a contest's final standings.
+ */
 export class ContestSettlementService {
   private readonly logger: LifecycleLogger;
   /** The one writer of a contest's status (#1949). */

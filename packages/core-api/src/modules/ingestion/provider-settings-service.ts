@@ -41,6 +41,7 @@ export interface ProviderSettingsServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns the Providers page's edits to a provider's and its leagues' settings. */
 export class ProviderSettingsService {
   constructor(private readonly deps: ProviderSettingsServiceDeps) {}
 

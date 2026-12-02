@@ -74,6 +74,10 @@ export function isRoundFinished(round: ScoredRound, holes: number | null): boole
   );
 }
 
+/**
+ * Whether a golfer is out of the event: their field row is not active, or they withdrew or were
+ * cut.
+ */
 export function isOutOfEvent(row: SportEventParticipantView): boolean {
   const status = row.standing?.status;
   return (
@@ -95,6 +99,7 @@ export interface UnplayedRoundContext {
   unplayedRoundToPar: number;
 }
 
+/** What scoring needs to fill a golfer's unplayed rounds; built once per event. */
 export function buildUnplayedRoundContext(
   field: readonly SportEventParticipantView[],
   event: UnplayedRoundScoringEvent,
@@ -117,6 +122,9 @@ export function buildUnplayedRoundContext(
   };
 }
 
+/**
+ * A golfer's contest score with unplayed rounds filled by the contest's rule; the one computation.
+ */
 export function scoreGolferForContest(
   row: SportEventParticipantView,
   context: UnplayedRoundContext,

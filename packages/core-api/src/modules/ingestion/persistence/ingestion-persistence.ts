@@ -263,7 +263,7 @@ export class IngestionPersistence {
       include: {
         sportLeagueSeason: { select: { sportLeague: { select: { id: true, participantType: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
         // Each slot's match format (#2008), whether this provider's games reach it by date window
-        // (#1715) or as the rest of its phase (#2154), and the games the events sync placed in it.
+        // (#1715) or as the rest of its phase (#2154), and the games a root admin confirmed in it (#2349).
         slots: {
           select: { seasonSlot: { select: {
             definition: { select: {
@@ -438,8 +438,9 @@ export class IngestionPersistence {
     const onField = fieldFromFeed ? [...mapped] : [...mapped].filter(([participantId]) => existingByParticipantId.has(participantId));
     const plans = onField.map(([participantId, participant]) => {
       const existing = existingByParticipantId.get(participantId);
-      // A feed that sends no seed leaves the row's seed as it is, as ranking below: a bracket seat
-      // a root admin set gives its team its seed (#2182), which a sync must not wipe.
+      // The feed's seed, for a bracket with no seats (the NCAA tournament's, until #2350); a feed
+      // that sends none leaves the row's seed as it is, as ranking below. A seated event's seeds
+      // are its seats' (#2182, 10h.2c.5): its rows hold none, so none is kept.
       const seedNumber = seedsLocked && existing
         ? existing.seedNumber
         : participant.seed ?? existing?.seedNumber ?? null;
@@ -533,8 +534,8 @@ type FieldFeed = Pick<SportEventDetail, 'providerId' | 'externalId' | 'participa
  * - a window holds every game in its dates, other schools' too, so an event playing only window
  *   slots takes no team and no game: its field is the seeds placed on it, which the feed only
  *   refreshes, and its Matches are their bracket;
- * - an event playing a rest-of-phase slot (a season's bowls, its title games) takes the games the
- *   events sync placed in its slots, and its field is those games' teams.
+ * - an event playing a rest-of-phase slot (a season's bowls, its title games) takes the games a
+ *   root admin confirmed in its slots (#2349), and its field is those games' teams.
  */
 function feedOfEvent(
   detail: Pick<SportEventDetail, 'participants' | 'games'>,
@@ -583,7 +584,6 @@ function participantValues(participant: ProviderParticipant) {
     lastName: participant.lastName ?? null,
     nationality: participant.nationality ?? null,
     abbreviation: participant.abbreviation ?? null,
-    photoUrl: participant.photoUrl ?? null,
     status: participant.status === SportEventParticipantStatus.ACTIVE ? ParticipantStatus.ACTIVE : ParticipantStatus.INACTIVE,
   };
 }

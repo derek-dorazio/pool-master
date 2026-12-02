@@ -63,6 +63,9 @@ export interface ProviderSyncFindingServiceDeps {
 /** The findings the sync tick raises on a Game and resolves once the Game no longer holds them (#2013). */
 export type GameFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | typeof ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE;
 
+/**
+ * The one list of sync findings: the sync raises them here and the root admin resolves them here.
+ */
 export class ProviderSyncFindingService {
   constructor(private readonly deps: ProviderSyncFindingServiceDeps) {}
 

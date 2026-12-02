@@ -32,6 +32,7 @@ import { EVERY_GAME_PLAYED, oneEventOf } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
+import { deleteRunParticipants } from './season-seats';
 
 // Super Bowl squares end to end over HTTP (#711): the NFL playoffs test seed loads with its Super
 // Bowl still to play. A commissioner runs a squares contest on it from the NFL's squares preset,
@@ -63,7 +64,7 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
 }
 
 afterAll(async () => {

@@ -39,6 +39,7 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { enterSeedRound, EVERY_GAME_PLAYED, oneEventOf, placeSeedRound, playedSeedEvent } from '../support/sport-test-seed';
 import { fileScoreOn, fileTeamOn, fileWinnerSide, type HomeAwayRead, withHomeAwayRead } from '../support/match-requests';
+import { deleteRunParticipants } from './season-seats';
 
 // One bracket pool and one playoff survivor pool on every playoff league's last-season test seed
 // (#785, #786), through the SDK: the College Football Playoff with its four byes, the NFL reseeded
@@ -127,7 +128,7 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
 }
 
 let admin: RegisteredUserContext;

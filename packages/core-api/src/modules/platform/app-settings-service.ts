@@ -74,6 +74,7 @@ interface GroupEntry {
   invalidRowLoggedFor: number | null;
 }
 
+/** The one owner of every settings group; read settings here, never from env or a copy. */
 export class AppSettingsService {
   private readonly entries = new Map<string, GroupEntry>();
   private readonly repository: PlatformRuntimeConfigRepository;

@@ -258,7 +258,9 @@ places) is the slot's own: those games give the slot its dates, and the first on
 window confirms it. Any game in a window still places the event on its slot, so the event exists
 for its seeds to be placed, but a window holding only other games (a bowl between two unseeded
 schools on the first round's days, or anything before the seeds are placed) takes no dates and
-confirms nothing. Games no window holds are not synced and raise one `GAMES_UNPLACED` INFO finding
+confirms nothing. A window never places a game by its date (#2349): a game in it that is not
+between two of its seeds is placed only where a root admin confirmed it (*The rest of a phase*
+below), or nowhere. Games no slot places are not synced and raise one `GAMES_UNPLACED` INFO finding
 per league and Season, counting only games inside the Season's span, so a waiver covers one
 Season's known bowls and never a later Season's gap (inclusion only: the other bowls share the
 playoff's days). A Season the sync reads with a date-window slot that has no window, or a tentative one,
@@ -279,15 +281,23 @@ conference yet (the field sync writes a team's Season conference, so a new Seaso
 places nothing in them and raises one `CONFERENCE_TEAMS_MISSING` WARNING naming the slots, which
 resolves once each has teams.
 
-**The rest of a phase (#2154).** A slot whose mapping row is `REST_OF_PHASE` takes every game in
-its window that no other slot places, whoever plays it, and is matched after every other slot. Its
-window is its phase's span (NCAA Men's Football's bowls, from the Sunday after Army-Navy to the day
-after the CFP final) or a weekend of title games (its conference championships, in their own
-`POSTSEASON_CONFERENCE` phase). So a CFP game between two seeds on the CFP's field goes to its CFP
-slot, and every other postseason game to the bowls; a CFP game played before the seeds are placed
-goes to the bowls until they are, and the next sync places it in the CFP. These windows may hold
-other slots' windows. A rest-of-phase slot's own games give it its dates and confirm its tentative
-window, as a date-window slot's do. One provider event's games can reach several competitions (a
+**The rest of a phase: confirmed games (#2154, #2349).** A slot whose mapping row is `REST_OF_PHASE`
+(a season's bowls, a weekend of conference title games in their own `POSTSEASON_CONFERENCE` phase)
+holds exactly the games a root admin confirmed on it, never the games its dates hold: a feed that
+names no place for a game (college football's bowls and title games) cannot tell a title game from
+Army-Navy in the same weekend, or a bowl from a CFP game before its seats are set. A root admin, or
+the `set-bracket-seeds` skill through the same API, confirms each slot's games from the published
+schedule (`GET`/`PUT /api/v1/events/season-slots/{seasonSlotId}/games`), choosing from the
+Season's feed games with no code, read from the provider at that moment; the slot's window only
+proposes games (`proposed`). Until then a game is unplaced, under the Season's `GAMES_UNPLACED`
+finding. The next events sync (or Sync now) places exactly the confirmed games, which give the slot
+its dates and confirm its tentative window, and never moves one: a confirmed game whose teams a
+playoff slot's window then seats stays where it was confirmed and raises a
+`GAME_PLACEMENT_CONFLICT` WARNING naming the game, for the root admin to move it by hand. A
+confirmed game whose teams are not both in the slot's conference is unplaced. A slot's games are
+locked once the event playing it is released (409 `SPORT_EVENT_GAMES_LOCKED`). A CFP game is placed
+in its CFP slot only by its seats, so before they are set it is in no slot, and never in the bowls.
+One provider event's games can reach several competitions (a
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
 competition it reaches, and an event never crosses competitions, so a linked event takes only its
 own competition's slots. A competition's `eventGrouping` (#2182) says how its slots form events:
@@ -311,17 +321,17 @@ wrote onto week events, and each import of a slate deletes any other id an event
 slot still holds at that provider (an old week id such as `nfl-2026-week-5`, or
 `nfl-2026-postseason`), since it names nothing (`deleteProviderRefs`).
 
-**A rest-of-phase event's games and field (#2154).** Where the feed names its games (`gameIds` on
-each play), the sync records the games each rest-of-phase slot holds
-(`SportLeagueSeasonCompetitionSlotGameProviderMapping`, one row per game and provider mapping), and
-a later sync that places a game elsewhere moves it: a CFP game the bowls held before its seeds were
-placed leaves the bowls. A field sync then gives each event of the provider event what its slots
-take: an event playing a rest-of-phase slot gets those games, which its Matches are made from, and a
+**A rest-of-phase event's games and field (#2154, #2349).** A root admin's confirmations are the
+rows of `SportLeagueSeasonCompetitionSlotGameProviderMapping`, one per game and provider mapping,
+by the feed's game id (`gameIds` on each play); the events sync reads them and never writes them.
+Migration 037400 deleted the rows earlier syncs wrote by date, so every slot's games are confirmed
+afresh. A field sync then gives each event of the provider event what its slots
+take: an event playing a rest-of-phase slot gets its confirmed games, which its Matches are made from, and a
 field of their teams; an event playing only date-window slots gets no game and no new team (its
 Matches are its seeds' bracket); any other event gets the whole feed. A date-window slot records no
 games. While a rest-of-phase event is a draft, a team on its field with no game left in its slots is
-withdrawn (#2221), so a CFP team the bowls held before the seeds were placed leaves the bowls'
-field with its game; a team whose game comes back is made active again. A released event keeps
+withdrawn (#2221), so a team whose game a root admin takes off the slot leaves its field with its
+game; a team whose game comes back is made active again. A released event keeps
 every row, since a contest may already hold it, and each such team is a `FIELD_TEAM_WITHOUT_GAME`
 WARNING finding on the event, named by its feed id and name (#2223); the field sync that finds the
 team's game back in the slots, or the team withdrawn, resolves it.
@@ -385,7 +395,7 @@ leaves no row.
 |---|---|
 | `participants` | One per feed id per sport league. A feed id no participant of the event's league is mapped to creates a new participant in that league, whatever the site already holds by that name. |
 | `participant_provider_mappings` | The only home of a participant's feed ids (#2040). `provider_id` is the `providers` row. Unique on `(provider_id, external_id, sport_league_id, participant_type)`. Written by the sync, bound by hand, or loaded with test data; no confidence. `last_seen_at` is set on every mapping a field sync matches. |
-| `sport_event_participants` | The field row: active, ranking, seed, odds. A released bracket's seeds are kept. |
+| `sport_event_participants` | The field row: active, ranking, odds, and an unseated bracket's seed (kept once released). A seated event's rows hold no seed: they are read with their Season seats' seeds (#2182). |
 | `sport_league_season_teams` | The Season's team list (#2052, #2182): one row per Season and team, with its conference and division where its conference has them. Each events sync that reads the current Season writes that Season's list from the league's own team list (`getLeagueParticipants`), with no event needed; the provider's list has no Season, so a past or next Season is never written from it, so a bracket's seats can be set from it; a field sync writes its teams' rows too. Its conference and division come from the codes the feed sends with the team, read through the league's `sport_league_conference_provider_mappings` and `sport_league_division_provider_mappings` (a division code is read within its team's conference: the NFL's `EAST`). A moved team's row is updated; nothing is deleted. A league whose mappings name no conference codes (soccer, golf, racing) writes none. The college leagues' conferences have no divisions; basketball's feeds code a conference by its list id, which differs between the men's and women's lists, and football's by its name. NCAA basketball's field comes from the bracket, which names no conference, so its field sync writes no rows yet. |
 
 A participant the site holds by name with no mapping stays beside the new one: merge them, or
@@ -426,7 +436,7 @@ earliest one.
 
 | Event status | Effect |
 |---|---|
-| `DRAFT`, seated postseason | When the event's Season slots have bracket seats (#2182), the bracket is the seats', never the provider's. Each seat takes the field team whose feed seed is its seed, in its seed group's conference (any team of the Season for a league-wide group; a seat only ever holds one of its Season's teams); a seat no field team or more than one claims keeps what it holds. `bracketFromSeats` lays the seats onto the event's rounds: the better seed on side 1 and hosting Game 1 (neither side at a neutral-site slot), a FIXED round with half the matches fed 2n-1 and 2n into n, a same-count round fed into its open side, RESEEDED rounds, play-ins and third place left unlinked. Seats the rule cannot read raise a `BRACKET_SEATS_UNREADABLE` error finding and nothing loads. Seeds are never derived: where the feed sends none, the seat stays empty, a `BRACKET_SEATS_EMPTY` warning stays open once the field is loaded, the `SEATS_FILLED` ready check holds the release inside the league's automatic release window, and a root admin sets the seat from the published bracket, per Season slot and before the event exists if need be (`PUT /events/season-slots/:seasonSlotId/bracket-seats`, the `set-bracket-seeds` skill). A seat an admin set stands while the feed gives its team no seed. A synced event's field seeds are the feed's alone: the field grid refuses a seed change (`SPORT_EVENT_SEEDS_FROM_FEED`). |
+| `DRAFT`, seated postseason | When the event's Season slots have bracket seats (#2182), the bracket is the seats', never the provider's. No sync seats a team: a root admin sets each seat, keyed in, pasted, or loaded from a provider that sends seeds (a seat only ever holds one of its Season's teams, and a team one seat of the Season's competition). The field rows are read with their seats' seeds; none is written onto them. `bracketFromSeats` lays the seats onto the event's rounds: the better seed on side 1 and hosting Game 1 (neither side at a neutral-site slot), a FIXED round with half the matches fed 2n-1 and 2n into n, a same-count round fed into its open side, RESEEDED rounds, play-ins and third place left unlinked. Seats the rule cannot read raise a `BRACKET_SEATS_UNREADABLE` error finding and nothing loads. Seeds are never derived: where the feed sends none, the seat stays empty, a `BRACKET_SEATS_EMPTY` warning stays open once the field is loaded, the `SEATS_FILLED` ready check holds the release inside the league's automatic release window, and a root admin sets the seat from the published bracket, per Season slot and before the event exists if need be (`PUT /events/season-slots/:seasonSlotId/bracket-seats`, the `set-bracket-seeds` skill). The field grid refuses a seed change on a seated event (`SPORT_EVENT_SEEDS_FROM_SEATS`) and on any synced one (`SPORT_EVENT_SEEDS_FROM_FEED`). |
 | `DRAFT`, other | When the provider's pairings or bracket differ (or none is stored), they replace the stored ones through `loadBracket`. Otherwise matches are kept and take the provider's kickoff, and where each side plays Game 1. |
 | Released, not finished | Pairings stay fixed. Unstarted matches take moved kickoffs. A reseeded round is placed by the server's own reseed when the provider pairs the same teams. Anything else is logged for an admin. |
 | `COMPLETED`, `CANCELLED` | Nothing. |

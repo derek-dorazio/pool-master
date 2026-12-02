@@ -9,6 +9,7 @@ import { expectDefined } from '../support/expect-defined';
 import { oneEventOf } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
+import { deleteRunParticipants } from './season-seats';
 
 // A test seed's results go in as its games are played (#1720): the load leaves every game still to
 // kick off open, so a squares board or a pick can still be made on it, and a later run catches the
@@ -35,7 +36,7 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
 }
 
 afterAll(async () => {

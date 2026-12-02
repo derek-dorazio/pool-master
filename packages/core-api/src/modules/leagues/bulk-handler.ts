@@ -11,6 +11,7 @@ import type { BulkService, CsvImportRow } from './bulk-service';
 import { BulkOperationError } from './bulk-service';
 import { sendError } from '../../core/error-handler';
 
+/** The member import route handlers; each calls `BulkService`. */
 export function createBulkHandlers(bulkService: BulkService) {
   return {
     importMembers,

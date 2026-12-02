@@ -36,8 +36,8 @@ export function participantsModule(fastify: FastifyInstance, opts: DomainEventsM
 
   const handler = createParticipantHandlers(participantService);
 
-  // A write here changes what every event's field shows of a participant (#1163): its name,
-  // photo or status. Rare enough to forget every event field this container read.
+  // A write here changes what every event's field shows of a participant (#1163): its name
+  // or status. Rare enough to forget every event field this container read.
   fastify.addHook('onSend', async (request, _reply, payload) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') eventFieldCache.clear();
     return payload;

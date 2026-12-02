@@ -65,6 +65,7 @@ export interface ActivityJob {
   sportEvent: ActivityScopeName | null;
 }
 
+/** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
     jobs: Pick<BackgroundJobRepository, 'findActivity'>;

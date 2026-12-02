@@ -7,6 +7,7 @@ import {
   type ContestManagementService,
 } from './service';
 
+/** The contest setup route handlers; each calls `ContestManagementService`. */
 export function createContestManagementHandlers(
   contestManagementService: ContestManagementService,
 ) {

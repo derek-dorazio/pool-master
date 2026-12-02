@@ -80,6 +80,7 @@ export interface SportLeagueProfileIds {
   platformPricingProfileId: string;
 }
 
+/** Owns sport leagues and their participants' membership and ranking. */
 export class SportLeagueService {
   constructor(private readonly deps: SportLeagueServiceDeps) {}
 

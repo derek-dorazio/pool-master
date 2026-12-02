@@ -16,6 +16,7 @@ const ENGINE_BY_CONTEST_TYPE: Readonly<Record<PredictionContestType, PredictionE
   [ContestType.SURVIVOR]: survivorPredictionEngine,
 };
 
+/** A prediction contest type's engine; the one lookup. */
 export function getPredictionEngine(contestType: PredictionContestType): PredictionEngine {
   return ENGINE_BY_CONTEST_TYPE[contestType];
 }

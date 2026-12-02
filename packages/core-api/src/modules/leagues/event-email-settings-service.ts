@@ -17,6 +17,7 @@ export interface LeagueEventEmailSettingsServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns how a league's commissioners hear about upcoming events. */
 export class LeagueEventEmailSettingsService {
   constructor(private readonly deps: LeagueEventEmailSettingsServiceDeps) {}
 

@@ -52,7 +52,8 @@ export interface SeasonSeatChange {
 /**
  * The first reason a root admin's changes to a Season slot's seats cannot stand, or null when they
  * can (#2053): every seat is the slot's, every team one of the Season's in the seat's group, and
- * after the changes no team holds two of the competition's seats.
+ * after the changes no team holds two of the competition's seats this Season (its real seats, or a
+ * test slot's own).
  */
 export function seasonSeatChangeProblem(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[]): SeatChangeProblem | null {
   const seatOf = new Map(data.seats.map((seat) => [seat.seatId, seat]));

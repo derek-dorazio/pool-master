@@ -29,6 +29,7 @@ import {
   toProviderSyncRunDto,
 } from '../../mappers';
 
+/** The ingestion route handlers; each calls its service. */
 export function createIngestionHandlers(
   ingestionService: IngestionService,
   providerSettings: ProviderSettingsService,

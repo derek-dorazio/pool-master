@@ -595,6 +595,7 @@ enum PrismaProviderSyncFindingKind {
   BRACKET_SEATS_EMPTY
   BRACKET_SEATS_UNREADABLE
   PLAYER_RATING_HISTORY_MISSING
+  GAME_PLACEMENT_CONFLICT
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -699,10 +700,6 @@ model User {
   /// How the account signs in. Sign-up sets EMAIL; no other path sets another value today.
   /// Source: SYSTEM (sign-up). Write: ONCE.
   authProvider UserAuthProvider? @map("auth_provider")
-  /// The sign-in provider's id for the account. No code writes it today; it stays null.
-  /// PENDING REFACTOR #2363: dropped; do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  authId       String?           @map("auth_id")
   /// Platform administrator. The platform always keeps at least one.
   /// Source: ADMIN (grant or revoke root admin). Write: UPDATED.
   isRootAdmin  Boolean           @default(false) @map("is_root_admin")
@@ -1752,13 +1749,6 @@ model Participant {
   /// HEALTHY at creation; no sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
   injuryStatus     Json                    @default("{\"status\": \"HEALTHY\"}") @map("injury_status")
-  /// PENDING REFACTOR #2362: dropped, no provider sends a photo and no screen shows one; do not copy or extend.
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
-  photoUrl         String?                 @map("photo_url")
-  /// No caller writes it.
-  /// PENDING REFACTOR #2362: dropped; do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  photoLastUpdated DateTime?               @map("photo_last_updated") @db.Timestamptz
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
   /// the one participant a provider-synced league takes without a feed id. It joins only a test
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.
@@ -1868,10 +1858,11 @@ model SportLeagueSeasonTeam {
   participantId       String   @map("participant_id") @db.Uuid
   /// PENDING REFACTOR #2336: conference becomes optional, so a league with no conferences has Season
   /// team rows. Do not copy or extend.
-  /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping). Write: SYNCED.
+  /// The Season team PUT sets it for a league the team sync does not fill (test data); on a synced league the next team sync wins.
+  /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping) | ADMIN (the Season team PUT). Write: SYNCED.
   conferenceId        String   @map("conference_id") @db.Uuid
   /// Null where the conference has no divisions, or the feed names none.
-  /// Source: FEED (the team's division, through SportLeagueConferenceDivisionProviderMapping). Write: SYNCED.
+  /// Source: FEED (the team's division, through SportLeagueConferenceDivisionProviderMapping) | ADMIN (the Season team PUT). Write: SYNCED.
   divisionId          String?  @map("division_id") @db.Uuid
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -2801,14 +2792,6 @@ model ContestEntryPick {
   entryId                 String   @map("entry_id") @db.Uuid
   /// Source: FK (SportEventParticipant; the member's pick, or the random draw's). Write: ONCE.
   sportEventParticipantId String   @map("sport_event_participant_id") @db.Uuid
-  /// No code writes it: a pick's tier is read from the field row's valuation.
-  /// PENDING REFACTOR #2361: dropped; do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  tier                    String?  @db.VarChar(50)
-  /// No code writes it: a pick's price is read from the field row's valuation.
-  /// PENDING REFACTOR #2361: dropped; do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  cost                    Decimal? @db.Decimal(12, 2)
   /// True for a random draw's picks.
   /// Source: SYSTEM. Write: ONCE.
   isAutoPicked            Boolean  @default(false) @map("is_auto_picked")
@@ -3044,9 +3027,11 @@ model SportEventParticipant {
   ranking                     Int?
   /// Source: FEED (the adapter's odds for this event) | ADMIN (field edit). Write: SYNCED.
   oddsToWin                   Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
-  /// PENDING REFACTOR #2182 (10h.2c.5): a seated event's seed is stored only on the Season seat and
-  /// read from it; the seat-to-field copy and the field-row seed edit go. Do not copy or extend.
-  /// Source: FEED (the NCAA tournament adapter's seed, an unseated bracket; #2350) | COPY (SportLeagueSeasonCompetitionSlotBracketSeat, by the seat write) | ADMIN (field edit). Write: SYNCED.
+  /// An unseated bracket's seed only: a seated event's field rows read theirs from their Season
+  /// seats and hold none here (10h.2c.5).
+  /// PENDING REFACTOR #2182 (after #2350): the column goes once the NCAA tournament has seats, and
+  /// the SEEDS_PRESENT release check with it (SEATS_FILLED is then the one seed check). Do not copy or extend.
+  /// Source: FEED (the NCAA tournament adapter's seed; #2350) | ADMIN (field edit, an unseated test event). Write: SYNCED.
   seedNumber                  Int?                        @map("seed_number")
   /// A player row's team row in the same event (#2025): set only on a player row, built in a
   /// league with a Clutch Card template. Null on a team row and on an individual sport's row.
@@ -3224,16 +3209,6 @@ model SportEventRoundMatchGame {
   /// say NONE for home or away.
   /// Source: COPY (SportLeagueCompetitionSlot.isNeutralSite) | ADMIN (match edit, applied to every Game of the match). Write: UPDATED.
   isNeutralSite              Boolean           @default(false) @map("is_neutral_site")
-  /// Where the game is played (#2047): its arena or stadium, and its city. A series moves between
-  /// both sides' homes, so each Game has its own. Null until a feed sends one; a golf tournament's
-  /// course stays on its event. No writer sets it today.
-  /// PENDING REFACTOR #2348: the column is dropped (never written; no feed sends it). Do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  venue                      String?           @db.VarChar(500)
-  /// No writer sets it today.
-  /// PENDING REFACTOR #2348: the column is dropped (never written; no feed sends it). Do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  location                   String?           @db.VarChar(500)
   /// Source: FEED (game status) | ADMIN (test slots). Write: SYNCED.
   status                     PrismaMatchStatus @default(SCHEDULED)
   /// When the game was last written COMPLETED; null for any other status. A match's and a
@@ -4539,8 +4514,9 @@ model SportLeagueSeasonCompetitionSlot {
   /// The target of a Season bracket seat's composite key, which keeps the seat's definition seat on
   /// the Season slot's own definition.
   @@unique([sportLeagueCompetitionSlotId, id], map: "sport_league_season_competition_slots_definition_id_key")
-  /// The bracket seats' Season slot key: a seat's Season slot is its definition's in its Season.
-  @@unique([sportLeagueSeasonId, sportLeagueCompetitionSlotId, id], map: "sport_league_season_competition_slots_season_definition_id_key")
+  /// The bracket seats' Season slot key: a seat's Season slot is its definition's in its Season,
+  /// with the slot's Season competition and test flag the seat copies (10h.2c.5).
+  @@unique([sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionId, isTestData, id], map: "sport_league_season_competition_slots_seat_target_key")
   @@index([sportLeagueSeasonId, sportLeagueSeasonCompetitionId], map: "sport_league_season_competition_slots_season_competition_idx")
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
@@ -4566,6 +4542,14 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   /// The Season slot's Season, so the seat's team is one of that Season's teams (#2053).
   /// Source: COPY (SportLeagueSeasonCompetitionSlot.sportLeagueSeasonId). Write: ONCE.
   sportLeagueSeasonId                String   @map("sport_league_season_id") @db.Uuid
+  /// The Season slot's Season competition, so a team's seat is one row per Season competition
+  /// (10h.2c.5): the pair (Season, competition) goes through the table that holds it (#2335).
+  /// Source: COPY (SportLeagueSeasonCompetitionSlot.sportLeagueSeasonCompetitionId). Write: ONCE.
+  sportLeagueSeasonCompetitionId     String   @map("sport_league_season_competition_id") @db.Uuid
+  /// The Season slot is a test slot, whose seats are a test event's own: only real seats are held
+  /// to one per team per Season competition (10h.2c.5).
+  /// Source: COPY (SportLeagueSeasonCompetitionSlot.isTestData). Write: ONCE.
+  isTestData                         Boolean  @map("is_test_data")
   /// The definition seat this is the Season's copy of.
   /// Source: FK (SportLeagueCompetitionSlotBracketSeat). Write: ONCE.
   definitionSeatId                   String   @map("definition_seat_id") @db.Uuid
@@ -4589,8 +4573,10 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  /// Through the Season and the definition slot, so the Season slot is one of that definition's in the seat's Season.
-  seasonSlot     SportLeagueSeasonCompetitionSlot      @relation(fields: [sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, sportLeagueCompetitionSlotId, id], onDelete: Cascade, map: "sport_league_season_slot_bracket_seats_season_slot_fkey")
+  /// Through the Season, the definition slot, the Season competition and the test flag, so the
+  /// Season slot is one of that definition's in the seat's Season, and the seat's copies of its
+  /// Season competition and test flag are the slot's own.
+  seasonSlot     SportLeagueSeasonCompetitionSlot      @relation(fields: [sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionId, isTestData, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionId, isTestData, id], onDelete: Cascade, map: "sport_league_season_slot_bracket_seats_season_slot_fkey")
   /// Through the competition and definition slot, so the definition seat is on the same slot.
   definitionSeat SportLeagueCompetitionSlotBracketSeat @relation(fields: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId, definitionSeatId], references: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_definition_seat_fkey")
   /// Through the competition, so the group is the slot's own competition's.
@@ -4601,9 +4587,13 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   @@unique([sportLeagueSeasonCompetitionSlotId, definitionSeatId], map: "sport_league_season_slot_bracket_seats_definition_key")
   @@unique([sportLeagueSeasonCompetitionSlotId, seedGroupId, seed], map: "sport_league_season_slot_bracket_seats_seed_key")
   @@unique([sportLeagueSeasonCompetitionSlotId, matchNumber, startingSideNumber], map: "sport_league_season_slot_bracket_seats_side_key")
+  /// A team holds one real seat per Season competition: the partial unique index
+  /// `sport_league_season_slot_bracket_seats_competition_team_key` on
+  /// (sport_league_season_competition_id, season_team_id) WHERE NOT is_test_data, which the
+  /// migration adds and Prisma cannot declare (10h.2c.5). A test slot's seats are held only by the key below.
   @@unique([sportLeagueSeasonCompetitionSlotId, seasonTeamId], map: "sport_league_season_slot_bracket_seats_team_key")
   @@index([sportLeagueCompetitionId, sportLeagueCompetitionSlotId, definitionSeatId], map: "sport_league_season_slot_bracket_seats_definition_seat_idx")
-  @@index([sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId], map: "sport_league_season_slot_bracket_seats_season_slot_idx")
+  @@index([sportLeagueSeasonId, sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionId, isTestData, sportLeagueSeasonCompetitionSlotId], map: "sport_league_season_slot_bracket_seats_season_slot_idx")
   @@index([sportLeagueSeasonId, seasonTeamId], map: "sport_league_season_slot_bracket_seats_season_team_idx")
   @@index([sportLeagueCompetitionId, seedGroupId], map: "sport_league_season_slot_bracket_seats_seed_group_idx")
   @@map("sport_league_season_competition_slot_bracket_seats")
@@ -4637,16 +4627,16 @@ model SportLeagueSeasonCompetitionSlotProviderMapping {
   @@map("sport_league_season_competition_slot_provider_mappings")
 }
 
-/// A provider's game the events sync placed in a Season slot (#2154): placement is worked out once,
-/// by the sync, and the field sync gives an event only its slots' games and their teams. A game sits
-/// in one slot per provider mapping; a later sync that places it elsewhere (a CFP game the bowls held
-/// until its seeds were placed) moves it.
-/// Definitive for: which Season slot a provider's game is placed in.
+/// A provider's game a root admin confirmed on a Season slot (#2154, #2349): a game whose feed names
+/// no place for it (a bowl, a conference title game) is placed only so, never by its date, and the
+/// field sync gives an event only its slots' games and their teams. A game sits in one slot per
+/// provider mapping, and the sync never moves it; only a root admin's next confirmation does.
+/// Definitive for: which Season slot a provider's game with no code is placed in.
 model SportLeagueSeasonCompetitionSlotGameProviderMapping {
   id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                      String   @map("sport_league_id") @db.Uuid
-  /// Source: COMPUTED (the events sync's placement of the game in a slot). Write: SYNCED.
+  /// Source: ADMIN (a root admin confirms the slot's games, by hand or through the skill). Write: UPDATED.
   sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId       String   @map("sport_league_provider_mapping_id") @db.Uuid

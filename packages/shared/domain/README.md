@@ -91,6 +91,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Season slot status and dates, Season competition status | `SlotStatusService` (`events/slot-status-service.ts`) |
 | A slot's tiebreaker game | `SlotTiebreakerService` (`events/slot-tiebreaker-service.ts`) |
 | Season bracket seats | `BracketSeatService` (`events/bracket-seat-service.ts`) |
+| A seated event's playoff seeds (read from its Season seats; a field row holds none) | `readSeatSeeds` (`packages/core-api/src/adapters/seat-seeds.ts`), which every field read and the League page's event facts call |
 | Events, matches, Games and fields from the feed | the sync (`ingestion/core/sync-orchestrator.ts`, `ingestion/persistence/ingestion-persistence.ts`) |
 | Head-to-head results and standings | `MatchResultService` (`scoring-families/head-to-head/match-result-service.ts`) |
 | Golf results and standings | `StrokePlayResultService` (`scoring-families/stroke-play/stroke-play-result-service.ts`) |

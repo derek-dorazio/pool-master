@@ -4,6 +4,10 @@ import { toChampionshipCalendarResponse, toChampionshipDto, toChampionshipYearDt
 import type { ChampionshipCalendarService } from './calendar-service';
 import { ChampionshipLeagueNotFoundError, type ChampionshipService } from './service';
 
+/**
+ * The championship and calendar route handlers; each calls its service and holds no rule of its
+ * own.
+ */
 export function createChampionshipHandlers(service: ChampionshipService, calendar: ChampionshipCalendarService) {
   return { listChampionshipYears, getChampionship, getChampionshipCalendar };
 

@@ -310,6 +310,10 @@ export interface LeaderboardRead<Board> {
   board: Board;
 }
 
+/**
+ * Owns a contest's creation, reads, updates and deletion, and its entries; status moves go through
+ * `ContestLifecycle`.
+ */
 export class ContestService {
   private readonly logger: LifecycleLogger;
   private readonly appBaseUrl: string;

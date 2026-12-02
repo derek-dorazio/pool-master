@@ -11,6 +11,7 @@ import {
   type CupService,
 } from './service';
 
+/** The cup route handlers; each calls `CupService`. */
 export function createCupHandlers(service: CupService) {
   return { listCups, listCupSeasons, getCup, getCupSquadPoints, getCupProjection, crownCup };
 

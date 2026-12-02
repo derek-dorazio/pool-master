@@ -24,6 +24,7 @@ import {
   toTokenRefreshResponse,
 } from '../../mappers';
 
+/** The auth route handlers; each calls `AuthService` and holds no rule of its own. */
 export function createAuthHandlers(
   authService: AuthService,
   passwordResetService: PasswordResetService,

@@ -68,6 +68,7 @@ export interface PasswordChangeRequest {
   currentRefreshToken?: string | null;
 }
 
+/** The one implementation of each `User` operation, for every caller. */
 export class UserService {
   constructor(
     private readonly users: UserRepository,

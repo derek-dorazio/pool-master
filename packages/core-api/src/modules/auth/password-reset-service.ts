@@ -64,6 +64,7 @@ export interface PasswordResetServiceDeps {
   confirmsPerMinute?: number;
 }
 
+/** Owns password recovery: the reset link, its token and setting the new password. */
 export class PasswordResetService {
   private readonly now: () => Date;
   private readonly requestLimiter: SlidingWindowRateLimiter;

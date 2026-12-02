@@ -95,6 +95,10 @@ export type { EventFieldReads } from './event-field-reader';
 /** Where a tier move in a field save lands in the slot's set. */
 type TierMove = { sportEventSlotTierId: string; tierOrderIndex: number };
 
+/**
+ * Owns an event's field: the one read of field rows every screen uses, and a root admin's field
+ * edits.
+ */
 export class SportEventParticipantService implements EventFieldReads {
   /** The field's reads (#1163, #1315), which the contest and email readers are built with alone. */
   private readonly fieldReader: EventFieldReader;
@@ -160,7 +164,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * SPORT_EVENT_TIERS_LOCKED, #431), and neither does a seed on an event played as a bracket,
    * whose upset bonus reads the seeds as they stood at release (409 SPORT_EVENT_SEEDS_LOCKED,
    * #698). A synced event's seeds come only from its feed (409 SPORT_EVENT_SEEDS_FROM_FEED,
-   * #2182). A seed sent unchanged is not a change.
+   * #2182), and a seated event's only from its Season seats (409 SPORT_EVENT_SEEDS_FROM_SEATS,
+   * 10h.2c.5). A seed sent unchanged is not a change.
    */
   async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[]): Promise<SportEventParticipantView[]> {
     const event = await this.requireEvent(sportEventId);
@@ -177,6 +182,16 @@ export class SportEventParticipantService implements EventFieldReads {
       throw new SportEventError(
         `Sport event ${sportEventId} takes its seeds from its feed; set a missing seed as a bracket seat.`,
         'SPORT_EVENT_SEEDS_FROM_FEED',
+        409,
+      );
+    }
+    // A seated event's seeds live only on its Season seats (10h.2c.5): a test event seats its teams
+    // through the Season seat PUT too.
+    if (reseeded.length > 0 && await this.deps.field.isSeated(sportEventId)) {
+      this.deps.logger?.warn({ sportEventId, reseeded: reseeded.length }, 'Refused a seed change on a seated event: its seeds are its seats\'');
+      throw new SportEventError(
+        `Sport event ${sportEventId} takes its seeds from its Season bracket seats; set them there.`,
+        'SPORT_EVENT_SEEDS_FROM_SEATS',
         409,
       );
     }

@@ -50,8 +50,6 @@ export const ParticipantDtoSchema = z.object({
   abbreviation: z.string().nullable().optional().describe('A team\'s abbreviation as its feed sends it (KC); null for a player and for a team its feed gives none. A player\'s team and position are their roster row\'s.'),
   status: ParticipantStatusDtoSchema.describe('Current participant lifecycle or availability status.'),
   injuryStatus: ParticipantInjuryStatusDtoSchema,
-  photoUrl: z.string().nullable().optional().describe('Optional participant image URL.'),
-  photoLastUpdated: DateTimeSchema.optional().describe('When the participant image metadata was last refreshed.'),
   // Kept so a stored leaderboard keeps its shape across a deploy (rules/service-rules.md *Response Rules*).
   externalIds: StringRecordSchema.describe('Deprecated (#2040): always empty. A participant\'s feed ids are its provider mappings.'),
   createdAt: DateTimeSchema.describe('When the participant record was created.'),
@@ -105,7 +103,6 @@ export const UpdateParticipantRequestSchema = z.object({
   status: ParticipantStatusDtoSchema.optional().describe('Participant lifecycle or availability status.'),
   ranking: z.number().int().nullable().optional().describe('Rank in the sport league; null unranks.'),
   injuryStatus: ParticipantInjuryStatusDtoSchema.optional(),
-  photoUrl: z.string().optional().describe('Participant image URL.'),
 }).describe('Fields to change on a participant. Omitted fields keep their current values.');
 export type UpdateParticipantRequest = z.infer<typeof UpdateParticipantRequestSchema>;
 

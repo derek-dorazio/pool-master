@@ -49,6 +49,7 @@ export class ContestDrawEntriesChangedError extends Error {
   }
 }
 
+/** The one insert path for roster picks and draws; never create a pick row directly. */
 export class ContestEntryPickService {
   constructor(
     private readonly prisma: PrismaClient,
