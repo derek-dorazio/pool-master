@@ -3171,7 +3171,7 @@ model SportEventRoundMatchSide {
   /// Source: FEED (the game's teams) | COMPUTED (the bracket seats, or the winner of the feeding match) | ADMIN (test events). Write: UPDATED.
   sportEventParticipantId String?                @map("sport_event_participant_id") @db.Uuid
   /// Points spread on side 1; half points at most. A pick'em contest scored against the spread reads it.
-  /// No sync writes it.
+  /// PENDING FEED: no source sends spreads; the template is off until one does (#2360).
   /// Source: ADMIN (match edit). Write: UPDATED.
   spread                  Decimal?               @db.Decimal(4, 1)
   /// Source: COMPUTED (the head-to-head result writer, from the Games). Write: UPDATED.

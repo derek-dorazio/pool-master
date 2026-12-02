@@ -310,7 +310,9 @@ keeps that seed's team rankings. Like the playoffs, each week is moved forward, 
 it as [`EVENT-SETUP-PROCEDURES.md`](EVENT-SETUP-PROCEDURES.md) *Cancelling an event or a game*
 says.
 
-The seed carries no spreads. To try a pool scored against the spread (#720), set each game's
+The seed carries no spreads, and the against-the-spread setups are switched off until a feed
+sends them (#2360). To try a pool scored against the spread (#720) on a test event, switch a setup
+back on in the contest setups screen and set each game's
 spread first with *Set spread* on its row of the Rounds and matches tab: the home team's spread in half
 points, such as -3.5 for a favourite. Create contest refuses such a pool on a week with any game
 still unspread. A game's spread can change until an entry picks it.
