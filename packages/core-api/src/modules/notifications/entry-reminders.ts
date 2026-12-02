@@ -307,6 +307,7 @@ export class EntryReminders implements DueNotifications {
         .filter((scope) => scope.subjectId === slot.contestSeasonSlotId)
         .map(({ sportEvent, entrySlotId, subjectId, coverage }) => ({
           contest, rules, coverage, sportEvent, entrySlotId, subjectId, closesAt,
+          // Whole hours left, for the email only: not one of the reminder offsets.
           hours: Math.floor((closesAt.getTime() - now.getTime()) / HOUR_MS),
           openedSlotName: slotLabel(slot),
           entriesOpen,
