@@ -391,6 +391,13 @@ describe('Event page syncs', () => {
     expect(within(row).getByTestId('root-admin-event-sync-now-SCORES')).toBeDisabled();
   });
 
+  it('keeps the field\'s Sync now disabled on a completed event the API offers no field sync for, past its correction window', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'COMPLETED', syncKinds: [] }), overview: syncedOverview, synced: true });
+
+    const row = await screen.findByTestId('root-admin-event-sync-FIELD', {}, { timeout: 5_000 });
+    expect(within(row).getByTestId('root-admin-event-sync-now-FIELD')).toBeDisabled();
+  });
+
   it('offers no Sync now on a sync that is off', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field');
 

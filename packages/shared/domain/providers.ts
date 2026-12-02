@@ -95,7 +95,8 @@ const PRE_PLAY_FIELD_SYNC_STATUSES = [SportEventStatus.DRAFT, SportEventStatus.S
 
 /**
  * The statuses each event sync kind runs in on a root admin's ask: its field before play, and
- * again once play starts or ends; its scores while play is on.
+ * again once play starts or ends (a completed event only within its correction window,
+ * `eventSyncKindsOf`); its scores while play is on.
  */
 const EVENT_SYNC_KIND_STATUSES: Readonly<Record<EventSyncKind, readonly SportEventStatus[]>> = {
   [ProviderSyncKind.FIELD]: [...PRE_PLAY_FIELD_SYNC_STATUSES, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED],
@@ -105,15 +106,29 @@ const EVENT_SYNC_KIND_STATUSES: Readonly<Record<EventSyncKind, readonly SportEve
 /**
  * The sync kinds a root admin can run on an event now (#2234): none for an event its league's
  * provider has no id for (a test event, or a league no provider syncs); its FIELD while it is a
- * draft, scheduled, in play or completed; and its SCORES while it is in play.
+ * draft, scheduled or in play, and once completed only within its correction window (#2357):
+ * until `syncCorrectionHours` after its end, since a field sync writes Season facts from the
+ * feed's current state and must not rewrite an old event's; and its SCORES while it is in play.
+ * A completed event with no stored end has no window to be within.
  */
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
+  endDate?: Date;
   providerMappings: readonly SportEventProviderMapping[];
   syncProviderId?: string;
-}): EventSyncKind[] {
+  syncCorrectionHours?: number;
+}, now: Date): EventSyncKind[] {
   if (eventFeedRef(event) === undefined) return [];
-  return EVENT_SYNC_KINDS.filter((kind) => EVENT_SYNC_KIND_STATUSES[kind].includes(event.status));
+  return EVENT_SYNC_KINDS.filter((kind) => EVENT_SYNC_KIND_STATUSES[kind].includes(event.status)
+    && (event.status !== SportEventStatus.COMPLETED || withinCorrectionWindow(event, now)));
+}
+
+const HOUR_MS = 60 * 60_000;
+
+/** Whether a completed event is still within its provider's correction window at `now` (#2357). */
+function withinCorrectionWindow(event: { endDate?: Date; syncCorrectionHours?: number }, now: Date): boolean {
+  if (event.endDate === undefined || event.syncCorrectionHours === undefined) return false;
+  return now.getTime() <= event.endDate.getTime() + event.syncCorrectionHours * HOUR_MS;
 }
 
 /**

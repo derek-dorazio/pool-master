@@ -95,7 +95,7 @@ export function mapSportEventToDto({
       : null,
     adminCounts,
     releaseChecks: releaseChecks?.map(mapReleaseCheckToDto) ?? null,
-    syncKinds: eventSyncKindsOf(event),
+    syncKinds: eventSyncKindsOf(event, new Date()),
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };

@@ -21,6 +21,7 @@ import {
   type ProviderEventRef,
   JobErrorType,
   JobTrigger,
+  SportEventStatus,
   type ProviderHealthStatus,
   type ProviderSyncRunStatus,
   type JobStart,
@@ -133,16 +134,17 @@ export class SportEventNotSyncedError extends Error {
 function requireSyncableEvent(
   event: Parameters<typeof eventSyncKindsOf>[0] & { id: string },
   kinds: readonly EventSyncKind[],
+  now: Date,
 ): ProviderEventRef {
   const feedRef = eventFeedRef(event);
   if (feedRef === undefined) {
     throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its league's provider, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
   }
-  const available = eventSyncKindsOf(event);
+  const available = eventSyncKindsOf(event, now);
   const unavailable = kinds.filter((kind) => !available.includes(kind));
   if (unavailable.length > 0) {
     throw new SportEventNotSyncedError(
-      `Sport event ${event.id} cannot run a ${unavailable.join(', ')} sync while it is ${event.status}.`,
+      `Sport event ${event.id} cannot run a ${unavailable.join(', ')} sync while it is ${event.status}${event.status === SportEventStatus.COMPLETED ? ' and past its correction window' : ''}.`,
       'EVENT_SYNC_KIND_UNAVAILABLE',
       422,
     );
@@ -318,7 +320,7 @@ export class IngestionService {
   ): Promise<ProviderManualSyncSubmissionResult> {
     const event = await this.sportEvents.findById(sportEventId);
     if (!event) throw new SportEventNotSyncedError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    const feedRef = requireSyncableEvent(event, kinds);
+    const feedRef = requireSyncableEvent(event, kinds, this.now());
     // The provider the event's league selects (#2073), by the id its feed gives the event.
     const provider = this.registry.bySourceId(feedRef.providerId);
     if (provider === null) {

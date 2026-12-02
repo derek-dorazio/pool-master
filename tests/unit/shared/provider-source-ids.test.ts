@@ -56,7 +56,9 @@ describe('an event\'s id at its league\'s sync provider (#2004)', () => {
 });
 
 describe('the sync kinds a root admin can run on an event now (#2234)', () => {
-  const linked = { providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: '1133' }], syncProviderId: 'balldontlie' };
+  const now = new Date('2026-12-02T12:00:00.000Z');
+  const endedAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+  const linked = { providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: '1133' }], syncProviderId: 'balldontlie', syncCorrectionHours: 72, endDate: endedAgo(1) };
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
@@ -64,12 +66,24 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     [SportEventStatus.IN_PROGRESS, ['FIELD', 'SCORES']],
     [SportEventStatus.COMPLETED, ['FIELD']],
     [SportEventStatus.CANCELLED, []],
-  ])('a linked %s event runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
-    expect(eventSyncKindsOf({ ...linked, status })).toEqual(kinds);
+  ])('a linked %s event an hour past its end runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
+    expect(eventSyncKindsOf({ ...linked, status }, now)).toEqual(kinds);
+  });
+
+  it('a completed event runs its field sync until its correction window closes, and none after it', () => {
+    const completed = { ...linked, status: SportEventStatus.COMPLETED };
+
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(72) }, now)).toEqual(['FIELD']);
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(73) }, now)).toEqual([]);
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(24 * 365) }, now)).toEqual([]);
+  });
+
+  it('a completed event with no stored end has no window to be within, so it runs no field sync', () => {
+    expect(eventSyncKindsOf({ ...linked, endDate: undefined, status: SportEventStatus.COMPLETED }, now)).toEqual([]);
   });
 
   it('a test event, which no provider has an id for, runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ providerMappings: [], syncProviderId: 'balldontlie', status: SportEventStatus.IN_PROGRESS })).toEqual([]);
+    expect(eventSyncKindsOf({ providerMappings: [], syncProviderId: 'balldontlie', status: SportEventStatus.IN_PROGRESS }, now)).toEqual([]);
   });
 });
 
