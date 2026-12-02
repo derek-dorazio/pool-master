@@ -2904,8 +2904,9 @@ model SportEvent {
 }
 
 /// The provider's id for an event (#2004, plan §9d): the sync writes one when it creates the event
-/// from its provider's schedule, under the league's provider mapping it read. An event with none is
-/// a test event, made by hand on a test slot. A provider's event id names at most one event.
+/// from its provider's schedule, under the league's provider mapping it read, when the provider's id
+/// names that one event (a tournament, a race). An event with none is a test event, made by hand on
+/// a test slot, or an event a Season slate reaches, found by Season and slot (#2338).
 /// Definitive for: none, a provider mapping of SportEvent.
 model SportEventProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -2917,9 +2918,7 @@ model SportEventProviderMapping {
   /// The league's provider mapping the sync read the event under.
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own id for the event, as it sends it.
-  /// PENDING REFACTOR #2338: a game league's events are found by Season and slot and carry no row here;
-  /// a week event's copy of the provider's season id goes. Do not copy or extend.
+  /// The provider's own id for the event, as it sends it: an event-shaped league's id for this one event.
   /// Source: FEED (the provider's event id). Write: ONCE.
   externalId                   String   @map("external_id") @db.VarChar(255)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
