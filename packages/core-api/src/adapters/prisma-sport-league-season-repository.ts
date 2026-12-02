@@ -446,4 +446,55 @@ async function copyBracketSeats(
       startingSideNumber: seat.startingSideNumber,
     }))),
   });
+  await copyPlayInLinks(tx, seasonSlots);
+}
+
+/**
+ * Copies the definition's play-in links (#2369) into the Season once both ends exist: the play-in
+ * slot a link starts from and, for a seat target, the main-round Season seat copied from the
+ * definition seat it names. A link waits for whichever end is made second, so either slot may be
+ * made first; a link already copied is skipped by its source key.
+ */
+async function copyPlayInLinks(
+  tx: Prisma.TransactionClient,
+  seasonSlots: ReadonlyArray<{ sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string }>,
+): Promise<void> {
+  const definitionSlotIds = [...new Set(seasonSlots.map((slot) => slot.sportLeagueCompetitionSlotId))];
+  const links = await tx.sportLeagueCompetitionPlayInLink.findMany({
+    where: { OR: [{ slotId: { in: definitionSlotIds } }, { toSeat: { sportLeagueCompetitionSlotId: { in: definitionSlotIds } } }] },
+    select: { id: true, slotId: true, matchNumber: true, outcome: true, toDefinitionSeatId: true, toMatchNumber: true, toSideNumber: true },
+  });
+  if (links.length === 0) return;
+  const seasonCompetitionIds = [...new Set(seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
+  const targetSeatIds = links.flatMap((link) => (link.toDefinitionSeatId === null ? [] : [link.toDefinitionSeatId]));
+  const [sourceSlots, targetSeats] = await Promise.all([
+    tx.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, sportLeagueCompetitionSlotId: { in: [...new Set(links.map((link) => link.slotId))] } },
+      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true },
+    }),
+    targetSeatIds.length === 0
+      ? Promise.resolve([])
+      : tx.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
+        where: { sportLeagueSeasonCompetitionId: { in: seasonCompetitionIds }, definitionSeatId: { in: targetSeatIds } },
+        select: { id: true, definitionSeatId: true, sportLeagueSeasonCompetitionId: true },
+      }),
+  ]);
+  const data = sourceSlots.flatMap((source) => links.filter((link) => link.slotId === source.sportLeagueCompetitionSlotId).flatMap((link) => {
+    const toSeat = link.toDefinitionSeatId === null
+      ? null
+      : targetSeats.find((seat) => seat.definitionSeatId === link.toDefinitionSeatId && seat.sportLeagueSeasonCompetitionId === source.sportLeagueSeasonCompetitionId);
+    // The main-round slot is not made yet: its seat's link is copied when it is.
+    if (toSeat === undefined) return [];
+    return [{
+      sportLeagueSeasonCompetitionId: source.sportLeagueSeasonCompetitionId,
+      seasonSlotId: source.id,
+      matchNumber: link.matchNumber,
+      outcome: link.outcome,
+      toSeasonSeatId: toSeat?.id ?? null,
+      toMatchNumber: link.toMatchNumber,
+      toSideNumber: link.toSideNumber,
+      definitionLinkId: link.id,
+    }];
+  }));
+  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
 }

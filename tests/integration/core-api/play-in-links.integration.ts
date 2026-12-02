@@ -155,6 +155,30 @@ describe('play-in links (10h.2f.2)', () => {
     ]);
   });
 
+  it('loads a play-in game whose sides the round\'s other games fill, as the NBA\'s: the first game\'s loser and the second\'s winner meet in a third, whose winner takes the last seat', async () => {
+    const fixture = await playInPlayoff();
+    const { seats, providerGames } = integrationSportEventServices();
+    await seats.setPlayInLinks(fixture.playIn.id, [
+      toSeat(1, fixture.seedSeat[4]),
+      toSide(1, 3, 1, LOSER),
+      toSide(2, 3, 2),
+      toSeat(3, fixture.seedSeat[3]),
+    ], 'root-admin');
+
+    await expect(providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: [] }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId: fixture.event.id, matchCount: 6 });
+
+    const [a, b, c, d] = fixture.playInTeams.map((each) => each.rowId);
+    expect(await bracketOf(fixture.event.id)).toEqual([
+      { place: '1#1', sides: [a, b], to: '2#1/2', loserTo: '1#3/1' },
+      { place: '1#2', sides: [c, d], to: '1#3/2', loserTo: null },
+      { place: '1#3', sides: [null, null], to: '2#2/2', loserTo: null },
+      { place: '2#1', sides: [fixture.seedTeams[1].rowId, null], to: '3#1/1', loserTo: null },
+      { place: '2#2', sides: [fixture.seedTeams[2].rowId, null], to: '3#1/2', loserTo: null },
+      { place: '3#1', sides: [null, null], to: null, loserTo: null },
+    ]);
+  });
+
   it('lets a seat a seated play-in fills wait for the play-in: release is not held by it, though it holds until its link is set', async () => {
     const fixture = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
