@@ -4,12 +4,10 @@ import { BalldontlieContractError } from '../../../../packages/core-api/src/modu
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { ncaafGameListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import {
-  cfpScopeId,
-  parseCfpScope,
   teamsOfGames,
   toNcaafScheduledGames,
-  toCfpEvent,
   toCfpGameScoreUpdates,
+  toNcaafSeasonEvent,
   toNcaafTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-mapping';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -17,28 +15,11 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 const gamesIn = (file: string): NcaafGame[] => ncaafGameListSchema.parse(readBalldontlieFixture('ncaaf', file)).data;
 const season2025 = gamesIn('games-2025-season.json');
 const season2026 = gamesIn('games-2026-season-partial.json');
-const CFP_2025 = { season: 2025 };
-const CFP_2026 = { season: 2026 };
-
-describe('College Football Playoff scopes', () => {
-  it('names a season\'s playoff and reads the name back', () => {
-    expect(cfpScopeId(CFP_2025)).toBe('ncaaf-2025-cfp');
-    expect(parseCfpScope('ncaaf-2026-cfp')).toEqual(CFP_2026);
-  });
-
-  it('reads a golf tournament id, an NFL scope or a malformed id as no College Football Playoff', () => {
-    expect(parseCfpScope('41')).toBeNull();
-    expect(parseCfpScope('nfl-2025-postseason')).toBeNull();
-    expect(parseCfpScope('ncaaf-25-cfp')).toBeNull();
-    expect(parseCfpScope('ncaaf-2025-cfp-round-1')).toBeNull();
-  });
-});
-
 describe('a college football season as one provider event', () => {
   it('carries every game of its season as a play with no code, its two teams\' feed ids and its own feed id, for the sync to place by date window and record where it went, spanning its first game to its last', () => {
-    const event = toCfpEvent(CFP_2025, season2025);
+    const event = toNcaafSeasonEvent(2025, season2025);
     expect(event).toEqual({
-      externalId: 'ncaaf-2025-cfp',
+      externalId: '2025',
       idKind: ProviderEventIdKind.EVENT,
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
@@ -66,18 +47,18 @@ describe('a college football season as one provider event', () => {
   });
 
   it('is under way with its field locked once a game is live', () => {
-    expect(toCfpEvent(CFP_2026, season2026)).toMatchObject({ status: 'IN_PROGRESS', fieldLocked: true });
+    expect(toNcaafSeasonEvent(2026, season2026)).toMatchObject({ status: 'IN_PROGRESS', fieldLocked: true });
   });
 
   it('is scheduled with its field open before any kickoff', () => {
     const notStarted = season2026.filter((game) => game.status_state === CompetitionStatusState.SCHEDULED);
-    expect(toCfpEvent(CFP_2026, notStarted)).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
+    expect(toNcaafSeasonEvent(2026, notStarted)).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
   });
 
   it('refuses a game with no date, since it cannot be placed in any window', () => {
     const [undated] = gamesIn('games-2025-season.json');
     delete undated.date;
-    expect(() => toCfpEvent(CFP_2025, [undated])).toThrow(BalldontlieContractError);
+    expect(() => toNcaafSeasonEvent(2025, [undated])).toThrow(BalldontlieContractError);
   });
 
   it('names each team its games have once, by the feed\'s raw id', () => {
