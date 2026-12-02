@@ -179,6 +179,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: ['participantId'],
   [ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT]: [],
+  [ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH]: [],
 };
 
 /**
