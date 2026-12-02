@@ -14,6 +14,9 @@ a route, mapper, adapter or screen. A new module gets a row in the first table;
 
 ## Pure rules in this folder
 
+One row per top-level module (the `domain-index` script test checks that). Files under `sports/`
+are covered by the `sports/` row, not one row each.
+
 | Concept | Module | Use |
 |---|---|---|
 | Enums, their order and their status groups (started, finished, offerable) | `enums.ts`, `enum-order.ts` | `isSportEventStatusStarted`, `hasSeasonSlotStarted`, `compareByEnumOrder`; never a local list of statuses |
@@ -94,7 +97,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Box score lines | `GamePlayerStatWriter` (`ingestion/stats/game-player-stat-writer.ts`) |
 | Player game scores | `GamePlayerScoreService` (`player-scores/game-player-score-service.ts`) |
 | Player ratings | `PlayerRatingService` (`player-ratings/player-rating-service.ts`) |
-| Tiers and prices of a field | `SportEventTierService` (`events/sport-event-tier-service.ts`), `SyncedFieldValuationService` (`events/synced-field-valuation.ts`) |
+| Tiers and prices of a field | `SportEventTierService` (`events/sport-event-tier-service.ts`) (called by the field sync through `SyncedFieldValuationService`, `events/synced-field-valuation.ts`) |
 | Sync findings | `ProviderSyncFindingService` (`ingestion/findings/provider-sync-finding-service.ts`) |
 | Contest standings and settlement | `ContestSettlementService` (`contests/contest-settlement-service.ts`) |
 | Cups and the championship | `CupService` (`cups/service.ts`), `ChampionshipService` (`championship/service.ts`), `ChampionshipYearCloseService` (`championship/year-close-service.ts`) |
