@@ -334,7 +334,7 @@ export class IngestionService {
     // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
     const eventId = feedEventIdOf(feedRef, await this.sportEvents.findFeedScope(event.id, feedRef.providerId));
     if (eventId === null) {
-      throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season slot codes to read it by.`, 'EVENT_NOT_LINKED', 409);
+      throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by.`, 'EVENT_NOT_LINKED', 409);
     }
     const scope = { type: 'EVENT', sport: event.sport, providerId: provider.providerId, eventId } as const;
     const actor = { type: 'ROOT_ADMIN', userId: rootAdminUserId, email: rootAdminEmail } as const;

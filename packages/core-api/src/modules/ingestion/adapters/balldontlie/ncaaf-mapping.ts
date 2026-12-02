@@ -42,8 +42,8 @@ const gameName = (game: NcaafGame) => `game ${game.id === undefined ? '(no id)' 
 
 /**
  * One event for a season's games, which must be at least one: the season's whole slate, since the
- * vendor marks no playoff game. It is named by the vendor's season id (#2182, 10h.2d), as every
- * game league's season event is, so no id is built or parsed. Each game is a play with no code and
+ * vendor marks no playoff game. It is the Season's slate, named by the vendor's season id (#2182,
+ * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id. Each game is a play with no code and
  * its two teams. The slate is the season's every game, so the event is complete once they all are.
  */
 export function toNcaafSeasonEvent(season: number, games: readonly NcaafGame[]): SportEvent {
@@ -51,7 +51,7 @@ export function toNcaafSeasonEvent(season: number, games: readonly NcaafGame[]):
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), true);
   return {
     externalId: String(season),
-    idKind: ProviderEventIdKind.EVENT,
+    idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.FOOTBALL,
     name: slateName(season),

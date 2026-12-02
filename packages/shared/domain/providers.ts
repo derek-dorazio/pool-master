@@ -52,8 +52,8 @@ export interface SportEventProviderMapping {
  * Where a game league's event is in its provider's schedule (#2182): the provider's code for the
  * league, its id for the event's Season, and the provider codes of the event's Season slots
  * (`REG:5`), as the league's slot mappings name them. A feed job asks the provider for these
- * games, so no provider event id is built or parsed for them. A slot placed by date window has no
- * code, so an event of only such slots asks for none.
+ * games, so no provider event id is built or parsed for them. A slot with no code (a CFP round, a
+ * bowl) asks for none: such an event is read as its whole Season, where the provider can (10h.2d).
  */
 export interface ProviderEventScope {
   providerLeagueCode: string;
@@ -96,11 +96,12 @@ export function eventFeedRef(event: {
 /**
  * The id a sync of the event asks its provider by (#2338): the event's own id there, or, for an
  * event found by its Season slots, its Season's provider id, which its slots' codes are read
- * under. Null when it has neither, so nothing can read it.
+ * under, or, when its slots have no code, the whole Season (10h.2d). Null when it has neither, so
+ * nothing can read it.
  */
-export function feedEventIdOf(ref: EventFeedRef, scope: Pick<ProviderEventScope, 'providerSeasonId' | 'providerSlotCodes'> | null): string | null {
+export function feedEventIdOf(ref: EventFeedRef, scope: Pick<ProviderEventScope, 'providerSeasonId'> | null): string | null {
   if (ref.externalId !== null) return ref.externalId;
-  return scope === null || scope.providerSlotCodes.length === 0 ? null : scope.providerSeasonId;
+  return scope === null ? null : scope.providerSeasonId;
 }
 
 /** The sync kinds one event runs: its FIELD and its SCORES; a league's EVENTS is synced by league. */

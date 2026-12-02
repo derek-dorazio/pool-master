@@ -16,11 +16,11 @@ const gamesIn = (file: string): NcaafGame[] => ncaafGameListSchema.parse(readBal
 const season2025 = gamesIn('games-2025-season.json');
 const season2026 = gamesIn('games-2026-season-partial.json');
 describe('a college football season as one provider event', () => {
-  it('carries every game of its season as a play with no code, its two teams\' feed ids and its own feed id, for the sync to place by date window and record where it went, spanning its first game to its last', () => {
+  it('is the Season\'s slate under the vendor\'s season id, never an id built for it, carrying every game of its season as a play with no code with its two teams\' feed ids and its own feed id, spanning its first game to its last', () => {
     const event = toNcaafSeasonEvent(2025, season2025);
     expect(event).toEqual({
       externalId: '2025',
-      idKind: ProviderEventIdKind.EVENT,
+      idKind: ProviderEventIdKind.SEASON_SLATE,
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
       name: 'College football 2025 season',
