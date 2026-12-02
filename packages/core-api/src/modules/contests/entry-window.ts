@@ -19,7 +19,7 @@
  * change an entry, or the deal would no longer be the one every entry was given.
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
-import { ContestStatus, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, hasPeriodScores } from '@poolmaster/shared/domain';
+import { ContestStatus, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores } from '@poolmaster/shared/domain';
 
 /**
  * The timing a check runs on: an event's, or a contest's window on it. A window has no start yet
@@ -46,7 +46,7 @@ export const ContestCutoffKind = {
 export type ContestCutoffKind = (typeof ContestCutoffKind)[keyof typeof ContestCutoffKind];
 
 /** A Season slot a contest covers, as its window reads it: its event, its status, and its first game's start. */
-export type CoveredSlotTiming = Pick<ContestCoveredSlot, 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>;
+export type CoveredSlotTiming = Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>;
 
 export type ContestCutoff =
   | { kind: typeof ContestCutoffKind.FIRST_COVERED_GAME; coveredSlots: readonly CoveredSlotTiming[] }
@@ -79,8 +79,9 @@ export function contestCutoff(
  *   in progress once any of its Matches has started). A later slot of an event under way is still
  *   to start, so a contest on it still takes entries and picks. A cancelled slot is left out: it
  *   neither starts the window nor gives it a start. A synced slot with no start yet is not
- *   scheduled, so it gives the window none. With no covered slot on the event, or a test slot
- *   (which the sync never schedules), the event's own timing.
+ *   scheduled, so it gives the window none. With no covered slot on the event, the event's own
+ *   timing; a test slot (which the sync never schedules, and its results do not move) too, until
+ *   the event is under way, and after that its own games and status.
  * - At a Game's kickoff: that Game's time and whether it has moved on (a cancelled Game has, so its
  *   contest closes, and so has a Game with a period score). The Game is looked up among the event's
  *   matches' Games.
@@ -89,7 +90,8 @@ export function contestCutoff(
 export function cutoffTiming(
   cutoff: ContestCutoff,
   sportEvent: EventTiming & { id: string },
-  matches: readonly { games: readonly GameTiming[] }[],
+  /** The event's matches with their Season slot; a caller with none to hand passes none, and a test slot then stands on its event's timing. */
+  matches: readonly { slot: { seasonSlotId: string }; games: readonly GameTiming[] }[],
 ): EventTiming {
   if (isSportEventStatusFinished(sportEvent.status)) {
     return sportEvent;
@@ -97,10 +99,24 @@ export function cutoffTiming(
   switch (cutoff.kind) {
     case ContestCutoffKind.FIRST_COVERED_GAME: {
       const covered = cutoff.coveredSlots.filter((slot) => slot.sportEventId === sportEvent.id);
-      // A test slot is never scheduled by the sync, and a root admin moves its event by hand: it
-      // stands on its event's own timing. Test and synced events never share a slot.
-      if (covered.length === 0 || covered.some((slot) => slot.isTestData)) {
+      if (covered.length === 0) {
         return sportEvent;
+      }
+      // A test slot is never scheduled by the sync, and its results do not move it: it stands on its
+      // event's own timing until the event is under way. After that, a later round or week (18.A0)
+      // starts with its own games, or when a root admin moves its slot by hand (#2013), so the
+      // weeks after the first still take picks. A caller with no matches to hand keeps the event's
+      // timing. Test and synced events never share a slot.
+      if (covered.some((slot) => slot.isTestData)) {
+        if (!isSportEventStatusStarted(sportEvent.status) || matches.length === 0) return sportEvent;
+        const coveredIds = new Set(covered.map((slot) => slot.seasonSlotId));
+        const games = matches.filter((match) => coveredIds.has(match.slot.seasonSlotId)).flatMap((match) => match.games);
+        const gameStarted = games.some((game) => !isMatchUnplayed(game.status) || hasPeriodScores({ games: [game] }));
+        const kickoffs = games.flatMap((game) => (game.scheduledDate ? [game.scheduledDate.getTime()] : []));
+        return {
+          status: gameStarted || covered.some((slot) => isSeasonSlotStatusStarted(slot.status)) ? SportEventStatus.IN_PROGRESS : SportEventStatus.SCHEDULED,
+          startDate: kickoffs.length === 0 ? null : new Date(Math.min(...kickoffs)),
+        };
       }
       // Started by the one slot rule (`hasSeasonSlotStarted`): by status here, and by a start passed
       // through the window's start date, which every check reads with `hasSportEventStarted`.

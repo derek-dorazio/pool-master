@@ -144,7 +144,6 @@ export function buildContestSportEvent(
   const sportEventId = overrides.sportEventId ?? 'event-1';
   return {
     sportEventId,
-    entrySlotId: `contest-slot-${sportEventId}`,
     name: 'The Masters',
     startDate: FUTURE_START,
     endDate: null,

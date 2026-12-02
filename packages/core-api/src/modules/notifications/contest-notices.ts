@@ -25,7 +25,6 @@ import {
   SportEventStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
-  entrySlotOfEvent,
   hasSubmittedAnySlot,
   type BackgroundJobRequest,
   type Contest,
@@ -180,7 +179,9 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       this.skipped('email.contestStarted.skipped', contest, 'Skipped the contest is live email because its league, rules or events are gone');
       return 0;
     }
-    const entrySlotId = entrySlotOfEvent(contest, sportEvent.id);
+    // A contest goes live as its first covered slot starts (#2016): its entries are those that
+    // submitted that slot, the one entry slot of a contest picked once.
+    const entrySlotId = contest.coveredSlots.at(0)?.contestSeasonSlotId ?? null;
     const submitted = entries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED);
     const entrants = new Set((await this.deps.squadMemberships.findBySquads([...new Set(submitted.map((entry) => entry.squadId))]))
       .map((owner) => owner.userId));

@@ -1,8 +1,8 @@
 /**
  * Playoff survivor (#785): a survivor contest on one playoff bracket, each round a week of its
- * own. The entry submits the event once with its first round's pick, then holds one pick in each
- * later round; a team picked in one round is used for the rest, and a round that starts with no
- * pick puts the entry out, which is what running out of unused teams comes to.
+ * own, picked and submitted on its own covered slot (18.A0); a team picked in one round is used
+ * for the rest, and a round that starts with no submitted pick puts the entry out, which is what
+ * running out of unused teams comes to.
  *
  * Eight teams, three rounds, every result going to the home team except the final:
  * - Round 1: T1 beats T2, T3 beats T4, T5 beats T6, T7 beats T8.
@@ -24,7 +24,7 @@ import {
   ContestType,
   SportEventStatus,
   SurvivorWeekOutcome,
-  entrySlotOfEvent,
+  entrySlotIdsOf,
   type ContestEntry,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -102,8 +102,10 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     configJson: { contestType: ContestType.SURVIVOR },
   });
 
-  // The playoffs' entry slot (#2016): one event, its survivor rounds picked on it until part C.
-  const entrySlotId = expectDefined(entrySlotOfEvent(contest, playoffs.id) ?? undefined);
+  // Each round is its own entry slot (18.A0): its covered slot, by the Season slot it plays.
+  const roundSeasonSlots = new Map([[1, round1[0].slot.seasonSlotId], [2, laterSlot(2).seasonSlotId], [3, laterSlot(3).seasonSlotId]]);
+  const roundSlot = (roundNumber: number) => expectDefined(contest.coveredSlots
+    .find((slot) => slot.seasonSlotId === roundSeasonSlots.get(roundNumber))?.contestSeasonSlotId);
   const users = new Map<Name, string>();
   for (const name of ['Alice', 'Bob', 'Cara', 'Dan'] as const) {
     const user = world.addUser({ email: `${name.toLowerCase()}@example.com` });
@@ -113,7 +115,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     users.set(name, user.id);
     const entry: ContestEntry = {
       id: `entry-${name.toLowerCase()}`, contestId: contest.id, squadId: squad.id, entryNumber: 1, name,
-      slots: [{ contestSeasonSlotId: entrySlotId, status: ContestEntryStatus.DRAFT }],
+      slots: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: ContestEntryStatus.DRAFT })),
       createdAt: T0, updatedAt: T0,
     };
     world.entries.set(entry.id, entry);
@@ -144,15 +146,22 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     now: () => now,
   });
 
-  const input = (name: Name) => ({
+  /** The entry's round, round 1 unless named. */
+  const input = (name: Name, roundNumber = 1) => ({
     contestId: contest.id,
     entryId: `entry-${name.toLowerCase()}`,
-    contestSeasonSlotId: entrySlotId,
+    contestSeasonSlotId: roundSlot(roundNumber),
     actorUserId: expectDefined(users.get(name)),
   });
   const game = (matchNumber: number) => expectDefined(games.matches.get(`game-${matchNumber}`));
   const pick = (matchNumber: number, team: Team) => ({ sportEventRoundMatchId: `game-${matchNumber}`, sportEventParticipantId: teamRow[team], confidence: null });
-  const save = (name: Name, matchNumber: number, team: Team) => predictions.saveGamePicks({ ...input(name), picks: [pick(matchNumber, team)] });
+  /** A pick saved on the round its game is in. */
+  const save = (name: Name, matchNumber: number, team: Team) => predictions.saveGamePicks({ ...input(name, game(matchNumber).roundNumber), picks: [pick(matchNumber, team)] });
+  /** A pick saved and its round submitted. */
+  const saveAndSubmit = async (name: Name, matchNumber: number, team: Team) => {
+    await save(name, matchNumber, team);
+    return predictions.submitGamePicks(input(name, game(matchNumber).roundNumber));
+  };
   /** The game is played: `winner` wins it. */
   const play = (matchNumber: number, winner: MatchSide) => {
     games.putMatches([withHomeAway(game(matchNumber), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore: winner === MatchSide.HOME ? 24 : 10, awayScore: winner === MatchSide.HOME ? 10 : 24 })]);
@@ -167,7 +176,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     .sort();
 
   return {
-    world, contest, playoffs, contestService, settlement, predictions, input, pick, save, play, place, storedPicks,
+    world, contest, playoffs, contestService, settlement, predictions, input, pick, save, saveAndSubmit, play, place, storedPicks, roundSlot,
     setNow: (when: Date) => { now = when; },
     leaderboard: () => contestService.getSurvivorLeaderboard(contest.id, expectDefined(users.get('Alice'))).then((read) => read.board),
     /** Round 1 picked and submitted as the file comment tells it, and played. */
@@ -198,14 +207,14 @@ async function expectRefused(promise: Promise<unknown>, code: string, statusCode
 
 /** Rounds 2 and 3 picked and played as the file comment tells them; the playoffs complete. */
 async function playOut(context: Context) {
-  await context.save('Alice', 5, 'T1');
-  await context.save('Bob', 6, 'T5');
+  await context.saveAndSubmit('Alice', 5, 'T1');
+  await context.saveAndSubmit('Bob', 6, 'T5');
   context.setNow(later(ROUND_2, 6));
   context.play(5, MatchSide.HOME);
   context.play(6, MatchSide.HOME);
   context.place(7, 'T1', 'T5');
   context.setNow(later(FINAL, -2));
-  await context.save('Alice', 7, 'T5');
+  await context.saveAndSubmit('Alice', 7, 'T5');
   context.setNow(later(FINAL, 6));
   context.play(7, MatchSide.AWAY);
 }
@@ -221,7 +230,7 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
 
   it('refuses a pick on a game of a round the contest leaves out, such as a play-in, so it counts toward no week and uses up no team', async () => {
     const context = setup({ leaveOutRound1: true });
-    await expectRefused(context.save('Alice', 2, 'T3'), 'PREDICTION_GAME_NOT_FOUND', 404);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice', 2), picks: [context.pick(2, 'T3')] }), 'PREDICTION_GAME_NOT_FOUND', 404);
     expect(context.storedPicks('Alice')).toEqual([]);
   });
 
@@ -230,20 +239,29 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
     await expectRefused(context.save('Alice', 5, 'T1'), 'PREDICTION_TEAM_NOT_IN_GAME', 400);
   });
 
-  it('keeps the first round\'s pick when a later round is picked, and replaces only the pick in the same round', async () => {
+  it('keeps the first round\'s pick when a later round is picked, replaces only the pick in the same round, and leaves that round in draft until it is submitted on its own slot', async () => {
     const context = setup();
     await context.playRound1();
     await context.save('Alice', 5, 'T1');
     const view = await context.save('Alice', 6, 'T7');
     expect(context.storedPicks('Alice')).toEqual(['game-2', 'game-6']);
-    expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect(view.status).toBe(ContestEntryStatus.DRAFT);
+    expect((await context.predictions.submitGamePicks(context.input('Alice', 2))).status).toBe(ContestEntryStatus.SUBMITTED);
+  });
+
+  it('shows a round only its own games, and none of another round\'s', async () => {
+    const context = setup();
+    await context.playRound1();
+    const view = await context.predictions.getGamePicks(context.input('Alice', 2));
+    expect(view.games.map((game) => game.match.id)).toEqual(['game-5', 'game-6']);
+    expect(view.contestSeasonSlotId).toBe(context.roundSlot(2));
   });
 
   it('refuses two picks in one round in a single save', async () => {
     const context = setup();
     await context.playRound1();
     await expectRefused(
-      context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pick(5, 'T1'), context.pick(6, 'T5')] }),
+      context.predictions.saveGamePicks({ ...context.input('Alice', 2), picks: [context.pick(5, 'T1'), context.pick(6, 'T5')] }),
       'PREDICTION_ONE_PICK_REQUIRED',
       409,
     );
@@ -260,7 +278,7 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
     const context = setup();
     await context.playRound1();
     await expectRefused(context.save('Cara', 5, 'T1'), 'PREDICTION_ENTRY_ELIMINATED', 409);
-    const view = await context.predictions.getGamePicks(context.input('Cara'));
+    const view = await context.predictions.getGamePicks(context.input('Cara', 2));
     expect(view.survivor?.eliminatedInWeek).toBe(1);
   });
 });
@@ -307,7 +325,7 @@ describe('Playoff survivor leaderboard and settlement', () => {
     ]);
   });
 
-  it('settles the playoffs with each entry\'s rounds survived and completes the contest', async () => {
+  it('settles each round on its own slot, with 1 for an entry that survived it and 0 for one it put out, and completes the contest', async () => {
     const context = setup();
     await context.playRound1();
     await playOut(context);
@@ -315,12 +333,12 @@ describe('Playoff survivor leaderboard and settlement', () => {
     await context.settlement.settleFinishedSportEvent(context.playoffs.id, { completedAt: later(FINAL, 8) });
 
     const slotStandings = [...context.world.slotStandings.values()];
-    expect(Object.fromEntries(slotStandings.map((row) => [row.contestEntryId, [row.totalScore, row.displayPosition]]))).toEqual({
-      'entry-alice': [3, '1'],
-      'entry-bob': [2, '2'],
-      'entry-dan': [1, '3'],
-      'entry-cara': [0, '4'],
-    });
+    const round = (roundNumber: number) => Object.fromEntries(slotStandings
+      .filter((row) => row.contestSeasonSlotId === context.roundSlot(roundNumber))
+      .map((row) => [row.contestEntryId, [row.totalScore, row.displayPosition]]));
+    expect(round(1)).toEqual({ 'entry-alice': [1, 'T1'], 'entry-bob': [1, 'T1'], 'entry-dan': [1, 'T1'], 'entry-cara': [0, '4'] });
+    expect(round(2)).toEqual({ 'entry-alice': [1, 'T1'], 'entry-bob': [1, 'T1'], 'entry-dan': [0, '3'] });
+    expect(round(3)).toEqual({ 'entry-alice': [1, '1'], 'entry-bob': [0, '2'] });
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
   });
 });

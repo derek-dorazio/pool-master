@@ -255,7 +255,7 @@ describe('areMatchPicksRevealed — who may see one game\'s pick', () => {
 
 describe('contestCutoff — where a contest\'s window closes', () => {
   it('closes every contest but squares at the first Game of the slots it covers, a bracket included', () => {
-    const coveredSlots = [{ sportEventId: 'playoffs', status: SeasonSlotStatus.SCHEDULED, startsAt: NOW, isTestData: false }];
+    const coveredSlots = [{ seasonSlotId: 'playoffs-slot', sportEventId: 'playoffs', status: SeasonSlotStatus.SCHEDULED, startsAt: NOW, isTestData: false }];
     expect(contestCutoff(undefined)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
     expect(contestCutoff({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, { coveredSlots })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots });
     expect(contestCutoff({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, againstTheSpread: false })).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots: [] });
@@ -265,8 +265,8 @@ describe('contestCutoff — where a contest\'s window closes', () => {
 
 describe('cutoffTiming — a contest\'s window opens and closes at its first covered Game (#2013)', () => {
   const playoffs = event('playoffs', -48, SportEventStatus.IN_PROGRESS);
-  const slot = (sportEventId: string, status: SeasonSlotStatus, startOffsetHours: number | null, isTestData = false) => ({
-    sportEventId, status, isTestData, startsAt: startOffsetHours === null ? null : new Date(NOW.getTime() + startOffsetHours * HOUR),
+  const slot = (sportEventId: string, status: SeasonSlotStatus, startOffsetHours: number | null, isTestData = false, seasonSlotId = `${sportEventId}-slot`) => ({
+    seasonSlotId, sportEventId, status, isTestData, startsAt: startOffsetHours === null ? null : new Date(NOW.getTime() + startOffsetHours * HOUR),
   });
   const covering = (...coveredSlots: ReturnType<typeof slot>[]) => ({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots }) as const;
 
@@ -298,12 +298,29 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.IN_PROGRESS, null)), playoffs, [])).toEqual({ status: SportEventStatus.IN_PROGRESS, startDate: null });
   });
 
-  it('stands a test slot, which the sync never schedules, on its event\'s own timing, which a root admin moves by hand', () => {
+  it('stands a test slot, which the sync never schedules, on its event\'s own timing until the event is under way', () => {
     const scheduled = event('playoffs', 48, SportEventStatus.SCHEDULED);
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, null, true)), scheduled, [])).toBe(scheduled);
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.COMPLETED, -5, true)), scheduled, [])).toBe(scheduled);
-    expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, 30, true)), playoffs, [])).toBe(playoffs);
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, 30)), playoffs, []).status).toBe(SportEventStatus.SCHEDULED);
+  });
+
+  it('keeps a later test round of an event under way open until its own games start, as each round is a week of its own (18.A0)', () => {
+    const roundGame = (seasonSlotId: string, startOffsetHours: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({
+      slot: { seasonSlotId },
+      games: [{ id: `${seasonSlotId}-game`, status, scheduledDate: new Date(NOW.getTime() + startOffsetHours * HOUR), sideResults: [] }],
+    });
+    const round2Slot = slot('playoffs', SeasonSlotStatus.SCHEDULED, null, true, 'round-2');
+    const matches = [roundGame('round-1', -24, MatchStatus.COMPLETED), roundGame('round-2', 30)];
+
+    const round2 = cutoffTiming(covering(round2Slot), playoffs, matches);
+    expect(round2).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 30 * HOUR) });
+    expect(areEventPicksOpen({ status: ContestStatus.ACTIVE }, round2, NOW)).toBe(true);
+    // Its first game under way, or its slot moved by hand, starts it.
+    expect(cutoffTiming(covering(round2Slot), playoffs, [roundGame('round-2', -1, MatchStatus.IN_PROGRESS)]).status).toBe(SportEventStatus.IN_PROGRESS);
+    expect(cutoffTiming(covering({ ...round2Slot, status: SeasonSlotStatus.IN_PROGRESS }), playoffs, matches).status).toBe(SportEventStatus.IN_PROGRESS);
+    // A caller with no matches to hand keeps the event's timing.
+    expect(cutoffTiming(covering(round2Slot), playoffs, [])).toBe(playoffs);
   });
 
   it('leaves a cancelled slot out: it neither starts the window nor gives it its start', () => {

@@ -681,9 +681,10 @@ describe('Contract verification (web)', () => {
       status: sportEvent.status,
       participantType: 'INDIVIDUAL',
       scoringFamily: 'STROKE_PLAY',
-      // The entry slot the event's picks are made on (#2016).
-      entrySlotId: await entrySlotOfEventRow(getPrisma(), contestId, sportEvent.id),
     }]);
+    // The entry slot the event's picks are made on is named on its covered slot (#2016, 18.A0).
+    expect(listParsed.data?.contests.find((contest) => contest.id === contestId)?.coveredSlots.map((slot) => slot.entrySlotId))
+      .toEqual([await entrySlotOfEventRow(getPrisma(), contestId, sportEvent.id)]);
 
     // Once it is final, it leaves the current list for its championship year's (#1161, #2021):
     // its Season's year, however late it went final.

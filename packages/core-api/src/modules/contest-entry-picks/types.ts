@@ -41,7 +41,7 @@ export type EntryEventSettle<State extends LockedEntryEvent = LockedEntryEvent> 
 export interface EntryPickChangeInput {
   entryId: string;
   sportEventId: string;
-  /** The covered slot whose entry row holds the entry's status (`entrySlotOfEvent`, #2016). */
+  /** The covered slot whose entry row holds the entry's status (`entrySlotOfCoveredSlot`, #2016). */
   contestSeasonSlotId: string;
   /** When a status `settle` sets is stamped. */
   at: Date;
@@ -53,7 +53,7 @@ export interface EntryPickChangeInput {
 export interface EntryEventSettleInput {
   entryId: string;
   sportEventId: string;
-  /** The covered slot whose entry row holds the entry's status (`entrySlotOfEvent`, #2016). */
+  /** The covered slot whose entry row holds the entry's status (`entrySlotOfCoveredSlot`, #2016). */
   contestSeasonSlotId: string;
   at: Date;
   settle: EntryEventSettle;

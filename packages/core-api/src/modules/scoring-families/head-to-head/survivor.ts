@@ -30,7 +30,7 @@ export interface SurvivorWeek {
   started: boolean;
   /** The week was cancelled: it counts for nothing, so nobody is out for it. */
   cancelled: boolean;
-  /** Whether the entry submitted the week's event: a playoff is submitted once, for all its rounds. */
+  /** Whether the entry submitted the week: each week, a playoff's rounds included, is submitted on its own slot (18.A0). */
   submitted: boolean;
   /** The week's games, cancelled ones included: a pick on a cancelled game survives. */
   games: readonly SportEventRoundMatch[];

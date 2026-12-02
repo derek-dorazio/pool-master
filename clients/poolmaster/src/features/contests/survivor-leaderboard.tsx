@@ -6,7 +6,7 @@ import { Chip, DetailsPeek, PeekCard, Text, cn, formatCount, formatDateTimeDispl
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { EventScheduleChip } from './event-schedule-chip';
 import { LeaderboardFrame } from './leaderboard-kit';
-import { eventWeeks, slotWeek, survivorPickTeam } from './pick-em-week';
+import { survivorPickTeam } from './pick-em-week';
 import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
 import {
   SURVIVOR_SHOWN_WEEKS,
@@ -57,15 +57,13 @@ function WeekHeading({ week, weekName }: { week: SurvivorWeek; weekName: Survivo
  * week's pick counts, as on the board.
  */
 function useOwnWeekTeams(contest: ContestDto, ownEntryIds: readonly string[], week: SurvivorWeek | null): ReadonlyMap<string, string> {
-  const eventId = week?.sportEventId ?? '';
-  const reads = useQueries({ queries: (week ? ownEntryIds : []).map((entryId) => gamePicksQueryOptions(contest, entryId, eventId)) });
+  // Each week is read on its own covered slot (18.A0), a playoff's rounds included.
+  const reads = useQueries({ queries: (week ? ownEntryIds : []).map((entryId) => gamePicksQueryOptions(contest, entryId, week?.contestSeasonSlotId ?? '')) });
   const teamOf = (picks: GamePicksResponse | undefined) => {
     if (!picks || !week || picks.status !== ContestEntryStatus.SUBMITTED) {
       return null;
     }
-    const weeks = eventWeeks(contest, picks);
-    const slot = weeks.find((each) => each.contestSeasonSlotId === week.contestSeasonSlotId);
-    return survivorPickTeam(slot?.roundOfEvent === true ? slotWeek(picks, slot, weeks) : picks)?.name ?? null;
+    return survivorPickTeam(picks)?.name ?? null;
   };
   return new Map(ownEntryIds.flatMap((entryId, index) => {
     const team = teamOf(reads[index]?.data);

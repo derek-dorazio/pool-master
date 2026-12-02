@@ -16,7 +16,6 @@ const submitGamePicksMock = vi.fn();
 bindApiMocks({ getGamePicks: getGamePicksMock, saveGamePicks: saveGamePicksMock, submitGamePicks: submitGamePicksMock });
 
 const ENTRY_ID = 'entry-1';
-const EVENT_ID = 'event-1';
 // The event's entry slot (#2016): what the picks are read, saved and submitted on.
 const ENTRY_SLOT_ID = 'contest-slot-event-1';
 
@@ -37,7 +36,7 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
     contest,
     entryId: ENTRY_ID,
     feature: 'test',
-    sportEventId: EVENT_ID,
+    contestSeasonSlotId: ENTRY_SLOT_ID,
     submitInvalidates: [QueryKeys.contests.bracketLeaderboard(contest.id)],
   }), { wrapper });
   const picksKey = QueryKeys.gamePicks.detail(contest.id, ENTRY_ID, ENTRY_SLOT_ID);

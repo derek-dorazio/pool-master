@@ -59,6 +59,8 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   23: '93c15cde9c8792883abecb80f5b79c617ef5ffd304df4b92c19ae6e7d184037d',
   // #2362: a participant carries no photo (photoUrl and photoLastUpdated removed).
   24: 'e5b793e666e434fa41b1bb8b8e6faf1d0803ab26d69f7f1625ab92899b7f3c20',
+  // 18.A0: a pick'em or survivor week is its covered slot; its slot id is always given and names the board's current week.
+  25: 'a890a99017bbbf27eb724f663a7f98378f1c49ecc83ff0f3322a73fc16043dd2',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

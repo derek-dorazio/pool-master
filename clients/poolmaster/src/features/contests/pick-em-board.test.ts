@@ -44,10 +44,10 @@ describe('pickEmShownWeeks', () => {
   it('gives a column to every week under way or played and to the week the board is on, and none to a week still to come', () => {
     const board = pickEmLeaderboardFixture();
     const [week1, week2] = board.weeks;
-    const weeks = [week1, { ...week2, started: false }, { ...week2, sportEventId: 'week-3', started: false }];
+    const weeks = [week1, { ...week2, started: false }, { ...week2, contestSeasonSlotId: 'slot-week-3', sportEventId: 'week-3', started: false }];
 
-    expect(pickEmShownWeeks({ currentWeekId: 'week-1', weeks }).map((week) => week.sportEventId)).toEqual(['week-1']);
-    expect(pickEmShownWeeks({ currentWeekId: 'week-2', weeks }).map((week) => week.sportEventId)).toEqual(['week-1', 'week-2']);
+    expect(pickEmShownWeeks({ currentWeekId: 'slot-week-1', weeks }).map((week) => week.sportEventId)).toEqual(['week-1']);
+    expect(pickEmShownWeeks({ currentWeekId: 'slot-week-2', weeks }).map((week) => week.sportEventId)).toEqual(['week-1', 'week-2']);
   });
 });
 
