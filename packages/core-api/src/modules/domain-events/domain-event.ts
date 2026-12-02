@@ -106,8 +106,6 @@ export interface SportEventStatusChanged {
   sportEvent: Pick<SportEvent, 'id' | 'startDate'>;
   from: SportEventStatus;
   to: SportEventStatus;
-  /** When the event's contests settle if `to` finishes it: its end, or the moment it was cancelled. */
-  settleAt: Date;
 }
 
 export interface SportEventRescheduled {
@@ -228,6 +226,8 @@ export interface SeasonSlotStatusChanged {
   seasonSlotId: string;
   from: SeasonSlotStatus;
   to: SeasonSlotStatus;
+  /** When the slot moved: a finished slot's contests settle at it (18.A). */
+  changedAt: Date;
 }
 
 export interface SportEventAutoLifecycleSwitchedOn {

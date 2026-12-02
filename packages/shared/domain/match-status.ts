@@ -13,6 +13,11 @@ export function isMatchUnplayed(status: MatchStatus): boolean {
   return UNPLAYED_MATCH_STATUSES.includes(status);
 }
 
+/** Whether a Match will not be played further: its result is in, or it was cancelled. */
+export function isMatchDecided(status: MatchStatus): boolean {
+  return status === MatchStatus.COMPLETED || status === MatchStatus.CANCELLED;
+}
+
 /**
  * Why picks on a game of a weekly pool are void (#2016), or null when they stand: the feed
  * postponed it (only on its POSTPONED, never on silence), or moved it to another slot, its every

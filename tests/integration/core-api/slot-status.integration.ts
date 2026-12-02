@@ -166,7 +166,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const moved = await new PrismaSlotStatusRepository(getAppPrisma()).transitionStatus(
       seasonSlotId,
       { from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED },
-      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED })).jobs].flat(),
+      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED, changedAt: new Date() })).jobs].flat(),
     );
 
     expect(moved).toBe(false);

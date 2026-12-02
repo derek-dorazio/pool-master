@@ -550,6 +550,12 @@ export interface ContestRepository {
   findSportLeagueIdsOfEveryYear(leagueId: string): Promise<ReadonlyMap<number, string[]>>;
   /** The event's contests, oldest first, optionally narrowed to or away from some statuses. */
   findBySportEvent(sportEventId: string, filter?: ContestStatusFilter): Promise<Contest[]>;
+  /**
+   * The ids of the contests covering one Season slot (18.A), oldest first, optionally narrowed to
+   * or away from some statuses: a finished slot's settle job fans out over them, in two reads (the
+   * slot's Season, then its contests) however many cover it. None for a slot that does not exist.
+   */
+  findIdsCoveringSeasonSlot(seasonSlotId: string, filter?: ContestStatusFilter): Promise<string[]>;
   /** The contests on any of the events, each once, oldest first (#1255). */
   findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]>;
   /** Every contest in one of `statuses`, oldest first, across leagues: the live standings sweep reads it (#877). */

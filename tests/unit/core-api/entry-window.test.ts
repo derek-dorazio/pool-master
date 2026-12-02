@@ -305,7 +305,7 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, 30)), playoffs, []).status).toBe(SportEventStatus.SCHEDULED);
   });
 
-  it('keeps a later test round of an event under way open until its own games start, as each round is a week of its own (18.A0)', () => {
+  it('keeps a later test round of an event under way open until its own first kickoff, and starts it with its slot, as each round is a week of its own (18.A0, 18.A)', () => {
     const roundGame = (seasonSlotId: string, startOffsetHours: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({
       slot: { seasonSlotId },
       games: [{ id: `${seasonSlotId}-game`, status, scheduledDate: new Date(NOW.getTime() + startOffsetHours * HOUR), sideResults: [] }],
@@ -316,8 +316,9 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
     const round2 = cutoffTiming(covering(round2Slot), playoffs, matches);
     expect(round2).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 30 * HOUR) });
     expect(areEventPicksOpen({ status: ContestStatus.ACTIVE }, round2, NOW)).toBe(true);
-    // Its first game under way, or its slot moved by hand, starts it.
-    expect(cutoffTiming(covering(round2Slot), playoffs, [roundGame('round-2', -1, MatchStatus.IN_PROGRESS)]).status).toBe(SportEventStatus.IN_PROGRESS);
+    // Its first kickoff passing closes it, as a synced slot's start does; its slot started, by its
+    // games' results or by hand, starts it (18.A: the slot's status is the one "started" rule).
+    expect(areEventPicksOpen({ status: ContestStatus.ACTIVE }, cutoffTiming(covering(round2Slot), playoffs, [roundGame('round-2', -1, MatchStatus.IN_PROGRESS)]), NOW)).toBe(false);
     expect(cutoffTiming(covering({ ...round2Slot, status: SeasonSlotStatus.IN_PROGRESS }), playoffs, matches).status).toBe(SportEventStatus.IN_PROGRESS);
     // A caller with no matches to hand keeps the event's timing.
     expect(cutoffTiming(covering(round2Slot), playoffs, [])).toBe(playoffs);

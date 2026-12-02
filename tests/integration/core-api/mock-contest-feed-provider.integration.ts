@@ -19,6 +19,8 @@ import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters
 import { heldHere } from '../../support/job-locks';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { finishEventSlots } from '../finish-slots';
+import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import {
   cleanupTestData,
   createTestUser,
@@ -839,9 +841,11 @@ describe('mock contest feed provider event-first verification', () => {
     // One queue and one runner over the job table, as the app has: two runners here would each
     // claim the other's jobs and fail them as unexpected.
     const backgroundJobs = integrationBackgroundJobs();
+    const domainEvents = testDomainEvents({ queue: backgroundJobs.queue });
     const eventLifecycleService = createEventLifecycleService(getAppPrisma(), {
-      domainEvents: testDomainEvents({ queue: backgroundJobs.queue }),
+      domainEvents,
       contestSettlement: settlement,
+      jobs: backgroundJobs.queue,
       findings: integrationSyncFindings(),
     });
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
@@ -866,11 +870,12 @@ describe('mock contest feed provider event-first verification', () => {
       syncRunLedger,
       jobs: backgroundJobs.queue,
     });
-    // Completing the event queues the job that settles its contests (#1448); this runs it.
+    // Completing the event's slot queues the jobs that settle its contests (18.A); this runs them.
     const settleRunner = backgroundJobs.runWith({
       SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
       SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
-      SETTLE_SPORT_EVENT_CONTESTS: (payload) => eventLifecycleService.settleFinishedEventContests(payload),
+      SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
+      SETTLE_CONTEST: settleContestJobHandler(settlement),
     });
 
     await linkProviderGolfEvents(new Date('2026-04-01T00:00:00.000Z'), new Date('2026-06-30T23:59:59.999Z'));
@@ -969,13 +974,8 @@ describe('mock contest feed provider event-first verification', () => {
       where: { contestId: { in: [directContest.id] } },
     })).resolves.toBe(0);
 
-    // #435 — the provider never moves an event's status; the admin (or the lifecycle
-    // scheduler) does, and completing the event settles its contests.
-    await eventLifecycleService.applySportEventStatusTransition({
-      sportEventId: event.id,
-      toStatus: 'COMPLETED',
-      actor: { type: 'ROOT_ADMIN' },
-    });
+    // A root admin completes the event's slot, and the slot finishing settles its contests (18.A).
+    await finishEventSlots({ sportEventId: event.id, actorUserId: rootAdmin.user.id, eventLifecycle: eventLifecycleService, domainEvents });
     await settleRunner.drain();
 
     await expect(prisma.sportEvent.findFirstOrThrow({

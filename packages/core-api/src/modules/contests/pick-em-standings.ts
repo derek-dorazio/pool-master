@@ -7,7 +7,7 @@
 import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
 import {
   ContestType,
-  SportEventStatus,
+  SeasonSlotStatus,
   contestEntrySlotTiebreaker,
   standingPicks,
   type Contest,
@@ -35,8 +35,8 @@ export interface PickEmWeekStandings {
   /** The covered slot the week is (#2016, 18.A0). */
   contestSeasonSlotId: string;
   sportEventId: string;
-  /** The week was cancelled: it counts for nothing (#743), so no entry scores and no game counts. */
-  eventCancelled: boolean;
+  /** The week's slot was cancelled: it counts for nothing (#743), so no entry scores and no game counts. */
+  slotCancelled: boolean;
   /** The week's games, cancelled ones left out (all of them when the week was cancelled). */
   gameCount: number;
   /** The tiebreaker game's combined score once it is played: what the tiebreakers are measured against. */
@@ -67,7 +67,8 @@ export async function loadPickEmScoring(
 
 /** The week's games as they count (#743, #762): what both the week's standings and the season leaderboard read. */
 export interface PickEmWeekGames {
-  eventCancelled: boolean;
+  /** The week's slot was cancelled (18.A): it counts for nothing. */
+  slotCancelled: boolean;
   /** Cancelled games left out; none when the week was cancelled. */
   games: SportEventRoundMatch[];
   /** The tiebreaker game's combined score once it is played. */
@@ -81,13 +82,12 @@ export interface PickEmWeekGames {
  * games and score nothing; a cancelled week counts for nothing (#743).
  */
 export function pickEmWeekGames(
-  slot: Pick<ContestCoveredSlot, 'slotDefinitionId'>,
-  sportEvent: Pick<SportEvent, 'status' | 'startDate'>,
+  slot: Pick<ContestCoveredSlot, 'slotDefinitionId' | 'status'>,
   matches: readonly SportEventRoundMatch[],
 ): PickEmWeekGames {
-  const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
-  const games = eventCancelled ? [] : contestPickedGames(ContestType.PICK_EM, matches, { slotDefinitionIds: [slot.slotDefinitionId] });
-  return { eventCancelled, games, tiebreakerTotalPoints: gameTotalPoints(slotTiebreakerGame(games)) };
+  const slotCancelled = slot.status === SeasonSlotStatus.CANCELLED;
+  const games = slotCancelled ? [] : contestPickedGames(ContestType.PICK_EM, matches, { slotDefinitionIds: [slot.slotDefinitionId] });
+  return { slotCancelled, games, tiebreakerTotalPoints: gameTotalPoints(slotTiebreakerGame(games)) };
 }
 
 /**
@@ -98,8 +98,8 @@ export function pickEmWeekGames(
 export async function loadPickEmWeekStandings(
   deps: PickEmStandingsReadDeps,
   contest: Pick<Contest, 'id'>,
-  slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId' | 'slotDefinitionId'>,
-  sportEvent: Pick<SportEvent, 'id' | 'status' | 'startDate'>,
+  slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId' | 'slotDefinitionId' | 'status'>,
+  sportEvent: Pick<SportEvent, 'id'>,
   scoring: GamePickScoring,
   eventMatches?: readonly SportEventRoundMatch[],
   eventPredictions?: readonly ContestEntryRoundMatchPrediction[],
@@ -110,7 +110,7 @@ export async function loadPickEmWeekStandings(
     deps.entries.findByContestWithSquad(contest.id, { submittedFor: entrySlotId }),
     eventMatches ?? deps.matches.findBySportEvent(sportEventId),
   ]);
-  const { eventCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(slot, sportEvent, matches);
+  const { slotCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(slot, matches);
   // The week's picks are those on its own slot's games; a voided pick counts for nothing (#2016).
   const weekMatchIds = new Set(matches.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId).map((match) => match.id));
   const predictions = standingPicks(eventPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId))
@@ -135,7 +135,7 @@ export async function loadPickEmWeekStandings(
   return {
     contestSeasonSlotId: entrySlotId,
     sportEventId,
-    eventCancelled,
+    slotCancelled,
     gameCount: games.length,
     tiebreakerTotalPoints: tiebreakerTotal,
     entries: ranked
