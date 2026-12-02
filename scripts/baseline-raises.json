@@ -1553,7 +1553,10 @@
       "file": "scripts/retired-names.json",
       "key": "ratingProfileProblem",
       "now": 0,
-      "reason": "retired by #2364"
+      "reason": "retired by #2364",
+      "key": "relinkProviderRefs",
+      "now": 0,
+      "reason": "retired by #2338"
     }
   ]
 }

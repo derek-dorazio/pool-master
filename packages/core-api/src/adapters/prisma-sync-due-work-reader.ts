@@ -1,6 +1,6 @@
 /**
  * The sync tick's reads (#2009), on Prisma: the Seasons that tell whether each synced league is in
- * season, the slots each plays next, and the linked events whose Games are due or in play. Neither reads an event's status. Each is a fixed few
+ * season, the slots each plays next, and the synced events whose Games are due or in play. Neither reads an event's status. Each is a fixed few
  * statements however many leagues, slots and Games there are.
  */
 
@@ -9,14 +9,15 @@ import type { BoxScoreGameView, BoxScoreLeagueRef, LiveEventView, OverdueGameVie
 import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 
-/** An event of one of the leagues, linked under the league's provider mapping. */
-function linkedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWhereInput {
-  return {
-    OR: leagues.map((league) => ({
-      sportLeagueId: league.sportLeagueId,
-      providerMappings: { some: { sportLeagueProviderMappingId: league.sportLeagueProviderMappingId } },
-    })),
-  };
+/** An event on no test slot: a test event is made by hand, and no provider syncs it (#2074). */
+const NOT_TEST_EVENT: Prisma.SportEventWhereInput = { slots: { none: { seasonSlot: { isTestData: true } } } };
+
+/**
+ * An event of one of the leagues that their provider syncs (#2338): any but a test event, whether
+ * the provider names it by an id of its own or it is found by its Season slots.
+ */
+function syncedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWhereInput {
+  return { sportLeagueId: { in: leagues.map((league) => league.sportLeagueId) }, ...NOT_TEST_EVENT };
 }
 
 /** An active template of a contest type that picks players. */
@@ -61,7 +62,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
               eventSlot: {
                 sportEvent: {
                   sportLeagueId: league.sportLeagueId,
-                  providerMappings: { some: { sportLeagueProviderMappingId: league.sportLeagueProviderMappingId } },
+                  ...NOT_TEST_EVENT,
                   sportLeague: { contestConfigTemplates: { some: PLAYER_PICK_TEMPLATE } },
                 },
                 seasonSlot: { contestSlots: { some: { contest: boxScoreReadingContest(league.correctionsSince) } } },
@@ -97,11 +98,11 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
 
   async findNextSlots(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<FieldWindowSlot[]> {
     if (input.leagues.length === 0) return [];
-    // A synced slot starting after now whose event is linked under its league's provider mapping.
+    // A synced slot starting after now whose event its league's provider syncs.
     const unstarted: Prisma.SportLeagueSeasonCompetitionSlotWhereInput = {
       isTestData: false,
       startsAt: { gt: input.now },
-      eventSlot: { is: { sportEvent: linkedEventOf(input.leagues) } },
+      eventSlot: { is: { sportEvent: syncedEventOf(input.leagues) } },
     };
     const firsts = await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
       by: ['sportLeagueId'],
@@ -123,7 +124,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
   async findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]> {
     if (input.leagues.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
-      where: { ...gameInPlayWhere(input.now), eventSlot: { sportEvent: linkedEventOf(input.leagues) } },
+      where: { ...gameInPlayWhere(input.now), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
       select: {
         sportEventId: true,
         status: true,
@@ -171,7 +172,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         status: { in: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.POSTPONED] },
         scheduledDate: { lt: overdueStartCutoff(input.now) },
         movedToGameId: null,
-        eventSlot: { sportEvent: linkedEventOf(input.leagues) },
+        eventSlot: { sportEvent: syncedEventOf(input.leagues) },
       },
       select: {
         sportEventId: true,

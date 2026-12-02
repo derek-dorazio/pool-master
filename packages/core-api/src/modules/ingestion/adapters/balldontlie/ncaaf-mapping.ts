@@ -15,7 +15,7 @@
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -75,6 +75,7 @@ export function toCfpEvent(scope: CfpScope, games: readonly NcaafGame[]): SportE
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), true);
   return {
     externalId: cfpScopeId(scope),
+    idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.FOOTBALL,
     name: ncaafSlateName(scope),

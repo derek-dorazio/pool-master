@@ -75,6 +75,10 @@ export const enUS = {
       ONE_EVENT: 'One event',
       EVENT_PER_SLOT: 'An event per slot',
     },
+    ProviderEventIdKind: {
+      EVENT: 'An event',
+      SEASON_SLATE: 'A Season slate',
+    },
     SlotPairing: {
       FIXED: 'Fixed bracket',
       RESEEDED: 'Reseeded',

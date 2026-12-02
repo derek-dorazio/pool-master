@@ -7,7 +7,7 @@
  */
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ErrorEnvelopeSchema, SportEventPlayerFieldListResponseSchema } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
@@ -230,7 +230,7 @@ describe('a draft\'s field sync writes its players', () => {
     const { sportLeagueId, positions } = await playerLeague();
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
-      externalId: `clutch-event-${suffix}`, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Clutch Week ${suffix}`,
+      externalId: `clutch-event-${suffix}`, idKind: ProviderEventIdKind.EVENT, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Clutch Week ${suffix}`,
       startDate: new Date('2027-01-10T17:00:00.000Z'), status: 'SCHEDULED', fieldLocked: false, providerSlots: [],
       participants: [feedTeam(`${suffix}-1`), feedTeam(`${suffix}-2`)],
     };

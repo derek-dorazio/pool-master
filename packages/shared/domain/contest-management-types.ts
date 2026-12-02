@@ -31,8 +31,9 @@ export type SportEventReadinessReason =
 /** A real-world event a contest can be run on. `DRAFT` until an admin releases it (#431). */
 export interface SportEvent extends DomainEntity {
   /**
-   * The provider ids the sync gave the event (#2004), one per provider; empty for a test event.
-   * Read its league's provider's with `eventFeedRef`.
+   * The provider ids the sync gave the event (#2004), one per provider, where the provider's id
+   * names it; empty for a test event and for an event found by its Season slots (#2338). Read its
+   * league's provider's with `eventFeedRef`.
    */
   providerMappings: SportEventProviderMapping[];
   /** Its sport league's sport, read through its Season (#2004, #2042); the event keeps no copy. */
@@ -69,12 +70,12 @@ export interface SportEvent extends DomainEntity {
   participantType: ParticipantType;
   scoringFamily: ScoringFamily;
   /**
-   * The provider whose sync creates and keeps its sport league's events (ADR 0011), read
-   * through the league; absent when no provider syncs the league. Whether this
-   * event is one the sync keeps is `isProviderSyncedEvent`.
+   * The provider whose sync keeps this event (ADR 0011, #2338): its sport league's sync provider,
+   * read through the league; absent for a test event and when no provider syncs the league. Read
+   * through `isProviderSyncedEvent` and `eventFeedRef`.
    */
   syncProviderId?: string;
-  /** That provider's name (#1999), read with it; absent when an admin authors the league's events. */
+  /** That provider's name (#1999), read with it; absent with it. */
   syncProviderName?: string;
   /** False stops the lifecycle scheduler moving this event's status. */
   autoLifecycleEnabled: boolean;
