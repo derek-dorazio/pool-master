@@ -835,6 +835,20 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     ]);
   });
 
+  it('settles a squares contest again on nothing while its game is not decided (18.B)', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+
+    await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
+    expect(context.squares.winners.has(context.contest.id)).toBe(false);
+
+    // A contest that covers no slot played has no game to settle again on.
+    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), coveredSlots: [] });
+    await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0 });
+  });
+
   it('waits for every quarter\'s score when the result goes in first, then settles with all four winners once the last quarter is entered', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);

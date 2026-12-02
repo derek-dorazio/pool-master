@@ -192,7 +192,7 @@ export class ContestSettlementService {
    */
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
-    if (!contest || NOT_SETTLED.includes(contest.status) || contest.contestType === ContestType.SQUARES) return { contestId, ...NOTHING_SETTLED };
+    if (!contest || NOT_SETTLED.includes(contest.status)) return { contestId, ...NOTHING_SETTLED };
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
 

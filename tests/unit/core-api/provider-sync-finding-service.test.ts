@@ -353,6 +353,20 @@ describe('ProviderSyncFindingService league resolves by source', () => {
   });
 });
 
+describe('ProviderSyncFindingService after a Re-settle (18.B)', () => {
+  it('resolves the slot\'s open findings of each kind a Re-settle corrects, and only those, naming the slot', async () => {
+    const { findings, table } = service();
+
+    await findings.resolveResettledSlot('slot-1');
+
+    expect(table.resolved).toEqual([
+      { kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: 'slot-1' },
+      { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'slot-1' },
+      { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'slot-1' },
+    ]);
+  });
+});
+
 describe('The resolve mapped participant findings job', () => {
   const payload = { sportLeagueId: 'nfl', providerId: PROVIDER.id, externalIds: ['p-1'] };
 

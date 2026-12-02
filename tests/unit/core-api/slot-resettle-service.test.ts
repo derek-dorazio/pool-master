@@ -48,7 +48,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     newId: () => 'resettle-1',
     now: () => AT,
   });
-  return { service, resettles, settlement, findings, enqueueAll };
+  return { service, resettles, settlement, findings, enqueueAll, wakes: jest.spyOn(queue, 'queued') };
 }
 
 describe('a root admin\'s Re-settle of a slot', () => {
@@ -109,11 +109,12 @@ describe('the Re-settle jobs', () => {
   });
 
   it('settles a contest again and marks it with the Results corrected jobs, leaving the findings open while another contest is still to settle', async () => {
-    const { service, resettles, settlement, findings } = setup({ remaining: 1 });
+    const { service, resettles, settlement, findings, wakes } = setup({ remaining: 1 });
     resettles.findContest.mockResolvedValue(contestRow('a'));
 
     await expect(service.resettleContest({ seasonSlotResettleContestId: 'a' })).resolves.toEqual({ changedCount: 3 });
 
+    expect(wakes).toHaveBeenCalled();
     expect(settlement.resettleContest).toHaveBeenCalledWith('contest-a', { seasonSlotId: SLOT, settleAt: AT });
     const [, , jobs] = expectCall(resettles.markSettled);
     expect(jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]);
@@ -138,6 +139,48 @@ describe('the Re-settle jobs', () => {
     await expect(service.resettleContest({ seasonSlotResettleContestId: 'a' })).rejects.toThrow('settlement failed');
     expect(resettles.markSettled).not.toHaveBeenCalled();
     expect(findings.resolveResettledSlot).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Re-settle jobs on a retry', () => {
+  it('does nothing for a contest row no longer there', async () => {
+    const { service, settlement, findings } = setup();
+
+    await expect(service.resettleContest({ seasonSlotResettleContestId: 'gone' })).resolves.toEqual({ changedCount: 0 });
+    expect(settlement.resettleContest).not.toHaveBeenCalled();
+    expect(findings.resolveResettledSlot).not.toHaveBeenCalled();
+  });
+
+  it('queues no Results corrected jobs again when another run marked the contest first', async () => {
+    const { service, resettles, wakes } = setup({ remaining: 1 });
+    resettles.findContest.mockResolvedValue(contestRow('a'));
+    resettles.markSettled.mockResolvedValue({ marked: false, remaining: 1 });
+
+    await service.resettleContest({ seasonSlotResettleContestId: 'a' });
+
+    expect(wakes).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Re-settle with no id or clock given', () => {
+  it('records it under a fresh id at the time it was asked for', async () => {
+    const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+    const create = mockFn<SeasonSlotResettleRepository['create']>(async () => undefined);
+    const service = new SlotResettleService({
+      slots: { findBySportEvent: async () => [{ seasonSlotId: SLOT, sportLeagueId: 'nfl', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [] }] },
+      resettles: { findCandidates: async () => [candidate('contest-a')], create, findContests: async () => [], findContest: async () => null, markSettled: async () => ({ marked: true, remaining: 0 }) },
+      settlement: { resettleContest: async () => ({ contestId: 'contest-a', slotsSettled: 0, standingsUpserted: 0, completed: false }) },
+      findings: { resolveResettledSlot: async () => 0 },
+      domainEvents: testDomainEvents({ queue }),
+      jobs: queue,
+    });
+    const before = Date.now();
+
+    await service.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN });
+
+    const [record] = expectCall(create);
+    expect(record.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(record.resettledAt.getTime()).toBeGreaterThanOrEqual(before);
   });
 });
 
