@@ -48,7 +48,7 @@ describe('series playoffs scopes', () => {
 });
 
 describe('toPlayoffsEvent', () => {
-  it('spans the games and is in progress while any game has started', () => {
+  it('spans the games, from the first to the last', () => {
     const event = toPlayoffsEvent(LEAGUE, 2025, [...semifinals(), game(9, 1, 2, null, null, CompetitionStatusState.SCHEDULED)]);
 
     expect(event).toMatchObject({
@@ -57,41 +57,9 @@ describe('toPlayoffsEvent', () => {
       name: 'Test Playoffs',
       startDate: new Date(Date.UTC(2026, 3, 1)),
       endDate: new Date(Date.UTC(2026, 3, 9)),
-      status: 'IN_PROGRESS',
-      fieldLocked: true,
     });
   });
 
-  it('stays in progress between rounds, when every listed game is final but the final has not been played', () => {
-    expect(toPlayoffsEvent(LEAGUE, 2025, semifinals()).status).toBe('IN_PROGRESS');
-  });
-
-  it('stays in progress while the final series is still on, even with every game of it final so far', () => {
-    expect(toPlayoffsEvent(LEAGUE, 2025, [...semifinals(), game(9, 1, 2, 90, 80)]).status).toBe('IN_PROGRESS');
-  });
-
-  it('completes once a side has won more than half of the final series, the series that starts last', () => {
-    const games = [...semifinals(), game(9, 1, 2, 90, 80), game(10, 2, 1, 70, 60), game(11, 1, 2, 88, 81)];
-
-    expect(toPlayoffsEvent(LEAGUE, 2025, games).status).toBe('COMPLETED');
-  });
-
-  it('counts no final win for a game called off, a final with no score or a level final, whatever order the games come in', () => {
-    const final = [
-      game(9, 1, 2, 90, 80),
-      game(10, 2, 1, null, null, CompetitionStatusState.CANCELED),
-      game(11, 1, 2, null, null),
-      game(12, 2, 1, 75, 75),
-    ];
-
-    expect(toPlayoffsEvent(LEAGUE, 2025, [...final.reverse(), ...semifinals()]).status).toBe('IN_PROGRESS');
-  });
-
-  it('is scheduled, its field open, while no game has started', () => {
-    const event = toPlayoffsEvent(LEAGUE, 2025, [game(1, 1, 4, 0, 0, CompetitionStatusState.SCHEDULED)]);
-
-    expect(event).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
-  });
 });
 
 describe('toPlayoffsEvents', () => {

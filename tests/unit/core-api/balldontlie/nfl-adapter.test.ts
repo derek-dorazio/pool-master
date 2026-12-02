@@ -94,9 +94,9 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nfl' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['2025', 'NFL 2025 Season', 'COMPLETED'],
-        ['2026', 'NFL 2026 Season', 'IN_PROGRESS'],
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([
+        ['2025', 'NFL 2025 Season'],
+        ['2026', 'NFL 2026 Season'],
       ]);
       expect(requestLine(harness.api)).toEqual([
         '/nfl/v1/games?seasons[]=2025&season_types[]=2&season_types[]=3&per_page=100',
@@ -157,7 +157,7 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       const detail = await harness.adapter.getEventDetails('postseason-event', POSTSEASON);
 
-      expect(detail).toMatchObject({ externalId: 'postseason-event', status: 'IN_PROGRESS', rounds: 4 });
+      expect(detail).toMatchObject({ externalId: 'postseason-event', rounds: 4 });
       expect(detail?.participants).toHaveLength(14);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', undefined], ['3', undefined]]);
       expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode, game.roundNumber])).toEqual([['403601', 'POST:1', undefined], ['403602', 'POST:1', undefined], ['403603', 'POST:2', undefined]]);

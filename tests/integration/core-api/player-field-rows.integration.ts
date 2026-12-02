@@ -231,7 +231,7 @@ describe('a draft\'s field sync writes its players', () => {
     const suffix = randomUUID().slice(0, 8);
     const detail: SportEventDetail = {
       externalId: `clutch-event-${suffix}`, idKind: ProviderEventIdKind.EVENT, providerId: 'balldontlie', sport: Sport.FOOTBALL, name: `Clutch Week ${suffix}`,
-      startDate: new Date('2027-01-10T17:00:00.000Z'), status: 'SCHEDULED', fieldLocked: false, providerSlots: [],
+      startDate: new Date('2027-01-10T17:00:00.000Z'), providerSlots: [],
       participants: [feedTeam(`${suffix}-1`), feedTeam(`${suffix}-2`)],
     };
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
