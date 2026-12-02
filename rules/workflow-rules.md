@@ -874,10 +874,14 @@ Required local pre-push commands:
 3. `npm run test:coverage:service:unit`: the unit suite with the coverage threshold CI enforces
 4. `npm run test:service:functional-api`
 5. `npm run test:poolmaster:unit`
-6. `npm run test:coverage:service:integration`, then `npm run coverage:floors:check`: the
-   integration suite and the per-file repository floor. CI runs it in four shards and merges
-   them; one unsharded run gives the same per-file numbers (`docs/CI-AND-QUALITY-GATES.md`
-   *Repository coverage floor*).
+6. The integration files the change touches, not the whole suite: each changed or added
+   `*.integration.ts`, and the files that exercise a changed repository, service or route
+   (find them by searching `tests/integration` for the changed names). Run them with
+   `npm run test:integration -- <files>`. The full integration suite and
+   the repository coverage floor (`coverage:floors:check`) are CI's gate: it runs the suite in
+   four shards, which takes about an hour end to end when run serially on one machine
+   (`docs/CI-AND-QUALITY-GATES.md` *Repository coverage floor*). Run the whole suite locally
+   only when the owner asks.
 7. `npm run test:coverage:poolmaster:unit`
 8. `npm run rules:check` (it includes `rules:check:duplicates`, the web app copy detector)
 9. `npm run api:check`
@@ -908,7 +912,7 @@ Rules:
   build gets discovered in CI rather than before it.
 
 - Treat these as pre-push gates, not optional follow-up checks.
-- Do not rely on GitHub CI to discover basic lint, unit, or integration failures that could have been caught locally.
+- Do not rely on GitHub CI to discover basic lint, unit, or touched-file integration failures that could have been caught locally.
 - Do not push backend changes on a "likely green" assumption. The local gate
   must actually pass first.
 - Do not intentionally skip required backend gates and defer that validation to
@@ -921,7 +925,7 @@ Rules:
   otherwise explicitly accounted for, including failures caused by stale test
   infrastructure rather than production code.
 - For backend/service changes, the default is simple: no push until lint,
-  typecheck, unit and data integration (each with its coverage floor) and FAPI
+  typecheck, unit (with its coverage floor), the touched integration files and FAPI
   have passed locally. If API contracts changed, `api:refresh` and `api:validate`
   must also pass first.
 - Do not classify a slice as “frontend only” if it changes any shared or
@@ -934,6 +938,13 @@ Rules:
   - backend services that shape client-facing payloads
   Those slices are backend-impacting and must satisfy the full backend gate
   before push even if the user-facing feature is primarily in the webapp.
+- **The thread that pushed owns its PR's CI.** Because the full integration suite runs only
+  in CI, a red integration shard is expected now and then, and nobody else will notice it.
+  After every push the thread watches CI, by subscribing to the PR's activity or with a
+  check scheduled about 20 minutes later. When a job fails, it reads the failure and fixes it
+  straight away, without waiting to be told, pushes, and watches again. It reports the PR
+  green, or hands it to review, only once every job on the latest commit has passed. A PR is
+  never handed to review, or left alone, while CI is red or still running unchecked.
 - **The DB-backed lanes share one database.** Export `DATABASE_URL` before running
   them, run them one at a time (functional, then integration),
   and never two at once: concurrent lanes clean up each other's rows and fail in
