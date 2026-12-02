@@ -1294,8 +1294,8 @@
     {
       "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/bracket-seats.dto.ts",
-      "now": 2,
-      "reason": "#2182: the slot bracket seats and Season teams response schemas are exported for their functional test's contract verification, as other DTO files' response schemas are"
+      "now": 3,
+      "reason": "#2182, #2350: the slot bracket seats, Season teams and Season seed groups response schemas are exported for their functional test's contract verification, as other DTO files' response schemas are"
     },
     {
       "file": "scripts/retired-names.json",
