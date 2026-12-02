@@ -253,7 +253,7 @@ describe('sport data bracket', () => {
   interface BracketMatch {
     sides: Array<{ sideNumber: number; player: string | null; homeAway: string }>;
     advancesTo: { roundNumber: number; matchNumber: number; sideNumber: number } | null;
-    regionLabel?: string;
+    seedGroup?: string;
     result?: { winnerSideNumber: number | null; sides: Array<{ sideNumber: number; score: number | null; shootoutScore?: number }>; ending?: string };
     periodScores?: Array<{ periodNumber: number; sides: Array<{ sideNumber: number; score: number }> }>;
   }
@@ -499,15 +499,15 @@ describe('sport data bracket', () => {
     ]);
   });
 
-  it('reads first-round games that link nowhere, each match in its region, leaving where the final is to the bracket\'s load (#2006)', () => {
+  it('reads first-round games that link nowhere, each match in its seed group by code, leaving where the final is to the bracket\'s load (#2006)', () => {
     const file = bracketFile();
-    for (const match of file.sportLeagues[0].events[0].matches) match.regionLabel = 'East';
+    for (const match of file.sportLeagues[0].events[0].matches) match.seedGroup = 'REGION_2';
     file.sportLeagues[0].events[0].matches[0].advancesTo = null;
     file.sportLeagues[0].events[0].matches[1].advancesTo = null;
 
     const league = parseSportDataFile(file).sportLeagues[0];
 
-    expect(league.events[0].matches?.map((match) => [match.matchNumber, match.regionLabel, match.advancesTo])).toEqual([[1, 'East', null], [2, 'East', null], [1, 'East', null]]);
+    expect(league.events[0].matches?.map((match) => [match.matchNumber, match.seedGroup, match.advancesTo])).toEqual([[1, 'REGION_2', null], [2, 'REGION_2', null], [1, 'REGION_2', null]]);
   });
 
   it('refuses a bracket or a seed for a sport not played as a bracket', () => {

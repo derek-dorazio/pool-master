@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { SeasonSlotBracketSeatsDto } from '@/lib/api';
-import { seatChanges, seatLabel, seatsFilledText, seatValuesOf } from './season-slot-seats-form';
+import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatLabel, seatsFilledText, seatValuesOf } from './season-slot-seats-form';
 
 const seats: SeasonSlotBracketSeatsDto = {
   seasonSlotId: 'sf',
   editable: true,
-  groups: [{ id: 'west', name: 'West', conferenceId: 'conf-west' }],
+  groups: [
+    { id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null, shownName: 'West' },
+    { id: 'region-1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: 'South', shownName: 'South' },
+    { id: 'region-2', code: 'REGION_2', name: 'Region 2', conferenceId: null, namedPerSeason: true, seasonName: null, shownName: 'Region 2' },
+  ],
   teams: [{ participantId: 'owls', name: 'Owls' }, { participantId: 'hawks', name: 'Hawks' }],
   seats: [
     { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'owls' },
@@ -15,8 +19,9 @@ const seats: SeasonSlotBracketSeatsDto = {
 };
 
 describe('the Season slot seats form', () => {
-  it('labels a seat by its group and seed, and by its seed alone when its group is unknown', () => {
+  it('labels a seat by the name the API shows for its group and its seed, and by its seed alone when its group is unknown', () => {
     expect(seatLabel(seats.seats[0], seats.groups[0])).toBe('West 1');
+    expect(seatLabel(seats.seats[0], seats.groups[1])).toBe('South 1');
     expect(seatLabel(seats.seats[1], undefined)).toBe('Seed 2');
   });
 
@@ -35,5 +40,19 @@ describe('the Season slot seats form', () => {
 
   it('says how many of the slot\'s seats hold a team', () => {
     expect(seatsFilledText(seats)).toBe('1 of 2 set');
+  });
+
+  it('offers a name field only for the groups named each Season, starting each at its name this Season, blank while unset', () => {
+    expect(namedGroupsOf(seats).map((group) => group.id)).toEqual(['region-1', 'region-2']);
+    expect(groupNameValuesOf(seats)).toEqual({ 'region-1': 'South', 'region-2': '' });
+  });
+
+  it('sends only the names that changed, trimmed, and a blanked name as cleared', () => {
+    const current = groupNameValuesOf(seats);
+    expect(groupNameChanges({ 'region-1': '', 'region-2': '  East ' }, current)).toEqual([
+      { seedGroupId: 'region-1', name: null },
+      { seedGroupId: 'region-2', name: 'East' },
+    ]);
+    expect(groupNameChanges({ 'region-1': 'South ', 'region-2': '' }, current)).toEqual([]);
   });
 });

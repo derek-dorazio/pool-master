@@ -1,5 +1,5 @@
 /**
- * One Season team row per team, its conference optional (#2336, migration 041000). In real Postgres
+ * One Season team row per team, its conference optional (#2336, migration 042000). In real Postgres
  * the Season team list is put back as it was before, with a conference league's row and a
  * no-conference league's event field, the migration's own statements run from its file, and
  * everything is rolled back. No mocks.
@@ -24,7 +24,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218041000_season_team_conference_optional/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218042000_season_team_conference_optional/migration.sql');
 
 /** The migration's statements in order. */
 function migrationStatements(): string[] {

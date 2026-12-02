@@ -41,6 +41,7 @@ import {
   SportLeagueSyncListResponseSchema,
   SystemEmailListResponseSchema,
   SportLeagueStructureResponseSchema,
+  SeasonSeedGroupListResponseSchema,
 } from '@poolmaster/shared/dto';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type {
@@ -69,7 +70,7 @@ import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/l
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { fixtureSeasonId, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
+import { eventRoundSlots, fixtureSeasonId, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
@@ -554,7 +555,42 @@ async function seedLeagueStructure(slots: number) {
   return { sportLeagueId: sportLeague.id, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
+/**
+ * A Season slot whose competition has `groups` seed groups, each named afresh each Season and
+ * every other one named this Season (10h.2f): the seed groups read lists them all.
+ */
+async function seedSeasonSeedGroups(groups: number) {
+  const prisma = getPrisma();
+  const { id: sportLeagueId } = await insertTestSportLeague(prisma, { sport: Sport.BASKETBALL, name: `Region League ${randomUUID().slice(0, 8)}` });
+  const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, 2026);
+  const event = await prisma.sportEvent.create({ data: { sportLeagueId, sportLeagueSeasonId, name: 'Region Playoffs', startDate: new Date('2026-03-19T16:00:00.000Z'), status: 'DRAFT' }, select: { id: true } });
+  await eventRoundSlots(prisma, event.id, [{ slotKind: 'ROUND_OF_64' }], { isTestData: false });
+  const slot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
+    where: { eventSlot: { sportEventId: event.id } },
+    select: { id: true, sportLeagueSeasonCompetitionId: true, definition: { select: { sportLeagueCompetitionId: true } } },
+  });
+  const sportLeagueCompetitionId = slot.definition.sportLeagueCompetitionId;
+  for (let index = 1; index <= groups; index += 1) {
+    const group = await prisma.sportLeagueCompetitionSeedGroup.create({
+      data: { sportLeagueId, sportLeagueCompetitionId, code: `REGION_${String(index)}`, name: `Region ${String(index)}`, description: 'A region named each Season.', orderIndex: index, namedPerSeason: true },
+    });
+    if (index % 2 === 0) {
+      await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: group.id, name: `Host ${String(index)}` } });
+    }
+  }
+  return { seasonSlotId: slot.id, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+}
+
 describe('root admin reads cost the same statements for 2 rows as for 20', () => {
+  it('GET a Season slot\'s seed groups with their names this Season: the same statements for 2 groups as for 20 (10h.2f)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/season-slots/{seasonSlotId}/seed-groups',
+      seed: seedSeasonSeedGroups,
+      call: ({ seasonSlotId, rootAdmin }) => get(`/api/v1/events/season-slots/${seasonSlotId}/seed-groups`, rootAdmin),
+      rowsShown: (response) => okBody(response, SeasonSeedGroupListResponseSchema).groups.length,
+    });
+  });
+
   it('GET the participants a search finds: the same statements for 2 golfers as for 20', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/participants/',

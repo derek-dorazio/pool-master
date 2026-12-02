@@ -217,6 +217,11 @@ export interface SportEventReleaseFacts {
   unseededParticipantCount: number;
   /** Seats of the event's Season bracket holding no team; null when none of its slots has a seat (#2182). */
   emptySeatCount: number | null;
+  /**
+   * The names of the event's competition's seed groups that take a name each Season and have none
+   * this Season (10h.2f), in group order; read only for a seated event, else empty.
+   */
+  unnamedSeedGroups: string[];
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */

@@ -938,6 +938,7 @@
               "oddsToWin": 1003.0
             }
           ],
+          "seedGroupNames": { "REGION_1": "South", "REGION_2": "East", "REGION_3": "Midwest", "REGION_4": "West" },
           "matches": [
             {
               "matchNumber": 1,
@@ -961,7 +962,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -998,7 +999,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1035,7 +1036,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1072,7 +1073,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1109,7 +1110,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1146,7 +1147,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1183,7 +1184,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1220,7 +1221,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1257,7 +1258,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1294,7 +1295,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1331,7 +1332,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1368,7 +1369,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1405,7 +1406,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1442,7 +1443,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1479,7 +1480,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1516,7 +1517,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1553,7 +1554,7 @@
                 "matchNumber": 9,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1590,7 +1591,7 @@
                 "matchNumber": 9,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1627,7 +1628,7 @@
                 "matchNumber": 10,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1664,7 +1665,7 @@
                 "matchNumber": 10,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1701,7 +1702,7 @@
                 "matchNumber": 11,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1738,7 +1739,7 @@
                 "matchNumber": 11,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1775,7 +1776,7 @@
                 "matchNumber": 12,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1812,7 +1813,7 @@
                 "matchNumber": 12,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1849,7 +1850,7 @@
                 "matchNumber": 13,
                 "sideNumber": 2
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1886,7 +1887,7 @@
                 "matchNumber": 13,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1923,7 +1924,7 @@
                 "matchNumber": 14,
                 "sideNumber": 2
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1960,7 +1961,7 @@
                 "matchNumber": 14,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1997,7 +1998,7 @@
                 "matchNumber": 15,
                 "sideNumber": 2
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2034,7 +2035,7 @@
                 "matchNumber": 15,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2071,7 +2072,7 @@
                 "matchNumber": 16,
                 "sideNumber": 2
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2108,7 +2109,7 @@
                 "matchNumber": 16,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2145,7 +2146,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2182,7 +2183,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2219,7 +2220,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2256,7 +2257,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2293,7 +2294,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2330,7 +2331,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2367,7 +2368,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2404,7 +2405,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2441,7 +2442,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2478,7 +2479,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2515,7 +2516,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2552,7 +2553,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2589,7 +2590,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2626,7 +2627,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2663,7 +2664,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2700,7 +2701,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2737,7 +2738,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2774,7 +2775,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2811,7 +2812,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2848,7 +2849,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2885,7 +2886,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2922,7 +2923,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2959,7 +2960,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2996,7 +2997,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3033,7 +3034,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -3070,7 +3071,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "South",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -3107,7 +3108,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3144,7 +3145,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Midwest",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4076,6 +4077,7 @@
               "oddsToWin": 1003.0
             }
           ],
+          "seedGroupNames": { "REGION_1": "Fort Worth 1", "REGION_2": "Sacramento 4", "REGION_3": "Sacramento 2", "REGION_4": "Fort Worth 3" },
           "matches": [
             {
               "matchNumber": 1,
@@ -4099,7 +4101,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4136,7 +4138,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4173,7 +4175,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4210,7 +4212,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4247,7 +4249,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4284,7 +4286,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4321,7 +4323,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4358,7 +4360,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4395,7 +4397,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4432,7 +4434,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4469,7 +4471,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4506,7 +4508,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4543,7 +4545,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4580,7 +4582,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4617,7 +4619,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4654,7 +4656,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4691,7 +4693,7 @@
                 "matchNumber": 9,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4728,7 +4730,7 @@
                 "matchNumber": 9,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4765,7 +4767,7 @@
                 "matchNumber": 10,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4802,7 +4804,7 @@
                 "matchNumber": 10,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4839,7 +4841,7 @@
                 "matchNumber": 11,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4876,7 +4878,7 @@
                 "matchNumber": 11,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4913,7 +4915,7 @@
                 "matchNumber": 12,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4950,7 +4952,7 @@
                 "matchNumber": 12,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4987,7 +4989,7 @@
                 "matchNumber": 13,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5024,7 +5026,7 @@
                 "matchNumber": 13,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5061,7 +5063,7 @@
                 "matchNumber": 14,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5098,7 +5100,7 @@
                 "matchNumber": 14,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5135,7 +5137,7 @@
                 "matchNumber": 15,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5172,7 +5174,7 @@
                 "matchNumber": 15,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5209,7 +5211,7 @@
                 "matchNumber": 16,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5246,7 +5248,7 @@
                 "matchNumber": 16,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5283,7 +5285,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5320,7 +5322,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5357,7 +5359,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5394,7 +5396,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5431,7 +5433,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5468,7 +5470,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5505,7 +5507,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5542,7 +5544,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5579,7 +5581,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5616,7 +5618,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5653,7 +5655,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5690,7 +5692,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5727,7 +5729,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5764,7 +5766,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5801,7 +5803,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5838,7 +5840,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5875,7 +5877,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5912,7 +5914,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5949,7 +5951,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5986,7 +5988,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6023,7 +6025,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6060,7 +6062,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6097,7 +6099,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6134,7 +6136,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -6171,7 +6173,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Fort Worth 1",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6208,7 +6210,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Sacramento 4",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6245,7 +6247,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Sacramento 2",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6282,7 +6284,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Fort Worth 3",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [

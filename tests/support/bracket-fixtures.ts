@@ -46,7 +46,9 @@ export function bracketMatches(sportEventId: string, specs: readonly BracketMatc
     awaySportEventParticipantId: spec.away,
     advancesToMatchId: spec.advancesTo ? `m${spec.advancesTo.matchNumber}` : null,
     advancesToSide: spec.advancesTo?.side ?? null,
-    regionLabel: spec.region ?? null,
+    seedGroupId: spec.region ?? null,
+    seedGroupCode: spec.region ?? null,
+    seedGroupName: spec.region ?? null,
     createdAt: T0,
     updatedAt: T0,
   })));

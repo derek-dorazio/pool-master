@@ -48,7 +48,7 @@ describe('postseason seed groups (migration 034500)', () => {
   it('refuses a second group with a code or an order its competition already has', async () => {
     const prisma = getPrisma();
     const postseason = await prisma.sportLeagueCompetition.findUniqueOrThrow({ where: { sportLeagueId_code: { sportLeagueId: LEAGUES.nfl, code: 'POSTSEASON' } }, select: { id: true } });
-    const base = { sportLeagueId: LEAGUES.nfl, sportLeagueCompetitionId: postseason.id, name: 'Test group', description: 'A group this test makes.' };
+    const base = { sportLeagueId: LEAGUES.nfl, sportLeagueCompetitionId: postseason.id, name: 'Test group', description: 'A group this test makes.', namedPerSeason: false };
 
     await expect(prisma.sportLeagueCompetitionSeedGroup.create({ data: { ...base, code: 'AFC', orderIndex: 99 } })).rejects.toThrow(/Unique constraint/);
     await expect(prisma.sportLeagueCompetitionSeedGroup.create({ data: { ...base, code: 'OTHER', orderIndex: 1 } })).rejects.toThrow(/Unique constraint/);
@@ -150,7 +150,8 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
   it('builds each league\'s bracket from its seats with no shape problem, the final going nowhere', async () => {
     const prisma = getPrisma();
     const competitions = await prisma.sportLeagueCompetition.findMany({
-      where: { seedGroups: { some: {} } },
+      // A competition whose bracket is seated: one with seed groups but no seats (a draw's quarters) has none to read.
+      where: { slots: { some: { bracketSeats: { some: {} } } } },
       select: { code: true, sportLeagueId: true, slots: { select: { id: true, slotKind: true, pairing: true, bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } } } } },
     });
     expect(competitions).toHaveLength(6);

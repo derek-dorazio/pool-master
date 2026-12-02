@@ -23,6 +23,11 @@ const NAMES: Record<(typeof REGIONS)[number], string[]> = {
   Midwest: ['Houston', 'SIU-E', 'Gonzaga', 'Georgia', 'Clemson', 'McNeese', 'Purdue', 'High Point', 'Illinois', 'Xavier', 'Kentucky', 'Troy', 'UCLA', 'Utah St.', 'Tennessee', 'Wofford'],
 };
 
+/** A game's seed group in the contract's shape: the region's id and name, or none where the regions meet. */
+function seedGroupOf(region: string | null): Pick<Game, 'seedGroupId' | 'seedGroupName'> {
+  return region === null ? { seedGroupId: null, seedGroupName: null } : { seedGroupId: `group-${slug(region)}`, seedGroupName: region };
+}
+
 function slug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }
@@ -90,7 +95,7 @@ export function tournamentGames({
         kickoff: '2026-03-20T16:00:00.000Z',
         status: played ? 'COMPLETED' : 'SCHEDULED',
         isNeutralSite: true,
-        regionLabel: regionSize >= 2 ? REGIONS[Math.floor(index / regionSize)] : null,
+        ...seedGroupOf(regionSize >= 2 ? REGIONS[Math.floor(index / regionSize)] : null),
         sides: roundNumber === 1 || roundNumber <= playedRounds + 1
           ? neutralSides(home, away, { predictedOne: predictedHome, predictedTwo: predictedAway })
           : neutralSides(null, null, { predictedOne: predictedHome, predictedTwo: predictedAway }),

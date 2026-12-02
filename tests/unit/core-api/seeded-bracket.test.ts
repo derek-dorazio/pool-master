@@ -4,7 +4,7 @@
  * rounds as the bracket it loads.
  */
 import { expect } from '@jest/globals';
-import type { EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { EventBracketSeats, EventSeedGroup, SeasonSeedGroup, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, HomeAway, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
@@ -33,6 +33,11 @@ const FIELD = [
   { id: 'row-okc', participantId: 'okc', seedNumber: 1 }, { id: 'row-den', participantId: 'den', seedNumber: 2 },
 ];
 
+/** An event's seed group as the Season route reads it: none of these takes a Season name. */
+function seasonGroupOf(group: EventSeedGroup): SeasonSeedGroup {
+  return { ...group, code: group.id, namedPerSeason: false, seasonName: null };
+}
+
 describe('seededBracketOf', () => {
   it('lays the seats onto the event\'s rounds: each seated side its team\'s field row set when its seat was, the better seed hosting, winners linked into the final and each match named by its group', () => {
     const data = playoff([seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2, 'nyk'), seat('SF', 'WEST', 1, 2, 1, 'okc'), seat('SF', 'WEST', 2, 2, 2, 'den')]);
@@ -40,17 +45,17 @@ describe('seededBracketOf', () => {
     if (!('bracket' in built)) throw new Error('Expected a bracket');
     expect(built.bracket).toEqual([
       {
-        roundNumber: 1, matchNumber: 1, isNeutralSite: false, scheduledDate: null, regionLabel: 'Eastern Conference',
+        roundNumber: 1, matchNumber: 1, isNeutralSite: false, scheduledDate: null, seedGroupId: 'EAST',
         sides: [{ sideNumber: 1, sportEventParticipantId: 'row-bos', homeAway: HomeAway.HOME, teamSetAt: SEATED_AT }, { sideNumber: 2, sportEventParticipantId: 'row-nyk', homeAway: HomeAway.AWAY, teamSetAt: SEATED_AT }],
         advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 1 }, loserAdvancesTo: null,
       },
       {
-        roundNumber: 1, matchNumber: 2, isNeutralSite: false, scheduledDate: null, regionLabel: 'Western Conference',
+        roundNumber: 1, matchNumber: 2, isNeutralSite: false, scheduledDate: null, seedGroupId: 'WEST',
         sides: [{ sideNumber: 1, sportEventParticipantId: 'row-okc', homeAway: HomeAway.HOME, teamSetAt: SEATED_AT }, { sideNumber: 2, sportEventParticipantId: 'row-den', homeAway: HomeAway.AWAY, teamSetAt: SEATED_AT }],
         advancesTo: { roundNumber: 2, matchNumber: 1, sideNumber: 2 }, loserAdvancesTo: null,
       },
       {
-        roundNumber: 2, matchNumber: 1, isNeutralSite: true, scheduledDate: null, regionLabel: null,
+        roundNumber: 2, matchNumber: 1, isNeutralSite: true, scheduledDate: null, seedGroupId: null,
         sides: [{ sideNumber: 1, sportEventParticipantId: null, homeAway: HomeAway.NONE, teamSetAt: null }, { sideNumber: 2, sportEventParticipantId: null, homeAway: HomeAway.NONE, teamSetAt: null }],
         advancesTo: null, loserAdvancesTo: null,
       },
@@ -95,8 +100,10 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     seasonSlotId: 'SF',
     sportLeagueId: 'league',
     event: null,
+    sportLeagueSeasonCompetitionId: 'season-competition',
+    sportLeagueCompetitionId: 'competition',
     seats,
-    seedGroups,
+    seedGroups: seedGroups.map(seasonGroupOf),
     teams: [
       { participantId: 'bos', name: 'Boston', conferenceId: 'conf-east', feedId: '2' }, { participantId: 'nyk', name: 'New York', conferenceId: 'conf-east', feedId: '20' },
       { participantId: 'okc', name: 'Oklahoma City', conferenceId: 'conf-west', feedId: '21' }, { participantId: 'den', name: 'Denver', conferenceId: 'conf-west', feedId: null },
@@ -137,7 +144,7 @@ describe('a provider\'s seeds loaded into a Season slot\'s seats (10h.2c.4)', ()
     { participantId: 'okc', name: 'Oklahoma City', conferenceId: 'conf-west', feedId: 'f-okc' }, { participantId: 'den', name: 'Denver', conferenceId: 'conf-west', feedId: 'f-den' },
   ];
   const slot = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups): SeasonSlotBracketSeats => ({
-    seasonSlotId: 'SF', sportLeagueId: 'league', event: null, seats, seedGroups, teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
+    seasonSlotId: 'SF', sportLeagueId: 'league', event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
   });
 
   it('puts each seeded team into the slot\'s seat of its seed in its own conference\'s group', () => {

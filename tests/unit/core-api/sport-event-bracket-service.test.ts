@@ -422,6 +422,8 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
       return store.addToField(event.id, team.id, { seedNumber });
     });
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
+    // The conference is the competition's seed group, which a gap names.
+    store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
     const service = new SportEventBracketService({ domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
@@ -432,7 +434,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     });
     const game = (matchNumber: number, roundNumber: number, home: string | null, away: string | null): HomeAwayBracketInput => (({
       matchNumber, roundNumber, homeSportEventParticipantId: home, awaySportEventParticipantId: away,
-      isNeutralSite: false, scheduledDate: null, advancesTo: null, regionLabel: 'AFC',
+      isNeutralSite: false, scheduledDate: null, advancesTo: null, seedGroupId: 'AFC',
     }));
     const [first, second] = divisional(seed);
     await service.loadBracket(event.id, onSides([
@@ -444,6 +446,22 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     ]));
     return { store, service, event, seed };
   }
+
+  it('loads a test bracket naming each match\'s seed group by code, writing the group\'s id, and refuses a code the event\'s competition has no group for, writing nothing', async () => {
+    const context = await conferenceSetup((seed) => [[seed(1), null], [seed(2), null]]);
+    const testGame = (matchNumber: number, seedGroupCode: string | null) => ({ ...onSides([{
+      matchNumber, roundNumber: 1, homeSportEventParticipantId: context.seed(matchNumber + 2), awaySportEventParticipantId: context.seed(7 - matchNumber),
+      isNeutralSite: false, scheduledDate: null, advancesTo: null,
+    }])[0], seedGroupCode });
+    const before = context.store.matchRows.map((match) => match.id);
+
+    await expect(context.service.loadTestBracket(context.event.id, [testGame(1, 'NFC')]))
+      .rejects.toMatchObject({ code: 'BRACKET_SEED_GROUP_UNKNOWN', statusCode: 422 });
+    expect(context.store.matchRows.map((match) => match.id)).toEqual(before);
+
+    const loaded = await context.service.loadTestBracket(context.event.id, [testGame(1, 'AFC'), testGame(2, null)]);
+    expect(loaded.map((match) => [match.matchNumber, match.seedGroupId, match.seedGroupCode])).toEqual([[1, 'AFC', 'AFC'], [2, null, null]]);
+  });
 
   it('lets a reseeded bracket release when each reseeded round has one open place per winner still to come, a round after a reseeded round included', async () => {
     const context = await conferenceSetup((seed) => [[seed(1), null], [seed(2), null]]);

@@ -7,7 +7,7 @@
  */
 
 import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, ProviderPlayoffSeeds, SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
@@ -180,7 +180,11 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       this.prisma.sportLeagueCompetitionSeedGroup.findMany({
         where: { sportLeagueCompetitionId: slot.definition.sportLeagueCompetitionId },
         orderBy: { orderIndex: 'asc' },
-        select: { id: true, name: true, conferenceId: true },
+        select: {
+          id: true, code: true, name: true, conferenceId: true, namedPerSeason: true,
+          // Its name this Season (10h.2f): one row at most, by the unique key.
+          seasonNames: { where: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId }, select: { name: true } },
+        },
       }),
       this.prisma.sportLeagueSeasonTeam.findMany({
         where: { sportLeagueSeasonId: slot.sportLeagueSeasonId },
@@ -211,8 +215,10 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       seasonSlotId,
       sportLeagueId: slot.sportLeagueId,
       event: event === null ? null : { id: event.id, isDraft: event.status === SportEventStatus.DRAFT },
+      sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId,
+      sportLeagueCompetitionId: slot.definition.sportLeagueCompetitionId,
       seats: seats.map((seat) => seatOf(seat, seat.sportLeagueSeasonCompetitionSlotId)),
-      seedGroups,
+      seedGroups: seedGroups.map(({ seasonNames, ...group }) => ({ ...group, seasonName: seasonNames.at(0)?.name ?? null })),
       teams: teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, feedId: team.team.providerMappings.at(0)?.externalId ?? null })),
       providerSeeds: selected?.providerLeague.playoffSeeds ?? ProviderPlayoffSeeds.NOT_SENT,
       providerSeasonId: selected === null ? null : slot.season.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected.id)?.providerSeasonId ?? null,
@@ -267,5 +273,20 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       select: { participantId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } },
     });
     return teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, divisionId: team.divisionId }));
+  }
+
+  async setSeasonSeedGroupNames(target: { sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, names: readonly SeasonSeedGroupName[]): Promise<void> {
+    if (names.length === 0) return;
+    const { sportLeagueSeasonCompetitionId, sportLeagueCompetitionId } = target;
+    const cleared = names.flatMap((each) => (each.name === null ? [each.seedGroupId] : []));
+    await this.prisma.$transaction([
+      ...(cleared.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSeedGroup.deleteMany({ where: { sportLeagueSeasonCompetitionId, seedGroupId: { in: cleared } } })]),
+      // poolmaster-allow-query-in-loop: one upsert per seed group a root admin names, four at most, in one transaction
+      ...names.flatMap(({ seedGroupId, name }) => (name === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSeedGroup.upsert({
+        where: { sportLeagueSeasonCompetitionId_seedGroupId: { sportLeagueSeasonCompetitionId, seedGroupId } },
+        create: { sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId, name },
+        update: { name },
+      })])),
+    ]);
   }
 }
