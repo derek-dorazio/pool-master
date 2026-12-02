@@ -54,7 +54,7 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
 
   it('passes a bracket with no kickoff yet as null, and lists no games when the provider listed none', async () => {
     const { providerGames, service } = followUps();
-    const bracket = [{ matchNumber: 1, roundNumber: 1, homeTeamExternalId: null, awayTeamExternalId: 'lions', scheduledAt: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: 'HOME' as const }, regionLabel: 'NFC' }];
+    const bracket = [{ matchNumber: 1, roundNumber: 1, homeTeamExternalId: null, awayTeamExternalId: 'lions', scheduledAt: null, advancesTo: { roundNumber: 2, matchNumber: 1, side: 'HOME' as const } }];
 
     await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'postseason', bracket });
 

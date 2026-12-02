@@ -19,9 +19,9 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { MatchSide, ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderBracketMatch, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import type { NcaaBracketGame, NcaaBracketTeam, NcaaTeam } from './ncaa-tournament-contract';
@@ -192,143 +192,6 @@ export function toNcaaGameScoreUpdates(league: NcaaTournamentLeague, games: read
       awayScore: started ? away.score ?? null : null,
     }];
   });
-}
-
-/** The seed of a decided bracket side, or null when the vendor gives none. */
-function seedOf(team: NcaaBracketTeam): number | null {
-  const seed = team.seed ? Number.parseInt(team.seed, 10) : Number.NaN;
-  return Number.isInteger(seed) ? seed : null;
-}
-
-/** Each region's round of 64 games from top to bottom, by the better seed of each. */
-const ROUND_OF_64_BY_BETTER_SEED: readonly number[] = [1, 8, 5, 4, 6, 3, 7, 2];
-const REGIONS = 4;
-const GAMES_PER_REGION = ROUND_OF_64_BY_BETTER_SEED.length;
-/** The seed a team's round of 64 opponent has: 1 meets 16, 8 meets 9. */
-const OPPONENT_SEED_SUM = 17;
-
-/**
- * The tournament's whole bracket (#1728), numbered as an admin loads it. Round 1 is the First
- * Four (#2184): its games in region order, then by seed, each advancing
- * into the side of the round of 64 game its pairing's seed plays in. Round 2 is the round of 64:
- * each region's eight games in bracket order (1 v 16, 8 v 9, 5 v 12, 4 v 13, 6 v 11, 3 v 14,
- * 7 v 10, 2 v 15), the better seed home, regions in the vendor's `region_id` order, then each
- * round's games below them, each pair of games linking to the next round's game, the first two
- * regions' champions meeting in the first national semifinal and the last two in the second, and
- * the championship last. Every slot of it says neutral site (#2154). A side a First Four game fills is empty
- * until its winner advances into it. Null unless the vendor lists four regions of eight round of 64
- * games with their seeds, every side placed: the women's bracket, which names no region, never has
- * a shape here.
- *
- * Which regions meet in the national semifinals is read from `region_id` order, which the vendor's
- * document does not promise; it is to be checked against a real bracket before a live tournament.
- */
-export function toNcaaBracket(scope: NcaaTournamentScope, games: readonly NcaaBracketGame[]): ProviderBracketMatch[] | null {
-  const { league } = scope;
-  if (!league.bracketRegions) return null;
-  const roundOf64 = games.filter((game) => game.round === league.firstFourRound + 1);
-  const regionOrder = [...new Map(roundOf64
-    .flatMap((game) => (game.region_label ? [[game.region_label, game.region_id ?? Number.MAX_SAFE_INTEGER] as const] : []))).entries()]
-    .sort(([leftLabel, leftId], [rightLabel, rightId]) => leftId - rightId || leftLabel.localeCompare(rightLabel))
-    .map(([label]) => label);
-  if (regionOrder.length !== REGIONS) return null;
-
-  // Each First Four game by its region and the seed its pairing shares.
-  const playIns = new Map<string, NcaaBracketGame & { region_label: string; seed: number }>();
-  for (const game of games) {
-    if (game.round !== league.firstFourRound) continue;
-    const home = decidedTeam(game.home_team);
-    const away = decidedTeam(game.away_team);
-    const seed = (home && seedOf(home)) ?? (away && seedOf(away));
-    if (!game.region_label || seed === null) return null;
-    playIns.set(JSON.stringify([game.region_label, seed]), { ...game, region_label: game.region_label, seed });
-  }
-  const playInTeams = new Set([...playIns.values()].flatMap((game) => [decidedTeam(game.home_team)?.id, decidedTeam(game.away_team)?.id]));
-
-  const firstFourOf = new Map([...playIns.entries()]
-    .sort(([, left], [, right]) => regionOrder.indexOf(left.region_label) - regionOrder.indexOf(right.region_label) || left.seed - right.seed)
-    .map(([key, game], index): [string, ProviderBracketMatch] => {
-      const home = decidedTeam(game.home_team);
-      const away = decidedTeam(game.away_team);
-      return [key, {
-        matchNumber: index + 1,
-        roundNumber: 1,
-        homeTeamExternalId: home ? participantFeedId(home.id) : null,
-        awayTeamExternalId: away ? participantFeedId(away.id) : null,
-        scheduledAt: game.date ? new Date(game.date) : null,
-        advancesTo: null,
-        regionLabel: game.region_label,
-      }];
-    }));
-  const firstFour = [...firstFourOf.values()];
-
-  const roundOfSixtyFour: ProviderBracketMatch[] = [];
-  for (const [regionIndex, region] of regionOrder.entries()) {
-    const regionGames = roundOf64.filter((game) => game.region_label === region);
-    if (regionGames.length !== GAMES_PER_REGION) return null;
-    const slots = new Map<number, { match: ProviderBracketMatch; feeders: [ProviderBracketMatch | undefined, ProviderBracketMatch | undefined] }>();
-    for (const game of regionGames) {
-      const sides = [decidedTeam(game.home_team), decidedTeam(game.away_team)].filter((team) => team !== null);
-      const seeds = sides.map(seedOf).filter((seed) => seed !== null);
-      const betterSeed = seeds.length === 0 ? null : Math.min(...seeds.map((seed) => Math.min(seed, OPPONENT_SEED_SUM - seed)));
-      const position = betterSeed === null ? -1 : ROUND_OF_64_BY_BETTER_SEED.indexOf(betterSeed);
-      if (betterSeed === null || position === -1 || slots.has(position)) return null;
-      // A seed a First Four game fills: its side is empty until the winner advances into it.
-      const sideOf = (seed: number): { team: string | null; feeder?: ProviderBracketMatch } | null => {
-        const feeder = firstFourOf.get(JSON.stringify([region, seed]));
-        if (feeder) return { team: null, feeder };
-        const team = sides.find((side) => seedOf(side) === seed && !playInTeams.has(side.id));
-        return team ? { team: participantFeedId(team.id) } : null;
-      };
-      const home = sideOf(betterSeed);
-      const away = sideOf(OPPONENT_SEED_SUM - betterSeed);
-      if (home === null || away === null) return null;
-      slots.set(position, {
-        match: {
-          matchNumber: regionIndex * GAMES_PER_REGION + position + 1,
-          roundNumber: 2,
-          homeTeamExternalId: home.team,
-          awayTeamExternalId: away.team,
-          scheduledAt: game.date ? new Date(game.date) : null,
-          advancesTo: null,
-          regionLabel: region,
-        },
-        feeders: [home.feeder, away.feeder],
-      });
-    }
-    for (const { match, feeders: [home, away] } of [...slots.values()].sort((left, right) => left.match.matchNumber - right.match.matchNumber)) {
-      if (home) home.advancesTo = { roundNumber: match.roundNumber, matchNumber: match.matchNumber, side: MatchSide.HOME };
-      if (away) away.advancesTo = { roundNumber: match.roundNumber, matchNumber: match.matchNumber, side: MatchSide.AWAY };
-      roundOfSixtyFour.push(match);
-    }
-  }
-  if (firstFour.some((match) => match.advancesTo === null)) return null;
-
-  // Each later round: half the games of the round before, the region kept through the Elite Eight.
-  const rounds: ProviderBracketMatch[][] = [firstFour, roundOfSixtyFour];
-  let previous = roundOfSixtyFour;
-  while (previous.length > 1) {
-    const round: ProviderBracketMatch[] = [];
-    for (let index = 0; index + 1 < previous.length; index += 2) {
-      const left = previous[index];
-      const right = previous[index + 1];
-      // Numbered within its round (#2161), in the draw's order.
-      const next = { roundNumber: left.roundNumber + 1, matchNumber: index / 2 + 1 };
-      round.push({
-        ...next,
-        homeTeamExternalId: null,
-        awayTeamExternalId: null,
-        scheduledAt: null,
-        advancesTo: null,
-        regionLabel: left.regionLabel === right.regionLabel ? left.regionLabel : null,
-      });
-      left.advancesTo = { ...next, side: MatchSide.HOME };
-      right.advancesTo = { ...next, side: MatchSide.AWAY };
-    }
-    rounds.push(round);
-    previous = round;
-  }
-  return rounds.flat();
 }
 
 /**
