@@ -1,5 +1,5 @@
 /**
- * One Season team row per team, its conference optional (#2336, migration 038800). In real Postgres
+ * One Season team row per team, its conference optional (#2336, migration 039500). In real Postgres
  * the Season team list is put back as it was before, with a conference league's row and a
  * no-conference league's event field, the migration's own statements run from its file, and
  * everything is rolled back. No mocks.
