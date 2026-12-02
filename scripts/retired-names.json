@@ -261,7 +261,9 @@
     "SportPickEm": "#2016 (17.C2c): a spread is offered by the template's config",
     "ContestEntryMatchPrediction": "#2016 (17.D): ContestEntryRoundMatchPrediction, a pick on one Game of a slot",
     "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction",
-    "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id"
+    "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id",
+    "namesGames": "#2349 (13b.2): the events sync writes no placed games; a root admin confirms a slot's games",
+    "leftOver": "#2349 (13b.2): a rest-of-phase window places nothing by date; a game is placed only where it is confirmed"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -523,5 +525,7 @@
   "SportPickEm": 0,
   "ContestEntryMatchPrediction": 0,
   "contestEntryMatchPrediction": 0,
-  "relinkProviderRefs": 0
+  "relinkProviderRefs": 0,
+  "namesGames": 0,
+  "leftOver": 0
 }

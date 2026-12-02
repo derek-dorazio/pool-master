@@ -252,7 +252,7 @@ export class InMemorySportEvents {
   readonly sessionTypesByMapping = new Map<string, string[]>();
 
   /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
-  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'linkNameMatchedSlots' | 'recordSyncedSlots'> {
+  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames'> {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
     return {
       findSessionTypes: async (sportLeagueProviderMappingId) => [...(this.sessionTypesByMapping.get(sportLeagueProviderMappingId) ?? [])].sort(),
@@ -275,6 +275,7 @@ export class InMemorySportEvents {
           placedByWindow: this.slotWindows.has(slot.id),
           window: this.slotWindows.get(slot.id) ?? null,
           conferenceTeams: this.slotConferenceTeams.get(slot.id) ?? null,
+          confirmedGameIds: new Set(this.placedGameIds.get(slot.id) ?? []),
         })),
       findSlotNamePatterns: async () => [...this.slotNamePatterns],
       linkNameMatchedSlots: async ({ sportLeagueId, sportLeagueSeasonId, links, creates }) => {
@@ -298,11 +299,11 @@ export class InMemorySportEvents {
         }
         return { competitionMissing };
       },
-      recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows, placedGames }) => {
-        for (const { seasonSlotId, externalIds } of placedGames?.bySlot ?? []) {
-          for (const [slotId, ids] of this.placedGameIds) this.placedGameIds.set(slotId, ids.filter((id) => !externalIds.includes(id)));
-          this.placedGameIds.set(seasonSlotId, [...externalIds]);
-        }
+      setSlotGames: async ({ seasonSlotId, externalIds }) => {
+        for (const [slotId, ids] of this.placedGameIds) this.placedGameIds.set(slotId, ids.filter((id) => !externalIds.includes(id)));
+        this.placedGameIds.set(seasonSlotId, [...externalIds]);
+      },
+      recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows }) => {
         for (const slotId of confirmedWindows) {
           const window = this.slotWindows.get(slotId);
           if (window) this.slotWindows.set(slotId, { ...window, status: SlotWindowStatus.CONFIRMED });

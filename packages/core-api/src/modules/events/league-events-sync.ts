@@ -312,6 +312,16 @@ export class LeagueEventsSync {
     })));
     await this.raiseSlotsOutsideSeason(sportLeagueId, providerId, season, imported.placed);
     await this.raiseGamesUnplaced(sportLeagueId, providerId, season, imported.unplaced);
+    // A confirmed game a seat would also take stays where it was confirmed (#2349): one finding a game.
+    const conflictedGames = imported.conflicted.flatMap((game) => (game.gameIds ?? []).map((gameId) => ({ gameId, eventName: game.eventName })));
+    if (conflictedGames.length > 0) await this.options.findings.raiseOfSource(providerId, conflictedGames.map(({ gameId, eventName }) => ({
+      kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: null,
+      providerValue: gameId,
+      providerValueName: eventName,
+    })));
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
