@@ -24,6 +24,7 @@ import {
   PARTICIPANT_SCORING_DEFINITIONS,
   SportEventStatus,
   contestEntrySlotStatus,
+  contestEntrySlotTiebreaker,
   entrySlotOfEvent,
   hasSubmittedAnySlot,
   type BackgroundJobRequest,
@@ -32,7 +33,9 @@ import {
   type SportEvent,
   type User,
 } from '@poolmaster/shared/domain';
+import { slotLabel } from '@poolmaster/shared/display-strings';
 import { areEventPicksOpen } from '../contests/entry-window';
+import type { SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { ContestFinalStandings } from '../contests/final-standings';
 import {
   emailRecipientOf,
@@ -57,6 +60,7 @@ import {
   contestEventChangedEmailsJob,
   contestReopenedAbout,
   sportEventChangeAbout,
+  tiebreakerGameChangedEmailsJob,
   type ContestEventChangedEmailsJobPayload,
   type ContestReopenedEmailsJobPayload,
 } from './contest-email-job-requests';
@@ -113,6 +117,12 @@ export interface SportEventChangedNotice {
     change: SportEventChange,
     context?: SportEventChangeContext,
   ): Promise<BackgroundJobRequest[]>;
+  /**
+   * The change email's job for each open or live contest on the event covering a slot whose
+   * tiebreaker game was replaced (#2016), one per contest and slot, for the caller to write with
+   * the replacement.
+   */
+  tiebreakerGamesChangedJobs(sportEventId: string, slots: readonly SlotTiebreakerGameChange[]): Promise<BackgroundJobRequest[]>;
 }
 
 /** Only an open or live contest hears about its events: a finished one is done, and a draft one's commissioners aren't told. */
@@ -293,6 +303,14 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     return contests.map((contest) => contestEventChangedEmailsJob(jobs, contest.id, sportEvent, change));
   }
 
+  async tiebreakerGamesChangedJobs(sportEventId: string, slots: readonly SlotTiebreakerGameChange[]): Promise<BackgroundJobRequest[]> {
+    const jobs = this.requireJobs();
+    const contests = await this.deps.contests.findBySportEvent(sportEventId, { statuses: TOLD_OF_EVENT_CHANGES });
+    return contests.flatMap((contest) => slots
+      .filter((slot) => contest.coveredSlots.some((covered) => covered.seasonSlotId === slot.seasonSlotId))
+      .map((slot) => tiebreakerGameChangedEmailsJob(jobs, contest.id, sportEventId, slot)));
+  }
+
   private requireJobs(): Pick<BackgroundJobQueue, 'request'> {
     const { jobs } = this.deps;
     if (!jobs) throw new Error('A background job queue is required to tell contests their event changed');
@@ -303,38 +321,70 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * C6 or C7 for one contest, from its job (#1458): its commissioners and the members with a
    * submitted entry, each once. `sportEvent` is the event as the change left it; `change` is the
    * job's. The contest is told whatever its status now, since a cancellation's job may run after
-   * settlement has finished a contest that goes on to other events. A failure to queue throws,
-   * for its job to retry; the outbox key is the contest, the change and the person, so a retry
-   * queues only what the failed try did not. Answers how many it queued (#1861).
+   * settlement has finished a contest that goes on to other events. A replaced tiebreaker game
+   * (#2016) is told only to the owners of the entries that guessed it on that slot. A failure to
+   * queue throws, for its job to retry; the outbox key is the contest, the change and the person,
+   * so a retry queues only what the failed try did not. Answers how many it queued (#1861).
    */
   async contestEventChanged(contest: Contest, sportEvent: SportEvent, change: ContestEventChangedEmailsJobPayload['change']): Promise<number> {
-    const [league, sportLeague, members, entrants] = await Promise.all([
+    const [league, sportLeague, members, told] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
       activeLeagueMembersWithRoles(this.deps, contest.leagueId),
-      this.entrantsOf(contest),
+      this.toldOfChange(contest, sportEvent, change),
     ]);
-    if (!league) {
-      this.skipped('email.sportEventChanged.skipped', contest, 'Skipped the event changed email because its league is gone');
+    if (!league || told === null) {
+      this.skipped('email.sportEventChanged.skipped', contest, 'Skipped the event changed email because its league or covered slot is gone');
       return 0;
     }
-    const now = this.deps.now?.() ?? new Date();
-    const contestChange: ContestEventChange = change.kind === ContestEventChangeKind.CANCELLED
-      ? { kind: change.kind }
-      : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: areEventPicksOpen(contest, sportEvent, now) };
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague?.name ?? '');
     const about = sportEventChangeAbout(sportEvent.id, change);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const recipients = members
-      .filter(({ user, role }) => role === LeagueRole.COMMISSIONER || entrants.has(user.id))
-      .map(({ user }) => user);
+    const recipients = members.filter(({ user, role }) => told.recipient(user.id, role)).map(({ user }) => user);
     return this.queueEach('CONTEST_EVENT_CHANGED', recipients, (user) => ({
       to: emailRecipientOf(user),
       about: `${contest.id}:${about}`,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
-      data: { userName: formatUserName(user), leagueName: league.name, contestName: contest.name, event, change: contestChange, contestUrl },
+      data: { userName: formatUserName(user), leagueName: league.name, contestName: contest.name, event, change: told.change, contestUrl },
     }));
+  }
+
+  /**
+   * What a contest's change email says and who gets it: the commissioners and entrants for a moved
+   * or cancelled event, the owners of the entries that guessed it for a replaced tiebreaker game.
+   * Null when the contest no longer covers the slot the change names.
+   */
+  private async toldOfChange(
+    contest: Contest,
+    sportEvent: SportEvent,
+    change: ContestEventChangedEmailsJobPayload['change'],
+  ): Promise<{ change: ContestEventChange; recipient: (userId: string, role: LeagueRole) => boolean } | null> {
+    switch (change.kind) {
+      case ContestEventChangeKind.CANCELLED:
+      case ContestEventChangeKind.RESCHEDULED: {
+        const entrants = await this.entrantsOf(contest);
+        const now = this.deps.now?.() ?? new Date();
+        return {
+          change: change.kind === ContestEventChangeKind.CANCELLED
+            ? { kind: change.kind }
+            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: areEventPicksOpen(contest, sportEvent, now) },
+          recipient: (userId, role) => role === LeagueRole.COMMISSIONER || entrants.has(userId),
+        };
+      }
+      case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
+        const slot = contest.coveredSlots.find((covered) => covered.seasonSlotId === change.seasonSlotId);
+        if (slot === undefined) return null;
+        const guessed = (await this.deps.entries.findByContest(contest.id))
+          .filter((entry) => contestEntrySlotTiebreaker(entry, slot.contestSeasonSlotId) !== null);
+        const owners = new Set((await this.deps.squadMemberships.findBySquads([...new Set(guessed.map((entry) => entry.squadId))]))
+          .map((owner) => owner.userId));
+        return {
+          change: { kind: change.kind, slotName: slotLabel(slot), gameStartsAt: change.gameStartsAt === null ? null : new Date(change.gameStartsAt) },
+          recipient: (userId) => owners.has(userId),
+        };
+      }
+    }
   }
 
   /**
