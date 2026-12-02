@@ -307,8 +307,9 @@ games (a play's `name`, "NFL Week 5"), never the provider event's name for the w
 one rule is `syncedEventName`. The event a group's slots already have is the group's, whatever
 provider id it was linked by: an import finds it by its slots and never writes the slate's id onto
 it (#2338). Migration 036500 deleted the copies of a Season's provider id that earlier imports
-wrote onto week events; an event still holding an old week id (`nfl-2026-week-5`) keeps it,
-unread, since a slate's events are read by Season and slot.
+wrote onto week events, and each import of a slate deletes any other id an event it reaches by
+slot still holds at that provider (an old week id such as `nfl-2026-week-5`, or
+`nfl-2026-postseason`), since it names nothing (`deleteProviderRefs`).
 
 **A rest-of-phase event's games and field (#2154).** Where the feed names its games (`gameIds` on
 each play), the sync records the games each rest-of-phase slot holds

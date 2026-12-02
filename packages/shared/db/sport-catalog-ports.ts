@@ -247,6 +247,12 @@ export interface SportEventRepository {
    */
   findByProviderRefs(providerId: string, sportLeagueId: string, externalIds: readonly string[]): Promise<SportEvent[]>;
   /**
+   * Deletes these events' ids at a provider, in one write (#2338): an event a Season slate reaches by
+   * its slots is found by Season and slot, so any id it still holds there (an older slate's, a week's)
+   * names nothing.
+   */
+  deleteProviderRefs(providerId: string, sportEventIds: readonly string[]): Promise<void>;
+  /**
    * Each event's active field as the provider's feed ids for its teams in the sport league, by
    * event id, in one read (#2012): what a date window places by. An event with no field is left out.
    */

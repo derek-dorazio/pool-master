@@ -132,7 +132,7 @@ export class SportEventNotSyncedError extends Error {
  * (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same rule its DTO's `syncKinds` answers.
  */
 function requireSyncableEvent(
-  event: Parameters<typeof eventSyncKindsOf>[0] & { id: string },
+  event: Parameters<typeof eventSyncKindsOf>[0] & Parameters<typeof eventFeedRef>[0] & { id: string },
   kinds: readonly EventSyncKind[],
 ): EventFeedRef {
   const feedRef = eventFeedRef(event);

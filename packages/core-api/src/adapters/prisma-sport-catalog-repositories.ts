@@ -314,6 +314,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return rows.map(toSportEvent);
   }
 
+  async deleteProviderRefs(providerId: string, sportEventIds: readonly string[]): Promise<void> {
+    const code = providerCodeOfSourceId(providerId);
+    if (code === undefined) return;
+    await this.prisma.sportEventProviderMapping.deleteMany({ where: { sportEventId: { in: [...sportEventIds] }, provider: { code } } });
+  }
+
   async findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
     const code = providerCodeOfSourceId(providerId);
     const fields = new Map<string, Set<string>>();

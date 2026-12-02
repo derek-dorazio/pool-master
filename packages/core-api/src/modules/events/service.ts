@@ -556,6 +556,9 @@ export class SportEventService {
         : null,
     });
     rescheduled.queued();
+    // A slate's events are found by Season and slot, so an id one still holds at this provider (an
+    // older slate's or a week's) names nothing and goes (#2338).
+    if (slateEvents.size > 0) await this.deps.sportEvents.deleteProviderRefs(input.providerId, [...slateEvents.keys()]);
     // The new events' slots as they now stand, with the dates just written: one read for them all.
     const slotsByEvent = written.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(written.map(({ event }) => event.id));
     const created = written.map((summary) => ({ ...summary, slots: slotsByEvent.get(summary.event.id) ?? [] }));
@@ -1172,12 +1175,12 @@ interface NewEdition {
   rounds: readonly SportEventRoundSchedule[];
 }
 
-/** The event's ids at one provider, as the adapter keys it: one at most, since an event has one id per provider. */
 /** The ids of the provider events that name one of our events (#2338): a slate's names none. */
 function eventIdsOf(providerEvents: ReadonlyArray<{ externalId: string; idKind: ProviderEventIdKind }>): string[] {
   return providerEvents.flatMap((providerEvent) => (providerEvent.idKind === ProviderEventIdKind.EVENT ? [providerEvent.externalId] : []));
 }
 
+/** The event's ids at one provider, as the adapter keys it: one at most, since an event has one id per provider. */
 function externalIdsAt(event: SportEvent, providerId: string): string[] {
   return event.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) === providerId).map((mapping) => mapping.externalId);
 }

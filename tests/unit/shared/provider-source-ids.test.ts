@@ -80,11 +80,11 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     [SportEventStatus.COMPLETED, ['FIELD']],
     [SportEventStatus.CANCELLED, []],
   ])('a synced %s event runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
-    expect(eventSyncKindsOf({ ...synced, providerMappings: [], status })).toEqual(kinds);
+    expect(eventSyncKindsOf({ ...synced, status })).toEqual(kinds);
   });
 
   it('an event no provider syncs, such as a test event, runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ providerMappings: [], status: SportEventStatus.IN_PROGRESS })).toEqual([]);
+    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS })).toEqual([]);
   });
 });
 

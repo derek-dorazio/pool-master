@@ -129,7 +129,6 @@ const EVENT_SYNC_KIND_STATUSES: Readonly<Record<EventSyncKind, readonly SportEve
  */
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
-  providerMappings: readonly SportEventProviderMapping[];
   syncProviderId?: string;
 }): EventSyncKind[] {
   if (!isProviderSyncedEvent(event)) return [];

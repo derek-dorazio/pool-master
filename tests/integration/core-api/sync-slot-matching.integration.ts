@@ -182,7 +182,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(await linkedIds(league.id)).toEqual([]);
   });
 
-  it('finds a week event linked by an old week id by its slot and keeps the provider\'s name for its week, making no second event for it and leaving its old id as it was (#2182, #2338)', async () => {
+  it('finds a week event linked by an old week id by its slot and keeps the provider\'s name for its week, making no second event for it and deleting its old week id, which names nothing (#2182, #2338)', async () => {
     const { league, slotIds } = await weekLeague();
     await runSync(buildSync({ events: [slateEvent('nfl-2027-week-1', 'NFL Week 1', [play('REG:1', '2027-09-10T00:20:00Z', '2027-09-14T00:15:00Z')])] }), league.id);
     const [old] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true } });
@@ -196,10 +196,10 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       ['NFL Week 2', [slotIds.get('REG:2')]],
     ]);
     expect(events[0].id).toBe(old.id);
-    expect(await linkedIds(league.id)).toEqual(['nfl-2027-week-1']);
+    expect(await linkedIds(league.id)).toEqual([]);
   });
 
-  it('makes the weeks an event each and the postseason one event over all its slots from a Season\'s slate, finding a postseason event linked by its old id by its slots and giving no event the slate\'s id (#2182, #2338)', async () => {
+  it('makes the weeks an event each and the postseason one event over all its slots from a Season\'s slate, finding a postseason event linked by its old id by its slots, deleting that old id and giving no event the slate\'s id (#2182, #2338)', async () => {
     const { league, slotIds } = await footballLeague([
       { code: 'REG:1' }, { code: 'REG:2' },
       { code: 'POST:1', competitionCode: 'PLAYOFFS' }, { code: 'POST:2', competitionCode: 'PLAYOFFS' }, { code: 'POST:3', competitionCode: 'PLAYOFFS' },
@@ -230,7 +230,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     // One round per postseason slot, made with the event before any later round had a game.
     expect(events[0]._count.roundSchedule).toBe(3);
     expect(events[0].id).toBe(old.id);
-    expect(await linkedIds(league.id)).toEqual(['nfl-2027-postseason']);
+    expect(await linkedIds(league.id)).toEqual([]);
   });
 
   it('keeps a slate\'s week event current by its slot with no provider event id: the provider\'s new name for the week renames it (#2338)', async () => {

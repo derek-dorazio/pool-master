@@ -666,6 +666,10 @@ export class InMemorySportEvents {
           return { id, name, sportLeagueId, providerId: syncProviderId ?? null };
         }),
       findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
+      deleteProviderRefs: async (providerId, sportEventIds) => {
+        this.events = this.events.map((row) => (!sportEventIds.includes(row.id) ? row
+          : { ...row, providerMappings: row.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) !== providerId) }));
+      },
       // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
       findFeedScope: async () => null,
       findFieldFeedIds: async (providerId, sportLeagueId, ids) => {
