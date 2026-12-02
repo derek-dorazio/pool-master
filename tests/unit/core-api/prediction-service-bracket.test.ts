@@ -17,7 +17,6 @@ import {
   UpsetBonusRule,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
-  entrySlotOfEvent,
   type ContestEntry,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
@@ -38,6 +37,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeParticipantContestScoringRuleRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
+import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the bracket's first tip-off. */
@@ -81,7 +81,7 @@ function setup(options: { bracket?: SportEventRoundMatch[]; seeds?: ReadonlyMap<
     upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 1 },
   })];
   // The bracket's entry slot (#2016): the one row its status and tiebreaker are kept on.
-  const entrySlotId = expectDefined(entrySlotOfEvent(contest, sportEvent.id) ?? undefined);
+  const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
   const aliceEntry: ContestEntry = {
     id: 'entry-alice', contestId: contest.id, squadId: aliceSquad.id, entryNumber: 1, name: 'Alice FC',
     slots: [{ contestSeasonSlotId: entrySlotId, status: ContestEntryStatus.DRAFT }], createdAt: T0, updatedAt: T0,

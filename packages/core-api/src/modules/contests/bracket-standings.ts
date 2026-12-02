@@ -9,7 +9,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entrySlotOfEvent, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -85,7 +85,7 @@ export async function loadBracketStandings(
 ): Promise<BracketStandings> {
   const contestId = contest.id;
   const sportEventId = sportEvent.id;
-  const entrySlotId = entrySlotOfEvent(contest, sportEventId);
+  const entrySlotId = entryOnlySlotOf(contest);
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
   const [configuration, entries, matches, field] = await Promise.all([
     loadContestScoringConfiguration(deps, contest),

@@ -2,18 +2,20 @@ import { getContest } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { expectDefined } from './expect-defined';
 
-/** What a contest read gives of each event it covers: the event and the entry slot its picks sit on. */
+/** What a contest read gives of each slot it covers: the event that plays it and the entry slot its picks sit on. */
 interface ContestEventsRead {
-  sportEvents: ReadonlyArray<{ sportEventId: string; entrySlotId: string | null }>;
+  coveredSlots: ReadonlyArray<{ sportEventId: string | null; entrySlotId: string }>;
 }
 
 /**
  * The covered slot an entry picks and submits the event on (#2016), as the API's contest read
- * names it (`entrySlotId`): what the game-picks and submit routes take in their path.
+ * names it on the event's covered slot (`entrySlotId`, 18.A0): what the game-picks and submit
+ * routes take in their path. For an event of several weeks it is its first week's; a test of a
+ * later week reads that week's covered slot itself.
  */
 export function entrySlotIdOf(contest: ContestEventsRead, sportEventId: string): string {
   return expectDefined(
-    contest.sportEvents.find((event) => event.sportEventId === sportEventId)?.entrySlotId,
+    contest.coveredSlots.find((slot) => slot.sportEventId === sportEventId)?.entrySlotId,
     `the contest's entry slot for event ${sportEventId}`,
   );
 }

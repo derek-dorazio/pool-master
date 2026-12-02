@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  entryCurrentSlotStatus,
   entryEventStatus,
+  entrySlotStatus,
   eventOfCurrentSlot,
   eventOfFirstSlot,
   eventOfLastSlot,
@@ -94,8 +96,10 @@ describe('entryEventStatus', () => {
       { contestSeasonSlotId: 'slot-week-2', status: 'DRAFT' as const, submittedAt: null },
     ],
   };
+  // Each week's covered slot names the entry slot its picks are kept on (18.A0).
   const contest = {
-    sportEvents: ['week-1', 'week-2', 'week-3'].map((sportEventId) => ({ ...buildContestSportEvent({ sportEventId }), entrySlotId: `slot-${sportEventId}` })),
+    coveredSlots: coverageOfEvents({ sportEvents: ['week-1', 'week-2', 'week-3'].map((sportEventId) => buildContestSportEvent({ sportEventId })) })
+      .coveredSlots.map((slot) => ({ ...slot, entrySlotId: `slot-${slot.sportEventId ?? ''}` })),
   };
 
   it('reads the entry\'s status on the entry slot the API names for the event', () => {
@@ -111,5 +115,26 @@ describe('entryEventStatus', () => {
     expect(entryEventStatus(entry, contest, null)).toBe('DRAFT');
     expect(entryEventStatus(entry, contest, undefined)).toBe('DRAFT');
     expect(entryEventStatus(entry, contest, 'week-9')).toBe('DRAFT');
+  });
+});
+
+describe('entrySlotStatus and entryCurrentSlotStatus', () => {
+  // A season of two weeks, each its own covered slot picked on its own entry slot (18.A0).
+  const { coveredSlots } = coverageOfEvents({ sportEvents: ['week-1', 'week-2'].map((sportEventId) => buildContestSportEvent({ sportEventId })) });
+  const [week1, week2] = coveredSlots;
+  const entry = {
+    slots: [{ contestSeasonSlotId: week1.entrySlotId, status: 'SUBMITTED' as const, submittedAt: '2026-09-05T00:00:00.000Z' }],
+  };
+
+  it('reads the entry\'s status on the slot\'s own entry slot, and DRAFT for a slot it has no row on or no slot', () => {
+    expect(entrySlotStatus(entry, week1)).toBe('SUBMITTED');
+    expect(entrySlotStatus(entry, week2)).toBe('DRAFT');
+    expect(entrySlotStatus(entry, null)).toBe('DRAFT');
+  });
+
+  it('reads the entry\'s status for the slot the contest opens on, as the API names it', () => {
+    expect(entryCurrentSlotStatus(entry, { coveredSlots, currentSlotId: week1.seasonSlotId })).toBe('SUBMITTED');
+    expect(entryCurrentSlotStatus(entry, { coveredSlots, currentSlotId: week2.seasonSlotId })).toBe('DRAFT');
+    expect(entryCurrentSlotStatus(entry, { coveredSlots, currentSlotId: null })).toBe('DRAFT');
   });
 });
