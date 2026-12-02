@@ -919,7 +919,13 @@ export class InMemorySportEvents {
         this.field = this.field.filter((row) => row.id !== id);
         this.valuationRows = this.valuationRows.filter((row) => row.sportEventParticipantId !== id);
       },
+      deleteMany: async (ids, jobs) => {
+        this.backgroundJobs.push(...(jobs ?? []));
+        this.field = this.field.filter((row) => !ids.includes(row.id));
+        this.valuationRows = this.valuationRows.filter((row) => !ids.includes(row.sportEventParticipantId));
+      },
       countPicks: async (id) => this.picksByEntry.get(id) ?? 0,
+      findPicked: async (ids) => ids.filter((id) => (this.picksByEntry.get(id) ?? 0) > 0),
     };
   }
 

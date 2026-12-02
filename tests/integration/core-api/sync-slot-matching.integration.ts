@@ -397,8 +397,8 @@ const windowOf = (from: string, to: string, status: TestSlotWindow['status']): T
 /** A season's slate as the college football adapter sends it: every game a play with no code. */
 function seasonSlate(plays: ReturnType<typeof kickoff>[]): SlateEvent {
   const starts = plays.map((each) => each.startsAt.getTime());
-  // The college football adapter names its slate as one of our events until 10h.2d moves it (#2338).
-  return { externalId: 'ncaaf-2027-cfp', idKind: ProviderEventIdKind.EVENT, name: 'College Football Playoff', venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...starts)), providerSlots: plays };
+  // The Season's slate, named by the vendor's season id (10h.2d): its events are found by their slots.
+  return { externalId: '2027', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'College Football Playoff', venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...starts)), providerSlots: plays };
 }
 
 describe('The events sync places games with no code by their Season slot\'s date window (#2012)', () => {
@@ -434,6 +434,26 @@ describe('The events sync places games with no code by their Season slot\'s date
       [ProviderSyncFindingKind.GAMES_UNPLACED, ProviderSyncFindingSeverity.INFO, '2027', ProviderSyncFindingStatus.OPEN],
       [ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingSeverity.WARNING, '2027', ProviderSyncFindingStatus.RESOLVED],
     ]);
+  });
+
+  it('finds a CFP event made under the old built id by its slots when the Season\'s slate comes under the season id, keeping its slots and field and deleting the old id (10h.2d)', async () => {
+    const prisma = getPrisma();
+    const { league, slotIds } = await windowedLeague([{ key: 'first', window: windowOf('2027-12-18T10:00:00Z', '2027-12-20T12:00:00Z', 'CONFIRMED') }]);
+    const firstRound = [kickoff('2027-12-18T17:00:00Z', ['seed-1', 'seed-4'])];
+    const slate: { events: SlateEvent[] } = { events: [{ ...seasonSlate(firstRound), externalId: 'ncaaf-2027-cfp', idKind: ProviderEventIdKind.EVENT }] };
+    const sync = buildSync(slate);
+    await runSync(sync, league.id);
+    await placeSeeds(league.id, ['seed-1', 'seed-4']);
+    const eventsOf = () => prisma.sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true, slots: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
+    const [made] = await eventsOf();
+    expect(await prisma.sportEventProviderMapping.count({ where: { sportEventId: made.id } })).toBe(1);
+
+    slate.events = [seasonSlate(firstRound)];
+    await runSync(sync, league.id);
+
+    expect(await eventsOf()).toEqual([{ id: made.id, slots: [{ sportLeagueSeasonCompetitionSlotId: slotIds.get('first') }] }]);
+    expect(await prisma.sportEventParticipant.count({ where: { sportEventId: made.id } })).toBe(2);
+    expect(await prisma.sportEventProviderMapping.count({ where: { sportEventId: made.id } })).toBe(0);
   });
 
   it('confirms no tentative window, dates no slot and places nowhere a bowl between two unseeded schools in its dates, leaving it unplaced (#2349)', async () => {

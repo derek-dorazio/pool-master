@@ -275,7 +275,11 @@
     "eventStatusOf": "#2182 (10h.2c.6, #2354): no adapter says whether an event is over; our event completes from its slots",
     "fieldLocked": "#2182 (10h.2c.6, #2354): a provider event carries no field lock; nothing read it",
     "mapEventStatus": "#2182 (10h.2c.6, #2354): the stand-in provider gives no event status",
-    "PROGRESS_BY_STATE": "#2182 (10h.2c.6, #2354): a game's progress fed only the deleted event status"
+    "PROGRESS_BY_STATE": "#2182 (10h.2c.6, #2354): a game's progress fed only the deleted event status",
+    "cfpScopeId": "#2182 (10h.2d): the CFP's season event is named by the vendor's season id and read by its scope's season",
+    "CfpScope": "#2182 (10h.2d): the event is read by its scope's season, never by an id",
+    "toCfpEvent": "#2182 (10h.2d): toNcaafSeasonEvent, the season's slate",
+    "ncaafSlateName": "#2182 (10h.2d): the slate name inside toNcaafSeasonEvent"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -307,7 +311,7 @@
   "championshipRound": 4,
   "parseNflScope": 0,
   "parsePlayoffsScope": 3,
-  "parseCfpScope": 3,
+  "parseCfpScope": 0,
   "parseEplScope": 0,
   "parseWorldCupScope": 3,
   "parseNcaaTournamentScope": 3,
@@ -551,5 +555,9 @@
   "eventStatusOf": 0,
   "fieldLocked": 0,
   "mapEventStatus": 0,
-  "PROGRESS_BY_STATE": 0
+  "PROGRESS_BY_STATE": 0,
+  "cfpScopeId": 0,
+  "CfpScope": 0,
+  "toCfpEvent": 0,
+  "ncaafSlateName": 0
 }

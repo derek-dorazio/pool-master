@@ -1599,6 +1599,30 @@
       "key": "PROGRESS_BY_STATE",
       "now": 0,
       "reason": "retired by #2354"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cfpScopeId",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CfpScope",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toCfpEvent",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ncaafSlateName",
+      "now": 0,
+      "reason": "retired by #2182"
     }
   ]
 }

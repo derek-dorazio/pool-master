@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import type { EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
-import { HomeAway, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, HomeAway, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number | null, startingSideNumber: number | null, participantId: string | null = null): BracketSeat {
@@ -21,6 +21,7 @@ function playoff(seats: BracketSeat[] = [seat('SF', 'EAST', 1, 1, 1), seat('SF',
     ],
     seats,
     seedGroups: [{ id: 'EAST', name: 'Eastern Conference', conferenceId: 'conf-east' }, { id: 'WEST', name: 'Western Conference', conferenceId: 'conf-west' }],
+    fieldSource: CompetitionFieldSource.FEED,
   };
 }
 
