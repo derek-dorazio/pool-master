@@ -39,72 +39,84 @@
           "key": "cfp-indiana-hoosiers",
           "name": "Indiana Hoosiers",
           "countryCode": "US",
+          "conference": "BIG_TEN",
           "ranking": 1
         },
         {
           "key": "cfp-ohio-state-buckeyes",
           "name": "Ohio State Buckeyes",
           "countryCode": "US",
+          "conference": "BIG_TEN",
           "ranking": 2
         },
         {
           "key": "cfp-georgia-bulldogs",
           "name": "Georgia Bulldogs",
           "countryCode": "US",
+          "conference": "SEC",
           "ranking": 3
         },
         {
           "key": "cfp-texas-tech-red-raiders",
           "name": "Texas Tech Red Raiders",
           "countryCode": "US",
+          "conference": "BIG_12",
           "ranking": 4
         },
         {
           "key": "cfp-oregon-ducks",
           "name": "Oregon Ducks",
           "countryCode": "US",
+          "conference": "BIG_TEN",
           "ranking": 5
         },
         {
           "key": "cfp-ole-miss-rebels",
           "name": "Ole Miss Rebels",
           "countryCode": "US",
+          "conference": "SEC",
           "ranking": 6
         },
         {
           "key": "cfp-texas-am-aggies",
           "name": "Texas A&M Aggies",
           "countryCode": "US",
+          "conference": "SEC",
           "ranking": 7
         },
         {
           "key": "cfp-oklahoma-sooners",
           "name": "Oklahoma Sooners",
           "countryCode": "US",
+          "conference": "SEC",
           "ranking": 8
         },
         {
           "key": "cfp-alabama-crimson-tide",
           "name": "Alabama Crimson Tide",
           "countryCode": "US",
+          "conference": "SEC",
           "ranking": 9
         },
         {
           "key": "cfp-miami-hurricanes",
           "name": "Miami Hurricanes",
           "countryCode": "US",
+          "conference": "ACC",
           "ranking": 10
         },
         {
           "key": "cfp-tulane-green-wave",
           "name": "Tulane Green Wave",
           "countryCode": "US",
+          "conference": "AMERICAN",
           "ranking": 20
         },
         {
           "key": "cfp-james-madison-dukes",
           "name": "James Madison Dukes",
           "countryCode": "US",
+          "conference": "SUN_BELT",
           "ranking": 24
         }
       ],

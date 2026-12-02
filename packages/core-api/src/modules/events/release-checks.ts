@@ -41,7 +41,7 @@ export interface ReleaseCheckInputs {
   rosterSetupCount: number;
   /** Whether one of the event's slots pairs by seed (`pairingNeedsSeeds`). */
   pairsBySeed: boolean;
-  /** Active field participants with no seed. */
+  /** Active field participants with no seed; read only for an unseated event. */
   unseededParticipantCount: number;
   /** Seats of its Season's bracket that hold no team; null for an event whose slots have no seats. */
   emptySeatCount: number | null;
@@ -73,8 +73,9 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
   if (inputs.bracketBlockers !== null) {
     checks.push(check(ReleaseCheckKey.BRACKET_COMPLETE, inputs.bracketBlockers.length === 0, [...inputs.bracketBlockers]));
   }
-  // Seeds are judged once the field is known; an empty field is FIELD_LOADED's to report.
-  if (inputs.pairsBySeed && inputs.participantCount > 0) {
+  // Seeds are judged once the field is known; an empty field is FIELD_LOADED's to report. A seated
+  // event's seeds are its seats' (#2182, 10h.2c.5), so SEATS_FILLED is its one seed check.
+  if (inputs.pairsBySeed && inputs.emptySeatCount === null && inputs.participantCount > 0) {
     checks.push({
       key: ReleaseCheckKey.SEEDS_PRESENT,
       passed: inputs.unseededParticipantCount === 0,
@@ -82,7 +83,7 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
       holds: windowedHold(inputs),
     });
   }
-  // Seats are judged once the field is known, as seeds are: the feed fills them from the field's seeds.
+  // Seats are judged once the field is known, as seeds are.
   if (inputs.emptySeatCount !== null && inputs.participantCount > 0) {
     checks.push({
       key: ReleaseCheckKey.SEATS_FILLED,

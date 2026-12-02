@@ -79,48 +79,56 @@
           "key": "wnba-minnesota-lynx",
           "name": "Minnesota Lynx",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 1
         },
         {
           "key": "wnba-las-vegas-aces",
           "name": "Las Vegas Aces",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 2
         },
         {
           "key": "wnba-atlanta-dream",
           "name": "Atlanta Dream",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 3
         },
         {
           "key": "wnba-phoenix-mercury",
           "name": "Phoenix Mercury",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 4
         },
         {
           "key": "wnba-new-york-liberty",
           "name": "New York Liberty",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 5
         },
         {
           "key": "wnba-indiana-fever",
           "name": "Indiana Fever",
           "countryCode": "US",
+          "conference": "EAST",
           "ranking": 6
         },
         {
           "key": "wnba-seattle-storm",
           "name": "Seattle Storm",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 7
         },
         {
           "key": "wnba-golden-state-valkyries",
           "name": "Golden State Valkyries",
           "countryCode": "US",
+          "conference": "WEST",
           "ranking": 8
         }
       ],

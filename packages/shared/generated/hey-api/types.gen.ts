@@ -27322,6 +27322,72 @@ export type SportEventSlotTiebreakerResponse = {
 };
 
 /**
+ * One team of a Season, in its conference: what a bracket seat can hold.
+ */
+export type SeasonTeamDto = {
+    /**
+     * The team (ParticipantDto.id).
+     */
+    participantId: string;
+    /**
+     * The team's name.
+     */
+    name: string;
+    /**
+     * Its conference this Season (SportLeagueConferenceDto.id).
+     */
+    conferenceId: string;
+    /**
+     * Its division in that conference this Season; null when it has none.
+     */
+    divisionId: string | null;
+};
+
+export type SeasonTeamListResponse = {
+    /**
+     * Every team of the Season, by name.
+     */
+    teams: Array<{
+        /**
+         * The team (ParticipantDto.id).
+         */
+        participantId: string;
+        /**
+         * The team's name.
+         */
+        name: string;
+        /**
+         * Its conference this Season (SportLeagueConferenceDto.id).
+         */
+        conferenceId: string;
+        /**
+         * Its division in that conference this Season; null when it has none.
+         */
+        divisionId: string | null;
+    }>;
+};
+
+export type SetSeasonTeamsRequest = {
+    /**
+     * The teams to set; teams left out keep their rows.
+     */
+    teams: Array<{
+        /**
+         * One of the Season's league's teams (ParticipantDto.id), each once.
+         */
+        participantId: string;
+        /**
+         * One of the league's conferences (SportLeagueConferenceDto.id).
+         */
+        conferenceId: string;
+        /**
+         * One of that conference's divisions, or null.
+         */
+        divisionId: string | null;
+    }>;
+};
+
+/**
  * One of the Season's teams, which a seat can take.
  */
 export type SeasonSlotSeatTeamDto = {
@@ -27347,6 +27413,10 @@ export type SeasonSlotSeatGroupDto = {
      * The group's name as the league publishes its bracket: "West", "American League", "League".
      */
     name: string;
+    /**
+     * The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
+     */
+    conferenceId: string | null;
 };
 
 /**
@@ -27399,6 +27469,10 @@ export type SeasonSlotBracketSeatsDto = {
          * The group's name as the league publishes its bracket: "West", "American League", "League".
          */
         name: string;
+        /**
+         * The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
+         */
+        conferenceId: string | null;
     }>;
     /**
      * Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).
@@ -27469,6 +27543,10 @@ export type SeasonSlotBracketSeatsResponse = {
              * The group's name as the league publishes its bracket: "West", "American League", "League".
              */
             name: string;
+            /**
+             * The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
+             */
+            conferenceId: string | null;
         }>;
         /**
          * Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).
@@ -42828,6 +42906,49 @@ export type SetSeasonSlotBracketSeatsResponses = {
 };
 
 export type SetSeasonSlotBracketSeatsResponse = SetSeasonSlotBracketSeatsResponses[keyof SetSeasonSlotBracketSeatsResponses];
+
+export type SetSeasonTeamsData = {
+    body: SetSeasonTeamsRequest;
+    path: {
+        sportLeagueSeasonId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/seasons/{sportLeagueSeasonId}/teams';
+};
+
+export type SetSeasonTeamsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type SetSeasonTeamsError = SetSeasonTeamsErrors[keyof SetSeasonTeamsErrors];
+
+export type SetSeasonTeamsResponses = {
+    /**
+     * Default Response
+     */
+    200: SeasonTeamListResponse;
+};
+
+export type SetSeasonTeamsResponse = SetSeasonTeamsResponses[keyof SetSeasonTeamsResponses];
 
 export type LoadSeasonSlotProviderSeedsData = {
     body?: never;

@@ -115,7 +115,7 @@ export type {
   SportEventRoundMatchWrite,
 } from './match-ports';
 export type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from './slot-tiebreaker-ports';
-export type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, FieldSeed, SeasonSeatTeam, SeasonSlotBracketSeats } from './bracket-seat-ports';
+export type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketRound, EventBracketSeats, EventSeedGroup, SeasonSeatTeam, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from './bracket-seat-ports';
 export type { SlotStatusRepository, SlotStatusSetBy, SlotStatusState } from './slot-status-ports';
 export type {
   ParticipantMatchQuery,

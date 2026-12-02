@@ -2210,7 +2210,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport event's field
-         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.
+         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.
          */
         patch: operations["updateEventParticipants"];
         trace?: never;
@@ -2597,9 +2597,29 @@ export interface paths {
         get: operations["getSeasonSlotBracketSeats"];
         /**
          * Set a Season slot's bracket seats
-         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, each seated team's field row takes its seat's seed and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.
+         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats. Root admin only.
          */
         put: operations["setSeasonSlotBracketSeats"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/seasons/{sportLeagueSeasonId}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a Season's teams
+         * @description A root admin sets teams of a Season, each in one of its league's conferences and optionally a division of it (10h.2c.5), all or none: the teams a bracket seat can hold. The team sync writes them for a synced league, and its next run wins over this write there; this is how test data, which no sync fills, gets them before its seats are set. Teams left out keep their rows; a team listed again moves to the conference and division given. Answers every team of the Season, by name. The change and who made it are logged. A fixed number of statements however many teams, but one per team moved. 404 SPORT_LEAGUE_SEASON_NOT_FOUND. 422 SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the league's teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE. Root admin only.
+         */
+        put: operations["setSeasonTeams"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24439,6 +24459,68 @@ export interface components {
                 }[];
             };
         };
+        /** @description One team of a Season, in its conference: what a bracket seat can hold. */
+        SeasonTeamDto: {
+            /**
+             * Format: uuid
+             * @description The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /** @description The team's name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Its conference this Season (SportLeagueConferenceDto.id).
+             */
+            conferenceId: string;
+            /**
+             * Format: uuid
+             * @description Its division in that conference this Season; null when it has none.
+             */
+            divisionId: string | null;
+        };
+        SeasonTeamListResponse: {
+            /** @description Every team of the Season, by name. */
+            teams: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description The team's name. */
+                name: string;
+                /**
+                 * Format: uuid
+                 * @description Its conference this Season (SportLeagueConferenceDto.id).
+                 */
+                conferenceId: string;
+                /**
+                 * Format: uuid
+                 * @description Its division in that conference this Season; null when it has none.
+                 */
+                divisionId: string | null;
+            }[];
+        };
+        SetSeasonTeamsRequest: {
+            /** @description The teams to set; teams left out keep their rows. */
+            teams: {
+                /**
+                 * Format: uuid
+                 * @description One of the Season's league's teams (ParticipantDto.id), each once.
+                 */
+                participantId: string;
+                /**
+                 * Format: uuid
+                 * @description One of the league's conferences (SportLeagueConferenceDto.id).
+                 */
+                conferenceId: string;
+                /**
+                 * Format: uuid
+                 * @description One of that conference's divisions, or null.
+                 */
+                divisionId: string | null;
+            }[];
+        };
         /** @description One of the Season's teams, which a seat can take. */
         SeasonSlotSeatTeamDto: {
             /**
@@ -24458,6 +24540,11 @@ export interface components {
             id: string;
             /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
             name: string;
+            /**
+             * Format: uuid
+             * @description The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
+             */
+            conferenceId: string | null;
         };
         /** @description One seat of a Season slot. */
         SeasonSlotSeatDto: {
@@ -24499,6 +24586,11 @@ export interface components {
                 id: string;
                 /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
                 name: string;
+                /**
+                 * Format: uuid
+                 * @description The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
+                 */
+                conferenceId: string | null;
             }[];
             /** @description Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise). */
             teams: {
@@ -24557,6 +24649,11 @@ export interface components {
                     id: string;
                     /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
                     name: string;
+                    /**
+                     * Format: uuid
+                     * @description The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
+                     */
+                    conferenceId: string | null;
                 }[];
                 /** @description Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise). */
                 teams: {
@@ -39780,6 +39877,77 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setSeasonTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueSeasonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSeasonTeamsRequest"];
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonTeamListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

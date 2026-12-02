@@ -45,6 +45,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma 
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
+import { deleteRunParticipants } from './season-seats';
 
 // One journey for every sport x contest type (#748), through the SDK. Each row loads one played
 // event of its sport from a test seed (golf's strokes are made up; the other sports' results are
@@ -156,7 +157,7 @@ async function cleanup(): Promise<void> {
     await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
   }
   // Only those no other event's field still holds.
-  await db.participant.deleteMany({ where: { id: { in: runParticipantIds }, sportEventParticipants: { none: {} } } });
+  await deleteRunParticipants(db, runParticipantIds, { unfieldedOnly: true });
   const ownLeagues = await db.sportLeague.findMany({ where: { name: { contains: RUN } }, select: { id: true } });
   await deleteTestSportLeagues(db, ownLeagues.map((league) => league.id));
 }
