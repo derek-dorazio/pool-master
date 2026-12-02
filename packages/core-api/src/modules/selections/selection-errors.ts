@@ -25,6 +25,9 @@ export class SelectionError extends Error {
 }
 
 export const selectionErrors = {
+  /** A game picks body that breaks a rule the published schema cannot hold (10h.2f.2): exactly one of a team and a fed seat per pick, each game once. */
+  gamePicksInvalid: (message: string) => new SelectionError(message, 'FST_ERR_VALIDATION', 400),
+
   contestNotFound: (contestId: string) =>
     new SelectionError(`Contest ${contestId} was not found`, 'CONTEST_NOT_FOUND', 404),
 
