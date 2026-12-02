@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm } from 'react-hook-form';
 import { explicitOrderValues, FieldOrderBasisOrder, formatDollars } from '@poolmaster/shared/domain';
 import { PlatformPricingProfileWriteRequestSchema } from '@poolmaster/shared/dto';
-import { createPlatformPricingProfile, updatePlatformPricingProfile, type PlatformPricingProfileDto, type PlatformPricingProfileWriteRequest } from '@/lib/api';
+import { createPlatformPricingProfile, type PlatformPricingProfileDto, type PlatformPricingProfileWriteRequest } from '@/lib/api';
 import { FormField, Input, useMutationActionWorkflow } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { numberFieldErrors } from '@/lib/number-field-errors';
@@ -31,40 +31,23 @@ const NUMBER_FIELDS = [
   { key: 'steepness', label: 'Steepness', step: 'any' },
 ] as const;
 
+/** A new pricing profile's form as it opens; a profile once made is never edited (#2364). */
 const NEW_PROFILE: PlatformPricingProfileWriteRequest = { code: '', name: '', description: '', sources: explicitOrderValues(FieldOrderBasisOrder), salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
 
-function formValuesOf(profile: PlatformPricingProfileDto | null): PlatformPricingProfileWriteRequest {
-  return profile
-    ? {
-      code: profile.code,
-      name: profile.name,
-      description: profile.description,
-      sources: [...profile.sources],
-      salaryCap: profile.salaryCap,
-      unit: profile.unit,
-      topSharePercent: profile.topSharePercent,
-      floorSharePercent: profile.floorSharePercent,
-      steepness: profile.steepness,
-    }
-    : NEW_PROFILE;
-}
-
 /**
- * A pricing profile's dialog (#1849): its view, then its form on Edit, or a new one's form. Save
- * writes the whole profile and hands back what the server saved; a refusal (a taken code or name, values
- * that disagree) stays in the dialog.
+ * A pricing profile's dialog (#1849): a profile's view, or a new one's form. A profile once made is
+ * never edited (#2364). Save creates the profile and hands back what the server saved; a refusal (a
+ * taken code or name, values that disagree) stays in the dialog.
  */
 export function PlatformPricingProfileEditor(dialog: ProfileEditorProps<PlatformPricingProfileDto>) {
-  const { onSaved, profile } = dialog;
+  const { onSaved } = dialog;
   const form = useForm<PlatformPricingProfileWriteRequest>({
     resolver: zodResolver(PlatformPricingProfileWriteRequestSchema, { error: pricingErrors }),
-    defaultValues: formValuesOf(profile),
+    defaultValues: NEW_PROFILE,
   });
   const save = useMutationActionWorkflow({
     action: async (body: PlatformPricingProfileWriteRequest) => {
-      const response = profile
-        ? await updatePlatformPricingProfile({ path: { profileId: profile.id }, body })
-        : await createPlatformPricingProfile({ body });
+      const response = await createPlatformPricingProfile({ body });
       if (!response.data?.platformPricingProfile) {
         throwApiError(response.error, 'Pricing profile response is missing data.');
       }
@@ -83,7 +66,6 @@ export function PlatformPricingProfileEditor(dialog: ProfileEditorProps<Platform
       dialog={dialog}
       errorFallback="We could not save the pricing profile."
       form={form}
-      formValues={formValuesOf(profile)}
       identity={{ errors, onEdit: clearError, register: (field) => form.register(field, { onChange: clearError }), sources: sources.field }}
       kind="pricing"
       save={save}

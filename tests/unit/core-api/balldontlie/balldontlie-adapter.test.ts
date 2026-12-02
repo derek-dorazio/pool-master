@@ -101,10 +101,10 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
         to: new Date('2026-08-31T23:59:59Z'),
       }, { providerLeagueCode: 'pga' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['40', 'Wyndham Championship', 'COMPLETED'],
-        ['41', 'BMW Championship', 'IN_PROGRESS'],
-        ['42', 'TOUR Championship', 'SCHEDULED'],
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([
+        ['40', 'Wyndham Championship'],
+        ['41', 'BMW Championship'],
+        ['42', 'TOUR Championship'],
       ]);
       expect(requestLine(harness.api)).toEqual(['/pga/v2/tournaments?season=2026&include_format=true&per_page=100']);
     });
@@ -152,7 +152,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
 
       const detail = await harness.adapter.getEventDetails('41', null);
 
-      expect(detail).toMatchObject({ externalId: '41', name: 'BMW Championship', rounds: 4, fieldLocked: true });
+      expect(detail).toMatchObject({ externalId: '41', name: 'BMW Championship', rounds: 4 });
       expect(detail?.participants).toHaveLength(4);
       expect(detail?.participants.map((participant) => [participant.externalId, participant.name, participant.ranking])).toEqual([
         ['10', 'Michael Brennan', 35],

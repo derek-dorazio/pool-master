@@ -107,8 +107,8 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2026-11-25T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'epl' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['2026', 'Premier League 2026', 'IN_PROGRESS'],
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([
+        ['2026', 'Premier League 2026'],
       ]);
       expect(eplRequests(harness.api)).toEqual([
         '/epl/v2/matches?season=2025&per_page=100',
@@ -143,7 +143,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
 
       const detail = await harness.adapter.getEventDetails('epl-2026-matchweek-11', eplWeek(11));
 
-      expect(detail).toMatchObject({ externalId: 'epl-2026-matchweek-11', sport: Sport.SOCCER, rounds: 1, status: 'IN_PROGRESS' });
+      expect(detail).toMatchObject({ externalId: 'epl-2026-matchweek-11', sport: Sport.SOCCER, rounds: 1 });
       expect(detail?.participants).toHaveLength(10);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.name])).toEqual([
         ['12', 'Manchester City'],
@@ -220,8 +220,8 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const inside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2021-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup' });
     const outside = await harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2023-01-01T00:00:00Z'), to: new Date('2024-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup' });
 
-    expect(inside.filter((event) => event.externalId.startsWith('fifa-')).map((event) => [event.externalId, event.status])).toEqual([
-      ['fifa-wc-2026-knockout', 'IN_PROGRESS'],
+    expect(inside.filter((event) => event.externalId.startsWith('fifa-')).map((event) => [event.externalId])).toEqual([
+      ['fifa-wc-2026-knockout'],
     ]);
     expect(outside.filter((event) => event.externalId.startsWith('fifa-'))).toEqual([]);
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?per_page=100', '/fifa/worldcup/v1/matches?per_page=100']);
@@ -254,7 +254,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
 
     const detail = await harness.adapter.getEventDetails('fifa-wc-2022-knockout', null);
 
-    expect(detail).toMatchObject({ externalId: 'fifa-wc-2022-knockout', name: 'FIFA World Cup', status: 'COMPLETED' });
+    expect(detail).toMatchObject({ externalId: 'fifa-wc-2022-knockout', name: 'FIFA World Cup' });
     expect(detail?.participants).toHaveLength(7);
     expect(detail?.participants.map((team) => team.name)).not.toContain('Qatar');
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2022&per_page=100']);

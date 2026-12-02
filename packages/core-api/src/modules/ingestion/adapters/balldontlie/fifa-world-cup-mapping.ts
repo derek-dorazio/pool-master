@@ -26,7 +26,7 @@ import { MatchSide, ProviderEventIdKind, Sport } from '@poolmaster/shared/domain
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderBracketMatch, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
+import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import type { FifaMatch, FifaMatchTeamSource, FifaTeam } from './fifa-world-cup-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
@@ -105,7 +105,6 @@ function roundsOf(knockout: readonly FifaMatch[]): { count: number; of: (match: 
 export function toWorldCupEvent(scope: WorldCupScope, matches: readonly FifaMatch[]): SportEvent {
   const rounds = roundsOf(matches)?.count;
   const times = matches.map((match) => Date.parse(required(match.datetime, FIFA_WC_MATCHES_PATH, matchName(match), 'datetime')));
-  const status = eventStatusOf(matches.map((match) => PROGRESS_BY_STATE[match.status_state]), true);
   return {
     externalId: worldCupScopeId(scope),
     idKind: ProviderEventIdKind.EVENT,
@@ -114,9 +113,7 @@ export function toWorldCupEvent(scope: WorldCupScope, matches: readonly FifaMatc
     name: 'FIFA World Cup',
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    status,
     ...(rounds !== undefined && { rounds }),
-    fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     // A knockout match's code is its stage's place in the vendor's order of the edition's stages.
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => (match.stage?.order === undefined
       ? []

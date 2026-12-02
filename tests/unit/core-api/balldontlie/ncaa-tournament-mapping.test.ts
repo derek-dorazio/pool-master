@@ -22,7 +22,7 @@ const bracketIn = (file: string, league = 'ncaab'): NcaaBracketGame[] => ncaaBra
 const bracket2025 = bracketIn('bracket-2025.json');
 const [firstFour2025, duke2025, , championship2025] = bracket2025;
 const bracket2026 = bracketIn('bracket-2026-partial.json');
-const [final2026, live2026, scheduled2026, unknown2026, halfDecided2026, championship2026] = bracket2026;
+const [final2026, live2026, , unknown2026, halfDecided2026, championship2026] = bracket2026;
 const womens2025 = bracketIn('bracket-2025.json', 'ncaaw');
 const SEASON_2025 = { league: NCAA_MEN, season: 2025 };
 const SEASON_2026 = { league: NCAA_MEN, season: 2026 };
@@ -49,7 +49,7 @@ describe('NCAA tournament scopes', () => {
 });
 
 describe('an NCAA men\'s tournament as an event', () => {
-  it('is complete once its championship is listed and every game is final, spanning the First Four to the championship', () => {
+  it('spans the First Four to the championship', () => {
     expect(toNcaaTournamentEvent(SEASON_2025, bracket2025)).toEqual({
       externalId: 'ncaab-2025-tournament',
       idKind: ProviderEventIdKind.EVENT,
@@ -58,9 +58,7 @@ describe('an NCAA men\'s tournament as an event', () => {
       name: 'NCAA Men\'s Tournament',
       startDate: new Date('2026-03-17T23:40:00.000Z'),
       endDate: new Date('2026-04-07T01:20:00.000Z'),
-      status: 'COMPLETED',
       rounds: 7,
-      fieldLocked: true,
       providerSlots: [
         { code: 'POST:1', startsAt: new Date('2026-03-17T23:40:00.000Z'), endsAt: new Date('2026-03-17T23:40:00.000Z') },
         { code: 'POST:2', startsAt: new Date('2026-03-19T16:15:00.000Z'), endsAt: new Date('2026-03-19T19:00:00.000Z') },
@@ -69,21 +67,11 @@ describe('an NCAA men\'s tournament as an event', () => {
     });
   });
 
-  it('is under way while a game is live or final and others are to play, its undated championship left out of the dates', () => {
+  it('leaves its undated championship left out of the dates', () => {
     expect(toNcaaTournamentEvent(SEASON_2026, bracket2026)).toMatchObject({
-      status: 'IN_PROGRESS',
-      fieldLocked: true,
       startDate: new Date('2027-03-18T16:15:00.000Z'),
       endDate: new Date('2027-03-20T17:00:00.000Z'),
     });
-  });
-
-  it('is not over while its championship is not yet listed, however many listed games are final', () => {
-    expect(toNcaaTournamentEvent(SEASON_2025, [firstFour2025, duke2025]).status).toBe('IN_PROGRESS');
-  });
-
-  it('is scheduled, with its field open, before any game starts', () => {
-    expect(toNcaaTournamentEvent(SEASON_2026, [scheduled2026, championship2026])).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
   });
 
   it('refuses a bracket with no dated game, naming the season', () => {
@@ -176,7 +164,7 @@ describe('NCAA men\'s tournament game scores', () => {
 });
 
 describe('the NCAA women\'s tournament, whose bracket numbers the First Four round 0 and the championship round 6', () => {
-  it('is an event of its own, seven rounds long from its round 0 First Four, and complete once its round 6 championship is final', () => {
+  it('is an event of its own, seven rounds long from its round 0 First Four to its round 6 championship', () => {
     expect(toNcaaTournamentEvent(WOMENS_2025, womens2025)).toEqual({
       externalId: 'ncaaw-2025-tournament',
       idKind: ProviderEventIdKind.EVENT,
@@ -185,20 +173,13 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
       name: 'NCAA Women\'s Tournament',
       startDate: new Date('2026-03-18T23:00:00.000Z'),
       endDate: new Date('2026-04-05T19:00:00.000Z'),
-      status: 'COMPLETED',
       rounds: 7,
-      fieldLocked: true,
       providerSlots: [
         { code: 'POST:0', startsAt: new Date('2026-03-18T23:00:00.000Z'), endsAt: new Date('2026-03-18T23:00:00.000Z') },
         { code: 'POST:1', startsAt: new Date('2026-03-20T19:00:00.000Z'), endsAt: new Date('2026-03-20T21:30:00.000Z') },
         { code: 'POST:6', startsAt: new Date('2026-04-05T19:00:00.000Z'), endsAt: new Date('2026-04-05T19:00:00.000Z') },
       ],
     });
-  });
-
-  it('is not over while only the men\'s championship round, 7, would say so', () => {
-    const [firstFour, uconn] = womens2025;
-    expect(toNcaaTournamentEvent(WOMENS_2025, [firstFour, { ...uconn, round: 7 }]).status).toBe('IN_PROGRESS');
   });
 
   it('lists a women\'s team under the feed\'s raw id with the women\'s tour, apart from the men\'s team of the same school', () => {

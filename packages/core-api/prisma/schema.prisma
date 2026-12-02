@@ -743,6 +743,9 @@ model User {
   syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
   chosenTiebreakerGames    SportEventSlot[]                   @relation("SportEventSlotTiebreakerGameChosenBy")
   seasonSlotStatusesSet    SportLeagueSeasonCompetitionSlot[] @relation("SeasonSlotStatusSetBy")
+  runtimeConfigsUpdated    PlatformRuntimeConfig[]            @relation("PlatformRuntimeConfigUpdatedBy")
+  runtimeConfigChanges     PlatformRuntimeConfigHistory[]     @relation("PlatformRuntimeConfigChangedBy")
+  ownerReplacementInvites  SquadOwnerInvitation[]             @relation("SquadOwnerReplacementFor")
 
   @@index([isRootAdmin, isActive])
   /// Trigram indexes serve the root admin user search, a substring match on each column (#1180).
@@ -1277,22 +1280,23 @@ model SquadOwnerInvitation {
   acceptedAt           DateTime?                        @map("accepted_at") @db.Timestamptz
   /// Source: FK (User). Write: ONCE.
   acceptedBy           String?                          @map("accepted_by") @db.Uuid
-  /// The owner the invitee replaces; null for a co-owner invitation. A user id with no foreign key.
-  /// PENDING REFACTOR #2359: becomes a foreign key to User; do not copy or extend.
-  /// Source: MEMBER (commissioner replaces an owner). Write: UPDATED.
+  /// The owner the invitee replaces; null for a co-owner invitation, or once that user is deleted.
+  /// Source: FK (User; a commissioner replaces an owner). Write: UPDATED.
   replacementForUserId String?                          @map("replacement_for_user_id") @db.Uuid
   createdAt            DateTime                         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt            DateTime                         @updatedAt @map("updated_at") @db.Timestamptz
 
-  league   League @relation(fields: [leagueId], references: [id])
-  squad    Squad  @relation(fields: [squadId], references: [id])
-  inviter  User   @relation("SquadOwnerInvitedBy", fields: [invitedBy], references: [id])
-  acceptor User?  @relation("SquadOwnerAcceptedBy", fields: [acceptedBy], references: [id])
+  league      League @relation(fields: [leagueId], references: [id])
+  squad       Squad  @relation(fields: [squadId], references: [id])
+  inviter     User   @relation("SquadOwnerInvitedBy", fields: [invitedBy], references: [id])
+  acceptor    User?  @relation("SquadOwnerAcceptedBy", fields: [acceptedBy], references: [id])
+  replacedFor User?  @relation("SquadOwnerReplacementFor", fields: [replacementForUserId], references: [id], onDelete: SetNull)
 
   @@index([leagueId, status])
   @@index([squadId, status])
   @@index([invitedBy])
   @@index([acceptedBy])
+  @@index([replacementForUserId])
   @@map("squad_owner_invitations")
 }
 
@@ -4823,13 +4827,15 @@ model PlatformRuntimeConfig {
   configKey   String   @unique @map("config_key") @db.VarChar(100)
   /// Source: ADMIN (platform settings). Write: UPDATED.
   configJson  Json     @map("config_json")
-  /// The root admin who saved it last. A user id with no foreign key.
-  /// PENDING REFACTOR #2359: becomes a foreign key to User; do not copy or extend.
-  /// Source: SYSTEM (the saving root admin). Write: UPDATED.
+  /// The root admin who saved it last; null once that user is deleted.
+  /// Source: FK (User; the saving root admin). Write: UPDATED.
   updatedById String?  @map("updated_by_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
+  updatedBy User? @relation("PlatformRuntimeConfigUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
   @@map("platform_runtime_configs")
 }
 
@@ -4916,14 +4922,16 @@ model PlatformRuntimeConfigHistory {
   previousJson Json?    @map("previous_json")
   /// Source: COPY (PlatformRuntimeConfig.configJson, after). Write: ONCE.
   newJson      Json     @map("new_json")
-  /// A user id with no foreign key.
-  /// PENDING REFACTOR #2359: becomes a foreign key to User; do not copy or extend.
-  /// Source: SYSTEM (the saving root admin). Write: ONCE.
+  /// The root admin who saved it; null once that user is deleted.
+  /// Source: FK (User; the saving root admin). Write: ONCE.
   changedById  String?  @map("changed_by_id") @db.Uuid
   /// Source: SYSTEM. Write: ONCE.
   changedAt    DateTime @default(now()) @map("changed_at") @db.Timestamptz
 
+  changedBy User? @relation("PlatformRuntimeConfigChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
   @@index([configKey, changedAt(sort: Desc)])
+  @@index([changedById])
   @@map("platform_runtime_config_history")
 }
 

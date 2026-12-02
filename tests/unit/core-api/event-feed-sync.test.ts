@@ -182,8 +182,6 @@ describe('EventFeedSync', () => {
         sport: 'GOLF',
         name: 'The Masters',
         startDate: new Date('2026-04-10T12:00:00.000Z'),
-        status: 'SCHEDULED',
-        fieldLocked: false,
         providerSlots: [],
         participants: [
           { externalId: 'player-1', providerId: 'mock-provider', sport: 'GOLF', name: 'Player One', status: SportEventParticipantStatus.ACTIVE, metadata: {} },
@@ -490,8 +488,6 @@ describe('EventFeedSync', () => {
         sport: 'GOLF',
         name: 'The Masters',
         startDate: new Date('2026-04-10T12:00:00.000Z'),
-        status: 'SCHEDULED',
-        fieldLocked: false,
         providerSlots: [],
         participants: [
           {
@@ -576,8 +572,6 @@ describe('EventFeedSync job outcomes', () => {
     sport: 'GOLF',
     name: 'The Masters',
     startDate: new Date('2026-04-10T12:00:00.000Z'),
-    status: 'SCHEDULED',
-    fieldLocked: false,
     providerSlots: [],
     participants,
   });
