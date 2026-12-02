@@ -380,7 +380,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
         asked.push([...gameIds]);
         const week = fixture.weeks.findIndex((candidate) => candidate.games.some((game) => gameIds.includes(game.id))) + 1;
         await fixture.boxScore(week, () => 6);
-        return { planHasStats: true, gamesRead: gameIds.length, gamesChanged: gameIds.length, rowsWritten: fixture.players.length, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 };
+        return { planHasStats: true, gamesRead: gameIds.length, gamesChanged: gameIds.length, rowsWritten: fixture.players.length, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 };
       },
     },
     jobs,

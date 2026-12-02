@@ -11,7 +11,8 @@
  * - otherwise, on the first write, the side of the team the feed's line names, the team the
  *   player played for in that Game, never today's roster.
  * A first line naming no team, or one that is not a side of the Game, is refused, raising one
- * BOX_SCORE_PLAYER_NOT_IN_GAME warning; a feed id no player of the league is mapped from raises
+ * BOX_SCORE_PLAYER_NOT_IN_GAME warning naming the team the line gave where the league maps it
+ * (#2388); a feed id no player of the league is mapped from raises
  * UNMAPPED_PARTICIPANT, as the roster sync's does. Only the players whose lines place are
  * rewritten, each to exactly the stats their line sends (#2340): a player whose line is refused, or
  * who has no line this time, keeps their stored rows, as a Game the feed sent no line for keeps
@@ -37,7 +38,7 @@ export interface GamePlayerStatWriterOptions {
   stats: GamePlayerStatRepository;
   /** Collects the jobs that follow a box score change (#2027: its players are scored again). */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'raiseUnmappedParticipants'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>;
 }
 
 /** What one write did. */
@@ -50,6 +51,11 @@ export interface GamePlayerStatWriteCounts {
   rowsWritten: number;
   /** Players refused, once per event: they play no side of their Game. */
   playersNotInGame: number;
+  /**
+   * Of those, the ones whose line names a team the league does not map (#2388): their finding
+   * names no team, as one whose line names none does, so the run says which it was.
+   */
+  playersNotInGameTeamUnmapped: number;
   /** Feed ids no player of the league is mapped from. */
   playersUnmapped: number;
   /** Changed Games a settled contest picking players covers, each raised for a root admin. */
@@ -152,15 +158,22 @@ export class GamePlayerStatWriter {
     const placedByGame = new Map<string, Set<string>>();
     const unmapped = new Map<string, UnmappedFeedParticipant>();
     const notInGame = new Map<string, Omit<ProviderSyncFindingRaise, 'providerId'>>();
+    const notInGameTeamUnmapped = new Set<string>();
     for (const line of lines) {
       const game = gameByProviderId.get(line.providerGameId);
       if (game === undefined) continue;
       const player = players.get(line.playerExternalId);
       const keptSideId = player === undefined ? undefined : keptSideByPlayer.get(playerKey(game.sportEventRoundMatchGameId, player.participantId));
-      const placed = placeStatLine(game, player, line, keptSideId, line.teamExternalId === null ? undefined : teams.get(line.teamExternalId));
+      const lineTeamParticipantId = line.teamExternalId === null ? undefined : teams.get(line.teamExternalId);
+      const placed = placeStatLine(game, player, line, keptSideId, lineTeamParticipantId);
       if (!placed.placed) {
         if (placed.reason === StatLineRefusal.UNMAPPED) unmapped.set(line.playerExternalId, { externalId: line.playerExternalId, name: line.playerName });
-        else notInGame.set(`${game.sportEventId}|${line.playerExternalId}`, notInGameFinding(input.sportLeagueId, game, line));
+        else {
+          const key = `${game.sportEventId}|${line.playerExternalId}`;
+          notInGame.set(key, notInGameFinding(input.sportLeagueId, game, line, lineTeamParticipantId ?? null));
+          if (line.teamExternalId !== null && lineTeamParticipantId === undefined) notInGameTeamUnmapped.add(key);
+          else notInGameTeamUnmapped.delete(key);
+        }
         continue;
       }
       const rows = rowsByGame.get(game.sportEventRoundMatchGameId) ?? new Map<string, GamePlayerStatRow>();
@@ -199,19 +212,33 @@ export class GamePlayerStatWriter {
     const changedAfterSettlement = input.games
       .filter((game) => game.coveredBySettledPlayerPickContest && changed.includes(game.sportEventRoundMatchGameId))
       .map((game) => statsChangedAfterSettlementFinding(input.sportLeagueId, game));
+    // A player's finding names the team their line gave, so a line whose team changed since the
+    // last sync (most often a team mapped since) closes the finding naming the old one, rather
+    // than leaving two open for one player and event (#2388).
+    await this.options.findings.resolveMovedSubjectsOfSource(input.providerSourceId, {
+      kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
+      sportLeagueId: input.sportLeagueId,
+      subjects: [...notInGame.values()].flatMap((finding) => (finding.sportEventId == null || finding.providerValue == null ? [] : [{
+        sportEventId: finding.sportEventId,
+        providerValue: finding.providerValue,
+        participantId: finding.participantId ?? null,
+      }])),
+    });
     await this.options.findings.raiseOfSource(input.providerSourceId, [...notInGame.values(), ...changedAfterSettlement]);
     return {
       gamesRead: new Set(lines.map((line) => line.providerGameId)).size,
       gamesChanged: changed.length,
       rowsWritten: rows.length,
       playersNotInGame: notInGame.size,
+      playersNotInGameTeamUnmapped: notInGameTeamUnmapped.size,
       playersUnmapped: unmapped.size,
       gamesChangedAfterSettlement: changedAfterSettlement.length,
     };
   }
 }
 
-function notInGameFinding(sportLeagueId: string, game: StatGame, line: ProviderPlayerGameStats): Omit<ProviderSyncFindingRaise, 'providerId'> {
+/** The finding for a refused line: the player as the feed named them, and the team the line gave where the league maps it (#2388). */
+function notInGameFinding(sportLeagueId: string, game: StatGame, line: ProviderPlayerGameStats, lineTeamParticipantId: string | null): Omit<ProviderSyncFindingRaise, 'providerId'> {
   return {
     kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
     severity: ProviderSyncFindingSeverity.WARNING,
@@ -219,6 +246,7 @@ function notInGameFinding(sportLeagueId: string, game: StatGame, line: ProviderP
     sportEventId: game.sportEventId,
     providerValue: line.playerExternalId,
     providerValueName: line.playerName,
+    participantId: lineTeamParticipantId,
   };
 }
 

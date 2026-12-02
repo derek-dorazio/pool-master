@@ -73,8 +73,8 @@ export class EventBoxScoreSync {
       await this.finish(run, startedAt, { status: ProviderSyncRunStatus.COMPLETED, summary: `${selected.providerName}'s plan has no player stats, so no box score was read.`, stats: {}, changedCount: 0, errorCount: 0 });
       return { changedCount: 0, result: { syncRunId: run.id, planHasStats: false } };
     }
-    const { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersUnmapped, gamesChangedAfterSettlement } = result;
-    const counts: GamePlayerStatWriteCounts = { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersUnmapped, gamesChangedAfterSettlement };
+    const { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement } = result;
+    const counts: GamePlayerStatWriteCounts = { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement };
     await this.finish(run, startedAt, {
       status: ProviderSyncRunStatus.COMPLETED,
       summary: `Read ${String(counts.gamesRead)} box scores: ${String(counts.gamesChanged)} Games changed, ${String(counts.rowsWritten)} stat rows written.`,
