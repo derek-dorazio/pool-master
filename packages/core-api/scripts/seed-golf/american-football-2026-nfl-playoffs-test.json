@@ -59,84 +59,98 @@
           "key": "nfl-denver-broncos",
           "name": "Denver Broncos",
           "countryCode": "US",
+          "conference": "AFC",
           "ranking": 1
         },
         {
           "key": "nfl-seattle-seahawks",
           "name": "Seattle Seahawks",
           "countryCode": "US",
+          "conference": "NFC",
           "ranking": 2
         },
         {
           "key": "nfl-new-england-patriots",
           "name": "New England Patriots",
           "countryCode": "US",
+          "conference": "AFC",
           "ranking": 3
         },
         {
           "key": "nfl-chicago-bears",
           "name": "Chicago Bears",
           "countryCode": "US",
+          "conference": "NFC",
           "ranking": 4
         },
         {
           "key": "nfl-jacksonville-jaguars",
           "name": "Jacksonville Jaguars",
           "countryCode": "US",
+          "conference": "AFC",
           "ranking": 5
         },
         {
           "key": "nfl-philadelphia-eagles",
           "name": "Philadelphia Eagles",
           "countryCode": "US",
+          "conference": "NFC",
           "ranking": 6
         },
         {
           "key": "nfl-pittsburgh-steelers",
           "name": "Pittsburgh Steelers",
           "countryCode": "US",
+          "conference": "AFC",
           "ranking": 7
         },
         {
           "key": "nfl-carolina-panthers",
           "name": "Carolina Panthers",
           "countryCode": "US",
+          "conference": "NFC",
           "ranking": 8
         },
         {
           "key": "nfl-houston-texans",
           "name": "Houston Texans",
           "countryCode": "US",
+          "conference": "AFC",
           "ranking": 9
         },
         {
           "key": "nfl-los-angeles-rams",
           "name": "Los Angeles Rams",
           "countryCode": "US",
+          "conference": "NFC",
           "ranking": 10
         },
         {
           "key": "nfl-buffalo-bills",
           "name": "Buffalo Bills",
           "countryCode": "US",
+          "conference": "AFC",
           "ranking": 11
         },
         {
           "key": "nfl-san-francisco-49ers",
           "name": "San Francisco 49ers",
           "countryCode": "US",
+          "conference": "NFC",
           "ranking": 12
         },
         {
           "key": "nfl-los-angeles-chargers",
           "name": "Los Angeles Chargers",
           "countryCode": "US",
+          "conference": "AFC",
           "ranking": 13
         },
         {
           "key": "nfl-green-bay-packers",
           "name": "Green Bay Packers",
           "countryCode": "US",
+          "conference": "NFC",
           "ranking": 14
         }
       ],

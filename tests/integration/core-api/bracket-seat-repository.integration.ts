@@ -17,6 +17,8 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { PrismaSportEventParticipantRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { countingQueries, RequestQueryUsage, runWithQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -164,6 +166,31 @@ describe('PrismaBracketSeatRepository', () => {
       expect(await prisma.sportEventParticipant.findMany({ where: { sportEventId: playoff.eventId }, select: { id: true, seedNumber: true, updatedAt: true }, orderBy: { id: 'asc' } })).toEqual(fieldBefore);
     });
 
+    it('reads a seated field\'s seats once in a request, however often the field is read or checked for seats, and afresh after a seat write in it', async () => {
+      const usage = new RequestQueryUsage();
+      const prisma = countingQueries(getPrisma());
+      const seats = new PrismaBracketSeatRepository(prisma);
+      const field = new PrismaSportEventParticipantRepository(prisma);
+      const playoff = await seatedPlayoff(2);
+      const bySeed = ((await seats.findForEvent(playoff.eventId))?.seats ?? []).sort((left, right) => left.seed - right.seed);
+      const [teamA, teamB] = playoff.teams;
+      await seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamA }]);
+      const seedOf = async (participantId: string) => (await field.findBySportEvent(playoff.eventId)).find((row) => row.participantId === participantId)?.seedNumber ?? null;
+
+      const seen = await runWithReadMemo(() => runWithQueryUsage(usage, async () => {
+        const first = await seedOf(teamA);
+        const afterFirst = usage.queryCount;
+        const again = await seedOf(teamA);
+        const secondReadQueries = usage.queryCount - afterFirst;
+        const beforeSeatedCheck = usage.queryCount;
+        const seated = await field.isSeated(playoff.eventId) && usage.queryCount === beforeSeatedCheck;
+        await seats.setTeams([{ seatId: bySeed[0].seatId, participantId: teamB }]);
+        return { first, again, secondReadQueries, seated, afterWrite: await seedOf(teamB) };
+      }));
+
+      expect(seen).toMatchObject({ first: 1, again: 1, secondReadQueries: 1, seated: true, afterWrite: 1 });
+    });
+
     it('refuses one Season team in two seats of one competition, on two of its slots', async () => {
       const prisma = getPrisma();
       const seats = new PrismaBracketSeatRepository(prisma);
@@ -308,6 +335,62 @@ describe('PrismaBracketSeatRepository', () => {
 
       expect(result?.seats).toHaveLength(8);
       expect(result?.teams).toHaveLength(8);
+      expect(largeStatements).toHaveLength(smallStatements.length);
+    });
+  });
+
+  describe('a Season\'s teams (10h.2c.5)', () => {
+    /** A playoff's league with `extra` more teams that are not yet the Season's, and a second conference. */
+    async function withNewTeams(seats: number, extra: number) {
+      const prisma = getPrisma();
+      const playoff = await seatedPlayoff(seats / 2);
+      const other = await prisma.sportLeagueConference.create({ data: { sportLeagueId: playoff.sportLeagueId, code: 'OTHER', name: 'Other', description: 'A second conference.', displayOrder: 2 } });
+      const added = [];
+      for (let index = 0; index < extra; index += 1) {
+        added.push((await prisma.participant.create({ data: { sportLeagueId: playoff.sportLeagueId, name: `New Team ${String(index)}`, participantType: 'TEAM' } })).id);
+      }
+      return { ...playoff, otherConferenceId: other.id, added };
+    }
+
+    it('reads the Season\'s league, which named participants are its teams, and its conferences with their divisions', async () => {
+      const repository = new PrismaBracketSeatRepository(getPrisma());
+      const league = await withNewTeams(2, 1);
+
+      const target = await repository.findSeasonTeamsTarget(league.sportLeagueSeasonId, [league.added[0], randomUUID()]);
+
+      expect(target?.sportLeagueId).toBe(league.sportLeagueId);
+      expect([...(target?.teamIds ?? [])]).toEqual([league.added[0]]);
+      expect([...(target?.divisionsOf.keys() ?? [])].sort()).toEqual([league.conferenceId, league.otherConferenceId].sort());
+      expect(await repository.findSeasonTeamsTarget(randomUUID(), [])).toBeNull();
+    });
+
+    it('creates new teams\' rows, moves a team to the conference given, keeps teams left out, and answers every team of the Season', async () => {
+      const prisma = getPrisma();
+      const repository = new PrismaBracketSeatRepository(prisma);
+      const league = await withNewTeams(2, 1);
+      const [kept, moved] = league.teams;
+
+      const teams = await repository.setSeasonTeams(league, [
+        { participantId: league.added[0], conferenceId: league.conferenceId, divisionId: null },
+        { participantId: moved, conferenceId: league.otherConferenceId, divisionId: null },
+      ]);
+
+      expect(teams.map((team) => [team.participantId, team.conferenceId])).toEqual([
+        [league.added[0], league.conferenceId],
+        [kept, league.conferenceId],
+        [moved, league.otherConferenceId],
+      ]);
+      expect(await prisma.sportLeagueSeasonTeam.count({ where: { sportLeagueSeasonId: league.sportLeagueSeasonId } })).toBe(3);
+    });
+
+    it('writes 2 new teams or 20 in the same number of statements', async () => {
+      const repository = new PrismaBracketSeatRepository(getPrisma());
+      const [small, large] = [await withNewTeams(2, 2), await withNewTeams(2, 20)];
+      const rowsOf = (league: typeof small) => league.added.map((participantId) => ({ participantId, conferenceId: league.conferenceId, divisionId: null }));
+      const { statements: smallStatements } = await recordStatements(() => repository.setSeasonTeams(small, rowsOf(small)));
+      const { result, statements: largeStatements } = await recordStatements(() => repository.setSeasonTeams(large, rowsOf(large)));
+
+      expect(result).toHaveLength(22);
       expect(largeStatements).toHaveLength(smallStatements.length);
     });
   });

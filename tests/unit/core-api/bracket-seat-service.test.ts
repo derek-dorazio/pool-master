@@ -4,7 +4,7 @@
  * unreadable-seat findings that follow, and the refusals.
  */
 import { expect, jest } from '@jest/globals';
-import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
 import {
   ProviderPlayoffSeeds,
   ProviderSyncFindingKind,
@@ -63,7 +63,9 @@ function harness(options: {
   holders?: readonly BracketMatchHolder[];
   season?: SeasonSlotBracketSeats;
   providerSeeds?: readonly { externalId: string; seed: number }[];
+  seasonTeams?: SeasonTeamsTarget | null;
 }) {
+  const seasonTeamWrites: SeasonTeamRow[][] = [];
   const providerReads: [string, string][] = [];
   const written: BracketSeatTeam[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
@@ -77,6 +79,11 @@ function harness(options: {
       setTeams: (teams) => {
         written.push([...teams]);
         return Promise.resolve();
+      },
+      findSeasonTeamsTarget: () => Promise.resolve(options.seasonTeams ?? null),
+      setSeasonTeams: (_target, rows) => {
+        seasonTeamWrites.push([...rows]);
+        return Promise.resolve(rows.map((row) => ({ ...row, name: row.participantId.toUpperCase() })));
       },
     },
     field: { findBySportEvent: jest.fn(() => Promise.resolve((options.field ?? FIELD).map((row) => ({ ...row, sportEventId: EVENT_ID })))) as never },
@@ -97,7 +104,7 @@ function harness(options: {
       },
     },
   });
-  return { service, event, written, raised, resolved, providerReads };
+  return { service, event, written, raised, resolved, providerReads, seasonTeamWrites };
 }
 
 describe('BracketSeatService', () => {
@@ -153,7 +160,7 @@ describe('BracketSeatService', () => {
       seasonSlotId: 'SF',
       editable: true,
       sportEventId: null,
-      groups: [{ id: 'LEAGUE', name: 'League' }],
+      groups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }],
       teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),
       seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, participantId: null })),
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
@@ -257,5 +264,33 @@ describe('BracketSeatService', () => {
 
     expect([...notSent.providerReads, ...unmapped.providerReads, ...released.providerReads]).toEqual([]);
     expect([...notSent.written, ...unmapped.written, ...released.written]).toEqual([]);
+  });
+
+  describe('a root admin\'s Season teams (10h.2c.5)', () => {
+    const target: SeasonTeamsTarget = {
+      sportLeagueId: LEAGUE_ID,
+      teamIds: new Set(['a', 'b']),
+      divisionsOf: new Map([['conf-east', new Set(['div-north'])], ['conf-west', new Set<string>()]]),
+    };
+
+    it('writes the Season\'s teams, each in a conference of the league and a division of that conference, and answers the Season\'s teams', async () => {
+      const { service, seasonTeamWrites } = harness({ seats: null, seasonTeams: target });
+      const rows = [{ participantId: 'a', conferenceId: 'conf-east', divisionId: 'div-north' }, { participantId: 'b', conferenceId: 'conf-west', divisionId: null }];
+
+      await expect(service.setSeasonTeams('season', rows, 'admin-1')).resolves.toEqual(rows.map((row) => ({ ...row, name: row.participantId.toUpperCase() })));
+      expect(seasonTeamWrites).toEqual([rows]);
+    });
+
+    it('refuses, writing nothing, a team listed twice, a participant that is not one of the league\'s teams, a conference of another league and a division of another conference, and a Season that does not exist', async () => {
+      const { service, seasonTeamWrites } = harness({ seats: null, seasonTeams: target });
+      const row = { participantId: 'a', conferenceId: 'conf-east', divisionId: null };
+
+      await expect(service.setSeasonTeams('season', [row, row], 'admin-1')).rejects.toMatchObject({ code: 'SEASON_TEAM_LISTED_TWICE', statusCode: 422 });
+      await expect(service.setSeasonTeams('season', [{ ...row, participantId: 'z' }], 'admin-1')).rejects.toMatchObject({ code: 'SEASON_TEAM_NOT_IN_LEAGUE', statusCode: 422 });
+      await expect(service.setSeasonTeams('season', [{ ...row, conferenceId: 'conf-other' }], 'admin-1')).rejects.toMatchObject({ code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE', statusCode: 422 });
+      await expect(service.setSeasonTeams('season', [{ ...row, conferenceId: 'conf-west', divisionId: 'div-north' }], 'admin-1')).rejects.toMatchObject({ code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE', statusCode: 422 });
+      expect(seasonTeamWrites).toEqual([]);
+      await expect(harness({ seats: null, seasonTeams: null }).service.setSeasonTeams('missing', [row], 'admin-1')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+    });
   });
 });

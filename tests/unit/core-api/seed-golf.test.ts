@@ -324,10 +324,14 @@ describe('hockey-2026-nhl-playoffs-test.json', () => {
   const [playoffs] = file.sportLeagues[0].events;
   const matches = (playoffs.matches ?? []).map(homeAwayFileMatch);
 
-  it('is a test seed of one fixed four-round Stanley Cup playoffs of 16 teams, seeded 1 to 3 in each division with both wild cards 4', () => {
+  it('is a test seed of one fixed four-round Stanley Cup playoffs of 16 teams, seeded 1 to 8 in each conference as its bracket seats are, each team in its conference', () => {
     expect([file.scope.sport, file.scope.season, file.scope.sportLeagues]).toEqual([Sport.HOCKEY, 2026, ['NHL']]);
     expect([playoffs.rounds, playoffs.startDate, playoffs.endDate]).toEqual([4, '2026-04-18', '2026-06-14']);
-    expect(playoffs.field.map((entry) => entry.seed)).toEqual([1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4]);
+    const conferenceOf = new Map(file.sportLeagues[0].players.map((player) => [player.key, player.conference]));
+    for (const conference of ['EAST', 'WEST']) {
+      const seeds = playoffs.field.filter((entry) => conferenceOf.get(entry.player) === conference).map((entry) => entry.seed);
+      expect([...seeds].sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    }
     expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.regionLabel === 'East' || match.regionLabel === 'West')).toBe(true);
   });
 

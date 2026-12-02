@@ -19,6 +19,7 @@ import type {
 import type { SlotNamePattern, SportLeagueSeason, SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** The match types that place a game by its Season slot's window (#2012, #2154). */
 const WINDOW_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE];
@@ -310,7 +311,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportLeagueProviderMappingId: placed.sportLeagueProviderMappingId,
       externalId,
     })));
-    await this.prisma.$transaction([
+    // A new event slot gives its event Season seats, so the request's remembered seat seeds go.
+    await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction([
       // Each listed game moves to its slot, and a listed slot keeps only its listed games (#2154).
       ...(placed === null || placed.bySlot.length === 0 ? [] : [
         this.prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.deleteMany({
@@ -344,7 +346,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         data: { windowStatus: PrismaSlotWindowStatus.CONFIRMED },
       })]),
       ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
-    ]);
+    ]));
   }
 }
 

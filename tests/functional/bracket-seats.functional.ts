@@ -7,10 +7,11 @@ import {
   listEventParticipants,
   loadSeasonSlotProviderSeeds,
   setSeasonSlotBracketSeats,
+  setSeasonTeams,
   updateEventParticipants,
 } from '@poolmaster/shared/generated/hey-api';
 import { ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
-import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
+import { SeasonSlotBracketSeatsResponseSchema, SeasonTeamListResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, createTestEvent, promoteToRootAdmin, roundSlotDefinitionIds } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -92,7 +93,20 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     // The Season's teams, each in its conference: the teams a root admin can seat.
     const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
     const conference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
-    await db.sportLeagueSeasonTeam.createMany({ data: teamIds.map((participantId) => ({ sportLeagueId, sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season'), participantId, conferenceId: conference.id })) });
+    const seasonId = expectDefined(sportLeagueSeasonId, 'the event\'s Season');
+    // A test league has no team sync, so a root admin sets its Season's teams (10h.2c.5).
+    const seasonTeams = await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } });
+    const byTeam = (left: string, right: string) => left.localeCompare(right);
+    expect(expectMatchesSchema(SeasonTeamListResponseSchema, seasonTeams.data).teams.map((team) => `${team.participantId} ${team.conferenceId}`).sort(byTeam))
+      .toEqual(teamIds.map((participantId) => `${participantId} ${conference.id}`).sort(byTeam));
+    expectFunctionalError(
+      await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: randomUUID(), conferenceId: conference.id, divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_NOT_IN_LEAGUE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: randomUUID(), divisionId: null }] } }),
+      { status: 422, code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' },
+    );
     await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds.slice(0, 3) } });
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;

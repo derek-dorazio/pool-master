@@ -2,13 +2,14 @@
  * Prisma adapter for a postseason event's bracket seats (#2182): the event's rounds with their
  * Season slots' seats and its competition's seed groups, in a fixed number of statements however
  * many rounds and seats it has; a Season slot's seats with the Season's teams and whether the
- * league's provider sends seeds; the write that sets seats' teams; and the teams holding each match
- * of a set of Season slots, by their feed ids.
+ * league's provider sends seeds; the write that sets seats' teams; the teams holding each match
+ * of a set of Season slots, by their feed ids; and a root admin's write of a Season's teams.
  */
 
 import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
 import { ProviderPlayoffSeeds, SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
+import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
 const SEAT_SELECT = {
@@ -69,11 +70,11 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     if (teams.length === 0) return;
     const seasonTeamIdOf = await this.seasonTeamIds(teams);
     // A seat's team is unique on its Season slot, so a swap of two teams clears both before setting either.
-    await this.prisma.$transaction([
+    await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction([
       this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null } }),
       // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync
       ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team) } })])),
-    ]);
+    ]));
   }
 
   /**
@@ -210,5 +211,55 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       providerSeeds: selected?.providerLeague.playoffSeeds ?? ProviderPlayoffSeeds.NOT_SENT,
       providerSeasonId: selected === null ? null : slot.season.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected.id)?.providerSeasonId ?? null,
     };
+  }
+
+  async findSeasonTeamsTarget(sportLeagueSeasonId: string, participantIds: readonly string[]): Promise<SeasonTeamsTarget | null> {
+    const season = await this.prisma.sportLeagueSeason.findUnique({ where: { id: sportLeagueSeasonId }, select: { sportLeagueId: true } });
+    if (season === null) return null;
+    const [teams, conferences] = await Promise.all([
+      this.prisma.participant.findMany({
+        where: { id: { in: [...participantIds] }, sportLeagueId: season.sportLeagueId, participantType: PrismaParticipantType.TEAM },
+        select: { id: true },
+      }),
+      this.prisma.sportLeagueConference.findMany({ where: { sportLeagueId: season.sportLeagueId }, select: { id: true, divisions: { select: { id: true } } } }),
+    ]);
+    return {
+      sportLeagueId: season.sportLeagueId,
+      teamIds: new Set(teams.map((team) => team.id)),
+      divisionsOf: new Map(conferences.map((conference) => [conference.id, new Set(conference.divisions.map((division) => division.id))])),
+    };
+  }
+
+  /**
+   * One read of the teams' rows, the new rows in one `createMany` and each moved team's row by
+   * itself, in one transaction, then one read of the Season's teams.
+   */
+  async setSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<SeasonTeamView[]> {
+    const { sportLeagueId, sportLeagueSeasonId } = target;
+    const existing = await this.prisma.sportLeagueSeasonTeam.findMany({
+      where: { sportLeagueSeasonId, participantId: { in: rows.map((row) => row.participantId) } },
+      select: { id: true, participantId: true, conferenceId: true, divisionId: true },
+    });
+    const existingOf = new Map(existing.map((row) => [row.participantId, row]));
+    const created = rows.filter((row) => !existingOf.has(row.participantId));
+    const moved = rows.flatMap((row) => {
+      const before = existingOf.get(row.participantId);
+      return before === undefined || (before.conferenceId === row.conferenceId && before.divisionId === row.divisionId) ? [] : [{ id: before.id, row }];
+    });
+    if (created.length > 0 || moved.length > 0) {
+      await this.prisma.$transaction([
+        ...(created.length === 0 ? [] : [this.prisma.sportLeagueSeasonTeam.createMany({
+          data: created.map((row) => ({ sportLeagueId, sportLeagueSeasonId, participantId: row.participantId, conferenceId: row.conferenceId, divisionId: row.divisionId })),
+        })]),
+        // poolmaster-allow-query-in-loop: one update per team a root admin moves to another conference or division, a few at most
+        ...moved.map(({ id, row }) => this.prisma.sportLeagueSeasonTeam.update({ where: { id }, data: { conferenceId: row.conferenceId, divisionId: row.divisionId } })),
+      ]);
+    }
+    const teams = await this.prisma.sportLeagueSeasonTeam.findMany({
+      where: { sportLeagueSeasonId },
+      orderBy: [{ team: { name: 'asc' } }, { participantId: 'asc' }],
+      select: { participantId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } },
+    });
+    return teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, divisionId: team.divisionId }));
   }
 }

@@ -1109,8 +1109,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   async isSeated(sportEventId: string): Promise<boolean> {
-    const seat = await this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirst({ where: { seasonSlot: { eventSlot: { sportEventId } } }, select: { id: true } });
-    return seat !== null;
+    // The field read's own seat read, remembered for the request, answers it.
+    return (await readSeatSeeds(this.prisma, [sportEventId])).has(sportEventId);
   }
 
   async findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]> {
