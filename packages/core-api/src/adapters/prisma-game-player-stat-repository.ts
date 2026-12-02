@@ -30,7 +30,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
             sides: { select: { id: true, sportEventParticipant: { select: { participantId: true } } } },
           },
         },
-        eventSlot: { select: { seasonSlot: { select: { contestSlots: { where: { contest: SETTLED_PLAYER_PICK_CONTEST }, select: { id: true }, take: 1 } } } } },
+        eventSlot: { select: { seasonSlot: { select: { id: true, contestSlots: { where: { contest: SETTLED_PLAYER_PICK_CONTEST }, select: { id: true }, take: 1 } } } } },
       },
     });
     return games.map((game) => ({
@@ -41,6 +41,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       sportLeagueSeasonId: game.match.sportEvent.sportLeagueSeasonId,
       providerGameId: game.providerMappings[0]?.externalId ?? null,
       sides: game.match.sides.map((side) => ({ sportEventRoundMatchSideId: side.id, participantId: side.sportEventParticipant?.participantId ?? null })),
+      seasonSlotId: game.eventSlot.seasonSlot.id,
       coveredBySettledPlayerPickContest: game.eventSlot.seasonSlot.contestSlots.length > 0,
     }));
   }

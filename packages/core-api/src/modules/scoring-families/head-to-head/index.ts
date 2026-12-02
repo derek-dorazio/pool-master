@@ -36,7 +36,7 @@ export const headToHeadScoringFamily: ScoringFamilyModule = {
     category: 'GAME',
     persist(deps, event, result) {
       return writeGameScores(
-        createGameScoreWriterDeps(deps.prisma, deps.providerId, deps.domainEvents, deps.contestActivation, deps.logger),
+        createGameScoreWriterDeps(deps.prisma, deps.providerId, deps.domainEvents, deps.contestActivation, deps.findings, deps.logger),
         event,
         result.games,
       );

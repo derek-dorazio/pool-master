@@ -22,6 +22,8 @@ export interface StatGame {
   /** The provider's own id for the Game, at the Provider asked; null when it has none. */
   providerGameId: string | null;
   sides: readonly StatGameSide[];
+  /** The Season slot the Game is played in: the slot a stats finding names, which Re-settle corrects (18.B). */
+  seasonSlotId: string;
   /**
    * Whether a settled (COMPLETED) contest picking players covers the Game's slot: a change to its
    * stats raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin, and re-scores no contest.

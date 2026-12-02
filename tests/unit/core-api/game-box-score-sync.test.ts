@@ -19,6 +19,7 @@ const GAME: StatGame = {
   sportLeagueId: 'league-nfl',
   sportLeagueSeasonId: 'season-2026',
   providerGameId: '7001',
+  seasonSlotId: 'slot-week-1',
   coveredBySettledPlayerPickContest: false,
   sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-chiefs' }, { sportEventRoundMatchSideId: 'side-2', participantId: 'team-bills' }],
 };
