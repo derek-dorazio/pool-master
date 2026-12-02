@@ -1343,12 +1343,12 @@ export class ContestService {
     const weeks = await Promise.all(contestWeeks.map(async (week) => {
       const { slot, event, eventMatches, started } = week;
       const weekId = slot.contestSeasonSlotId;
-      const games = pickEmWeekGames(slot, event, eventMatches);
+      const games = pickEmWeekGames(slot, eventMatches);
       const frozen = frozenWeeks.filter((standing) => standing.contestSeasonSlotId === weekId);
       // A week settles by freezing its submitted entries; a cancelled week, or a completed one no
       // entry submitted, has none to freeze and counts as settled as it stands.
       const settled = frozen.length > 0
-        || games.eventCancelled
+        || games.slotCancelled
         || (slot.status === SeasonSlotStatus.COMPLETED
           && !entries.some((entry) => contestEntrySlotStatus(entry, weekId) === ContestEntryStatus.SUBMITTED));
       // Only a week under way is scored live: a settled week answers from its frozen standings,
@@ -1381,7 +1381,7 @@ export class ContestService {
       scoresOf.set(contestEntryId, (scoresOf.get(contestEntryId) ?? new Map<string, BracketScore>()).set(weekId, score));
     };
     for (const { weekId, games, live, started } of weeks) {
-      if (!started || games.eventCancelled) continue;
+      if (!started || games.slotCancelled) continue;
       if (live) for (const standing of live.entries) setScore(standing.entry.id, weekId, standing.score);
       else for (const entry of counted) setScore(entry.id, weekId, scoreGamePicks(games.games, entryWeekPicks(entry.id, weekId), scoring));
     }

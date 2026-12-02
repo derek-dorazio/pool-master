@@ -153,6 +153,7 @@ import { ParticipantService } from './modules/participants/service';
 import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-bindings';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
 import { JobLeaderboardRebuilds, leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
+import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { scoringFamilyForEvent } from './modules/scoring-families';
 import {
   EMAIL_SETTINGS,
@@ -273,6 +274,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     domainEvents,
     logger: app.log,
     contestSettlement,
+    jobs: backgroundJobs,
     findings: syncFindings,
   });
   // Status bubbles up from Matches to slots to the event (#2013), on the refresh jobs' handlers.
@@ -533,7 +535,8 @@ export function buildApp(options: BuildAppOptions = {}) {
       CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
       CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
       CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
-      SETTLE_SPORT_EVENT_CONTESTS: (payload) => eventLifecycleService.settleFinishedEventContests(payload),
+      SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
+      SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
       SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
       REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
       SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),

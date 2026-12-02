@@ -91,6 +91,7 @@ export class SlotStatusService {
         seasonSlotId: slot.seasonSlotId,
         from: slot.status,
         to,
+        changedAt: new Date(),
       });
       // poolmaster-allow-query-in-loop: one event's slots, each a guarded write of its own
       const moved = await this.deps.slots.transitionStatus(slot.seasonSlotId, { from: slot.status, to }, followUps.jobs);
@@ -127,6 +128,7 @@ export class SlotStatusService {
     if (!adminSlotStatusMoves(slot.status).includes(toStatus)) {
       throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
+    const setBy = { userId: actorUserId, at: input.now ?? new Date() };
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
       sportEventId,
@@ -135,8 +137,8 @@ export class SlotStatusService {
       seasonSlotId,
       from: slot.status,
       to: toStatus,
+      changedAt: setBy.at,
     });
-    const setBy = { userId: actorUserId, at: input.now ?? new Date() };
     const moved = await this.deps.slots.transitionStatus(seasonSlotId, { from: slot.status, to: toStatus, setBy }, followUps.jobs);
     if (!moved) {
       throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);

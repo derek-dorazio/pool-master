@@ -16,7 +16,7 @@ import type {
 import {
   ContestEntryStatus,
   MatchStatus,
-  SportEventStatus,
+  SeasonSlotStatus,
   contestEntrySlotStatus,
   entrySlotOfCoveredSlot,
   hasSubmittedAnySlot,
@@ -140,7 +140,8 @@ export async function loadSurvivorWeeks(
         ? hasSportEventStarted(event, now)
         : isSportEventStatusFinished(event.status)
           || games.some((match) => match.status !== MatchStatus.CANCELLED && hasRoundMatchStarted(match, event, openingRound, now)),
-      cancelled: event.status === SportEventStatus.CANCELLED,
+      // A cancelled slot counts for nothing (#743), decided on the slot (18.A).
+      cancelled: slot.status === SeasonSlotStatus.CANCELLED,
       games,
     };
   });

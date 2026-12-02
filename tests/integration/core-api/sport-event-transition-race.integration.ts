@@ -28,12 +28,13 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 /**
- * A lifecycle service over the real event and job tables. Its settlement is never run: what is
- * counted is the settle jobs the status change writes (#1448), each of which would settle once.
+ * A lifecycle service over the real event and job tables. What is counted is the jobs the winning
+ * status change writes with it: the rebuild of the event's boards (#1466). Its contests settle by
+ * their slots (18.A), so the event's own completion settles nothing.
  */
 function lifecycleCountingSettlements() {
   const settlement: FinishedSportEventSettlement = {
-    settleFinishedSportEvent: async () => ({ contestsSettled: 0 }),
+    contestIdsToSettleOnSlot: async () => [],
     settleFinishedGame: async () => 0,
   };
   const { queue } = integrationBackgroundJobs();
@@ -49,11 +50,11 @@ function lifecycleCountingSettlements() {
     { ...NO_SETTLE_JOBS, contestSettlement: settlement },
     fakeLogger(),
   );
-  const settleJobs = async () => (await getPrisma().backgroundJob.findMany({
-    where: { type: BackgroundJobType.SETTLE_SPORT_EVENT_CONTESTS },
+  const completionJobs = async () => (await getPrisma().backgroundJob.findMany({
+    where: { type: BackgroundJobType.REBUILD_LEADERBOARDS },
     select: { payload: true },
-  })).map(({ payload }) => (payload as { sportEventId: string }).sportEventId);
-  return { service, settleJobs };
+  })).map(({ payload }) => (payload as { id: string }).id);
+  return { service, completionJobs };
 }
 
 async function createInProgressEvent() {
@@ -68,9 +69,9 @@ async function createInProgressEvent() {
 }
 
 describe('a sport event status change made by two callers at once', () => {
-  it('queues one job to settle the event when two callers complete it at the same moment', async () => {
+  it('writes the completion\'s jobs once when two callers complete the event at the same moment', async () => {
     const event = await createInProgressEvent();
-    const { service, settleJobs } = lifecycleCountingSettlements();
+    const { service, completionJobs } = lifecycleCountingSettlements();
     const complete = () => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
@@ -79,13 +80,13 @@ describe('a sport event status change made by two callers at once', () => {
 
     await Promise.all([complete(), complete()]);
 
-    await expect(settleJobs()).resolves.toEqual([event.id]);
+    await expect(completionJobs()).resolves.toEqual([event.id]);
     expect((await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id } })).status).toBe('COMPLETED');
   });
 
-  it('queues no second settle job when the scheduler completes the event after an admin already has', async () => {
+  it('writes no second set of the completion\'s jobs when the scheduler completes the event after an admin already has', async () => {
     const event = await createInProgressEvent();
-    const { service, settleJobs } = lifecycleCountingSettlements();
+    const { service, completionJobs } = lifecycleCountingSettlements();
     await service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
@@ -100,6 +101,6 @@ describe('a sport event status change made by two callers at once', () => {
       fromStatus: SportEventStatus.IN_PROGRESS,
     });
 
-    await expect(settleJobs()).resolves.toEqual([event.id]);
+    await expect(completionJobs()).resolves.toEqual([event.id]);
   });
 });

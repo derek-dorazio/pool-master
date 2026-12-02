@@ -69,6 +69,13 @@ export interface FieldResultsApply {
    * written to each of its slots that has no such time yet. Absent while the feed has not.
    */
   feedFinalAt?: Date;
+  /**
+   * The provider's feed called the event's play off (a golf tournament cancelled or abandoned,
+   * 18.A): after the games above are written, each of its rounds' FIELD Matches and Games not yet
+   * COMPLETED or CANCELLED is CANCELLED, and a round with none yet, never played, gets its FIELD
+   * Match and Game CANCELLED.
+   */
+  cancelUnfinished?: boolean;
 }
 
 export interface FieldGameRepository {
@@ -78,6 +85,11 @@ export interface FieldGameRepository {
   findStandings(sportEventId: string): Promise<FieldStanding[]>;
   /** Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013). */
   hasFeedFinal(sportEventId: string): Promise<boolean>;
+  /**
+   * Whether any of the event's rounds is still undecided: its FIELD Match is not COMPLETED or
+   * CANCELLED, or it has none yet (18.A). A feed's call to cancel is news only while one is.
+   */
+  hasUndecidedRounds(sportEventId: string): Promise<boolean>;
   /**
    * All or none, in one transaction and in a fixed number of statements however big the field: a
    * round's Match and Game are created with its first result, and a competitor new to a round gets

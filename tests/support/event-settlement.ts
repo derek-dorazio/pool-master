@@ -7,11 +7,19 @@ import type { EventSettlementDeps } from '../../packages/core-api/src/modules/ev
 
 export const NO_SETTLE_JOBS: EventSettlementDeps = {
   contestSettlement: {
-    settleFinishedSportEvent: async () => {
-      throw new Error('This test runs no settle job, but settleFinishedSportEvent was called: pass the contest settlement it watches');
+    contestIdsToSettleOnSlot: async () => {
+      throw new Error('This test runs no settle job, but contestIdsToSettleOnSlot was called: pass the contest settlement it watches');
     },
     settleFinishedGame: async () => {
       throw new Error('This test runs no settle job, but settleFinishedGame was called: pass the contest settlement it watches');
+    },
+  },
+  jobs: {
+    request: () => {
+      throw new Error('This test runs no settle job, but a contest settle job was built: pass the job queue it watches');
+    },
+    enqueueAll: async () => {
+      throw new Error('This test runs no settle job, but contest settle jobs were queued: pass the job queue it watches');
     },
   },
 };
