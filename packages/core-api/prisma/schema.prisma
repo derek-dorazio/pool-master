@@ -700,6 +700,7 @@ model User {
   /// Source: SYSTEM (sign-up). Write: ONCE.
   authProvider UserAuthProvider? @map("auth_provider")
   /// The sign-in provider's id for the account. No code writes it today; it stays null.
+  /// PENDING REFACTOR #2363: dropped; do not copy or extend.
   /// Source: UNKNOWN. Write: UNKNOWN.
   authId       String?           @map("auth_id")
   /// Platform administrator. The platform always keeps at least one.
@@ -3450,9 +3451,11 @@ model SportEventRoundMatchGameSideResultPeriodScore {
 /// `position` is THE cross-sport rank key, and it is direction-free: 1 is best
 /// in every sport. A cross-sport reader ranks on `position` and never needs to know whether a
 /// higher or lower score is better: score direction is consulted at exactly one point, wherever
-/// `position` is computed from a raw score. Written only for events whose rounds are FIELD
-/// matches (#2008); a head-to-head result lives on its match sides.
-/// Definitive for: a field row's place in its event.
+/// `position` is computed from a raw score. Written for every event: a FIELD event's results write
+/// the leaderboard (#2008); a head-to-head result rewrites every team's standing from the bracket
+/// (champion 1, a team that lost ELIMINATED, the rest ACTIVE; in a week of games, COMPLETE once its
+/// game is played). The match's own score and winner live on its match sides.
+/// Definitive for: a field row's place in its event, and whether it is still in it.
 model SportEventParticipantStanding {
   id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEventParticipant). Write: ONCE.
