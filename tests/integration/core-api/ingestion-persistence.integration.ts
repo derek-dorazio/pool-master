@@ -91,8 +91,6 @@ describe('IngestionPersistence', () => {
       sport: Sport.GOLF,
       name: `Rebuild ${externalId}`,
       startDate: new Date('2026-04-15T12:00:00.000Z'),
-      status: 'SCHEDULED',
-      fieldLocked: false,
       providerSlots: [],
       participants: [{ externalId: golferId, providerId: 'balldontlie', sport: Sport.GOLF, name: `Golfer ${golferId}`, status: SportEventParticipantStatus.ACTIVE, ranking: 3, metadata: {} }],
     };
@@ -211,8 +209,6 @@ describe('IngestionPersistence', () => {
       sport: Sport.GOLF,
       name: 'Integration Ingestion Event',
       startDate: new Date('2026-04-15T12:00:00.000Z'),
-      status: 'SCHEDULED',
-      fieldLocked: false,
       providerSlots: [],
       participants: [
         {
@@ -288,8 +284,6 @@ describe('IngestionPersistence', () => {
       sport: Sport.GOLF,
       name: 'Integration Ranked Field',
       startDate: new Date('2026-04-22T12:00:00.000Z'),
-      status: 'SCHEDULED',
-      fieldLocked: false,
       providerSlots: [],
       participants: [golfer('ingestion-ranked-1', 'Ranked Golfer', 7), golfer('ingestion-ranked-2', 'Unranked Golfer')],
     };
@@ -332,8 +326,6 @@ describe('IngestionPersistence', () => {
       sport: Sport.GOLF,
       name: `Integration ${externalId}`,
       startDate: new Date('2026-04-29T12:00:00.000Z'),
-      status: 'SCHEDULED',
-      fieldLocked: false,
       providerSlots: [],
       participants,
     };

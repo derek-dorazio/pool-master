@@ -62,7 +62,6 @@ const PLATFORM_TIER_PROFILE_ID = '00000000-0000-4000-8000-0000000000a1';
 const OTHER_PLATFORM_TIER_PROFILE_ID = '00000000-0000-4000-8000-0000000000a2';
 const BOX_SCORE_ID = '00000000-0000-4000-8000-0000000000c4';
 const STANDARD_RATING_ID = '00000000-0000-4000-8000-0000000000d1';
-const RATING_RANGES = { gamesCounted: { min: 1, max: 20 }, lowestDropped: { min: 0, max: 19 }, baselineFillPercent: { min: 0, max: 100 } };
 
 function overview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueOverviewDto {
   const sportRow = SPORTS_FIXTURE.find((row) => row.sport === (overrides.sport ?? 'BASEBALL'));
@@ -148,7 +147,7 @@ function rowNames(): string[] {
 describe('RootAdminSportsPage', () => {
   beforeEach(() => {
     listPlatformScoringProfilesMock.mockResolvedValue({ data: { platformScoringProfiles: [] } });
-    listPlatformRatingProfilesMock.mockResolvedValue({ data: { platformRatingProfiles: [], numberRanges: RATING_RANGES } });
+    listPlatformRatingProfilesMock.mockResolvedValue({ data: { platformRatingProfiles: [] } });
   });
 
   afterEach(() => {
@@ -369,7 +368,7 @@ describe('RootAdminSportsPage', () => {
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
     listPlatformRatingProfilesMock.mockResolvedValue({
-      data: { platformRatingProfiles: [{ id: STANDARD_RATING_ID, code: 'STANDARD', description: 'The latest four games.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100, sportLeagueCount: 0 }], numberRanges: RATING_RANGES },
+      data: { platformRatingProfiles: [{ id: STANDARD_RATING_ID, code: 'STANDARD', description: 'The latest four games.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100, sportLeagueCount: 0 }] },
     });
     updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { ...mlb, platformRatingProfileId: STANDARD_RATING_ID } } });
     renderPage();

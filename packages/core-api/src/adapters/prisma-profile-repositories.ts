@@ -20,8 +20,6 @@ export const TIER_PROFILE_INCLUDE = {
   ranges: { orderBy: { tierNumber: 'asc' }, select: { tierNumber: true, fromValue: true, toValue: true } },
 } as const satisfies Prisma.PlatformTierProfileInclude;
 const PRICING_PROFILE_INCLUDE = { sources: SOURCES_IN_ORDER } as const satisfies Prisma.PlatformPricingProfileInclude;
-/** The first source of a profile, for the first-source check across a league's two profiles. */
-const FIRST_SOURCE = { where: { orderIndex: 0 }, select: { basis: true } } as const;
 
 export type PlatformTierProfileRow = Prisma.PlatformTierProfileGetPayload<{ include: typeof TIER_PROFILE_INCLUDE }>;
 type PlatformPricingProfileRow = Prisma.PlatformPricingProfileGetPayload<{ include: typeof PRICING_PROFILE_INCLUDE }>;
@@ -97,7 +95,7 @@ async function deleteUnlessUsed(remove: () => Promise<unknown>, countUses: () =>
 }
 
 /**
- * Runs a create or update, answering which unique index (P2002) refused it: `'codeTaken'` for the
+ * Runs a create, answering which unique index (P2002) refused it: `'codeTaken'` for the
  * code's, `'nameTaken'` for the name's. Two writes racing for one code or name both pass a
  * read-first check, so the index decides.
  */
@@ -139,30 +137,9 @@ export class PrismaPlatformTierProfileRepository implements PlatformTierProfileR
     return this.prisma.sportLeague.count({ where: { platformTierProfileId: id } });
   }
 
-  async findPairedFirstSources(id: string): Promise<FieldOrderBasis[]> {
-    const leagues = await this.prisma.sportLeague.findMany({
-      where: { platformTierProfileId: id },
-      select: { platformPricingProfile: { select: { sources: FIRST_SOURCE } } },
-    });
-    return leagues.flatMap((league) => league.platformPricingProfile.sources.map(({ basis }) => basis));
-  }
-
   async create(input: PlatformTierProfileWrite): Promise<PlatformTierProfile | ProfileTaken> {
     return unlessTaken(async () => toPlatformTierProfile(await this.prisma.platformTierProfile.create({
       data: { ...platformTierProfileData(input), sources: { create: sourceRows(input.sources) }, ranges: { create: rangeRows(input) } },
-      include: TIER_PROFILE_INCLUDE,
-    })));
-  }
-
-  async update(id: string, input: PlatformTierProfileWrite): Promise<PlatformTierProfile | ProfileTaken> {
-    // One nested write: the profile, its sources and its ranges are replaced together or not at all.
-    return unlessTaken(async () => toPlatformTierProfile(await this.prisma.platformTierProfile.update({
-      where: { id },
-      data: {
-        ...platformTierProfileData(input),
-        sources: { deleteMany: {}, create: sourceRows(input.sources) },
-        ranges: { deleteMany: {}, create: rangeRows(input) },
-      },
       include: TIER_PROFILE_INCLUDE,
     })));
   }
@@ -202,25 +179,9 @@ export class PrismaPlatformPricingProfileRepository implements PlatformPricingPr
     return this.prisma.sportLeague.count({ where: { platformPricingProfileId: id } });
   }
 
-  async findPairedFirstSources(id: string): Promise<FieldOrderBasis[]> {
-    const leagues = await this.prisma.sportLeague.findMany({
-      where: { platformPricingProfileId: id },
-      select: { platformTierProfile: { select: { sources: FIRST_SOURCE } } },
-    });
-    return leagues.flatMap((league) => league.platformTierProfile.sources.map(({ basis }) => basis));
-  }
-
   async create(input: PlatformPricingProfileWrite): Promise<PlatformPricingProfile | ProfileTaken> {
     return unlessTaken(async () => toPlatformPricingProfile(await this.prisma.platformPricingProfile.create({
       data: { ...platformPricingProfileData(input), sources: { create: sourceRows(input.sources) } },
-      include: PRICING_PROFILE_INCLUDE,
-    })));
-  }
-
-  async update(id: string, input: PlatformPricingProfileWrite): Promise<PlatformPricingProfile | ProfileTaken> {
-    return unlessTaken(async () => toPlatformPricingProfile(await this.prisma.platformPricingProfile.update({
-      where: { id },
-      data: { ...platformPricingProfileData(input), sources: { deleteMany: {}, create: sourceRows(input.sources) } },
       include: PRICING_PROFILE_INCLUDE,
     })));
   }

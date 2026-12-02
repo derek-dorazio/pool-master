@@ -25,23 +25,6 @@ import {
 export const BALLDONTLIE_PROVIDER_ID = 'balldontlie';
 
 
-/**
- * The port's event status for each vendor lifecycle state. `unknown` has none: the vendor
- * says it "cannot be safely classified", so such a tournament is left out of a browse and
- * refused by a detail read rather than shown with a status we made up.
- */
-const EVENT_STATUS_BY_STATE: Readonly<Record<Exclude<PgaStatusState, 'unknown'>, SportEvent['status']>> = {
-  [PgaStatusState.SCHEDULED]: 'SCHEDULED',
-  [PgaStatusState.IN_PROGRESS]: 'IN_PROGRESS',
-  // A delay or suspension pauses a tournament that has started; it resumes, so it is live.
-  [PgaStatusState.DELAYED]: 'IN_PROGRESS',
-  [PgaStatusState.SUSPENDED]: 'IN_PROGRESS',
-  [PgaStatusState.FINAL]: 'COMPLETED',
-  [PgaStatusState.POSTPONED]: 'POSTPONED',
-  [PgaStatusState.CANCELED]: 'CANCELLED',
-  [PgaStatusState.ABANDONED]: 'CANCELLED',
-};
-
 /** Whether the feed calls the tournament final: every round is in, and its slot completes (#2013). */
 export function isTournamentFinal(tournament: PgaTournament): boolean {
   return tournament.status_state === PgaStatusState.FINAL;
@@ -56,6 +39,10 @@ function toUtcDate(date: string): Date {
   return new Date(`${date}T00:00:00.000Z`);
 }
 
+/**
+ * A tournament as a provider event. One whose `status_state` is `unknown`, which the vendor says
+ * "cannot be safely classified", is refused, as a browse leaves it out.
+ */
 export function toSportEvent(tournament: PgaTournament): SportEvent {
   if (tournament.status_state === PgaStatusState.UNKNOWN) {
     throw new BalldontlieContractError(
@@ -74,10 +61,7 @@ export function toSportEvent(tournament: PgaTournament): SportEvent {
     location: location || undefined,
     startDate: toUtcDate(tournament.start_date),
     endDate: tournament.end_date ? toUtcDate(tournament.end_date) : undefined,
-    status: EVENT_STATUS_BY_STATE[tournament.status_state],
     rounds: tournament.rounds.length > 0 ? tournament.rounds.length : undefined,
-    // Once play starts the field cannot change.
-    fieldLocked: tournament.status_state !== PgaStatusState.SCHEDULED,
     // A tournament's code is the vendor's id for it.
     providerSlots: [{ code: String(tournament.id), startsAt: toUtcDate(tournament.start_date), endsAt: toUtcDate(tournament.end_date ?? tournament.start_date) }],
   };

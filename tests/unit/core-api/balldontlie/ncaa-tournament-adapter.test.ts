@@ -88,9 +88,9 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
         ...await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, range, { providerLeagueCode: 'ncaaw' }),
       ];
 
-      expect(events.map((event) => [event.externalId, event.name, event.status])).toEqual([
-        ['ncaab-2025-tournament', 'NCAA Men\'s Tournament', 'COMPLETED'],
-        ['ncaaw-2025-tournament', 'NCAA Women\'s Tournament', 'COMPLETED'],
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([
+        ['ncaab-2025-tournament', 'NCAA Men\'s Tournament'],
+        ['ncaaw-2025-tournament', 'NCAA Women\'s Tournament'],
       ]);
       expect([...requestLine(harness.api)].sort()).toEqual(['/ncaab/v1/bracket?season=2025&per_page=100', '/ncaaw/v1/bracket?season=2025&per_page=100']);
     });
@@ -132,7 +132,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
 
       const detail = await harness.adapter.getEventDetails('ncaab-2025-tournament', null);
 
-      expect(detail).toMatchObject({ externalId: 'ncaab-2025-tournament', sport: Sport.BASKETBALL, rounds: 7, status: 'COMPLETED' });
+      expect(detail).toMatchObject({ externalId: 'ncaab-2025-tournament', sport: Sport.BASKETBALL, rounds: 7 });
       expect(detail?.participants).toHaveLength(7);
       expect(detail?.participants.map((team) => team.name)).toContain('Texas Longhorns');
       expect(detail?.participants.find((team) => team.name === 'Duke Blue Devils')?.seed).toBe(1);

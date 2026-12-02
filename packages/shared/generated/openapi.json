@@ -85796,7 +85796,7 @@
         "description": "Every user on the platform, for the Customers › Users grid."
       },
       "PlatformTierProfileWriteRequest": {
-        "description": "A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first. 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the pricing profile of a sport league that names this one.",
+        "description": "A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.",
         "anyOf": [
           {
             "type": "object",
@@ -86860,7 +86860,7 @@
           "sources"
         ],
         "additionalProperties": false,
-        "description": "A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other; 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the tier profile of a sport league that names this one."
+        "description": "A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other."
       },
       "PlatformPricingProfileDto": {
         "type": "object",
@@ -87527,108 +87527,6 @@
         "additionalProperties": false,
         "description": "Every scoring profile."
       },
-      "PlatformRatingProfileNumberRangesDto": {
-        "type": "object",
-        "properties": {
-          "gamesCounted": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false
-          },
-          "lowestDropped": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false
-          },
-          "baselineFillPercent": {
-            "type": "object",
-            "properties": {
-              "min": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "max": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "min",
-              "max"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "gamesCounted",
-          "lowestDropped",
-          "baselineFillPercent"
-        ],
-        "additionalProperties": false,
-        "description": "The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted."
-      },
-      "UpdatePlatformRatingProfileRequest": {
-        "type": "object",
-        "properties": {
-          "gamesCounted": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20,
-            "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
-          },
-          "lowestDropped": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 19,
-            "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
-          },
-          "baselineFillPercent": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100,
-            "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
-          }
-        },
-        "required": [
-          "gamesCounted",
-          "lowestDropped",
-          "baselineFillPercent"
-        ],
-        "additionalProperties": false,
-        "description": "A rating profile's three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted."
-      },
       "PlatformRatingProfileDto": {
         "type": "object",
         "properties": {
@@ -87685,7 +87583,7 @@
           "sportLeagueCount"
         ],
         "additionalProperties": false,
-        "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
+        "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
       },
       "PlatformRatingProfileListResponse": {
         "type": "object",
@@ -87748,157 +87646,16 @@
                 "sportLeagueCount"
               ],
               "additionalProperties": false,
-              "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
+              "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none."
             },
             "description": "Every rating profile, by code."
-          },
-          "numberRanges": {
-            "type": "object",
-            "properties": {
-              "gamesCounted": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false
-              },
-              "lowestDropped": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false
-              },
-              "baselineFillPercent": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "max": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "gamesCounted",
-              "lowestDropped",
-              "baselineFillPercent"
-            ],
-            "additionalProperties": false,
-            "description": "The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted."
           }
         },
         "required": [
-          "platformRatingProfiles",
-          "numberRanges"
+          "platformRatingProfiles"
         ],
         "additionalProperties": false,
-        "description": "Every rating profile, and the ranges their numbers are held to."
-      },
-      "PlatformRatingProfileResponse": {
-        "type": "object",
-        "properties": {
-          "platformRatingProfile": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 50,
-                "pattern": "^[A-Z][A-Z0-9_]*$",
-                "description": "The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.",
-                "x-transform": [
-                  "trim"
-                ]
-              },
-              "description": {
-                "type": "string",
-                "description": "Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name)."
-              },
-              "gamesCounted": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 20,
-                "description": "How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped."
-              },
-              "lowestDropped": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 19,
-                "description": "How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted."
-              },
-              "baselineFillPercent": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating."
-              },
-              "sportLeagueCount": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "How many sport leagues rate their players by it."
-              }
-            },
-            "required": [
-              "id",
-              "code",
-              "description",
-              "gamesCounted",
-              "lowestDropped",
-              "baselineFillPercent",
-              "sportLeagueCount"
-            ],
-            "additionalProperties": false,
-            "description": "How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none."
-          }
-        },
-        "required": [
-          "platformRatingProfile"
-        ],
-        "additionalProperties": false,
-        "description": "One rating profile."
+        "description": "Every rating profile."
       },
       "ClientLogLevel": {
         "type": "string",
@@ -101364,117 +101121,6 @@
           }
         }
       },
-      "put": {
-        "operationId": "updatePlatformTierProfile",
-        "summary": "Update a tier profile",
-        "tags": [
-          "Tier profiles"
-        ],
-        "description": "Replaces the profile's name and layout. Every sport league naming it uses the new layout from then on: a new event starts with its tier count, and the next auto-tiering of a draft event uses it. An event already made keeps its tiers. 404 PLATFORM_TIER_PROFILE_NOT_FOUND, 409 PLATFORM_TIER_PROFILE_CODE_TAKEN, 409 PLATFORM_TIER_PROFILE_NAME_TAKEN, 422 PLATFORM_TIER_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the pricing profile a sport league naming it has. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlatformTierProfileWriteRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One tier profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformTierProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "operationId": "deletePlatformTierProfile",
         "summary": "Delete a tier profile",
@@ -101764,117 +101410,6 @@
           }
         }
       },
-      "put": {
-        "operationId": "updatePlatformPricingProfile",
-        "summary": "Update a pricing profile",
-        "tags": [
-          "Pricing profiles"
-        ],
-        "description": "Replaces the profile's name and values. A synced field never priced, of any sport league naming it, is priced with the new values; a field already priced keeps the values it was priced with. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND, 409 PLATFORM_PRICING_PROFILE_CODE_TAKEN, 409 PLATFORM_PRICING_PROFILE_NAME_TAKEN, 422 PLATFORM_PRICING_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the tier profile a sport league naming it has. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlatformPricingProfileWriteRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One pricing profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformPricingProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "operationId": "deletePlatformPricingProfile",
         "summary": "Delete a pricing profile",
@@ -102009,10 +101544,10 @@
         "tags": [
           "Rating profiles"
         ],
-        "description": "Every rating profile, by code, each with its numbers and how many sport leagues name it, and the range each number is held to. A migration seeds them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
+        "description": "Every rating profile, by code, each with its numbers and how many sport leagues name it. A migration seeds them and nothing edits them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
         "responses": {
           "200": {
-            "description": "Every rating profile, and the ranges their numbers are held to.",
+            "description": "Every rating profile.",
             "content": {
               "application/json": {
                 "schema": {
@@ -102032,109 +101567,6 @@
             }
           },
           "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/rating-profiles/{profileId}": {
-      "patch": {
-        "operationId": "updatePlatformRatingProfile",
-        "summary": "Update a rating profile",
-        "tags": [
-          "Rating profiles"
-        ],
-        "description": "Sets a rating profile's three numbers, each held to its range. The next rating run of each league naming it reads them; ratings stored already stay until then. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePlatformRatingProfileRequest"
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "profileId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One rating profile.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformRatingProfileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

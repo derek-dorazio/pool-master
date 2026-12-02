@@ -209,9 +209,7 @@ export interface SportEvent {
   location?: string;
   startDate: Date;
   endDate?: Date;
-  status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
   rounds?: number;
-  fieldLocked: boolean;
   /**
    * The provider's own code for the league the event belongs to (a ProviderLeague's `code`,
    * #1997); a sport league's sync keeps the events of its selected provider league. Absent from a

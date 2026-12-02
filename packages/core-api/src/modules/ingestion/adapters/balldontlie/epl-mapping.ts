@@ -17,7 +17,7 @@ import { ProviderEventIdKind, Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, PROGRESS_BY_STATE } from './competition-status';
+import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './soccer-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
@@ -42,7 +42,6 @@ const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no
  */
 export function toEplGamesEvent(externalId: string, name: string, matches: readonly SoccerMatch[], placeName?: (match: SoccerMatch) => string): SportEvent {
   const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_PATH, matchName(match), 'date')));
-  const status = eventStatusOf(matches.map((match) => PROGRESS_BY_STATE[match.status_state]), true);
   return {
     externalId,
     // A slot game league's events are read by the Season's slot codes (#2338): the id names its slate.
@@ -52,9 +51,7 @@ export function toEplGamesEvent(externalId: string, name: string, matches: reado
     name,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    status,
     rounds: 1,
-    fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
       const code = gameSlotCodeOf(EPL_MATCHES_ENDPOINT, match);
       return code === null ? [] : [{ code, start: times[index], ...(placeName !== undefined && { name: placeName(match) }) }];

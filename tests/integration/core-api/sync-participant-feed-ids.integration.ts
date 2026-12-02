@@ -57,8 +57,6 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
     sport: Sport.GOLF,
     name: `Feed Id Open ${suffix}`,
     startDate: new Date('2027-07-15T12:00:00.000Z'),
-    status: 'SCHEDULED',
-    fieldLocked: false,
     providerSlots: [],
     participants: [golfer],
   };

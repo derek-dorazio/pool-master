@@ -64,7 +64,7 @@ const columns = [
 
 /**
  * The Profiles page's pricing profiles (#1849), which replace the old Budget pricing settings:
- * one grid, a row opening its dialog (see it, then Edit), New for another, and Delete in each
+ * one grid, a row opening its view (a profile is never edited, #2364), New for another, and Delete in each
  * row's menu, which the server refuses while a sport league names the profile.
  */
 export function PlatformPricingProfilesSection() {
