@@ -75,7 +75,7 @@ export function migrationStatements(file: string): string[] {
 const SEATS = 'sport_league_season_competition_slot_bracket_seats';
 
 /**
- * The seats as they were before 10h.2f.2 (migration 042800) added the play-in links: the link table
+ * The seats as they were before 10h.2f.2 (migration 042910) added the play-in links: the link table
  * is gone, the First Four seats with no seed line are gone, and every seat holds a seed line again.
  */
 export const SEATS_AS_BEFORE_PLAY_IN_LINKS: readonly string[] = [
@@ -95,7 +95,7 @@ export const SEATS_AS_BEFORE_PLAY_IN_LINKS: readonly string[] = [
  * these first, inside its rolled-back transaction, and runs on the tables it was written for.
  */
 export const SEATS_AS_BEFORE_SEED_ON_SEAT: readonly string[] = [
-  // The play-in links a later migration (042800) keys on the seats' Season competition go first.
+  // The play-in links a later migration (042910) keys on the seats' Season competition go first.
   ...SEATS_AS_BEFORE_PLAY_IN_LINKS,
   'DROP INDEX "sport_league_season_slot_bracket_seats_competition_team_key"',
   `ALTER TABLE "${SEATS}" DROP CONSTRAINT "sport_league_season_slot_bracket_seats_season_slot_fkey"`,

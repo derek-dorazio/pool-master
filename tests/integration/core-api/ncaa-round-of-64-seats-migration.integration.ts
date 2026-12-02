@@ -37,7 +37,7 @@ async function postseasonOf(sportLeagueId: string) {
 describe.each(TOURNAMENTS)('the NCAA %s tournament\'s round-of-64 seats (migration 042600)', (_label, sportLeagueId) => {
   it('seats each region\'s sixteen seeds on the round of 64 in bracket order, 1 v 16, 8 v 9, 5 v 12, 4 v 13, 6 v 11, 3 v 14, 7 v 10, 2 v 15, the better seed on side 1, and no main-round slot but that one', async () => {
     const { slots, codeOf } = await postseasonOf(sportLeagueId);
-    // The First Four's PLAY_IN seats are migration 042800's (below).
+    // The First Four's PLAY_IN seats are migration 042910's (below).
     const seated = slots.filter((slot) => slot.bracketSeats.length > 0 && slot.slotKind !== SlotKind.PLAY_IN);
     expect(seated.map((slot) => slot.slotKind)).toEqual([SlotKind.ROUND_OF_64]);
     const seats = seated[0].bracketSeats
@@ -79,7 +79,7 @@ describe.each(TOURNAMENTS)('the NCAA %s tournament\'s round-of-64 seats (migrati
   });
 });
 
-describe.each(TOURNAMENTS)('the NCAA %s tournament\'s First Four seats (migration 042800)', (_label, sportLeagueId) => {
+describe.each(TOURNAMENTS)('the NCAA %s tournament\'s First Four seats (migration 042910)', (_label, sportLeagueId) => {
   it('seats four play-in games of two seats each with no seed line, since the First Four\'s lines change every year', async () => {
     const { slots } = await postseasonOf(sportLeagueId);
     const playIn = slots.find((slot) => slot.slotKind === SlotKind.PLAY_IN);
