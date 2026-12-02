@@ -8,7 +8,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
   return {
     id: 'finding-1', kind: 'SLOT_NAME_UNMATCHED', severity: 'INFO', status: 'OPEN',
     sportLeague: { id: 'pga', name: 'PGA TOUR', sport: 'GOLF', sportUrlSegment: 'golf' }, sportEvent: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
-    providerValue: 'the new open', providerValueName: 'The 2027 New Open', syncKind: null, waiveNote: null,
+    providerValue: 'the new open', providerValueName: 'The 2027 New Open', syncKind: null, participant: null, seasonSlot: null, waiveNote: null,
     firstSeenAt: '2026-11-20T12:00:00.000Z', lastSeenAt: '2026-11-23T12:00:00.000Z', seenCount: 1,
     statusChangedAt: '2026-11-20T12:00:00.000Z', statusChangedBy: null, actions: ['LINK_SLOT', 'RESOLVE', 'WAIVE'],
     ...overrides,
@@ -19,6 +19,13 @@ describe('syncFindingSubject', () => {
   it('names the feed\'s value with the feed\'s name for it, the value alone when it sent no name', () => {
     expect(syncFindingSubject(finding())).toBe('The 2027 New Open (the new open)');
     expect(syncFindingSubject(finding({ providerValueName: null }))).toBe('the new open');
+  });
+
+  it('names our own team for a finding about it, and our own slot with its event for one about a slot', () => {
+    const noValue = { providerValue: null, providerValueName: null };
+    expect(syncFindingSubject(finding({ ...noValue, participant: { id: 'team-1', name: 'Kansas City Chiefs' } }))).toBe('Kansas City Chiefs');
+    const slot = { id: 'slot-1', name: null, slotKind: 'WEEK' as const, weekNumber: 5 };
+    expect(syncFindingSubject(finding({ ...noValue, seasonSlot: slot, sportEvent: { id: 'event-1', name: 'NFL 2026' } }))).toBe('Week 5 · NFL 2026');
   });
 
   it('falls back to the event, then the Provider, then nothing', () => {

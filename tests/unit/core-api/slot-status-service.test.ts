@@ -90,7 +90,7 @@ describe('SlotStatusService.refreshSlots', () => {
     expect(called.store.written.map((write) => write.to)).toEqual([SeasonSlotStatus.COMPLETED]);
   });
 
-  it('never moves a completed slot again, though a late result moves one of its Matches back in progress, and raises one late-change finding for the event however many of its slots changed', async () => {
+  it('never moves a completed slot again, though a late result moves one of its Matches back in progress, and raises one late-change finding per changed slot, each naming its slot and the event', async () => {
     const { slotStatuses, store, findings } = service(
       [
         slot('slot-done', SeasonSlotStatus.COMPLETED, [MatchStatus.IN_PROGRESS]),
@@ -102,7 +102,7 @@ describe('SlotStatusService.refreshSlots', () => {
     await expect(slotStatuses.refreshSlots(EVENT_ID)).resolves.toEqual({ changedCount: 0 });
     expect(store.written).toEqual([]);
     expect(findings.raise).toHaveBeenCalledTimes(1);
-    expect(findings.raise).toHaveBeenCalledWith([{
+    expect(findings.raise).toHaveBeenCalledWith(['slot-done', 'slot-also-done'].map((seasonSlotId) => ({
       kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: 'league-1',
@@ -110,7 +110,8 @@ describe('SlotStatusService.refreshSlots', () => {
       providerId: null,
       providerValue: null,
       providerValueName: null,
-    }]);
+      seasonSlotId,
+    })));
   });
 
   it('raises no late-change finding for a completed slot whose Matches still complete it, or for a golf slot the feed still calls final', async () => {

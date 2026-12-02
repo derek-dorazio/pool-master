@@ -2,7 +2,7 @@ import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/ev
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, EventGrouping, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -354,6 +354,17 @@ describe('SportEventService.importProviderSeason', () => {
       .toEqual(slate.map(({ externalId }) => ({ externalId, sportLeagueSeasonId: IN_MEMORY_SEASON_ID, rounds: 4 })));
   });
 
+  it('gives a one-slot head-to-head event whose feed states no round count one round, its slot, never a made-up four (#2355)', async () => {
+    const { store, service, sportLeague } = setup();
+    const bowl = providerEvent('cfb-2026-rose-bowl', 'Rose Bowl', null, new Date('2027-01-01T22:00:00.000Z'), new Date('2027-01-01T22:00:00.000Z'), ProviderEventIdKind.SEASON_SLATE);
+    const [slotId] = slotsFor(store, sportLeague, [bowl]);
+    store.slotMatchFormats.set(slotId, MatchFormat.HEAD_TO_HEAD);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [bowl]));
+
+    expect(created.map(({ event }) => event.roundCount)).toEqual([1]);
+  });
+
   it('puts each created event on the Season slot its code maps to, and gives the slot its games\' dates', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
     const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
@@ -407,6 +418,33 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.created).toEqual([]);
     expect(result.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'NO_TEMPLATE' }]);
     expect(store.seasonSlots.find((slot) => slot.id === slotId)).toEqual(expect.objectContaining({ startsAt: slate[0].startDate, endsAt: slate[0].endDate }));
+  });
+
+  it('keeps a COMPLETED slot\'s dates when the feed still codes a later game to it, and names its event once for a SLOT_CHANGED_AFTER_COMPLETED finding (#2351)', async () => {
+    const { store, service, sportLeague } = setup();
+    slotsFor(store, sportLeague, [slate[0]]);
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+    const eventId = created[0].event.id;
+    const slot = expectDefined(store.seasonSlots.find((each) => each.startsAt?.getTime() === slate[0].startDate.getTime()));
+    slot.status = SeasonSlotStatus.COMPLETED;
+    const late = new Date('2026-05-10T12:00:00.000Z');
+
+    const again = await service.importProviderSeason(importOf(sportLeague, [{ ...slate[0], providerSlots: [playOf(slate[0].externalId, slate[0].startDate, late), playOf(slate[0].externalId, late, late)] }]));
+
+    expect(store.seasonSlots.find((each) => each.id === slot.id)).toEqual(expect.objectContaining({ startsAt: slate[0].startDate, endsAt: slate[0].endDate }));
+    expect(again.changedAfterCompletedEventIds).toEqual([eventId]);
+  });
+
+  it('reports no completed slot changed when every game still falls inside its dates', async () => {
+    const { store, service, sportLeague } = setup();
+    slotsFor(store, sportLeague, [slate[0]]);
+    await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+    const slot = expectDefined(store.seasonSlots.find((each) => each.startsAt?.getTime() === slate[0].startDate.getTime()));
+    slot.status = SeasonSlotStatus.COMPLETED;
+
+    const again = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
+
+    expect(again.changedAfterCompletedEventIds).toEqual([]);
   });
 
   it('creates no second event on a slot another event already plays', async () => {

@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -22,11 +22,17 @@ export const SYNC_FINDING_STATUS_TONES: Record<ProviderSyncFindingStatus, Status
 
 /**
  * What the finding is about, after its sport league: the feed's value with its name when it sent
- * one ("Scottie Scheffler (2081)"), else its event, else its Provider; null when none.
+ * one ("Scottie Scheffler (2081)"), else our own team ("Kansas City Chiefs"), else our own slot
+ * with its event ("Week 5 · NFL 2026"), else its event, else its Provider; null when none.
  */
-export function syncFindingSubject(finding: Pick<ProviderSyncFindingDto, 'providerValue' | 'providerValueName' | 'sportEvent' | 'provider'>): string | null {
+export function syncFindingSubject(finding: Pick<ProviderSyncFindingDto, 'providerValue' | 'providerValueName' | 'participant' | 'seasonSlot' | 'sportEvent' | 'provider'>): string | null {
   if (finding.providerValue !== null) {
     return finding.providerValueName === null ? finding.providerValue : `${finding.providerValueName} (${finding.providerValue})`;
+  }
+  if (finding.participant !== null) return finding.participant.name;
+  if (finding.seasonSlot !== null) {
+    const slot = slotLabel(finding.seasonSlot);
+    return finding.sportEvent === null ? slot : `${slot} · ${finding.sportEvent.name}`;
   }
   return finding.sportEvent?.name ?? finding.provider?.name ?? null;
 }
