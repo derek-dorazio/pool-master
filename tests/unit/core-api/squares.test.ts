@@ -16,7 +16,6 @@ import {
   MatchStatus,
   ContestType,
   Sport,
-  SportEventStatus,
   squaresScoringMoments,
   squaresWinners,
   type ContestEntry,
@@ -731,6 +730,18 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(standings).toEqual(expect.arrayContaining([[context.alice.id, '1', 2], [context.bob.id, '2', 1]]));
   });
 
+  it('fails the settle of a squares contest that covers no slot to keep its standings on, leaving it ACTIVE', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), coveredSlots: [] });
+
+    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) }))
+      .rejects.toThrow('has no one entry slot to keep its settled standings on');
+    expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
+  });
+
   it('reads the event\'s games once, gives the championship the final places read once, and writes the results email, board rebuild and championship year close jobs with the move (#1355, #1387, #1973, #2021)', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
@@ -894,19 +905,6 @@ describe('ContestSettlementService settling a squares contest with its game', ()
 
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.world.standings.size).toBe(0);
-  });
-
-  it('completes a squares contest with no winners when its event finishes before its game has a result', async () => {
-    const context = setup({ status: ContestStatus.ACTIVE });
-    context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
-    context.drawInOrder();
-    context.world.sportEvents.set(context.superBowl.id, { ...context.superBowl, status: SportEventStatus.COMPLETED });
-
-    const summary = await context.settlement.settleFinishedSportEvent(context.superBowl.id, { completedAt: later(KICKOFF, 4) });
-
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 0 });
-    expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
-    expect(context.squares.winners.has(context.contest.id)).toBe(false);
   });
 
   it('stamps the winners with the current time when the game is settled without a completion time', async () => {

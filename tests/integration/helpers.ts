@@ -93,6 +93,7 @@ import type { SportDataProviderLookup } from '../../packages/core-api/src/module
 import { DomainEvents } from '../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../support/domain-events';
 import { createContestService, createContestSettlementService } from '../../packages/core-api/src/modules/contests/wiring';
+import { settleContestJobHandler } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { JobLeaderboardRebuilds } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { leaderboardChangesOf } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { IngestionService } from '../../packages/core-api/src/modules/ingestion/ingestion-service';
@@ -410,10 +411,12 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const leaderboardRebuilder = createContestService(prisma, testApp.log, { planEntitlements });
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
+  const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents });
   const eventLifecycleService = createEventLifecycleService(prisma, {
     domainEvents,
     logger: testApp.log,
-    contestSettlement: createContestSettlementService(prisma, testApp.log, { domainEvents }),
+    contestSettlement,
+    jobs: backgroundJobs.queue,
     findings: integrationSyncFindings(prisma, providerSettings),
   });
   const ingestionConfigService = new IngestionConfigService(settings);
@@ -454,7 +457,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload) => contestEmailJobs.contestEventChanged(payload),
     CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
-    SETTLE_SPORT_EVENT_CONTESTS: (payload) => eventLifecycleService.settleFinishedEventContests(payload),
+    SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
+    SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),

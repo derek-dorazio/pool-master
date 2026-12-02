@@ -38,7 +38,8 @@ import {
 import { ContestCutoffKind, contestCutoff, contestStartSlot, cutoffTiming, hasGameMovedOn, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
-import type { SettleSportEventContestsJobPayload } from '../contests/settle-sport-event-job-requests';
+import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -46,10 +47,8 @@ import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { EventContestsJobPayload } from './event-contests-job-requests';
 
 export interface FinishedSportEventSettlement {
-  settleFinishedSportEvent(
-    sportEventId: string,
-    input?: { completedAt?: Date; sportEvent?: SportEvent },
-  ): Promise<{ contestsSettled: number }>;
+  /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
+  contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]>;
   /**
    * Settles the squares contests on one game once it has a result or is cancelled (#711); answers
    * how many it completed.
@@ -67,6 +66,8 @@ export interface FinishedSportEventSettlement {
  */
 export interface EventSettlementDeps {
   contestSettlement: FinishedSportEventSettlement;
+  /** Where a finished slot's job queues one settle job per contest covering it (18.A). */
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
 }
 
 /** Who drove the transition: an admin by hand, or the lifecycle scheduler. */
@@ -188,7 +189,7 @@ export class EventLifecycleService {
 
     const now = new Date();
     const endDate = input.toStatus === SportEventStatus.COMPLETED && !before.endDate ? now : undefined;
-    // What follows the change (settlement, the cancellation notices, the boards' rebuild) is
+    // What follows the change (the contests going live, the cancellation notices, the boards' rebuild) is
     // written with the status (#1946), so a change that fails or loses a race queues nothing and
     // one that lands always has its jobs.
     const followUps = await this.domainEvents.collect({
@@ -196,9 +197,6 @@ export class EventLifecycleService {
       sportEvent: { id: before.id, startDate: before.startDate },
       from: fromStatus,
       to: input.toStatus,
-      // A cancelled event has no end date of its own, and its start may still be ahead, so its
-      // contests settle at the cancellation.
-      settleAt: endDate ?? before.endDate ?? (input.toStatus === SportEventStatus.CANCELLED ? now : before.startDate),
     });
     const { jobs } = followUps;
 
@@ -271,40 +269,27 @@ export class EventLifecycleService {
   }
 
   /**
-   * The SETTLE_SPORT_EVENT_CONTESTS job (#1448): settles the contests of an event that completed
-   * or was cancelled. A cancelled event's leagues were told (C7) by the jobs its cancellation
-   * wrote, while their contests were still open. It reads the event again: one moved back out of COMPLETED or
-   * CANCELLED before the job ran settles nothing, and its next finish queues a job of its own.
-   *
-   * A completed event's contests still open past their cutoff go live first, so each is told it
-   * went live (E1) before it is told it finished.
-   *
-   * Settlement is idempotent, so a retry after a failure part way finishes the rest: a contest
-   * already COMPLETED is not settled again, and one whose standings for this event are frozen keeps
-   * them. Reports the contests it settled (#1861).
+   * The SETTLE_SLOT_CONTESTS job (18.A): a Season slot completed or was cancelled, so each contest
+   * covering it settles, in a SETTLE_CONTEST job of its own (one read here, however many contests).
+   * A completed slot's event's contests still open past their cutoff go live first, as the sweep
+   * takes them, so each is told it went live (E1) before it is told it finished; a cancelled slot
+   * starts nothing. Settlement is idempotent, so a retry queues nothing new: each contest's job is
+   * deduplicated while it waits, and a contest settled since settles nothing more.
    */
-  async settleFinishedEventContests(payload: SettleSportEventContestsJobPayload): Promise<BackgroundJobOutcome> {
-    const sportEvent = await this.sportEvents.findById(payload.sportEventId);
-    if (!sportEvent || !isSportEventStatusFinished(sportEvent.status)) {
-      this.logger?.warn(
-        { action: 'events.settleContests.skipped', data: { sportEventId: payload.sportEventId, status: sportEvent?.status ?? null } },
-        'Skipped settling an event\'s contests because the event is gone or no longer finished',
-      );
-      return { changedCount: 0 };
+  async settleSlotContests(payload: SettleSlotContestsJobPayload): Promise<BackgroundJobOutcome> {
+    const settleAt = new Date(payload.settleAt);
+    if (payload.completed) {
+      const sportEvent = await this.sportEvents.findById(payload.sportEventId);
+      if (sportEvent) await this.activateContestsPastCutoff(sportEvent, settleAt);
     }
-    const completedAt = new Date(payload.completedAt);
-    // A completed event's open contests go live first (#1952), as the sweep does: an event that
-    // completed before its ACTIVATE_EVENT_CONTESTS job ran, or while that job waited to retry, would
-    // otherwise settle them straight from OPEN and nobody would be told the contest went live.
-    // The guarded moves keep it idempotent with that job.
-    if (sportEvent.status === SportEventStatus.COMPLETED) {
-      await this.activateContestsPastCutoff(sportEvent, completedAt);
-    }
-    const summary = await this.settlement.contestSettlement.settleFinishedSportEvent(sportEvent.id, {
-      completedAt,
-      sportEvent,
-    });
-    return { changedCount: summary.contestsSettled };
+    const contestIds = await this.settlement.contestSettlement.contestIdsToSettleOnSlot(payload.seasonSlotId);
+    // poolmaster-allow-direct-job: a finished slot's job fans out one settle job per contest covering it (18.A)
+    const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleContestJob(this.settlement.jobs, contestId, settleAt)));
+    this.logger?.info(
+      { action: 'events.settleSlotContests.queued', data: { seasonSlotId: payload.seasonSlotId, sportEventId: payload.sportEventId, contests: contestIds.length, queued } },
+      'Queued a settle job for each contest covering a finished slot',
+    );
+    return { changedCount: queued };
   }
 
   /**

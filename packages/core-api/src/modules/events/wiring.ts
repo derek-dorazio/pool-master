@@ -38,7 +38,7 @@ import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-score
 import { eventStoresRaceResults } from '../scoring-families/race-results';
 import { SportLeagueService, type SportDataProviderLookup } from '../sport-catalog/sport-league-service';
 import { NO_PROVIDERS } from '../ingestion/provider-lookup';
-import { EventLifecycleService, type FinishedSportEventSettlement } from './event-lifecycle-service';
+import { EventLifecycleService, type EventSettlementDeps, type FinishedSportEventSettlement } from './event-lifecycle-service';
 import type { DomainEvents } from '../domain-events';
 import { SportEventService } from './service';
 import { SportEventBracketService } from './sport-event-bracket-service';
@@ -334,6 +334,8 @@ export function createEventLifecycleService(
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
     logger?: FastifyBaseLogger;
     contestSettlement: FinishedSportEventSettlement;
+    /** Where a finished slot's job queues a settle job per contest covering it (18.A). */
+    jobs: EventSettlementDeps['jobs'];
     /** Where a draft field contest that can never open is raised (#2015). */
     findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
   },
@@ -347,7 +349,7 @@ export function createEventLifecycleService(
     },
     new PrismaSportEventRepository(prisma),
     options.domainEvents,
-    { contestSettlement: options.contestSettlement },
+    { contestSettlement: options.contestSettlement, jobs: options.jobs },
     options.logger,
   );
 }
