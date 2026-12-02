@@ -281,6 +281,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     const cleared = names.flatMap((each) => (each.name === null ? [each.seedGroupId] : []));
     await this.prisma.$transaction([
       ...(cleared.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSeedGroup.deleteMany({ where: { sportLeagueSeasonCompetitionId, seedGroupId: { in: cleared } } })]),
+      // poolmaster-allow-query-in-loop: one upsert per seed group a root admin names, four at most, in one transaction
       ...names.flatMap(({ seedGroupId, name }) => (name === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSeedGroup.upsert({
         where: { sportLeagueSeasonCompetitionId_seedGroupId: { sportLeagueSeasonCompetitionId, seedGroupId } },
         create: { sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId, name },
