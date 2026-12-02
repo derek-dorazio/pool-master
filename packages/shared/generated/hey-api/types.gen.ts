@@ -27478,6 +27478,14 @@ export type SlotResettleResponse = {
          */
         resettledAt: string | null;
     }>;
+    /**
+     * How many of the contests are settled again: those whose year is still open.
+     */
+    contestsReached: number;
+    /**
+     * Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings.
+     */
+    canResettle: boolean;
 };
 
 export type SetSeasonSeedGroupNamesRequest = {

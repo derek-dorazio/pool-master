@@ -124,9 +124,9 @@ export interface ResettleSubject {
 }
 
 /** The contests a Re-settle of the finding's slot would reach (18.B), read when its confirm opens. */
-export function useSyncFindingResettlePlanQuery(findingId: string, subject: ResettleSubject, enabled: boolean) {
+export function useSlotResettlePlanQuery(subject: ResettleSubject, enabled: boolean) {
   return useQuery({
-    queryKey: QueryKeys.rootAdmin.syncFindingResettlePlan(findingId),
+    queryKey: QueryKeys.rootAdmin.slotResettlePlan(subject.seasonSlotId),
     queryFn: async (): Promise<SlotResettleResponse> => {
       const response = await previewEventSlotResettle({ path: subject });
       if (!response.data) throwApiError(response.error, 'Re-settle preview response is missing data.');
@@ -148,7 +148,7 @@ export function useResettleSyncFindingSlot(subject: ResettleSubject, options: { 
       if (!response.data) throwApiError(response.error, 'Re-settle response is missing data.');
       return response.data;
     },
-    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.activity],
+    invalidates: [...FINDING_CHANGE_INVALIDATES, QueryKeys.rootAdmin.activity, QueryKeys.rootAdmin.slotResettlePlan(subject.seasonSlotId)],
     onSuccess: options.onSuccess,
   });
 }

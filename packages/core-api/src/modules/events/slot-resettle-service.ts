@@ -53,6 +53,19 @@ export interface SlotResettleServiceDeps {
 export interface SlotResettlePlan {
   seasonSlotId: string;
   contests: ResettleCandidate[];
+  /** How many of them are settled again: those in a year still open. */
+  contestsReached: number;
+  /**
+   * Whether the slot can be re-settled: false when contests cover it and every one is in a closed
+   * year, which the request refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can.
+   */
+  canResettle: boolean;
+}
+
+/** The plan for the contests covering a slot: the one place the reach and the closed-year refusal are decided. */
+function planOf(seasonSlotId: string, contests: ResettleCandidate[]): SlotResettlePlan {
+  const contestsReached = contests.filter((contest) => !contest.yearClosed).length;
+  return { seasonSlotId, contests, contestsReached, canResettle: contests.length === 0 || contestsReached > 0 };
 }
 
 /** Whether a contest has been settled again since the Re-settle was asked for. */
@@ -73,7 +86,7 @@ export class SlotResettleService {
    */
   async preview(sportEventId: string, seasonSlotId: string): Promise<SlotResettlePlan> {
     await this.requireSlot(sportEventId, seasonSlotId);
-    return { seasonSlotId, contests: await this.deps.resettles.findCandidates(seasonSlotId) };
+    return planOf(seasonSlotId, await this.deps.resettles.findCandidates(seasonSlotId));
   }
 
   /**
@@ -89,9 +102,8 @@ export class SlotResettleService {
     if (slot.status !== SeasonSlotStatus.COMPLETED) {
       throw new SportEventError(`Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED: it has nothing settled to correct.`, 'SEASON_SLOT_NOT_COMPLETED', 409);
     }
-    const contests = await this.deps.resettles.findCandidates(seasonSlotId);
-    const open = contests.filter((contest) => !contest.yearClosed);
-    if (contests.length > 0 && open.length === 0) {
+    const plan = planOf(seasonSlotId, await this.deps.resettles.findCandidates(seasonSlotId));
+    if (!plan.canResettle) {
       throw new SportEventError(`Every contest covering Season slot ${seasonSlotId} is in a championship year its league has closed.`, 'CHAMPIONSHIP_YEAR_CLOSED', 409);
     }
     // poolmaster-allow-direct-job: the Re-settle is its job; the request writes nothing else (18.B)
@@ -99,9 +111,9 @@ export class SlotResettleService {
     this.deps.logger?.info({
       action: 'events.slotResettle.requested',
       userId: actorUserId,
-      data: { sportEventId, seasonSlotId, contests: open.length, skippedClosedYear: contests.length - open.length },
+      data: { sportEventId, seasonSlotId, contests: plan.contestsReached, skippedClosedYear: plan.contests.length - plan.contestsReached },
     }, 'A root admin re-settled a Season slot');
-    return { seasonSlotId, contests };
+    return plan;
   }
 
   /**

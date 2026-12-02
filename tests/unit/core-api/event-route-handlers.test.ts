@@ -27,6 +27,8 @@ const AT = new Date('2026-04-09T12:00:00.000Z');
 const RESETTLE_PLAN: SlotResettlePlan = {
   seasonSlotId: 'slot-1',
   contests: [{ contestId: 'contest-1', contestName: 'Pick em', contestType: ContestType.PICK_EM, leagueId: 'league-1', leagueName: 'Office', championshipYear: 2026, yearClosed: false, resettledAt: null }],
+  contestsReached: 1,
+  canResettle: true,
 };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';

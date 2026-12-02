@@ -237,7 +237,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('reads a Re-settle\'s contests only once its confirm opens, lists each with the closed-year one marked, and queues it on confirm', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    const plan = { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a', { contestName: 'Week pick\'em' }), resettleContest('contest-b', { yearClosed: true })] };
+    const plan = { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a', { contestName: 'Week pick\'em' }), resettleContest('contest-b', { yearClosed: true })], contestsReached: 1, canResettle: true };
     mocks.previewEventSlotResettle.mockResolvedValue({ data: plan });
     mocks.resettleEventSlot.mockResolvedValue({ data: plan });
     renderPage();
@@ -259,7 +259,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('says a slot no contest covers re-settles only its findings, and still lets it be confirmed', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [], contestsReached: 0, canResettle: true } });
     renderPage();
 
     await openFinding('finding-7');
@@ -271,7 +271,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('keeps Re-settle off, and says why, when every contest on the slot is in a closed year', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-b', { yearClosed: true })] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-b', { yearClosed: true })], contestsReached: 0, canResettle: false } });
     renderPage();
 
     await openFinding('finding-7');
@@ -283,7 +283,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('keeps the Re-settle confirm open with the server\'s reason when the slot is refused', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
-    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')], contestsReached: 1, canResettle: true } });
     mocks.resettleEventSlot.mockResolvedValue({
       error: { error: { code: 'SEASON_SLOT_NOT_COMPLETED', message: 'Season slot slot-3 is IN_PROGRESS, not COMPLETED.' } },
       response: { status: 409 },

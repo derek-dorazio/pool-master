@@ -24588,6 +24588,10 @@ export interface components {
                  */
                 resettledAt: string | null;
             }[];
+            /** @description How many of the contests are settled again: those whose year is still open. */
+            contestsReached: number;
+            /** @description Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings. */
+            canResettle: boolean;
         };
         SetSeasonSeedGroupNamesRequest: {
             /** @description The groups to name, each once; groups left out keep their name. */

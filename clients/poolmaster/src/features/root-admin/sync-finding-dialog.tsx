@@ -216,7 +216,6 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
       </ConfirmDialog>
       {resettleSubject === null ? null : (
         <SyncFindingResettleConfirm
-          findingId={finding.id}
           onClose={() => setIsResettling(false)}
           open={isResettling}
           subject={resettleSubject}

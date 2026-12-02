@@ -99,8 +99,19 @@ describe('a root admin\'s Re-settle of a slot', () => {
   it('previews the contests without queueing anything', async () => {
     const { service, enqueueAll } = setup({ candidates: [candidate('contest-a')] });
 
-    await expect(service.preview(EVENT, SLOT)).resolves.toEqual({ seasonSlotId: SLOT, contests: [candidate('contest-a')] });
+    await expect(service.preview(EVENT, SLOT)).resolves.toEqual({ seasonSlotId: SLOT, contests: [candidate('contest-a')], contestsReached: 1, canResettle: true });
     expect(enqueueAll).not.toHaveBeenCalled();
+  });
+
+  it('previews how many contests it reaches and whether it can run: not when every contest is in a closed year, but yes for a slot no contest covers', async () => {
+    const mixed = setup({ candidates: [candidate('contest-a'), candidate('contest-b', { yearClosed: true })] });
+    await expect(mixed.service.preview(EVENT, SLOT)).resolves.toMatchObject({ contestsReached: 1, canResettle: true });
+
+    const closed = setup({ candidates: [candidate('contest-a', { yearClosed: true })] });
+    await expect(closed.service.preview(EVENT, SLOT)).resolves.toMatchObject({ contestsReached: 0, canResettle: false });
+
+    const uncovered = setup({ candidates: [] });
+    await expect(uncovered.service.preview(EVENT, SLOT)).resolves.toMatchObject({ contestsReached: 0, canResettle: true });
   });
 });
 

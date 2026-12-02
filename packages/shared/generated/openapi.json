@@ -60909,11 +60909,23 @@
               "description": "A contest covering the slot, as Re-settle reaches it."
             },
             "description": "Every contest covering the slot but a draft, by contest id; each with yearClosed false is settled again."
+          },
+          "contestsReached": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many of the contests are settled again: those whose year is still open."
+          },
+          "canResettle": {
+            "type": "boolean",
+            "description": "Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings."
           }
         },
         "required": [
           "seasonSlotId",
-          "contests"
+          "contests",
+          "contestsReached",
+          "canResettle"
         ],
         "additionalProperties": false,
         "description": "What a Re-settle of a Season slot reaches."
