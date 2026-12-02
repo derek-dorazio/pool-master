@@ -164,7 +164,7 @@ describe('BracketSeatService', () => {
     expect(raised.map((each) => [each.kind, each.severity])).toContainEqual([ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, ProviderSyncFindingSeverity.ERROR]);
   });
 
-  it('raises a THIRD_PLACE_SOURCE_MISMATCH warning, not a seats error, and loads no bracket when a third-place round follows no pair of semifinals', async () => {
+  it('raises a THIRD_PLACE_SOURCE_MISMATCH error, not the seats error, and loads no bracket when a third-place round follows no pair of semifinals', async () => {
     const seats = playoff([seat('QF', 'LEAGUE', 1, 1, 1), seat('QF', 'LEAGUE', 4, 1, 2), seat('QF', 'LEAGUE', 2, 2, 1), seat('QF', 'LEAGUE', 3, 2, 2)]);
     seats.rounds = [
       { roundNumber: 1, seasonSlotId: 'QF', slotKind: SlotKind.QUARTERFINAL, pairing: SlotPairing.FIXED },
@@ -176,7 +176,7 @@ describe('BracketSeatService', () => {
     const built = await service.seatedBracket(event, new Set());
 
     expect(built.kind).toBe('UNREADABLE');
-    expect(raised.map((each) => [each.kind, each.severity])).toContainEqual([ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, ProviderSyncFindingSeverity.WARNING]);
+    expect(raised.map((each) => [each.kind, each.severity])).toContainEqual([ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, ProviderSyncFindingSeverity.ERROR]);
     expect(raised.map((each) => each.kind)).not.toContain(ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE);
   });
 

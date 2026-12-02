@@ -158,7 +158,7 @@ export interface ThirdPlaceLink {
  * THIRD_PLACE slot, semifinal n's loser fills side n of its one match. Null for a competition with
  * no THIRD_PLACE slot. Any other shape than exactly two SEMIFINAL matches, numbered 1 and 2, and
  * one third-place match links nothing and is a THIRD_PLACE_SHAPE problem. The one rule every
- * bracket load applies, seated or fed.
+ * bracket load applies: the seated load now, and the fed load in 10h.2g.2.
  */
 function thirdPlaceLinksOf(slots: readonly BracketSlot[], matches: readonly BracketMatchPlace[]): { links: ThirdPlaceLink[] } | { problem: BracketShapeProblem } | null {
   const thirdSlotIds = new Set(slots.filter((slot) => PLAYED_BY_LOSERS[slot.slotKind]).map((slot) => slot.slotId));

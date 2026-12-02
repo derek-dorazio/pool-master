@@ -86,10 +86,8 @@ export class BracketSeatService {
     if ('problems' in built) {
       this.deps.logger?.error({ sportEventId: event.id, problems: built.problems }, 'Left a seeded event\'s bracket unloaded: the rule cannot read its seats');
       // A third-place match the definition cannot link is its own finding: the seats are not at fault (#2353).
-      const shape = built.problems.some((problem) => problem.kind === BracketShapeProblemKind.THIRD_PLACE_SHAPE)
-        ? { ...thirdPlace, severity: ProviderSyncFindingSeverity.WARNING }
-        : { ...unreadable, severity: ProviderSyncFindingSeverity.ERROR };
-      await this.deps.findings.raise([{ ...shape, providerId: null, providerValue: null, providerValueName: null }]);
+      const subject = built.problems.some((problem) => problem.kind === BracketShapeProblemKind.THIRD_PLACE_SHAPE) ? thirdPlace : unreadable;
+      await this.deps.findings.raise([{ ...subject, severity: ProviderSyncFindingSeverity.ERROR, providerId: null, providerValue: null, providerValueName: null }]);
       return { kind: 'UNREADABLE' };
     }
     await this.deps.findings.resolveOfEvent(unreadable);
