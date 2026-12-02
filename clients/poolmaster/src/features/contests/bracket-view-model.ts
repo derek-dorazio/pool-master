@@ -39,8 +39,8 @@ export interface BracketDrawnRound {
 export interface BracketGroup {
   /** The region's name, or for the middle its first round's name ("Final Four"). */
   label: string;
-  /** The region's name; null for the middle. */
-  regionLabel: string | null;
+  /** The region's seed group; null for the middle. */
+  seedGroupId: string | null;
   rounds: BracketDrawnRound[];
   /** A region's winner as the entry picked it: its last game's pick. Null for the middle. */
   winner: BracketLine | null;
@@ -123,7 +123,7 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
   const drawnRounds = rounds.map((round) => {
     const openLabel = describeOpenSide(round, rounds);
     const regions = round.regions.map((region) => ({
-      regionLabel: region.regionLabel,
+      seedGroupId: region.seedGroupId,
       games: region.games.map((game): BracketDrawnGame => ({
         game,
         // One line per side, side 1 first.
@@ -145,40 +145,42 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
     return { round, regions };
   });
 
-  const regionLabels = [...new Set(games.flatMap((game) => (game.regionLabel === null ? [] : [game.regionLabel])))];
+  // Each region once by its seed group, with the name the API gives it.
+  const regionNames = new Map(games.flatMap((game) => (game.seedGroupId === null ? [] : [[game.seedGroupId, game.seedGroupName ?? ''] as const])));
+  const seedGroupIds = [...regionNames.keys()];
   // The regions in the order the bracket lists them: by their first game.
-  regionLabels.sort((left, right) => {
+  seedGroupIds.sort((left, right) => {
     const [one, other] = [firstMatch(games, left), firstMatch(games, right)];
     return one.roundNumber - other.roundNumber || one.matchNumber - other.matchNumber;
   });
-  const regions = regionLabels.map((regionLabel): BracketGroup => {
+  const regions = seedGroupIds.map((seedGroupId): BracketGroup => {
     const regionRounds = drawnRounds.flatMap(({ round, regions: drawn }) => {
-      const region = drawn.find((candidate) => candidate.regionLabel === regionLabel);
+      const region = drawn.find((candidate) => candidate.seedGroupId === seedGroupId);
       return region ? [{ roundNumber: round.roundNumber, label: round.label, games: region.games }] : [];
     });
     // A region's own last round names its winner; the bracket's final is found by its flag (splitMiddle).
     const lastGame = regionRounds.at(-1)?.games;
     return {
-      label: regionLabel,
-      regionLabel,
+      label: regionNames.get(seedGroupId) ?? '',
+      seedGroupId,
       rounds: regionRounds,
       winner: lastGame?.length === 1 ? winnerLine(lastGame[0].game) : null,
     };
   });
   const middleRounds = drawnRounds.flatMap(({ round, regions: drawn }) => {
-    const middle = drawn.find((candidate) => candidate.regionLabel === null);
+    const middle = drawn.find((candidate) => candidate.seedGroupId === null);
     return middle ? [{ roundNumber: round.roundNumber, label: round.label, games: middle.games }] : [];
   });
   return {
     regions,
-    middle: middleRounds.length > 0 ? { label: middleRounds[0].label, regionLabel: null, rounds: middleRounds, winner: null } : null,
+    middle: middleRounds.length > 0 ? { label: middleRounds[0].label, seedGroupId: null, rounds: middleRounds, winner: null } : null,
     champion: drawChampion(rounds),
   };
 }
 
 /** A region's first game in bracket order: its earliest round, then the lowest number in that round. */
-function firstMatch(games: readonly BracketGame[], regionLabel: string): Pick<BracketGame, 'roundNumber' | 'matchNumber'> {
-  const [first] = games.filter((game) => game.regionLabel === regionLabel)
+function firstMatch(games: readonly BracketGame[], seedGroupId: string): Pick<BracketGame, 'roundNumber' | 'matchNumber'> {
+  const [first] = games.filter((game) => game.seedGroupId === seedGroupId)
     .sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
   return first;
 }

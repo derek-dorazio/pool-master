@@ -25,7 +25,7 @@ import { expectDefined } from '../support/expect-defined';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
+import { insertTestEventSeedGroup, insertTestSportLeague } from '../support/test-sport-league';
 import type { SportEventRoundMatchDto } from '@poolmaster/shared/dto/bracket.dto';
 import { bracketMatch, dtoSideTeam, matchup, matchupTeams, resultBody } from '../support/match-requests';
 import { setFieldRows } from './field-rows';
@@ -98,6 +98,8 @@ describe('SDK Functional: Reseeded bracket', () => {
     });
     const eventId = expectDefined(playoff.data).event.id;
     created.sportEventIds.add(eventId);
+    // The conference is the competition's seed group, as a migration writes one.
+    await insertTestEventSeedGroup(getFunctionalPrisma(), { sportEventId: eventId, code: 'AFC', name: 'AFC' });
 
     const teamIds: string[] = [];
     for (const seed of SEEDS) {
@@ -126,7 +128,7 @@ describe('SDK Functional: Reseeded bracket', () => {
 
     const wildCard = (matchNumber: number, home: number, away: number) => bracketMatch({
       matchNumber, roundNumber: 1, homeSportEventParticipantId: seedRow(home), awaySportEventParticipantId: seedRow(away),
-      isNeutralSite: false, scheduledDate: null, advancesTo: null, regionLabel: 'AFC',
+      isNeutralSite: false, scheduledDate: null, advancesTo: null, seedGroupCode: 'AFC',
     });
     const loaded = await loadEventBracket({
       client: a,
@@ -137,13 +139,13 @@ describe('SDK Functional: Reseeded bracket', () => {
           wildCard(2, 3, 6),
           wildCard(3, 4, 5),
           // Each round numbers its games from 1 (#2161).
-          bracketMatch({ matchNumber: 1, roundNumber: 2, homeSportEventParticipantId: seedRow(1), awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME }, regionLabel: 'AFC' }),
-          bracketMatch({ matchNumber: 2, roundNumber: 2, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY }, regionLabel: 'AFC' }),
-          bracketMatch({ matchNumber: 1, roundNumber: 3, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: null, regionLabel: 'AFC' }),
+          bracketMatch({ matchNumber: 1, roundNumber: 2, homeSportEventParticipantId: seedRow(1), awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME }, seedGroupCode: 'AFC' }),
+          bracketMatch({ matchNumber: 2, roundNumber: 2, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY }, seedGroupCode: 'AFC' }),
+          bracketMatch({ matchNumber: 1, roundNumber: 3, homeSportEventParticipantId: null, awaySportEventParticipantId: null, isNeutralSite: false, scheduledDate: null, advancesTo: null, seedGroupCode: 'AFC' }),
         ],
       },
     });
-    expect([loaded.error, loaded.data?.matches.map((match) => match.regionLabel)]).toEqual([undefined, ['AFC', 'AFC', 'AFC', 'AFC', 'AFC', 'AFC']]);
+    expect([loaded.error, loaded.data?.matches.map((match) => match.seedGroupCode)]).toEqual([undefined, ['AFC', 'AFC', 'AFC', 'AFC', 'AFC', 'AFC']]);
 
     // A draft is placed through the bracket itself, not by reseeding.
     expectFunctionalError(await proposeEventRoundMatchups({ client: a, path: { eventId, roundNumber: 2 } }), { status: 409, code: 'SPORT_EVENT_NOT_RELEASED' });

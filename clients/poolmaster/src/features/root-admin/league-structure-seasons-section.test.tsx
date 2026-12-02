@@ -40,8 +40,8 @@ const CURRENT = season('s2026', 2026, {
 });
 const EARLIER = season('s2025', 2025);
 
-const { getSeatsMock, setSeatsMock, loadSeedsMock } = vi.hoisted(() => ({ getSeatsMock: vi.fn(), setSeatsMock: vi.fn(), loadSeedsMock: vi.fn() }));
-bindApiMocks({ getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock, loadSeasonSlotProviderSeeds: loadSeedsMock });
+const { getSeatsMock, setSeatsMock, loadSeedsMock, setNamesMock } = vi.hoisted(() => ({ getSeatsMock: vi.fn(), setSeatsMock: vi.fn(), loadSeedsMock: vi.fn(), setNamesMock: vi.fn() }));
+bindApiMocks({ getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock, loadSeasonSlotProviderSeeds: loadSeedsMock, setSeasonSeedGroupNames: setNamesMock });
 
 function renderIn(node: React.ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -153,7 +153,7 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   const seats = {
     seasonSlotId: 'round-1',
     editable: true,
-    groups: [{ id: 'league', name: 'League', conferenceId: null }],
+    groups: [{ id: 'league', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null, shownName: 'League' }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
       { id: 'seat-1', seedGroupId: 'league', seed: 1, matchNumber: 1, participantId: null },
@@ -221,6 +221,27 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     expect(within(dialog).getByRole('button', { name: 'Save seeds' })).toBeDisabled();
     expect(within(dialog).queryByTestId('root-admin-season-slot-seats-dialog-load-provider-seeds')).not.toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
+  });
+
+  it('names a region afresh for the Season even after the slot\'s event is released, sending only the name and no seats', async () => {
+    const region = { id: 'region-1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: null, shownName: 'Region 1' };
+    const named = { ...seats, editable: false, groups: [region], seats: seats.seats.map((seat) => ({ ...seat, seedGroupId: 'region-1' })) };
+    getSeatsMock.mockImplementation(() => ({ data: { slot: named } }));
+    setNamesMock.mockImplementation(() => ({ data: { groups: [{ ...region, seasonName: 'South', shownName: 'South' }] } }));
+    const released = { ...seeded, phases: seeded.phases.map((phase) => ({ ...phase, competitions: phase.competitions.map((each) => ({ ...each, slots: each.slots.map((one) => ({ ...one, sportEventId: 'event-1' })) })) })) };
+    renderIn(<LeagueStructureSeasonSlotsSection seasons={[released]} />);
+
+    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
+    expect(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1')).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Save seeds' })).toBeDisabled();
+    await userEvent.type(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-group-name-region-1'), ' South ');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save seeds' }));
+
+    await waitFor(() => expect(setNamesMock).toHaveBeenCalledTimes(1));
+    expect(setNamesMock.mock.calls[0]?.[0]).toMatchObject({ path: { seasonSlotId: 'round-1' }, body: { names: [{ seedGroupId: 'region-1', name: 'South' }] } });
+    expect(setSeatsMock).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId('root-admin-season-slot-seats-dialog')).not.toBeInTheDocument());
   });
 

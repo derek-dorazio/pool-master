@@ -1021,6 +1021,44 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false })).rosterSetupCount).toBe(1);
   });
 
+  it('names a seated event\'s groups that take a name each Season and have none in its Season, in one more statement, and none once named (10h.2f)', async () => {
+    const prisma = getPrisma();
+    const league = await syncedLeague(true);
+    const event = await draftIn(league.id, 3);
+    const unseated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false }));
+    const slot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
+      where: { eventSlot: { sportEventId: event.id } },
+      select: { id: true, sportLeagueSeasonId: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { sportLeagueCompetitionId: true } } },
+    });
+    const sportLeagueCompetitionId = slot.definition.sportLeagueCompetitionId;
+    const group = (code: string, name: string, orderIndex: number, namedPerSeason: boolean) => prisma.sportLeagueCompetitionSeedGroup.create({
+      data: { sportLeagueId: league.id, sportLeagueCompetitionId, code, name, description: `The test bracket's ${name}.`, orderIndex, namedPerSeason },
+    });
+    const [first, second, fixed] = [await group('REGION_1', 'Region 1', 1, true), await group('REGION_2', 'Region 2', 2, true), await group('FIXED', 'Fixed', 3, false)];
+    for (const seedGroup of [first, second, fixed]) {
+      const definitionSeat = await prisma.sportLeagueCompetitionSlotBracketSeat.create({
+        data: { sportLeagueCompetitionId, sportLeagueCompetitionSlotId: slot.sportLeagueCompetitionSlotId, seedGroupId: seedGroup.id, seed: 1, matchNumber: seedGroup.orderIndex, startingSideNumber: 1 },
+      });
+      await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({
+        data: {
+          sportLeagueId: league.id, sportLeagueCompetitionId, sportLeagueCompetitionSlotId: slot.sportLeagueCompetitionSlotId, sportLeagueSeasonCompetitionSlotId: slot.id, sportLeagueSeasonId: slot.sportLeagueSeasonId,
+          sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, isTestData: slot.isTestData,
+          definitionSeatId: definitionSeat.id, seedGroupId: seedGroup.id, seed: 1, matchNumber: definitionSeat.matchNumber, startingSideNumber: 1,
+        },
+      });
+    }
+
+    const seated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false }));
+    expect(unseated.result.unnamedSeedGroups).toEqual([]);
+    expect([seated.result.emptySeatCount, seated.result.unnamedSeedGroups]).toEqual([3, ['Region 1', 'Region 2']]);
+    expect(seated.statements).toHaveLength(unseated.statements.length + 1);
+
+    await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: first.id, name: 'South' } });
+    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false })).unnamedSeedGroups).toEqual(['Region 2']);
+    await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: second.id, name: 'East' } });
+    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, pairsBySeed: false })).unnamedSeedGroups).toEqual([]);
+  });
+
   it('sweeps 20 events in its window in the same statements as 2: one candidates read and one insert of every job', async () => {
     const league = await syncedLeague(true);
     const sweep = async () => (await recordStatements(() => sweeper().scheduler.runSweep())).statements;

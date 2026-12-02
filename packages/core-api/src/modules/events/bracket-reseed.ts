@@ -5,7 +5,7 @@
  *
  * A round is reseeded when a match of the round before it names no next match. Its teams are
  * the winners of the round before plus any team placed straight into it (a bye), and each stays
- * in its own region. A side an earlier match's link fills keeps that winner.
+ * in its own seed group (its region or conference). A side an earlier match's link fills keeps that winner.
  */
 
 import { finalRoundsOfMatches, isMatchUnplayed, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
@@ -16,11 +16,13 @@ export interface RoundMatchup {
   sides: readonly { sideNumber: number; sportEventParticipantId: string }[];
 }
 
-/** One team entering a reseeded round: its field row, its seed and the region it plays in. */
+/** One team entering a reseeded round: its field row, its seed and the seed group it plays in. */
 interface EnteringTeam {
   sportEventParticipantId: string;
   seedNumber: number | null;
-  regionLabel: string | null;
+  /** The match's seed group it comes from, by id; its name only words a problem. */
+  seedGroupId: string | null;
+  seedGroupName: string | null;
   /** The match and side it already holds in the round: a bye's, or a link's winner's. */
   fixedAt: { matchNumber: number; sideNumber: number } | null;
 }
@@ -59,10 +61,12 @@ export function reseededRounds(bracket: readonly SportEventRoundMatch[]): Set<nu
     .map((match) => match.roundNumber + 1));
 }
 
-/** One region of a reseeded round whose open places do not match the winners still to come into it. */
+/** One seed group of a reseeded round whose open places do not match the winners still to come into it. */
 export interface ReseededPlaceGap {
   roundNumber: number;
-  regionLabel: string | null;
+  seedGroupId: string | null;
+  /** The group's name, for the blocker's words; null with `seedGroupId`. */
+  seedGroupName: string | null;
   /** Sides of the round's matches in the region that nothing names and no link fills. */
   openPlaces: number;
   /** Matches of the round before in the region that link nowhere: their winners are placed by seed. */
@@ -70,7 +74,7 @@ export interface ReseededPlaceGap {
 }
 
 /**
- * Every region of a reseeded round, before release, whose open places differ from the winners
+ * Every seed group of a reseeded round, before release, whose open places differ from the winners
  * still to come from the round before: a bye team left out (more places) or a team too many named
  * (fewer). It counts the round before's matches, not its named teams, since in a round after a
  * reseeded round those are placed later too.
@@ -81,17 +85,23 @@ export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[]):
   for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {
     const round = bracket.filter((match) => match.roundNumber === roundNumber);
     const unlinkedBefore = bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.advancesToMatchId === null);
-    const regions = [...new Set([...round, ...unlinkedBefore].map((match) => match.regionLabel))];
-    for (const regionLabel of regions) {
+    for (const group of seedGroupsOf([...round, ...unlinkedBefore])) {
       const openPlaces = round
-        .filter((match) => match.regionLabel === regionLabel)
+        .filter((match) => match.seedGroupId === group.seedGroupId)
         .flatMap((match) => SIDES.filter((side) => sideOf(match, side) === null && !isLinked(fedSides, match.id, side)))
         .length;
-      const winnersToCome = unlinkedBefore.filter((match) => match.regionLabel === regionLabel).length;
-      if (openPlaces !== winnersToCome) gaps.push({ roundNumber, regionLabel, openPlaces, winnersToCome });
+      const winnersToCome = unlinkedBefore.filter((match) => match.seedGroupId === group.seedGroupId).length;
+      if (openPlaces !== winnersToCome) gaps.push({ roundNumber, ...group, openPlaces, winnersToCome });
     }
   }
   return gaps;
+}
+
+/** The seed groups of some matches, each once by id in first-match order, with the name it shows. */
+function seedGroupsOf(matches: readonly SportEventRoundMatch[]): { seedGroupId: string | null; seedGroupName: string | null }[] {
+  const groups = new Map<string | null, string | null>();
+  for (const match of matches) if (!groups.has(match.seedGroupId)) groups.set(match.seedGroupId, match.seedGroupName);
+  return [...groups].map(([seedGroupId, seedGroupName]) => ({ seedGroupId, seedGroupName }));
 }
 
 /** "The best seed first": a team with no seed sorts after every seeded one. */
@@ -139,7 +149,7 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
       const rowId = sideOf(match, side);
       if (rowId === null) continue;
       if (isLinked(fedSides, match.id, side) || !playedBefore.has(rowId)) {
-        fixed.set(rowId, { sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, regionLabel: match.regionLabel, fixedAt: { matchNumber: match.matchNumber, sideNumber: side } });
+        fixed.set(rowId, { sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, seedGroupId: match.seedGroupId, seedGroupName: match.seedGroupName, fixedAt: { matchNumber: match.matchNumber, sideNumber: side } });
       }
     }
   }
@@ -149,7 +159,7 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
       const rowId = winnerOf(match);
       return rowId === null || fixed.has(rowId)
         ? []
-        : [{ sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, regionLabel: match.regionLabel, fixedAt: null }];
+        : [{ sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, seedGroupId: match.seedGroupId, seedGroupName: match.seedGroupName, fixedAt: null }];
     });
   return [...fixed.values(), ...winners];
 }
@@ -171,11 +181,10 @@ export function proposeRoundMatchups(
   const problems: string[] = [];
   const placed = new Map<number, { host: string | null; visitor: string | null }>(round.map((match) => [match.matchNumber, { host: null, visitor: null }]));
 
-  const regions = [...new Set(round.map((match) => match.regionLabel))];
-  for (const region of regions) {
-    const where = region === null ? `round ${roundNumber}` : `round ${roundNumber} in ${region}`;
-    const matches = round.filter((match) => match.regionLabel === region);
-    const regionTeams = teams.filter((team) => team.regionLabel === region).sort(bySeed);
+  for (const group of seedGroupsOf(round)) {
+    const where = group.seedGroupName === null ? `round ${roundNumber}` : `round ${roundNumber} in ${group.seedGroupName}`;
+    const matches = round.filter((match) => match.seedGroupId === group.seedGroupId);
+    const regionTeams = teams.filter((team) => team.seedGroupId === group.seedGroupId).sort(bySeed);
     if (regionTeams.length !== matches.length * 2) {
       problems.push(`${where} has ${matches.length * 2} places for ${regionTeams.length} teams`);
       continue;
@@ -254,8 +263,8 @@ export function findRoundMatchupProblems(
       }
       if (seen.has(rowId)) problems.push(`${where} names a team already placed`);
       seen.add(rowId);
-      if (team.regionLabel !== match.regionLabel) {
-        problems.push(`${where} names a team from ${team.regionLabel ?? 'no region'}, but the match is in ${match.regionLabel ?? 'no region'}`);
+      if (team.seedGroupId !== match.seedGroupId) {
+        problems.push(`${where} names a team from ${team.seedGroupName ?? 'no region'}, but the match is in ${match.seedGroupName ?? 'no region'}`);
       }
       if (team.fixedAt && (team.fixedAt.matchNumber !== matchup.matchNumber || team.fixedAt.sideNumber !== side)) {
         problems.push(`${where} moves a team that holds match ${team.fixedAt.matchNumber} side ${team.fixedAt.sideNumber}`);

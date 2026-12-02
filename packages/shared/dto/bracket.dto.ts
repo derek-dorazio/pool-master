@@ -85,7 +85,9 @@ export const SportEventRoundMatchDtoSchema = z.object({
   ending: MatchEndingDtoSchema.describe('How the match ended; PLAYED for a match without a result. A WALKOVER has no scores.'),
   completedAt: z.iso.datetime().nullable().describe('When the result was last recorded: each COMPLETED result sets it, a correction included. Null in every other status.'),
   advancesTo: MatchAdvancementDtoSchema.nullable().describe('Where the winner moves on to; null for the final, and for a match whose winner is placed by seed in a league that reseeds.'),
-  regionLabel: z.string().nullable().describe('The region or conference the match is played in ("AFC", "East"); null when the bracket has none. In a reseeded round each team stays in its region.'),
+  seedGroupId: z.uuid().nullable().describe('The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket\'s matches by it. In a reseeded round each team stays in its group.'),
+  seedGroupCode: z.string().nullable().describe('That group\'s code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.'),
+  seedGroupName: z.string().nullable().describe('That group\'s name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`.'),
   sides: z.array(SportEventRoundMatchSideDtoSchema).describe('Side 1 then side 2. The winner is the side whose outcome is WON.'),
   games: z.array(SportEventRoundMatchGameDtoSchema).describe('The match\'s games in game-number order: a single game has its game 1 from the moment the match is loaded.'),
 }).describe('One game or match of an event, which in a bracket is also a slot naming where its winner goes.');
@@ -136,7 +138,7 @@ export const LoadSportEventBracketMatchSchema = z.object({
     matchNumber: z.number().int().min(1).describe('A match of that round.'),
     sideNumber: sideNumber.describe('The side of that match the winner fills, which must not name a team.'),
   }).nullable().describe('Where the winner moves on to; null for the final. In a league that reseeds, also null for each match of a round whose winners are placed by seed.'),
-  regionLabel: z.string().min(1).max(40).nullable().optional().describe('The region or conference the match is played in; omitted or null for none.'),
+  seedGroupCode: z.string().min(1).max(40).nullable().optional().describe('The code of the seed group of the event\'s competition the match is played inside (AFC, REGION_1, TOP_QUARTER); omitted or null for none. 422 BRACKET_SEED_GROUP_UNKNOWN for a code the competition does not have.'),
 }).describe('One match of a bracket being loaded. A team placed straight into a later round (a bye) is named on that match\'s side.');
 
 export const LoadSportEventBracketRequestSchema = z.object({

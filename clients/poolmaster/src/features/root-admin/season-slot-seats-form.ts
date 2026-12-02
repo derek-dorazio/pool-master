@@ -3,9 +3,29 @@ import type { SeasonSlotBracketSeatsDto, SeasonSlotSeatDto, SeasonSlotSeatGroupD
 /** The seats form: each seat's id to the team chosen for it, blank for empty. */
 export type SeatValues = Record<string, string>;
 
-/** A seat as the form shows it: its seed group's name and its seed, "West 7". */
+/** A seat as the form shows it: its seed group's name as the API gives it and its seed, "West 7". */
 export function seatLabel(seat: SeasonSlotSeatDto, group: SeasonSlotSeatGroupDto | undefined): string {
-  return group === undefined ? `Seed ${String(seat.seed)}` : `${group.name} ${String(seat.seed)}`;
+  return group === undefined ? `Seed ${String(seat.seed)}` : `${group.shownName} ${String(seat.seed)}`;
+}
+
+/** The region names form: each seed group named per Season, by id, to its name this Season, blank while unset. */
+export type GroupNameValues = Record<string, string>;
+
+/** The groups a root admin names each Season (a March Madness region), in bracket order. */
+export function namedGroupsOf(seats: SeasonSlotBracketSeatsDto): SeasonSlotSeatGroupDto[] {
+  return seats.groups.filter((group) => group.namedPerSeason);
+}
+
+/** The names form's values as they stand. */
+export function groupNameValuesOf(seats: SeasonSlotBracketSeatsDto): GroupNameValues {
+  return Object.fromEntries(namedGroupsOf(seats).map((group) => [group.id, group.seasonName ?? '']));
+}
+
+/** The names a Save sends: only those that changed, trimmed, blank as cleared. */
+export function groupNameChanges(values: GroupNameValues, current: GroupNameValues): { seedGroupId: string; name: string | null }[] {
+  return Object.entries(values).flatMap(([seedGroupId, name]) => (
+    name.trim() === (current[seedGroupId] ?? '') ? [] : [{ seedGroupId, name: name.trim() === '' ? null : name.trim() }]
+  ));
 }
 
 /** The form's values as the seats stand: each seat's team, blank while empty. */

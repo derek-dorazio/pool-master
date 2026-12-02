@@ -84,7 +84,7 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   seasonSlotId: 'slot-1',
   editable: true,
   sportEventId: EVENT_ID,
-  groups: [{ id: 'group-1', name: 'League', conferenceId: null }],
+  groups: [{ id: 'group-1', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],
   seats: [{ id: 'seat-1', seedGroupId: 'group-1', seed: 1, matchNumber: 1, participantId: 'p1' }],
   providerSeeds: ProviderPlayoffSeeds.SENT,
@@ -130,6 +130,7 @@ function fakes() {
     bracket: {
       listBracket: fn([]),
       loadBracket: fn([]),
+      loadTestBracket: fn([]),
       updateMatch: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn([]),
@@ -481,7 +482,7 @@ describe('bracket', () => {
 
     await callHandler(handlers.loadEventBracket, stubRequest({ params, body: { matches: [{ roundNumber: 1, matchNumber: 1, scheduledDate: ISO }, { roundNumber: 2, matchNumber: 1, scheduledDate: null }] } }));
 
-    expect(services.bracket.loadBracket).toHaveBeenCalledWith(EVENT_ID, [{ roundNumber: 1, matchNumber: 1, scheduledDate: AT }, { roundNumber: 2, matchNumber: 1, scheduledDate: null }]);
+    expect(services.bracket.loadTestBracket).toHaveBeenCalledWith(EVENT_ID, [{ roundNumber: 1, matchNumber: 1, scheduledDate: AT }, { roundNumber: 2, matchNumber: 1, scheduledDate: null }]);
   });
 
   it('edits a game, its date cleared, set or left alone', async () => {

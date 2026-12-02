@@ -45,6 +45,8 @@ export interface ReleaseCheckInputs {
   unseededParticipantCount: number;
   /** Seats of its Season's bracket that hold no team; null for an event whose slots have no seats. */
   emptySeatCount: number | null;
+  /** Its seed groups that take a Season name and have none this Season (10h.2f), by the group's own name. */
+  unnamedSeedGroups: readonly string[];
 }
 
 type CheckOf<K extends ReleaseCheck['key']> = Extract<ReleaseCheck, { key: K }>;
@@ -83,12 +85,13 @@ export function evaluateReleaseChecks(inputs: ReleaseCheckInputs): ReleaseCheck[
       holds: windowedHold(inputs),
     });
   }
-  // Seats are judged once the field is known, as seeds are.
+  // Seats are judged once the field is known, as seeds are, and with them the Season's names of
+  // the groups that take one (10h.2f): a bracket is not ready while a region is unnamed.
   if (inputs.emptySeatCount !== null && inputs.participantCount > 0) {
     checks.push({
       key: ReleaseCheckKey.SEATS_FILLED,
-      passed: inputs.emptySeatCount === 0,
-      value: inputs.emptySeatCount,
+      passed: inputs.emptySeatCount === 0 && inputs.unnamedSeedGroups.length === 0,
+      value: { emptySeats: inputs.emptySeatCount, unnamedSeedGroups: [...inputs.unnamedSeedGroups] },
       holds: windowedHold(inputs),
     });
   }
@@ -138,7 +141,10 @@ export function describeFailedReleaseCheck(check: ReleaseCheck, participant: Spo
     case ReleaseCheckKey.SEEDS_PRESENT:
       return [`${check.value} active participant(s) have no seed`];
     case ReleaseCheckKey.SEATS_FILLED:
-      return [`${check.value} bracket seat(s) have no team`];
+      return [
+        ...(check.value.emptySeats > 0 ? [`${check.value.emptySeats} bracket seat(s) have no team`] : []),
+        ...check.value.unnamedSeedGroups.map((group) => `${group} has no name this season`),
+      ];
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return ['its sport league has no active contest setup'];
     default:

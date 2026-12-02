@@ -412,7 +412,7 @@ describe('ProviderGameSlateService', () => {
     });
     const WILD_CARD = [playoffGame('w1', 1, 2, 7), playoffGame('w2', 1, 3, 6), playoffGame('w3', 1, 4, 5)];
 
-    it('loads a synced draft playoff\'s whole bracket, first round to final, with its regions and links, only the final at a neutral site as its slot says', async () => {
+    it('loads a synced draft playoff\'s whole bracket, first round to final, with its links and no seed group read from the feed\'s region names, only the final at a neutral site as its slot says', async () => {
       const { sync, sides, rowOf, store, event } = playoffSetup();
 
       await expect(sync(WILD_CARD)).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
@@ -424,10 +424,10 @@ describe('ProviderGameSlateService', () => {
       const at = (roundNumber: number, matchNumber: number) => store.matchRows.find((match) => isAtPlace(match, { roundNumber, matchNumber }));
       expect(at(2, 1)?.advancesToMatchId).toBe(at(3, 1)?.id);
       expect(homeAwayOf(expectDefined(at(2, 2))).advancesToSide).toBe(MatchSide.AWAY);
-      expect(at(3, 1)).toMatchObject({ regionLabel: null });
+      expect(at(3, 1)).toMatchObject({ seedGroupId: null });
       expect(matchIsNeutralSite(expectDefined(at(3, 1)))).toBe(true);
       expect(matchIsNeutralSite(expectDefined(at(1, 1)))).toBe(false);
-      expect(at(1, 1)).toMatchObject({ regionLabel: 'AFC', advancesToMatchId: null });
+      expect(at(1, 1)).toMatchObject({ seedGroupId: null, advancesToMatchId: null });
     });
 
     it('logs which regions meet in each match fed from two regions when it loads a bracket, so an admin can check them before release', async () => {

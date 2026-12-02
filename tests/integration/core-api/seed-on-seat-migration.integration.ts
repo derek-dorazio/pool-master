@@ -54,7 +54,7 @@ async function postseason(status: SportEventStatus, isTestData: boolean) {
   const competitionId = slot.definition.sportLeagueCompetitionId;
   const conference = await prisma.sportLeagueConference.create({ data: { sportLeagueId: league.id, code: 'ALL', name: 'All teams', description: 'Every team of the test league.', displayOrder: 1 } });
   const group = await prisma.sportLeagueCompetitionSeedGroup.create({
-    data: { sportLeagueId: league.id, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Seed Seat League', description: 'The whole league, seeded as one.', orderIndex: 1 },
+    data: { sportLeagueId: league.id, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Seed Seat League', description: 'The whole league, seeded as one.', orderIndex: 1, namedPerSeason: false },
   });
   const team = async (name: string) => {
     const participant = await prisma.participant.create({ data: { sportLeagueId: league.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' }, select: { id: true } });

@@ -3194,6 +3194,7 @@
               "oddsToWin": 130.0
             }
           ],
+          "seedGroupNames": { "REGION_1": "Virginia bracket", "REGION_2": "Stanford bracket", "REGION_3": "Notre Dame bracket", "REGION_4": "Vanderbilt bracket" },
           "matches": [
             {
               "matchNumber": 1,
@@ -3217,7 +3218,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3254,7 +3255,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3293,7 +3294,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3330,7 +3331,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3369,7 +3370,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3406,7 +3407,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3443,7 +3444,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3480,7 +3481,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3517,7 +3518,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3554,7 +3555,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3591,7 +3592,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3628,7 +3629,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3667,7 +3668,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3704,7 +3705,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3741,7 +3742,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3778,7 +3779,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3815,7 +3816,7 @@
                 "matchNumber": 9,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3852,7 +3853,7 @@
                 "matchNumber": 9,
                 "sideNumber": 1
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3889,7 +3890,7 @@
                 "matchNumber": 10,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3926,7 +3927,7 @@
                 "matchNumber": 10,
                 "sideNumber": 1
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -3963,7 +3964,7 @@
                 "matchNumber": 11,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4000,7 +4001,7 @@
                 "matchNumber": 11,
                 "sideNumber": 1
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4037,7 +4038,7 @@
                 "matchNumber": 12,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4074,7 +4075,7 @@
                 "matchNumber": 12,
                 "sideNumber": 1
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4111,7 +4112,7 @@
                 "matchNumber": 13,
                 "sideNumber": 2
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4148,7 +4149,7 @@
                 "matchNumber": 13,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4185,7 +4186,7 @@
                 "matchNumber": 14,
                 "sideNumber": 2
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4222,7 +4223,7 @@
                 "matchNumber": 14,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4259,7 +4260,7 @@
                 "matchNumber": 15,
                 "sideNumber": 2
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4296,7 +4297,7 @@
                 "matchNumber": 15,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4333,7 +4334,7 @@
                 "matchNumber": 16,
                 "sideNumber": 2
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4370,7 +4371,7 @@
                 "matchNumber": 16,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4407,7 +4408,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4444,7 +4445,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4483,7 +4484,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4520,7 +4521,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4557,7 +4558,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4594,7 +4595,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4631,7 +4632,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4668,7 +4669,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4705,7 +4706,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4742,7 +4743,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4779,7 +4780,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4816,7 +4817,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4855,7 +4856,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4894,7 +4895,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4931,7 +4932,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4968,7 +4969,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5005,7 +5006,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5042,7 +5043,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5079,7 +5080,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5116,7 +5117,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5155,7 +5156,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5192,7 +5193,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5231,7 +5232,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5268,7 +5269,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5305,7 +5306,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Stanford bracket",
+              "seedGroup": "REGION_2",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5342,7 +5343,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Virginia bracket",
+              "seedGroup": "REGION_1",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5379,7 +5380,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Vanderbilt bracket",
+              "seedGroup": "REGION_4",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5416,7 +5417,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Notre Dame bracket",
+              "seedGroup": "REGION_3",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
