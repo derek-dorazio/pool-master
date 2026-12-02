@@ -189,9 +189,13 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
           team: {
             select: {
               name: true,
-              // Its feed id at the selected provider, which that provider's seeds name it by.
+              // Its feed id at the selected provider, which that provider's seeds name it by. No
+              // constraint holds a team to one feed id per provider (the unique key is the feed id
+              // per league), so a team mapped twice takes its lowest feed id, as the sync's
+              // unlisted-team report does; a seed naming the other leaves its seat empty for review.
               providerMappings: {
                 where: { providerId: { in: selected === null ? [] : [selected.providerLeague.providerId] }, participantType: PrismaParticipantType.TEAM },
+                orderBy: { externalId: 'asc' },
                 select: { externalId: true },
                 take: 1,
               },
