@@ -1613,6 +1613,12 @@
       "reason": "#2349: the Season slot games response schema is exported for its integration test's contract verification, as other DTO files' response schemas are"
     },
     {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/slot-resettle.dto.ts",
+      "now": 1,
+      "reason": "18.B: the slot Re-settle response schema is exported for its integration test's contract verification, as other DTO files' response schemas are"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "namesGames",
       "now": 0,

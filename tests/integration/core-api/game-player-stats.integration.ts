@@ -28,8 +28,8 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
-/** Migration 041600's backfill of a stats finding's slot, run from its file: its last statement. */
-const BACKFILL_STATEMENT = expectDefined(readFileSync(join(__dirname, '../../../packages/core-api/prisma/migrations/20271218041600_result_changed_after_settlement/migration.sql'), 'utf8')
+/** Migration 042500's backfill of a stats finding's slot, run from its file: its last statement. */
+const BACKFILL_STATEMENT = expectDefined(readFileSync(join(__dirname, '../../../packages/core-api/prisma/migrations/20271218042500_result_changed_after_settlement/migration.sql'), 'utf8')
   .split(/;\s*\n/)
   .map((statement) => statement.replace(/^\s*--.*$/gm, '').trim())
   .filter((statement) => statement.length > 0)
@@ -302,7 +302,7 @@ describe('a box score corrected after a player-pick contest settled', () => {
     })]);
   });
 
-  it('migration 041600 gives a stats finding stored without its slot the Season slot of the Game its provider game id names, and leaves one whose Game is gone without a slot', async () => {
+  it('migration 042500 gives a stats finding stored without its slot the Season slot of the Game its provider game id names, and leaves one whose Game is gone without a slot', async () => {
     const { league, games } = await footballWeek(1);
     const prisma = getPrisma();
     const game = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { sportEventId: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
