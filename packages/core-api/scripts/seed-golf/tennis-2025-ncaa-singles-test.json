@@ -848,7 +848,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -884,7 +884,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -920,7 +920,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -956,7 +956,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -992,7 +992,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1028,7 +1028,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1064,7 +1064,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1100,7 +1100,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1136,7 +1136,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1172,7 +1172,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1208,7 +1208,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1244,7 +1244,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1280,7 +1280,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1316,7 +1316,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1352,7 +1352,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1388,7 +1388,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1424,7 +1424,7 @@
                 "matchNumber": 9,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1460,7 +1460,7 @@
                 "matchNumber": 9,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1496,7 +1496,7 @@
                 "matchNumber": 10,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1532,7 +1532,7 @@
                 "matchNumber": 10,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1568,7 +1568,7 @@
                 "matchNumber": 11,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1604,7 +1604,7 @@
                 "matchNumber": 11,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1640,7 +1640,7 @@
                 "matchNumber": 12,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1676,7 +1676,7 @@
                 "matchNumber": 12,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1712,7 +1712,7 @@
                 "matchNumber": 13,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1748,7 +1748,7 @@
                 "matchNumber": 13,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1784,7 +1784,7 @@
                 "matchNumber": 14,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1820,7 +1820,7 @@
                 "matchNumber": 14,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1856,7 +1856,7 @@
                 "matchNumber": 15,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1892,7 +1892,7 @@
                 "matchNumber": 15,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -1928,7 +1928,7 @@
                 "matchNumber": 16,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -1964,7 +1964,7 @@
                 "matchNumber": 16,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2000,7 +2000,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2036,7 +2036,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2072,7 +2072,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2108,7 +2108,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2144,7 +2144,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2180,7 +2180,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2216,7 +2216,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2252,7 +2252,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2288,7 +2288,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2324,7 +2324,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2360,7 +2360,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2396,7 +2396,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2432,7 +2432,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2468,7 +2468,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2504,7 +2504,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2540,7 +2540,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2576,7 +2576,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2612,7 +2612,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2648,7 +2648,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2684,7 +2684,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2720,7 +2720,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2756,7 +2756,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2792,7 +2792,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2828,7 +2828,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -2864,7 +2864,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2900,7 +2900,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2936,7 +2936,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -2972,7 +2972,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -3899,7 +3899,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -3935,7 +3935,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -3971,7 +3971,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4007,7 +4007,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4043,7 +4043,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4079,7 +4079,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4115,7 +4115,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4151,7 +4151,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4187,7 +4187,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4223,7 +4223,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4259,7 +4259,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4295,7 +4295,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4331,7 +4331,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4367,7 +4367,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4403,7 +4403,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4439,7 +4439,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4475,7 +4475,7 @@
                 "matchNumber": 9,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4511,7 +4511,7 @@
                 "matchNumber": 9,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4547,7 +4547,7 @@
                 "matchNumber": 10,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4583,7 +4583,7 @@
                 "matchNumber": 10,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4619,7 +4619,7 @@
                 "matchNumber": 11,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4655,7 +4655,7 @@
                 "matchNumber": 11,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4691,7 +4691,7 @@
                 "matchNumber": 12,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -4727,7 +4727,7 @@
                 "matchNumber": 12,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4763,7 +4763,7 @@
                 "matchNumber": 13,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4799,7 +4799,7 @@
                 "matchNumber": 13,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4835,7 +4835,7 @@
                 "matchNumber": 14,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4871,7 +4871,7 @@
                 "matchNumber": 14,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4907,7 +4907,7 @@
                 "matchNumber": 15,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4943,7 +4943,7 @@
                 "matchNumber": 15,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -4979,7 +4979,7 @@
                 "matchNumber": 16,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5015,7 +5015,7 @@
                 "matchNumber": 16,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5051,7 +5051,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5087,7 +5087,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5123,7 +5123,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5159,7 +5159,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5195,7 +5195,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5231,7 +5231,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5267,7 +5267,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5303,7 +5303,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5339,7 +5339,7 @@
                 "matchNumber": 5,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5375,7 +5375,7 @@
                 "matchNumber": 5,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5411,7 +5411,7 @@
                 "matchNumber": 6,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5447,7 +5447,7 @@
                 "matchNumber": 6,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5483,7 +5483,7 @@
                 "matchNumber": 7,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5519,7 +5519,7 @@
                 "matchNumber": 7,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5555,7 +5555,7 @@
                 "matchNumber": 8,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5591,7 +5591,7 @@
                 "matchNumber": 8,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5627,7 +5627,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5663,7 +5663,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5699,7 +5699,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5735,7 +5735,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5772,7 +5772,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5808,7 +5808,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5844,7 +5844,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5880,7 +5880,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5916,7 +5916,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "Top quarter",
+              "seedGroup": "TOP_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -5952,7 +5952,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "Second quarter",
+              "seedGroup": "SECOND_QUARTER",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -5988,7 +5988,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "Third quarter",
+              "seedGroup": "THIRD_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -6024,7 +6024,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "Bottom quarter",
+              "seedGroup": "BOTTOM_QUARTER",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [

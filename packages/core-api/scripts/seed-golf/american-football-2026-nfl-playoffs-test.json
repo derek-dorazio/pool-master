@@ -270,7 +270,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-12T01:15:00Z",
               "advancesTo": null,
-              "regionLabel": "AFC",
+              "seedGroup": "AFC",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -303,7 +303,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-11T18:00:00Z",
               "advancesTo": null,
-              "regionLabel": "AFC",
+              "seedGroup": "AFC",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -336,7 +336,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-13T01:15:00Z",
               "advancesTo": null,
-              "regionLabel": "AFC",
+              "seedGroup": "AFC",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -369,7 +369,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-11T01:00:00Z",
               "advancesTo": null,
-              "regionLabel": "NFC",
+              "seedGroup": "NFC",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -402,7 +402,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-11T21:30:00Z",
               "advancesTo": null,
-              "regionLabel": "NFC",
+              "seedGroup": "NFC",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -435,7 +435,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-10T21:30:00Z",
               "advancesTo": null,
-              "regionLabel": "NFC",
+              "seedGroup": "NFC",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -468,7 +468,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-17T21:30:00Z",
               "advancesTo": null,
-              "regionLabel": "AFC",
+              "seedGroup": "AFC",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -501,7 +501,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-18T20:00:00Z",
               "advancesTo": null,
-              "regionLabel": "AFC",
+              "seedGroup": "AFC",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -534,7 +534,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-18T01:00:00Z",
               "advancesTo": null,
-              "regionLabel": "NFC",
+              "seedGroup": "NFC",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -567,7 +567,7 @@
               "isNeutralSite": false,
               "scheduledAt": "2026-01-18T23:30:00Z",
               "advancesTo": null,
-              "regionLabel": "NFC",
+              "seedGroup": "NFC",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -604,7 +604,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "AFC",
+              "seedGroup": "AFC",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -641,7 +641,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "NFC",
+              "seedGroup": "NFC",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [

@@ -138,8 +138,11 @@ const MatchSchema = z.object({
    * NFL's Wild Card games).
    */
   advancesTo: z.object({ roundNumber: z.number().int().min(1), matchNumber: z.number().int().min(1), sideNumber: SideNumberSchema }).strict().nullable(),
-  /** The region or conference the match is played in ("AFC", "East"); left out for none. */
-  regionLabel: z.string().min(1).max(40).optional(),
+  /**
+   * The code of the seed group of the event's competition the match is played inside (AFC,
+   * REGION_1, TOP_QUARTER: its region, conference or draw quarter); left out for none.
+   */
+  seedGroup: z.string().regex(/^[A-Z][A-Z0-9_]*$/).optional(),
   /**
    * Test data only (RESULTS): the match's result, entered after release in round order.
    * `winnerSideNumber` is the side as the match stands when its result goes in: in a reseeded
@@ -190,6 +193,13 @@ const EventSchema = z.object({
    * many as the event has rounds.
    */
   roundSlotKeys: z.array(z.string().regex(/^[A-Z][A-Z0-9_]*$/)).min(2).optional(),
+  /**
+   * The Season's names of the competition's seed groups that take one each Season (10h.2f), by
+   * group code: a March Madness region placed in its quarter by who it meets in the national
+   * semifinals ({ "REGION_1": "South" }). The loader sets them through the Season seed group
+   * names route, as a root admin keys them in.
+   */
+  seedGroupNames: z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/), z.string().min(1).max(100)).optional(),
   name: z.string().min(1),
   /** The event's real dates. A test seed moves them forward (shiftedEventDates). */
   startDate: IsoDaySchema,
@@ -326,7 +336,6 @@ function bracketProblems(event: SportDataEvent, matches: readonly SportDataMatch
       isNeutralSite: match.isNeutralSite,
       scheduledDate: null,
       advancesTo: match.advancesTo,
-      regionLabel: match.regionLabel ?? null,
     })),
     {
       roundNumbers: new Set(Array.from({ length: event.rounds }, (_, index) => index + 1)),

@@ -50,7 +50,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     gameCount: 1,
     tiebreakerMatchId: GAME,
     games: [{
-      match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, regionLabel: null, homeSpread: null }),
+      match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),
       kickoff: KICKOFF,
       sides: [
         { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), predictedTeam: team(AWAY), spread: null },

@@ -530,7 +530,17 @@ each event's cutoff (the event's start, or a squares game's kickoff). Everyone g
 squads they own. Only the latest reminder whose time has passed is sent, and none more than an
 hour late, so a contest opened after a reminder's time skips it, and none within 6 hours of the
 contest opening. The idempotency key (contest, event, offset, person) keeps a second sweep or
-task from sending one twice.
+task from sending one twice. A contest picked week by week (pick'em, survivor) counts down each
+covered week on its own, keyed by the contest's week instead of the event.
+
+Such a contest also sends a week's **opened notice** (18.C, "Week 15 picks are open"): once some
+week's picks have closed, the open week that closes soonest (its matchups known, `slotPickWindow`)
+is told once, with its closing time, under the offset `opened` in the key, while it is still more
+than the first offset from closing; after that its countdown tells of it. The contest's first week
+gets none, as the "New contest open" email told of it. The sweep looks again as each week closes,
+and a write to an event's games (`SPORT_EVENT_GAMES_CHANGED`) or a decided game (`GAME_DECIDED`)
+queues a `RECHECK_EVENT_REMINDERS` job that marks the event's open and live contests due at once,
+so a week whose matchups a result or a pairing just made known is told on the next pass.
 
 A sweep reads only the contests whose `next_reminder_at` has come (#1170), never every open and
 live contest. A contest is looked at as it opens, when its events change, when an event's start

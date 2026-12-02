@@ -35,6 +35,7 @@ const READY = {
   pairsBySeed: false,
   unseededParticipantCount: 0,
   emptySeatCount: null,
+  unnamedSeedGroups: [],
 };
 
 describe('evaluateReleaseChecks (#1823, #2049)', () => {
@@ -123,7 +124,7 @@ describe('the bracket seats check (#2182)', () => {
   it('passes an event whose Season seats all hold a team, judged after the seeds check', () => {
     const checks = evaluateReleaseChecks(seated);
 
-    expect(checks.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)).toEqual({ key: 'SEATS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: 0 });
+    expect(checks.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)).toEqual({ key: 'SEATS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: { emptySeats: 0, unnamedSeedGroups: [] } });
     expect(checks.map((check) => check.key).slice(-2)).toEqual(['SEATS_FILLED', 'CONTEST_SETUPS_ON']);
   });
 
@@ -131,13 +132,13 @@ describe('the bracket seats check (#2182)', () => {
     const checks = evaluateReleaseChecks({ ...seated, pairsBySeed: true, emptySeatCount: 2 });
 
     expect(checks.map((check) => check.key)).not.toContain(ReleaseCheckKey.SEEDS_PRESENT);
-    expect(checks.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)).toMatchObject({ passed: false, value: 2 });
+    expect(checks.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)).toMatchObject({ passed: false, value: { emptySeats: 2, unnamedSeedGroups: [] } });
   });
 
   it('holds every release, a root admin\'s too, when seats are empty inside the league\'s automatic release window', () => {
     const checks = evaluateReleaseChecks({ ...seated, emptySeatCount: 3 });
 
-    expect(manualReleaseBlockers(checks)).toEqual([{ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: 3 }]);
+    expect(manualReleaseBlockers(checks)).toEqual([{ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 3, unnamedSeedGroups: [] } }]);
   });
 
   it('only warns about empty seats before the window opens, or in a league with automatic release off', () => {
@@ -147,6 +148,12 @@ describe('the bracket seats check (#2182)', () => {
     expect(early.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)?.holds).toBe(ReleaseCheckHold.NOTHING);
     expect(failedReleaseChecks(early)).toEqual([]);
     expect(off.find((check) => check.key === ReleaseCheckKey.SEATS_FILLED)?.holds).toBe(ReleaseCheckHold.NOTHING);
+  });
+
+  it('fails the seats check while a region named each Season has no name this Season, though every seat holds a team (10h.2f)', () => {
+    const checks = evaluateReleaseChecks({ ...seated, unnamedSeedGroups: ['Region 1', 'Region 3'] });
+
+    expect(manualReleaseBlockers(checks)).toEqual([{ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 0, unnamedSeedGroups: ['Region 1', 'Region 3'] } }]);
   });
 
   it('leaves the seats check out of an event with no seats, and of one whose field is not loaded yet', () => {
@@ -168,7 +175,8 @@ describe('describeFailedReleaseCheck (#1823)', () => {
     expect(words({ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: held, value: 4 })).toEqual(['4 active participant(s) have no price']);
     expect(words({ key: ReleaseCheckKey.BRACKET_COMPLETE, passed: false, holds: held, value: ['its bracket is not loaded'] })).toEqual(['its bracket is not loaded']);
     expect(words({ key: ReleaseCheckKey.SEEDS_PRESENT, passed: false, holds: held, value: 2 })).toEqual(['2 active participant(s) have no seed']);
-    expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: 3 })).toEqual(['3 bracket seat(s) have no team']);
+    expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: { emptySeats: 3, unnamedSeedGroups: [] } })).toEqual(['3 bracket seat(s) have no team']);
+    expect(words({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: held, value: { emptySeats: 0, unnamedSeedGroups: ['Region 2'] } })).toEqual(['Region 2 has no name this season']);
     expect(words({ key: ReleaseCheckKey.CONTEST_SETUPS_ON, passed: false, holds: held, value: 0 })).toEqual(['its sport league has no active contest setup']);
   });
 });

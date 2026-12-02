@@ -4,14 +4,14 @@
  */
 import { expect } from '@jest/globals';
 import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
-import { toSeasonSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
+import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
 
 describe('toSeasonSlotBracketSeatsDto', () => {
   it('maps a slot\'s groups with their Season team choices, its seats, a filled seat with its team and an empty one with none, and whether its provider sends seeds', () => {
     const dto = {
       seasonSlotId: 'sf',
       editable: true,
-      groups: [{ id: 'west', name: 'West', conferenceId: 'conf-west' }],
+      groups: [{ id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null }],
       teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
         { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'team-a' },
@@ -21,6 +21,15 @@ describe('toSeasonSlotBracketSeatsDto', () => {
     };
 
     // The event playing the slot is the server's own: the dialog reads the seats, not the event.
-    expect(toSeasonSlotBracketSeatsDto({ ...dto, sportEventId: 'event-1' })).toEqual(dto);
+    expect(toSeasonSlotBracketSeatsDto({ ...dto, sportEventId: 'event-1' })).toEqual({ ...dto, groups: [{ ...dto.groups[0], shownName: 'West' }] });
+  });
+
+  it('shows a region by its name this Season once set, and by its own name until then (10h.2f)', () => {
+    const groups = toSeasonSeedGroupListResponse([
+      { id: 'r1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: 'East' },
+      { id: 'r2', code: 'REGION_2', name: 'Region 2', conferenceId: null, namedPerSeason: true, seasonName: null },
+    ]).groups;
+
+    expect(groups.map((group) => group.shownName)).toEqual(['East', 'Region 2']);
   });
 });

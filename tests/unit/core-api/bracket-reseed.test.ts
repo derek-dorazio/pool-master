@@ -65,7 +65,9 @@ function nflPlayoff(): SportEventRoundMatch[] {
     awayShootoutScore: null, ending: MatchEnding.PLAYED,
     advancesToMatchId: spec.advancesTo ? `m${spec.advancesTo.matchNumber}` : null,
     advancesToSide: spec.advancesTo?.side ?? null,
-    regionLabel: spec.region,
+    seedGroupId: spec.region,
+    seedGroupCode: spec.region,
+    seedGroupName: spec.region,
     homeSpread: null,
     completedAt: null,
     periodScores: [],
@@ -230,7 +232,7 @@ describe('findBracketProblems on a league that reseeds', () => {
     isNeutralSite: matchIsNeutralSite(match),
     scheduledDate: null,
     advancesTo: match.advancesToMatchId === null ? null : { ...matchPlaceOf(expectDefined(all.find((next) => next.id === match.advancesToMatchId), 'the next match')), side: homeAwayOf(match).advancesToSide ?? MatchSide.HOME },
-    regionLabel: match.regionLabel,
+    seedGroupId: match.seedGroupId,
   }));
   const matches = nflPlayoff().map(asInput);
   const context = { roundNumbers: new Set([1, 2, 3, 4]), finalRoundNumbers: new Set([4]), fieldIds: new Set(seedOf.keys()) };
@@ -255,7 +257,7 @@ describe('findReseededPlaceGaps', () => {
   it('names the conference whose bye team was left out: one place more than the winners to come', () => {
     const noBye = nflPlayoff().map((match) => (match.matchNumber === 7 ? withHomeAway(match, { homeSportEventParticipantId: null }) : match));
 
-    expect(findReseededPlaceGaps(noBye)).toEqual([{ roundNumber: 2, regionLabel: 'AFC', openPlaces: 4, winnersToCome: 3 }]);
+    expect(findReseededPlaceGaps(noBye)).toEqual([{ roundNumber: 2, seedGroupId: 'AFC', seedGroupName: 'AFC', openPlaces: 4, winnersToCome: 3 }]);
   });
 
   it('checks every reseeded round in order, here the Divisional round and the conference championships', () => {
@@ -263,16 +265,16 @@ describe('findReseededPlaceGaps', () => {
 
     expect(findReseededPlaceGaps(unlinkedDivisional)).toEqual([]);
     expect(findReseededPlaceGaps(unlinkedDivisional.filter((match) => match.matchNumber !== 12))).toEqual([
-      { roundNumber: 3, regionLabel: 'NFC', openPlaces: 0, winnersToCome: 2 },
+      { roundNumber: 3, seedGroupId: 'NFC', seedGroupName: 'NFC', openPlaces: 0, winnersToCome: 2 },
     ]);
   });
 
   it('counts a side as open when the match linking into it names no side', () => {
     const sideless = nflPlayoff().map((match) => (match.matchNumber === 1
-      ? withHomeAway(match, { roundNumber: 2, regionLabel: 'NFC', advancesToMatchId: 'm8', advancesToSide: null })
+      ? withHomeAway(match, { roundNumber: 2, seedGroupId: 'NFC', seedGroupCode: 'NFC', seedGroupName: 'NFC', advancesToMatchId: 'm8', advancesToSide: null })
       : match));
 
-    expect(findReseededPlaceGaps(sideless)).toEqual([{ roundNumber: 2, regionLabel: 'AFC', openPlaces: 3, winnersToCome: 2 }]);
+    expect(findReseededPlaceGaps(sideless)).toEqual([{ roundNumber: 2, seedGroupId: 'AFC', seedGroupName: 'AFC', openPlaces: 3, winnersToCome: 2 }]);
   });
 });
 
@@ -322,7 +324,7 @@ describe('proposeRoundMatchups — edge cases', () => {
       ? withHomeAway(match, { advancesToMatchId: 'm8', advancesToSide: MatchSide.HOME })
       : match.matchNumber === 8 ? withHomeAway(match, { homeSportEventParticipantId: 'AFC-3' }) : match));
 
-    const { matchups, problems } = proposeRoundMatchups(bracket.filter((match) => match.regionLabel === 'AFC' && match.roundNumber <= 2), 2, seedOf);
+    const { matchups, problems } = proposeRoundMatchups(bracket.filter((match) => match.seedGroupId === 'AFC' && match.roundNumber <= 2), 2, seedOf);
 
     expect(problems).toEqual([]);
     expect(matchups).toEqual([pair(7, 'AFC-1', 'AFC-7'), pair(8, 'AFC-3', 'AFC-5')]);
@@ -339,7 +341,7 @@ describe('proposeRoundMatchups — edge cases', () => {
     // AFC: the 1 seed holds match 7 and the 5 seed is placed on match 8, so 1 v 5... the best and
     // worst seeds left hold different matches, and the middle pair has nowhere to go.
     const bracket = afterWildCard(new Map([[1, MatchSide.HOME], [2, MatchSide.HOME], [3, MatchSide.HOME]]))
-      .filter((match) => match.regionLabel === 'AFC' && match.roundNumber <= 2)
+      .filter((match) => match.seedGroupId === 'AFC' && match.roundNumber <= 2)
       .map((match) => (match.matchNumber === 3 ? withHomeAway(match, { awaySportEventParticipantId: 'AFC-6', homeSportEventParticipantId: 'AFC-4' })
         : match.matchNumber === 2 ? withHomeAway(match, { homeSportEventParticipantId: 'AFC-3', awaySportEventParticipantId: 'AFC-7' })
           : match.matchNumber === 8 ? withHomeAway(match, { homeSportEventParticipantId: 'AFC-5' }) : match))
@@ -363,8 +365,8 @@ describe('proposeRoundMatchups — edge cases', () => {
 
   it('names the round without a region when its matches carry none', () => {
     const unregioned = afterWildCard(UPSET_WEEKEND)
-      .filter((match) => match.regionLabel === 'AFC' && match.roundNumber <= 2 && match.matchNumber !== 3)
-      .map((match) => ({ ...match, regionLabel: null }));
+      .filter((match) => match.seedGroupId === 'AFC' && match.roundNumber <= 2 && match.matchNumber !== 3)
+      .map((match) => ({ ...match, seedGroupId: null, seedGroupCode: null, seedGroupName: null }));
 
     expect(proposeRoundMatchups(unregioned, 2, seedOf).problems).toEqual(['round 2 has 4 places for 3 teams']);
   });
@@ -379,7 +381,7 @@ describe('findRoundMatchupProblems — wording', () => {
 
   it('counts unplaced teams in the plural, and names a team or match with no region', () => {
     const proposal = proposeRoundMatchups(bracket, 2, seedOf).matchups;
-    const unregioned = bracket.map((match) => (match.matchNumber === 10 ? { ...match, regionLabel: null } : match));
+    const unregioned = bracket.map((match) => (match.matchNumber === 10 ? { ...match, seedGroupId: null, seedGroupCode: null, seedGroupName: null } : match));
 
     expect(findRoundMatchupProblems(unregioned, 2, [proposal[0], pair(8, 'AFC-3', 'AFC-3'), proposal[2], pair(10, 'NFC-2', 'NFC-2')], seedOf)).toEqual([
       'match 8 side 1 names a team already placed',
@@ -391,7 +393,7 @@ describe('findRoundMatchupProblems — wording', () => {
   });
 
   it('names a team with no region played into a regional match', () => {
-    const unregionedTeam = bracket.map((match) => (match.matchNumber === 6 ? { ...match, regionLabel: null } : match));
+    const unregionedTeam = bracket.map((match) => (match.matchNumber === 6 ? { ...match, seedGroupId: null, seedGroupCode: null, seedGroupName: null } : match));
     const proposal = proposeRoundMatchups(bracket, 2, seedOf).matchups;
 
     expect(findRoundMatchupProblems(unregionedTeam, 2, proposal, seedOf)).toEqual(['match 9 side 1 names a team from no region, but the match is in NFC']);

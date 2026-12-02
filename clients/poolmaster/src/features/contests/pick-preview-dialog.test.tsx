@@ -90,7 +90,8 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       kickoff: '2099-11-22T18:00:00.000Z',
       status: 'SCHEDULED',
       isNeutralSite: false,
-      regionLabel: null,
+      seedGroupId: null,
+      seedGroupName: null,
       sides: awayAtHomeSides(bills, chiefs, { spread: 3.5 }),
       locked: false,
       pick: pickedTeam

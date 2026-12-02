@@ -94,7 +94,7 @@ describe('drawBracket', () => {
   });
 
   it('draws a bracket with no regions as its middle alone', () => {
-    const games = emptyBracketGames().map((game) => ({ ...game, regionLabel: null }));
+    const games = emptyBracketGames().map((game) => ({ ...game, seedGroupId: null, seedGroupName: null }));
     const drawing = drawBracket(games);
 
     expect(drawing.regions).toEqual([]);
@@ -115,7 +115,7 @@ describe('splitMiddle', () => {
   });
 
   it('splits every round before the final in two for a bracket with no regions, and leaves a lone final with no sides', () => {
-    const drawing = drawBracket(emptyBracketGames().map((game) => ({ ...game, regionLabel: null })));
+    const drawing = drawBracket(emptyBracketGames().map((game) => ({ ...game, seedGroupId: null, seedGroupName: null })));
     const middle = drawing.middle;
     if (!middle) throw new Error('no middle');
     const { left, right } = splitMiddle(middle);

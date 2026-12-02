@@ -1,13 +1,13 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
-import { loadSeasonSlotProviderSeeds, setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
-import { Button, FormField, FormModal, Select, Text } from '@/features/shared/ui';
+import { loadSeasonSlotProviderSeeds, setSeasonSeedGroupNames, setSeasonSlotBracketSeats, type SeasonSlotBracketSeatsDto } from '@/lib/api';
+import { Button, FormField, FormModal, Input, Select, Text } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
-import { seatChanges, seatLabel, seatValuesOf, type SeatValues } from './season-slot-seats-form';
+import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatLabel, seatValuesOf, type GroupNameValues, type SeatValues } from './season-slot-seats-form';
 
 const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
 
@@ -17,7 +17,8 @@ const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
  * sends seeds, one press loads them into the seats (10h.2c.4); otherwise each is keyed in from the
  * published bracket. Once the slot's event is released the seats are read-only. Set before the
  * postseason's event exists, they let the sync place its first round; once the event exists, its
- * bracket follows on its next field sync.
+ * bracket follows on its next field sync. A region named afresh each Season (March Madness's) takes
+ * its name here too, and can be corrected even after release (10h.2f).
  */
 export function SeasonSlotSeatsDialog({
   invalidates,
@@ -35,11 +36,23 @@ export function SeasonSlotSeatsDialog({
   const current = seatValuesOf(seats);
   const form = useForm<SeatValues>({ values: current });
   const groupOf = new Map(seats.groups.map((group) => [group.id, group]));
+  const namedGroups = namedGroupsOf(seats);
+  const currentNames = groupNameValuesOf(seats);
+  const namesForm = useForm<GroupNameValues>({ values: currentNames });
+  const nameValues = namesForm.watch();
 
   const saveMutation = useInvalidatingMutation({
-    mutationFn: async (values: SeatValues) => {
-      const response = await setSeasonSlotBracketSeats({ path: { seasonSlotId: seats.seasonSlotId }, body: { seats: seatChanges(values, current) } });
-      if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
+    mutationFn: async ({ values, names }: { values: SeatValues; names: GroupNameValues }) => {
+      const nameWrites = groupNameChanges(names, currentNames);
+      if (nameWrites.length > 0) {
+        const response = await setSeasonSeedGroupNames({ path: { seasonSlotId: seats.seasonSlotId }, body: { names: nameWrites } });
+        if (!response.data?.groups) throwApiError(response.error, 'The region names response is missing data.');
+      }
+      const seatWrites = seats.editable ? seatChanges(values, current) : [];
+      if (seatWrites.length > 0) {
+        const response = await setSeasonSlotBracketSeats({ path: { seasonSlotId: seats.seasonSlotId }, body: { seats: seatWrites } });
+        if (!response.data?.slot) throwApiError(response.error, 'The bracket seats response is missing data.');
+      }
     },
     invalidates: [QueryKeys.rootAdmin.manageSport.seasonSlotBracketSeats(seats.seasonSlotId), ...invalidates],
     onSuccess: onClose,
@@ -60,13 +73,14 @@ export function SeasonSlotSeatsDialog({
 
   return (
     <FormModal
-      canSave={seats.editable && form.formState.isDirty && seatChanges(form.getValues(), current).length > 0}
+      canSave={(seats.editable && form.formState.isDirty && seatChanges(form.getValues(), current).length > 0)
+        || groupNameChanges(nameValues, currentNames).length > 0}
       error={saveMutation.error ?? loadMutation.error}
       errorFallback="We could not save the seeds."
       isPending={saveMutation.isPending || loadMutation.isPending}
       onCancel={onClose}
       onOpenChange={(open) => !open && onClose()}
-      onSave={() => void form.handleSubmit((values) => saveMutation.mutate(values))()}
+      onSave={() => void form.handleSubmit((values) => saveMutation.mutate({ values, names: namesForm.getValues() }))()}
       open
       pendingLabel="Saving..."
       saveLabel="Save seeds"
@@ -93,6 +107,11 @@ export function SeasonSlotSeatsDialog({
             </Button>
           </div>
         )}
+        {namedGroups.map((group) => (
+          <FormField key={group.id} label={`${group.name} name this season`}>
+            <Input data-testid={`${testId}-group-name-${group.id}`} maxLength={100} placeholder="As the published bracket names it" {...namesForm.register(group.id)} />
+          </FormField>
+        ))}
         {seats.seats.map((seat) => (
           <FormField key={seat.id} label={seatLabel(seat, groupOf.get(seat.seedGroupId))}>
             <Select data-testid={`${testId}-seat-${seat.id}`} disabled={!seats.editable} {...form.register(seat.id)}>

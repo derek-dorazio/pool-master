@@ -10510,8 +10510,23 @@
             ],
             "additionalProperties": false
           },
-          "regionLabel": {
-            "description": "The region or conference the match is played in (\"AFC\", \"East\"); null when the bracket has none. In a reseeded round each team stays in its region.",
+          "seedGroupId": {
+            "description": "The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "seedGroupCode": {
+            "description": "That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seedGroupName": {
+            "description": "That group's name to show (\"AFC\", \"East\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
             "type": [
               "string",
               "null"
@@ -10725,7 +10740,9 @@
           "ending",
           "completedAt",
           "advancesTo",
-          "regionLabel",
+          "seedGroupId",
+          "seedGroupCode",
+          "seedGroupName",
           "sides",
           "games"
         ],
@@ -10916,8 +10933,23 @@
                   ],
                   "additionalProperties": false
                 },
-                "regionLabel": {
-                  "description": "The region or conference the match is played in (\"AFC\", \"East\"); null when the bracket has none. In a reseeded round each team stays in its region.",
+                "seedGroupId": {
+                  "description": "The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "seedGroupCode": {
+                  "description": "That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seedGroupName": {
+                  "description": "That group's name to show (\"AFC\", \"East\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
                   "type": [
                     "string",
                     "null"
@@ -11131,7 +11163,9 @@
                 "ending",
                 "completedAt",
                 "advancesTo",
-                "regionLabel",
+                "seedGroupId",
+                "seedGroupCode",
+                "seedGroupName",
                 "sides",
                 "games"
               ],
@@ -11329,8 +11363,23 @@
                 ],
                 "additionalProperties": false
               },
-              "regionLabel": {
-                "description": "The region or conference the match is played in (\"AFC\", \"East\"); null when the bracket has none. In a reseeded round each team stays in its region.",
+              "seedGroupId": {
+                "description": "The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "seedGroupCode": {
+                "description": "That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seedGroupName": {
+                "description": "That group's name to show (\"AFC\", \"East\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
                 "type": [
                   "string",
                   "null"
@@ -11544,7 +11593,9 @@
               "ending",
               "completedAt",
               "advancesTo",
-              "regionLabel",
+              "seedGroupId",
+              "seedGroupCode",
+              "seedGroupName",
               "sides",
               "games"
             ],
@@ -11759,8 +11810,23 @@
                 ],
                 "additionalProperties": false
               },
-              "regionLabel": {
-                "description": "The region or conference the match is played in (\"AFC\", \"East\"); null when the bracket has none. In a reseeded round each team stays in its region.",
+              "seedGroupId": {
+                "description": "The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "seedGroupCode": {
+                "description": "That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seedGroupName": {
+                "description": "That group's name to show (\"AFC\", \"East\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
                 "type": [
                   "string",
                   "null"
@@ -11974,7 +12040,9 @@
               "ending",
               "completedAt",
               "advancesTo",
-              "regionLabel",
+              "seedGroupId",
+              "seedGroupCode",
+              "seedGroupName",
               "sides",
               "games"
             ],
@@ -12197,8 +12265,23 @@
                       ],
                       "additionalProperties": false
                     },
-                    "regionLabel": {
-                      "description": "The region or conference the match is played in (\"AFC\", \"East\"); null when the bracket has none. In a reseeded round each team stays in its region.",
+                    "seedGroupId": {
+                      "description": "The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "seedGroupCode": {
+                      "description": "That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "seedGroupName": {
+                      "description": "That group's name to show (\"AFC\", \"East\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
                       "type": [
                         "string",
                         "null"
@@ -12412,7 +12495,9 @@
                     "ending",
                     "completedAt",
                     "advancesTo",
-                    "regionLabel",
+                    "seedGroupId",
+                    "seedGroupCode",
+                    "seedGroupName",
                     "sides",
                     "games"
                   ],
@@ -12550,8 +12635,8 @@
                   ],
                   "additionalProperties": false
                 },
-                "regionLabel": {
-                  "description": "The region or conference the match is played in; omitted or null for none.",
+                "seedGroupCode": {
+                  "description": "The code of the seed group of the event's competition the match is played inside (AFC, REGION_1, TOP_QUARTER); omitted or null for none. 422 BRACKET_SEED_GROUP_UNKNOWN for a code the competition does not have.",
                   "type": [
                     "string",
                     "null"
@@ -22378,10 +22463,28 @@
                 "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
               },
               "value": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+                "type": "object",
+                "properties": {
+                  "emptySeats": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many seats hold no team."
+                  },
+                  "unnamedSeedGroups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name (\"Region 1\")."
+                  }
+                },
+                "required": [
+                  "emptySeats",
+                  "unnamedSeedGroups"
+                ],
+                "additionalProperties": false,
+                "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
               }
             },
             "required": [
@@ -23942,10 +24045,28 @@
                       "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
                     },
                     "value": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+                      "type": "object",
+                      "properties": {
+                        "emptySeats": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many seats hold no team."
+                        },
+                        "unnamedSeedGroups": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name (\"Region 1\")."
+                        }
+                      },
+                      "required": [
+                        "emptySeats",
+                        "unnamedSeedGroups"
+                      ],
+                      "additionalProperties": false,
+                      "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
                     }
                   },
                   "required": [
@@ -25386,10 +25507,28 @@
                             "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
                           },
                           "value": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991,
-                            "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+                            "type": "object",
+                            "properties": {
+                              "emptySeats": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many seats hold no team."
+                              },
+                              "unnamedSeedGroups": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name (\"Region 1\")."
+                              }
+                            },
+                            "required": [
+                              "emptySeats",
+                              "unnamedSeedGroups"
+                            ],
+                            "additionalProperties": false,
+                            "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
                           }
                         },
                         "required": [
@@ -26785,10 +26924,28 @@
                           "description": "Which releases the check holds when it fails. EVERY_RELEASE: a root admin's release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release."
                         },
                         "value": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991,
-                          "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
+                          "type": "object",
+                          "properties": {
+                            "emptySeats": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "How many seats hold no team."
+                            },
+                            "unnamedSeedGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name (\"Region 1\")."
+                            }
+                          },
+                          "required": [
+                            "emptySeats",
+                            "unnamedSeedGroups"
+                          ],
+                          "additionalProperties": false,
+                          "description": "SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then."
                         }
                       },
                       "required": [
@@ -46570,8 +46727,16 @@
                 "isNeutralSite": {
                   "type": "boolean"
                 },
-                "regionLabel": {
-                  "description": "The bracket region or conference the game is in (\"East\", \"AFC\"), for grouping on screen; null where the bracket has none.",
+                "seedGroupId": {
+                  "description": "The seed group (bracket region, conference or draw quarter) the game is played inside, for grouping on screen; null where it is in none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "seedGroupName": {
+                  "description": "That group's name to show (\"East\", \"AFC\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
                   "type": [
                     "string",
                     "null"
@@ -46792,7 +46957,8 @@
                 "kickoff",
                 "status",
                 "isNeutralSite",
-                "regionLabel",
+                "seedGroupId",
+                "seedGroupName",
                 "sides",
                 "locked",
                 "revealed",
@@ -47516,8 +47682,16 @@
                 "isNeutralSite": {
                   "type": "boolean"
                 },
-                "regionLabel": {
-                  "description": "The bracket region or conference the game is in (\"East\", \"AFC\"), for grouping on screen; null where the bracket has none.",
+                "seedGroupId": {
+                  "description": "The seed group (bracket region, conference or draw quarter) the game is played inside, for grouping on screen; null where it is in none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "seedGroupName": {
+                  "description": "That group's name to show (\"East\", \"AFC\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
                   "type": [
                     "string",
                     "null"
@@ -47689,7 +47863,8 @@
                 "kickoff",
                 "status",
                 "isNeutralSite",
-                "regionLabel",
+                "seedGroupId",
+                "seedGroupName",
                 "sides",
                 "locked",
                 "pick"
@@ -60734,6 +60909,112 @@
         "additionalProperties": false,
         "description": "What a Re-settle of a Season slot reaches."
       },
+      "SetSeasonSeedGroupNamesRequest": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seedGroupId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id)."
+                },
+                "name": {
+                  "description": "Its name this Season as the league publishes it (\"East\"), or null to clear it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "x-transform": [
+                    "trim"
+                  ]
+                }
+              },
+              "required": [
+                "seedGroupId",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The groups to name, each once; groups left out keep their name."
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "additionalProperties": false
+      },
+      "SeasonSeedGroupListResponse": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The seed group: a conference of the competition, a region of its bracket, or the whole league."
+                },
+                "code": {
+                  "type": "string",
+                  "description": "The group's code in its competition (AFC, REGION_1): what a test bracket names it by."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The group's own name: \"West\", \"American League\", \"Region 1\". A group named each Season shows `seasonName` instead once set."
+                },
+                "conferenceId": {
+                  "description": "The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "namedPerSeason": {
+                  "type": "boolean",
+                  "description": "Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it."
+                },
+                "seasonName": {
+                  "description": "Its name this Season (\"East\", \"Fort Worth 1\"); null while unset, and always for a group not named per Season.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shownName": {
+                  "type": "string",
+                  "description": "The name to show for it: `seasonName` once set, else `name`."
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "name",
+                "conferenceId",
+                "namedPerSeason",
+                "seasonName",
+                "shownName"
+              ],
+              "additionalProperties": false,
+              "description": "One seed group of a Season slot's competition."
+            },
+            "description": "Every seed group of the slot's competition, in bracket order, with its name this Season."
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "additionalProperties": false
+      },
       "SeasonTeamDto": {
         "type": "object",
         "properties": {
@@ -60886,11 +61167,15 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "The seed group: a conference of the competition, or the whole league."
+            "description": "The seed group: a conference of the competition, a region of its bracket, or the whole league."
+          },
+          "code": {
+            "type": "string",
+            "description": "The group's code in its competition (AFC, REGION_1): what a test bracket names it by."
           },
           "name": {
             "type": "string",
-            "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
+            "description": "The group's own name: \"West\", \"American League\", \"Region 1\". A group named each Season shows `seasonName` instead once set."
           },
           "conferenceId": {
             "description": "The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.",
@@ -60899,15 +61184,34 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "namedPerSeason": {
+            "type": "boolean",
+            "description": "Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it."
+          },
+          "seasonName": {
+            "description": "Its name this Season (\"East\", \"Fort Worth 1\"); null while unset, and always for a group not named per Season.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shownName": {
+            "type": "string",
+            "description": "The name to show for it: `seasonName` once set, else `name`."
           }
         },
         "required": [
           "id",
+          "code",
           "name",
-          "conferenceId"
+          "conferenceId",
+          "namedPerSeason",
+          "seasonName",
+          "shownName"
         ],
         "additionalProperties": false,
-        "description": "One seed group of a Season slot's seats."
+        "description": "One seed group of a Season slot's competition."
       },
       "SeasonSlotSeatDto": {
         "type": "object",
@@ -60976,11 +61280,15 @@
                 "id": {
                   "type": "string",
                   "format": "uuid",
-                  "description": "The seed group: a conference of the competition, or the whole league."
+                  "description": "The seed group: a conference of the competition, a region of its bracket, or the whole league."
+                },
+                "code": {
+                  "type": "string",
+                  "description": "The group's code in its competition (AFC, REGION_1): what a test bracket names it by."
                 },
                 "name": {
                   "type": "string",
-                  "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
+                  "description": "The group's own name: \"West\", \"American League\", \"Region 1\". A group named each Season shows `seasonName` instead once set."
                 },
                 "conferenceId": {
                   "description": "The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.",
@@ -60989,15 +61297,34 @@
                     "null"
                   ],
                   "format": "uuid"
+                },
+                "namedPerSeason": {
+                  "type": "boolean",
+                  "description": "Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it."
+                },
+                "seasonName": {
+                  "description": "Its name this Season (\"East\", \"Fort Worth 1\"); null while unset, and always for a group not named per Season.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shownName": {
+                  "type": "string",
+                  "description": "The name to show for it: `seasonName` once set, else `name`."
                 }
               },
               "required": [
                 "id",
+                "code",
                 "name",
-                "conferenceId"
+                "conferenceId",
+                "namedPerSeason",
+                "seasonName",
+                "shownName"
               ],
               "additionalProperties": false,
-              "description": "One seed group of a Season slot's seats."
+              "description": "One seed group of a Season slot's competition."
             },
             "description": "The seed groups of its seats, in bracket order."
           },
@@ -61119,11 +61446,15 @@
                     "id": {
                       "type": "string",
                       "format": "uuid",
-                      "description": "The seed group: a conference of the competition, or the whole league."
+                      "description": "The seed group: a conference of the competition, a region of its bracket, or the whole league."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "The group's code in its competition (AFC, REGION_1): what a test bracket names it by."
                     },
                     "name": {
                       "type": "string",
-                      "description": "The group's name as the league publishes its bracket: \"West\", \"American League\", \"League\"."
+                      "description": "The group's own name: \"West\", \"American League\", \"Region 1\". A group named each Season shows `seasonName` instead once set."
                     },
                     "conferenceId": {
                       "description": "The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.",
@@ -61132,15 +61463,34 @@
                         "null"
                       ],
                       "format": "uuid"
+                    },
+                    "namedPerSeason": {
+                      "type": "boolean",
+                      "description": "Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it."
+                    },
+                    "seasonName": {
+                      "description": "Its name this Season (\"East\", \"Fort Worth 1\"); null while unset, and always for a group not named per Season.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "shownName": {
+                      "type": "string",
+                      "description": "The name to show for it: `seasonName` once set, else `name`."
                     }
                   },
                   "required": [
                     "id",
+                    "code",
                     "name",
-                    "conferenceId"
+                    "conferenceId",
+                    "namedPerSeason",
+                    "seasonName",
+                    "shownName"
                   ],
                   "additionalProperties": false,
-                  "description": "One seed group of a Season slot's seats."
+                  "description": "One seed group of a Season slot's competition."
                 },
                 "description": "The seed groups of its seats, in bracket order."
               },
@@ -62025,8 +62375,23 @@
                 ],
                 "additionalProperties": false
               },
-              "regionLabel": {
-                "description": "The region or conference the match is played in (\"AFC\", \"East\"); null when the bracket has none. In a reseeded round each team stays in its region.",
+              "seedGroupId": {
+                "description": "The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "seedGroupCode": {
+                "description": "That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seedGroupName": {
+                "description": "That group's name to show (\"AFC\", \"East\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
                 "type": [
                   "string",
                   "null"
@@ -62240,7 +62605,9 @@
               "ending",
               "completedAt",
               "advancesTo",
-              "regionLabel",
+              "seedGroupId",
+              "seedGroupCode",
+              "seedGroupName",
               "sides",
               "games"
             ],
@@ -83400,6 +83767,7 @@
               "ACTIVATE_EVENT_CONTESTS",
               "RESOLVE_MAPPED_PARTICIPANT_FINDINGS",
               "REFRESH_SLOT_TIEBREAKERS",
+              "RECHECK_EVENT_REMINDERS",
               "SYNC_LEAGUE_ROSTER",
               "REFRESH_SLOT_STATUS",
               "REFRESH_EVENT_STATUS",
@@ -83723,6 +84091,7 @@
                     "ACTIVATE_EVENT_CONTESTS",
                     "RESOLVE_MAPPED_PARTICIPANT_FINDINGS",
                     "REFRESH_SLOT_TIEBREAKERS",
+                    "RECHECK_EVENT_REMINDERS",
                     "SYNC_LEAGUE_ROSTER",
                     "REFRESH_SLOT_STATUS",
                     "REFRESH_EVENT_STATUS",
@@ -84005,6 +84374,7 @@
                   "ACTIVATE_EVENT_CONTESTS",
                   "RESOLVE_MAPPED_PARTICIPANT_FINDINGS",
                   "REFRESH_SLOT_TIEBREAKERS",
+                  "RECHECK_EVENT_REMINDERS",
                   "SYNC_LEAGUE_ROSTER",
                   "REFRESH_SLOT_STATUS",
                   "REFRESH_EVENT_STATUS",
@@ -98862,6 +99232,162 @@
             }
           },
           "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/season-slots/{seasonSlotId}/seed-groups": {
+      "get": {
+        "operationId": "getSeasonSeedGroups",
+        "summary": "Get a Season slot's seed groups and their names this Season",
+        "tags": [
+          "Events"
+        ],
+        "description": "Every seed group of the slot's competition (10h.2f), in bracket order: its code, its own name, whether it takes a name each Season, and that name. A fixed number of reads however many groups. 404 SEASON_SLOT_NOT_FOUND. Root admin only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSeedGroupListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/season-slots/{seasonSlotId}/seed-group-names": {
+      "put": {
+        "operationId": "setSeasonSeedGroupNames",
+        "summary": "Name a Season slot's seed groups this Season",
+        "tags": [
+          "Events"
+        ],
+        "description": "A root admin names seed groups of the slot's competition for its Season (10h.2f), all or none: a March Madness region's name from the committee's bracket (\"East\"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. 404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeasonSeedGroupNamesRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSeedGroupListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

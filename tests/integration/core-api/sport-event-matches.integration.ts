@@ -95,9 +95,9 @@ function neutralSides(sideOne: string | null, sideTwo: string | null): MatchSide
 function fourTeamBracket(entryOf: (name: string) => { id: string }): SportEventRoundMatchWrite[] {
   const finalId = randomUUID();
   return [
-    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Vermont').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: new Date('2027-03-18T19:10:00.000Z'), advancesToMatchId: finalId, advancesToSideNumber: 2, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null },
-    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Texas').id, entryOf('Houston').id), isNeutralSite: true, scheduledDate: null, advancesToMatchId: finalId, advancesToSideNumber: 1, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null },
-    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: neutralSides(entryOf('Vermont').id, entryOf('Duke').id), isNeutralSite: true, scheduledDate: new Date('2027-03-18T19:10:00.000Z'), advancesToMatchId: finalId, advancesToSideNumber: 2, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: randomUUID(), roundNumber: 1, matchNumber: 2, sides: neutralSides(entryOf('Texas').id, entryOf('Houston').id), isNeutralSite: true, scheduledDate: null, advancesToMatchId: finalId, advancesToSideNumber: 1, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: finalId, roundNumber: 2, matchNumber: 3, sides: neutralSides(null, null), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
   ];
 }
 
@@ -212,6 +212,35 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await repos().matches.replaceBracket(event.id, [{ ...first, advancesToMatchId: null, advancesToSideNumber: null }]);
 
     expect((await repos().matches.findBySportEvent(event.id)).map((match) => match.matchNumber)).toEqual([1]);
+  });
+
+  it('names each match\'s seed group by its code and its name this Season, else its own name, and a corrected Season name reads at once (10h.2f)', async () => {
+    const prisma = getPrisma();
+    const { event, entryOf } = await createBracketEvent();
+    const seasonSlot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
+      where: { eventSlot: { sportEventId: event.id } },
+      select: { sportLeagueId: true, sportLeagueSeasonCompetitionId: true, definition: { select: { sportLeagueCompetitionId: true } } },
+    });
+    const sportLeagueCompetitionId = seasonSlot.definition.sportLeagueCompetitionId;
+    // The tournament's first region, as the migration writes it, with no name yet this Season.
+    const region = await prisma.sportLeagueCompetitionSeedGroup.upsert({
+      where: { sportLeagueCompetitionId_code: { sportLeagueCompetitionId, code: 'REGION_1' } },
+      create: { sportLeagueId: seasonSlot.sportLeagueId, sportLeagueCompetitionId, code: 'REGION_1', name: 'Region 1', description: 'A region named afresh each Season.', orderIndex: 1, namedPerSeason: true },
+      update: {},
+    });
+    await prisma.sportLeagueSeasonCompetitionSeedGroup.deleteMany({ where: { sportLeagueSeasonCompetitionId: seasonSlot.sportLeagueSeasonCompetitionId } });
+    expect(await repos().matches.findEventSeedGroups(event.id)).toContainEqual({ id: region.id, code: 'REGION_1' });
+    const [first, second, final] = fourTeamBracket(entryOf);
+    await repos().matches.replaceBracket(event.id, [{ ...first, seedGroupId: region.id }, { ...second, seedGroupId: region.id }, final]);
+    const groupsOf = async () => (await repos().matches.findBySportEvent(event.id)).map((match) => [match.seedGroupId, match.seedGroupCode, match.seedGroupName]);
+
+    expect(await groupsOf()).toEqual([[region.id, 'REGION_1', 'Region 1'], [region.id, 'REGION_1', 'Region 1'], [null, null, null]]);
+    await prisma.sportLeagueSeasonCompetitionSeedGroup.create({
+      data: { sportLeagueSeasonCompetitionId: seasonSlot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: region.id, name: 'Sout' },
+    });
+    expect((await groupsOf())[0]).toEqual([region.id, 'REGION_1', 'Sout']);
+    await prisma.sportLeagueSeasonCompetitionSeedGroup.updateMany({ where: { sportLeagueSeasonCompetitionId: seasonSlot.sportLeagueSeasonCompetitionId, seedGroupId: region.id }, data: { name: 'South' } });
+    expect((await groupsOf())[0]).toEqual([region.id, 'REGION_1', 'South']);
   });
 
   it('reads only the asked-about event\'s matches', async () => {

@@ -71,8 +71,8 @@ async function twoMatchEvent() {
   const neutralId = randomUUID();
   const homeId = randomUUID();
   await new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, [
-    { id: neutralId, roundNumber: 1, matchNumber: 1, sides: sides(null, null), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null },
-    { id: homeId, roundNumber: 1, matchNumber: 2, sides: sides(null, null), isNeutralSite: false, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null },
+    { id: neutralId, roundNumber: 1, matchNumber: 1, sides: sides(null, null), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
+    { id: homeId, roundNumber: 1, matchNumber: 2, sides: sides(null, null), isNeutralSite: false, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null },
   ]);
   return { event, neutralId, homeId };
 }

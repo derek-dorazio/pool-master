@@ -2607,6 +2607,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/season-slots/{seasonSlotId}/seed-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Season slot's seed groups and their names this Season
+         * @description Every seed group of the slot's competition (10h.2f), in bracket order: its code, its own name, whether it takes a name each Season, and that name. A fixed number of reads however many groups. 404 SEASON_SLOT_NOT_FOUND. Root admin only.
+         */
+        get: operations["getSeasonSeedGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/season-slots/{seasonSlotId}/seed-group-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name a Season slot's seed groups this Season
+         * @description A root admin names seed groups of the slot's competition for its Season (10h.2f), all or none: a March Madness region's name from the committee's bracket ("East"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. 404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only.
+         */
+        put: operations["setSeasonSeedGroupNames"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/seasons/{sportLeagueSeasonId}/teams": {
         parameters: {
             query?: never;
@@ -7898,8 +7938,15 @@ export interface components {
                 /** @description The side of that match the winner fills. */
                 sideNumber: number;
             } | null;
-            /** @description The region or conference the match is played in ("AFC", "East"); null when the bracket has none. In a reseeded round each team stays in its region. */
-            regionLabel: string | null;
+            /**
+             * Format: uuid
+             * @description The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.
+             */
+            seedGroupId: string | null;
+            /** @description That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`. */
+            seedGroupCode: string | null;
+            /** @description That group's name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+            seedGroupName: string | null;
             /** @description Side 1 then side 2. The winner is the side whose outcome is WON. */
             sides: {
                 /** @description The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway. */
@@ -8038,8 +8085,15 @@ export interface components {
                     /** @description The side of that match the winner fills. */
                     sideNumber: number;
                 } | null;
-                /** @description The region or conference the match is played in ("AFC", "East"); null when the bracket has none. In a reseeded round each team stays in its region. */
-                regionLabel: string | null;
+                /**
+                 * Format: uuid
+                 * @description The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.
+                 */
+                seedGroupId: string | null;
+                /** @description That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`. */
+                seedGroupCode: string | null;
+                /** @description That group's name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+                seedGroupName: string | null;
                 /** @description Side 1 then side 2. The winner is the side whose outcome is WON. */
                 sides: {
                     /** @description The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway. */
@@ -8179,8 +8233,15 @@ export interface components {
                     /** @description The side of that match the winner fills. */
                     sideNumber: number;
                 } | null;
-                /** @description The region or conference the match is played in ("AFC", "East"); null when the bracket has none. In a reseeded round each team stays in its region. */
-                regionLabel: string | null;
+                /**
+                 * Format: uuid
+                 * @description The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.
+                 */
+                seedGroupId: string | null;
+                /** @description That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`. */
+                seedGroupCode: string | null;
+                /** @description That group's name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+                seedGroupName: string | null;
                 /** @description Side 1 then side 2. The winner is the side whose outcome is WON. */
                 sides: {
                     /** @description The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway. */
@@ -8332,8 +8393,15 @@ export interface components {
                     /** @description The side of that match the winner fills. */
                     sideNumber: number;
                 } | null;
-                /** @description The region or conference the match is played in ("AFC", "East"); null when the bracket has none. In a reseeded round each team stays in its region. */
-                regionLabel: string | null;
+                /**
+                 * Format: uuid
+                 * @description The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.
+                 */
+                seedGroupId: string | null;
+                /** @description That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`. */
+                seedGroupCode: string | null;
+                /** @description That group's name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+                seedGroupName: string | null;
                 /** @description Side 1 then side 2. The winner is the side whose outcome is WON. */
                 sides: {
                     /** @description The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway. */
@@ -8487,8 +8555,15 @@ export interface components {
                         /** @description The side of that match the winner fills. */
                         sideNumber: number;
                     } | null;
-                    /** @description The region or conference the match is played in ("AFC", "East"); null when the bracket has none. In a reseeded round each team stays in its region. */
-                    regionLabel: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.
+                     */
+                    seedGroupId: string | null;
+                    /** @description That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`. */
+                    seedGroupCode: string | null;
+                    /** @description That group's name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+                    seedGroupName: string | null;
                     /** @description Side 1 then side 2. The winner is the side whose outcome is WON. */
                     sides: {
                         /** @description The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway. */
@@ -8593,8 +8668,8 @@ export interface components {
                     /** @description The side of that match the winner fills, which must not name a team. */
                     sideNumber: number;
                 } | null;
-                /** @description The region or conference the match is played in; omitted or null for none. */
-                regionLabel?: string | null;
+                /** @description The code of the seed group of the event's competition the match is played inside (AFC, REGION_1, TOP_QUARTER); omitted or null for none. 422 BRACKET_SEED_GROUP_UNKNOWN for a code the competition does not have. */
+                seedGroupCode?: string | null;
             }[];
         };
         /** @description One match edit. Its time and site can change at any point; its sides only until the event is released; its spread until someone picks the game. */
@@ -12270,8 +12345,13 @@ export interface components {
              * @enum {string}
              */
             holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
-            /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
-            value: number;
+            /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+            value: {
+                /** @description How many seats hold no team. */
+                emptySeats: number;
+                /** @description The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name ("Region 1"). */
+                unnamedSeedGroups: string[];
+            };
         } | {
             /** @enum {string} */
             key: "CONTEST_SETUPS_ON";
@@ -12810,8 +12890,13 @@ export interface components {
                  * @enum {string}
                  */
                 holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
-                /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
-                value: number;
+                /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                value: {
+                    /** @description How many seats hold no team. */
+                    emptySeats: number;
+                    /** @description The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name ("Region 1"). */
+                    unnamedSeedGroups: string[];
+                };
             } | {
                 /** @enum {string} */
                 key: "CONTEST_SETUPS_ON";
@@ -13298,8 +13383,13 @@ export interface components {
                      * @enum {string}
                      */
                     holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
-                    /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
-                    value: number;
+                    /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                    value: {
+                        /** @description How many seats hold no team. */
+                        emptySeats: number;
+                        /** @description The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name ("Region 1"). */
+                        unnamedSeedGroups: string[];
+                    };
                 } | {
                     /** @enum {string} */
                     key: "CONTEST_SETUPS_ON";
@@ -13765,8 +13855,13 @@ export interface components {
                      * @enum {string}
                      */
                     holds: "EVERY_RELEASE" | "AUTOMATIC_RELEASE" | "NOTHING";
-                    /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team; 0 passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
-                    value: number;
+                    /** @description SEATS_FILLED, only on an event whose Season's postseason has bracket seats, once its field is loaded: how many seats hold no team, and which seed groups still need this Season's name; no empty seat and no unnamed group passes. The feed fills a seat where it sends seeds and a root admin fills the rest. It holds every release inside its sport league's automatic release window before the next slot to start, and is a warning before then. */
+                    value: {
+                        /** @description How many seats hold no team. */
+                        emptySeats: number;
+                        /** @description The seed groups that take a name each Season (a March Madness region) and have none this Season, by the group's own name ("Region 1"). */
+                        unnamedSeedGroups: string[];
+                    };
                 } | {
                     /** @enum {string} */
                     key: "CONTEST_SETUPS_ON";
@@ -19730,8 +19825,13 @@ export interface components {
                 /** @enum {string} */
                 status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "POSTPONED";
                 isNeutralSite: boolean;
-                /** @description The bracket region or conference the game is in ("East", "AFC"), for grouping on screen; null where the bracket has none. */
-                regionLabel: string | null;
+                /**
+                 * Format: uuid
+                 * @description The seed group (bracket region, conference or draw quarter) the game is played inside, for grouping on screen; null where it is in none.
+                 */
+                seedGroupId: string | null;
+                /** @description That group's name to show ("East", "AFC"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+                seedGroupName: string | null;
                 /** @description The game's two sides, side 1 then side 2 (#2016). A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home. */
                 sides: {
                     /** @description The side's fixed place in the game: 1 or 2. */
@@ -20024,8 +20124,13 @@ export interface components {
                 /** @enum {string} */
                 status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "POSTPONED";
                 isNeutralSite: boolean;
-                /** @description The bracket region or conference the game is in ("East", "AFC"), for grouping on screen; null where the bracket has none. */
-                regionLabel: string | null;
+                /**
+                 * Format: uuid
+                 * @description The seed group (bracket region, conference or draw quarter) the game is played inside, for grouping on screen; null where it is in none.
+                 */
+                seedGroupId: string | null;
+                /** @description That group's name to show ("East", "AFC"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+                seedGroupName: string | null;
                 /** @description The game's two sides, side 1 then side 2 (#2016). A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home. */
                 sides: {
                     /** @description The side's fixed place in the game: 1 or 2. */
@@ -24499,6 +24604,43 @@ export interface components {
                 yearClosed: boolean;
             }[];
         };
+        SetSeasonSeedGroupNamesRequest: {
+            /** @description The groups to name, each once; groups left out keep their name. */
+            names: {
+                /**
+                 * Format: uuid
+                 * @description A seed group of the slot's competition that takes a name each Season (SeasonSlotSeatGroupDto.id).
+                 */
+                seedGroupId: string;
+                /** @description Its name this Season as the league publishes it ("East"), or null to clear it. */
+                name: string | null;
+            }[];
+        };
+        SeasonSeedGroupListResponse: {
+            /** @description Every seed group of the slot's competition, in bracket order, with its name this Season. */
+            groups: {
+                /**
+                 * Format: uuid
+                 * @description The seed group: a conference of the competition, a region of its bracket, or the whole league.
+                 */
+                id: string;
+                /** @description The group's code in its competition (AFC, REGION_1): what a test bracket names it by. */
+                code: string;
+                /** @description The group's own name: "West", "American League", "Region 1". A group named each Season shows `seasonName` instead once set. */
+                name: string;
+                /**
+                 * Format: uuid
+                 * @description The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
+                 */
+                conferenceId: string | null;
+                /** @description Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it. */
+                namedPerSeason: boolean;
+                /** @description Its name this Season ("East", "Fort Worth 1"); null while unset, and always for a group not named per Season. */
+                seasonName: string | null;
+                /** @description The name to show for it: `seasonName` once set, else `name`. */
+                shownName: string;
+            }[];
+        };
         /** @description One team of a Season, in its conference: what a bracket seat can hold. */
         SeasonTeamDto: {
             /**
@@ -24571,20 +24713,28 @@ export interface components {
             /** @description The team's name. */
             name: string;
         };
-        /** @description One seed group of a Season slot's seats. */
+        /** @description One seed group of a Season slot's competition. */
         SeasonSlotSeatGroupDto: {
             /**
              * Format: uuid
-             * @description The seed group: a conference of the competition, or the whole league.
+             * @description The seed group: a conference of the competition, a region of its bracket, or the whole league.
              */
             id: string;
-            /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
+            /** @description The group's code in its competition (AFC, REGION_1): what a test bracket names it by. */
+            code: string;
+            /** @description The group's own name: "West", "American League", "Region 1". A group named each Season shows `seasonName` instead once set. */
             name: string;
             /**
              * Format: uuid
              * @description The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
              */
             conferenceId: string | null;
+            /** @description Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it. */
+            namedPerSeason: boolean;
+            /** @description Its name this Season ("East", "Fort Worth 1"); null while unset, and always for a group not named per Season. */
+            seasonName: string | null;
+            /** @description The name to show for it: `seasonName` once set, else `name`. */
+            shownName: string;
         };
         /** @description One seat of a Season slot. */
         SeasonSlotSeatDto: {
@@ -24621,16 +24771,24 @@ export interface components {
             groups: {
                 /**
                  * Format: uuid
-                 * @description The seed group: a conference of the competition, or the whole league.
+                 * @description The seed group: a conference of the competition, a region of its bracket, or the whole league.
                  */
                 id: string;
-                /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
+                /** @description The group's code in its competition (AFC, REGION_1): what a test bracket names it by. */
+                code: string;
+                /** @description The group's own name: "West", "American League", "Region 1". A group named each Season shows `seasonName` instead once set. */
                 name: string;
                 /**
                  * Format: uuid
                  * @description The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
                  */
                 conferenceId: string | null;
+                /** @description Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it. */
+                namedPerSeason: boolean;
+                /** @description Its name this Season ("East", "Fort Worth 1"); null while unset, and always for a group not named per Season. */
+                seasonName: string | null;
+                /** @description The name to show for it: `seasonName` once set, else `name`. */
+                shownName: string;
             }[];
             /** @description Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise). */
             teams: {
@@ -24684,16 +24842,24 @@ export interface components {
                 groups: {
                     /**
                      * Format: uuid
-                     * @description The seed group: a conference of the competition, or the whole league.
+                     * @description The seed group: a conference of the competition, a region of its bracket, or the whole league.
                      */
                     id: string;
-                    /** @description The group's name as the league publishes its bracket: "West", "American League", "League". */
+                    /** @description The group's code in its competition (AFC, REGION_1): what a test bracket names it by. */
+                    code: string;
+                    /** @description The group's own name: "West", "American League", "Region 1". A group named each Season shows `seasonName` instead once set. */
                     name: string;
                     /**
                      * Format: uuid
                      * @description The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.
                      */
                     conferenceId: string | null;
+                    /** @description Whether the group takes a name each Season (a March Madness region): its seats' SEATS_FILLED ready check waits for it. */
+                    namedPerSeason: boolean;
+                    /** @description Its name this Season ("East", "Fort Worth 1"); null while unset, and always for a group not named per Season. */
+                    seasonName: string | null;
+                    /** @description The name to show for it: `seasonName` once set, else `name`. */
+                    shownName: string;
                 }[];
                 /** @description Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise). */
                 teams: {
@@ -25037,8 +25203,15 @@ export interface components {
                     /** @description The side of that match the winner fills. */
                     sideNumber: number;
                 } | null;
-                /** @description The region or conference the match is played in ("AFC", "East"); null when the bracket has none. In a reseeded round each team stays in its region. */
-                regionLabel: string | null;
+                /**
+                 * Format: uuid
+                 * @description The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.
+                 */
+                seedGroupId: string | null;
+                /** @description That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`. */
+                seedGroupCode: string | null;
+                /** @description That group's name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`. */
+                seedGroupName: string | null;
                 /** @description Side 1 then side 2. The winner is the side whose outcome is WON. */
                 sides: {
                     /** @description The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway. */
@@ -30399,7 +30572,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -30523,7 +30696,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -30619,7 +30792,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -39923,6 +40096,126 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getSeasonSeedGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonSeedGroupListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setSeasonSeedGroupNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seasonSlotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSeasonSeedGroupNamesRequest"];
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonSeedGroupListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

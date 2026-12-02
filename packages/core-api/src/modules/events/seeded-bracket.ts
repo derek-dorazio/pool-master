@@ -141,7 +141,6 @@ export function seededBracketOf(
   if (problems.length > 0) return { problems };
   const roundOf = new Map(data.rounds.map((round) => [round.seasonSlotId, round.roundNumber]));
   const rowOf = new Map(field.map((row) => [row.participantId, row.id]));
-  const groupName = new Map(data.seedGroups.map((group) => [group.id, group.name]));
   const fieldRowOf = (participantId: string | null): string | null => (participantId === null ? null : rowOf.get(participantId) ?? null);
   const round = (seasonSlotId: string): number => {
     const roundNumber = roundOf.get(seasonSlotId);
@@ -169,7 +168,7 @@ export function seededBracketOf(
         scheduledDate: null,
         advancesTo: match.advancesTo === null ? null : { roundNumber: round(match.advancesTo.slotId), matchNumber: match.advancesTo.matchNumber, sideNumber: match.advancesTo.sideNumber },
         loserAdvancesTo: match.loserAdvancesTo === null ? null : { roundNumber: round(match.loserAdvancesTo.slotId), matchNumber: match.loserAdvancesTo.matchNumber, sideNumber: match.loserAdvancesTo.sideNumber },
-        regionLabel: match.seedGroupIds.length === 1 ? groupName.get(match.seedGroupIds[0]) ?? null : null,
+        seedGroupId: match.seedGroupIds.length === 1 ? match.seedGroupIds[0] : null,
       };
     }),
   };

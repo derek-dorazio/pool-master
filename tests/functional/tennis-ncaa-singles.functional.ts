@@ -116,10 +116,10 @@ describe('SDK Functional: the 2025 NCAA singles championships', () => {
       const bracket = expectDefined((await getEventBracket({ client: admin.client, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);
       expect(bracket).toHaveLength(63);
       expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
-      // Each quarter of the draw is a region through the quarterfinals; the semifinals and final carry none.
-      expect([...new Set(bracket.filter((match) => match.roundNumber <= 4).map((match) => match.regionLabel))])
-        .toEqual(['Top quarter', 'Second quarter', 'Third quarter', 'Bottom quarter']);
-      expect(bracket.filter((match) => match.roundNumber > 4).map((match) => match.regionLabel)).toEqual([null, null, null]);
+      // Each quarter of the draw is a seed group through the quarterfinals; the semifinals and final carry none.
+      expect([...new Set(bracket.filter((match) => match.roundNumber <= 4).map((match) => [match.seedGroupCode, match.seedGroupName].join(' ')))])
+        .toEqual(['TOP_QUARTER Top quarter', 'SECOND_QUARTER Second quarter', 'THIRD_QUARTER Third quarter', 'BOTTOM_QUARTER Bottom quarter']);
+      expect(bracket.filter((match) => match.roundNumber > 4).map((match) => match.seedGroupId)).toEqual([null, null, null]);
       const final = expectDefined(bracket.find((match) => match.roundNumber === 6));
       const nameOf = (rowId: string | null) => expectDefined(field.find((row) => row.id === rowId)).participant.name;
       const [winnerRow, loserRow, winnerSets, loserSets] = final.winnerSide === 'HOME'

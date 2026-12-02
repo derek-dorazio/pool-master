@@ -366,6 +366,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
+      openedSlotName: null,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -378,6 +379,26 @@ describe('pool-master-98i system email templates', () => {
     expect(message.html).toContain('Make your picks');
   });
 
+  it('tells a reader a week\'s picks are open when its window opens, naming the week and when its picks close to the minute, days ahead', () => {
+    const message = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', {
+      userName: 'Morgan Member',
+      leagueName: 'Office League',
+      contestName: 'NFL Pick\'em',
+      event: MASTERS_EVENT,
+      ...REMINDER_CARD,
+      closesAt: new Date('2026-12-13T18:00:00.000Z'),
+      hoursBefore: 80,
+      openedSlotName: 'Week 15',
+      standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
+      contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
+    }, { timeZone: 'America/New_York' });
+
+    expect(message.subject).toBe('Week 15 picks are open: NFL Pick\'em');
+    expect(message.text).toContain('Week 15\'s games are set. Make your NFL Pick\'em picks for it before they close.');
+    expect(message.text).toContain('Picks close in 3 days: Dec 13, 2026, 1:00 PM EST');
+    expect(message.text).toContain('Make your picks: https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1');
+  });
+
   it('writes the 3-hour reminder\'s closing time in the reader\'s locale and 24-hour clock', () => {
     const message = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', {
       userName: 'Morgan Member',
@@ -387,6 +408,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
+      openedSlotName: null,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'Europe/London', locale: 'en-GB', hour12: false });
@@ -403,6 +425,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 24,
+      openedSlotName: null,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -439,6 +462,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-10-22T00:15:00.000Z'),
       hoursBefore: 3,
+      openedSlotName: null,
       standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-2',
     }, UTC);
@@ -649,6 +673,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
+      openedSlotName: null,
       contestUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1',
     };
 

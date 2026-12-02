@@ -734,6 +734,44 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     handler: handler.setSeasonSlotBracketSeats,
   });
 
+  fastify.get('/season-slots/:seasonSlotId/seed-groups', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Get a Season slot\'s seed groups and their names this Season',
+      description: 'Every seed group of the slot\'s competition (10h.2f), in bracket order: its code, its own name, whether it takes a name each Season, and that name. A fixed number of reads however many groups. 404 SEASON_SLOT_NOT_FOUND. Root admin only.',
+      operationId: 'getSeasonSeedGroups',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      response: { 200: schemaRef('SeasonSeedGroupListResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.getSeasonSeedGroups,
+  });
+
+  fastify.put('/season-slots/:seasonSlotId/seed-group-names', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Name a Season slot\'s seed groups this Season',
+      description: 'A root admin names seed groups of the slot\'s competition for its Season (10h.2f), all or none: a March Madness region\'s name from the committee\'s bracket ("East"), or a women\'s regional\'s host city. '
+        + 'Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event\'s SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. '
+        + 'A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. '
+        + '404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only.',
+      operationId: 'setSeasonSeedGroupNames',
+      params: {
+        type: 'object',
+        required: ['seasonSlotId'],
+        properties: { seasonSlotId: uuid },
+      },
+      body: schemaRef('SetSeasonSeedGroupNamesRequest'),
+      response: { 200: schemaRef('SeasonSeedGroupListResponse'), ...errors(400, 401, 403, 404, 422) },
+    },
+    handler: handler.setSeasonSeedGroupNames,
+  });
+
   fastify.put('/seasons/:sportLeagueSeasonId/teams', {
     ...write,
     schema: {
