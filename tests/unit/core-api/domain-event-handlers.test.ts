@@ -849,3 +849,26 @@ describe('settleContestJobHandler', () => {
     expect(settleContest).toHaveBeenCalledWith('contest-1', { settleAt: new Date('2026-05-31T22:00:00.000Z') });
   });
 });
+
+describe('what follows a Re-settle (18.B)', () => {
+  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+
+  it('queues the Re-settle\'s fan-out job, once per Re-settle, on the event its slot is in', async () => {
+    const [fanOut] = DOMAIN_EVENT_HANDLERS.SEASON_SLOT_RESETTLE_REQUESTED;
+    const event = { type: DomainEventType.SEASON_SLOT_RESETTLE_REQUESTED, seasonSlotResettleId: 'resettle-1', seasonSlotId: 'slot-1', sportEventId: 'event-1' } as const;
+
+    expect((await expectDefined(fanOut).jobs(event, context())).map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
+      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { seasonSlotResettleId: 'resettle-1', seasonSlotId: 'slot-1', sportEventId: 'event-1' }, `${BackgroundJobType.RESETTLE_SLOT_CONTESTS}:resettle-1`],
+    ]);
+  });
+
+  it('rebuilds a re-settled contest\'s boards and tells its commissioners once per contest and Re-settle', async () => {
+    const event = { type: DomainEventType.CONTEST_RESULTS_CORRECTED, contestId: 'contest-1', seasonSlotId: 'slot-1', seasonSlotResettleId: 'resettle-1' } as const;
+    const jobs = await Promise.all(DOMAIN_EVENT_HANDLERS.CONTEST_RESULTS_CORRECTED.map(async (handler) => handler.jobs(event, context())));
+
+    expect(jobs.flat().map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
+      [BackgroundJobType.REBUILD_LEADERBOARDS, { subject: 'CONTEST', id: 'contest-1' }, 'REBUILD_LEADERBOARDS:CONTEST:contest-1'],
+      [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS, { contestId: 'contest-1', seasonSlotId: 'slot-1', seasonSlotResettleId: 'resettle-1' }, `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:contest-1:resettle-1`],
+    ]);
+  });
+});

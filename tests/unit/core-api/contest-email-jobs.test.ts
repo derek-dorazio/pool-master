@@ -13,7 +13,7 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue, InvalidBackgroundJobPayloadError } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { buildContest } from '../../factories';
+import { buildContest, buildCoveredSlot } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
 
 const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate: new Date('2026-04-23T11:40:00.000Z') } as SportEvent;
@@ -104,6 +104,24 @@ describe('ContestEmailJobs', () => {
       { action: 'email.contestSettled.skipped', data: { contestId: 'contest-1' } },
       expect.any(String),
     );
+  });
+
+  it('asks for the results corrected emails with the contest, the corrected slot\'s name and the Re-settle', async () => {
+    const week = buildCoveredSlot({ seasonSlotId: 'week-12', name: 'Week 12' });
+    const { jobs, notices } = setup({ contest: buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, coveredSlots: [week] }) });
+
+    await jobs.contestResultsCorrected({ contestId: 'contest-1', seasonSlotId: 'week-12', seasonSlotResettleId: 'resettle-1' });
+
+    expect(notices.contestResultsCorrected).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1' }), 'Week 12', 'resettle-1');
+  });
+
+  it('skips the results corrected emails of a contest that is gone or no longer covers the slot', async () => {
+    const { jobs, notices, logger } = setup();
+
+    await expect(jobs.contestResultsCorrected({ contestId: 'contest-1', seasonSlotId: 'week-12', seasonSlotResettleId: 'resettle-1' })).resolves.toEqual({ changedCount: 0 });
+
+    expect(notices.contestResultsCorrected).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith({ action: 'email.contestResultsCorrected.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
   });
 
   it('lets a failure to queue the emails throw, so the runner retries the job', async () => {
