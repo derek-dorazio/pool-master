@@ -6,11 +6,10 @@
  */
 import { expect } from '@jest/globals';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { SlidingWindowRateLimiter } from '../../../packages/core-api/src/core/sliding-window-rate-limiter';
+import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../../packages/core-api/src/core/sliding-window-rate-limiter';
 import {
   PasswordResetError,
   PasswordResetService,
-  readPerMinuteLimit,
 } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';

@@ -7,6 +7,11 @@
  * Every try counts, right or wrong, so the limit never says whether a password was right. A
  * sign-up counts against the client address alone.
  *
+ * The per-identifier limit is the usual trade: anyone who knows a username can hold it at 429 for
+ * a minute at a time by sending wrong passwords, locking its owner out of password sign-in for that
+ * minute. Password reset is limited separately and stays open, and nothing is locked for longer
+ * than the window, which is far cheaper than leaving a password list unlimited against an account.
+ *
  * Like every `SlidingWindowRateLimiter` caller this is per core-api task and a deploy empties it,
  * so the real ceiling is the number times the running tasks. That still turns an unlimited
  * stream into a few dozen tries a minute. Override the defaults with `SIGN_IN_PER_ADDRESS_PER_MIN`,
@@ -15,9 +20,8 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { AuthError, normalizeIdentifier } from './auth-service';
-import { readPerMinuteLimit } from './password-reset-service';
 
 /** Room for an office of people signing in behind one address for a draft night. */
 const DEFAULT_SIGN_INS_PER_ADDRESS_PER_MINUTE = 30;

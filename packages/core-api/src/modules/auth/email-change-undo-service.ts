@@ -27,8 +27,8 @@ import { EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/sha
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
 import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
-import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
-import { BCRYPT_ROUNDS, hashResetToken, readPerMinuteLimit } from './password-reset-service';
+import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { BCRYPT_ROUNDS, hashResetToken } from './password-reset-service';
 
 /** An account's undo rows older than this are deleted on its next email change. */
 const UNDO_ROW_RETENTION_DAYS = 30;
