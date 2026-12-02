@@ -90,7 +90,11 @@ export const fifaMatchListSchema = z.object({
  * The World Cup's row of the games endpoint table (#2182, 10h.3a): an edition's matches, each
  * knockout match's code its stage's place in the vendor's order of the edition's stages (`POST:n`),
  * which the knockout slots' provider mappings name. A group stage match has a group and no
- * postseason spelling, so it has no code and places on no slot until its matchday is fed.
+ * postseason spelling, so it has no code and places on no slot until its matchday is fed. The
+ * slots' codes are the 48-team edition's stage orders (round of 32 = 2 to final = 7): a past
+ * edition of another shape (2022's, final = 6) is history entered once and never synced, since
+ * its orders would place games on the wrong slots. Should one ever need syncing, that is a Model
+ * gap (per-Season slot codes), not a branch here.
  */
 export const WORLD_CUP_MATCHES_ENDPOINT: GamesEndpoint<FifaMatch> = {
   path: '/fifa/worldcup/v1/matches',

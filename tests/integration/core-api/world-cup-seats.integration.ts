@@ -188,7 +188,7 @@ describe('a root admin\'s load of the World Cup\'s seeds (10h.3a)', () => {
     method: 'POST', url: `/api/v1/events/season-slots/${seasonSlotId}/bracket-seats/provider-seeds`, headers: viewer.headers, payload: {},
   });
 
-  it('seats a group\'s winner and runner-up on that group\'s seats through its provider value, seats no third, and seats nothing for a group with no provider value but raises one unmapped finding for it', async () => {
+  it('seats a group\'s winner and runner-up on that group\'s seats through its provider value, seats no third, and seats nothing for a group with no provider value but raises one unmapped finding for it, which the next load without that value resolves', async () => {
     const prisma = getPrisma();
     const { groupId } = await postseason();
     const slot = await roundOf32();
@@ -212,6 +212,11 @@ describe('a root admin\'s load of the World Cup\'s seeds (10h.3a)', () => {
     expect(seated.map((seat) => seat.participantId)).not.toContain(stray);
     const findings = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: WORLD_CUP, kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, status: ProviderSyncFindingStatus.OPEN }, select: { providerValue: true } });
     expect(findings).toEqual([{ providerValue: 'Z' }]);
+
+    // Once the feed sends no unmapped group (a migration mapped it, or the feed corrected it), the next load resolves the finding.
+    providerSeeds = providerSeeds.filter((seed) => seed.groupValue === 'A');
+    await load(slot.id, await createTestUser({ isRootAdmin: true }));
+    expect(await prisma.providerSyncFinding.count({ where: { sportLeagueId: WORLD_CUP, kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, status: ProviderSyncFindingStatus.OPEN } })).toBe(0);
     expect(getPlayoffSeeds).toHaveBeenCalledWith(Sport.SOCCER, { providerLeagueCode: 'worldcup', providerSeasonId: '2026' });
   });
 });

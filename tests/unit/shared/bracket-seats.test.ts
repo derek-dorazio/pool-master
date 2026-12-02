@@ -263,6 +263,7 @@ describe('seats holding release (10h.2f.2)', () => {
     const third = { ...seat('R32', 'ALL', 3, 1, 2), seatId: 'third', seedGroupId: null };
     const filled = main.map((each) => ({ ...each, participantId: each.participantId ?? 'x' }));
     expect(seatsHoldingRelease([...filled, third], [])).toBe(1);
+    // A team with no group (a direct write past the route's both-or-neither rule) still holds release.
     expect(seatsHoldingRelease([...filled, { ...third, participantId: 'usa' }], [])).toBe(1);
     expect(seatsHoldingRelease([...filled, { ...third, participantId: 'usa', seedGroupId: 'A' }], [])).toBe(0);
   });

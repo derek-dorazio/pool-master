@@ -108,29 +108,37 @@ WHERE NOT EXISTS (SELECT 1 FROM "sport_league_season_competition_slot_bracket_se
 
 -- 5. A knockout match's code is its stage's place in the vendor's order of the edition's stages
 --    ("Stage sequence order"), and that order counts the group stage first: the round of 32 is
---    stage 2, the final stage 7. The knockout slots' provider codes move up one to match, the last
---    slot first so no two slots ever hold one code.
+--    stage 2, the final stage 7. The knockout slots' BALLDONTLIE codes (provider league `worldcup`)
+--    move up one to match, the last slot first so no two slots ever hold one code. These orders are
+--    the 48-team edition's (from 2026): a past edition of another shape (2022's 32 teams, whose
+--    final is stage 6) is history entered once and never synced.
 UPDATE "sport_league_competition_slot_provider_mappings" m
 SET "provider_value" = v."to_code", "updated_at" = CURRENT_TIMESTAMP
-FROM "sport_league_competition_slots" s, (VALUES ('FINAL', 'POST:7')) AS v("slot_key", "to_code")
-WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE';
+FROM "sport_league_competition_slots" s, "sport_league_provider_mappings" lm, "provider_leagues" pl, (VALUES ('FINAL', 'POST:7')) AS v("slot_key", "to_code")
+WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE'
+  AND lm."id" = m."sport_league_provider_mapping_id" AND pl."id" = lm."provider_league_id" AND pl."code" = 'worldcup' AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 UPDATE "sport_league_competition_slot_provider_mappings" m
 SET "provider_value" = v."to_code", "updated_at" = CURRENT_TIMESTAMP
-FROM "sport_league_competition_slots" s, (VALUES ('THIRD_PLACE', 'POST:6')) AS v("slot_key", "to_code")
-WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE';
+FROM "sport_league_competition_slots" s, "sport_league_provider_mappings" lm, "provider_leagues" pl, (VALUES ('THIRD_PLACE', 'POST:6')) AS v("slot_key", "to_code")
+WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE'
+  AND lm."id" = m."sport_league_provider_mapping_id" AND pl."id" = lm."provider_league_id" AND pl."code" = 'worldcup' AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 UPDATE "sport_league_competition_slot_provider_mappings" m
 SET "provider_value" = v."to_code", "updated_at" = CURRENT_TIMESTAMP
-FROM "sport_league_competition_slots" s, (VALUES ('SEMIFINAL', 'POST:5')) AS v("slot_key", "to_code")
-WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE';
+FROM "sport_league_competition_slots" s, "sport_league_provider_mappings" lm, "provider_leagues" pl, (VALUES ('SEMIFINAL', 'POST:5')) AS v("slot_key", "to_code")
+WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE'
+  AND lm."id" = m."sport_league_provider_mapping_id" AND pl."id" = lm."provider_league_id" AND pl."code" = 'worldcup' AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 UPDATE "sport_league_competition_slot_provider_mappings" m
 SET "provider_value" = v."to_code", "updated_at" = CURRENT_TIMESTAMP
-FROM "sport_league_competition_slots" s, (VALUES ('QUARTERFINAL', 'POST:4')) AS v("slot_key", "to_code")
-WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE';
+FROM "sport_league_competition_slots" s, "sport_league_provider_mappings" lm, "provider_leagues" pl, (VALUES ('QUARTERFINAL', 'POST:4')) AS v("slot_key", "to_code")
+WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE'
+  AND lm."id" = m."sport_league_provider_mapping_id" AND pl."id" = lm."provider_league_id" AND pl."code" = 'worldcup' AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 UPDATE "sport_league_competition_slot_provider_mappings" m
 SET "provider_value" = v."to_code", "updated_at" = CURRENT_TIMESTAMP
-FROM "sport_league_competition_slots" s, (VALUES ('ROUND_OF_16', 'POST:3')) AS v("slot_key", "to_code")
-WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE';
+FROM "sport_league_competition_slots" s, "sport_league_provider_mappings" lm, "provider_leagues" pl, (VALUES ('ROUND_OF_16', 'POST:3')) AS v("slot_key", "to_code")
+WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE'
+  AND lm."id" = m."sport_league_provider_mapping_id" AND pl."id" = lm."provider_league_id" AND pl."code" = 'worldcup' AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
 UPDATE "sport_league_competition_slot_provider_mappings" m
 SET "provider_value" = v."to_code", "updated_at" = CURRENT_TIMESTAMP
-FROM "sport_league_competition_slots" s, (VALUES ('ROUND_OF_32', 'POST:2')) AS v("slot_key", "to_code")
-WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE';
+FROM "sport_league_competition_slots" s, "sport_league_provider_mappings" lm, "provider_leagues" pl, (VALUES ('ROUND_OF_32', 'POST:2')) AS v("slot_key", "to_code")
+WHERE m."sport_league_competition_slot_id" = s."id" AND s."sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8' AND s."key" = v."slot_key" AND m."match_type" = 'PROVIDER_CODE'
+  AND lm."id" = m."sport_league_provider_mapping_id" AND pl."id" = lm."provider_league_id" AND pl."code" = 'worldcup' AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';

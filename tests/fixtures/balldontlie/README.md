@@ -182,7 +182,9 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   them once seen.
 - FIFA: a group stage match has a `group` and a knockout match has none; a knockout match
   places on the Season slot its stage's `order` maps to (`POST:2` the round of 32 to `POST:7`
-  the final, the group stage being order 1). The matches list holds every knockout match from the
+  the final, the group stage being order 1). Those orders are the 48-team edition's: the 2022
+  fixture's 32-team edition has the final at order 6, so a past edition of another shape is
+  history entered once, never synced. The matches list holds every knockout match from the
   start, a side null until decided. `/group_standings` gives each team's `position` in its group
   (`group.name`, "A" to "L"), read only by a root admin's seed load.
 - FIFA: `home_score` is the score after extra time, and `home_score_penalties` the shoot-out's,

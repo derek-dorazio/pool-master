@@ -252,7 +252,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>,
   /**
    * The provider leagues a sport league's event sync may name, and which providers run here (ADR
    * 0011, #1997). Pass the app's lookup wherever a sport league is updated; omitted, there are none,
@@ -360,7 +360,7 @@ export function createEventLifecycleService(
     /** Where a finished slot's job queues a settle job per contest covering it (18.A). */
     jobs: EventSettlementDeps['jobs'];
     /** Where a draft field contest that can never open is raised (#2015). */
-    findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
+    findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>;
   },
 ): EventLifecycleService {
   return new EventLifecycleService(

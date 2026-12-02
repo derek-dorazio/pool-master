@@ -89,6 +89,7 @@ function harness(options: {
   const groupWrites: SeasonSeatGroup[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string }[] = [];
+  const valuesResolved: { kind: string; sportLeagueId: string; providerId: string; exceptProviderValues: readonly string[] }[] = [];
   /** Each time the field was set to the seats: the event and the teams seated, in order. */
   const followed: [string, string[], string[] | null][] = [];
   /** The field reads and field follows, in the order they ran. */
@@ -140,6 +141,10 @@ function harness(options: {
         resolved.push(subject);
         return Promise.resolve(1);
       },
+      resolveLeagueValuesOfProvider: (subject) => {
+        valuesResolved.push(subject);
+        return Promise.resolve(0);
+      },
     },
     domainEvents: testDomainEvents(),
     providerSeeds: {
@@ -149,7 +154,7 @@ function harness(options: {
       },
     },
   });
-  return { service, event, written, groupWrites, raised, resolved, providerReads, seasonTeamWrites, nameWrites, followed, reads, linkWrites };
+  return { service, event, written, groupWrites, raised, resolved, valuesResolved, providerReads, seasonTeamWrites, nameWrites, followed, reads, linkWrites };
 }
 
 describe('BracketSeatService', () => {
@@ -450,14 +455,16 @@ describe('BracketSeatService', () => {
       expect([...open.written, ...open.groupWrites]).toEqual([]);
     });
 
-    it('loads a seed the feed sends in a group through the group\'s provider mapping row, and raises SEED_GROUP_UNMAPPED once for a group value with no row, seating nothing from it', async () => {
+    it('loads a seed the feed sends in a group through the group\'s provider mapping row, raises SEED_GROUP_UNMAPPED once for a group value with no row, seating nothing from it, and resolves the provider\'s other values of that kind', async () => {
       const providerSeeds = [
         { externalId: 'feed-a', seed: 1, groupValue: 'A' }, { externalId: 'feed-b', seed: 2, groupValue: 'A' },
         { externalId: 'feed-c', seed: 1, groupValue: 'M' }, { externalId: 'feed-d', seed: 2, groupValue: 'M' },
       ];
-      const { service, written, raised } = harness({ seats: null, season: worldCup(), providerSeeds });
+      const { service, written, raised, valuesResolved } = harness({ seats: null, season: worldCup(), providerSeeds });
 
       await service.loadProviderSeeds('SF', 'admin-1');
+
+      expect(valuesResolved).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: LEAGUE_ID, providerId: 'provider', exceptProviderValues: ['M'] }]);
 
       expect(written).toEqual([[{ seatId: 'SF-A-1', participantId: 'a', teamSetAt: expect.any(Date) }, { seatId: 'SF-A-2', participantId: 'b', teamSetAt: expect.any(Date) }]]);
       expect(raised).toEqual([{ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE_ID, sportEventId: null, providerId: 'provider', providerValue: 'M', providerValueName: null }]);

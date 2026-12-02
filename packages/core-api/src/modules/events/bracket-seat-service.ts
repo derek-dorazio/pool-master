@@ -42,7 +42,7 @@ export interface BracketSeatServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The field's writer, which makes a seats-fed competition's draft field its seated teams (10h.2d). */
   fieldWriter: Pick<SportEventParticipantService, 'followSeats'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>;
   /** The league's provider, read for its seeds only when a root admin loads them. */
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>;
   /** The jobs a link correction's voided seat picks set off: the event's boards rebuilt (10h.2f.2). */
@@ -216,7 +216,8 @@ export class BracketSeatService {
    * league whose provider sends no seeds, SPORT_LEAGUE_SEASON_NOT_MAPPED for a Season the provider
    * has no id for, and the provider's refusal as the sync reads it. A seed the feed sends in a group
    * (10h.3a, a World Cup group's winner) is seated by the group's provider mapping row; a group value
-   * with no row seats nothing and raises SEED_GROUP_UNMAPPED, one per value, until a migration adds it.
+   * with no row seats nothing and raises SEED_GROUP_UNMAPPED, one per value, until a migration adds it;
+   * the next load resolves it.
    */
   async loadProviderSeeds(seasonSlotId: string, userId: string): Promise<SeasonSlotSeats> {
     const data = await this.readEditableSeasonSlot(seasonSlotId);
@@ -232,6 +233,10 @@ export class BracketSeatService {
       await this.deps.findings.raise(unmapped.map((value) => ({
         kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: data.sportLeagueId, sportEventId: null, providerId: data.providerId, providerValue: value, providerValueName: null,
       })));
+    }
+    // A value a migration has since mapped stops being raised, so its finding resolves.
+    if (data.providerId !== null) {
+      await this.deps.findings.resolveLeagueValuesOfProvider({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: data.sportLeagueId, providerId: data.providerId, exceptProviderValues: unmapped });
     }
     const seeds = fed.flatMap((seed): ProviderSeed[] => {
       if (seed.groupValue === null) return [{ externalId: seed.externalId, seed: seed.seed, seedGroupId: null }];
