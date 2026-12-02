@@ -33,9 +33,9 @@ describe('MLB postseason league', () => {
     expect(MLB_POSTSEASON.rounds.at(-1)).toMatchObject({ name: 'World Series', seriesLength: 7 });
   });
 
-  it('names its four rounds with each one\'s series length and count, which a real bracket with four byes fills exactly', () => {
+  it('names its four rounds with each one\'s series length and count, which a real postseason\'s series fill exactly', () => {
     const games = postseason2025.map(toMlbPlayoffGame);
-    const seriesByRound = MLB_POSTSEASON.rounds.map((_, index) => toPlayoffSeriesGames(games).filter((each) => each.roundNumber === index + 1).length);
+    const series = toPlayoffSeriesGames(games);
 
     expect(MLB_POSTSEASON.rounds.map((round) => [round.name, round.seriesLength, round.seriesCount])).toEqual([
       ['MLB Wild Card Series', 3, 4],
@@ -43,7 +43,7 @@ describe('MLB postseason league', () => {
       ['MLB League Championship Series', 7, 2],
       ['World Series', 7, 1],
     ]);
-    expect(seriesByRound).toEqual([4, 4, 2, 1]);
+    expect(series).toHaveLength(MLB_POSTSEASON.rounds.reduce((total, round) => total + round.seriesCount, 0));
   });
 });
 
@@ -116,9 +116,10 @@ describe('toMlbPlayoffGame', () => {
     });
   });
 
-  it('reduces each postseason game to its series\' round as POST codes, the Wild Card Series POST:1 to the World Series POST:4 (#2005)', () => {
+  it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
     const event = toPlayoffsEvent(MLB_POSTSEASON, 2025, postseason2025.map(toMlbPlayoffGame));
-    expect(event.providerSlots.map((play) => play.code)).toEqual(['POST:1', 'POST:2', 'POST:3', 'POST:4']);
+    expect(event.providerSlots).toHaveLength(11);
+    expect(event.providerSlots.every((play) => play.code === null && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(new Date('2025-10-30T23:08:00.000Z'));
   });
 

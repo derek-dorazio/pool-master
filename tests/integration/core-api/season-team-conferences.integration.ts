@@ -85,7 +85,7 @@ function feedTeam(externalId: string, conference?: string, division?: string): P
   };
 }
 
-const rowsOf = (sportLeagueSeasonId: string) => getPrisma().sportLeagueSeasonTeamConference.findMany({
+const rowsOf = (sportLeagueSeasonId: string) => getPrisma().sportLeagueSeasonTeam.findMany({
   where: { sportLeagueSeasonId },
   select: { participantId: true, conferenceId: true, divisionId: true },
   orderBy: { team: { name: 'asc' } },
@@ -147,9 +147,9 @@ describe('the database checks on conferences', () => {
   it('refuse a team\'s Season row whose division is another conference\'s', async () => {
     const { sportLeagueId, seasonId, afc, nfc, participantIds } = await conferenceLeague(1);
 
-    await expect(getPrisma().sportLeagueSeasonTeamConference.create({ data: {
+    await expect(getPrisma().sportLeagueSeasonTeam.create({ data: {
       sportLeagueId, sportLeagueSeasonId: seasonId, participantId: participantIds[0], conferenceId: nfc.id, divisionId: afc.divisions['NORTH'],
-    } })).rejects.toThrow(/sport_league_season_team_conferences_division_fkey/);
+    } })).rejects.toThrow(/sport_league_season_teams_division_fkey/);
   });
 
   it('refuse a conference on a competition outside a POSTSEASON_CONFERENCE phase, and take one, or none, inside it', async () => {
@@ -280,7 +280,7 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
 
     await persistLinked(new IngestionPersistence(getAppPrisma(), testDomainEvents(), undefined, undefined, undefined, findings), detail);
 
-    const rows = await prisma.sportLeagueSeasonTeamConference.findMany({ where: { sportLeagueId }, select: { sportLeagueSeasonId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } } });
+    const rows = await prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueId }, select: { sportLeagueSeasonId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } } });
     expect(rows).toEqual([{ sportLeagueSeasonId: event.sportLeagueSeasonId, conferenceId: afc.id, divisionId: afc.divisions['EAST'], team: { name: `Team ${suffix}-1` } }]);
     expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'UFL' })]);
   });
@@ -334,5 +334,56 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/conferences', () => {
 
     expect(refused.statusCode).toBe(403);
     expect(missing.statusCode).toBe(404);
+  });
+});
+
+describe('the events sync writes the league\'s teams as its Season\'s team list, with no event', () => {
+  const persistence = (findings = { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined) }) =>
+    new IngestionPersistence(getAppPrisma(), testDomainEvents(), undefined, undefined, undefined, findings);
+
+  it('gives each team its Season row in its conference and division, reusing the participant its feed id maps to and adding a new team as the league\'s participant, though the league has no event', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, seasonId, afc, nfc, participantIds } = await conferenceLeague(1);
+    const findings = { checkEventParticipantsOfSource: jest.fn(async () => undefined), raiseOfSource: jest.fn(async (..._input: unknown[]) => undefined) };
+
+    await expect(persistence(findings).persistSeasonTeams(
+      [feedTeam('1', 'AFC', 'EAST'), feedTeam('2', 'NFC', 'EAST'), feedTeam('3', 'UFL')],
+      { sportLeagueSeasonId: seasonId, providerId: 'balldontlie' },
+    )).resolves.toEqual({ created: 2, moved: 0 });
+
+    expect(await prisma.sportEvent.count({ where: { sportLeagueId } })).toBe(0);
+    const added = await prisma.participant.findFirstOrThrow({ where: { sportLeagueId, name: 'Team 2' }, select: { id: true, participantType: true } });
+    expect(added.participantType).toBe(ParticipantType.TEAM);
+    expect(await rowsOf(seasonId)).toEqual([
+      { participantId: participantIds[0], conferenceId: afc.id, divisionId: afc.divisions['EAST'] },
+      { participantId: added.id, conferenceId: nfc.id, divisionId: nfc.divisions['EAST'] },
+    ]);
+    expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'UFL' })]);
+  });
+
+  it('writes no participant and no Season row for a league whose participants are not teams', async () => {
+    const prisma = getPrisma();
+    const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Individuals ${randomUUID().slice(0, 8)}` });
+    const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
+    if (currentSeasonId === null) throw new Error('the test league has no current Season');
+
+    await expect(persistence().persistSeasonTeams([feedTeam('9', 'AFC')], { sportLeagueSeasonId: currentSeasonId, providerId: 'balldontlie' })).resolves.toEqual({ created: 0, moved: 0 });
+
+    expect(await prisma.participant.count({ where: { sportLeagueId: league.id } })).toBe(0);
+    expect(await rowsOf(currentSeasonId)).toEqual([]);
+  });
+
+  it('writes a Season\'s team list in the same statements for 2 teams as for 20', async () => {
+    await expectSameStatementCount({
+      seed: async (teams) => conferenceLeague(teams),
+      call: async ({ seasonId, participantIds }) => {
+        await persistence().persistSeasonTeams(
+          participantIds.map((_participantId, index) => feedTeam(String(index + 1), index % 2 === 0 ? 'AFC' : 'NFC', 'EAST')),
+          { sportLeagueSeasonId: seasonId, providerId: 'balldontlie' },
+        );
+        return rowsOf(seasonId);
+      },
+      rowsShown: (rows) => rows.length,
+    });
   });
 });

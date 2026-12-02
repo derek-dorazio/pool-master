@@ -21,7 +21,8 @@ import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
 const ProviderScheduledGameSchema = z.object({
   games: z.array(z.object({ providerGameId: z.string().min(1), gameNumber: z.number().int().min(1) })).min(1),
-  roundNumber: z.number().int(),
+  // Absent where the feed names no round (a series playoffs', #2182).
+  roundNumber: z.number().int().optional(),
   homeTeamExternalId: z.string().min(1),
   awayTeamExternalId: z.string().min(1),
   scheduledAt: z.iso.datetime().nullable(),

@@ -9591,6 +9591,10 @@ export type SportLeagueSeasonCompetitionSlotDto = {
      * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
      */
     needsDates: boolean;
+    /**
+     * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
+     */
+    bracketSeatCount: number;
 };
 
 /**
@@ -9807,6 +9811,10 @@ export type SportLeagueSeasonCompetitionDto = {
          * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
          */
         needsDates: boolean;
+        /**
+         * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
+         */
+        bracketSeatCount: number;
     }>;
     /**
      * How many of its slots need dates (needsDates).
@@ -9936,6 +9944,10 @@ export type SportLeagueSeasonPhaseDto = {
              * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
              */
             needsDates: boolean;
+            /**
+             * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
+             */
+            bracketSeatCount: number;
         }>;
         /**
          * How many of its slots need dates (needsDates).
@@ -10107,6 +10119,10 @@ export type SportLeagueSeasonDto = {
                  * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
                  */
                 needsDates: boolean;
+                /**
+                 * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
+                 */
+                bracketSeatCount: number;
             }>;
             /**
              * How many of its slots need dates (needsDates).
@@ -10287,6 +10303,10 @@ export type SportLeagueSeasonListResponse = {
                      * Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).
                      */
                     needsDates: boolean;
+                    /**
+                     * How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.
+                     */
+                    bracketSeatCount: number;
                 }>;
                 /**
                  * How many of its slots need dates (needsDates).
@@ -27358,9 +27378,23 @@ export type SportEventSlotTiebreakerResponse = {
 };
 
 /**
- * One seed group of a slot's seats.
+ * One of the Season's teams, which a seat can take.
  */
-export type SlotSeatGroupDto = {
+export type SeasonSlotSeatTeamDto = {
+    /**
+     * The team (ParticipantDto.id).
+     */
+    participantId: string;
+    /**
+     * The team's name.
+     */
+    name: string;
+};
+
+/**
+ * One seed group of a Season slot's seats.
+ */
+export type SeasonSlotSeatGroupDto = {
     /**
      * The seed group: a conference of the competition, or the whole league.
      */
@@ -27369,16 +27403,12 @@ export type SlotSeatGroupDto = {
      * The group's name as the league publishes its bracket: "West", "American League", "League".
      */
     name: string;
-    /**
-     * The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order.
-     */
-    choices: Array<string>;
 };
 
 /**
- * One seat of a slot.
+ * One seat of a Season slot.
  */
-export type SlotSeatDto = {
+export type SeasonSlotSeatDto = {
     /**
      * The Season seat: what a root admin sets.
      */
@@ -27396,25 +27426,21 @@ export type SlotSeatDto = {
      */
     matchNumber: number | null;
     /**
-     * Whether a team holds it.
+     * The team that holds it; null while it is empty.
      */
-    filled: boolean;
-    /**
-     * The field row of the team that holds it; null while it is empty, or while its team is not in the field.
-     */
-    sportEventParticipantId: string | null;
+    participantId: string | null;
 };
 
 /**
- * A slot's bracket seats.
+ * A Season slot's bracket seats, set before or after its event exists.
  */
-export type SlotBracketSeatsDto = {
+export type SeasonSlotBracketSeatsDto = {
     /**
-     * The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id).
+     * The Season slot (SportLeagueSeasonSlotDto.id).
      */
     seasonSlotId: string;
     /**
-     * Whether a root admin can set its seats now: only while the event is a draft.
+     * Whether a root admin can set its seats now: until the event playing the slot is released.
      */
     editable: boolean;
     /**
@@ -27429,10 +27455,19 @@ export type SlotBracketSeatsDto = {
          * The group's name as the league publishes its bracket: "West", "American League", "League".
          */
         name: string;
+    }>;
+    /**
+     * Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).
+     */
+    teams: Array<{
         /**
-         * The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order.
+         * The team (ParticipantDto.id).
          */
-        choices: Array<string>;
+        participantId: string;
+        /**
+         * The team's name.
+         */
+        name: string;
     }>;
     /**
      * Its seats, by group and seed.
@@ -27455,27 +27490,23 @@ export type SlotBracketSeatsDto = {
          */
         matchNumber: number | null;
         /**
-         * Whether a team holds it.
+         * The team that holds it; null while it is empty.
          */
-        filled: boolean;
-        /**
-         * The field row of the team that holds it; null while it is empty, or while its team is not in the field.
-         */
-        sportEventParticipantId: string | null;
+        participantId: string | null;
     }>;
 };
 
-export type SlotBracketSeatsResponse = {
+export type SeasonSlotBracketSeatsResponse = {
     /**
-     * A slot's bracket seats.
+     * A Season slot's bracket seats, set before or after its event exists.
      */
     slot: {
         /**
-         * The Season slot, as the event's slots name it (SportLeagueSeasonSlotDto.id).
+         * The Season slot (SportLeagueSeasonSlotDto.id).
          */
         seasonSlotId: string;
         /**
-         * Whether a root admin can set its seats now: only while the event is a draft.
+         * Whether a root admin can set its seats now: until the event playing the slot is released.
          */
         editable: boolean;
         /**
@@ -27490,10 +27521,19 @@ export type SlotBracketSeatsResponse = {
              * The group's name as the league publishes its bracket: "West", "American League", "League".
              */
             name: string;
+        }>;
+        /**
+         * Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).
+         */
+        teams: Array<{
             /**
-             * The field rows (SportEventParticipantDto.id) a seat of the group can take: the event's active teams in the group's conference, every active team for a league-wide group, in field order.
+             * The team (ParticipantDto.id).
              */
-            choices: Array<string>;
+            participantId: string;
+            /**
+             * The team's name.
+             */
+            name: string;
         }>;
         /**
          * Its seats, by group and seed.
@@ -27516,30 +27556,26 @@ export type SlotBracketSeatsResponse = {
              */
             matchNumber: number | null;
             /**
-             * Whether a team holds it.
+             * The team that holds it; null while it is empty.
              */
-            filled: boolean;
-            /**
-             * The field row of the team that holds it; null while it is empty, or while its team is not in the field.
-             */
-            sportEventParticipantId: string | null;
+            participantId: string | null;
         }>;
     };
 };
 
-export type SetSlotBracketSeatsRequest = {
+export type SetSeasonSlotBracketSeatsRequest = {
     /**
      * The seats to set, each once; seats left out keep their team.
      */
     seats: Array<{
         /**
-         * One of the slot's seats (SlotSeatDto.id).
+         * One of the slot's seats (SeasonSlotSeatDto.id).
          */
         seatId: string;
         /**
-         * One of the seat's group `choices`, or null to empty the seat.
+         * One of the slot's `teams`, or null to empty the seat.
          */
-        sportEventParticipantId: string | null;
+        participantId: string | null;
     }>;
 };
 
@@ -42581,17 +42617,16 @@ export type ChooseEventSlotTiebreakerGameResponses = {
 
 export type ChooseEventSlotTiebreakerGameResponse = ChooseEventSlotTiebreakerGameResponses[keyof ChooseEventSlotTiebreakerGameResponses];
 
-export type GetEventSlotBracketSeatsData = {
+export type GetSeasonSlotBracketSeatsData = {
     body?: never;
     path: {
-        eventId: string;
         seasonSlotId: string;
     };
     query?: never;
-    url: '/api/v1/events/{eventId}/slots/{seasonSlotId}/bracket-seats';
+    url: '/api/v1/events/season-slots/{seasonSlotId}/bracket-seats';
 };
 
-export type GetEventSlotBracketSeatsErrors = {
+export type GetSeasonSlotBracketSeatsErrors = {
     /**
      * Standard API error envelope.
      */
@@ -42606,28 +42641,27 @@ export type GetEventSlotBracketSeatsErrors = {
     404: ErrorEnvelope;
 };
 
-export type GetEventSlotBracketSeatsError = GetEventSlotBracketSeatsErrors[keyof GetEventSlotBracketSeatsErrors];
+export type GetSeasonSlotBracketSeatsError = GetSeasonSlotBracketSeatsErrors[keyof GetSeasonSlotBracketSeatsErrors];
 
-export type GetEventSlotBracketSeatsResponses = {
+export type GetSeasonSlotBracketSeatsResponses = {
     /**
      * Default Response
      */
-    200: SlotBracketSeatsResponse;
+    200: SeasonSlotBracketSeatsResponse;
 };
 
-export type GetEventSlotBracketSeatsResponse = GetEventSlotBracketSeatsResponses[keyof GetEventSlotBracketSeatsResponses];
+export type GetSeasonSlotBracketSeatsResponse = GetSeasonSlotBracketSeatsResponses[keyof GetSeasonSlotBracketSeatsResponses];
 
-export type SetEventSlotBracketSeatsData = {
-    body: SetSlotBracketSeatsRequest;
+export type SetSeasonSlotBracketSeatsData = {
+    body: SetSeasonSlotBracketSeatsRequest;
     path: {
-        eventId: string;
         seasonSlotId: string;
     };
     query?: never;
-    url: '/api/v1/events/{eventId}/slots/{seasonSlotId}/bracket-seats';
+    url: '/api/v1/events/season-slots/{seasonSlotId}/bracket-seats';
 };
 
-export type SetEventSlotBracketSeatsErrors = {
+export type SetSeasonSlotBracketSeatsErrors = {
     /**
      * Standard API error envelope.
      */
@@ -42654,16 +42688,16 @@ export type SetEventSlotBracketSeatsErrors = {
     422: ErrorEnvelope;
 };
 
-export type SetEventSlotBracketSeatsError = SetEventSlotBracketSeatsErrors[keyof SetEventSlotBracketSeatsErrors];
+export type SetSeasonSlotBracketSeatsError = SetSeasonSlotBracketSeatsErrors[keyof SetSeasonSlotBracketSeatsErrors];
 
-export type SetEventSlotBracketSeatsResponses = {
+export type SetSeasonSlotBracketSeatsResponses = {
     /**
      * Default Response
      */
-    200: SlotBracketSeatsResponse;
+    200: SeasonSlotBracketSeatsResponse;
 };
 
-export type SetEventSlotBracketSeatsResponse = SetEventSlotBracketSeatsResponses[keyof SetEventSlotBracketSeatsResponses];
+export type SetSeasonSlotBracketSeatsResponse = SetSeasonSlotBracketSeatsResponses[keyof SetSeasonSlotBracketSeatsResponses];
 
 export type SetEventSlotStatusData = {
     body: SetSeasonSlotStatusRequest;

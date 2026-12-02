@@ -1,12 +1,25 @@
 /**
  * Prisma adapter for a postseason event's bracket seats (#2182): the event's rounds with their
  * Season slots' seats, its competition's seed groups and its field teams' Season conferences, in a
- * fixed number of statements however many rounds and seats it has; and the write that sets seats'
- * teams.
+ * fixed number of statements however many rounds and seats it has; the write that sets seats'
+ * teams; and the teams holding each match of a set of Season slots, by their feed ids.
  */
 
-import type { PrismaClient } from '@prisma/client';
-import type { BracketSeatRepository, BracketSeatTeam, FieldSeed, EventBracketSeats } from '@poolmaster/shared/db';
+import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, FieldSeed, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import { SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
+
+/** A Season seat as the bracket reads it: its team read through the Season team it holds. */
+const SEAT_SELECT = {
+  id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true, seasonTeam: { select: { participantId: true } },
+} as const;
+
+function seatOf(seat: { id: string; seedGroupId: string; seed: number; matchNumber: number | null; startingSideNumber: number | null; seasonTeam: { participantId: string } | null }, slotId: string): BracketSeat {
+  return {
+    seatId: seat.id, slotId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber,
+    participantId: seat.seasonTeam?.participantId ?? null,
+  };
+}
 
 export class PrismaBracketSeatRepository implements BracketSeatRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -27,7 +40,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
                     id: true,
                     pairing: true,
                     definition: { select: { slotKind: true, sportLeagueCompetitionId: true } },
-                    bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true, participantId: true } },
+                    bracketSeats: { select: SEAT_SELECT },
                   },
                 },
               },
@@ -46,14 +59,14 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         orderBy: [{ sportLeagueCompetitionId: 'asc' }, { orderIndex: 'asc' }],
         select: { id: true, name: true, conferenceId: true },
       }),
-      this.prisma.sportLeagueSeasonTeamConference.findMany({
+      this.prisma.sportLeagueSeasonTeam.findMany({
         where: { sportLeagueSeasonId: event.sportLeagueSeasonId, team: { sportEventParticipants: { some: { sportEventId } } } },
         select: { participantId: true, conferenceId: true },
       }),
     ]);
     return {
       rounds: slots.map(({ roundNumber, slot }) => ({ roundNumber, seasonSlotId: slot.id, slotKind: slot.definition.slotKind, pairing: slot.pairing })),
-      seats: slots.flatMap(({ slot }) => slot.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id }))),
+      seats: slots.flatMap(({ slot }) => slot.bracketSeats.map((seat) => seatOf(seat, slot.id))),
       seedGroups,
       teamConferences,
     };
@@ -61,16 +74,125 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
 
   async setTeams(teams: readonly BracketSeatTeam[], seeds: readonly FieldSeed[] = []): Promise<void> {
     if (teams.length === 0 && seeds.length === 0) return;
+    const seasonTeamIdOf = await this.seasonTeamIds(teams);
     // A seat's team is unique on its Season slot, so a swap of two teams clears both before setting either.
     await this.prisma.$transaction([
-      ...(teams.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { participantId: null } })]),
+      ...(teams.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null } })]),
       // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync
-      ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { participantId: team.participantId } })])),
+      ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team) } })])),
       // poolmaster-allow-query-in-loop: one update per distinct seed, a bracket's seeds at most
       ...[...new Set(seeds.map((seed) => seed.seedNumber))].map((seedNumber) => this.prisma.sportEventParticipant.updateMany({
         where: { id: { in: seeds.filter((seed) => seed.seedNumber === seedNumber).map((seed) => seed.sportEventParticipantId) } },
         data: { seedNumber },
       })),
     ]);
+  }
+
+  /**
+   * Each seat's Season team row, by the seat's Season and the team: one read of the seats and one
+   * of their Seasons' teams. A team that is not one of the seat's Season's teams throws: the
+   * service and the feed's rule seat only Season teams.
+   */
+  private async seasonTeamIds(teams: readonly BracketSeatTeam[]): Promise<(team: BracketSeatTeam) => string> {
+    const seated = teams.filter((team) => team.participantId !== null);
+    if (seated.length === 0) return () => { throw new Error('No seat takes a team.'); };
+    const seats = await this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
+      where: { id: { in: seated.map((team) => team.seatId) } },
+      select: { id: true, sportLeagueSeasonId: true },
+    });
+    const seasonOf = new Map(seats.map((seat) => [seat.id, seat.sportLeagueSeasonId]));
+    const rows = await this.prisma.sportLeagueSeasonTeam.findMany({
+      where: { sportLeagueSeasonId: { in: [...new Set(seasonOf.values())] }, participantId: { in: seated.flatMap((team) => (team.participantId === null ? [] : [team.participantId])) } },
+      select: { id: true, sportLeagueSeasonId: true, participantId: true },
+    });
+    const rowsBySeason = new Map<string, Map<string, string>>();
+    for (const row of rows) rowsBySeason.set(row.sportLeagueSeasonId, (rowsBySeason.get(row.sportLeagueSeasonId) ?? new Map<string, string>()).set(row.participantId, row.id));
+    return (team) => {
+      const season = seasonOf.get(team.seatId);
+      const id = season === undefined || team.participantId === null ? undefined : rowsBySeason.get(season)?.get(team.participantId);
+      if (id === undefined) throw new Error(`Participant ${team.participantId ?? 'none'} is not one of seat ${team.seatId}'s Season's teams.`);
+      return id;
+    };
+  }
+
+  async findMatchHolders(sportLeagueSeasonId: string, seasonSlotIds: readonly string[], sportLeagueProviderMappingId: string): Promise<BracketMatchHolder[]> {
+    if (seasonSlotIds.length === 0) return [];
+    // A team's feed id at the provider the league's selected mapping names, as the Season's conference teams are read.
+    const feedIds = { providerMappings: {
+      where: { participantType: PrismaParticipantType.TEAM, provider: { leagues: { some: { sportLeagues: { some: { id: sportLeagueProviderMappingId } } } } } },
+      select: { externalId: true },
+    } };
+    const [seats, matches] = await Promise.all([
+      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
+        where: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] }, matchNumber: { not: null }, seasonTeamId: { not: null } },
+        orderBy: [{ sportLeagueSeasonCompetitionSlotId: 'asc' }, { matchNumber: 'asc' }, { startingSideNumber: 'asc' }],
+        select: { sportLeagueSeasonCompetitionSlotId: true, matchNumber: true, seasonTeam: { select: { team: { select: feedIds } } } },
+      }),
+      this.prisma.sportEventRoundMatch.findMany({
+        where: { sportEventRound: { eventSlot: { sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } } },
+        select: {
+          sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } },
+          sides: { orderBy: { sideNumber: 'asc' }, select: { sportEventParticipant: { select: { participant: { select: feedIds } } } } },
+        },
+      }),
+    ]);
+    // Each slot's seats by their match: a match's two seats, in side order.
+    const seatTeams = new Map<string, Map<number, Array<string | undefined>>>();
+    for (const seat of seats) {
+      if (seat.matchNumber === null) continue;
+      const bySlot = seatTeams.get(seat.sportLeagueSeasonCompetitionSlotId) ?? new Map<number, Array<string | undefined>>();
+      bySlot.set(seat.matchNumber, [...(bySlot.get(seat.matchNumber) ?? []), seat.seasonTeam?.team.providerMappings.at(0)?.externalId]);
+      seatTeams.set(seat.sportLeagueSeasonCompetitionSlotId, bySlot);
+    }
+    const seated = [...seatTeams].flatMap(([seasonSlotId, bySlot]) => [...bySlot.values()].map((teams) => ({ seasonSlotId, teams })));
+    const stored = matches.map((match) => ({
+      seasonSlotId: match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId,
+      teams: match.sides.map((side) => side.sportEventParticipant?.participant.providerMappings.at(0)?.externalId),
+    }));
+    return [...seated, ...stored].flatMap(({ seasonSlotId, teams }) => {
+      const [first, second] = teams;
+      return teams.length === 2 && first !== undefined && second !== undefined ? [{ seasonSlotId, teamFeedIds: [first, second] as const }] : [];
+    });
+  }
+
+  async findForSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats | null> {
+    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({
+      where: { id: seasonSlotId },
+      select: {
+        sportLeagueId: true,
+        sportLeagueSeasonId: true,
+        sportLeagueSeasonCompetitionId: true,
+        definition: { select: { sportLeagueCompetitionId: true } },
+        eventSlot: { select: { sportEvent: { select: { id: true, status: true } } } },
+      },
+    });
+    if (slot === null) return null;
+    const [seats, seedGroups, teams] = await Promise.all([
+      // Every seat of the competition this Season: a team holds one of them at most.
+      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
+        where: { seasonSlot: { sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId } },
+        orderBy: [{ seed: 'asc' }, { id: 'asc' }],
+        select: { ...SEAT_SELECT, sportLeagueSeasonCompetitionSlotId: true },
+      }),
+      this.prisma.sportLeagueCompetitionSeedGroup.findMany({
+        where: { sportLeagueCompetitionId: slot.definition.sportLeagueCompetitionId },
+        orderBy: { orderIndex: 'asc' },
+        select: { id: true, name: true, conferenceId: true },
+      }),
+      this.prisma.sportLeagueSeasonTeam.findMany({
+        where: { sportLeagueSeasonId: slot.sportLeagueSeasonId },
+        orderBy: [{ team: { name: 'asc' } }, { participantId: 'asc' }],
+        select: { participantId: true, conferenceId: true, team: { select: { name: true } } },
+      }),
+    ]);
+    const event = slot.eventSlot?.sportEvent ?? null;
+    return {
+      seasonSlotId,
+      sportLeagueId: slot.sportLeagueId,
+      event: event === null ? null : { id: event.id, isDraft: event.status === SportEventStatus.DRAFT },
+      seats: seats.map((seat) => seatOf(seat, seat.sportLeagueSeasonCompetitionSlotId)),
+      seedGroups,
+      teams: teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId })),
+    };
   }
 }

@@ -402,7 +402,7 @@ Calendar (one real Season)
 SportLeagueSeason ─→ SportLeagueSeasonPhase (status)
  │                  └─ SportLeagueSeasonCompetition (status, champion) ─→ SportLeagueSeasonCompetitionSlot (dates, status, series format)
  ├─→ SportLeagueSeasonParticipantTeam (roster row: one per Season and player; team, position, rating)
- └─→ SportLeagueSeasonTeamConference  (one per Season and team: its conference, and division if any)
+ └─→ SportLeagueSeasonTeam  (the Season's team list, one per Season and team: its conference, and division if any; a bracket seat holds one)
 
 Events (what the feed reports)
 SportEvent (in one Season) ─→ SportEventSlot ─→ SportLeagueSeasonCompetitionSlot   (a slot has at most one event)

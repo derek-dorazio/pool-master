@@ -11,7 +11,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   ParticipantStatus,
   type ProviderCode,
-  type ParticipantType,
+  ParticipantType,
   SportEventStatus,
   eventPlaysMatches,
   type MatchFormat,
@@ -65,6 +65,38 @@ export class IngestionPersistence {
      */
     private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource'>,
   ) {}
+
+  /**
+   * The Season's team list from the league's own teams (#2182, 10h.2c.3), with no event needed: each
+   * team is written as the league's participant through its feed id, then given its Season row with
+   * its conference and division, as an event's field sync does. A bracket's seats are set from this
+   * list, so it exists before any playoff event does. Codes the league has no row for raise the same
+   * findings as there. Nothing for a league whose participants are not teams.
+   */
+  async persistSeasonTeams(
+    teams: readonly ProviderParticipant[],
+    scope: { sportLeagueSeasonId: string; providerId: string },
+  ): Promise<{ created: number; moved: number }> {
+    if (teams.length === 0) return { created: 0, moved: 0 };
+    const season = await this.prisma.sportLeagueSeason.findUnique({
+      where: { id: scope.sportLeagueSeasonId },
+      select: { sportLeague: { select: { id: true, participantType: true } } },
+    });
+    if (season === null || season.sportLeague.participantType !== ParticipantType.TEAM) return { created: 0, moved: 0 };
+    const { sportLeague } = season;
+    const { participantIdByKey } = await this.persistParticipants(teams, { id: sportLeague.id, participantType: sportLeague.participantType });
+    const written = await writeSeasonTeamConferences(this.prisma, {
+      sportLeagueId: sportLeague.id,
+      sportLeagueSeasonId: scope.sportLeagueSeasonId,
+      providerSourceId: scope.providerId,
+      teams: teams.flatMap((participant) => {
+        const participantId = participantIdByKey.get(providerKey(participant));
+        return participantId === undefined ? [] : [{ participantId, participant }];
+      }),
+    });
+    if (written.findings.length > 0) await this.findings?.raiseOfSource(scope.providerId, written.findings);
+    return { created: written.created, moved: written.moved };
+  }
 
   /**
    * Upserts the event's participants by external ID through the provider mapping table, within

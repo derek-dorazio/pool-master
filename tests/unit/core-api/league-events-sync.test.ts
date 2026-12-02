@@ -11,11 +11,16 @@ import {
   ProviderSyncKind,
   ProviderSyncRunStatus,
   JobTrigger,
-  type SportLeague, ProviderEventIdKind } from '@poolmaster/shared/domain';
+  Sport,
+  SportEventParticipantStatus,
+  type SportLeague,
+  ProviderEventIdKind,
+} from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderEventDetailsChange, ProviderSeasonImport } from '../../../packages/core-api/src/modules/events/service';
+import type { ProviderParticipant } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -61,6 +66,8 @@ function build(options: {
   /** Each league's Seasons, by league id; omitted, `seasonsOf()` for every league. */
   seasons?: Map<string, SyncableSportLeagueSeason[]>;
   listSeasonEvents?: ListSeasonEvents;
+  /** The league's teams its provider lists; none when omitted. */
+  teams?: ProviderParticipant[];
   importProviderSeason?: jest.Mock;
   keepProviderEventsCurrent?: jest.Mock;
   /** False leaves queued jobs waiting until the test drains the runner. */
@@ -76,6 +83,10 @@ function build(options: {
   const seasonSchedule = {
     listSeasonEvents: options.listSeasonEvents
       ?? jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>(async (sportLeagueId, providerSeasonId) => [providerEvent(`${sportLeagueId}-${providerSeasonId}`)]),
+    listLeagueTeams: jest.fn(async (_sportLeagueId: string): Promise<ProviderParticipant[]> => options.teams ?? []),
+  };
+  const seasonTeams = {
+    persistSeasonTeams: jest.fn(async (_teams: readonly ProviderParticipant[], _scope: { sportLeagueSeasonId: string; providerId: string }) => ({ created: 0, moved: 0 })),
   };
   const sportEvents = {
     importProviderSeason: options.importProviderSeason
@@ -109,6 +120,7 @@ function build(options: {
     sportLeagues,
     seasons,
     seasonSchedule,
+    seasonTeams,
     sportEvents,
     findings,
     syncRuns,
@@ -123,7 +135,7 @@ function build(options: {
     sleep: () => Promise.resolve(),
   });
   if (options.wakes !== false) queue.wakes(runner);
-  return { sync, runner, jobs, syncRuns, seasonSchedule, sportEvents, findings, logger };
+  return { sync, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, logger };
 }
 
 /** A lease renewal for a try that still holds its claim. */
@@ -279,6 +291,43 @@ describe('LeagueEventsSync', () => {
   });
 
   describe('the job', () => {
+    it('reads the league\'s teams once and writes them as the current Season\'s team list before its slate, so seats can be set with no event yet, and writes none into the next Season', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const teams: ProviderParticipant[] = [{ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE, metadata: {} }];
+      const order: string[] = [];
+      const { sync, seasonSchedule, seasonTeams } = build({
+        leagues: [nba],
+        seasons,
+        teams,
+        listSeasonEvents: jest.fn(async (_sportLeagueId: string, providerSeasonId: string) => { order.push(`slate ${providerSeasonId}`); return []; }),
+      });
+      seasonTeams.persistSeasonTeams.mockImplementation(async (_teams, scope) => { order.push(`teams ${scope.sportLeagueSeasonId}`); return { created: 0, moved: 0 }; });
+
+      await sync.run({ sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(seasonSchedule.listLeagueTeams.mock.calls).toEqual([[nba.id]]);
+      expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written, scope]) => [written, scope])).toEqual([
+        [teams, { sportLeagueSeasonId: own.current.id, providerId: nba.selectedProviderMapping?.providerId }],
+        [[], { sportLeagueSeasonId: own.next.id, providerId: nba.selectedProviderMapping?.providerId }],
+      ]);
+      expect(order).toEqual([`teams ${own.current.id}`, 'slate 2026', `teams ${own.next.id}`, 'slate 2027']);
+    });
+
+    it('reads and writes no teams when an admin syncs a past Season by its id, so the provider\'s teams of today never land in it', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const nba = syncedLeague(seasons, { name: 'NBA' }, own);
+      const { sync, seasonSchedule, seasonTeams } = build({ leagues: [nba], seasons, teams: [] });
+
+      await sync.run({ sportLeagueId: nba.id, sportLeagueSeasonId: own.last.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(seasonSchedule.listSeasonEvents.mock.calls.map(([, providerSeasonId]) => providerSeasonId)).toEqual(['2025']);
+      expect(seasonSchedule.listLeagueTeams).not.toHaveBeenCalled();
+      expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written]) => written)).toEqual([[]]);
+    });
+
     it('imports and keeps current the current Season\'s and each later Season\'s provider events, asked for by the provider\'s Season id, the import first; last Season is not read', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();

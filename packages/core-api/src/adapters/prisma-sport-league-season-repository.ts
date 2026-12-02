@@ -143,7 +143,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           },
           select: SEASON_SLOT_SELECT,
         });
-        await copyBracketSeats(tx, input.sportLeagueId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId }]);
+        await copyBracketSeats(tx, input.sportLeagueId, input.sportLeagueSeasonId, [{ id: created.id, sportLeagueCompetitionSlotId: input.slotDefinitionId }]);
         return created;
       });
     } catch (error) {
@@ -281,7 +281,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         })),
         select: { id: true, sportLeagueCompetitionSlotId: true },
       });
-      await copyBracketSeats(tx, sportLeagueId, created);
+      await copyBracketSeats(tx, sportLeagueId, sportLeagueSeasonId, created);
       const codeByDefinition = new Map(input.creates.map((create) => [create.slotDefinitionId, create.code]));
       const links = [
         ...input.links,
@@ -361,6 +361,7 @@ function conferenceTeamsOf(conference: { seasonTeams: Array<{ team: { providerMa
 async function copyBracketSeats(
   tx: Prisma.TransactionClient,
   sportLeagueId: string,
+  sportLeagueSeasonId: string,
   seasonSlots: ReadonlyArray<{ id: string; sportLeagueCompetitionSlotId: string }>,
 ): Promise<void> {
   if (seasonSlots.length === 0) return;
@@ -375,6 +376,7 @@ async function copyBracketSeats(
       sportLeagueCompetitionId: seat.sportLeagueCompetitionId,
       sportLeagueCompetitionSlotId: seat.sportLeagueCompetitionSlotId,
       sportLeagueSeasonCompetitionSlotId: slot.id,
+      sportLeagueSeasonId,
       definitionSeatId: seat.id,
       seedGroupId: seat.seedGroupId,
       seed: seat.seed,

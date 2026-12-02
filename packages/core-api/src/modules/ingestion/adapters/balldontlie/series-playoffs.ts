@@ -18,7 +18,6 @@ import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference
 import { CompetitionStatusState, eventStatusOf, GAME_STATE_BY_STATUS, hasStarted, isDone, PROGRESS_BY_STATE } from './competition-status';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { ProviderSeasonType, providerSlotCode, slotPlaysOf } from './provider-slot-codes';
 
 /** One league's playoffs, as the shared mapping needs it. */
 export interface PlayoffsLeague {
@@ -88,9 +87,8 @@ export interface PlayoffSeriesGame {
   gameNumber: number;
 }
 
-/** One series: its round and its games, numbered in the order they start (#2007). */
+/** One series: its games, numbered in the order they start (#2007). */
 export interface PlayoffSeries {
-  round: number;
   games: PlayoffSeriesGame[];
 }
 
@@ -102,28 +100,18 @@ function seriesGameOne(series: Pick<PlayoffSeries, 'games'>): PlayoffGame {
 }
 
 /**
- * Every series the games make, each with its round, earliest first. The vendor marks a game as
- * postseason but names no round, so a series' round is worked out from the bracket: a team's
- * first series is round 1, and each later series is one round past the later of its two teams'
- * previous series. A team with a bye into round 2 (MLB's top seeds) meets a
- * round 1 winner, so its series is still round 2. Two teams meet in one series a postseason.
+ * Every series the games make, earliest first: two teams meet in one series a postseason, so a
+ * series is the games between the same two teams. The vendor names no round, and none is worked
+ * out here: the events sync places a series by the bracket match its two teams hold (#2182).
  */
-function playoffSeries(games: readonly PlayoffGame[]): PlayoffSeries[] {
+function seriesOf(games: readonly PlayoffGame[]): PlayoffSeries[] {
   const byPair = new Map<string, PlayoffGame[]>();
   for (const game of games) byPair.set(pairOf(game), [...(byPair.get(pairOf(game)) ?? []), game]);
-  const series = [...byPair.values()]
+  return [...byPair.values()]
     .map((seriesGames) => [...seriesGames].sort((left, right) => left.start - right.start || left.id - right.id))
-    .sort((left, right) => left[0].start - right[0].start || pairOf(left[0]).localeCompare(pairOf(right[0])));
-  const lastRoundOf = new Map<number, number>();
-  return series.map((seriesGames) => {
+    .sort((left, right) => left[0].start - right[0].start || pairOf(left[0]).localeCompare(pairOf(right[0])))
     // Sorted by start above: the series' games numbered in the order they are played.
-    const games = seriesGames.map((game, index) => ({ game, gameNumber: index + 1 }));
-    const { home, away } = seriesGameOne({ games });
-    const round = 1 + Math.max(lastRoundOf.get(home.id) ?? 0, lastRoundOf.get(away.id) ?? 0);
-    lastRoundOf.set(home.id, round);
-    lastRoundOf.set(away.id, round);
-    return { round, games };
-  });
+    .map((seriesGames) => ({ games: seriesGames.map((game, index) => ({ game, gameNumber: index + 1 })) }));
 }
 
 /**
@@ -132,11 +120,10 @@ function playoffSeries(games: readonly PlayoffGame[]): PlayoffSeries[] {
  * (#2182): the slate finds a series' match by its two teams, never by the feed.
  */
 export function toPlayoffSeriesGames(games: readonly PlayoffGame[]): ProviderScheduledGame[] {
-  return playoffSeries(games).map((series) => {
+  return seriesOf(games).map((series) => {
     const first = seriesGameOne(series);
     return {
       games: series.games.map(({ game, gameNumber }) => ({ providerGameId: String(game.id), gameNumber })),
-      roundNumber: series.round,
       homeTeamExternalId: participantFeedId(first.home.id),
       awayTeamExternalId: participantFeedId(first.away.id),
       scheduledAt: new Date(first.start),
@@ -185,11 +172,18 @@ export function toPlayoffsEvent(league: PlayoffsLeague, season: number, games: r
     endDate: new Date(Math.max(...times)),
     status,
     fieldLocked: status !== 'SCHEDULED' && status !== 'POSTPONED',
-    // The vendor names no round, so a game's code takes its series' round in the bracket (`playoffSeries`).
-    providerSlots: slotPlaysOf(playoffSeries(games).flatMap((series) => series.games.map(({ game }) => ({
-      code: providerSlotCode(ProviderSeasonType.POSTSEASON, series.round),
-      start: game.start,
-    })))),
+    // The vendor names no round, so a series' play has no code, only its two teams: the events sync
+    // places it in the slot of the bracket match they hold (#2182).
+    providerSlots: seriesOf(games).map((series) => {
+      const first = seriesGameOne(series);
+      const times = series.games.map(({ game }) => game.start);
+      return {
+        code: null,
+        startsAt: new Date(Math.min(...times)),
+        endsAt: new Date(Math.max(...times)),
+        teams: [participantFeedId(first.home.id), participantFeedId(first.away.id)],
+      };
+    }),
   };
 }
 
@@ -227,7 +221,7 @@ export function toPlayoffsFieldParticipants(league: PlayoffsLeague, games: reado
 
 /** Each game's teams, state, score and number in its series, for the GAME live-score category. */
 export function toPlayoffsGameScoreUpdates(games: readonly PlayoffGame[]): GameScoreUpdate[] {
-  const numberOf = new Map(playoffSeries(games).flatMap((series) => series.games.map(({ game, gameNumber }) => [game, gameNumber] as const)));
+  const numberOf = new Map(seriesOf(games).flatMap((series) => series.games.map(({ game, gameNumber }) => [game, gameNumber] as const)));
   return games.flatMap((game) => {
     if (game.state === CompetitionStatusState.UNKNOWN) return [];
     const gameNumber = numberOf.get(game);

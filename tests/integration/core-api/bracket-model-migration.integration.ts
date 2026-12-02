@@ -109,7 +109,7 @@ describe('postseason bracket seats (migration 034500)', () => {
     });
     expect(seasonSlots.length).toBeGreaterThan(0);
     expect(seasonSlots.filter((slot) => slot._count.bracketSeats !== slot.definition._count.bracketSeats)).toEqual([]);
-    expect(await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.count({ where: { participantId: { not: null } } })).toBe(0);
+    expect(await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.count({ where: { seasonTeamId: { not: null } } })).toBe(0);
   });
 
   it('copies a definition\'s seats onto a Season slot made for it, as they stand on the definition', async () => {
@@ -123,14 +123,14 @@ describe('postseason bracket seats (migration 034500)', () => {
     try {
       const copies = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
         where: { sportLeagueSeasonCompetitionSlotId: created.slot.id },
-        select: { seed: true, matchNumber: true, startingSideNumber: true, participantId: true, seedGroup: { select: { code: true } } },
+        select: { seed: true, matchNumber: true, startingSideNumber: true, seasonTeamId: true, seedGroup: { select: { code: true } } },
         orderBy: { matchNumber: 'asc' },
       });
       expect(copies).toEqual([
-        { seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: null, seedGroup: { code: 'AL' } },
-        { seed: 2, matchNumber: 2, startingSideNumber: 1, participantId: null, seedGroup: { code: 'AL' } },
-        { seed: 1, matchNumber: 3, startingSideNumber: 1, participantId: null, seedGroup: { code: 'NL' } },
-        { seed: 2, matchNumber: 4, startingSideNumber: 1, participantId: null, seedGroup: { code: 'NL' } },
+        { seed: 1, matchNumber: 1, startingSideNumber: 1, seasonTeamId: null, seedGroup: { code: 'AL' } },
+        { seed: 2, matchNumber: 2, startingSideNumber: 1, seasonTeamId: null, seedGroup: { code: 'AL' } },
+        { seed: 1, matchNumber: 3, startingSideNumber: 1, seasonTeamId: null, seedGroup: { code: 'NL' } },
+        { seed: 2, matchNumber: 4, startingSideNumber: 1, seasonTeamId: null, seedGroup: { code: 'NL' } },
       ]);
     } finally {
       await prisma.sportLeagueSeasonCompetitionSlot.delete({ where: { id: created.slot.id } });

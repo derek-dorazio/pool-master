@@ -106,6 +106,55 @@ export interface ProviderSlotMatches<Slot extends SyncSeasonSlot> {
   unplaced: ProviderSlotPlay[];
 }
 
+/** A match of a Season slot and the feed ids of the two teams holding it (#2182). */
+export interface SlotMatchHolder {
+  seasonSlotId: string;
+  teamFeedIds: readonly [string, string];
+}
+
+/**
+ * Codes each game whose feed names no place for it by the bracket (#2182): a game between two
+ * teams is the match's whose two sides they are, and takes the code of that match's slot. The
+ * feed's series playoffs name no round, so their games are placed here, never by counting rounds.
+ * The games coded for one slot become its one play, from the first game's start to the last's.
+ * A game no match holds yet (a later round's before its winners are advanced), or that two slots'
+ * matches would both hold, keeps no code and goes on to be placed by date or left unplaced.
+ */
+export function codePlaysByBracket(
+  plays: readonly ProviderSlotPlay[],
+  holders: readonly SlotMatchHolder[],
+  slots: readonly SyncSeasonSlot[],
+): ProviderSlotPlay[] {
+  if (holders.length === 0) return [...plays];
+  const codeOf = new Map(slots.flatMap((slot) => (slot.providerCode === null ? [] : [[slot.seasonSlotId, slot.providerCode] as const])));
+  const holds = (holder: SlotMatchHolder, teams: readonly string[]) =>
+    teams.length === 2 && holder.teamFeedIds.every((team) => teams.includes(team)) && teams.every((team) => holder.teamFeedIds.includes(team));
+  const left: ProviderSlotPlay[] = [];
+  /** The games coded here, by their code: one play a slot, from its first game to its last. */
+  const byCode = new Map<string, ProviderSlotPlay[]>();
+  for (const play of plays) {
+    const teams = play.teams;
+    const codes = play.code !== null || teams === undefined ? new Set<string>() : new Set(holders.flatMap((holder) => {
+      const code = holds(holder, teams) ? codeOf.get(holder.seasonSlotId) : undefined;
+      return code === undefined ? [] : [code];
+    }));
+    const [code] = codes;
+    if (codes.size !== 1) left.push(play);
+    else byCode.set(code, [...(byCode.get(code) ?? []), play]);
+  }
+  const coded = [...byCode].map(([code, games]) => {
+    const gameIds = games.flatMap((game) => game.gameIds ?? []);
+    // The slot's play is its games' span; their teams were only how it was found.
+    return {
+      code,
+      startsAt: new Date(Math.min(...games.map((game) => game.startsAt.getTime()))),
+      endsAt: new Date(Math.max(...games.map((game) => game.endsAt.getTime()))),
+      ...(gameIds.length > 0 && { gameIds }),
+    };
+  });
+  return [...left, ...coded].sort((one, other) => one.startsAt.getTime() - other.startsAt.getTime());
+}
+
 /**
  * Matches each play to the Season slot whose PROVIDER_CODE mapping names its code, or that a
  * tournament of that code was linked to by name. A code names at most one slot (the mappings'

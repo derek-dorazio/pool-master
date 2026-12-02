@@ -39,6 +39,7 @@ import {
   nextSlotToStart,
   pairingNeedsSeeds,
   matchProviderSlots,
+  codePlaysByBracket,
   placeSlotsByName,
   providerSourceIdOf,
   type ProviderSlotPlay,
@@ -70,6 +71,7 @@ import {
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
+import type { BracketSeatService } from './bracket-seat-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, providerEventRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
@@ -250,6 +252,8 @@ export interface SportEventServiceDeps {
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
+  /** The teams holding each bracket match, which place a game the feed names no round for (#2182). */
+  seats: Pick<BracketSeatService, 'matchHolders'>;
   lifecycle: Pick<EventLifecycleService, 'applySportEventStatusTransition' | 'sportEventRescheduledJobs'>;
   /** A new start moves the event's contests' entry reminders (#1170). */
   contests: Pick<ContestRepository, 'recheckReminders'>;
@@ -401,6 +405,7 @@ export class SportEventService {
     const playedSessionTypes = new Set(sessionTypes);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
     const slots = named.slots;
+    const providerEvents = await this.placeByBracket(input, slots);
     // A provider event's games can reach several competitions, each with its own event (#2154).
     const linkedIdsByExternalId = new Map<string, string[]>();
     for (const event of linkedEvents) {
@@ -447,7 +452,7 @@ export class SportEventService {
     const unplaced: ProviderSeasonImport['unplaced'] = [];
     /** Slots an event of this slate takes, so a second provider event cannot take one too. */
     const taken = new Set(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.seasonSlotId])));
-    for (const providerEvent of input.providerEvents) {
+    for (const providerEvent of providerEvents) {
       const { externalId, name } = providerEvent;
       const linkedIds = linkedIdsByExternalId.get(externalId) ?? [];
       /**
@@ -589,6 +594,22 @@ export class SportEventService {
       ...written.flatMap(({ event }, index) => (editionNames[index] === null ? [] : [[event.id, editionNames[index]] as const])),
     ]);
     return { created, skipped, unmatched: [...unmatched.values()], placed, unplaced, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents };
+  }
+
+  /**
+   * Codes each game the feed names no round for by the bracket (#2182): a series playoffs' game
+   * takes the slot of the match its two teams hold, a first-round match by its seats and a later
+   * one by its stored sides. One read, and none when no game lacks a code.
+   */
+  private async placeByBracket<Event extends ProviderEventDetail>(
+    { sportLeagueSeasonId, sportLeagueProviderMappingId, providerEvents }: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly Event[] },
+    slots: readonly SyncSeasonSlot[],
+  ): Promise<Event[]> {
+    const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.code === null && play.teams?.length === 2));
+    const coded = slots.filter((slot) => slot.providerCode !== null);
+    if (!uncoded || coded.length === 0) return [...providerEvents];
+    const holders = await this.deps.seats.matchHolders(sportLeagueSeasonId, coded.map((slot) => slot.seasonSlotId), sportLeagueProviderMappingId);
+    return providerEvents.map((providerEvent) => ({ ...providerEvent, providerSlots: codePlaysByBracket(providerEvent.providerSlots, holders, coded) }));
   }
 
   /**

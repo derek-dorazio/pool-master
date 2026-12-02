@@ -62,6 +62,8 @@ function setup() {
       ...NO_PICKS_ON_EVENT,
       contests: { recheckReminders: async () => undefined },
     }),
+    // No bracket seats in these tests: a game with no code is placed by date or left unplaced.
+    seats: { matchHolders: async () => [] },
     lifecycle,
     contests: { recheckReminders: async () => undefined },
     now: () => NOW,
