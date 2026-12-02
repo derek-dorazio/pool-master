@@ -615,7 +615,7 @@ describe('the covered Season slots past their end with no Games (#2383)', () => 
         return new PrismaSyncDueWorkReader(getAppPrisma());
       },
       call: (reader) => reader.findCoveredSlotsWithoutGames({ leagues, now: NOW }),
-      rowsShown: (slots) => slots,
+      rowsShown: (slots) => slots.length,
     });
   });
 });
