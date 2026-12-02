@@ -1736,28 +1736,28 @@ model Participant {
 
   // Enriched profile fields (Plan 05)
   /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
-  firstName        String?                 @map("first_name")
+  firstName    String?                 @map("first_name")
   /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
-  lastName         String?                 @map("last_name")
+  lastName     String?                 @map("last_name")
   /// No sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
-  shortName        String?                 @map("short_name") @db.VarChar(100)
+  shortName    String?                 @map("short_name") @db.VarChar(100)
   /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
-  nationality      String?                 @db.VarChar(10)
+  nationality  String?                 @db.VarChar(10)
   /// A team's abbreviation as its feed sends it (KC, LAL), for compact screens (#2025). Null for a
   /// player and for a team its feed gives none. A player's team and position are their roster row's.
   /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
-  abbreviation     String?                 @db.VarChar(10)
+  abbreviation String?                 @db.VarChar(10)
   /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (participant edit). Write: SYNCED.
-  status           PrismaParticipantStatus @default(ACTIVE)
+  status       PrismaParticipantStatus @default(ACTIVE)
   /// HEALTHY at creation; no sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
-  injuryStatus     Json                    @default("{\"status\": \"HEALTHY\"}") @map("injury_status")
+  injuryStatus Json                    @default("{\"status\": \"HEALTHY\"}") @map("injury_status")
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
   /// the one participant a provider-synced league takes without a feed id. It joins only a test
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.
   /// Source: ADMIN (test participant). Write: ONCE.
-  isTestData       Boolean                 @default(false) @map("is_test_data")
+  isTestData   Boolean                 @default(false) @map("is_test_data")
 
   sportLeague            SportLeague                           @relation(fields: [sportLeagueId], references: [id])
   providerMappings       ParticipantProviderMapping[]
@@ -3960,6 +3960,13 @@ enum PrismaEventGrouping {
   EVENT_PER_SLOT
 }
 
+/// Where a competition's field comes from (#2182, 10h.2d): the feed's teams, or the teams seated on
+/// its Season seats. Mirrors the domain `CompetitionFieldSource`.
+enum PrismaCompetitionFieldSource {
+  FEED
+  SEATS
+}
+
 /// Where a Season's slot is in play (#2003, plan §2). CANCELLED is set from the feed or by a root
 /// admin (slice 14). Mirrors the domain `SeasonSlotStatus`.
 enum PrismaSeasonSlotStatus {
@@ -4040,38 +4047,44 @@ model SportLeaguePhase {
 /// named only in a POSTSEASON_CONFERENCE phase (#2052).
 /// Definitive for: a competition within a phase, and how its slots group into events.
 model SportLeagueCompetition {
-  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                 String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId      String              @map("sport_league_id") @db.Uuid
+  sportLeagueId      String                       @map("sport_league_id") @db.Uuid
   /// Source: FK (SportLeaguePhase). Write: ONCE.
-  sportLeaguePhaseId String              @map("sport_league_phase_id") @db.Uuid
+  sportLeaguePhaseId String                       @map("sport_league_phase_id") @db.Uuid
   /// The phase's value, carried here by the composite key to the phase so the database can check
   /// that only a POSTSEASON_CONFERENCE competition names a conference. Load-bearing: never set
   /// apart from the phase, which the key forbids anyway.
   /// Source: COPY (SportLeaguePhase.phase). Write: ONCE.
-  leaguePhase        PrismaLeaguePhase   @map("league_phase")
+  leaguePhase        PrismaLeaguePhase            @map("league_phase")
   /// The conference whose tournament or title game this is (#2052): only that conference's teams
   /// are placed in it. Optional, and only in a POSTSEASON_CONFERENCE phase: NCAA football's
   /// CONFERENCE_CHAMPIONSHIPS spans every conference and names none.
   /// Source: FK (SportLeagueConference). Write: ONCE.
-  conferenceId       String?             @map("conference_id") @db.Uuid
+  conferenceId       String?                      @map("conference_id") @db.Uuid
   /// A readable key unique in the league (REGULAR, CFP), typed into migrations; nothing builds or
   /// parses it.
   /// Source: MIGRATION. Write: ONCE.
-  code               String              @db.VarChar(64)
+  code               String                       @db.VarChar(64)
   /// Its place among its phase's competitions, from 1.
   /// Source: MIGRATION. Write: ONCE.
-  orderIndex         Int                 @map("order_index")
+  orderIndex         Int                          @map("order_index")
   /// The league's own proper name for it (College Football Playoff, Bowl Games), which names the
   /// event the sync makes for it (#2154). Null: the event takes the provider event's name.
   /// Source: MIGRATION. Write: ONCE.
-  name               String?             @db.VarChar(100)
+  name               String?                      @db.VarChar(100)
   /// Whether its Season slots make one event or one each (#2182), set by migration and read when
   /// the season import creates events from the feed's games.
   /// Source: MIGRATION. Write: ONCE.
-  eventGrouping      PrismaEventGrouping @map("event_grouping")
-  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  eventGrouping      PrismaEventGrouping          @map("event_grouping")
+  /// Where this competition's field comes from (#2182, 10h.2d). FEED: the feed's
+  /// teams are the field. SEATS: the teams a root admin seats are (the CFP), so a seat write adds
+  /// or removes the seated team's field row, and the events sync makes an event's rows from its
+  /// seats. On the competition, not the league, since one feed league holds both kinds.
+  /// Source: MIGRATION. Write: ONCE.
+  fieldSource        PrismaCompetitionFieldSource @map("field_source")
+  createdAt          DateTime                     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
 
   sportLeague        SportLeague                       @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
   /// The composite key keeps the competition in a phase of its own league, with the phase's value.

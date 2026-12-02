@@ -79,6 +79,10 @@ export const enUS = {
       ONE_EVENT: 'One event',
       EVENT_PER_SLOT: 'An event per slot',
     },
+    CompetitionFieldSource: {
+      FEED: 'From the feed',
+      SEATS: 'From the seats',
+    },
     ProviderEventIdKind: {
       EVENT: 'An event',
       SEASON_SLATE: 'A Season slate',

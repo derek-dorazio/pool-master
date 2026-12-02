@@ -336,6 +336,51 @@ describe('SportEventParticipantService — changing the field', () => {
   });
 });
 
+describe('SportEventParticipantService.followSeats — a seats-fed draft\'s field is its seated teams (10h.2d)', () => {
+  it('adds each seated team the field lacks and removes each team no seat holds, in one write each way with one leaderboard rebuild', async () => {
+    const { store, service, sport, event } = setup(Sport.FOOTBALL);
+    const [oregon, ohioState, texas] = ['Oregon', 'Ohio State', 'Texas'].map((name) => store.addParticipant(sport.id, name));
+    store.addToField(event.id, ohioState.id);
+    store.addToField(event.id, texas.id);
+
+    const result = await service.followSeats(event.id, new Set([oregon.id, ohioState.id]));
+
+    expect(result).toEqual({ added: 1, removed: 1, kept: 0 });
+    expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([oregon.id, ohioState.id].sort());
+    expect(store.backgroundJobs).toEqual([eventRebuildJob(event.id)]);
+  });
+
+  it('removes only the teams it is told may leave, so one slot\'s seat write never takes off a team another slot is still to seat', async () => {
+    const { store, service, sport, event } = setup(Sport.FOOTBALL);
+    const [seated, unseatedByWrite, otherSlots] = ['Seated', 'Unseated', 'Other slot'].map((name) => store.addParticipant(sport.id, name));
+    for (const team of [seated, unseatedByWrite, otherSlots]) store.addToField(event.id, team.id);
+
+    const result = await service.followSeats(event.id, new Set([seated.id]), new Set([unseatedByWrite.id]));
+
+    expect(result).toEqual({ added: 0, removed: 1, kept: 0 });
+    expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([seated.id, otherSlots.id].sort());
+  });
+
+  it('keeps an unseated team\'s row while a pick or a bracket side holds it, and writes nothing when the field already is the seats', async () => {
+    const { store, service, sport, event } = setup(Sport.FOOTBALL);
+    const [seated, picked, sided] = ['Seated', 'Picked', 'Sided'].map((name) => store.addParticipant(sport.id, name));
+    store.addToField(event.id, seated.id);
+    const pickedRow = store.addToField(event.id, picked.id);
+    const sidedRow = store.addToField(event.id, sided.id);
+    store.picksByEntry.set(pickedRow.id, 1);
+    store.matchRows.push(legacyMatch({
+      id: 'match-1', sportEventId: event.id, roundNumber: 1, slot: roundSlot(SlotKind.ROUND_OF_16), matchNumber: 1,
+      homeSportEventParticipantId: sidedRow.id, awaySportEventParticipantId: null, isNeutralSite: false,
+    }));
+
+    const result = await service.followSeats(event.id, new Set([seated.id]));
+
+    expect(result).toEqual({ added: 0, removed: 0, kept: 2 });
+    expect(store.field.filter((entry) => entry.sportEventId === event.id)).toHaveLength(3);
+    expect(store.backgroundJobs).toEqual([]);
+  });
+});
+
 // A bracket's upset bonus reads seeds as they stood at release, so release locks them there (#698).
 describe('SportEventParticipantService — seeds on a released bracket', () => {
   it('refuses a seed change on a released basketball event (409 SPORT_EVENT_SEEDS_LOCKED), writing nothing', async () => {

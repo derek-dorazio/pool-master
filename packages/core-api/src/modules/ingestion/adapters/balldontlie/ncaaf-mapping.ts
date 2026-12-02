@@ -2,15 +2,11 @@
  * Pure mappings from BALLDONTLIE's college football responses to the provider port's shapes, for
  * the College Football Playoff (#1496). No I/O.
  *
- * PoolMaster's CFP event is one season's playoff bracket (`ncaaf-2025-cfp`, played December 2025
- * to January 2026). The vendor's games carry no postseason flag, bowl name, round or venue, so
- * the adapter names no place for any game: each game is a play with no code and its two teams, and
- * the events sync places it in the Season slot whose date window holds its kickoff (#2012), taking
- * the slot's dates only from games between two of the seeds on the event's field. The windows are the
- * schedule's own dates, held as data on each Season's slots; a game no window holds (a regular
- * season game, another bowl) is not synced. The GAME writer links a game only to the bracket
- * match whose two teams it has, and the field is the seeds the admin places, so a bowl between two
- * other schools in a playoff round's window links to nothing.
+ * The vendor's games carry no postseason flag, bowl name, round or venue, so the adapter reads a
+ * season's whole slate as one event, named by the vendor's season id (#2182, 10h.2d), and names no
+ * place for any game: each game is a play with no code and its two teams. The events sync places
+ * them (#2372): a CFP game links to the bracket match whose two seated sides it has, and a bowl or
+ * title game to the slot a root admin confirmed for it. A game nothing places is not synced.
  *
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
@@ -32,27 +28,7 @@ export const NCAAF_TEAMS_PATH = '/ncaaf/v1/teams';
  * The name a season's slate is listed by: the vendor names none. The events the sync makes from it
  * are each named by their competition (#2154): the College Football Playoff, the bowl games.
  */
-export function ncaafSlateName(scope: CfpScope): string {
-  return `College football ${String(scope.season)} season`;
-}
-
-/** One season's College Football Playoff, by the year its season starts. */
-export interface CfpScope {
-  season: number;
-}
-
-const SCOPE_ID_PATTERN = /^ncaaf-(\d{4})-cfp$/;
-
-export function cfpScopeId(scope: CfpScope): string {
-  return `ncaaf-${String(scope.season)}-cfp`;
-}
-
-/** The scope an event id names, or null when it names no College Football Playoff. */
-export function parseCfpScope(eventId: string): CfpScope | null {
-  const match = SCOPE_ID_PATTERN.exec(eventId);
-  return match ? { season: Number(match[1]) } : null;
-}
-
+const slateName = (season: number) => `College football ${String(season)} season`;
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -66,19 +42,19 @@ const gameName = (game: NcaafGame) => `game ${game.id === undefined ? '(no id)' 
 
 /**
  * One event for a season's games, which must be at least one: the season's whole slate, since the
- * vendor marks no playoff game. Each game is a play with no code, which the events sync places by
- * the Season slots' date windows (#2012). The slate is the season's every game, so the event is
- * complete once they all are.
+ * vendor marks no playoff game. It is the Season's slate, named by the vendor's season id (#2182,
+ * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id. Each game is a play with no code and
+ * its two teams. The slate is the season's every game, so the event is complete once they all are.
  */
-export function toCfpEvent(scope: CfpScope, games: readonly NcaafGame[]): SportEvent {
+export function toNcaafSeasonEvent(season: number, games: readonly NcaafGame[]): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, NCAAF_GAMES_PATH, gameName(game), 'date')));
   const status = eventStatusOf(games.map((game) => PROGRESS_BY_STATE[game.status_state]), true);
   return {
-    externalId: cfpScopeId(scope),
-    idKind: ProviderEventIdKind.EVENT,
+    externalId: String(season),
+    idKind: ProviderEventIdKind.SEASON_SLATE,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.FOOTBALL,
-    name: ncaafSlateName(scope),
+    name: slateName(season),
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     status,
@@ -113,10 +89,7 @@ export function toNcaafScheduledGames(games: readonly NcaafGame[]): ProviderSche
   });
 }
 
-/**
- * A game's home and visiting teams by their feed ids: a window takes its dates only from games
- * between seeds (#2012).
- */
+/** A game's home and visiting teams by their feed ids. */
 function teamFeedIdsOf(game: NcaafGame): [home: string, visitor: string] {
   const name = gameName(game);
   return [
@@ -139,9 +112,9 @@ export function toNcaafTeamParticipant(team: NcaafTeam, path: string): ProviderP
 }
 
 /**
- * The teams playing the games, each once, in the order they first appear. The event's field is the
- * seeds the admin places: an event placed by date window takes no team from its feed onto its field
- * (#1715), so these only refresh the rows already there.
+ * The teams playing the games, each once, in the order they first appear. The CFP's field is its
+ * seated teams (its competition's field comes from seats, 10h.2d), so these only refresh the rows
+ * already there.
  */
 export function teamsOfGames(games: readonly NcaafGame[]): ProviderParticipant[] {
   const field = new Map<string, ProviderParticipant>();
