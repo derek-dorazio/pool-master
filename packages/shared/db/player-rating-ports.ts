@@ -24,7 +24,7 @@ export interface RatingLeague {
 export interface RatingRosterRow {
   rosterRowId: string;
   participantId: string;
-  teamParticipantId: string;
+  teamId: string;
   baselineRating: number;
   /** As stored now, so only a changed rating is written. */
   rating: number | null;
@@ -34,7 +34,7 @@ export interface RatingRosterRow {
 /** One of a Game's sides held by a TEAM participant. */
 export interface RatingWindowSide {
   sportEventRoundMatchSideId: string;
-  teamParticipantId: string;
+  teamId: string;
 }
 
 /** A completed Game of a completed, non-test Season slot, with the teams that played it. */

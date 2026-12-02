@@ -1,6 +1,7 @@
 /**
- * The roster sync (#2025) against real Postgres: the league's current Season's roster rows, written
- * from a feed's roster through the Prisma repository, with the players they name. Only the provider
+ * The roster sync (#2025, #2337) against real Postgres: the league's current Season's roster rows,
+ * each naming its team's row in the Season's team list, written from a feed's roster through the
+ * Prisma repository, with the players they name. Only the provider
  * is stood in for. No mocks of the database.
  */
 import { expect } from '@jest/globals';
@@ -13,6 +14,7 @@ import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/sr
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
 import { expectSameStatementCount } from '../query-scaling';
+import { fixtureSeasonId } from '../../support/event-edition';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -25,7 +27,10 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-/** A synced football league of the test's own: a current Season, QB (eligible) and K (not), both mapped, and the Chiefs mapped from feed id 17. */
+/**
+ * A synced football league of the test's own: a current Season, QB (eligible) and K (not), both
+ * mapped, and the Chiefs mapped from feed id 17 with their row in the Season's team list.
+ */
 async function rosteredLeague() {
   const prisma = getPrisma();
   const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Roster Sync ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
@@ -42,6 +47,7 @@ async function rosteredLeague() {
   await prisma.participantProviderMapping.create({
     data: { participantId: chiefs.id, sportLeagueId: league.id, participantType: ParticipantType.TEAM, providerId: provider.id, externalId: '17' },
   });
+  await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: chiefs.id } });
   return { league, seasonId, chiefs, providerId: provider.id };
 }
 
@@ -60,10 +66,14 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), trigger: JobTrigger.SCHEDULE }), findings };
 }
 
-const rowsOf = (sportLeagueSeasonId: string) => getPrisma().sportLeagueSeasonParticipantTeam.findMany({
+const rowsOf = async (sportLeagueSeasonId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({
   where: { sportLeagueSeasonId },
-  select: { player: { select: { name: true, participantType: true } }, team: { select: { name: true } }, position: { select: { code: true } }, lastSeenAt: true },
+  select: { player: { select: { name: true, participantType: true } }, seasonTeam: { select: { sportLeagueSeasonId: true, team: { select: { name: true } } } }, position: { select: { code: true } }, lastSeenAt: true },
   orderBy: { player: { name: 'asc' } },
+})).map(({ seasonTeam, ...row }) => {
+  // A row's team is always one of its own Season's teams.
+  expect(seasonTeam.sportLeagueSeasonId).toBe(sportLeagueSeasonId);
+  return { ...row, team: seasonTeam.team };
 });
 
 describe('the roster sync', () => {
@@ -136,9 +146,24 @@ describe('the roster sync', () => {
     expect(findings.raiseUnmappedParticipants).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ externalId: '50', name: 'Pat Doe\'s team' }] }));
   });
 
-  it('refuses to write a roster row whose team is not a TEAM participant of the league', async () => {
-    const { league, seasonId, providerId } = await rosteredLeague();
+  it('leaves off a player whose team is mapped but has no row in the Season\'s team list, writes no team row, and raises an unmapped participant finding for it', async () => {
+    const { league, seasonId, chiefs } = await rosteredLeague();
     const prisma = getPrisma();
+    await prisma.sportLeagueSeasonTeam.deleteMany({ where: { participantId: chiefs.id } });
+    const { run, findings } = rosterSync(() => [{ externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }]);
+
+    await run(league.id);
+
+    expect(await rowsOf(seasonId)).toEqual([]);
+    expect(await prisma.sportLeagueSeasonTeam.count({ where: { sportLeagueId: league.id } })).toBe(0);
+    expect(findings.raiseUnmappedParticipants).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ externalId: '17', name: 'Kansas City Chiefs' }] }));
+  });
+
+  it('refuses to write a roster row naming another Season\'s team row', async () => {
+    const { league, seasonId, chiefs, providerId } = await rosteredLeague();
+    const prisma = getPrisma();
+    const earlierSeasonId = await fixtureSeasonId(prisma, league.id, 2020);
+    const earlierChiefs = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: chiefs.id }, select: { id: true } });
     const player = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Pat Doe', participantType: ParticipantType.INDIVIDUAL } });
     const position = await prisma.sportLeaguePosition.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'QB' } });
 
@@ -148,12 +173,12 @@ describe('the roster sync', () => {
       providerId,
       newPlayers: [],
       renamedPlayers: [],
-      newRows: [{ participantId: player.id, teamParticipantId: player.id, sportLeaguePositionId: position.id }],
+      newRows: [{ participantId: player.id, seasonTeamId: earlierChiefs.id, sportLeaguePositionId: position.id }],
       movedRows: [],
       seenPlayerIds: [player.id],
       seenAt: new Date(),
       jobs: [],
-    })).rejects.toThrow('TEAM participant');
+    })).rejects.toThrow(/sport_league_season_participant_teams_season_team_fkey|Foreign key constraint/);
     expect(await rowsOf(seasonId)).toEqual([]);
   });
 

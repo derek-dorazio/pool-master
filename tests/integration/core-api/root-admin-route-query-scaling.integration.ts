@@ -488,10 +488,11 @@ async function seedRosteredParticipantOverviews(participants: number) {
   if (currentSeasonId === null) throw new Error('A test sport league starts with a current Season.');
   const team = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Rostered Team ${suffix}`, participantType: 'TEAM' } });
   const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: sportLeague.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
+  const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, participantId: team.id }, select: { id: true } });
   for (let index = 0; index < participants; index += 1) {
     const player = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Rostered Player ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
     await prisma.sportLeagueSeasonParticipantTeam.create({
-      data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, participantId: player.id, teamParticipantId: team.id, sportLeaguePositionId: position.id, lastSeenAt: new Date() },
+      data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, participantId: player.id, seasonTeamId: seasonTeam.id, sportLeaguePositionId: position.id, lastSeenAt: new Date() },
     });
   }
   return { sportLeagueId: sportLeague.id, rootAdmin: await createTestUser({ isRootAdmin: true }) };

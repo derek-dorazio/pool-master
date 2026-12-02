@@ -6,9 +6,10 @@
  * worked out from the clock.
  *
  * Each player the feed lists becomes a roster row naming their team and position by id:
- * - the team is the TEAM participant of the league the feed's team id is mapped to. A team id no
- *   team is mapped from skips the player and raises one UNMAPPED_PARTICIPANT finding per league,
- *   Provider and id, which mapping the team resolves;
+ * - the team is the Season's team row (#2337) of the TEAM participant the feed's team id is mapped
+ *   to. A team id no team is mapped from, or whose team has no row in the Season's team list,
+ *   skips the player and raises one UNMAPPED_PARTICIPANT finding per league, Provider and id; the
+ *   roster never makes a team or its Season row;
  * - the position is the league's position whose provider code is the feed's, and only one whose
  *   players can be picked into a field (`isFieldEligible`). A code with no row is not one of the
  *   league's positions (the provider codes are inclusion only), and a player with none, or with an
@@ -68,7 +69,7 @@ export interface RosterSyncCounts {
   rowsChanged: number;
   /** Players left off: no eligible position of the league. */
   notEligible: number;
-  /** Players left off: their team is not mapped. */
+  /** Players left off: their team is not mapped, or not one of the Season's teams. */
   teamUnmapped: number;
 }
 
@@ -171,8 +172,9 @@ export class LeagueRosterSync {
     const movedRows: RosterRowWrite[] = [];
     const seenPlayerIds: string[] = [];
     for (const { player, teamExternalId, sportLeaguePositionId } of placed) {
-      const teamParticipantId = ids.teamIdByExternalId.get(teamExternalId);
-      if (teamParticipantId === undefined) {
+      // A team with no row in the Season's team list is unmapped here: the roster writes no team (#2337).
+      const seasonTeamId = ids.seasonTeamIdByExternalId.get(teamExternalId);
+      if (seasonTeamId === undefined) {
         unmappedTeams.set(teamExternalId, player.teamName ?? `${player.name}'s team`);
         continue;
       }
@@ -182,9 +184,9 @@ export class LeagueRosterSync {
       // poolmaster-allow-name-match: a rename check of the player found by their feed id, not a lookup
       else if (known.name !== player.name) renamedPlayers.push({ participantId, name: player.name });
       const row = ids.rowByPlayerId.get(participantId);
-      if (row === undefined) newRows.push({ participantId, teamParticipantId, sportLeaguePositionId });
-      else if (row.teamParticipantId !== teamParticipantId || row.sportLeaguePositionId !== sportLeaguePositionId) {
-        movedRows.push({ participantId, teamParticipantId, sportLeaguePositionId });
+      if (row === undefined) newRows.push({ participantId, seasonTeamId, sportLeaguePositionId });
+      else if (row.seasonTeamId !== seasonTeamId || row.sportLeaguePositionId !== sportLeaguePositionId) {
+        movedRows.push({ participantId, seasonTeamId, sportLeaguePositionId });
       }
       seenPlayerIds.push(participantId);
     }
@@ -215,7 +217,7 @@ export class LeagueRosterSync {
       providerSourceId: league.providerSourceId,
       participants: [...unmappedTeams].map(([externalId, name]) => ({ externalId, name })),
     });
-    const teamUnmapped = placed.filter((entry) => !ids.teamIdByExternalId.has(entry.teamExternalId)).length;
+    const teamUnmapped = placed.filter((entry) => !ids.seasonTeamIdByExternalId.has(entry.teamExternalId)).length;
     return {
       listed: players.length,
       rostered: seenPlayerIds.length,

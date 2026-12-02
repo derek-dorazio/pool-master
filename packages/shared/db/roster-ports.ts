@@ -16,19 +16,22 @@ export interface RosterPositionCode {
 export interface RosterIds {
   /** The Provider row the code names: the one new players' mappings are keyed to. */
   providerId: string;
-  /** Each of the feed's team ids that a TEAM participant of the league is mapped from, to that team. */
-  teamIdByExternalId: Map<string, string>;
+  /**
+   * Each of the feed's team ids that a TEAM participant of the league is mapped from, to that
+   * team's row in the Season's team list (#2337); a team with no row there is not in it.
+   */
+  seasonTeamIdByExternalId: Map<string, string>;
   /** Each of the feed's player ids that an individual participant of the league is mapped from, to that player. */
   playerByExternalId: Map<string, { participantId: string; name: string }>;
   /** The Season's roster rows of those players, by player. */
-  rowByPlayerId: Map<string, { teamParticipantId: string; sportLeaguePositionId: string }>;
+  rowByPlayerId: Map<string, { seasonTeamId: string; sportLeaguePositionId: string }>;
 }
 
 /** One roster's writes, in one transaction. */
-/** One player's roster row: their team and position by id. */
+/** One player's roster row: their Season team row and position by id. */
 export interface RosterRowWrite {
   participantId: string;
-  teamParticipantId: string;
+  seasonTeamId: string;
   sportLeaguePositionId: string;
 }
 

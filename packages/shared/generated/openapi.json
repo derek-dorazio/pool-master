@@ -17892,10 +17892,10 @@
               "null"
             ],
             "properties": {
-              "teamParticipantId": {
+              "teamId": {
                 "type": "string",
                 "format": "uuid",
-                "description": "The player's team: a TEAM participant of the league."
+                "description": "The player's team (ParticipantDto.id), a TEAM participant of the league, as their Season's team list names it."
               },
               "teamName": {
                 "type": "string",
@@ -17971,7 +17971,7 @@
               }
             },
             "required": [
-              "teamParticipantId",
+              "teamId",
               "teamName",
               "positionCode",
               "lastSeenAt",
@@ -18083,10 +18083,10 @@
                     "null"
                   ],
                   "properties": {
-                    "teamParticipantId": {
+                    "teamId": {
                       "type": "string",
                       "format": "uuid",
-                      "description": "The player's team: a TEAM participant of the league."
+                      "description": "The player's team (ParticipantDto.id), a TEAM participant of the league, as their Season's team list names it."
                     },
                     "teamName": {
                       "type": "string",
@@ -18162,7 +18162,7 @@
                     }
                   },
                   "required": [
-                    "teamParticipantId",
+                    "teamId",
                     "teamName",
                     "positionCode",
                     "lastSeenAt",

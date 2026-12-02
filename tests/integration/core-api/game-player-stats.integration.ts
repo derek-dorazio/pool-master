@@ -22,6 +22,7 @@ import { freshEventEdition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { seasonTeamIdOf } from '../../support/season-team';
 import { oneEventSlotId } from '../../support/test-slots';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -83,8 +84,9 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
   await prisma.participantProviderMapping.createMany({
     data: roster.map((player, index) => ({ participantId: player.id, sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId: String(100 + index) })),
   });
+  const chiefsSeasonTeamId = await seasonTeamIdOf(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: chiefs.id });
   await prisma.sportLeagueSeasonParticipantTeam.createMany({
-    data: roster.map((player) => ({ sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id, teamParticipantId: chiefs.id, sportLeaguePositionId: position.id, lastSeenAt: new Date() })),
+    data: roster.map((player) => ({ sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id, seasonTeamId: chiefsSeasonTeamId, sportLeaguePositionId: position.id, lastSeenAt: new Date() })),
   });
   return { league, games, chiefs, bills, roster };
 }
@@ -203,7 +205,9 @@ describe('a Game\'s box score', () => {
     const { sync, findings } = boxScoreSync(() => [line]);
     await sync.syncGames(league.id, games.map((game) => game.id));
     // Traded to the Bills after the Game: the roster and the feed's line now name the Bills, the other side.
-    await getPrisma().sportLeagueSeasonParticipantTeam.updateMany({ where: { participantId: roster[0].id }, data: { teamParticipantId: bills.id } });
+    const rosterRow = await getPrisma().sportLeagueSeasonParticipantTeam.findFirstOrThrow({ where: { participantId: roster[0].id }, select: { sportLeagueSeasonId: true } });
+    const billsSeasonTeamId = await seasonTeamIdOf(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: rosterRow.sportLeagueSeasonId, participantId: bills.id });
+    await getPrisma().sportLeagueSeasonParticipantTeam.updateMany({ where: { participantId: roster[0].id }, data: { seasonTeamId: billsSeasonTeamId } });
     findings.raiseOfSource.mockClear();
     line = { ...line, teamExternalId: TEAM_FEED_IDS[1], stats: [{ stat: SportStat.PASSING_YARDS, value: 301 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 1 }] };
 
@@ -326,7 +330,7 @@ async function rosterRaven(sportLeagueId: string, externalId: string) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const player = await prisma.participant.create({ data: { sportLeagueId, name: 'Raven 0', participantType: ParticipantType.INDIVIDUAL } });
   await prisma.participantProviderMapping.create({ data: { participantId: player.id, sportLeagueId, participantType: ParticipantType.INDIVIDUAL, providerId: provider.id, externalId } });
-  await prisma.sportLeagueSeasonParticipantTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: season.id, participantId: player.id, teamParticipantId: ravens.id, sportLeaguePositionId: position.id, lastSeenAt: new Date() } });
+  await prisma.sportLeagueSeasonParticipantTeam.create({ data: { sportLeagueId, sportLeagueSeasonId: season.id, participantId: player.id, seasonTeamId: await seasonTeamIdOf(prisma, { sportLeagueId, sportLeagueSeasonId: season.id, participantId: ravens.id }), sportLeaguePositionId: position.id, lastSeenAt: new Date() } });
 }
 
 /** A league for the week's contest, with a squad's commissioner, as the contest's home. */
