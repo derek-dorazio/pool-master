@@ -1,0 +1,145 @@
+/**
+ * The games a root admin confirms on a Season slot (#2349). A game whose feed names no place for it
+ * (college football's bowls and conference title games) is placed only explicitly, never by its
+ * date: a root admin, or the skill through the same API, confirms each slot's games from the
+ * published schedule, choosing from the Season's own feed games. The slot's window only proposes
+ * games. The events sync then places exactly the confirmed games, and never moves one.
+ */
+
+import type { FastifyBaseLogger } from 'fastify';
+import type { SeasonSlotGameChoices, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import { SportEventError } from './errors';
+
+export interface SeasonSlotGamesServiceDeps {
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotGameChoices' | 'setSlotGames'>;
+  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>;
+  logger?: FastifyBaseLogger;
+}
+
+/** One of the Season's feed games with no code, as a root admin chooses it for a slot. */
+export interface SeasonSlotGameChoice {
+  /** The provider's id for the game. */
+  gameId: string;
+  startsAt: Date;
+  /** Its teams by the provider's feed id, named where the team is one of the Season's. */
+  teams: Array<{ feedId: string; name: string | null }>;
+  /** The Season slot it is confirmed on; null while it is on none. */
+  seasonSlotId: string | null;
+  /** Whether the slot's window holds its start: a proposal, never a placement. */
+  proposed: boolean;
+}
+
+/** A Season slot's confirmed games and the Season's feed games it can take. */
+export interface SeasonSlotGames {
+  seasonSlotId: string;
+  /** Whether the league's provider places the slot by confirmation: only such a slot takes games here. */
+  confirmable: boolean;
+  /** Whether a root admin can change its games now: a confirmable slot, until the event playing it is released. */
+  editable: boolean;
+  window: { startsAt: Date; endsAt: Date } | null;
+  /** The Season's feed games with no code, by start; none for a slot that is not confirmable. */
+  games: SeasonSlotGameChoice[];
+}
+
+export class SeasonSlotGamesService {
+  constructor(private readonly deps: SeasonSlotGamesServiceDeps) {}
+
+  /**
+   * A Season slot's games with the Season's feed games it can take, read from the provider now.
+   * 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for
+   * the Season; a provider failure as the events sync's.
+   */
+  async slotGames(seasonSlotId: string): Promise<SeasonSlotGames> {
+    const choices = await this.readSlot(seasonSlotId);
+    const feedGames = choices.confirmable ? await this.feedGames(choices) : [];
+    return viewOf(choices, feedGames, choices.confirmed);
+  }
+
+  /**
+   * A root admin confirms the games a Season slot holds (#2349): the slot keeps exactly these, and a
+   * listed game confirmed on another slot moves here. The events sync then places them, and the
+   * field sync makes the slot's event's Matches from them. 404 as `slotGames`; 409
+   * SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, and
+   * SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or the event playing the
+   * slot a listed game is confirmed on; 422
+   * SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season's feed games with no code.
+   */
+  async setSlotGames(seasonSlotId: string, gameIds: readonly string[], userId: string): Promise<SeasonSlotGames> {
+    const choices = await this.readSlot(seasonSlotId);
+    if (!choices.confirmable || choices.provider === null) {
+      throw new SportEventError(`Season slot ${seasonSlotId} is placed by its provider's codes or seats, not by confirmed games.`, 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES', 409);
+    }
+    if (choices.event !== null && !choices.event.isDraft) {
+      throw new SportEventError(`Sport event ${choices.event.id} has been released, so its games are locked.`, 'SPORT_EVENT_GAMES_LOCKED', 409);
+    }
+    // A listed game confirmed on another slot would leave that slot's event: never a released one's.
+    const lockedElsewhere = [...new Set(gameIds)].filter((gameId) => {
+      const slotId = choices.confirmed.get(gameId);
+      return slotId !== undefined && slotId !== seasonSlotId && choices.lockedSlotIds.has(slotId);
+    });
+    if (lockedElsewhere.length > 0) {
+      throw new SportEventError(`Games ${lockedElsewhere.join(', ')} are confirmed on a slot whose event has been released, so they are locked there.`, 'SPORT_EVENT_GAMES_LOCKED', 409);
+    }
+    const feedGames = await this.feedGames(choices);
+    const known = new Set(feedGames.map((game) => game.gameId));
+    const listed = [...new Set(gameIds)];
+    const unknown = listed.filter((gameId) => !known.has(gameId));
+    if (unknown.length > 0) {
+      this.deps.logger?.warn({ seasonSlotId, unknown }, 'Refused a root admin\'s slot games: not the Season\'s feed games');
+      throw new SportEventError(`Games ${unknown.join(', ')} are not games of the Season's feed with no place of their own.`, 'SEASON_SLOT_GAME_NOT_IN_FEED', 422);
+    }
+    await this.deps.seasons.setSlotGames({
+      sportLeagueId: choices.sportLeagueId,
+      sportLeagueProviderMappingId: choices.provider.sportLeagueProviderMappingId,
+      seasonSlotId,
+      externalIds: listed,
+    });
+    this.deps.logger?.info({ action: 'events.seasonSlotGames.set', seasonSlotId, userId, gameIds: listed }, 'A root admin confirmed a Season slot\'s games');
+    const confirmed = new Map([...choices.confirmed].filter(([gameId, slotId]) => slotId !== seasonSlotId && !listed.includes(gameId)));
+    for (const gameId of listed) confirmed.set(gameId, seasonSlotId);
+    return viewOf(choices, feedGames, confirmed);
+  }
+
+  private async readSlot(seasonSlotId: string): Promise<SeasonSlotGameChoices> {
+    const choices = await this.deps.seasons.findSlotGameChoices(seasonSlotId);
+    if (choices === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    return choices;
+  }
+
+  /** The Season's feed games with no code, one per provider game id, by start. */
+  private async feedGames(choices: SeasonSlotGameChoices): Promise<Array<{ gameId: string; startsAt: Date; teams: readonly string[] }>> {
+    const providerSeasonId = choices.provider?.providerSeasonId ?? null;
+    if (providerSeasonId === null) {
+      throw new SportEventError(`The provider has no id for Season slot ${choices.seasonSlotId}'s Season.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
+    }
+    const providerEvents = await this.deps.seasonSchedule.listSeasonEvents(choices.sportLeagueId, providerSeasonId);
+    const games = new Map<string, { gameId: string; startsAt: Date; teams: readonly string[] }>();
+    for (const play of providerEvents.flatMap((providerEvent) => providerEvent.providerSlots)) {
+      if (play.code !== null) continue;
+      for (const gameId of play.gameIds ?? []) games.set(gameId, { gameId, startsAt: play.startsAt, teams: play.teams ?? [] });
+    }
+    return [...games.values()].sort((one, other) => one.startsAt.getTime() - other.startsAt.getTime() || one.gameId.localeCompare(other.gameId));
+  }
+}
+
+function viewOf(
+  choices: SeasonSlotGameChoices,
+  feedGames: ReadonlyArray<{ gameId: string; startsAt: Date; teams: readonly string[] }>,
+  confirmed: ReadonlyMap<string, string>,
+): SeasonSlotGames {
+  const { window } = choices;
+  return {
+    seasonSlotId: choices.seasonSlotId,
+    confirmable: choices.confirmable,
+    editable: choices.confirmable && (choices.event === null || choices.event.isDraft),
+    window,
+    games: feedGames.map((game) => ({
+      gameId: game.gameId,
+      startsAt: game.startsAt,
+      teams: game.teams.map((feedId) => ({ feedId, name: choices.teamNames.get(feedId) ?? null })),
+      seasonSlotId: confirmed.get(game.gameId) ?? null,
+      proposed: window !== null && game.startsAt >= window.startsAt && game.startsAt < window.endsAt,
+    })),
+  };
+}

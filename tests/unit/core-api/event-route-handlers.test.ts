@@ -84,7 +84,7 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   seasonSlotId: 'slot-1',
   editable: true,
   sportEventId: EVENT_ID,
-  groups: [{ id: 'group-1', name: 'League' }],
+  groups: [{ id: 'group-1', name: 'League', conferenceId: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],
   seats: [{ id: 'seat-1', seedGroupId: 'group-1', seed: 1, matchNumber: 1, participantId: 'p1' }],
   providerSeeds: ProviderPlayoffSeeds.SENT,
@@ -138,6 +138,7 @@ function fakes() {
       seasonSlotSeats: fn(SEASON_SLOT_SEATS),
       setSeasonSlotSeats: fn(SEASON_SLOT_SEATS),
       loadProviderSeeds: fn(SEASON_SLOT_SEATS),
+      setSeasonTeams: fn([{ participantId: 'p1', name: 'Aces', conferenceId: 'conf-1', divisionId: null }]),
     },
   };
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
@@ -151,6 +152,7 @@ function fakes() {
     eventOverviews,
     slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
     slotStatuses,
+    slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
   });
   return { services, ingestion, leaderboards, eventOverviews, slotStatuses, handlers };
 }
@@ -601,6 +603,16 @@ describe('a Season slot\'s bracket seats', () => {
     for (const answer of [set, loaded]) {
       expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1', providerSeeds: ProviderPlayoffSeeds.SENT, seats: [expect.objectContaining({ id: 'seat-1', participantId: 'p1' })] }) });
     }
+  });
+
+  it('answers a root admin\'s Season teams with every team of the Season, written as the signed-in root admin', async () => {
+    const { handlers, services } = fakes();
+    const teams = [{ participantId: 'p1', conferenceId: 'conf-1', divisionId: null }];
+
+    const answer = await callHandler(handlers.setSeasonTeams, stubRequest({ params: { sportLeagueSeasonId: 'season-1' }, body: { teams }, authUser: admin }));
+
+    expect(services.seats.setSeasonTeams).toHaveBeenCalledWith('season-1', teams, admin.userId);
+    expect(answer.body).toEqual({ teams: [{ participantId: 'p1', name: 'Aces', conferenceId: 'conf-1', divisionId: null }] });
   });
 
   it('refuses a load from the provider with no one signed in rather than record a blank actor', async () => {

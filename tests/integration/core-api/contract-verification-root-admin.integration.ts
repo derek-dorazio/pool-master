@@ -1122,6 +1122,19 @@ describe('Contract verification (root admin)', () => {
       expect(notYetRes.statusCode).toBe(422);
       expect(ErrorEnvelopeSchema.parse(notYetRes.json()).error.code).toBe('EVENT_SYNC_KIND_UNAVAILABLE');
 
+      // A completed event's field sync past its league's correction window (#2357): refused,
+      // queuing nothing, since it would write today's Season facts into an old event.
+      const oldEvent = await syncedEvent('contract-old-event', SportEventStatus.COMPLETED);
+      await getPrisma().sportEvent.update({ where: { id: oldEvent.id }, data: { endDate: new Date('2025-01-05T00:00:00.000Z') } });
+      const oldFieldRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/ingestion/events/${oldEvent.id}/sync`,
+        headers: withoutJsonBodyHeaders(rootAdmin.headers),
+        payload: { kinds: ['FIELD'] },
+      });
+      expect([oldFieldRes.statusCode, ErrorEnvelopeSchema.parse(oldFieldRes.json()).error.code]).toEqual([422, 'EVENT_SYNC_KIND_UNAVAILABLE']);
+      await expect(getPrisma().backgroundJob.count({ where: { sportEventId: oldEvent.id } })).resolves.toBe(0);
+
       const inactivateMissingLeagueRes = await getApp().inject({
         method: 'POST',
         url: '/api/v1/leagues/00000000-0000-0000-0000-000000000000/inactivate',

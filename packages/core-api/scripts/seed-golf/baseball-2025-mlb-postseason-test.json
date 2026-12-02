@@ -59,72 +59,84 @@
           "key": "mlb-milwaukee-brewers",
           "name": "Milwaukee Brewers",
           "countryCode": "US",
+          "conference": "NL",
           "ranking": 1
         },
         {
           "key": "mlb-philadelphia-phillies",
           "name": "Philadelphia Phillies",
           "countryCode": "US",
+          "conference": "NL",
           "ranking": 2
         },
         {
           "key": "mlb-toronto-blue-jays",
           "name": "Toronto Blue Jays",
           "countryCode": "CA",
+          "conference": "AL",
           "ranking": 3
         },
         {
           "key": "mlb-new-york-yankees",
           "name": "New York Yankees",
           "countryCode": "US",
+          "conference": "AL",
           "ranking": 4
         },
         {
           "key": "mlb-los-angeles-dodgers",
           "name": "Los Angeles Dodgers",
           "countryCode": "US",
+          "conference": "NL",
           "ranking": 5
         },
         {
           "key": "mlb-chicago-cubs",
           "name": "Chicago Cubs",
           "countryCode": "US",
+          "conference": "NL",
           "ranking": 6
         },
         {
           "key": "mlb-seattle-mariners",
           "name": "Seattle Mariners",
           "countryCode": "US",
+          "conference": "AL",
           "ranking": 7
         },
         {
           "key": "mlb-san-diego-padres",
           "name": "San Diego Padres",
           "countryCode": "US",
+          "conference": "NL",
           "ranking": 8
         },
         {
           "key": "mlb-boston-red-sox",
           "name": "Boston Red Sox",
           "countryCode": "US",
+          "conference": "AL",
           "ranking": 9
         },
         {
           "key": "mlb-cleveland-guardians",
           "name": "Cleveland Guardians",
           "countryCode": "US",
+          "conference": "AL",
           "ranking": 10
         },
         {
           "key": "mlb-detroit-tigers",
           "name": "Detroit Tigers",
           "countryCode": "US",
+          "conference": "AL",
           "ranking": 11
         },
         {
           "key": "mlb-cincinnati-reds",
           "name": "Cincinnati Reds",
           "countryCode": "US",
+          "conference": "NL",
           "ranking": 12
         }
       ],

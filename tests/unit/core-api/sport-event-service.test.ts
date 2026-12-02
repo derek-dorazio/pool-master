@@ -6,6 +6,7 @@ import { BackgroundJobType, EventGrouping, SlotKind, SlotWindowStatus, Sport, Sp
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
+import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -591,7 +592,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect(seeded.slotsNeedingDates).toEqual(['FINAL']);
   });
 
-  it('makes no event that crosses competitions: a slate reaching the bowls and the CFP makes the CFP event on the CFP slot alone, and once the bowls are covered they get an event of their own, named for their competition, while the linked CFP event never takes the bowls slot (#2154)', async () => {
+  it('makes no event that crosses competitions: a slate reaching the bowls and the CFP makes the CFP event on the CFP slot alone, and the bowls an event of their own, named for their competition, only once their games are confirmed, while the linked CFP event never takes the bowls slot (#2154, #2349)', async () => {
     const { store, service, sportLeague } = setup();
     const kickoff = slate[0].startDate;
     const around = { startsAt: new Date(kickoff.getTime() - 60_000), endsAt: new Date(kickoff.getTime() + 60_000), status: SlotWindowStatus.CONFIRMED };
@@ -602,19 +603,18 @@ describe('SportEventService.importProviderSeason', () => {
     store.competitionNames.set('bowls-competition', 'Bowl Games');
     store.slotCompetitions.set(firstRound, 'cfp-competition');
     for (const competition of ['bowls-competition', 'cfp-competition']) store.competitionGroupings.set(competition, EventGrouping.ONE_EVENT);
-    store.templateCoveredSlotIds.delete(bowls);
     const seasonOf = (...teams: string[][]) => ({
       ...providerEvent('ncaaf-2026', 'College Football Playoff', null, kickoff, kickoff),
-      providerSlots: teams.map((pair, index) => ({ code: null, startsAt: new Date(kickoff.getTime() + index * 3_600_000), endsAt: new Date(kickoff.getTime() + index * 3_600_000), teams: pair })),
+      providerSlots: teams.map((pair, index) => ({ code: null, startsAt: new Date(kickoff.getTime() + index * 3_600_000), endsAt: new Date(kickoff.getTime() + index * 3_600_000), teams: pair, gameIds: [`game-${index}`] })),
     });
 
     const made = await service.importProviderSeason(importOf(sportLeague, [seasonOf(['1', '2'], ['8', '9'])]));
 
-    expect(made.created.map(({ slots }) => slots.map((slot) => slot.id))).toEqual([[firstRound]]);
-    expect(made.created.map(({ event }) => event.name)).toEqual(['College Football Playoff']);
-    store.templateCoveredSlotIds.add(bowls);
+    // Nothing is confirmed on the bowls, so their window places no game and makes no event.
+    expect(made.created.map(({ event, slots }) => [event.name, slots.map((slot) => slot.id)])).toEqual([['College Football Playoff', [firstRound]]]);
+    expect(made.unplaced).toHaveLength(2);
+    store.placedGameIds.set(bowls, ['game-0', 'game-1']);
     const again = await service.importProviderSeason(importOf(sportLeague, [seasonOf(['1', '2'], ['8', '9'])]));
-    // Before the seeds are placed both games are the bowls' (the CFP's window places the event, not the game).
     expect(store.seasonSlots.find((slot) => slot.id === bowls)).toEqual(expect.objectContaining({ startsAt: kickoff, endsAt: new Date(kickoff.getTime() + 3_600_000) }));
     expect(again.created.map(({ event, slots }) => [event.name, slots.map((slot) => slot.id)])).toEqual([['Bowl Games', [bowls]]]);
     const cfpEventId = made.created[0].event.id;
@@ -623,7 +623,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect([...again.eventNames.values()]).toEqual(['Bowl Games']);
   });
 
-  it('gives a linked event that holds no slot yet to the playoff its slate reaches, not to the rest of the phase, though a bowl kicks off first (#2154)', async () => {
+  it('gives a linked event that holds no slot yet to the playoff its slate reaches, not to the rest of the phase, though a confirmed bowl kicks off first (#2154, #2349)', async () => {
     const { store, service, sportLeague } = setup();
     const kickoff = slate[0].startDate;
     const later = new Date(kickoff.getTime() + 3_600_000);
@@ -631,12 +631,13 @@ describe('SportEventService.importProviderSeason', () => {
     const bowls = store.addWindowSlot(sportLeague, 'BOWLS', { startsAt: new Date(kickoff.getTime() - 60_000), endsAt: new Date(kickoff.getTime() + 86_400_000), status: SlotWindowStatus.CONFIRMED });
     store.restOfPhaseSlotIds.add(bowls);
     store.slotCompetitions.set(bowls, 'bowls-competition');
+    store.placedGameIds.set(bowls, ['bowl']);
     const linked = store.addEvent({ sportLeagueId: sportLeague.id, providerRef: { providerId: FEED, externalId: 'ncaaf-2026' } });
     const season = {
       ...providerEvent('ncaaf-2026', 'College football 2026 season', null, kickoff, later),
       providerSlots: [
-        { code: null, startsAt: kickoff, endsAt: kickoff, teams: ['8', '9'] },
-        { code: null, startsAt: later, endsAt: later, teams: ['1', '2'] },
+        { code: null, startsAt: kickoff, endsAt: kickoff, teams: ['8', '9'], gameIds: ['bowl'] },
+        { code: null, startsAt: later, endsAt: later, teams: ['1', '2'], gameIds: ['quarterfinal'] },
       ],
     };
 
@@ -646,7 +647,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.created.map(({ slots }) => slots.map((slot) => slot.id))).toEqual([[bowls]]);
   });
 
-  it('records the provider games the bowls hold, and lets a quarterfinal go from the bowls once its seeds are on the CFP field, so the bowls never keep a CFP game (#2154)', async () => {
+  it('writes no placement of its own and never moves a confirmed game: a quarterfinal confirmed on the bowls stays there once its seeds are on the CFP field, and is reported (#2349)', async () => {
     const { store, service, sportLeague } = setup();
     const kickoff = slate[0].startDate;
     const around = { startsAt: new Date(kickoff.getTime() - 60_000), endsAt: new Date(kickoff.getTime() + 60_000), status: SlotWindowStatus.CONFIRMED };
@@ -654,6 +655,7 @@ describe('SportEventService.importProviderSeason', () => {
     const bowls = store.addWindowSlot(sportLeague, 'BOWLS', { ...around, endsAt: new Date(kickoff.getTime() + 86_400_000) });
     store.restOfPhaseSlotIds.add(bowls);
     store.slotCompetitions.set(bowls, 'bowls-competition');
+    store.placedGameIds.set(bowls, ['bowl']);
     const season = {
       ...providerEvent('ncaaf-2026', 'College football 2026 season', null, kickoff, kickoff),
       providerSlots: [
@@ -663,15 +665,17 @@ describe('SportEventService.importProviderSeason', () => {
     };
 
     const made = await service.importProviderSeason(importOf(sportLeague, [season]));
-    // Before the seeds are placed the bowls hold both games. The CFP's date-window slot records none:
-    // its event is a bracket on its seeds.
-    expect(Object.fromEntries(store.placedGameIds)).toEqual({ [bowls]: ['quarterfinal', 'bowl'] });
+    // The quarterfinal's seeds are not placed and no one confirmed it: it waits, unplaced.
+    expect(Object.fromEntries(store.placedGameIds)).toEqual({ [bowls]: ['bowl'] });
+    expect(made.unplaced.flatMap((game) => game.gameIds)).toEqual(['quarterfinal']);
 
+    store.placedGameIds.set(bowls, ['bowl', 'quarterfinal']);
     const cfp = expectDefined(made.created.find(({ slots }) => slots.some((slot) => slot.id === firstRound))).event.id;
     for (const feedId of ['1', '2']) store.addToField(cfp, store.addParticipant(sportLeague.sportId, `Seed ${feedId}`, { externalId: feedId }).id);
-    await service.importProviderSeason(importOf(sportLeague, [season]));
+    const seated = await service.importProviderSeason(importOf(sportLeague, [season]));
 
-    expect(Object.fromEntries(store.placedGameIds)).toEqual({ [bowls]: ['bowl'] });
+    expect(Object.fromEntries(store.placedGameIds)).toEqual({ [bowls]: ['bowl', 'quarterfinal'] });
+    expect(seated.conflicted.flatMap((game) => game.gameIds)).toEqual(['quarterfinal']);
   });
 
   it('names no slot needing dates for a Season with no slot placed by date window', async () => {
@@ -1375,6 +1379,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(SlotStatusService, {}),
+      slotGames: stubInstance(SeasonSlotGamesService, {}),
     });
     return { store, service, sportLeague, notice, handlers };
   }
@@ -1447,6 +1452,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(SlotStatusService, {}),
+      slotGames: stubInstance(SeasonSlotGamesService, {}),
     });
     const countContests = jest.spyOn(context.sportEvents, 'countContests');
     return { ...context, handlers, listBracket, countContests };

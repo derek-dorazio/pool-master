@@ -1294,8 +1294,8 @@
     {
       "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/bracket-seats.dto.ts",
-      "now": 1,
-      "reason": "#2182: the slot bracket seats response schema is exported for its functional test's contract verification, as other DTO files' response schemas are"
+      "now": 2,
+      "reason": "#2182: the slot bracket seats and Season teams response schemas are exported for their functional test's contract verification, as other DTO files' response schemas are"
     },
     {
       "file": "scripts/retired-names.json",
@@ -1449,6 +1449,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "fieldSeedsOf",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.5)"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FieldSeed",
+      "now": 0,
+      "reason": "retired by #2182 (10h.2c.5)"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "roundWeeks",
       "now": 0,
       "reason": "retired by #2016"
@@ -1545,6 +1557,54 @@
       "key": "teamWindows",
       "now": 0,
       "reason": "retired by #2342"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/season-slot-games.dto.ts",
+      "now": 1,
+      "reason": "#2349: the Season slot games response schema is exported for its integration test's contract verification, as other DTO files' response schemas are"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "namesGames",
+      "now": 0,
+      "reason": "retired by #2349"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "leftOver",
+      "now": 0,
+      "reason": "retired by #2349"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "weeks.indexOf",
+      "now": 0,
+      "reason": "retired by #2341"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "cfpScopeId",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CfpScope",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toCfpEvent",
+      "now": 0,
+      "reason": "retired by #2182"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ncaafSlateName",
+      "now": 0,
+      "reason": "retired by #2182"
     }
   ]
 }

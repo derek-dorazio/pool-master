@@ -100,14 +100,13 @@ describe('NFL events', () => {
 });
 
 describe('NFL teams', () => {
-  it('makes a team a participant under the feed\'s raw id, as the provider gives it', () => {
+  it('makes a team a participant under the feed\'s raw id, as the provider gives it, with no status the feed does not state', () => {
     const [team] = toNflFieldParticipants([weekFinal]);
     expect(team).toEqual({
       externalId: '25',
       providerId: 'balldontlie',
       sport: Sport.FOOTBALL,
       name: 'Detroit Lions',
-      status: 'ACTIVE',
       abbreviation: 'DET',
       conference: { providerCode: 'NFC', divisionProviderCode: 'NORTH' },
       metadata: {},
@@ -176,8 +175,9 @@ describe('NFL postseason field and games', () => {
     expect(seeds.map((seed) => seed.externalId)).toEqual(field.map((participant) => participant.externalId));
   });
 
-  it('puts each postseason game in its round by its week\'s place, the Super Bowl fourth despite the vendor\'s week 5', () => {
-    expect(games.map((game) => game.roundNumber)).toEqual([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
+  it('codes each postseason game by its vendor week, the Super Bowl POST:5, and never counts a round from the week\'s place', () => {
+    expect(games.map((game) => game.slotCode)).toEqual(['POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:1', 'POST:2', 'POST:2', 'POST:2', 'POST:2', 'POST:3', 'POST:3', 'POST:5']);
+    expect(games.every((game) => game.roundNumber === undefined)).toBe(true);
   });
 
   it('leaves out a game with a team outside the field, such as an all-star game, and a game whose teams are not decided', () => {
@@ -186,6 +186,6 @@ describe('NFL postseason field and games', () => {
     const scheduled = toNflPostseasonDetail('postseason-event', [...postseason2025, allStar, undecided], POSTSEASON_CODES, field).games ?? [];
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('999');
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('998');
-    expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], roundNumber: 4 });
+    expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], slotCode: 'POST:5' });
   });
 });

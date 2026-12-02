@@ -5,7 +5,7 @@ import { seatChanges, seatLabel, seatsFilledText, seatValuesOf } from './season-
 const seats: SeasonSlotBracketSeatsDto = {
   seasonSlotId: 'sf',
   editable: true,
-  groups: [{ id: 'west', name: 'West' }],
+  groups: [{ id: 'west', name: 'West', conferenceId: 'conf-west' }],
   teams: [{ participantId: 'owls', name: 'Owls' }, { participantId: 'hawks', name: 'Hawks' }],
   seats: [
     { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'owls' },

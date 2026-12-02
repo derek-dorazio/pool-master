@@ -7,26 +7,37 @@
  * BRACKET_SEATS_EMPTY finding stays open, and the SEATS_FILLED ready check holds the release inside
  * the league's automatic release window.
  *
- * A seated team's field row carries its seat's seed, which seed tiers and prices, the upset bonus
- * and SEEDS_PRESENT read; a team that loses its seat loses that seed. The feed gives a seated
- * event's field no seed of its own.
+ * A seated event's seeds live only on its seats (10h.2c.5): its field rows are read with their
+ * seats' seeds, which seed tiers and prices, the upset bonus and the bracket read, so a team that
+ * loses its seat loses that seed with no field write. The feed gives a seated event's field no seed.
  *
  * The bracket is built from the seats on the event's field sync, so a root admin's seats show in it
  * once that sync runs (Sync now runs it at once).
+ *
+ * A competition whose field comes from its seats (`fieldSource` SEATS, the CFP; 10h.2d) has a draft
+ * field of its seated teams: a seat write adds a newly seated team's row and removes the row of a
+ * team it unseated, and the field sync, before it builds the bracket, adds any seated team missing
+ * and removes any row no seat holds, so an event the events sync makes after its seats were set
+ * takes its seated teams then. A FEED competition's
+ * field is never written here.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, FieldSeed, SeasonSlotBracketSeats, SportEventParticipantRepository } from '@poolmaster/shared/db';
-import { ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BracketSeat, type SportEvent } from '@poolmaster/shared/domain';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository } from '@poolmaster/shared/db';
+import { CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
-import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatTeams, type SeasonSeatChange, type SeatFieldRow } from './seeded-bracket';
+import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatTeams, type SeasonSeatChange } from './seeded-bracket';
+import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { BracketMatchInput } from './sport-event-bracket-service';
+import type { SportEventParticipantService } from './sport-event-participant-service';
 
 export interface BracketSeatServiceDeps {
-  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot'>;
+  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'findSeasonTeamsTarget' | 'setSeasonTeams'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
+  /** The field's writer, which makes a seats-fed competition's draft field its seated teams (10h.2d). */
+  fieldWriter: Pick<SportEventParticipantService, 'followSeats'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
   /** The league's provider, read for its seeds only when a root admin loads them. */
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>;
@@ -43,7 +54,8 @@ export interface SeasonSlotSeats {
   editable: boolean;
   /** The event playing the slot, whose field a write changes; null while none does. */
   sportEventId: string | null;
-  groups: { id: string; name: string }[];
+  /** Its seats' seed groups, each with the conference its seats take; null for a league-wide group. */
+  groups: { id: string; name: string; conferenceId: string | null }[];
   /** Every team of the Season, by name: what a root admin seats (#2053). */
   teams: { participantId: string; name: string }[];
   /** Whether the league's provider sends its playoff seeds, which a root admin can load (10h.2c.4). */
@@ -64,11 +76,9 @@ export class BracketSeatService {
   async seatedBracket(event: Pick<SportEvent, 'id' | 'sportLeagueId'>, neutralRounds: ReadonlySet<number>): Promise<SeatedBracket> {
     const data = await this.deps.seats.findForEvent(event.id);
     if (data === null) return { kind: 'NONE' };
+    if (data.fieldSource === CompetitionFieldSource.SEATS) await this.deps.fieldWriter.followSeats(event.id, seatedTeams(data.seats));
     const field = await this.deps.field.findBySportEvent(event.id);
     const seats = data.seats;
-    // A seated team that joins the field takes its seat's seed.
-    const seeds = fieldSeedsOf(seats, field);
-    if (seeds.length > 0) await this.deps.seats.setTeams([], seeds);
     await this.followEmptySeats(event, field.length > 0 ? seats.filter((seat) => seat.participantId === null).length : 0);
     const built = seededBracketOf(data, seats, field, neutralRounds);
     const unreadable = { kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
@@ -100,14 +110,33 @@ export class BracketSeatService {
    * 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a
    * team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the
    * seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's
-   * seats. Where an event plays the slot, its field's seeds and empty-seat finding follow, as when
-   * the seats are set on the event.
+   * seats. Where an event plays the slot, its empty-seat finding follows.
    */
   async setSeasonSlotSeats(seasonSlotId: string, changes: readonly SeasonSeatChange[], userId: string): Promise<SeasonSlotSeats> {
     const data = await this.readEditableSeasonSlot(seasonSlotId);
     const view = await this.writeSeasonSlotSeats(data, changes);
     this.deps.logger?.info({ action: 'events.seasonBracketSeats.set', seasonSlotId, sportEventId: data.event?.id ?? null, userId, seats: changes }, 'A root admin set Season bracket seats');
     return view;
+  }
+
+  /**
+   * A root admin sets a Season's teams, each in its conference and optionally a division of it
+   * (10h.2c.5): what a seat holds, for a league the team sync does not fill (test data), all or
+   * none; on a synced league the next team sync wins. Teams left out keep their rows. 404 SPORT_LEAGUE_SEASON_NOT_FOUND; 422
+   * SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the
+   * Season's league's teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE.
+   */
+  async setSeasonTeams(sportLeagueSeasonId: string, rows: readonly SeasonTeamRow[], userId: string): Promise<SeasonTeamView[]> {
+    const target = await this.deps.seats.findSeasonTeamsTarget(sportLeagueSeasonId, rows.map((row) => row.participantId));
+    if (target === null) throw new SportEventError(`Season ${sportLeagueSeasonId} was not found.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+    const problem = seasonTeamProblem(target, rows);
+    if (problem !== null) {
+      this.deps.logger?.warn({ sportLeagueSeasonId, problem }, 'Refused a root admin\'s Season teams');
+      throw new SportEventError(problem.message, problem.code, 422);
+    }
+    const teams = await this.deps.seats.setSeasonTeams({ sportLeagueId: target.sportLeagueId, sportLeagueSeasonId }, rows);
+    this.deps.logger?.info({ action: 'events.seasonTeams.set', sportLeagueSeasonId, userId, teams: rows }, 'A root admin set a Season\'s teams');
+    return teams;
   }
 
   /**
@@ -151,7 +180,8 @@ export class BracketSeatService {
 
   /**
    * The one write of a Season slot's seats, all or none, held to `seasonSeatChangeProblem` (422 with
-   * its code). Where an event plays the slot, its field's seeds and empty-seat finding follow.
+   * its code). Where an event plays the slot, its empty-seat finding follows; its field reads the
+   * seats' seeds, so no seed is written. A seats-fed competition's field then follows its seats.
    */
   private async writeSeasonSlotSeats(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[]): Promise<SeasonSlotSeats> {
     const problem = seasonSeatChangeProblem(data, changes);
@@ -162,14 +192,15 @@ export class BracketSeatService {
     const teams: BracketSeatTeam[] = changes.map((change) => ({ seatId: change.seatId, participantId: change.participantId }));
     const seats = withSeatTeams(data.seats, teams);
     const event = data.event;
-    if (event === null) {
-      await this.deps.seats.setTeams(teams);
-    } else {
-      const field = await this.deps.field.findBySportEvent(event.id);
-      const seated = new Set(seats.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId])));
-      const unseated = new Set(data.seats.flatMap((seat) => (seat.participantId === null || seated.has(seat.participantId) ? [] : [seat.participantId])));
-      await this.deps.seats.setTeams(teams, fieldSeedsOf(seats, field, unseated));
+    await this.deps.seats.setTeams(teams);
+    if (event !== null) {
       const eventSeats = await this.deps.seats.findForEvent(event.id);
+      if (eventSeats?.fieldSource === CompetitionFieldSource.SEATS) {
+        // Only the teams this write unseated may leave: another slot's seats may still be to come.
+        const unseated = new Set(data.seats.flatMap((seat) => (seat.participantId !== null && teams.some((team) => team.seatId === seat.seatId && team.participantId !== seat.participantId) ? [seat.participantId] : [])));
+        await this.deps.fieldWriter.followSeats(event.id, seatedTeams(eventSeats.seats), unseated);
+      }
+      const field = await this.deps.field.findBySportEvent(event.id);
       const empty = eventSeats === null ? 0 : eventSeats.seats.filter((seat) => seat.participantId === null).length;
       await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? empty : 0);
     }
@@ -192,16 +223,30 @@ export class BracketSeatService {
   }
 }
 
-/**
- * The field seeds the seats give: each seated team's row its seat's seed, and each row of an
- * `unseated` team (one that just lost its seat) none; only the rows whose seed changes.
- */
-function fieldSeedsOf(seats: readonly BracketSeat[], field: readonly SeatFieldRow[], unseated: ReadonlySet<string> = new Set()): FieldSeed[] {
-  const seedOf = new Map(seats.flatMap((seat) => (seat.participantId === null ? [] : [[seat.participantId, seat.seed] as const])));
-  return field.flatMap((row) => {
-    const seed = seedOf.get(row.participantId) ?? (unseated.has(row.participantId) ? null : undefined);
-    return seed === undefined || seed === (row.seedNumber ?? null) ? [] : [{ sportEventParticipantId: row.id, seedNumber: seed }];
-  });
+/** The teams the seats hold. */
+function seatedTeams(seats: ReadonlyArray<{ participantId: string | null }>): ReadonlySet<string> {
+  return new Set(seats.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId])));
+}
+
+/** The first reason a Season team write is refused, or null when every row fits the Season's league. */
+interface SeasonTeamProblem {
+  code: Extract<ApiErrorCode, 'SEASON_TEAM_LISTED_TWICE' | 'SEASON_TEAM_NOT_IN_LEAGUE' | 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' | 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE'>;
+  message: string;
+}
+
+function seasonTeamProblem(target: SeasonTeamsTarget, rows: readonly SeasonTeamRow[]): SeasonTeamProblem | null {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.participantId)) return { code: 'SEASON_TEAM_LISTED_TWICE', message: `Participant ${row.participantId} is listed twice.` };
+    seen.add(row.participantId);
+    if (!target.teamIds.has(row.participantId)) return { code: 'SEASON_TEAM_NOT_IN_LEAGUE', message: `Participant ${row.participantId} is not one of the Season's league's teams.` };
+    const divisions = target.divisionsOf.get(row.conferenceId);
+    if (divisions === undefined) return { code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE', message: `Conference ${row.conferenceId} is not one of the Season's league's.` };
+    if (row.divisionId !== null && !divisions.has(row.divisionId)) {
+      return { code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE', message: `Division ${row.divisionId} is not one of conference ${row.conferenceId}'s.` };
+    }
+  }
+  return null;
 }
 
 function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
@@ -214,7 +259,7 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
     seasonSlotId: data.seasonSlotId,
     editable: data.event === null || data.event.isDraft,
     sportEventId: data.event?.id ?? null,
-    groups: data.seedGroups.filter((group) => groupIds.has(group.id)).map((group) => ({ id: group.id, name: group.name })),
+    groups: data.seedGroups.filter((group) => groupIds.has(group.id)).map((group) => ({ id: group.id, name: group.name, conferenceId: group.conferenceId })),
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
     providerSeeds: data.providerSeeds,
     seats: seats.map((seat) => ({ id: seat.seatId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, participantId: seat.participantId })),

@@ -159,11 +159,11 @@ describe('the database checks on conferences', () => {
     const conferencePhase = await prisma.sportLeaguePhase.create({ data: { sportLeagueId, phase: LeaguePhase.POSTSEASON_CONFERENCE, isSynced: true } });
     const competitions = prisma.sportLeagueCompetition;
 
-    await expect(competitions.create({ data: { sportLeagueId, sportLeaguePhaseId: postseason.id, leaguePhase: postseason.phase, eventGrouping: 'ONE_EVENT', code: 'PLAYOFF', orderIndex: 1, conferenceId: afc.id } }))
+    await expect(competitions.create({ data: { sportLeagueId, sportLeaguePhaseId: postseason.id, leaguePhase: postseason.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'PLAYOFF', orderIndex: 1, conferenceId: afc.id } }))
       .rejects.toThrow(/sport_league_competitions_conference_phase/);
-    await expect(competitions.create({ data: { sportLeagueId, sportLeaguePhaseId: conferencePhase.id, leaguePhase: conferencePhase.phase, eventGrouping: 'ONE_EVENT', code: 'AFC_TOURNAMENT', orderIndex: 1, conferenceId: afc.id } }))
+    await expect(competitions.create({ data: { sportLeagueId, sportLeaguePhaseId: conferencePhase.id, leaguePhase: conferencePhase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'AFC_TOURNAMENT', orderIndex: 1, conferenceId: afc.id } }))
       .resolves.toMatchObject({ conferenceId: afc.id });
-    await expect(competitions.create({ data: { sportLeagueId, sportLeaguePhaseId: conferencePhase.id, leaguePhase: conferencePhase.phase, eventGrouping: 'ONE_EVENT', code: 'CHAMPIONSHIPS', orderIndex: 2 } }))
+    await expect(competitions.create({ data: { sportLeagueId, sportLeaguePhaseId: conferencePhase.id, leaguePhase: conferencePhase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'CHAMPIONSHIPS', orderIndex: 2 } }))
       .resolves.toMatchObject({ conferenceId: null });
   });
 
@@ -173,7 +173,7 @@ describe('the database checks on conferences', () => {
     const postseason = await prisma.sportLeaguePhase.create({ data: { sportLeagueId, phase: LeaguePhase.POSTSEASON, isSynced: true } });
 
     await expect(prisma.sportLeagueCompetition.create({ data: {
-      sportLeagueId, sportLeaguePhaseId: postseason.id, leaguePhase: LeaguePhase.POSTSEASON_CONFERENCE, eventGrouping: 'ONE_EVENT', code: 'PLAYOFF', orderIndex: 1, conferenceId: afc.id,
+      sportLeagueId, sportLeaguePhaseId: postseason.id, leaguePhase: LeaguePhase.POSTSEASON_CONFERENCE, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'PLAYOFF', orderIndex: 1, conferenceId: afc.id,
     } })).rejects.toThrow(Prisma.PrismaClientKnownRequestError);
   });
 });

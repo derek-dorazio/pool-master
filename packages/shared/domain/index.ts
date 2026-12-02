@@ -74,6 +74,7 @@ export {
   ParticipantScoringDefinitionIdSchema,
   parseContestScoringSettings,
   rankSortedScores,
+  scoreRankOf,
   UpsetBonusRule,
   UpsetBonusSchema,
 } from './contest-scoring';
