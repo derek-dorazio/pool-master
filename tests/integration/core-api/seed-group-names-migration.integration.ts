@@ -18,7 +18,7 @@ import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { competitionFor } from '../../support/competitions';
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218040000_seed_group_names/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218040700_seed_group_names/migration.sql');
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());

@@ -91,7 +91,7 @@ export const SEATS_AS_BEFORE_SEED_ON_SEAT: readonly string[] = [
 ];
 
 /**
- * The bracket tables as they were before 10h.2f.1 (migration 040000 or after) gave each match its
+ * The bracket tables as they were before 10h.2f.1 (migration 040700) gave each match its
  * seed group's id and each seed group a Season name: a match holds its region's copied label
  * again, the groups that migration adds are gone, and no group says whether it is named each
  * Season. A migration test puts these first, inside its rolled-back transaction.
