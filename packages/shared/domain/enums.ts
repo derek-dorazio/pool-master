@@ -1406,6 +1406,14 @@ export const ProviderSyncFindingKind = {
    * game id.
    */
   GAME_PLACEMENT_CONFLICT: 'GAME_PLACEMENT_CONFLICT',
+  /**
+   * A postseason whose competition has a third-place match cannot link its semifinal losers to it
+   * (#2353): its definition is not exactly two SEMIFINAL matches and one THIRD_PLACE match, or the
+   * provider's own loser sources disagree with the definition (semifinal n's loser fills side n).
+   * WARNING; the bracket is left unloaded, a mismatch surfaced and never bridged. Subject: league
+   * and event; no Provider. It resolves once the bracket loads.
+   */
+  THIRD_PLACE_SOURCE_MISMATCH: 'THIRD_PLACE_SOURCE_MISMATCH',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
