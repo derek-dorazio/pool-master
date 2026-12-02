@@ -113,7 +113,7 @@ export function SeasonSlotSeatsDialog({
           </FormField>
         ))}
         {seats.seats.map((seat) => (
-          <FormField key={seat.id} label={seatLabel(seat, groupOf.get(seat.seedGroupId))}>
+          <FormField key={seat.id} label={seatLabel(seat, seat.seedGroupId === null ? undefined : groupOf.get(seat.seedGroupId))}>
             <Select data-testid={`${testId}-seat-${seat.id}`} disabled={!seats.editable} {...form.register(seat.id)}>
               <option value="">Empty</option>
               {seats.teams.map((team) => <option key={team.participantId} value={team.participantId}>{team.name}</option>)}

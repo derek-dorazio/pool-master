@@ -3,7 +3,7 @@
  * the seats dialog as the service read them, each choice a Season team, an empty seat with no team.
  */
 import { expect } from '@jest/globals';
-import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
+import { PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
 
 describe('toSeasonSlotBracketSeatsDto', () => {
@@ -14,14 +14,30 @@ describe('toSeasonSlotBracketSeatsDto', () => {
       groups: [{ id: 'west', code: 'WEST', name: 'West', conferenceId: 'conf-west', namedPerSeason: false, seasonName: null }],
       teams: [{ participantId: 'team-a', name: 'A' }, { participantId: 'team-b', name: 'B' }],
       seats: [
-        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'team-a' },
-        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, participantId: null },
+        { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'team-a' },
+        { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, startingSideNumber: null, participantId: null },
       ],
+      playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.SENT,
     };
 
     // The event playing the slot is the server's own: the dialog reads the seats, not the event.
     expect(toSeasonSlotBracketSeatsDto({ ...dto, sportEventId: 'event-1' })).toEqual({ ...dto, groups: [{ ...dto.groups[0], shownName: 'West' }] });
+  });
+
+  it('maps a play-in link to a seat with no match and side, and one to a match and side with no seat', () => {
+    const slot = {
+      seasonSlotId: 'play-in', editable: true, sportEventId: null, groups: [], teams: [], seats: [], providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
+      playInLinks: [
+        { slotId: 'play-in', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-16' } },
+        { slotId: 'play-in', matchNumber: 2, outcome: PlayInOutcome.LOSER, target: { kind: PlayInLinkTargetKind.SIDE, matchNumber: 3, sideNumber: 2 } },
+      ],
+    } as const;
+
+    expect(toSeasonSlotBracketSeatsDto({ ...slot, playInLinks: [...slot.playInLinks], groups: [], teams: [], seats: [] }).playInLinks).toEqual([
+      { matchNumber: 1, outcome: PlayInOutcome.WINNER, toSeatId: 'seat-16', toMatchNumber: null, toSideNumber: null },
+      { matchNumber: 2, outcome: PlayInOutcome.LOSER, toSeatId: null, toMatchNumber: 3, toSideNumber: 2 },
+    ]);
   });
 
   it('shows a region by its name this Season once set, and by its own name until then (10h.2f)', () => {

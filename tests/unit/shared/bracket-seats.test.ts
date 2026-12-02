@@ -4,7 +4,7 @@
  * rule cannot read.
  */
 import { expect } from '@jest/globals';
-import { bracketFromSeats, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type SeatedBracketMatch } from '@poolmaster/shared/domain';
+import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, playInSeedOf, seatsHoldingRelease, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type PlayInLink, type SeatedBracketMatch } from '@poolmaster/shared/domain';
 
 const FIXED = SlotPairing.FIXED;
 const RESEEDED = SlotPairing.RESEEDED;
@@ -160,6 +160,11 @@ describe('bracketFromSeats', () => {
       expect(problems).toEqual([{ kind: 'SEAT_WITHOUT_MATCH', slotId: 'R2', matchNumber: null }]);
     });
 
+    it('names a main-round seat with no seed line, which only a play-in slot\'s seats may lack', () => {
+      const seedLess = { ...seat('R1', 'G', 2, 1, 2), seedGroupId: null, seed: null };
+      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seedLess]).problems).toEqual([{ kind: 'SEAT_WITHOUT_SEED_LINE', slotId: 'R1', matchNumber: 1 }]);
+    });
+
     it('names a first-round side no seat holds', () => {
       const { problems } = bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seat('R1', 'G', 2, null, null)]);
       expect(problems).toEqual([{ kind: 'SIDE_NEITHER_SEEDED_NOR_FED', slotId: 'R1', matchNumber: 1 }]);
@@ -167,3 +172,90 @@ describe('bracketFromSeats', () => {
   });
 });
 
+/** A play-in seat with no seed line (the NCAA's First Four): a match place only. */
+function lineless(slotId: string, matchNumber: number, sideNumber: number, participantId: string | null = null): BracketSeat {
+  return { seatId: `${slotId}-${String(matchNumber)}-${String(sideNumber)}`, slotId, seedGroupId: null, seed: null, matchNumber, startingSideNumber: sideNumber, participantId, teamSetAt: null };
+}
+
+const toSeat = (slotId: string, matchNumber: number, outcome: PlayInOutcome, seatId: string): PlayInLink => ({ slotId, matchNumber, outcome, target: { kind: PlayInLinkTargetKind.SEAT, seatId } });
+const toSide = (slotId: string, matchNumber: number, outcome: PlayInOutcome, to: number, sideNumber: number): PlayInLink => ({ slotId, matchNumber, outcome, target: { kind: PlayInLinkTargetKind.SIDE, matchNumber: to, sideNumber } });
+const { WINNER, LOSER } = PlayInOutcome;
+
+describe('bracketFromSeats with play-in links (10h.2f.2)', () => {
+  const slots = [slot('PI', SlotKind.PLAY_IN), slot('SF', SlotKind.SEMIFINAL), slot('F', SlotKind.FINAL)];
+  const main = pairs('SF', 'ALL', [[1, 4], [2, 3]]);
+  /** Two First Four games, each with no seed line, whose winners fill the 4 and 3 seats. */
+  const firstFour = [lineless('PI', 1, 1), lineless('PI', 1, 2), lineless('PI', 2, 1), lineless('PI', 2, 2)];
+  const firstFourLinks = [toSeat('PI', 1, WINNER, 'SF-ALL-4'), toSeat('PI', 2, WINNER, 'SF-ALL-3')];
+
+  it('builds each play-in match from its seats and sends its winner to the side its linked main-round seat starts on', () => {
+    const { matches, problems } = bracketFromSeats(slots, [...firstFour, ...main], firstFourLinks);
+
+    expect(problems).toEqual([]);
+    expect(described(matches)).toEqual([
+      'SF#1 ALL:1 v ALL:4 -> F#1/1', 'SF#2 ALL:2 v ALL:3 -> F#1/2', 'F#1 _ v _ -> none',
+      'PI#1 null:null v null:null -> SF#1/2', 'PI#2 null:null v null:null -> SF#2/2',
+    ]);
+    // A seat with no seed line names no group, so the play-in match is in none.
+    expect(matches.filter((match) => match.slotId === 'PI').map((match) => match.seedGroupIds)).toEqual([[], []]);
+  });
+
+  it('leaves a play-in match unlinked while no link names it, and adds nothing for a play-in slot with no seats and no links', () => {
+    expect(described(bracketFromSeats(slots, [...firstFour, ...main], firstFourLinks.slice(0, 1)).matches).slice(-1)).toEqual(['PI#2 null:null v null:null -> none']);
+    expect(bracketFromSeats(slots, main, []).matches.some((match) => match.slotId === 'PI')).toBe(false);
+  });
+
+  it('makes a play-in match no seat starts in from the links that fill its sides, a loser and a winner, on a graph shaped like no league\'s', () => {
+    const seats = [lineless('PI', 1, 1), lineless('PI', 1, 2), lineless('PI', 2, 1), lineless('PI', 2, 2), ...main];
+    const links = [toSeat('PI', 1, WINNER, 'SF-ALL-4'), toSide('PI', 1, LOSER, 3, 2), toSide('PI', 2, WINNER, 3, 1), toSeat('PI', 3, WINNER, 'SF-ALL-3')];
+    const { matches, problems } = bracketFromSeats(slots, seats, links);
+
+    expect(problems).toEqual([]);
+    expect(described(matches).slice(3)).toEqual([
+      'PI#1 null:null v null:null -> SF#1/2, loser -> PI#3/2', 'PI#2 null:null v null:null -> PI#3/1', 'PI#3 _ v _ -> SF#2/2',
+    ]);
+  });
+
+  it('reports a play-in side that no seat holds and no link fills, and a link it cannot place: a loser to a seat, or a seat with no main-round match', () => {
+    expect(bracketFromSeats(slots, [lineless('PI', 1, 1), ...main], []).problems).toEqual([{ kind: 'SIDE_NEITHER_SEEDED_NOR_FED', slotId: 'PI', matchNumber: 1 }]);
+    expect(bracketFromSeats(slots, [...firstFour, ...main], [toSeat('PI', 1, LOSER, 'SF-ALL-4')]).problems).toEqual([{ kind: 'PLAY_IN_LINK_INVALID', slotId: 'PI', matchNumber: 1 }]);
+    expect(bracketFromSeats(slots, [...firstFour, ...main], [toSeat('PI', 1, WINNER, 'PI-2-1')]).problems).toEqual([{ kind: 'PLAY_IN_LINK_INVALID', slotId: 'PI', matchNumber: 1 }]);
+    expect(bracketFromSeats(slots, [...firstFour, ...main], [toSide('PI', 1, WINNER, 2, 1)]).problems).toEqual([{ kind: 'PLAY_IN_LINK_INVALID', slotId: 'PI', matchNumber: 1 }]);
+  });
+});
+
+describe('a play-in team\'s seed (10h.2f.2)', () => {
+  const main = pairs('SF', 'ALL', [[1, 4], [2, 3]]);
+  const seats = [lineless('PI', 1, 1), lineless('PI', 1, 2), lineless('PI', 2, 1), lineless('PI', 2, 2), ...main];
+
+  it('is the seed of the main-round seat its match\'s winner is linked to, followed through the slot\'s other matches, and none while no link reaches a seat', () => {
+    const links = [toSide('PI', 1, WINNER, 3, 1), toSeat('PI', 3, WINNER, 'SF-ALL-4')];
+    expect(playInSeedOf(seats[0], seats, links)).toBe(4);
+    expect(playInSeedOf(seats[2], seats, links)).toBeNull();
+  });
+
+  it('is a seeded play-in seat\'s own seed, whatever its link says', () => {
+    const seeded = { ...seat('PI', 'ALL', 7, 1, 1) };
+    expect(playInSeedOf(seeded, [seeded, ...main], [toSeat('PI', 1, WINNER, 'SF-ALL-4')])).toBe(7);
+  });
+});
+
+describe('seats holding release (10h.2f.2)', () => {
+  const main = pairs('SF', 'ALL', [[1, 4], [2, 3]]).map((each) => ({ ...each, participantId: each.seed === 4 || each.seed === 3 ? null : `team-${String(each.seed)}` }));
+
+  it('counts a main-round seat a play-in fills until both of its play-in teams are seated, then lets it wait for the play-in', () => {
+    const links = [toSeat('PI', 1, WINNER, 'SF-ALL-4'), toSeat('PI', 2, WINNER, 'SF-ALL-3')];
+    const halfSeated = [lineless('PI', 1, 1, 'a'), lineless('PI', 1, 2, 'b'), lineless('PI', 2, 1, 'c'), lineless('PI', 2, 2), ...main];
+    expect(seatsHoldingRelease(halfSeated, links)).toBe(2);
+    const seated = halfSeated.map((each) => (each.seatId === 'PI-2-2' ? { ...each, participantId: 'd' } : each));
+    expect(seatsHoldingRelease(seated, links)).toBe(0);
+  });
+
+  it('counts an empty seat no link fills, and a fed seat whose play-in match waits on another match with an empty seat', () => {
+    expect(seatsHoldingRelease(main, [])).toBe(2);
+    const links = [toSide('PI', 1, WINNER, 2, 2), toSeat('PI', 2, WINNER, 'SF-ALL-4'), toSeat('PI', 3, WINNER, 'SF-ALL-3')];
+    const seats = [lineless('PI', 1, 1, 'a'), lineless('PI', 1, 2), lineless('PI', 2, 1, 'c'), lineless('PI', 3, 1, 'e'), lineless('PI', 3, 2, 'f'), ...main];
+    // PI#2's side 2 waits on PI#1, which has an empty seat: the 4 seat and that empty seat hold release.
+    expect(seatsHoldingRelease(seats, links)).toBe(2);
+  });
+});
