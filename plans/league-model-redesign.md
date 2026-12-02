@@ -254,7 +254,7 @@ The current model was built one sport at a time and leans on code to look right:
     id is the team-sport game id, the PGA round id for a stroke-play round, or the PGA match
     id for match play.
   - The bracket build creates FINAL's Match, its two sides and Game 1 before the feed lists
-    them, so squares can point at it early. `regionLabel` stays until #1926.
+    them, so squares can point at it early. `regionLabel` stayed until #1926; 10h.2f retired it for the match's `seedGroupId`.
   - Squares games re-point to Game and read their two Game sides by side number; squares
     readiness requires HEAD_TO_HEAD.
 - **SportEventRoundMatchGameSideResult**: a side's raw result in one Game, unique per Game and

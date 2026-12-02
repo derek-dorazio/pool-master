@@ -29,3 +29,26 @@ export async function insertTestSportLeague(
   await withCurrentSeason(prisma, league.id, input.championshipYear);
   return league;
 }
+
+/**
+ * Gives a test event's competition a seed group, as a migration writes one (10h.2f): there is no
+ * API that adds a seed group, so a test bracket that names a match's group by code first inserts
+ * the row. The event's slots name its one competition. Returns the group's id.
+ */
+export async function insertTestEventSeedGroup(
+  prisma: PrismaClient,
+  input: { sportEventId: string; code: string; name: string },
+): Promise<string> {
+  const competition = await prisma.sportLeagueCompetition.findFirstOrThrow({
+    where: { slots: { some: { seasonSlots: { some: { eventSlot: { sportEventId: input.sportEventId } } } } } },
+    select: { id: true, sportLeagueId: true },
+  });
+  const group = await prisma.sportLeagueCompetitionSeedGroup.create({
+    data: {
+      sportLeagueId: competition.sportLeagueId, sportLeagueCompetitionId: competition.id, code: input.code, name: input.name,
+      description: `The test bracket's ${input.name}.`, orderIndex: 1, namedPerSeason: false,
+    },
+    select: { id: true },
+  });
+  return group.id;
+}

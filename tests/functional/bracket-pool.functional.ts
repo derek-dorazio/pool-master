@@ -58,7 +58,7 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
-import { insertTestSportLeague } from '../support/test-sport-league';
+import { insertTestEventSeedGroup, insertTestSportLeague } from '../support/test-sport-league';
 import type { TestRoundSlot } from '../support/event-edition';
 import { bracketMatch, readHomeAway, resultBody } from '../support/match-requests';
 import { HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
@@ -123,7 +123,7 @@ interface BracketMatchInput {
   home: number | null;
   away: number | null;
   advancesTo: (MatchPlace & { side: MatchSide }) | null;
-  regionLabel?: string;
+  seedGroupCode?: string;
   /** When the game tips off; with none it is timed at the event's start. */
   scheduledDate?: string;
 }
@@ -180,6 +180,9 @@ async function releasedKnockout(options: {
   const row = (seed: number) => expectDefined(field.find((each) => each.participant.name === `Seed ${seed} ${options.label} ${RUN}`), `seed ${seed}`).id;
   const seedOf = (rowId: string | null | undefined) => (rowId ? expectDefined(field.find((each) => each.id === rowId)).seedNumber ?? null : null);
 
+  for (const code of new Set(options.matches.flatMap((match) => (match.seedGroupCode === undefined ? [] : [match.seedGroupCode])))) {
+    await insertTestEventSeedGroup(getFunctionalPrisma(), { sportEventId: eventId, code, name: code });
+  }
   const loaded = await loadEventBracket({
     client: a,
     path: { eventId },
@@ -192,7 +195,7 @@ async function releasedKnockout(options: {
         isNeutralSite: true,
         scheduledDate: match.scheduledDate ?? null,
         advancesTo: match.advancesTo,
-        ...(match.regionLabel !== undefined && { regionLabel: match.regionLabel }),
+        ...(match.seedGroupCode !== undefined && { seedGroupCode: match.seedGroupCode }),
       })),
     },
   });
@@ -457,7 +460,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
   it('pairs a reseeded round from each entry\'s own picks, as the NFL\'s Divisional round is, and settles the contest on the real reseeded results', async () => {
     // One NFL-shaped conference: the 1 seed on a bye, Wild Card games linking nowhere, a Divisional
     // round placed by seed and a conference final fed by links.
-    const wildCard = (matchNumber: number, home: number, away: number): BracketMatchInput => ({ matchNumber, roundNumber: 1, home, away, advancesTo: null, regionLabel: 'AFC' });
+    const wildCard = (matchNumber: number, home: number, away: number): BracketMatchInput => ({ matchNumber, roundNumber: 1, home, away, advancesTo: null, seedGroupCode: 'AFC' });
     const { admin: a, eventId, row, seedOf, gameId } = await releasedKnockout({
       label: 'Reseed',
       seeds: [1, 2, 3, 4, 5, 6, 7],
@@ -467,9 +470,9 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       roundSlots: [{ slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL', pairing: 'RESEEDED' }, { slotKind: 'FINAL' }],
       matches: [
         wildCard(1, 2, 7), wildCard(2, 3, 6), wildCard(3, 4, 5),
-        { matchNumber: 1, roundNumber: 2, home: 1, away: null, advancesTo: { ...at(3, 1), side: MatchSide.HOME }, regionLabel: 'AFC' },
-        { matchNumber: 2, roundNumber: 2, home: null, away: null, advancesTo: { ...at(3, 1), side: MatchSide.AWAY }, regionLabel: 'AFC' },
-        { matchNumber: 1, roundNumber: 3, home: null, away: null, advancesTo: null, regionLabel: 'AFC' },
+        { matchNumber: 1, roundNumber: 2, home: 1, away: null, advancesTo: { ...at(3, 1), side: MatchSide.HOME }, seedGroupCode: 'AFC' },
+        { matchNumber: 2, roundNumber: 2, home: null, away: null, advancesTo: { ...at(3, 1), side: MatchSide.AWAY }, seedGroupCode: 'AFC' },
+        { matchNumber: 1, roundNumber: 3, home: null, away: null, advancesTo: null, seedGroupCode: 'AFC' },
       ],
     });
     const { commissioner, league, bob } = await leagueOfThree('Reseed');

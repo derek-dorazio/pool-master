@@ -237,8 +237,12 @@ export interface SportEventRoundMatch extends DomainEntity {
   advancesToMatchId: string | null;
   /** The `sideNumber` of the next match's side the winner fills; set exactly with `advancesToMatchId`. */
   advancesToSideNumber: number | null;
-  /** The bracket region or conference ("East", "AFC"); null where the bracket has none. */
-  regionLabel: string | null;
+  /** The seed group (region, conference or draw quarter) the match is played inside; null where it is in none. */
+  seedGroupId: string | null;
+  /** That group's code in its competition (REGION_1); null with `seedGroupId`. */
+  seedGroupCode: string | null;
+  /** That group's name, read through `seedGroupNameOf`; null with `seedGroupId`. */
+  seedGroupName: string | null;
   /** Side 1 then side 2 (#2046). */
   sides: readonly SportEventRoundMatchSide[];
   /** The match's Games in game-number order, each with its side results (#2046). */

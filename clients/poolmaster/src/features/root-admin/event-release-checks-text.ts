@@ -22,7 +22,10 @@ export function releaseCheckValueText(check: ReleaseCheckDto): string {
     case ReleaseCheckKey.SEEDS_PRESENT:
       return `${plural(check.value, 'participant')} without a seed`;
     case ReleaseCheckKey.SEATS_FILLED:
-      return `${plural(check.value, 'bracket seat')} empty`;
+      return [
+        `${plural(check.value.emptySeats, 'bracket seat')} empty`,
+        ...(check.value.unnamedSeedGroups.length === 0 ? [] : [`No name this season: ${check.value.unnamedSeedGroups.join(', ')}`]),
+      ].join('; ');
     case ReleaseCheckKey.CONTEST_SETUPS_ON:
       return `${plural(check.value, 'contest template')} on`;
     default:

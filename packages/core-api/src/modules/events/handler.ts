@@ -61,9 +61,9 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotStatusRequest, SetSeasonTeamsRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonTeamListResponse, SetSeasonSeedGroupNamesRequest, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotStatusRequest, SetSeasonTeamsRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
-import { toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
+import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
 import { eventFieldCache } from './wiring';
@@ -418,7 +418,7 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
       request: FastifyRequest<EventParams & { Body: LoadSportEventBracketRequest }>,
     ): Promise<SportEventBracketResponse> => {
       await sportEvents.requireTestEvent(request.params.eventId);
-      const matches = await bracket.loadBracket(request.params.eventId, request.body.matches.map((match) => ({
+      const matches = await bracket.loadTestBracket(request.params.eventId, request.body.matches.map((match) => ({
         ...match,
         scheduledDate: match.scheduledDate === null ? null : new Date(match.scheduledDate),
       })));
@@ -452,6 +452,15 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
       if (slot.sportEventId !== null) eventFieldCache.forget(slot.sportEventId);
       return { slot: toSeasonSlotBracketSeatsDto(slot) };
     },
+
+    /** A Season slot's seed groups and their names this Season (10h.2f). */
+    getSeasonSeedGroups: async (request: FastifyRequest<{ Params: { seasonSlotId: string } }>): Promise<SeasonSeedGroupListResponse> =>
+      toSeasonSeedGroupListResponse(await services.seats.seasonSeedGroups(request.params.seasonSlotId)),
+
+    /** A root admin names seed groups this Season (10h.2f): a region's name from the published bracket. */
+    setSeasonSeedGroupNames: async (
+      request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: SetSeasonSeedGroupNamesRequest }>,
+    ): Promise<SeasonSeedGroupListResponse> => toSeasonSeedGroupListResponse(await services.seats.setSeasonSeedGroupNames(request.params.seasonSlotId, request.body.names, rootAdminUserId(request))),
 
     /** A root admin sets a Season's teams, each in its conference (10h.2c.5): what its bracket seats hold, for test data the team sync does not fill. */
     setSeasonTeams: async (

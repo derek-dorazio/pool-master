@@ -4,7 +4,7 @@
  * unreadable-seat findings that follow, and the refusals.
  */
 import { expect, jest } from '@jest/globals';
-import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
 import {
   CompetitionFieldSource,
   ProviderPlayoffSeeds,
@@ -48,13 +48,18 @@ type FieldRow = { id: string; participantId: string; status: SportEventParticipa
 
 const TEAMS = ['a', 'b', 'c', 'd'].map((team) => ({ participantId: team, name: team.toUpperCase(), conferenceId: 'conf-all', feedId: `feed-${team}` }));
 
+/** A seed group as the Season route reads it: its code is its id here, named per Season only when asked. */
+function seasonGroup(id: string, name: string, conferenceId: string | null, named: { namedPerSeason: boolean; seasonName: string | null } = { namedPerSeason: false, seasonName: null }): SeasonSeedGroup {
+  return { id, code: id, name, conferenceId, ...named };
+}
+
 /** Season slot SF's seats as the Season route reads them, with the event playing it, if any. */
 function season(
   seats: BracketSeat[],
   event: SeasonSlotBracketSeats['event'],
   provider: Pick<SeasonSlotBracketSeats, 'providerSeeds' | 'providerSeasonId'> = { providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: '2025' },
 ): SeasonSlotBracketSeats {
-  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, event, seats, seedGroups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }], teams: TEAMS, ...provider };
+  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, ...provider };
 }
 
 const SENT = { providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025' };
@@ -68,6 +73,7 @@ function harness(options: {
   seasonTeams?: SeasonTeamsTarget | null;
 }) {
   const seasonTeamWrites: SeasonTeamRow[][] = [];
+  const nameWrites: [{ sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, SeasonSeedGroupName[]][] = [];
   const providerReads: [string, string][] = [];
   const written: BracketSeatTeam[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
@@ -90,6 +96,10 @@ function harness(options: {
       setSeasonTeams: (_target, rows) => {
         seasonTeamWrites.push([...rows]);
         return Promise.resolve(rows.map((row) => ({ ...row, name: row.participantId.toUpperCase() })));
+      },
+      setSeasonSeedGroupNames: (target, names) => {
+        nameWrites.push([target, [...names]]);
+        return Promise.resolve();
       },
     },
     field: { findBySportEvent: jest.fn(() => {
@@ -121,7 +131,7 @@ function harness(options: {
       },
     },
   });
-  return { service, event, written, raised, resolved, providerReads, seasonTeamWrites, followed, reads };
+  return { service, event, written, raised, resolved, providerReads, seasonTeamWrites, nameWrites, followed, reads };
 }
 
 describe('BracketSeatService', () => {
@@ -177,7 +187,7 @@ describe('BracketSeatService', () => {
       seasonSlotId: 'SF',
       editable: true,
       sportEventId: null,
-      groups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }],
+      groups: [{ id: 'LEAGUE', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
       teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),
       seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, participantId: null })),
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
@@ -234,7 +244,7 @@ describe('BracketSeatService', () => {
     const conferenceSeats = [seat('SF', 'EAST', 1, 1, 1), seat('SF', 'WEST', 1, 2, 1)];
     const data = {
       ...season(conferenceSeats, null),
-      seedGroups: [{ id: 'EAST', name: 'East', conferenceId: 'conf-east' }, { id: 'WEST', name: 'West', conferenceId: 'conf-west' }],
+      seedGroups: [seasonGroup('EAST', 'East', 'conf-east'), seasonGroup('WEST', 'West', 'conf-west')],
       teams: [{ participantId: 'a', name: 'A', conferenceId: 'conf-east', feedId: null }, { participantId: 'b', name: 'B', conferenceId: 'conf-west', feedId: null }],
     };
     const { service, written } = harness({ seats: null, season: data });
@@ -349,5 +359,38 @@ describe('BracketSeatService', () => {
       expect(seasonTeamWrites).toEqual([]);
       await expect(harness({ seats: null, seasonTeams: null }).service.setSeasonTeams('missing', [row], 'admin-1')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
     });
+  });
+});
+
+describe('a root admin\'s Season seed group names (10h.2f)', () => {
+  const named = { namedPerSeason: true, seasonName: null };
+  const regions = (): SeasonSlotBracketSeats => ({
+    ...season([], null),
+    seedGroups: [seasonGroup('REGION_1', 'Region 1', null, named), seasonGroup('REGION_2', 'Region 2', null, { namedPerSeason: true, seasonName: 'Midwest' }), seasonGroup('AFC', 'AFC', null)],
+  });
+
+  it('writes each name under the slot\'s Season competition, a null clearing one, and answers every group with its new name, even after release', async () => {
+    const { service, nameWrites } = harness({ seats: null, season: { ...regions(), event: { id: EVENT_ID, isDraft: false } } });
+
+    const groups = await service.setSeasonSeedGroupNames('SF', [{ seedGroupId: 'REGION_1', name: 'East' }, { seedGroupId: 'REGION_2', name: null }], 'admin-1');
+
+    expect(nameWrites).toEqual([[{ sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition' }, [{ seedGroupId: 'REGION_1', name: 'East' }, { seedGroupId: 'REGION_2', name: null }]]]);
+    expect(groups.map((group) => [group.code, group.seasonName])).toEqual([['REGION_1', 'East'], ['REGION_2', null], ['AFC', null]]);
+  });
+
+  it('refuses, writing nothing, a group whose name holds every Season, a group of another competition, and a group listed twice', async () => {
+    const { service, nameWrites } = harness({ seats: null, season: regions() });
+
+    await expect(service.setSeasonSeedGroupNames('SF', [{ seedGroupId: 'AFC', name: 'American' }], 'admin-1')).rejects.toMatchObject({ code: 'SEED_GROUP_NOT_NAMED_PER_SEASON', statusCode: 422 });
+    await expect(service.setSeasonSeedGroupNames('SF', [{ seedGroupId: 'ELSEWHERE', name: 'East' }], 'admin-1')).rejects.toMatchObject({ code: 'SEED_GROUP_NOT_IN_COMPETITION', statusCode: 422 });
+    await expect(service.setSeasonSeedGroupNames('SF', [{ seedGroupId: 'REGION_1', name: 'East' }, { seedGroupId: 'REGION_1', name: 'West' }], 'admin-1')).rejects.toMatchObject({ code: 'SEED_GROUP_LISTED_TWICE', statusCode: 422 });
+    await expect(service.setSeasonSeedGroupNames('NOPE', [{ seedGroupId: 'REGION_1', name: 'East' }], 'admin-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    expect(nameWrites).toEqual([]);
+  });
+
+  it('reads every group of the slot\'s competition with its name this Season', async () => {
+    const { service } = harness({ seats: null, season: regions() });
+
+    expect((await service.seasonSeedGroups('SF')).map((group) => [group.code, group.namedPerSeason, group.seasonName])).toEqual([['REGION_1', true, null], ['REGION_2', true, 'Midwest'], ['AFC', false, null]]);
   });
 });

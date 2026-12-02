@@ -23,7 +23,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
@@ -34,7 +34,7 @@ import type { BracketMatchInput } from './sport-event-bracket-service';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 
 export interface BracketSeatServiceDeps {
-  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'findSeasonTeamsTarget' | 'setSeasonTeams'>;
+  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'findSeasonTeamsTarget' | 'setSeasonTeams' | 'setSeasonSeedGroupNames'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The field's writer, which makes a seats-fed competition's draft field its seated teams (10h.2d). */
   fieldWriter: Pick<SportEventParticipantService, 'followSeats'>;
@@ -54,8 +54,11 @@ export interface SeasonSlotSeats {
   editable: boolean;
   /** The event playing the slot, whose field a write changes; null while none does. */
   sportEventId: string | null;
-  /** Its seats' seed groups, each with the conference its seats take; null for a league-wide group. */
-  groups: { id: string; name: string; conferenceId: string | null }[];
+  /**
+   * Its seats' seed groups, each with the conference its seats take (null for a league-wide group),
+   * and whether it takes a name each Season, with that name (10h.2f).
+   */
+  groups: SeasonSeedGroup[];
   /** Every team of the Season, by name: what a root admin seats (#2053). */
   teams: { participantId: string; name: string }[];
   /** Whether the league's provider sends its playoff seeds, which a root admin can load (10h.2c.4). */
@@ -137,6 +140,32 @@ export class BracketSeatService {
     const teams = await this.deps.seats.setSeasonTeams({ sportLeagueId: target.sportLeagueId, sportLeagueSeasonId }, rows);
     this.deps.logger?.info({ action: 'events.seasonTeams.set', sportLeagueSeasonId, userId, teams: rows }, 'A root admin set a Season\'s teams');
     return teams;
+  }
+
+  /** Every seed group of a Season slot's competition, with its name this Season (10h.2f). 404 as `seasonSlotSeats`. */
+  async seasonSeedGroups(seasonSlotId: string): Promise<SeasonSeedGroup[]> {
+    return (await this.readSeasonSlot(seasonSlotId)).seedGroups;
+  }
+
+  /**
+   * A root admin names seed groups this Season (10h.2f), all or none: a March Madness region's name
+   * from the committee's bracket, or a women's regional's host city. A name can be corrected at any
+   * time, even after release: nothing copies it, so every read shows the new one at once. A null
+   * name clears it. Answers every seed group of the slot's competition. 404 as `seasonSlotSeats`;
+   * 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION for a group of another competition,
+   * SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season (the AFC).
+   */
+  async setSeasonSeedGroupNames(seasonSlotId: string, names: readonly SeasonSeedGroupName[], userId: string): Promise<SeasonSeedGroup[]> {
+    const data = await this.readSeasonSlot(seasonSlotId);
+    const problem = seedGroupNameProblem(data.seedGroups, names);
+    if (problem !== null) {
+      this.deps.logger?.warn({ seasonSlotId, problem }, 'Refused a root admin\'s Season seed group names');
+      throw new SportEventError(problem.message, problem.code, 422);
+    }
+    await this.deps.seats.setSeasonSeedGroupNames({ sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId: data.sportLeagueCompetitionId }, names);
+    this.deps.logger?.info({ action: 'events.seasonSeedGroupNames.set', seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId, userId, names }, 'A root admin named Season seed groups');
+    const nameOf = new Map(names.map((each) => [each.seedGroupId, each.name]));
+    return data.seedGroups.map((group) => (nameOf.has(group.id) ? { ...group, seasonName: nameOf.get(group.id) ?? null } : group));
   }
 
   /**
@@ -249,6 +278,20 @@ function seasonTeamProblem(target: SeasonTeamsTarget, rows: readonly SeasonTeamR
   return null;
 }
 
+/** The first reason a Season seed group name write is refused, or null (10h.2f). */
+function seedGroupNameProblem(groups: readonly SeasonSeedGroup[], names: readonly SeasonSeedGroupName[]): { code: Extract<ApiErrorCode, 'SEED_GROUP_LISTED_TWICE' | 'SEED_GROUP_NOT_IN_COMPETITION' | 'SEED_GROUP_NOT_NAMED_PER_SEASON'>; message: string } | null {
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  const seen = new Set<string>();
+  for (const { seedGroupId } of names) {
+    if (seen.has(seedGroupId)) return { code: 'SEED_GROUP_LISTED_TWICE', message: `Seed group ${seedGroupId} is listed twice.` };
+    seen.add(seedGroupId);
+    const group = byId.get(seedGroupId);
+    if (group === undefined) return { code: 'SEED_GROUP_NOT_IN_COMPETITION', message: `Seed group ${seedGroupId} is not one of the Season slot's competition's.` };
+    if (!group.namedPerSeason) return { code: 'SEED_GROUP_NOT_NAMED_PER_SEASON', message: `Seed group ${group.code} keeps its name every Season.` };
+  }
+  return null;
+}
+
 function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   const groupOrder = new Map(data.seedGroups.map((group, index) => [group.id, index]));
   const seats = data.seats
@@ -259,7 +302,7 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
     seasonSlotId: data.seasonSlotId,
     editable: data.event === null || data.event.isDraft,
     sportEventId: data.event?.id ?? null,
-    groups: data.seedGroups.filter((group) => groupIds.has(group.id)).map((group) => ({ id: group.id, name: group.name, conferenceId: group.conferenceId })),
+    groups: data.seedGroups.filter((group) => groupIds.has(group.id)),
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
     providerSeeds: data.providerSeeds,
     seats: seats.map((seat) => ({ id: seat.seatId, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, participantId: seat.participantId })),

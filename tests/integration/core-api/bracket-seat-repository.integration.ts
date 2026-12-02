@@ -61,7 +61,7 @@ async function seatedPlayoff(semifinals: number) {
   if (semifinal === undefined) throw new Error('fixture: no semifinal slot');
   const competitionId = semifinal.definition.sportLeagueCompetitionId;
   const group = await prisma.sportLeagueCompetitionSeedGroup.create({
-    data: { sportLeagueId: league.id, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Seat League', description: 'The whole league, seeded as one.', orderIndex: 1 },
+    data: { sportLeagueId: league.id, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Seat League', description: 'The whole league, seeded as one.', orderIndex: 1, namedPerSeason: false },
   });
   const teams = [];
   for (let seed = 1; seed <= semifinals * 2; seed += 1) {
@@ -319,7 +319,7 @@ describe('PrismaBracketSeatRepository', () => {
 
       expect(read).toMatchObject({ seasonSlotId: playoff.semifinalId, sportLeagueId: playoff.sportLeagueId, event: { id: playoff.eventId, isDraft: true } });
       expect(read?.seats.map((seat) => [seat.slotId, seat.seed, seat.matchNumber, seat.participantId])).toEqual([1, 2, 3, 4].map((seed) => [playoff.semifinalId, seed, Math.ceil(seed / 2), null]));
-      expect(read?.seedGroups).toEqual([{ id: playoff.groupId, name: 'Seat League', conferenceId: null }]);
+      expect(read?.seedGroups).toEqual([{ id: playoff.groupId, code: 'LEAGUE', name: 'Seat League', conferenceId: null, namedPerSeason: false, seasonName: null }]);
       expect(read?.teams).toEqual(playoff.teams.map((participantId, index) => ({ participantId, name: `Seat Team ${String(index + 1)}`, conferenceId: playoff.conferenceId, feedId: null })));
       // A league with no selected provider has no provider seeds to load.
       expect(read).toMatchObject({ providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: null });
@@ -366,6 +366,49 @@ describe('PrismaBracketSeatRepository', () => {
       expect(result?.seats).toHaveLength(8);
       expect(result?.teams).toHaveLength(8);
       expect(largeStatements).toHaveLength(smallStatements.length);
+    });
+  });
+
+  describe('a seed group\'s name each Season (10h.2f)', () => {
+    /** A playoff whose one group takes a name each Season, with the ids the names write is scoped by. */
+    async function namedPlayoff() {
+      const prisma = getPrisma();
+      const playoff = await seatedPlayoff(1);
+      await prisma.sportLeagueCompetitionSeedGroup.update({ where: { id: playoff.groupId }, data: { namedPerSeason: true } });
+      const read = await new PrismaBracketSeatRepository(prisma).findForSeasonSlot(playoff.semifinalId);
+      if (read === null) throw new Error('fixture: no Season slot');
+      return { ...playoff, target: { sportLeagueSeasonCompetitionId: read.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId: read.sportLeagueCompetitionId } };
+    }
+
+    it('names a group for the slot\'s Season, renames it in place, then clears it, the slot\'s read giving each name as it stands', async () => {
+      const repository = new PrismaBracketSeatRepository(getPrisma());
+      const playoff = await namedPlayoff();
+      const seasonNameOf = async () => (await repository.findForSeasonSlot(playoff.semifinalId))?.seedGroups.map((group) => [group.namedPerSeason, group.seasonName]);
+
+      expect(await seasonNameOf()).toEqual([[true, null]]);
+      await repository.setSeasonSeedGroupNames(playoff.target, [{ seedGroupId: playoff.groupId, name: 'South' }]);
+      expect(await seasonNameOf()).toEqual([[true, 'South']]);
+      await repository.setSeasonSeedGroupNames(playoff.target, [{ seedGroupId: playoff.groupId, name: 'East' }]);
+      expect(await seasonNameOf()).toEqual([[true, 'East']]);
+      expect(await getPrisma().sportLeagueSeasonCompetitionSeedGroup.count({ where: { seedGroupId: playoff.groupId } })).toBe(1);
+      await repository.setSeasonSeedGroupNames(playoff.target, [{ seedGroupId: playoff.groupId, name: null }]);
+      expect(await seasonNameOf()).toEqual([[true, null]]);
+    });
+
+    it('refuses, at the database, a Season name for a group of another competition than its Season competition\'s', async () => {
+      const repository = new PrismaBracketSeatRepository(getPrisma());
+      const [named, other] = [await namedPlayoff(), await namedPlayoff()];
+
+      await expect(repository.setSeasonSeedGroupNames(named.target, [{ seedGroupId: other.groupId, name: 'South' }])).rejects.toThrow();
+      expect(await getPrisma().sportLeagueSeasonCompetitionSeedGroup.count({ where: { seedGroupId: other.groupId } })).toBe(0);
+    });
+
+    it('writes nothing for no names', async () => {
+      const repository = new PrismaBracketSeatRepository(getPrisma());
+      const playoff = await namedPlayoff();
+      const { statements } = await recordStatements(() => repository.setSeasonSeedGroupNames(playoff.target, []));
+
+      expect(statements).toEqual([]);
     });
   });
 

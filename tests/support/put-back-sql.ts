@@ -89,3 +89,19 @@ export const SEATS_AS_BEFORE_SEED_ON_SEAT: readonly string[] = [
   `ALTER TABLE "${SEATS}" ADD CONSTRAINT "sport_league_season_slot_bracket_seats_season_slot_fkey" FOREIGN KEY ("sport_league_season_id", "sport_league_competition_slot_id", "sport_league_season_competition_slot_id") REFERENCES "sport_league_season_competition_slots"("sport_league_season_id", "sport_league_competition_slot_id", "id") ON DELETE CASCADE ON UPDATE CASCADE`,
   `ALTER TABLE "${SEATS}" DROP COLUMN "sport_league_season_competition_id", DROP COLUMN "is_test_data"`,
 ];
+
+/**
+ * The bracket tables as they were before 10h.2f.1 (migration 040000 or after) gave each match its
+ * seed group's id and each seed group a Season name: a match holds its region's copied label
+ * again, the groups that migration adds are gone, and no group says whether it is named each
+ * Season. A migration test puts these first, inside its rolled-back transaction.
+ */
+export const MATCHES_AS_BEFORE_SEED_GROUP_NAMES: readonly string[] = [
+  'DROP TABLE "sport_league_season_competition_seed_groups"',
+  'DROP INDEX "sport_league_season_competitions_competition_id_key"',
+  'ALTER TABLE "sport_event_round_matches" DROP COLUMN "seed_group_id"',
+  'ALTER TABLE "sport_event_round_matches" ADD COLUMN "region_label" VARCHAR(40)',
+  `DELETE FROM "sport_league_competition_seed_groups" WHERE "code" IN ('REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', 'TOP_QUARTER', 'SECOND_QUARTER', 'THIRD_QUARTER', 'BOTTOM_QUARTER')
+    OR ("sport_league_id" = '1d4245e7-27e5-4386-bb2f-fad87ef7b8e5' AND "code" IN ('EAST', 'WEST'))`,
+  'ALTER TABLE "sport_league_competition_seed_groups" DROP COLUMN "named_per_season"',
+];

@@ -39,7 +39,7 @@ function DesktopBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketVie
   const half = (groups: BracketGroup[], isMirrored: boolean) => (groups.length > 0 ? (
     <div className="flex flex-col gap-6">
       {groups.map((group) => (
-        <section aria-label={group.label} className="flex flex-col gap-2" data-testid={`bracket-region-${group.label}`} key={group.label}>
+        <section aria-label={group.label} className="flex flex-col gap-2" data-testid={`bracket-region-${group.label}`} key={group.seedGroupId ?? group.label}>
           <Text className={isMirrored ? 'text-right' : undefined} size="sm" variant="label">{group.label}</Text>
           <BracketTree columnClassName={DESKTOP_COLUMN} isMirrored={isMirrored} picking={picking} rounds={group.rounds} showHeaders />
         </section>

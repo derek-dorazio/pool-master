@@ -42,11 +42,19 @@ inferred*).
    Season's is refused with its code. Once the event playing the slot is released its seats are
    locked (409). In the web app the same write is the league's Seasons section (the slot's Seeds
    button), or an event's Slots tab: open the slot, then Set seeds.
+   **Name the regions.** A seed group whose `namedPerSeason` is true (a March Madness region) takes
+   its name each Season from the published bracket ("South", "Fort Worth 1"): `PUT
+   /api/v1/events/season-slots/:seasonSlotId/seed-group-names` with `{ names: [{ seedGroupId, name }] }` (`null` clears one), or fill
+   the names in the same Seeds dialog. Name the group by where its winner goes, never by the order
+   the paste lists the regions: REGION_1's winner meets REGION_2's in the first national semifinal,
+   as each group's description says. A name can be corrected after the event is released, and
+   every match reads it at once.
 4. **Load the bracket.** The bracket is built from the seats on the event's next field sync; with
    no event yet, the league's next events sync places the first round by the seats and makes the
    event. Run Sync now to load it at once.
 5. **Check it cleared.** The event's `BRACKET_SEATS_EMPTY` finding resolves once no seat is empty,
-   and its `SEATS_FILLED` ready check passes. Open the Bracket tab and compare each first-round
+   and its `SEATS_FILLED` ready check passes once every seat holds a team and every region has its
+   name this Season. Open the Bracket tab and compare each first-round
    pairing with the published bracket.
 
 ## Confirming a slot's games
@@ -96,3 +104,5 @@ their games are confirmed. A slot whose event was already released kept its game
   keeps its team, but one it seeds takes the provider's team. Load first, then correct.
 - **Test data goes in through the API or a migration**, never by hand in the database
   (`rules/architecture-rules.md` §6 *Manual-testing seed data goes through the admin API*).
+  A test data file names a match's group by its code (`seedGroup`) and a Season's region names
+  in its event's `seedGroupNames`, which the loader writes through the same route.

@@ -98,7 +98,9 @@ export function legacyMatch(row: LegacyMatchRow): SportEventRoundMatch {
     status: MatchStatus.SCHEDULED,
     ending: MatchEnding.PLAYED,
     advancesToMatchId: null,
-    regionLabel: null,
+    seedGroupId: null,
+    seedGroupCode: null,
+    seedGroupName: null,
     createdAt: T0,
     updatedAt: T0,
     ...match,
@@ -284,7 +286,7 @@ export interface HomeAwayBracketInput {
   isNeutralSite: boolean;
   scheduledDate: Date | null;
   advancesTo: { roundNumber: number; matchNumber: number; side: MatchSide } | null;
-  regionLabel?: string | null;
+  seedGroupId?: string | null;
 }
 
 /** A bracket service input on sides: away on side 1, home on side 2, each playing Game 1 where the site says. */

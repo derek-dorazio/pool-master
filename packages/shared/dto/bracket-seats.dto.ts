@@ -13,10 +13,14 @@ const SeasonSlotSeatTeamDtoSchema = z.object({
 }).describe('One of the Season\'s teams, which a seat can take.');
 
 const SeasonSlotSeatGroupDtoSchema = z.object({
-  id: z.uuid().describe('The seed group: a conference of the competition, or the whole league.'),
-  name: z.string().describe('The group\'s name as the league publishes its bracket: "West", "American League", "League".'),
+  id: z.uuid().describe('The seed group: a conference of the competition, a region of its bracket, or the whole league.'),
+  code: z.string().describe('The group\'s code in its competition (AFC, REGION_1): what a test bracket names it by.'),
+  name: z.string().describe('The group\'s own name: "West", "American League", "Region 1". A group named each Season shows `seasonName` instead once set.'),
   conferenceId: z.uuid().nullable().describe('The conference whose teams its seats take (SportLeagueConferenceDto.id); null for a league-wide group, whose seats take any Season team.'),
-}).describe('One seed group of a Season slot\'s seats.');
+  namedPerSeason: z.boolean().describe('Whether the group takes a name each Season (a March Madness region): its seats\' SEATS_FILLED ready check waits for it.'),
+  seasonName: z.string().nullable().describe('Its name this Season ("East", "Fort Worth 1"); null while unset, and always for a group not named per Season.'),
+  shownName: z.string().describe('The name to show for it: `seasonName` once set, else `name`.'),
+}).describe('One seed group of a Season slot\'s competition.');
 
 const SeasonSlotSeatDtoSchema = z.object({
   id: z.uuid().describe('The Season seat: what a root admin sets.'),
@@ -70,6 +74,21 @@ const SetSeasonTeamsRequestSchema = z.object({
 });
 export type SetSeasonTeamsRequest = z.infer<typeof SetSeasonTeamsRequestSchema>;
 
+const SetSeasonSeedGroupNamesRequestSchema = z.object({
+  names: z.array(z.object({
+    seedGroupId: z.uuid().describe('A seed group of the slot\'s competition that takes a name each Season (SeasonSlotSeatGroupDto.id).'),
+    name: z.string().trim().min(1).max(100).nullable().describe('Its name this Season as the league publishes it ("East"), or null to clear it.'),
+  })).min(1).describe('The groups to name, each once; groups left out keep their name.'),
+});
+export type SetSeasonSeedGroupNamesRequest = z.infer<typeof SetSeasonSeedGroupNamesRequestSchema>;
+
+export const SeasonSeedGroupListResponseSchema = z.object({
+  groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('Every seed group of the slot\'s competition, in bracket order, with its name this Season.'),
+});
+export type SeasonSeedGroupListResponse = z.infer<typeof SeasonSeedGroupListResponseSchema>;
+
+registerSchema('SetSeasonSeedGroupNamesRequest', SetSeasonSeedGroupNamesRequestSchema);
+registerSchema('SeasonSeedGroupListResponse', SeasonSeedGroupListResponseSchema);
 registerSchema('SeasonTeamDto', SeasonTeamDtoSchema);
 registerSchema('SeasonTeamListResponse', SeasonTeamListResponseSchema);
 registerSchema('SetSeasonTeamsRequest', SetSeasonTeamsRequestSchema);
