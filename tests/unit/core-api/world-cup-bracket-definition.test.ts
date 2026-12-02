@@ -18,7 +18,7 @@ function migrationSeats(): Array<{ group: string | null; seed: number; matchNumb
     const fifa = /-- FIFA (\d+):/.exec(line);
     if (fifa === null) continue;
     for (const seat of line.matchAll(/\((NULL|'(GROUP_[A-L])'), (\d), (\d+), (\d)\)/g)) {
-      seats.push({ group: seat[2] ?? null, seed: Number(seat[3]), matchNumber: Number(seat[4]), side: Number(seat[5]), fifaMatch: Number(fifa[1]) });
+      seats.push({ group: seat[1] === 'NULL' ? null : seat[2], seed: Number(seat[3]), matchNumber: Number(seat[4]), side: Number(seat[5]), fifaMatch: Number(fifa[1]) });
     }
   }
   return seats;
@@ -39,7 +39,7 @@ describe('the World Cup\'s round-of-32 seats (10h.3a)', () => {
     expect(seats).toHaveLength(32);
     const groups = 'ABCDEFGHIJKL'.split('').map((letter) => `GROUP_${letter}`);
     for (const seed of [1, 2]) {
-      expect(seats.filter((seat) => seat.seed === seed).map((seat) => seat.group).sort()).toEqual(groups);
+      expect(seats.filter((seat) => seat.seed === seed).map((seat) => seat.group ?? '').sort((left, right) => left.localeCompare(right))).toEqual(groups);
     }
     expect(seats.filter((seat) => seat.seed === 3).map((seat) => seat.group)).toEqual(Array<null>(8).fill(null));
     expect(new Set(seats.map((seat) => `${String(seat.matchNumber)}/${String(seat.side)}`)).size).toBe(32);

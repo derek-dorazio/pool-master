@@ -54,9 +54,9 @@ export function seatChanges(
   currentGroups: SeatGroupValues,
 ): { seatId: string; participantId: string | null; seedGroupId?: string | null }[] {
   return Object.entries(values).flatMap(([seatId, participantId]) => {
-    const group = groups[seatId];
     const teamChanged = participantId !== current[seatId];
-    if (group === undefined) return teamChanged ? [{ seatId, participantId: participantId === '' ? null : participantId }] : [];
+    if (!Object.hasOwn(groups, seatId)) return teamChanged ? [{ seatId, participantId: participantId === '' ? null : participantId }] : [];
+    const group = groups[seatId];
     if (!teamChanged && group === currentGroups[seatId]) return [];
     return [{ seatId, participantId: participantId === '' ? null : participantId, seedGroupId: group === '' ? null : group }];
   });

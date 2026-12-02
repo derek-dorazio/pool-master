@@ -100,13 +100,13 @@ describe('a World Cup edition as one event (10h.3a)', () => {
   it('makes an edition one event under its season id, read by its slots\' codes, with each coded stage\'s first and last kick-off', () => {
     const [event] = toWorldCupSeasonEvents(2026, fullKnockout2026);
     expect(event).toMatchObject({ externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, providerId: 'balldontlie', sport: Sport.SOCCER, name: 'FIFA World Cup 2026' });
-    expect(event.providerSlots?.map((slot) => slot.code)).toEqual(['POST:2', 'POST:3', 'POST:4', 'POST:5', 'POST:6', 'POST:7']);
+    expect(event.providerSlots.map((slot) => slot.code)).toEqual(['POST:2', 'POST:3', 'POST:4', 'POST:5', 'POST:6', 'POST:7']);
     expect(event.startDate).toEqual(new Date(byVendorNumber(73).datetime ?? ''));
   });
 
   it('makes no event of an edition with no coded match, and places a group stage match on no slot', () => {
     expect(toWorldCupSeasonEvents(2022, edition2022.filter((match) => match.group))).toEqual([]);
-    expect(toWorldCupSeasonEvents(2022, edition2022)[0].providerSlots?.map((slot) => slot.code)).toEqual(['POST:2', 'POST:5', 'POST:6']);
+    expect(toWorldCupSeasonEvents(2022, edition2022)[0].providerSlots.map((slot) => slot.code)).toEqual(['POST:2', 'POST:5', 'POST:6']);
   });
 
   it('refuses a match with no kick-off time', () => {

@@ -101,7 +101,7 @@ describe('the World Cup\'s round-of-32 seats (migration 043800)', () => {
     expect(seasonSlots.length).toBeGreaterThan(0);
     for (const slot of seasonSlots) {
       expect(slot.bracketSeats).toHaveLength(32);
-      expect(slot.bracketSeats.every((seat) => seat.seasonTeamId === null && seat.seedGroupId === seat.definitionSeat?.seedGroupId)).toBe(true);
+      expect(slot.bracketSeats.every((seat) => seat.seasonTeamId === null && seat.seedGroupId === seat.definitionSeat.seedGroupId)).toBe(true);
     }
   });
 

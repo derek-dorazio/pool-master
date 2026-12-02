@@ -49,10 +49,9 @@ export const fifaStageSchema = z.object({
 export const fifaMatchTeamSourceSchema = z.object({
   type: z.string().optional(),
   source_match_number: z.number().int().nullable().optional(),
-  /** The group a group-place source names ("A"), read through the seed group's provider mapping row. */
+  /** The group a group-place source names ("A"). Not read: the bracket is the Season's seats (10h.3a). */
   source_group_name: z.string().nullable().optional(),
 });
-export type FifaMatchTeamSource = z.infer<typeof fifaMatchTeamSourceSchema>;
 
 /**
  * `FIFAGroup`: a group stage match's group, and a standing's. A match with one is a group stage
