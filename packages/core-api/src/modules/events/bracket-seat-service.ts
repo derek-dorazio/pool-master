@@ -24,7 +24,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
+import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatTeams, type SeasonSeatChange } from './seeded-bracket';
@@ -82,12 +82,16 @@ export class BracketSeatService {
     await this.followEmptySeats(event, field.length > 0 ? seats.filter((seat) => seat.participantId === null).length : 0);
     const built = seededBracketOf(data, seats, field, neutralRounds);
     const unreadable = { kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
+    const thirdPlace = { kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
     if ('problems' in built) {
       this.deps.logger?.error({ sportEventId: event.id, problems: built.problems }, 'Left a seeded event\'s bracket unloaded: the rule cannot read its seats');
-      await this.deps.findings.raise([{ ...unreadable, severity: ProviderSyncFindingSeverity.ERROR, providerId: null, providerValue: null, providerValueName: null }]);
+      // A third-place match the definition cannot link is its own finding: the seats are not at fault (#2353).
+      const subject = built.problems.some((problem) => problem.kind === BracketShapeProblemKind.THIRD_PLACE_SHAPE) ? thirdPlace : unreadable;
+      await this.deps.findings.raise([{ ...subject, severity: ProviderSyncFindingSeverity.ERROR, providerId: null, providerValue: null, providerValueName: null }]);
       return { kind: 'UNREADABLE' };
     }
     await this.deps.findings.resolveOfEvent(unreadable);
+    await this.deps.findings.resolveOfEvent(thirdPlace);
     return { kind: 'SEATED', bracket: built.bracket };
   }
 

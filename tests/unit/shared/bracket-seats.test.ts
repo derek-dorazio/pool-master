@@ -27,7 +27,8 @@ function described(matches: readonly SeatedBracketMatch[]): string[] {
   return matches.map((match) => {
     const sides = match.sides.map((side) => (side.seat === null ? '_' : `${side.seat.seedGroupId}:${String(side.seat.seed)}`)).join(' v ');
     const to = match.advancesTo === null ? 'none' : `${match.advancesTo.slotId}#${String(match.advancesTo.matchNumber)}/${String(match.advancesTo.sideNumber)}`;
-    return `${match.slotId}#${String(match.matchNumber)} ${sides} -> ${to}`;
+    const loserTo = match.loserAdvancesTo === null ? '' : `, loser -> ${match.loserAdvancesTo.slotId}#${String(match.loserAdvancesTo.matchNumber)}/${String(match.loserAdvancesTo.sideNumber)}`;
+    return `${match.slotId}#${String(match.matchNumber)} ${sides} -> ${to}${loserTo}`;
   });
 }
 
@@ -83,12 +84,38 @@ describe('bracketFromSeats', () => {
     expect(matches.filter((match) => match.advancesTo !== null)).toEqual([]);
   });
 
-  it('leaves the play-in and the third-place game out of the chain, so the semifinals feed the final', () => {
+  it('leaves the play-in and the third-place game out of the chain, so the semifinals feed the final and their losers the third-place match, semifinal n\'s to side n', () => {
     const slots = [slot('PI', SlotKind.PLAY_IN), slot('SF', SlotKind.SEMIFINAL), slot('3P', SlotKind.THIRD_PLACE), slot('F', SlotKind.FINAL)];
     const { matches, problems } = bracketFromSeats(slots, pairs('SF', 'ALL', [[1, 4], [2, 3]]));
 
     expect(problems).toEqual([]);
-    expect(described(matches)).toEqual(['SF#1 ALL:1 v ALL:4 -> F#1/1', 'SF#2 ALL:2 v ALL:3 -> F#1/2', 'F#1 _ v _ -> none']);
+    expect(described(matches)).toEqual([
+      'SF#1 ALL:1 v ALL:4 -> F#1/1, loser -> 3P#1/1', 'SF#2 ALL:2 v ALL:3 -> F#1/2, loser -> 3P#1/2', 'F#1 _ v _ -> none', '3P#1 _ v _ -> none',
+    ]);
+    expect(matches.find((match) => match.slotId === '3P')?.seedGroupIds).toEqual(['ALL']);
+  });
+
+  it('sends no semifinal loser anywhere in a competition with no third-place slot', () => {
+    const slots = [slot('SF', SlotKind.SEMIFINAL), slot('F', SlotKind.FINAL)];
+    const { matches, problems } = bracketFromSeats(slots, pairs('SF', 'ALL', [[1, 4], [2, 3]]));
+
+    expect(problems).toEqual([]);
+    expect(matches.every((match) => match.loserAdvancesTo === null)).toBe(true);
+  });
+
+  it('links nothing and reports a third-place shape problem when the third-place slot follows other than two semifinal matches', () => {
+    const slots = [slot('QF', SlotKind.QUARTERFINAL), slot('3P', SlotKind.THIRD_PLACE), slot('F', SlotKind.FINAL)];
+    const { problems } = bracketFromSeats(slots, pairs('QF', 'ALL', [[1, 4], [2, 3]]));
+
+    expect(problems).toEqual([{ kind: 'THIRD_PLACE_SHAPE', slotId: '3P', matchNumber: null }]);
+  });
+
+  it('links nothing and reports a third-place shape problem when the competition has two third-place slots', () => {
+    const slots = [slot('SF', SlotKind.SEMIFINAL), slot('3P', SlotKind.THIRD_PLACE), slot('3Q', SlotKind.THIRD_PLACE), slot('F', SlotKind.FINAL)];
+    const { matches, problems } = bracketFromSeats(slots, pairs('SF', 'ALL', [[1, 4], [2, 3]]));
+
+    expect(problems).toEqual([{ kind: 'THIRD_PLACE_SHAPE', slotId: '3P', matchNumber: null }]);
+    expect(matches.every((match) => match.loserAdvancesTo === null)).toBe(true);
   });
 
   it('reads the CFP\'s twelve-team bracket: four first-round games feeding the top four seeds\' quarterfinals', () => {
@@ -139,3 +166,4 @@ describe('bracketFromSeats', () => {
     });
   });
 });
+
