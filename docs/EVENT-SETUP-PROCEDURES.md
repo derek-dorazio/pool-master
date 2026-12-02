@@ -220,7 +220,8 @@ A basketball tournament or a playoff is a knockout bracket. Its field, games and
 from the provider's feed, and nothing on the Event page enters or corrects them (ADR 0013,
 #2074): the Bracket tab, its pairing editor, *Withdrawals*, the quarter-score rows
 and the Tools tabs are gone. The Rounds and matches tab shows each game's score, winner and where
-the result came from, and a wrong result is fixed by the feed and applied with *Settle again*.
+the result came from. A wrong result is fixed by the feed: a correction after its slot completed
+raises a finding, and a root admin re-settles the slot from it (*Re-settle* on Findings, 18.B).
 Test data still loads through a sport data file ([`SPORT-DATA-LOADING.md`](SPORT-DATA-LOADING.md)
 *Loading sport data*, *Brackets*), which writes through the admin result routes
 ([`DOMAIN-OPERATIONS.md`](DOMAIN-OPERATIONS.md), *SportEventRoundMatch*).

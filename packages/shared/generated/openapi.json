@@ -61090,11 +61090,23 @@
               "description": "A contest covering the slot, as Re-settle reaches it."
             },
             "description": "Every contest covering the slot but a draft, by contest id; each with yearClosed false is settled again."
+          },
+          "contestsReached": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many of the contests are settled again: those whose year is still open."
+          },
+          "canResettle": {
+            "type": "boolean",
+            "description": "Whether the slot can be re-settled: false when contests cover it and every one is in a closed year, which a Re-settle refuses with 409 CHAMPIONSHIP_YEAR_CLOSED. A slot no contest covers can be re-settled, which resolves its findings."
           }
         },
         "required": [
           "seasonSlotId",
-          "contests"
+          "contests",
+          "contestsReached",
+          "canResettle"
         ],
         "additionalProperties": false,
         "description": "What a Re-settle of a Season slot reaches."
@@ -85318,7 +85330,7 @@
             "additionalProperties": false
           },
           "seasonSlot": {
-            "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+            "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
             "type": [
               "object",
               "null"
@@ -85428,6 +85440,7 @@
                 "LINK_SLOT",
                 "COMPLETE_SLOT",
                 "RERUN_RATINGS",
+                "RESETTLE",
                 "RESOLVE",
                 "WAIVE",
                 "REOPEN"
@@ -85824,7 +85837,7 @@
                   "additionalProperties": false
                 },
                 "seasonSlot": {
-                  "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+                  "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
                   "type": [
                     "object",
                     "null"
@@ -85934,6 +85947,7 @@
                       "LINK_SLOT",
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
+                      "RESETTLE",
                       "RESOLVE",
                       "WAIVE",
                       "REOPEN"
@@ -86183,7 +86197,7 @@
                 "additionalProperties": false
               },
               "seasonSlot": {
-                "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+                "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
                 "type": [
                   "object",
                   "null"
@@ -86293,6 +86307,7 @@
                     "LINK_SLOT",
                     "COMPLETE_SLOT",
                     "RERUN_RATINGS",
+                    "RESETTLE",
                     "RESOLVE",
                     "WAIVE",
                     "REOPEN"
@@ -88875,7 +88890,7 @@
         "tags": [
           "Auth"
         ],
-        "description": "Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app.",
+        "description": "Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app. 429 SIGN_UP_RATE_LIMITED when this address has created too many accounts in the last minute.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88916,6 +88931,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -88927,7 +88952,7 @@
         "tags": [
           "Auth"
         ],
-        "description": "Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens.",
+        "description": "Authenticates an existing account using username or email plus password, then returns the authenticated user profile plus fresh access, refresh, and CSRF tokens. 429 SIGN_IN_RATE_LIMITED when this address, or this username or email from any address, has tried too often in the last minute; every try counts, right or wrong.",
         "requestBody": {
           "required": true,
           "content": {
@@ -88950,6 +88975,16 @@
             }
           },
           "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -93413,7 +93448,7 @@
         "tags": [
           "Squads"
         ],
-        "description": "Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`.",
+        "description": "Accepts a co-owner invitation for the authenticated user and provisions league membership plus squad ownership on the target squad. Only the account whose email the invitation was sent to may accept it (400 `SQUAD_OWNER_INVITATION_EMAIL_MISMATCH`). An inactive league refuses with 400 `LEAGUE_INACTIVE`, and a squad that has gone inactive since the invitation was sent refuses with 400 `SQUAD_INACTIVE`. It counts against the same per-address sign-up limit as `registerUser`: 429 `SIGN_UP_RATE_LIMITED` when this address has created too many accounts in the last minute.",
         "requestBody": {
           "required": true,
           "content": {
@@ -93518,6 +93553,16 @@
             }
           },
           "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -97761,62 +97806,6 @@
         }
       }
     },
-    "/api/v1/events/{eventId}/leaderboards/rebuild": {
-      "post": {
-        "operationId": "rebuildEventLeaderboards",
-        "summary": "Settle an event's contests again",
-        "tags": [
-          "Events"
-        ],
-        "description": "Queues a rebuild of every leaderboard on the event's contests from the results stored now, and returns at once; the job shows in Activity. Changes no result. For a rebuild that failed or never ran, or after a scoring fix. Root admin only.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response"
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/events/{eventId}/participants/refresh": {
       "post": {
         "operationId": "refreshEventParticipants",
@@ -99251,7 +99240,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event's, a side names a field row the event lacks or one already named, a winner advances to a match that is missing or not in a later round or to a side that names a team or that another match fills, or there is not exactly one final in the last round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.",
+        "description": "Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event's, a side names a field row the event lacks or one already named, a winner advances to a match that is missing or in an earlier round or to a side, games of one round feed each other in a circle, a winner advances to a side that names a team or that another match fills, or there is not exactly one final in the last round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.",
         "requestBody": {
           "required": true,
           "content": {

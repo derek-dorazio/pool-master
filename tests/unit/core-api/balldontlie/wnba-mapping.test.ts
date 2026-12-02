@@ -99,7 +99,7 @@ describe('toWnbaPlayoffGame', () => {
   });
 
   it('makes a full playoffs, eight teams to Finals won four games to none, an event of 2025', () => {
-    const event = toPlayoffsEvent(WNBA_PLAYOFFS, 2025, season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason));
+    const event = toPlayoffsEvent(WNBA_PLAYOFFS, 2025, { series: season2025.map(toWnbaPlayoffGame).filter((game) => game.postseason), playIn: [] });
     expect(event).toMatchObject({
       externalId: 'wnba-2025-postseason',
       name: 'WNBA Playoffs',

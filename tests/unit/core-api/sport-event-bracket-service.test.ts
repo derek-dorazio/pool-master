@@ -179,6 +179,28 @@ describe('findBracketProblems', () => {
     expect(findBracketProblems(onSides([{ ...first, homeSportEventParticipantId: null }, second, final]), context)).toEqual([]);
   });
 
+  it('accepts a play-in game whose loser fills a side of another game of its own round, as the NBA\'s seventh-place loser plays the nine-ten winner', () => {
+    const playIn = [
+      { ...first, advancesTo: null, loserAdvancesTo: { roundNumber: 1, matchNumber: 3, side: MatchSide.HOME } },
+      { ...second, advancesTo: { roundNumber: 1, matchNumber: 3, side: MatchSide.AWAY } },
+      { ...first, matchNumber: 3, homeSportEventParticipantId: null, awaySportEventParticipantId: null, advancesTo: null },
+    ];
+
+    expect(findBracketProblems(onSides(playIn), { ...context, finalRoundNumbers: null })).toEqual([]);
+  });
+
+  it('refuses games of one round that feed each other round in a circle, naming each game the circle returns to', () => {
+    const circle = [
+      { ...first, homeSportEventParticipantId: null, advancesTo: { roundNumber: 1, matchNumber: 2, side: MatchSide.HOME } },
+      { ...second, homeSportEventParticipantId: null, advancesTo: { roundNumber: 1, matchNumber: 1, side: MatchSide.HOME } },
+    ];
+
+    expect(findBracketProblems(onSides(circle), { ...context, finalRoundNumbers: null })).toEqual([
+      'round 1 match 1 is fed, through its own round, by its own result',
+      'round 1 match 2 is fed, through its own round, by its own result',
+    ]);
+  });
+
   it('accepts a bye: a team placed straight into a later round on a side no match fills', () => {
     const byeFinal = { ...final, awaySportEventParticipantId: ids.texas };
     const problems = findBracketProblems(onSides([first, byeFinal]), { ...context, fieldIds: context.fieldIds });
@@ -218,7 +240,7 @@ describe('findBracketProblems', () => {
     ['a team named twice', [first, { ...second, homeSportEventParticipantId: ids.duke }, final], 'round 1 match 2 side 2 names the same field row as round 1 match 1 side 2'],
     ['the two sides naming one team', [{ ...first, awaySportEventParticipantId: ids.duke }, second, final], 'round 1 match 1 side 2 names the same field row as round 1 match 1 side 1'],
     ['a winner advancing to a match the bracket lacks', [first, { ...second, advancesTo: { roundNumber: 2, matchNumber: 9, side: MatchSide.AWAY } }, final], 'round 1 match 2 advances to round 2 match 9, which the bracket does not have'],
-    ['a winner advancing to a match in the same round', [{ ...first, advancesTo: { roundNumber: 1, matchNumber: 2, side: MatchSide.HOME } }, { ...second, homeSportEventParticipantId: null }, final], 'round 1 match 1 advances to round 1 match 2, which is not in a later round'],
+    ['a winner advancing to a match in an earlier round', [first, second, { ...final, advancesTo: { roundNumber: 1, matchNumber: 2, side: MatchSide.HOME } }], 'round 2 match 1 advances to round 1 match 2, which is in an earlier round'],
     ['two winners advancing to one side', [first, { ...second, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME } }, final], 'two matches advance to round 2 match 1 side 2'],
     ['a fed side that also names a team', [first, second, { ...final, homeSportEventParticipantId: ids.duke }], 'round 2 match 1 side 2 names a team, but round 1 match 1\'s winner fills it'],
     ['no final', [first, second, { ...final, advancesTo: { roundNumber: 1, matchNumber: 1, side: MatchSide.HOME } }], 'a bracket has one final, the one match of its FINAL slot\'s round, but this one has 0'],

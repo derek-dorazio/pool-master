@@ -15,5 +15,7 @@ export function toSlotResettleResponse(plan: SlotResettlePlan): SlotResettleResp
       yearClosed: contest.yearClosed,
       resettledAt: contest.resettledAt?.toISOString() ?? null,
     })),
+    contestsReached: plan.contestsReached,
+    canResettle: plan.canResettle,
   };
 }

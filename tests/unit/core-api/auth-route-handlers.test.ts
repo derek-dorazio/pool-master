@@ -6,6 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { AuthError, type AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { EmailChangeUndoError, type EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/handler';
 import { PasswordResetError, type PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
@@ -44,6 +45,7 @@ const handlersOver = (a = auth(), r = resets(), u = undos()) => createAuthHandle
   a as unknown as AuthService,
   r as unknown as PasswordResetService,
   u as unknown as EmailChangeUndoService,
+  new SignInRateLimit(),
 );
 const registration = { username: 'ada', email: 'Ada@Example.test', password: 'pw', firstName: 'Ada', lastName: 'L', timezone: 'UTC' };
 const sessionCookies = expect.arrayContaining([expect.stringContaining('poolmaster_refresh=r')]) as unknown;

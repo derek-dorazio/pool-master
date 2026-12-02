@@ -22,7 +22,7 @@ import { EmailMessageStatus, EmailTemplateKey } from '@poolmaster/shared/domain'
 import { emailRecipientOf, type EmailService } from '../email';
 import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
-import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { PasswordChangedNotifier } from './password-changed-notifier';
 
 /** Reset emails one account may be sent per hour. Over it the request still answers 202. */
@@ -290,15 +290,4 @@ export function hashResetToken(token: string): string {
  */
 function buildResetUrl(appBaseUrl: string, token: string): string {
   return `${appBaseUrl}/reset-password#token=${token}`;
-}
-
-/** A per-minute limit from the environment, or `fallback` when it isn't set. */
-export function readPerMinuteLimit(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (raw === undefined || raw.trim() === '') return fallback;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new Error(`${name} must be a whole number of at least 1, got "${raw}".`);
-  }
-  return parsed;
 }

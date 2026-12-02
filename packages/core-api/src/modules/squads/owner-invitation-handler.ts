@@ -5,6 +5,7 @@ import {
   SquadOwnerInvitationOperationError,
 } from './owner-invitation-service';
 import type { AuthService } from '../auth/auth-service';
+import type { SignInRateLimit } from '../auth/sign-in-rate-limit';
 import { AuthError } from '../auth/auth-service';
 import { toAuthResponse } from '../../mappers/auth.mapper';
 import { createSessionCookieHeaders } from '../../core/session-cookies';
@@ -16,9 +17,10 @@ export function createSquadOwnerInvitationHandlers(
   service: SquadOwnerInvitationService,
   /**
    * #217 — only the register-and-accept route needs this, so it is optional: the squads module
-   * mounts these handlers without it and never exposes that route.
+   * mounts these handlers without it and never exposes that route. It creates an account, so it
+   * counts against the same sign-up limit as the sign-up route (#2404).
    */
-  authService?: AuthService,
+  registration?: { authService: AuthService; signInRateLimit: SignInRateLimit },
 ) {
   return {
     listOwnerInvitations,
@@ -155,7 +157,7 @@ export function createSquadOwnerInvitationHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     const logger = request.contextLogger ?? request.log;
-    if (!authService) {
+    if (!registration) {
       logger.error({
         action: 'squadOwnerInvitationRoute.registerAndAccept.unavailable',
       }, 'Register-and-accept route reached without an auth service');
@@ -169,9 +171,10 @@ export function createSquadOwnerInvitationHandlers(
 
     const { inviteCode, username, password, firstName, lastName, timezone, locale } = request.body;
     try {
+      registration.signInRateLimit.assertSignUpAllowed(request.ip);
       const { email } = await service.requireInvitationForRegistration(inviteCode);
 
-      const registered = await authService.register(username, email, password, firstName, lastName, { timezone, locale });
+      const registered = await registration.authService.register(username, email, password, firstName, lastName, { timezone, locale });
       try {
         await service.acceptInvitation(inviteCode, registered.user.id);
       } catch (error) {

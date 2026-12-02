@@ -68,7 +68,9 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
 
     const res = await corrected.resettle();
     expect(res.statusCode).toBe(200);
-    expect(expectMatchesSchema(SlotResettleResponseSchema, res.json()).contests).toEqual([expect.objectContaining({ contestId: corrected.contest.id, yearClosed: false })]);
+    const previewed = expectMatchesSchema(SlotResettleResponseSchema, res.json());
+    expect(previewed.contests).toEqual([expect.objectContaining({ contestId: corrected.contest.id, yearClosed: false })]);
+    expect(previewed).toMatchObject({ contestsReached: 1, canResettle: true });
     await drainWithCloseJob();
 
     const after = await corrected.settled();

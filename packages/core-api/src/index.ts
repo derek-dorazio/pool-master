@@ -26,6 +26,7 @@ import { countingQueries } from './core/request-query-usage';
 
 // Domain modules (core-api)
 import { authModule } from './modules/auth/routes';
+import { SignInRateLimit } from './modules/auth/sign-in-rate-limit';
 import { RefreshTokenRetention } from './modules/auth/refresh-token-retention';
 import { AbandonedDraftRetention } from './modules/contests/abandoned-draft-retention';
 import { leaguesModule } from './modules/leagues/routes';
@@ -154,7 +155,7 @@ import { PrismaProviderSyncFindingRepository } from './adapters/prisma-provider-
 import { ParticipantService } from './modules/participants/service';
 import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-bindings';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
-import { JobLeaderboardRebuilds, leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
+import { leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
 import { scoringFamilyForEvent } from './modules/scoring-families';
@@ -237,9 +238,6 @@ export function buildApp(options: BuildAppOptions = {}) {
   const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log });
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger: app.log });
-  // Live leaderboards are computed once per score write (#1435): every write that changes what a
-  // board is computed from tells this, which queues one rebuild job per event or contest (#1463).
-  const leaderboards = new JobLeaderboardRebuilds(backgroundJobs);
   const leaderboardRebuilder = createContestService(prisma, app.log, { planEntitlements });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
@@ -377,7 +375,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   // =========================================================================
   // Auth (public routes — no JWT required)
   // =========================================================================
-  app.register(authModule, { prefix: '/api/v1/auth', email });
+  // One sign-in and sign-up limit for every route that signs in or creates an account (#2404).
+  const signInRateLimit = new SignInRateLimit({ logger: app.log });
+  app.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
   app.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences });
   app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion' });
 
@@ -603,7 +603,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   app.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
-  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined });
+  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
   app.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents });
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
@@ -625,7 +625,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     providerRegistry: registry,
     cdn,
     domainEvents,
-    leaderboards,
     services: sportEventServices,
     webhookProviderIds,
     slotTiebreakers,

@@ -13,7 +13,8 @@ import {
   listEventRounds,
   listEventSlotTiers,
   previewEventGolfRoundScores,
-  rebuildEventLeaderboards,
+  previewEventSlotResettle,
+  resettleEventSlot,
   releaseEvent,
   replaceEventSlotTierAssignments,
   replaceEventSlotTiers,
@@ -376,15 +377,19 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(toDone.response?.status).toBe(200);
     expect(expectDefined(toDone.data).event.status).toBe('COMPLETED');
 
-    // --- Settle again: one rebuild of the event's boards from the stored results, which it leaves alone ---
+    // --- Re-settle (18.B): Settle again is gone; a completed slot is settled again from its findings ---
+    const slot = expectDefined(expectDefined(toDone.data).event.slots[0]);
+    const resettlePreview = await previewEventSlotResettle({ client: c, path: { eventId, seasonSlotId: slot.id } });
+    expect(resettlePreview.response?.status).toBe(200);
     const resettleSentAt = new Date();
-    const resettle = await rebuildEventLeaderboards({ client: c, path: { eventId } });
-    expect(resettle.response?.status).toBe(204);
-    const rebuilds = await getFunctionalPrisma().backgroundJob.findMany({
-      where: { type: 'REBUILD_LEADERBOARDS', createdAt: { gte: resettleSentAt }, payload: { path: ['id'], equals: eventId } },
-      select: { status: true },
+    const resettle = await resettleEventSlot({ client: c, path: { eventId, seasonSlotId: slot.id } });
+    expect(resettle.response?.status).toBe(200);
+    expect(expectDefined(resettle.data)).toEqual(expectDefined(resettlePreview.data));
+    const queued = await getFunctionalPrisma().backgroundJob.findMany({
+      where: { type: 'RESETTLE_SLOT_CONTESTS', createdAt: { gte: resettleSentAt }, sportEventId: eventId },
+      select: { type: true },
     });
-    expect(rebuilds).toEqual([{ status: 'SUCCEEDED' }]);
+    expect(queued).toEqual([{ type: 'RESETTLE_SLOT_CONTESTS' }]);
     const correctedId = expectDefined(field.data).participants[0].id;
     const afterResettle = await listEventParticipants({ client: c, path: { eventId } });
     const corrected = expectDefined(expectDefined(afterResettle.data).participants.find((row) => row.id === correctedId));
@@ -399,7 +404,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     // Deliberately malformed ids and bodies: the refusal must not depend on — or reveal — the input's shape.
     expectFunctionalError(await updateSportLeague({ client: c, path: { sportLeagueId: 'x' }, body: { name: 'x' } }), deny);
-    expectFunctionalError(await rebuildEventLeaderboards({ client: c, path: { eventId: 'x' } }), deny);
+    expectFunctionalError(await resettleEventSlot({ client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
     expectFunctionalError(await addEventParticipants({ client: c, path: { eventId: 'x' }, body: { participantIds: [] } }), deny);
     expectFunctionalError(await autoAssignEventSlotTiers({ client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
     expectFunctionalError(await autoAssignEventSlotPrices({ client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);

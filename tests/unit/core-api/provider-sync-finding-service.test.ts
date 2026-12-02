@@ -24,6 +24,7 @@ import {
   providerSourceIdOf,
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
+  RESETTLE_FINDING_KINDS,
   RESOLVED_SYNC_FINDING_RETENTION_DAYS,
   SlotKind,
   Sport,
@@ -160,6 +161,16 @@ describe('providerSyncFindingActions', () => {
       .toEqual([ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
+  it('offers every OPEN Re-settle kind Re-settle first, then resolve and waive, and offers it on no other kind', () => {
+    for (const kind of RESETTLE_FINDING_KINDS) {
+      expect(providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN }))
+        .toEqual([ProviderSyncFindingAction.RESETTLE, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
+    }
+    const offering = Object.values(ProviderSyncFindingKind)
+      .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN }).includes(ProviderSyncFindingAction.RESETTLE));
+    expect(offering.sort()).toEqual([...RESETTLE_FINDING_KINDS].sort());
+  });
+
   it('offers a resolved or waived finding only reopen', () => {
     for (const status of [ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.WAIVED]) {
       expect(providerSyncFindingActions({ kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status })).toEqual([ProviderSyncFindingAction.REOPEN]);
@@ -199,6 +210,14 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: 'seasonSlotId',
     });
+  });
+
+  it('lets a player-not-in-Game finding name the team the feed\'s line gave or none, and refuses it a slot', () => {
+    const kind = ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME;
+
+    expect(providerSyncFindingSubjectMismatch({ kind })).toBeNull();
+    expect(providerSyncFindingSubjectMismatch({ kind, participantId: 'team-1' })).toBeNull();
+    expect(providerSyncFindingSubjectMismatch({ kind, seasonSlotId: 'slot-1' })).toMatch(/has no seasonSlotId/);
   });
 
   it.each([

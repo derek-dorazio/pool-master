@@ -55,6 +55,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
       raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: () => Promise.resolve(),
       resolveOfSource: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },
+      resolveMovedSubjectsOfSource: () => Promise.resolve(0),
     },
   });
   return { sync, asked, raised, resolved, rows: () => rows };
@@ -75,7 +76,7 @@ describe('GameBoxScoreSync', () => {
 
     const result = await sync.syncGames('league-nfl', ['game-1', 'game-unmapped']);
 
-    expect(result).toEqual({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 1, playersNotInGame: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+    expect(result).toEqual({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 1, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
     expect(asked).toEqual([['7001']]);
     expect(rows().map((row) => `${row.participantId}:${row.sportEventRoundMatchSideId}:${row.stat}=${String(row.value)}`)).toEqual(['mahomes:side-1:PASSING_YARDS=291']);
     expect(resolved).toEqual([ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]);

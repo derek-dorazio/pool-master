@@ -27,6 +27,8 @@ const AT = new Date('2026-04-09T12:00:00.000Z');
 const RESETTLE_PLAN: SlotResettlePlan = {
   seasonSlotId: 'slot-1',
   contests: [{ contestId: 'contest-1', contestName: 'Pick em', contestType: ContestType.PICK_EM, leagueId: 'league-1', leagueName: 'Office', championshipYear: 2026, yearClosed: false, resettledAt: null }],
+  contestsReached: 1,
+  canResettle: true,
 };
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -152,20 +154,18 @@ function fakes() {
   };
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn({ sport: 'GOLF', eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
-  const leaderboards = { eventsChanged: fn(undefined) };
   const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
   const slotResettles = { preview: fn(RESETTLE_PLAN), resettle: fn(RESETTLE_PLAN) };
   const handlers = createEventHandlers({
     services: services as unknown as SportEventServices,
     ingestion: ingestion as unknown as IngestionService,
-    leaderboards,
     eventOverviews,
     slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
     slotStatuses,
     slotResettles,
     slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
   });
-  return { services, ingestion, leaderboards, eventOverviews, slotStatuses, slotResettles, handlers };
+  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, handlers };
 }
 const params = { eventId: EVENT_ID };
 
@@ -296,27 +296,6 @@ describe('field refresh from the provider', () => {
     ingestion.syncSportEvent.mockRejectedValueOnce(boom);
 
     await expect(callHandler(handlers.refreshEventParticipants, stubRequest({ params, authUser: admin }))).rejects.toBe(boom);
-  });
-});
-
-describe('settle again: rebuilding an event\'s leaderboards (#1890)', () => {
-  it('queues one rebuild of the event\'s contests\' boards and answers 204 with no body', async () => {
-    const { services, leaderboards, handlers } = fakes();
-
-    const reply = await callHandler(handlers.rebuildEventLeaderboards, stubRequest({ params, authUser: admin }));
-
-    expect(services.sportEvents.requireEvent).toHaveBeenCalledWith(EVENT_ID);
-    expect(leaderboards.eventsChanged).toHaveBeenCalledWith([EVENT_ID]);
-    expect(reply.statusCode).toBe(204);
-  });
-
-  it('queues nothing for an unknown event and passes its 404 on', async () => {
-    const { services, leaderboards, handlers } = fakes();
-    const missing = new SportEventError('Sport event not found.', 'EVENT_NOT_FOUND', 404);
-    services.sportEvents.requireEvent.mockRejectedValueOnce(missing);
-
-    await expect(callHandler(handlers.rebuildEventLeaderboards, stubRequest({ params, authUser: admin }))).rejects.toBe(missing);
-    expect(leaderboards.eventsChanged).not.toHaveBeenCalled();
   });
 });
 

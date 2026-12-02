@@ -11,16 +11,20 @@ import type { ProviderSlotPlay } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
 import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
 
-/** The vendor's two season types a game's code starts with. */
+/**
+ * The vendor's season types a game's code starts with. A play-in (#2369) is a season type of its
+ * own at the vendor (`playin`), whose games name no week or round: its code is the type alone.
+ */
 export const ProviderSeasonType = {
   REGULAR_SEASON: 'REG',
   POSTSEASON: 'POST',
+  PLAY_IN: 'PLAYIN',
 } as const;
 export type ProviderSeasonType = (typeof ProviderSeasonType)[keyof typeof ProviderSeasonType];
 
-/** A game's code: its season type and the vendor's week or round for it. */
-export function providerSlotCode(seasonType: ProviderSeasonType, place: number): string {
-  return `${seasonType}:${String(place)}`;
+/** A game's code: its season type and the vendor's week or round for it, or the type alone for a game the vendor places by type only. */
+export function providerSlotCode(seasonType: ProviderSeasonType, place?: number): string {
+  return place === undefined ? seasonType : `${seasonType}:${String(place)}`;
 }
 
 /**

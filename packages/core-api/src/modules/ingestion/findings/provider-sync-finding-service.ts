@@ -384,6 +384,24 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * A league's OPEN findings of the kind against a Provider (named by its source id) about one of
+   * `subjects`' events and provider values, but naming another participant than that subject
+   * does, resolve in one statement (#2388): the subject raised now replaces them. Returns how
+   * many did.
+   */
+  async resolveMovedSubjectsOfSource(
+    providerSourceId: string,
+    input: { kind: ProviderSyncFindingKind; sportLeagueId: string; subjects: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }> },
+  ): Promise<number> {
+    const provider = this.providerOfSourceId(providerSourceId);
+    if (provider === undefined || input.subjects.length === 0) return 0;
+    return this.deps.repository.resolveOpen(
+      { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: provider.id, movedFrom: input.subjects },
+      this.now(),
+    );
+  }
+
+  /**
    * A league's OPEN findings of the kind against a Provider (named by its source id), those with
    * one of `providerValues`, take a new severity (#2355): what was waiting has now been missed.
    * None opens. Returns how many changed.

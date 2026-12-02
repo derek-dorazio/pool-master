@@ -37,7 +37,6 @@ import { PrismaSportLeaguePageReader } from '../../adapters/prisma-sport-league-
 import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { DomainEvents } from '../domain-events';
 import { createSportEventServices, eventFieldCache, type SportEventServices } from './wiring';
-import type { LeaderboardRebuilds } from '../contests/leaderboard-snapshots';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
@@ -53,8 +52,6 @@ export interface EventsModuleOptions {
   cdn: CdnInvalidator;
   /** What follows each admin results, field or game write (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  /** What the rebuild route asks for (#1466). */
-  leaderboards: Pick<LeaderboardRebuilds, 'eventsChanged'>;
   /**
    * The app's one set of event services, shared with the synced event creation sweep so both
    * write through the same instances; omitted, the module builds its own.
@@ -127,7 +124,6 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
     ),
     ingestion: opts.ingestionService,
-    leaderboards: opts.leaderboards,
     eventOverviews: new SportLeaguePageService({
       reader: new PrismaSportLeaguePageReader(prisma),
         webhookProviderIds: opts.webhookProviderIds,
@@ -376,20 +372,6 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.updateEventParticipants,
-  });
-
-  fastify.post('/:eventId/leaderboards/rebuild', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Settle an event\'s contests again',
-      description: 'Queues a rebuild of every leaderboard on the event\'s contests from the results stored now, and returns at once; '
-        + 'the job shows in Activity. Changes no result. For a rebuild that failed or never ran, or after a scoring fix. Root admin only.',
-      operationId: 'rebuildEventLeaderboards',
-      params: EVENT_PARAMS,
-      response: { ...NO_CONTENT, ...errors(401, 403, 404) },
-    },
-    handler: handler.rebuildEventLeaderboards,
   });
 
   fastify.post('/:eventId/participants/refresh', {
@@ -645,7 +627,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       summary: 'Load a sport event\'s bracket',
       description: `${TEST_EVENT_ONLY} ` + 'Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. '
         + '409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event\'s, a side names a field row the event lacks or one already named, '
-        + 'a winner advances to a match that is missing or not in a later round or to a side that names a team or that another match fills, or there is not exactly one final in the last round. '
+        + 'a winner advances to a match that is missing or in an earlier round or to a side, games of one round feed each other in a circle, a winner advances to a side that names a team or that another match fills, or there is not exactly one final in the last round. '
         + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
       operationId: 'loadEventBracket',
       params: EVENT_PARAMS,

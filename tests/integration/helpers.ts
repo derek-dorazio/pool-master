@@ -34,6 +34,7 @@ import { FASTIFY_AJV_OPTIONS } from '../../packages/core-api/src/plugins/string-
 import { FASTIFY_SCHEMA_CONTROLLER } from '../../packages/core-api/src/plugins/serializer-cache';
 import { globalErrorHandler } from '../../packages/core-api/src/core/error-handler';
 import { authModule } from '../../packages/core-api/src/modules/auth/routes';
+import { SignInRateLimit } from '../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { leaguesModule } from '../../packages/core-api/src/modules/leagues/routes';
 import { squadsModule } from '../../packages/core-api/src/modules/squads/routes';
 // #218 — the squad-owner invitation ACCEPT route lives here. It was missing from this harness,
@@ -94,7 +95,6 @@ import { DomainEvents } from '../../packages/core-api/src/modules/domain-events'
 import { testDomainEvents } from '../support/domain-events';
 import { createContestService, createContestSettlementService } from '../../packages/core-api/src/modules/contests/wiring';
 import { settleContestJobHandler } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
-import { JobLeaderboardRebuilds } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { leaderboardChangesOf } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { IngestionService } from '../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { EventSyncJobs } from '../../packages/core-api/src/modules/ingestion/event-sync-jobs';
@@ -429,8 +429,6 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // emails as jobs, as in index.ts.
   const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs.queue, appBaseUrl: readApplicationBaseUrl(process.env), logger: testApp.log });
   const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger: testApp.log });
-  // A write's boards are rebuilt by a job per event or contest, as in index.ts (#1463).
-  const leaderboards = new JobLeaderboardRebuilds(backgroundJobs.queue);
   const leaderboardRebuilder = createContestService(prisma, testApp.log, { planEntitlements });
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
@@ -499,7 +497,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   backgroundJobs.queue.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
 
   // Route modules
-  testApp.register(authModule, { prefix: '/api/v1/auth', email });
+  // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
+  const signInRateLimit = new SignInRateLimit({ signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 });
+  testApp.register(authModule, { prefix: '/api/v1/auth', email, signInRateLimit });
   testApp.register(leaguesModule, { prefix: '/api/v1/leagues', email, planEntitlements, memberJoined });
   testApp.register(plansModule, {
     prefix: '/api/v1/plans',
@@ -514,7 +514,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   testApp.register(squadsModule, { prefix: '/api/v1/leagues/:id/squads', email, memberJoined });
   testApp.register(invitationsModule, { prefix: '/api/v1/invitations', email, memberJoined });
-  testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined });
+  testApp.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', email, memberJoined, signInRateLimit });
   testApp.register(contestsModule, { prefix: '/api/v1/leagues/:id/contests', email, planEntitlements, domainEvents });
   testApp.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
@@ -531,7 +531,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   testApp.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences: outbox.preferences });
   testApp.register(eventsModule, {
-    prefix: '/api/v1/events', eventLifecycleService, ingestionService, providerRegistry, cdn, domainEvents, leaderboards, webhookProviderIds,
+    prefix: '/api/v1/events', eventLifecycleService, ingestionService, providerRegistry, cdn, domainEvents, webhookProviderIds,
     slotTiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents }),
     slotStatuses,
     slotResettles,

@@ -162,6 +162,46 @@ describe('the sync findings table', () => {
     ]));
   });
 
+  it('closes a player\'s not-in-Game findings naming another team than the one raised now, an unmapped one included, and keeps the one naming that team and another player\'s open', async () => {
+    const prisma = getPrisma();
+    const provider = await balldontlie();
+    const { id: sportEventId, sportLeagueId } = await prisma.sportEvent.create({
+      data: { ...(await freshEventEdition(prisma)), name: 'Box Score Week', startDate: NOW },
+      select: { id: true, sportLeagueId: true },
+    });
+    const [chiefs, ravens] = await Promise.all(['Chiefs', 'Ravens'].map((name) => prisma.participant.create({ data: { sportLeagueId, name, participantType: 'TEAM' }, select: { id: true } })));
+    const notInGame = (player: string, participantId: string | null): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId,
+      providerId: provider.id, providerValue: player, providerValueName: null, participantId,
+    });
+    // Player 33's line once named a team the league did not map, then the Ravens; it names the Chiefs now.
+    await repository().raise([notInGame('33', null), notInGame('33', ravens.id), notInGame('33', chiefs.id), notInGame('44', null)], NOW);
+
+    const resolved = await repository().resolveOpen({
+      kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
+      sportLeagueId,
+      providerId: provider.id,
+      movedFrom: [{ sportEventId, providerValue: '33', participantId: chiefs.id }],
+    }, NOW);
+
+    expect(resolved).toBe(2);
+    const rows = await prisma.providerSyncFinding.findMany({ where: { sportEventId }, select: { providerValue: true, participantId: true, status: true } });
+    expect(rows).toEqual(expect.arrayContaining([
+      { providerValue: '33', participantId: null, status: ProviderSyncFindingStatus.RESOLVED },
+      { providerValue: '33', participantId: ravens.id, status: ProviderSyncFindingStatus.RESOLVED },
+      { providerValue: '33', participantId: chiefs.id, status: ProviderSyncFindingStatus.OPEN },
+      { providerValue: '44', participantId: null, status: ProviderSyncFindingStatus.OPEN },
+    ]));
+
+    // A line that now names no mapped team closes the one naming a team, and keeps its own.
+    await expect(repository().resolveOpen({
+      kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
+      sportLeagueId,
+      providerId: provider.id,
+      movedFrom: [{ sportEventId, providerValue: '44', participantId: null }],
+    }, NOW)).resolves.toBe(0);
+  });
+
   it('turns only the open findings a filter names to a new severity, counting the sighting, and leaves a resolved one resolved and a new subject unraised', async () => {
     const prisma = getPrisma();
     const provider = await balldontlie();
