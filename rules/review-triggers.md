@@ -53,6 +53,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | An export nothing else uses, or one only tests, stories or fixtures use (a test-only path in production source) | `rules:check:dead-exports` (`scripts/dead-exports.json`; a test hook that must stay takes `poolmaster-allow-test-export: <reason>`) |
 | A round, slot, phase, event, game, match, side, season, region or field row picked by a literal index, `.at(n)` or `length - 1` | `poolmaster/no-positional-pick` (ESLint, shrink-only baseline) |
 | A `Json` column, or a feed key (`externalId`, `provider…Id`, `providerCode`) outside a `…ProviderMapping` table, in the Prisma schema | `rules:check:schema-shapes` (listed with owner or reason, shrink-only) |
+| A model with no `Definitive for:` line, a field with no `Source: … Write: ….` line, or a field changed while its comment was not | `rules:check:schema-docs` (models written before the rule listed with their missing lines, shrink-only) |
 | A `$queryRaw` / `$executeRaw` without a `poolmaster-allow-raw-sql` reason, any `…Unsafe` raw query or `Prisma.raw`, or a new marker not declared in `scripts/baseline-raises.json` | `poolmaster/no-raw-sql` (ESLint, per-file marker count, shrink-only) |
 | A Prisma `where` on `name` (plain or `equals`), or a `find`/`filter`/`some` callback or `a.name === b.name` comparing names or labels, without a `poolmaster-allow-name-match` reason | `poolmaster/no-name-match` (ESLint, shrink-only baseline) |
 
