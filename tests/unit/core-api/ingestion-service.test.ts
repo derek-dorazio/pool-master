@@ -35,14 +35,14 @@ const EVENT_ID = '5d0b8f2e-7c1a-4e3b-9f60-2a4c8e1d7b35';
 
 describe('IngestionService manual sync submission', () => {
   describe('a root admin\'s sync of one event, by its own id (#2004)', () => {
-    function buildEventSyncService(findById: jest.Mock) {
+    function buildEventSyncService(findById: jest.Mock, findFeedScope: jest.Mock = jest.fn().mockResolvedValue(null)) {
       const registry = registryWith(fakeSportDataProvider({
         providerId: 'balldontlie',
         providerName: 'Mock Contest Feed Provider',
         }));
       const syncRuns = inMemorySyncRuns();
       const service = new IngestionService({
-        ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findById, findByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
+        ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findById, findFeedScope, findByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
         registry,
         logger: fakeLogger(),
         syncOrchestrator: new SyncOrchestrator({ now: () => new Date('2026-05-30T12:00:00.000Z') }),
@@ -62,6 +62,18 @@ describe('IngestionService manual sync submission', () => {
 
       expect(result).toMatchObject({ sport: Sport.GOLF, eventId: 'golf-open-2026', requestedKinds: ['FIELD'] });
       expect(syncRuns.rows).toEqual([expect.objectContaining({ kind: 'FIELD', status: 'SUBMITTED' })]);
+    });
+
+    it('queues a Season slate\'s event, which holds no id of its own, for its Season\'s provider id, and refuses one with no Season id to read it by with 409 EVENT_NOT_LINKED', async () => {
+      const slotFound = event({ providerMappings: [] });
+      const scope = { providerLeagueCode: 'NFL', providerSeasonId: '2026', eventGrouping: 'EVENT_PER_SLOT', providerSlotCodes: ['REG:5'] };
+      const withSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue(scope));
+      const withoutSeason = buildEventSyncService(jest.fn().mockResolvedValue(slotFound), jest.fn().mockResolvedValue({ ...scope, providerSeasonId: null }));
+
+      await expect(withSeason.service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).resolves.toMatchObject({ eventId: '2026' });
+      await expect(withoutSeason.service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com'))
+        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
+      expect(withoutSeason.syncRuns.rows).toEqual([]);
     });
 
     it('refuses a test event, which no provider syncs, with 409 EVENT_NOT_LINKED, and an unknown one with 404 EVENT_NOT_FOUND, queuing nothing', async () => {
