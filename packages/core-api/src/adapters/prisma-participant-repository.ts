@@ -45,23 +45,21 @@ export class PrismaParticipantRepository implements ParticipantRepository {
       orderBy: { name: 'asc' },
     });
     // A player is also found by their team on their league's current Season's roster (#2025): the
-    // rows of the teams found, by league and team so the roster's team index serves it, then those
-    // players. Two more statements, only when a team matched.
+    // teams' rows in their league's current Season (#2337) with those rows' players, by the Season
+    // team index, then those players. A few more statements, only when a team matched.
     const teamsByLeague = new Map<string, string[]>();
     for (const team of matches) {
       if (team.participantType !== ParticipantType.TEAM) continue;
       teamsByLeague.set(team.sportLeagueId, [...(teamsByLeague.get(team.sportLeagueId) ?? []), team.id]);
     }
     if (teamsByLeague.size === 0) return matches.map(mapToParticipant);
-    const rostered = await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
-      where: {
-        OR: [...teamsByLeague].map(([sportLeagueId, teamIds]) => ({ sportLeagueId, teamParticipantId: { in: teamIds } })),
-        season: { currentOf: { isNot: null } },
-      },
-      select: { participantId: true },
+    const seasonTeams = await this.prisma.sportLeagueSeasonTeam.findMany({
+      // By league and team, so the Season team list's team index serves it.
+      where: { OR: [...teamsByLeague].map(([sportLeagueId, teamIds]) => ({ sportLeagueId, participantId: { in: teamIds } })), season: { currentOf: { isNot: null } } },
+      select: { rosterRows: { select: { participantId: true } } },
     });
     const found = new Set(matches.map((participant) => participant.id));
-    const playerIds = [...new Set(rostered.map((row) => row.participantId))].filter((id) => !found.has(id));
+    const playerIds = [...new Set(seasonTeams.flatMap((team) => team.rosterRows.map((row) => row.participantId)))].filter((id) => !found.has(id));
     if (playerIds.length === 0) return matches.map(mapToParticipant);
     const players = await this.prisma.participant.findMany({ where: { ...where, id: { in: playerIds } } });
     return [...matches, ...players]

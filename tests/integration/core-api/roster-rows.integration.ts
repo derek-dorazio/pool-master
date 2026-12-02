@@ -1,11 +1,13 @@
 /**
- * A player's roster row (#2025, plan §4) against real Postgres: one row per Season and player,
- * naming his team and position by id, every key held inside one sport league. No mocks.
+ * A player's roster row (#2025, plan §4, #2337) against real Postgres: one row per Season and
+ * player, naming their team as its row in the same Season's team list and their position by id,
+ * every key held inside one sport league and the team inside the row's Season. No mocks.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ParticipantType, Sport } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { fixtureSeasonId } from '../../support/event-edition';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 
 beforeAll(() => setupIntegrationTests());
@@ -27,31 +29,43 @@ async function footballLeague(name: string) {
   });
   const team = await participant('Kansas City Chiefs', ParticipantType.TEAM);
   const player = await participant('Patrick Mahomes', ParticipantType.INDIVIDUAL);
-  return { league, seasonId: currentSeasonId, position, team, player };
+  const seasonTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: currentSeasonId, participantId: team.id }, select: { id: true } });
+  return { league, seasonId: currentSeasonId, position, team, seasonTeam, player };
 }
 
 const SEEN = new Date('2027-09-01T12:00:00.000Z');
 
 describe('a player\'s roster row', () => {
-  it('names his team and position in the Season, and a team reads its players through it', async () => {
-    const { league, seasonId, position, team, player } = await footballLeague('Roster League');
+  it('names their team as the Season\'s team row and their position, and the Season team reads its players through it', async () => {
+    const { league, seasonId, position, seasonTeam, player } = await footballLeague('Roster League');
     const prisma = getPrisma();
 
     await prisma.sportLeagueSeasonParticipantTeam.create({
-      data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: player.id, teamParticipantId: team.id, sportLeaguePositionId: position.id, lastSeenAt: SEEN },
+      data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: player.id, seasonTeamId: seasonTeam.id, sportLeaguePositionId: position.id, lastSeenAt: SEEN },
     });
 
-    const players = await prisma.participant.findUniqueOrThrow({
-      where: { id: team.id },
-      select: { rosterPlayers: { select: { player: { select: { name: true } }, position: { select: { code: true } }, lastSeenAt: true } } },
+    const players = await prisma.sportLeagueSeasonTeam.findUniqueOrThrow({
+      where: { id: seasonTeam.id },
+      select: { team: { select: { name: true } }, rosterRows: { select: { player: { select: { name: true } }, position: { select: { code: true } }, lastSeenAt: true } } },
     });
-    expect(players.rosterPlayers).toEqual([{ player: { name: 'Patrick Mahomes' }, position: { code: 'QB' }, lastSeenAt: SEEN }]);
+    expect(players).toEqual({ team: { name: 'Kansas City Chiefs' }, rosterRows: [{ player: { name: 'Patrick Mahomes' }, position: { code: 'QB' }, lastSeenAt: SEEN }] });
+  });
+
+  it('refuses a team row of another Season of the same league', async () => {
+    const { league, seasonId, position, team, player } = await footballLeague('Season Team League');
+    const prisma = getPrisma();
+    const earlierSeasonId = await fixtureSeasonId(prisma, league.id, 2020);
+    const earlierTeam = await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: earlierSeasonId, participantId: team.id }, select: { id: true } });
+
+    await expect(prisma.sportLeagueSeasonParticipantTeam.create({
+      data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: player.id, seasonTeamId: earlierTeam.id, sportLeaguePositionId: position.id, lastSeenAt: SEEN },
+    })).rejects.toThrow(/sport_league_season_participant_teams_season_team_fkey/);
   });
 
   it('refuses a second row for the same player in one Season', async () => {
-    const { league, seasonId, position, team, player } = await footballLeague('One Row League');
+    const { league, seasonId, position, seasonTeam, player } = await footballLeague('One Row League');
     const prisma = getPrisma();
-    const row = { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: player.id, teamParticipantId: team.id, sportLeaguePositionId: position.id, lastSeenAt: SEEN };
+    const row = { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: player.id, seasonTeamId: seasonTeam.id, sportLeaguePositionId: position.id, lastSeenAt: SEEN };
 
     await prisma.sportLeagueSeasonParticipantTeam.create({ data: row });
 
@@ -66,13 +80,13 @@ describe('a player\'s roster row', () => {
       sportLeagueId: home.league.id,
       sportLeagueSeasonId: home.seasonId,
       participantId: home.player.id,
-      teamParticipantId: home.team.id,
+      seasonTeamId: home.seasonTeam.id,
       sportLeaguePositionId: home.position.id,
       lastSeenAt: SEEN,
     };
 
-    await expect(prisma.sportLeagueSeasonParticipantTeam.create({ data: { ...row, teamParticipantId: away.team.id } }))
-      .rejects.toThrow(/sport_league_season_participant_teams_team_fkey/);
+    await expect(prisma.sportLeagueSeasonParticipantTeam.create({ data: { ...row, seasonTeamId: away.seasonTeam.id } }))
+      .rejects.toThrow(/sport_league_season_participant_teams_season_team_fkey/);
     await expect(prisma.sportLeagueSeasonParticipantTeam.create({ data: { ...row, sportLeaguePositionId: away.position.id } }))
       .rejects.toThrow(/sport_league_season_participant_teams_position_fkey/);
     await expect(prisma.sportLeagueSeasonParticipantTeam.create({ data: { ...row, sportLeagueSeasonId: away.seasonId } }))

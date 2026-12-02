@@ -83,9 +83,9 @@ export class PlayerRatingService {
     const unscoredByEvent = new Map<string, Set<string>>();
     const missingTeams = new Set<string>();
     for (const window of windowByRow.values()) {
-      for (const { game, teamParticipantId } of window) {
+      for (const { game, teamId } of window) {
         if (!gameIdsWithStats.has(game.sportEventRoundMatchGameId)) {
-          missingTeams.add(teamParticipantId);
+          missingTeams.add(teamId);
         } else if (!scores.gameIdsScored.has(game.sportEventRoundMatchGameId)) {
           unscoredByEvent.set(game.sportEventId, (unscoredByEvent.get(game.sportEventId) ?? new Set()).add(game.sportEventRoundMatchGameId));
         }
@@ -171,7 +171,7 @@ export class PlayerRatingService {
     const gameIdsWithStats: ReadonlySet<string> = new Set(playerSides.map((row) => row.sportEventRoundMatchGameId));
     const windowByRow = new Map(rosterRows.map((row) => [
       row.rosterRowId,
-      playerWindow({ games, gameIdsWithStats, teamByGame: teamByPlayerAndGame.get(row.participantId), currentTeamId: row.teamParticipantId, gamesCounted: input.gamesCounted }),
+      playerWindow({ games, gameIdsWithStats, teamByGame: teamByPlayerAndGame.get(row.participantId), currentTeamId: row.teamId, gamesCounted: input.gamesCounted }),
     ]));
     const windowGameIds = [...new Set([...windowByRow.values()].flatMap((window) => window.map(({ game }) => game.sportEventRoundMatchGameId)))];
     const scores: RatingGameScores = windowGameIds.length === 0
@@ -188,12 +188,12 @@ export class PlayerRatingService {
 /** One Game of a player's window, with the team they were on in it. */
 interface WindowEntry {
   game: RatingWindowGame;
-  teamParticipantId: string;
+  teamId: string;
 }
 
 /** The team each player played for in each Game they have stat rows in: the team holding their rows' side. */
 function playedTeams(games: readonly RatingWindowGame[], playerSides: readonly RatingPlayerSide[]): Map<string, Map<string, string>> {
-  const teamBySide = new Map(games.map((game) => [game.sportEventRoundMatchGameId, new Map(game.sides.map((side) => [side.sportEventRoundMatchSideId, side.teamParticipantId]))]));
+  const teamBySide = new Map(games.map((game) => [game.sportEventRoundMatchGameId, new Map(game.sides.map((side) => [side.sportEventRoundMatchSideId, side.teamId]))]));
   const teamByPlayerAndGame = new Map<string, Map<string, string>>();
   for (const row of playerSides) {
     const teamId = teamBySide.get(row.sportEventRoundMatchGameId)?.get(row.sportEventRoundMatchSideId);
@@ -226,7 +226,7 @@ function playerWindow(input: {
   if (teamByGame === undefined) {
     for (const game of games) {
       if (window.length === gamesCounted) break;
-      if (hasTeam(game, currentTeamId)) window.push({ game, teamParticipantId: currentTeamId });
+      if (hasTeam(game, currentTeamId)) window.push({ game, teamId: currentTeamId });
     }
     return window;
   }
@@ -248,7 +248,7 @@ function playerWindow(input: {
         : [newer ?? currentTeamId, olderTeams[index]];
     if (played !== undefined) newer = played;
     const teamId = teamIds.find((candidate) => candidate !== undefined && hasTeam(game, candidate));
-    if (teamId !== undefined) window.push({ game, teamParticipantId: teamId });
+    if (teamId !== undefined) window.push({ game, teamId });
   }
   return window;
 }
@@ -263,8 +263,8 @@ function spanTeam(newerTeamId: string | undefined, olderTeamId: string | undefin
   return newerTeamId === olderTeamId ? newerTeamId : undefined;
 }
 
-function hasTeam(game: RatingWindowGame, teamParticipantId: string): boolean {
-  return game.sides.some((side) => side.teamParticipantId === teamParticipantId);
+function hasTeam(game: RatingWindowGame, teamId: string): boolean {
+  return game.sides.some((side) => side.teamId === teamId);
 }
 
 function ratingChanged(row: RatingRosterRow, rating: number, asOfSeasonSlotId: string | null): boolean {

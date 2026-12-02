@@ -162,21 +162,21 @@ describe('PrismaSportLeaguePageReader.readParticipants', () => {
     prisma.participant.findMany.mockResolvedValue([{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'Beta' }, { id: 'p3', name: 'Gamma' }]);
     prisma.sportLeagueSeasonParticipantTeam.findMany.mockResolvedValue([
       {
-        participantId: 'p1', teamParticipantId: 't1', lastSeenAt: NOW, rating: 18.5, team: { name: 'Kansas City Chiefs' }, position: { code: 'QB' },
+        participantId: 'p1', lastSeenAt: NOW, rating: 18.5, seasonTeam: { participantId: 't1', team: { name: 'Kansas City Chiefs' } }, position: { code: 'QB' },
         ratingAsOf: { id: 'slot-5', label: null, definition: { name: null, slotKind: SlotKind.WEEK, weekNumber: 5 } },
       },
-      { participantId: 'p3', teamParticipantId: 't1', lastSeenAt: NOW, rating: null, team: { name: 'Kansas City Chiefs' }, position: { code: 'TE' }, ratingAsOf: null },
+      { participantId: 'p3', lastSeenAt: NOW, rating: null, seasonTeam: { participantId: 't1', team: { name: 'Kansas City Chiefs' } }, position: { code: 'TE' }, ratingAsOf: null },
     ]);
 
     const rows = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readParticipants('tour');
 
     expect(rows?.map((row) => [row.participant.id, row.roster])).toEqual([
       ['p1', {
-        teamParticipantId: 't1', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: NOW, rating: 18.5,
+        teamId: 't1', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: NOW, rating: 18.5,
         ratingAsOf: { seasonSlotId: 'slot-5', name: null, slotKind: SlotKind.WEEK, weekNumber: 5 },
       }],
       ['p2', null],
-      ['p3', { teamParticipantId: 't1', teamName: 'Kansas City Chiefs', positionCode: 'TE', lastSeenAt: NOW, rating: null, ratingAsOf: null }],
+      ['p3', { teamId: 't1', teamName: 'Kansas City Chiefs', positionCode: 'TE', lastSeenAt: NOW, rating: null, ratingAsOf: null }],
     ]);
   });
 

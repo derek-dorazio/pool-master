@@ -60,7 +60,7 @@ function build(options: {
     findPositionCodes: jest.fn(async () => POSITION_CODES),
     findRosterIds: jest.fn(async () => ({
       providerId: 'provider-row',
-      teamIdByExternalId: new Map([['17', KC]]),
+      seasonTeamIdByExternalId: new Map([['17', KC]]),
       playerByExternalId: new Map(),
       rowByPlayerId: new Map(),
       ...options.ids,
@@ -108,7 +108,7 @@ describe('LeagueRosterSync', () => {
     const [write] = writes;
     expect(write.sportLeagueSeasonId).toBe(seasons[0].id);
     expect(write.newPlayers).toEqual([{ participantId: expect.any(String), externalId: '33', name: 'Patrick Mahomes' }]);
-    expect(write.newRows).toEqual([{ participantId: write.newPlayers[0].participantId, teamParticipantId: KC, sportLeaguePositionId: QB }]);
+    expect(write.newRows).toEqual([{ participantId: write.newPlayers[0].participantId, seasonTeamId: KC, sportLeaguePositionId: QB }]);
     expect(write.movedRows).toEqual([]);
     expect(write.seenPlayerIds).toEqual([write.newPlayers[0].participantId]);
     expect(write.seenAt).toEqual(NOW);
@@ -156,9 +156,9 @@ describe('LeagueRosterSync', () => {
       ids: {
         playerByExternalId: new Map([['41', same], ['42', renamed], ['43', traded]]),
         rowByPlayerId: new Map([
-          ['p-same', { teamParticipantId: KC, sportLeaguePositionId: QB }],
-          ['p-renamed', { teamParticipantId: KC, sportLeaguePositionId: QB }],
-          ['p-traded', { teamParticipantId: 'team-buf', sportLeaguePositionId: QB }],
+          ['p-same', { seasonTeamId: KC, sportLeaguePositionId: QB }],
+          ['p-renamed', { seasonTeamId: KC, sportLeaguePositionId: QB }],
+          ['p-traded', { seasonTeamId: 'team-buf', sportLeaguePositionId: QB }],
         ]),
       },
     });
@@ -168,7 +168,7 @@ describe('LeagueRosterSync', () => {
     expect(writes[0].newPlayers).toEqual([]);
     expect(writes[0].renamedPlayers).toEqual([{ participantId: 'p-renamed', name: 'New Name' }]);
     expect(writes[0].newRows).toEqual([]);
-    expect(writes[0].movedRows).toEqual([{ participantId: 'p-traded', teamParticipantId: KC, sportLeaguePositionId: QB }]);
+    expect(writes[0].movedRows).toEqual([{ participantId: 'p-traded', seasonTeamId: KC, sportLeaguePositionId: QB }]);
     expect(writes[0].seenPlayerIds).toEqual(['p-same', 'p-renamed', 'p-traded']);
   });
 

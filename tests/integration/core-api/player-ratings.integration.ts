@@ -78,10 +78,16 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
     select: { id: true, name: true },
   });
   const teamOfPlayer = new Map(players.map((player, index) => [player.id, teams[Math.floor(index / input.playersPerTeam)]?.id ?? '']));
+  // Each team's row in the Season, which its players' roster rows name.
+  const seasonTeams = await prisma.sportLeagueSeasonTeam.createManyAndReturn({
+    data: teams.map((team) => ({ sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: team.id })),
+    select: { id: true, participantId: true },
+  });
+  const seasonTeamOf = new Map(seasonTeams.map((row) => [row.participantId, row.id]));
   await prisma.sportLeagueSeasonParticipantTeam.createMany({
     data: players.map((player) => ({
       sportLeagueId: league.id, sportLeagueSeasonId: edition.sportLeagueSeasonId, participantId: player.id,
-      teamParticipantId: teamOfPlayer.get(player.id) ?? '', sportLeaguePositionId: position.id, lastSeenAt: new Date(),
+      seasonTeamId: seasonTeamOf.get(teamOfPlayer.get(player.id) ?? '') ?? '', sportLeaguePositionId: position.id, lastSeenAt: new Date(),
     })),
   });
 

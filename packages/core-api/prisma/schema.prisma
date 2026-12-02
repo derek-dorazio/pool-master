@@ -1776,8 +1776,6 @@ model Participant {
   championOf             SportLeagueSeasonCompetition[]
   /// A player's roster rows, one per Season (#2025).
   rosterRows             SportLeagueSeasonParticipantTeam[]    @relation("RosterPlayer")
-  /// A team's players' roster rows.
-  rosterPlayers          SportLeagueSeasonParticipantTeam[]    @relation("RosterTeam")
   /// A team's conference and division in each Season (#2052).
   seasonTeams            SportLeagueSeasonTeam[]
   /// A player's stats, one row per Game and stat (#2026).
@@ -1805,7 +1803,8 @@ model Participant {
 /// position in that Season. Written by the roster sync, which keeps only field-eligible
 /// positions and never deletes a player missing from the feed; it updates their team and position
 /// and when the feed last listed them. No trade history is kept. Every key runs through the
-/// sport league, so the Season, the player, their team and their position are one league's.
+/// sport league, so the player and their position are one league's, and the team through the
+/// Season, so it is one of the row's own Season's teams (#2337).
 /// Definitive for: a player's team, position and rating in one Season (the roster row).
 model SportLeagueSeasonParticipantTeam {
   id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1816,11 +1815,10 @@ model SportLeagueSeasonParticipantTeam {
   /// The player.
   /// Source: FK (Participant). Write: ONCE.
   participantId          String    @map("participant_id") @db.Uuid
-  /// The team they play for in the Season, a TEAM participant of the same league.
-  /// PENDING REFACTOR #2337: the roster row points at its Season team row (SportLeagueSeasonTeam), not
-  /// the league-wide Participant. Do not copy or extend.
-  /// Source: FEED (the roster's team, by its feed id). Write: SYNCED.
-  teamParticipantId      String    @map("team_participant_id") @db.Uuid
+  /// The team they play for, as its row in the same Season's team list (#2337): the roster sync
+  /// finds it by the feed's team id, and a team with no Season row writes no roster row.
+  /// Source: FEED (the roster's team, by its feed id, through SportLeagueSeasonTeam). Write: SYNCED.
+  seasonTeamId           String    @map("season_team_id") @db.Uuid
   /// Source: FEED (the roster's position, through SportLeaguePositionProviderMapping). Write: SYNCED.
   sportLeaguePositionId  String    @map("sport_league_position_id") @db.Uuid
   /// When the roster sync last found them in the feed.
@@ -1842,15 +1840,15 @@ model SportLeagueSeasonParticipantTeam {
   season     SportLeagueSeason                 @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_season_fkey")
   ratingAsOf SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, ratingAsOfSeasonSlotId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_season_participant_teams_rating_as_of_fkey")
   player     Participant                       @relation("RosterPlayer", fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_player_fkey")
-  team       Participant                       @relation("RosterTeam", fields: [sportLeagueId, teamParticipantId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_team_fkey")
+  seasonTeam SportLeagueSeasonTeam             @relation(fields: [sportLeagueSeasonId, seasonTeamId], references: [sportLeagueSeasonId, id], onDelete: Cascade, map: "sport_league_season_participant_teams_season_team_fkey")
   position   SportLeaguePosition               @relation(fields: [sportLeagueId, sportLeaguePositionId], references: [sportLeagueId, id], map: "sport_league_season_participant_teams_position_fkey")
 
   /// One row per Season and player.
   @@unique([sportLeagueSeasonId, participantId], map: "sport_league_season_participant_teams_season_player_key")
   /// A player's rows, every Season.
   @@index([sportLeagueId, participantId], map: "sport_league_season_participant_teams_player_idx")
-  /// A team's players in a Season.
-  @@index([sportLeagueId, teamParticipantId], map: "sport_league_season_participant_teams_team_idx")
+  /// A Season team's players.
+  @@index([sportLeagueSeasonId, seasonTeamId], map: "sport_league_season_participant_teams_season_team_idx")
   @@index([sportLeagueId, sportLeagueSeasonId], map: "sport_league_season_participant_teams_season_idx")
   @@index([sportLeagueId, sportLeaguePositionId], map: "sport_league_season_participant_teams_position_idx")
   @@map("sport_league_season_participant_teams")
@@ -1892,6 +1890,8 @@ model SportLeagueSeasonTeam {
   division     SportLeagueConferenceDivision?                @relation(fields: [sportLeagueId, conferenceId, divisionId], references: [sportLeagueId, conferenceId, id], map: "sport_league_season_teams_division_fkey")
   /// The bracket seats this Season team holds (#2053).
   bracketSeats SportLeagueSeasonCompetitionSlotBracketSeat[]
+  /// Its players' roster rows that Season (#2337).
+  rosterRows   SportLeagueSeasonParticipantTeam[]
 
   /// One row per Season and team.
   @@unique([sportLeagueSeasonId, participantId], map: "sport_league_season_teams_season_team_key")

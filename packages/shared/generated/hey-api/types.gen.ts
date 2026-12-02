@@ -8554,9 +8554,9 @@ export type SportLeagueParticipantOverviewDto = {
      */
     roster: {
         /**
-         * The player's team: a TEAM participant of the league.
+         * The player's team as its participant id (ParticipantDto.id), not the Season team row's id: a TEAM participant of the league, as their Season's team list names it.
          */
-        teamParticipantId: string;
+        teamId: string;
         /**
          * The team's name.
          */
@@ -8636,9 +8636,9 @@ export type SportLeagueParticipantOverviewListResponse = {
          */
         roster: {
             /**
-             * The player's team: a TEAM participant of the league.
+             * The player's team as its participant id (ParticipantDto.id), not the Season team row's id: a TEAM participant of the league, as their Season's team list names it.
              */
-            teamParticipantId: string;
+            teamId: string;
             /**
              * The team's name.
              */
