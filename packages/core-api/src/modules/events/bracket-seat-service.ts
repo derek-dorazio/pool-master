@@ -296,6 +296,10 @@ function seasonTeamProblem(target: SeasonTeamsTarget, rows: readonly SeasonTeamR
     if (seen.has(row.participantId)) return { code: 'SEASON_TEAM_LISTED_TWICE', message: `Participant ${row.participantId} is listed twice.` };
     seen.add(row.participantId);
     if (!target.teamIds.has(row.participantId)) return { code: 'SEASON_TEAM_NOT_IN_LEAGUE', message: `Participant ${row.participantId} is not one of the Season's league's teams.` };
+    if (row.conferenceId === null) {
+      if (row.divisionId === null) continue;
+      return { code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE', message: `Division ${row.divisionId} needs its conference.` };
+    }
     const divisions = target.divisionsOf.get(row.conferenceId);
     if (divisions === undefined) return { code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE', message: `Conference ${row.conferenceId} is not one of the Season's league's.` };
     if (row.divisionId !== null && !divisions.has(row.divisionId)) {

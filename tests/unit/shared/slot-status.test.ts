@@ -38,6 +38,13 @@ describe('seasonSlotStatusOf', () => {
     expect(seasonSlotStatusOf(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.CANCELLED, MatchStatus.COMPLETED]))).toBe(SeasonSlotStatus.COMPLETED);
   });
 
+  it('completes a slot the feed called off after some of it was played, in every scoring family: matches and races on their decided Matches, stroke play on the recorded call (#2384)', () => {
+    for (const family of [ScoringFamily.HEAD_TO_HEAD, ScoringFamily.FINISH_POSITION]) {
+      expect(seasonSlotStatusOf(family, facts([MatchStatus.COMPLETED, MatchStatus.CANCELLED, MatchStatus.CANCELLED]))).toBe(SeasonSlotStatus.COMPLETED);
+    }
+    expect(seasonSlotStatusOf(ScoringFamily.STROKE_PLAY, facts([MatchStatus.COMPLETED, MatchStatus.CANCELLED, MatchStatus.CANCELLED], { feedFinal: true }))).toBe(SeasonSlotStatus.COMPLETED);
+  });
+
   it('never moves a completed or cancelled slot, whatever its Matches do afterwards', () => {
     expect(seasonSlotStatusOf(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.IN_PROGRESS], { current: SeasonSlotStatus.COMPLETED }))).toBe(SeasonSlotStatus.COMPLETED);
     expect(seasonSlotStatusOf(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.COMPLETED], { current: SeasonSlotStatus.CANCELLED }))).toBe(SeasonSlotStatus.CANCELLED);

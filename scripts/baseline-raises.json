@@ -1437,6 +1437,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "writeSeasonTeamConferences",
+      "now": 0,
+      "reason": "retired by #2336"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeasonTeamConferenceWrite",
+      "now": 0,
+      "reason": "retired by #2336"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "seatTeamsFromField",
       "now": 0,
       "reason": "retired by #2182 (10h.2c.4)"
