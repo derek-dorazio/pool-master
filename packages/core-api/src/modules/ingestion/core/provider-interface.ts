@@ -258,7 +258,6 @@ export interface ProviderBracketMatch {
   scheduledAt: Date | null;
   /** The match and side its winner goes to; null for the final, and for a match before a reseed. */
   advancesTo: { roundNumber: number; matchNumber: number; side: MatchSide } | null;
-  regionLabel: string | null;
 }
 
 /**

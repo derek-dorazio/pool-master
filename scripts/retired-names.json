@@ -304,7 +304,13 @@
     "SETTLE_SPORT_EVENT_CONTESTS": "#2017 (18.A): SETTLE_SLOT_CONTESTS, queued when a covered slot finishes, and SETTLE_CONTEST per contest",
     "settleFinishedEventContests": "#2017 (18.A): EventLifecycleService.settleSlotContests",
     "allEventsFinished": "#2017 (18.A): every covered slot COMPLETED or CANCELLED (isSlotStatusSettled)",
-    "standingSlotOf": "#2017 (18.A): the slot that finished, or the contest's one entry slot (entrySlotOfCoveredSlot)"
+    "standingSlotOf": "#2017 (18.A): the slot that finished, or the contest's one entry slot (entrySlotOfCoveredSlot)",
+    "toNcaaBracket": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
+    "ROUND_OF_64_BY_BETTER_SEED": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
+    "OPPONENT_SEED_SUM": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
+    "GAMES_PER_REGION": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
+    "crossRegionPairings": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
+    "regionLabel": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -334,7 +340,7 @@
   "SYNC_STATUS_OPTIONS": 0,
   "NFL_POSTSEASON_ROUNDS": 0,
   "NFL_POSTSEASON_GAMES": 0,
-  "firstFourRound": 6,
+  "firstFourRound": 4,
   "championshipRound": 3,
   "parseNflScope": 0,
   "parsePlayoffsScope": 3,
@@ -410,7 +416,7 @@
   "homeSpread": 0,
   "predictedHome": 0,
   "predictedAway": 0,
-  "MatchSide": 33,
+  "MatchSide": 28,
   "sideNumberOfMatchSide": 11,
   "matchSideOfSideNumber": 0,
   "teamOnMatchSide": 0,
@@ -609,5 +615,11 @@
   "SETTLE_SPORT_EVENT_CONTESTS": 0,
   "settleFinishedEventContests": 0,
   "allEventsFinished": 0,
-  "standingSlotOf": 0
+  "standingSlotOf": 0,
+  "toNcaaBracket": 0,
+  "ROUND_OF_64_BY_BETTER_SEED": 0,
+  "OPPONENT_SEED_SUM": 0,
+  "GAMES_PER_REGION": 0,
+  "crossRegionPairings": 0,
+  "regionLabel": 0
 }

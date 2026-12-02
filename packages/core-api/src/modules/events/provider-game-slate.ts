@@ -248,13 +248,6 @@ export class ProviderGameSlateService {
           { sportEventId: event.id, providerId: input.providerId, externalId: input.externalId, matchCount: load.length, replaced: stored.length },
           'Loaded a synced event\'s games from its provider',
         );
-        const pairings = seeded.kind === 'SEATED' || input.bracket === undefined ? [] : crossRegionPairings(input.bracket);
-        if (pairings.length > 0) {
-          this.deps.logger?.info(
-            { sportEventId: event.id, externalId: input.externalId, crossRegionPairings: pairings },
-            'The provider\'s bracket pairs these regions; check them against the official bracket before release',
-          );
-        }
         return { outcome: 'LOADED', sportEventId: event.id, matchCount: load.length };
       }
       return this.updateMatches(event, stored, slate, []);
@@ -435,27 +428,6 @@ function slateOf(
         advancesTo: null,
       };
     });
-}
-
-/**
- * Each match whose two feeders come from different regions, with the regions in it: an NCAA
- * national semifinal, which the provider's bracket pairs by a guess an admin checks (#1728).
- */
-function crossRegionPairings(bracket: readonly ProviderBracketMatch[]): Array<MatchPlace & { regions: string[] }> {
-  const regionsByMatch = new Map<ProviderBracketMatch, string[]>();
-  for (const match of bracket) {
-    const { advancesTo, regionLabel } = match;
-    if (advancesTo === null || regionLabel === null) continue;
-    const target = bracket.find((candidate) => isAtPlace(candidate, advancesTo));
-    if (target === undefined || target.regionLabel === regionLabel) continue;
-    const regions = regionsByMatch.get(target) ?? [];
-    if (!regions.includes(regionLabel)) regions.push(regionLabel);
-    regionsByMatch.set(target, regions);
-  }
-  return [...regionsByMatch]
-    .filter(([, regions]) => regions.length > 1)
-    .map(([target, regions]) => ({ ...matchPlaceOf(target), regions }))
-    .sort(compareMatchPlaces);
 }
 
 /** The provider's bracket as the event's, each named side its team's field row. */

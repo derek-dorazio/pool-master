@@ -60,6 +60,12 @@ inferred*).
    the paste lists the regions: REGION_1's winner meets REGION_2's in the first national semifinal,
    as each group's description says. A name can be corrected after the event is released, and
    every match reads it at once.
+   **March Madness.** Each region's sixteen round-of-64 seats are already laid out in bracket
+   order (1 v 16, 8 v 9, ... 2 v 15): seat each region's teams in the group whose winner meets the
+   right region in the Final Four, then name that group. The feed's region order is never read:
+   which regions meet in the national semifinals is the seats' and their names', from the
+   committee's bracket. A seed line a First Four game decides keeps its seat empty until that
+   game is played; the First Four's own seats come with the play-in links.
 4. **Load the bracket.** The bracket is built from the seats on the event's next field sync; with
    no event yet, the league's next events sync places the first round by the seats and makes the
    event. Run Sync now to load it at once.
@@ -116,4 +122,6 @@ their games are confirmed. A slot whose event was already released kept its game
 - **Test data goes in through the API or a migration**, never by hand in the database
   (`rules/architecture-rules.md` §6 *Manual-testing seed data goes through the admin API*).
   A test data file names a match's group by its code (`seedGroup`) and a Season's region names
-  in its event's `seedGroupNames`, which the loader writes through the same route.
+  in its event's `seedGroupNames`, which the loader writes through the same route. A field
+  entry seeded into a group that is no conference (a March Madness region) names that group too
+  (`seedGroup` on the entry), so the loader seats it in the right region.

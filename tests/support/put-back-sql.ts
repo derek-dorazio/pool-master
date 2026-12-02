@@ -91,12 +91,23 @@ export const SEATS_AS_BEFORE_SEED_ON_SEAT: readonly string[] = [
 ];
 
 /**
+ * The seats as they were before 10h.2f.1b (migration 042600) seated the NCAA tournaments' round of
+ * 64 in their regions: those definition seats and their Season copies are gone.
+ */
+export const SEATS_AS_BEFORE_NCAA_ROUND_OF_64: readonly string[] = [
+  `DELETE FROM "${SEATS}" WHERE "seed_group_id" IN (SELECT "id" FROM "sport_league_competition_seed_groups" WHERE "code" IN ('REGION_1', 'REGION_2', 'REGION_3', 'REGION_4'))`,
+  `DELETE FROM "sport_league_competition_slot_bracket_seats" WHERE "seed_group_id" IN (SELECT "id" FROM "sport_league_competition_seed_groups" WHERE "code" IN ('REGION_1', 'REGION_2', 'REGION_3', 'REGION_4'))`,
+];
+
+/**
  * The bracket tables as they were before 10h.2f.1 (migration 041500) gave each match its
  * seed group's id and each seed group a Season name: a match holds its region's copied label
  * again, the groups that migration adds are gone, and no group says whether it is named each
  * Season. A migration test puts these first, inside its rolled-back transaction.
  */
 export const MATCHES_AS_BEFORE_SEED_GROUP_NAMES: readonly string[] = [
+  // The NCAA round-of-64 seats a later migration (042600) seats in those regions go first.
+  ...SEATS_AS_BEFORE_NCAA_ROUND_OF_64,
   'DROP TABLE "sport_league_season_competition_seed_groups"',
   'DROP INDEX "sport_league_season_competitions_competition_id_key"',
   'ALTER TABLE "sport_event_round_matches" DROP COLUMN "seed_group_id"',

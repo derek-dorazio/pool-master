@@ -22,7 +22,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218042520_roster_row_season_team/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218042610_roster_row_season_team/migration.sql');
 const ROSTER = 'sport_league_season_participant_teams';
 
 /** The migration's statements in order; a `DO $$ ... $$` block stays one statement. */
