@@ -199,9 +199,9 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     const empty = expectDefined((await getGamePicks({ client: commissioner.client, path: week })).data);
     expect([empty.mode, empty.status, empty.gameCount, empty.pickedCount, empty.canSubmit]).toEqual([PickEmMode.CONFIDENCE, ContestEntryStatus.DRAFT, 2, 0, false]);
     expect(empty.games.map((game) => game.matchNumber)).toEqual([1, 2]);
-    // There are no tie picks (#2016): a pick names its team, and one naming none is refused by the schema.
+    // There are no tie picks (#2016): a pick names its team (or in a bracket a fed seat), and one naming neither is refused as a validation error.
     expectFunctionalError(
-      await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [{ sportEventRoundMatchId: game1.id, sportEventParticipantId: null as unknown as string, confidence: 1 }] } }),
+      await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [{ sportEventRoundMatchId: game1.id, sportEventParticipantId: null, confidence: 1 }] } }),
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );
 

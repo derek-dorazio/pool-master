@@ -44,3 +44,18 @@ export class SlidingWindowRateLimiter {
 }
 
 const IDLE_SWEEP_THRESHOLD = 1_000;
+
+/**
+ * A per-minute limit from the environment, or `fallback` when it isn't set: how every
+ * `SlidingWindowRateLimiter` caller reads its override. Refuses anything but a whole number of at
+ * least 1, so a typo fails at startup rather than lifting the limit.
+ */
+export function readPerMinuteLimit(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new Error(`${name} must be a whole number of at least 1, got "${raw}".`);
+  }
+  return parsed;
+}

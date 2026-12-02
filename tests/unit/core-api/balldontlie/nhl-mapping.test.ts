@@ -101,14 +101,14 @@ describe('toNhlPlayoffGame', () => {
   });
 
   it('gives each series one play with no code and its two teams, from Game 1 to its last game, so the events sync places it by the bracket match they hold and never by a counted round', () => {
-    const event = toPlayoffsEvent(NHL_PLAYOFFS, 2024, postseason2024.map(toNhlPlayoffGame));
+    const event = toPlayoffsEvent(NHL_PLAYOFFS, 2024, { series: postseason2024.map(toNhlPlayoffGame), playIn: [] });
     expect(event.providerSlots).toHaveLength(15);
     expect(event.providerSlots.every((play) => play.code === null && play.teams?.length === 2)).toBe(true);
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(event.endDate);
   });
 
   it('makes a full postseason, sixteen teams to a Stanley Cup Final won four games to two, an event of 2025', () => {
-    const event = toPlayoffsEvent(NHL_PLAYOFFS, 2024, postseason2024.map(toNhlPlayoffGame));
+    const event = toPlayoffsEvent(NHL_PLAYOFFS, 2024, { series: postseason2024.map(toNhlPlayoffGame), playIn: [] });
     expect(event).toMatchObject({
       externalId: 'nhl-2024-postseason',
       name: 'NHL Playoffs',

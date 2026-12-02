@@ -76,7 +76,13 @@ inferred*).
    seat. The list replaces the slot's links. A linked seat is refused a team (422
    BRACKET_SEAT_FED_BY_PLAY_IN), and it stops counting as empty once both its play-in teams are
    seated; a play-in team's seed is the seed of the seat it plays into. A link can be corrected
-   until its game has a result (422 PLAY_IN_DECIDED after).
+   until its game has a result (422 PLAY_IN_DECIDED after). Members pick a linked seat as the seat,
+   so a correction that changes a seat's play-in teams voids their picks of it: get it right first.
+   **A play-in with seed lines (the NBA's).** Its seats carry seeds (each conference's 7 v 8 and
+   9 v 10) and its links come with the Season slot, copied from the league's own: the 7-8 winner
+   to the 7 seat, its loser and the 9-10 winner to the third game, that game's winner to the 8
+   seat. Seat seeds 7 to 10 of each conference before the play-in, as for any seeded seat; leave
+   the main round's 7 and 8 seats empty, since the play-in fills them. Set links only to correct one.
    **The FIFA World Cup.** The round of 32's 32 seats are laid out in FIFA's published pairings,
    numbered in our bracket order so match 2n-1's and 2n's winners meet in the round of 16. Press
    **Load seeds from provider** once FIFA's group stage is over: it seats each group's winner

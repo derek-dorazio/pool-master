@@ -458,23 +458,67 @@ export function seatsHoldingRelease(seats: readonly ReleaseSeat[], links: readon
 }
 
 /**
- * The main-round seats a play-in fills (10h.2f.2) that are ready to wait for it: a seat a WINNER
- * link targets whose source match has every side seated, or filled by a link from another ready
- * match (the NBA's game C), so release need not wait for the play-in to be played. A seat a link targets but whose play-in teams are not all
- * seated is not ready, and holds release as any empty seat does.
+ * The play-in seats behind a main-round seat a WINNER link targets (10h.2f.2), from one walk of the
+ * links: the seats of the link's match, and of every match whose winner or loser a side link sends
+ * into it, however deep (the NBA's game C takes game A's loser and game B's winner). `complete`
+ * says every side on the way is a seat or a linked side. Null for a seat no link targets.
+ */
+export function playInSeatsFeeding<Seat extends Pick<ReleaseSeat, 'seatId' | 'slotId' | 'matchNumber' | 'startingSideNumber'>>(
+  seatId: string,
+  seats: readonly Seat[],
+  links: readonly PlayInLink[],
+): { seats: Seat[]; complete: boolean } | null {
+  const link = links.find((each) => each.outcome === PlayInOutcome.WINNER && each.target.kind === PlayInLinkTargetKind.SEAT && each.target.seatId === seatId);
+  if (link === undefined) return null;
+  const found: Seat[] = [];
+  let complete = true;
+  const walk = (matchNumber: number, seen: ReadonlySet<number>): void => {
+    for (const sideNumber of SIDES) {
+      const seat = seats.find((each) => each.slotId === link.slotId && each.matchNumber === matchNumber && each.startingSideNumber === sideNumber);
+      if (seat !== undefined) {
+        found.push(seat);
+        continue;
+      }
+      const feeder = links.find((each) => each.slotId === link.slotId && each.target.kind === PlayInLinkTargetKind.SIDE && each.target.matchNumber === matchNumber && each.target.sideNumber === sideNumber);
+      if (feeder === undefined || seen.has(feeder.matchNumber)) complete = false;
+      else walk(feeder.matchNumber, new Set([...seen, feeder.matchNumber]));
+    }
+  };
+  walk(link.matchNumber, new Set([link.matchNumber]));
+  return { seats: found, complete };
+}
+
+/**
+ * The main-round seats a link correction re-points (10h.2f.2): each seat a WINNER link reaches
+ * before or after whose play-in seats behind it (`playInSeatsFeeding`) are not the same set. A
+ * pick of such a seat was made for other teams, so it is voided (PLAY_IN_LINK_CHANGED).
+ */
+export function seatsRefedBy(
+  seats: readonly Pick<ReleaseSeat, 'seatId' | 'slotId' | 'matchNumber' | 'startingSideNumber'>[],
+  before: readonly PlayInLink[],
+  after: readonly PlayInLink[],
+): string[] {
+  const fedSeatIds = new Set([...before, ...after].flatMap((link) => (link.outcome === PlayInOutcome.WINNER && link.target.kind === PlayInLinkTargetKind.SEAT ? [link.target.seatId] : [])));
+  const behind = (seatId: string, links: readonly PlayInLink[]) => new Set((playInSeatsFeeding(seatId, seats, links)?.seats ?? []).map((seat) => seat.seatId));
+  return [...fedSeatIds].filter((seatId) => {
+    const was = behind(seatId, before);
+    const now = behind(seatId, after);
+    return was.size !== now.size || [...was].some((each) => !now.has(each));
+  });
+}
+
+/**
+ * The main-round seats a play-in fills (10h.2f.2) that are ready to wait for it: every play-in
+ * seat behind it (`playInSeatsFeeding`) holds a team, so release need not wait for the play-in to
+ * be played. A seat a link targets but whose play-in teams are not all seated is not ready, and
+ * holds release as any empty seat does.
  */
 function readyPlayInFedSeatIds(seats: readonly ReleaseSeat[], links: readonly PlayInLink[]): Set<string> {
-  // A play-in match is ready when each side is a seated seat, or a side another ready match fills.
-  const matchReady = (slotId: string, matchNumber: number, seen: ReadonlySet<number>): boolean => SIDES.every((sideNumber) => {
-    const seat = seats.find((each) => each.slotId === slotId && each.matchNumber === matchNumber && each.startingSideNumber === sideNumber);
-    if (seat !== undefined) return seat.participantId !== null;
-    const feeder = links.find((link) => link.slotId === slotId && link.target.kind === PlayInLinkTargetKind.SIDE && link.target.matchNumber === matchNumber && link.target.sideNumber === sideNumber);
-    return feeder !== undefined && !seen.has(feeder.matchNumber) && matchReady(slotId, feeder.matchNumber, new Set([...seen, feeder.matchNumber]));
-  });
   const ready = new Set<string>();
   for (const link of links) {
     if (link.outcome !== PlayInOutcome.WINNER || link.target.kind !== PlayInLinkTargetKind.SEAT) continue;
-    if (matchReady(link.slotId, link.matchNumber, new Set([link.matchNumber]))) ready.add(link.target.seatId);
+    const behind = playInSeatsFeeding(link.target.seatId, seats, links);
+    if (behind !== null && behind.complete && behind.seats.every((seat) => seat.participantId !== null)) ready.add(link.target.seatId);
   }
   return ready;
 }

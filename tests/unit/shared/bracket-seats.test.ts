@@ -4,7 +4,7 @@
  * rule cannot read.
  */
 import { expect } from '@jest/globals';
-import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, playInSeedOf, seatsHoldingRelease, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type PlayInLink, type SeatedBracketMatch } from '@poolmaster/shared/domain';
+import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, playInSeatsFeeding, playInSeedOf, seatsHoldingRelease, seatsRefedBy, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type PlayInLink, type SeatedBracketMatch } from '@poolmaster/shared/domain';
 
 const FIXED = SlotPairing.FIXED;
 const RESEEDED = SlotPairing.RESEEDED;
@@ -265,5 +265,28 @@ describe('seats holding release (10h.2f.2)', () => {
     expect(seatsHoldingRelease([...filled, third], [])).toBe(1);
     expect(seatsHoldingRelease([...filled, { ...third, participantId: 'usa' }], [])).toBe(1);
     expect(seatsHoldingRelease([...filled, { ...third, participantId: 'usa', seedGroupId: 'A' }], [])).toBe(0);
+  });
+});
+
+describe('the play-in seats behind a fed seat, and which a link correction re-points (10h.2f.2)', () => {
+  // A shape neither league has: PI#1's winner meets PI#2's seated team in PI#2, whose winner takes
+  // the 4 seat; PI#3's winner takes the 3 seat.
+  const main = pairs('SF', 'ALL', [[1, 4], [2, 3]]);
+  const seats = [lineless('PI', 1, 1, 'a'), lineless('PI', 1, 2, 'b'), lineless('PI', 2, 1, 'c'), lineless('PI', 3, 1, 'e'), lineless('PI', 3, 2, 'f'), ...main];
+  const links = [toSide('PI', 1, WINNER, 2, 2), toSeat('PI', 2, WINNER, 'SF-ALL-4'), toSeat('PI', 3, WINNER, 'SF-ALL-3')];
+
+  it('walks a fed seat\'s play-in through side links to every seat that may come through it, and nothing for a seat no play-in feeds', () => {
+    expect(playInSeatsFeeding('SF-ALL-4', seats, links)?.seats.map((each) => each.seatId).sort()).toEqual(['PI-1-1', 'PI-1-2', 'PI-2-1']);
+    expect(playInSeatsFeeding('SF-ALL-4', seats, links)?.complete).toBe(true);
+    expect(playInSeatsFeeding('SF-ALL-1', seats, links)).toBeNull();
+  });
+
+  it('re-points only the seats whose play-in teams change: a swap re-points both, an unchanged correction none', () => {
+    expect(seatsRefedBy(seats, links, links)).toEqual([]);
+    const swapped = [toSide('PI', 1, WINNER, 2, 2), toSeat('PI', 2, WINNER, 'SF-ALL-3'), toSeat('PI', 3, WINNER, 'SF-ALL-4')];
+    expect(seatsRefedBy(seats, links, swapped).sort()).toEqual(['SF-ALL-3', 'SF-ALL-4']);
+    // Dropping the side link leaves the 4 seat fed by PI#2 alone: re-pointed. The 3 seat keeps its play-in.
+    const withoutSide = [toSeat('PI', 2, WINNER, 'SF-ALL-4'), toSeat('PI', 3, WINNER, 'SF-ALL-3')];
+    expect(seatsRefedBy(seats, links, withoutSide)).toEqual(['SF-ALL-4']);
   });
 });

@@ -9,6 +9,7 @@ import { EmailMessageStatus, type User } from '@poolmaster/shared/domain';
 import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData } from '../../../packages/core-api/src/modules/email';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/handler';
 import { asPrismaClient } from '../../support/prisma-double';
@@ -86,7 +87,7 @@ describe('undo link rate limit', () => {
 
   it('answers 429 and tries no link once an address has tried too many in a minute', async () => {
     const { service, undo } = undoService();
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service);
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit());
 
     await handlers.undoEmailChange(request() as never, reply());
     await handlers.undoEmailChange(request() as never, reply());

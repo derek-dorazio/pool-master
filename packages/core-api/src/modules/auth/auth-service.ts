@@ -469,7 +469,8 @@ function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
 }
 
-function normalizeIdentifier(identifier: string): string {
+/** A sign-in identifier as sign-in matches it: trimmed, without case. */
+export function normalizeIdentifier(identifier: string): string {
   return identifier.trim().toLowerCase();
 }
 

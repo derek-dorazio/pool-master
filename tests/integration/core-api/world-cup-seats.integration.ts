@@ -13,9 +13,11 @@ import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { okBody } from '../list-route-seeds';
 
-/** The FIFA World Cup league the baseline seeds, and its 2026 Season. */
+/** The FIFA World Cup league the baseline seeds. */
 const WORLD_CUP = '1015d5a8-22d1-482d-ba6a-d41c672e32b8';
-const SEASON_2026 = 'd1f9a2d2-5bb6-4f13-a7be-f675de09d038';
+
+/** The league's 2026 Season, which the baseline makes. */
+const season2026 = async () => (await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { sportLeagueId_championshipYear: { sportLeagueId: WORLD_CUP, championshipYear: 2026 } }, select: { id: true } })).id;
 const GROUPS = 'ABCDEFGHIJKL'.split('');
 
 let providerSeeds: { externalId: string; seed: number; groupValue: string | null }[] = [];
@@ -53,7 +55,7 @@ async function postseason() {
 /** The 2026 Season's round of 32: its id and its seats, each with its definition's group. */
 async function roundOf32() {
   const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
-    where: { sportLeagueId: WORLD_CUP, sportLeagueSeasonId: SEASON_2026, isTestData: false, definition: { slotKind: SlotKind.ROUND_OF_32 } },
+    where: { sportLeagueId: WORLD_CUP, sportLeagueSeasonId: await season2026(), isTestData: false, definition: { slotKind: SlotKind.ROUND_OF_32 } },
     select: { id: true, bracketSeats: { select: { id: true, seedGroupId: true, seed: true, matchNumber: true, startingSideNumber: true } } },
   });
   const seats = [...slot.bracketSeats].sort((left, right) => (left.matchNumber ?? 0) - (right.matchNumber ?? 0) || (left.startingSideNumber ?? 0) - (right.startingSideNumber ?? 0));
@@ -65,7 +67,7 @@ async function team(externalId: string) {
   const prisma = getPrisma();
   const participant = await prisma.participant.create({ data: { sportLeagueId: WORLD_CUP, name: `Team ${externalId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
   await prisma.participantProviderMapping.create({ data: { participantId: participant.id, sportLeagueId: WORLD_CUP, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId } });
-  await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: WORLD_CUP, sportLeagueSeasonId: SEASON_2026, participantId: participant.id } });
+  await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: WORLD_CUP, sportLeagueSeasonId: await season2026(), participantId: participant.id } });
   return participant.id;
 }
 

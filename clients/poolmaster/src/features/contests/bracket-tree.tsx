@@ -38,7 +38,7 @@ function GameLines({ drawn, isMirrored, picking }: { drawn: BracketDrawnGame; is
             name={team.name}
             onPick={choosable ? () => picking.onPick(game, team) : undefined}
             seed={team.seedNumber}
-            testId={`bracket-game-${game.roundNumber}-${game.matchNumber}-team-${team.sportEventParticipantId}`}
+            testId={`bracket-game-${game.roundNumber}-${game.matchNumber}-team-${team.holderId}`}
           />
         );
       })}

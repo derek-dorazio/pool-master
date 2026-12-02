@@ -243,6 +243,7 @@ export const enUS = {
     PredictionVoidReason: {
       GAME_POSTPONED: 'Game postponed',
       GAME_MOVED: 'Game moved to another week',
+      PLAY_IN_LINK_CHANGED: 'Play-in changed',
     },
     SurvivorWeekOutcome: {
       SURVIVED: 'Survived',
@@ -1191,6 +1192,8 @@ export const enUS = {
     PREDICTION_ONE_PICK_REQUIRED: 'Pick exactly one team.',
     PREDICTION_TEAM_ALREADY_USED: 'You already picked this team: each team is picked once.',
     PREDICTION_TEAM_NOT_IN_GAME: 'That team is not playing in this game.',
+    PICK_FED_SIDE_BY_SEAT: 'A play-in feeds that spot, so pick the seed, not a team.',
+    PICK_SEAT_NOT_FED: 'No play-in feeds that seed, so pick its team.',
     PREDICTION_TIEBREAKER_MISSING: 'Enter a tiebreaker before you submit.',
     PREDICTION_WEEK_INCOMPLETE: 'Pick every game before you submit.',
     PRICE_MISSING: 'This pick has no price yet, so it can’t be chosen.',
@@ -1250,6 +1253,8 @@ export const enUS = {
     SETTINGS_GROUP_NOT_FOUND: 'Settings not found.',
     SETTINGS_INVALID: 'These settings are not valid.',
     SETTINGS_KEY_MISMATCH: 'These settings do not belong together.',
+    SIGN_IN_RATE_LIMITED: 'Too many sign-in tries. Wait a minute and try again.',
+    SIGN_UP_RATE_LIMITED: 'Too many new accounts from here. Wait a minute and try again.',
     SLOT_DEFINITION_NOT_FOUND: 'That slot is not one of this league\'s.',
     SLOT_HOLDS_NO_TIER_SET: 'No tiered or budget contest starts at this slot, so it has no tiers or prices.',
     SLOT_NAME_PATTERN_TAKEN: 'That tournament name already places a tournament on a slot.',

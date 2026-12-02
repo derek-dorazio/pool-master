@@ -43,6 +43,7 @@ import {
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
+import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 
@@ -175,6 +176,7 @@ function world({
   const moves: Array<{ contestId: string; to: ContestStatus; jobs: readonly BackgroundJobRequest[] }> = [];
   const service = new ContestSettlementService({
     domainEvents: testDomainEvents({ queue }),
+    seats: NO_BRACKET_SEATS,
     squares: fakeSquaresRepo(),
     championship,
     sportEvents: fakeSportEventRepo({

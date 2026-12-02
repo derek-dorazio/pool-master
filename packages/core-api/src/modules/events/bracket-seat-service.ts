@@ -24,9 +24,10 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView, SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
+import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -44,6 +45,9 @@ export interface BracketSeatServiceDeps {
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
   /** The league's provider, read for its seeds only when a root admin loads them. */
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>;
+  /** The jobs a link correction's voided seat picks set off: the event's boards rebuilt (10h.2f.2). */
+  domainEvents: Pick<DomainEvents, 'collect'>;
+  now?: () => Date;
   logger?: FastifyBaseLogger;
 }
 
@@ -249,7 +253,8 @@ export class BracketSeatService {
    * their round-of-64 seats, set with the seats on Selection Sunday. A link can be corrected until its
    * match has a result: where an event plays the slot and its bracket is stored, each changed play-in
    * match's advance columns are re-applied in the same transaction. Answers the slot's seats and
-   * links. 404 as `seasonSlotSeats`; 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored
+   * links. A seat the correction re-points (`seatsRefedBy`) has its standing picks voided with
+   * PLAY_IN_LINK_CHANGED in the same transaction, and the event's boards rebuilt. 404 as `seasonSlotSeats`; 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored
    * bracket lacks a target match; 422 PLAY_IN_DECIDED for a change to a decided match, and each
    * `playInLinkProblem` code. Where an event plays the slot, its empty-seat finding follows: a seat a
    * ready play-in fills no longer holds release.
@@ -279,9 +284,18 @@ export class BracketSeatService {
       }
       throw new SportEventError(`Sport event ${event?.id ?? ''} has been released and its bracket has no match for play-in match ${String(advances.matchNumber)}'s new link to fill.`, 'SPORT_EVENT_BRACKET_LOCKED', 409);
     }
-    await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, advances);
-    this.deps.logger?.info({ action: 'events.playInLinks.set', seasonSlotId, sportEventId: event?.id ?? null, userId, links, reapplied: advances.length }, 'A root admin set Season play-in links');
     const playInLinks = [...data.playInLinks.filter((link) => link.slotId !== seasonSlotId), ...links];
+    // A seat a correction re-points was picked for other teams: its picks are voided (10h.2f.2).
+    const refed = seatsRefedBy(data.seats, data.playInLinks, playInLinks);
+    const rebuild = event === null || refed.length === 0 ? null : await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id });
+    await this.deps.seats.setPlayInLinks(
+      { seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId },
+      links,
+      advances,
+      rebuild === null ? null : { seasonSeatIds: refed, at: this.deps.now?.() ?? new Date(), jobs: rebuild.jobs },
+    );
+    rebuild?.queued();
+    this.deps.logger?.info({ action: 'events.playInLinks.set', seasonSlotId, sportEventId: event?.id ?? null, userId, links, reapplied: advances.length, repointedSeatIds: refed }, 'A root admin set Season play-in links');
     if (event !== null && eventSeats !== null) {
       const field = await this.deps.field.findBySportEvent(event.id);
       await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? emptySeatCount({ ...eventSeats, playInLinks: eventSeats.playInLinks.filter((link) => link.slotId !== seasonSlotId).concat(links) }) : 0);

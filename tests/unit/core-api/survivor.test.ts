@@ -12,6 +12,7 @@
  * - Cara picks the Jets: out in week 1.
  * - Dan picks the Bills, then leaves week 2 in draft: out in week 2.
  */
+import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { AWAY_SIDE, HOME_SIDE, legacyMatch, withHomeAway, homeAwayOf, type HomeAwayFields } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
@@ -125,7 +126,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
       const [game, picked] = week.pick;
       games.predictions.set(`${entry.id}:${game.id}`, {
         id: `prediction-${entry.id}-${game.id}`, contestEntryId: entry.id, sportEventRoundMatchId: game.id,
-        sportEventParticipantId: sideOf(game, picked), confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
+        sportEventParticipantId: sideOf(game, picked), fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
       });
     }
     return entry;
@@ -158,6 +159,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const predictions = new PredictionService({
+    seats: NO_BRACKET_SEATS,
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
@@ -349,9 +351,9 @@ describe('survivorPredictionEngine', () => {
   const games = [game('a'), game('b')];
 
   it('keeps the latest pick of the week and clears the other, as a new pick replaces the entry\'s one', () => {
-    const first = { sportEventRoundMatchId: 'a', sportEventParticipantId: 'a-home', confidence: null };
-    const second = { sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-away', confidence: null };
-    const resolved = survivorPredictionEngine.resolvePicks({ games, predictions: [first, second], seedOf: new Map(), withdrawn: new Set() });
+    const first = { sportEventRoundMatchId: 'a', sportEventParticipantId: 'a-home', fedSeasonSeatId: null, confidence: null };
+    const second = { sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-away', fedSeasonSeatId: null, confidence: null };
+    const resolved = survivorPredictionEngine.resolvePicks({ games, predictions: [first, second], seedOf: new Map(), withdrawn: new Set(), fedSeats: [] });
     expect(resolved.kept).toEqual([second]);
     expect(resolved.stranded).toEqual([first]);
   });
@@ -373,7 +375,7 @@ describe('survivorPredictionEngine', () => {
       survivorPredictionEngine.findWeekIssues({
         configuration: { contestType: ContestType.SURVIVOR },
         gameMatchIds: ['a', 'b'],
-        predictions: predictions.map((prediction) => ({ ...prediction, confidence: null })),
+        predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
         tiebreakerValue: null,
         season: { ...season, eliminatedInWeek },
       }).map((issue) => issue.kind);
@@ -407,7 +409,7 @@ describe('PredictionService — a survivor week', () => {
       contestSeasonSlotId: context.slotOf(context.week3.id),
       actorUserId: context.userOf(name),
     });
-    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), confidence: null });
+    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
     return { ...context, input, pickOf };
   }
 
@@ -792,7 +794,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     // Alice picks the Raiders in week 3, on the game that is cancelled.
     context.games.predictions.set('entry-alice:game-5', {
       id: 'prediction-alice-5', contestEntryId: 'entry-alice', sportEventRoundMatchId: 'game-5',
-      sportEventParticipantId: context.sideOf(context.gamesByNumber.g5, 'Raiders'), confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
+      sportEventParticipantId: context.sideOf(context.gamesByNumber.g5, 'Raiders'), fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
     });
     const alice = expectDefined(context.world.entries.get('entry-alice'));
     context.world.entries.set(alice.id, {
@@ -1029,7 +1031,7 @@ describe('A survivor contest with two lives', () => {
     context.setNow(later(WEEK_3, -2));
     const { g5, g6 } = context.gamesByNumber;
     const input = { contestId: context.contest.id, entryId: 'entry-bob', contestSeasonSlotId: context.slotOf(context.week3.id), actorUserId: context.userOf('Bob') };
-    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), confidence: null });
+    const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
 
     const view = await context.predictions.getGamePicks(input);
     expect(view.survivor?.eliminatedInWeek).toBeNull();

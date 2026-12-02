@@ -6,8 +6,9 @@
  * of a set of Season slots, by their feed ids; and a root admin's write of a Season's teams.
  */
 
-import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
+import { PrismaParticipantType, PrismaPredictionVoidReason, type Prisma, type PrismaClient } from '@prisma/client';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
@@ -337,27 +338,52 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     ]);
   }
 
-  async setPlayInLinks(target: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, links: readonly PlayInLink[], advances: readonly PlayInMatchAdvances[]): Promise<void> {
-    const { seasonSlotId, sportLeagueSeasonCompetitionId } = target;
-    const matchIds = advances.map((each) => each.sportEventRoundMatchId);
-    const cleared = { advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null };
-    await this.prisma.$transaction([
-      this.prisma.sportLeagueSeasonCompetitionPlayInLink.deleteMany({ where: { seasonSlotId } }),
-      ...(links.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionPlayInLink.createMany({
-        data: links.map((link) => ({
-          sportLeagueSeasonCompetitionId,
-          seasonSlotId,
-          matchNumber: link.matchNumber,
-          outcome: link.outcome,
-          toSeasonSeatId: link.target.kind === PlayInLinkTargetKind.SEAT ? link.target.seatId : null,
-          toMatchNumber: link.target.kind === PlayInLinkTargetKind.SIDE ? link.target.matchNumber : null,
-          toSideNumber: link.target.kind === PlayInLinkTargetKind.SIDE ? link.target.sideNumber : null,
-        })),
-      })]),
-      // A match's advance side is unique, so every re-applied match is cleared before any is set.
-      ...(matchIds.length === 0 ? [] : [this.prisma.sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: cleared })]),
-      // poolmaster-allow-query-in-loop: one update per play-in match a link correction re-applies, four at most
-      ...advances.map(({ sportEventRoundMatchId, ...columns }) => this.prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: columns })),
-    ]);
+  async setPlayInLinks(
+    target: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string },
+    links: readonly PlayInLink[],
+    advances: readonly PlayInMatchAdvances[],
+    seatPickVoids: PlayInSeatPickVoids | null,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await writePlayInLinks(tx, target, links, advances);
+      if (seatPickVoids === null || seatPickVoids.seasonSeatIds.length === 0) return;
+      // A re-pointed seat's picks were made for other teams: voided, as a postponed game's are (#2016).
+      const voided = await tx.contestEntryRoundMatchPrediction.updateMany({
+        where: { fedSeasonSeatId: { in: [...seatPickVoids.seasonSeatIds] }, voidedAt: null },
+        data: { voidedAt: seatPickVoids.at, voidReason: PrismaPredictionVoidReason.PLAY_IN_LINK_CHANGED },
+      });
+      if (voided.count > 0) await insertBackgroundJobs(tx, seatPickVoids.jobs);
+    });
+  }
+}
+
+/** A slot's links replaced, and each re-applied play-in match's advance columns cleared, then set. */
+async function writePlayInLinks(
+  tx: Prisma.TransactionClient,
+  { seasonSlotId, sportLeagueSeasonCompetitionId }: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string },
+  links: readonly PlayInLink[],
+  advances: readonly PlayInMatchAdvances[],
+): Promise<void> {
+  const matchIds = advances.map((each) => each.sportEventRoundMatchId);
+  const cleared = { advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null };
+  await tx.sportLeagueSeasonCompetitionPlayInLink.deleteMany({ where: { seasonSlotId } });
+  if (links.length > 0) {
+    await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({
+      data: links.map((link) => ({
+        sportLeagueSeasonCompetitionId,
+        seasonSlotId,
+        matchNumber: link.matchNumber,
+        outcome: link.outcome,
+        toSeasonSeatId: link.target.kind === PlayInLinkTargetKind.SEAT ? link.target.seatId : null,
+        toMatchNumber: link.target.kind === PlayInLinkTargetKind.SIDE ? link.target.matchNumber : null,
+        toSideNumber: link.target.kind === PlayInLinkTargetKind.SIDE ? link.target.sideNumber : null,
+      })),
+    });
+  }
+  // A match's advance side is unique, so every re-applied match is cleared before any is set.
+  if (matchIds.length > 0) await tx.sportEventRoundMatch.updateMany({ where: { id: { in: matchIds } }, data: cleared });
+  for (const { sportEventRoundMatchId, ...columns } of advances) {
+    // poolmaster-allow-query-in-loop: one update per play-in match a link correction re-applies, four at most
+    await tx.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: columns });
   }
 }

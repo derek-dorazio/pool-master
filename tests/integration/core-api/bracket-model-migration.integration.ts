@@ -92,7 +92,8 @@ describe('postseason bracket seats (migration 034500)', () => {
   });
 
   it('seats the NBA\'s, the WNBA\'s and the CFP\'s first rounds in bracket order, the CFP\'s top four as quarterfinal byes', async () => {
-    expect(await seatsOf(LEAGUES.nba)).toHaveLength(16);
+    // The play-in's eight seats are the play-in links migration's (10h.2h).
+    expect((await seatsOf(LEAGUES.nba)).filter((seat) => !seat.startsWith('PLAY_IN '))).toHaveLength(16);
     expect((await seatsOf(LEAGUES.wnba)).filter((seat) => seat.includes('@1/') || seat.includes('@2/'))).toEqual([
       'QUARTERFINAL LEAGUE 1 @1/1', 'QUARTERFINAL LEAGUE 4 @2/1', 'QUARTERFINAL LEAGUE 5 @2/2', 'QUARTERFINAL LEAGUE 8 @1/2',
     ]);

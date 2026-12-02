@@ -77,6 +77,7 @@ const teamPickOf = (team: typeof bills, confidence?: number | null) => ({
 /** A trial pick as the preview answers it: with its team's side, the Bills away on side 1 and the Chiefs home on side 2. */
 const previewPickOf = (team: typeof bills, confidence?: number | null) => ({
   ...teamPickOf(team, confidence),
+  fedSeasonSeatId: null,
   sideNumber: team === bills ? 1 : 2,
 });
 

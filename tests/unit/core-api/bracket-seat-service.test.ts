@@ -3,6 +3,7 @@
  * provider's seeds through the one writer, a field sync that seats no team, the empty-seat and
  * unreadable-seat findings that follow, and the refusals.
  */
+import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
 import {
@@ -140,6 +141,7 @@ function harness(options: {
         return Promise.resolve(1);
       },
     },
+    domainEvents: testDomainEvents(),
     providerSeeds: {
       listPlayoffSeeds: (sportLeagueId, providerSeasonId) => {
         providerReads.push([sportLeagueId, providerSeasonId]);

@@ -627,7 +627,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       summary: 'Load a sport event\'s bracket',
       description: `${TEST_EVENT_ONLY} ` + 'Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. '
         + '409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event\'s, a side names a field row the event lacks or one already named, '
-        + 'a winner advances to a match that is missing or not in a later round or to a side that names a team or that another match fills, or there is not exactly one final in the last round. '
+        + 'a winner advances to a match that is missing or in an earlier round or to a side, games of one round feed each other in a circle, a winner advances to a side that names a team or that another match fills, or there is not exactly one final in the last round. '
         + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
       operationId: 'loadEventBracket',
       params: EVENT_PARAMS,

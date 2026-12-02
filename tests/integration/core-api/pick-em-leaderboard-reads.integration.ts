@@ -179,6 +179,7 @@ async function submitHomePicks(entryId: string, sportEventId: string, games: rea
     saves: games.map((game) => ({
       sportEventRoundMatchId: game.id,
       sportEventParticipantId: expectDefined(sideParticipantId(game, HOME_SIDE)),
+      fedSeasonSeatId: null,
       sideNumber: HOME_SIDE,
       confidence: null,
     })),

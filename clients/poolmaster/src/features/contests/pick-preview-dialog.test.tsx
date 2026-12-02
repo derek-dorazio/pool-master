@@ -95,7 +95,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       sides: awayAtHomeSides(bills, chiefs, { spread: 3.5 }),
       locked: false,
       pick: pickedTeam
-        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
+        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
         : null,
     }],
     ...overrides,

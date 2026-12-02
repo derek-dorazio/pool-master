@@ -13,6 +13,15 @@ export function uncachedStatement(): Prisma.Sql {
 }
 
 /**
+ * The game picks table as it was before 10h.2f.2b (migration 043510) let a bracket pick name a
+ * play-in-fed seat: no seat column and no one-holder check, and every pick names its team. A
+ * migration written before it puts this first, inside its rolled-back transaction.
+ */
+export const GAME_PICKS_AS_BEFORE_FED_SEAT: readonly string[] = [
+  'ALTER TABLE "contest_entry_round_match_predictions" DROP CONSTRAINT "contest_entry_round_match_predictions_holder_check", DROP COLUMN "fed_season_seat_id", ALTER COLUMN "sport_event_participant_id" SET NOT NULL',
+];
+
+/**
  * The game picks table under its name before #2016 part D renamed it (contest_entry_round_match_predictions),
  * with its keys and indexes: a migration written before that rename puts these first, inside its
  * rolled-back transaction, and runs as it was written.
@@ -75,10 +84,38 @@ export function migrationStatements(file: string): string[] {
 const SEATS = 'sport_league_season_competition_slot_bracket_seats';
 
 /**
+ * The seats as they were before 10h.3a (migration 043800) seated the World Cup's round of 32: its
+ * seats are gone (the thirds' among them, which hold a seed and no group), the seed groups' provider
+ * values are gone, and a seat's seed and group are null together again.
+ */
+export const SEATS_AS_BEFORE_WORLD_CUP_SEATS: readonly string[] = [
+  `DELETE FROM "${SEATS}" WHERE "sport_league_id" = '1015d5a8-22d1-482d-ba6a-d41c672e32b8'`,
+  'DELETE FROM "sport_league_competition_slot_bracket_seats" WHERE "sport_league_competition_id" IN (SELECT "id" FROM "sport_league_competitions" WHERE "sport_league_id" = \'1015d5a8-22d1-482d-ba6a-d41c672e32b8\')',
+  'DROP TABLE "sport_league_competition_seed_group_provider_mappings"',
+  `ALTER TABLE "${SEATS}" DROP CONSTRAINT "sport_league_season_slot_bracket_seats_seed_line_check", ADD CONSTRAINT "sport_league_season_slot_bracket_seats_seed_line_check" CHECK (("seed_group_id" IS NULL) = ("seed" IS NULL))`,
+  'ALTER TABLE "sport_league_competition_slot_bracket_seats" DROP CONSTRAINT "sport_league_competition_slot_bracket_seats_seed_line_check", ADD CONSTRAINT "sport_league_competition_slot_bracket_seats_seed_line_check" CHECK (("seed_group_id" IS NULL) = ("seed" IS NULL))',
+];
+
+/**
+ * The seats as they were before 10h.2h (migration 043500) gave the NBA its play-in: the timeless
+ * play-in links and the Season links' copy of them are gone, and so are the play-in slot's seats.
+ */
+export const SEATS_AS_BEFORE_NBA_PLAY_IN: readonly string[] = [
+  // The World Cup's round of 32 a later migration (043800) seats, its thirds with no group, go first.
+  ...SEATS_AS_BEFORE_WORLD_CUP_SEATS,
+  'ALTER TABLE "sport_league_season_competition_play_in_links" DROP COLUMN "definition_link_id"',
+  'DROP TABLE "sport_league_competition_play_in_links"',
+  'DROP INDEX "sport_league_competition_slot_bracket_seats_competition_id_key"',
+  `DELETE FROM "${SEATS}" WHERE "sport_league_competition_slot_id" IN (SELECT "id" FROM "sport_league_competition_slots" WHERE "key" = 'PLAY_IN' AND "sport_league_id" = '09f45f12-11be-43ac-bfa6-70a53f6e0169')`,
+  `DELETE FROM "sport_league_competition_slot_bracket_seats" WHERE "sport_league_competition_slot_id" IN (SELECT "id" FROM "sport_league_competition_slots" WHERE "key" = 'PLAY_IN' AND "sport_league_id" = '09f45f12-11be-43ac-bfa6-70a53f6e0169')`,
+];
+
+/**
  * The seats as they were before 10h.2f.2 (migration 042910) added the play-in links: the link table
  * is gone, the First Four seats with no seed line are gone, and every seat holds a seed line again.
  */
 export const SEATS_AS_BEFORE_PLAY_IN_LINKS: readonly string[] = [
+  ...SEATS_AS_BEFORE_NBA_PLAY_IN,
   'DROP TABLE "sport_league_season_competition_play_in_links"',
   'DROP TYPE "PrismaPlayInOutcome"',
   'DROP INDEX "sport_league_season_competition_slots_season_competition_id_key"',

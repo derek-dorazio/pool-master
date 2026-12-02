@@ -38,7 +38,13 @@ published OpenAPI document, not from recorded traffic.
   Indiana in seven, the real scores), so they read as complete; the 2025 season's first round
   under way, made up for the tests, with two finals, a live game and a scheduled one with no
   tip-off time; eight teams; and a whole made-up 2023 bracket of sixteen teams whose Finals
-  (Boston v Dallas) are two games in with the third live, with that season's standings. Every one must fit the document (`nba-contract.test.ts`).
+  (Boston v Dallas) are two games in with the third live, with that season's standings; and two
+  made-up play-in games of the 2024 season (`games-2024-play-in.json`), served for
+  `season_type=playin`, marked `postseason: false` since the document does not say how the vendor
+  marks them. The reader takes every game the `playin` request returns as a play-in game whatever
+  its `postseason` flag, so the series filter (`postseason: true`) must never be applied to the
+  play-in list; record a real play-in game's flag here once seen. Every one must fit the document
+  (`nba-contract.test.ts`).
 - `wnba/*.json` are written to the WNBA document's schemas, which give no response examples:
   the 2025 season's playoffs as all seven series of that year's bracket, eight teams to Finals
   Las Vegas won four games to none, each series' games in a made-up order and score, with two
@@ -134,7 +140,8 @@ The first things to check once a key exists, each read by `npm run balldontlie:c
   Basketball, by match keyword).
 
 - NBA: `season_type=playoffs` returns every playoff game of the season and no play-in game (the
-  document lists `playin` as its own type), since playoffs are called complete only once the
+  document lists `playin` as its own type, which the adapter reads as the PLAY_IN slot's games,
+  #2369; check how a real play-in game is marked `postseason`, which the reader ignores), since playoffs are called complete only once the
   games pair one team fewer than they hold and a side has won four of the last series.
   `--game-event nba-2025-postseason` prints the game count: a full playoffs has 15 series of 4
   to 7 games.

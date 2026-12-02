@@ -833,6 +833,11 @@ jobs:
       # #1181 — core-api keeps public reads (event pages, sport leagues, templates) 30 seconds by
       # default; this lane keeps none, since the journeys read them right after the write they check.
       PUBLIC_READ_CACHE_TTL_MS: '0'
+      # #2404 — every journey signs in and signs up from this one runner, in parallel, so the
+      # per-address and per-account sign-in limits would refuse the later ones.
+      SIGN_IN_PER_ADDRESS_PER_MIN: '10000'
+      SIGN_IN_PER_IDENTIFIER_PER_MIN: '10000'
+      SIGN_UP_PER_ADDRESS_PER_MIN: '10000'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

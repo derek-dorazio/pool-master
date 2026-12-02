@@ -3,28 +3,38 @@
  * from its own picks, which picks stand once an earlier one changes, how the picks score against
  * the results, and how entries level on points are ranked by their tiebreaker.
  */
-import { homeAndAwayOf, withHomeAway } from '../../support/match-sides';
+import { AWAY_SIDE, homeAndAwayOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
   MatchSide,
   MatchStatus,
   SportEventParticipantStatus,
   PickOutcome,
+  PlayInLinkTargetKind,
+  PlayInOutcome,
   SlotKind,
   UpsetBonusRule,
+  type BracketSeat,
   type KnockoutRoundPointsSettings,
+  type PlayInLink,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import {
   contestCoveredGames,
+  fedSeatsOf,
   finalTotalPoints,
   findBracketProblem,
   findKnockoutProblem,
+  holderOf,
+  PickHolderKind,
+  pickedTeamOf,
   predictedOn,
   predictedSideOf,
   rankPredictionStandings,
   resolveBracketPicks,
   scoreBracketPicks,
+  type FedSeat,
+  type PickHolder,
 } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import { knockoutSeeds, withdrawnRowIds } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import {
@@ -32,6 +42,7 @@ import {
   NFL_SEEDS,
   bracketMatches,
   bracketPick as pick,
+  bracketSeatPick,
   eightTeamBracket,
   nflPlayoff,
   sixTeamByeBracket,
@@ -40,21 +51,29 @@ import {
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 
 const { HOME, AWAY } = MatchSide;
+/** A team on a side, as the bracket rule holds it. */
+const teamHolder = (participantId: string): PickHolder => ({ kind: PickHolderKind.TEAM, participantId });
 /** The teams the picks put on a game, home and away as the fixtures name them. */
 const sidesOf = (resolved: ReturnType<typeof resolveBracketPicks>, matchNumber: number) => homeAndAwayOf(resolved.sides.get(`m${matchNumber}`));
 const ids = (picks: ReadonlyArray<{ sportEventRoundMatchId: string }>) => picks.map((each) => each.sportEventRoundMatchId);
 
 describe('reading a game\'s predicted sides', () => {
-  const sides = new Map([[1, 'T8'], [2, null]]);
+  const sides = new Map([[1, teamHolder('T8')], [2, null]]);
 
   it('names the team on a side and the side a team is on, and nothing for a side or team not there', () => {
-    expect([predictedOn(sides, 1), predictedOn(sides, 2), predictedOn(sides, 3)]).toEqual(['T8', null, null]);
-    expect([predictedSideOf(sides, 'T8'), predictedSideOf(sides, 'T1')]).toEqual([1, null]);
+    expect([predictedOn(sides, 1), predictedOn(sides, 2), predictedOn(sides, 3)]).toEqual([teamHolder('T8'), null, null]);
+    expect([predictedSideOf(sides, teamHolder('T8')), predictedSideOf(sides, teamHolder('T1'))]).toEqual([1, null]);
   });
 
   it('names nothing for a game the picks have no sides for', () => {
     expect(predictedOn(undefined, 1)).toBeNull();
-    expect(predictedSideOf(undefined, 'T8')).toBeNull();
+    expect(predictedSideOf(undefined, teamHolder('T8'))).toBeNull();
+  });
+
+  it('tells a fed seat from a team, so a seat pick is on its seat\'s side and never on a team\'s', () => {
+    const fed = new Map([[1, teamHolder('T1')], [2, { kind: PickHolderKind.FED_SEAT, seasonSeatId: 'seat-16' } as const]]);
+    expect(predictedSideOf(fed, { kind: PickHolderKind.FED_SEAT, seasonSeatId: 'seat-16' })).toBe(2);
+    expect(predictedSideOf(fed, teamHolder('seat-16'))).toBeNull();
   });
 });
 
@@ -600,5 +619,98 @@ describe('withdrawnRowIds — which field rows count as withdrawn after the draw
 
   it('does not count a row inactive for another reason, such as eliminated', () => {
     expect(withdrawnRowIds([{ id: 'T8', status: SportEventParticipantStatus.ELIMINATED }], bracket)).toEqual(new Set());
+  });
+});
+
+describe('a first-round side a play-in feeds, picked as its seat', () => {
+  // Game 1's away side is fed by a play-in between two teams; its winner takes the seat's seed, 8.
+  const SEAT = 'seat-8';
+  const fedSeats: FedSeat[] = [{ seasonSeatId: SEAT, sportEventRoundMatchId: 'm1', sideNumber: AWAY_SIDE, seed: 8, seedGroupId: null, candidateParticipantIds: ['p-8a', 'p-8b'] }];
+  const ROUND_POINTS: KnockoutRoundPointsSettings = { roundValues: [1, 2, 4], upsetBonus: { rule: UpsetBonusRule.SEED_DIFFERENCE, multiplier: 1 } };
+  // Before the play-in, game 1's away side holds no team.
+  const unplayed = eightTeamBracket().map((match) => (match.matchNumber === 1 ? withHomeAway(match, { awaySportEventParticipantId: null }) : match));
+  // After it, the winner (T8) is on that side.
+  const played = eightTeamBracket();
+  const seatPicks = [bracketSeatPick(1, SEAT), pick(2, 'T4'), pick(3, 'T2'), pick(4, 'T3'), bracketSeatPick(5, SEAT), pick(6, 'T2'), bracketSeatPick(7, SEAT)];
+
+  it('offers the seat on its side before the play-in is played, and carries a seat pick through every later round', () => {
+    const resolved = resolveBracketPicks(unplayed, seatPicks, EIGHT_SEEDS, new Set(), fedSeats);
+
+    expect(sidesOf(resolved, 1)).toEqual({ home: 'T1', away: SEAT });
+    expect(sidesOf(resolved, 5)).toEqual({ home: SEAT, away: 'T4' });
+    expect(sidesOf(resolved, 7)).toEqual({ home: SEAT, away: 'T2' });
+    expect(ids(resolved.kept)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']);
+    expect(resolved.stranded).toEqual([]);
+  });
+
+  it('keeps offering the seat once a team has come through it, so a seat pick never changes meaning', () => {
+    const resolved = resolveBracketPicks(played, seatPicks, EIGHT_SEEDS, new Set(), fedSeats);
+
+    expect(sidesOf(resolved, 1)).toEqual({ home: 'T1', away: SEAT });
+    expect(ids(resolved.kept)).toHaveLength(7);
+  });
+
+  it('strands a team pick of the team that came through, as that side is the seat\'s', () => {
+    const resolved = resolveBracketPicks(played, [pick(1, 'T8')], EIGHT_SEEDS, new Set(), fedSeats);
+
+    expect(ids(resolved.stranded)).toEqual(['m1']);
+  });
+
+  it('leaves a seat pick pending while the play-in is unplayed, and scores it as the team that came through once it is', () => {
+    expect(scoreBracketPicks(unplayed, seatPicks, EIGHT_SEEDS, ROUND_POINTS, new Set(), fedSeats).picks.get('m1')).toEqual({ outcome: PickOutcome.PENDING, points: null });
+
+    // T8, through the seat, beats T1: the seat pick is right, with the seat's seed's upset bonus (8 - 1).
+    const upset = withResults(played, new Map([[1, { winner: AWAY }]]));
+    expect(scoreBracketPicks(upset, seatPicks, EIGHT_SEEDS, ROUND_POINTS, new Set(), fedSeats).picks.get('m1')).toEqual({ outcome: PickOutcome.CORRECT, points: 8 });
+
+    // T1 wins: the seat pick, and every later one on the seat, is busted.
+    const favourite = withResults(played, new Map([[1, { winner: HOME }]]));
+    const busted = scoreBracketPicks(favourite, seatPicks, EIGHT_SEEDS, ROUND_POINTS, new Set(), fedSeats).picks;
+    expect([busted.get('m1')?.outcome, busted.get('m5')?.outcome, busted.get('m7')?.outcome]).toEqual([PickOutcome.BUSTED, PickOutcome.BUSTED, PickOutcome.BUSTED]);
+  });
+});
+
+describe('the fed seats of an event and the team a pick means (10h.2f.2)', () => {
+  const seat = (seatId: string, slotId: string, matchNumber: number | null, startingSideNumber: number | null, participantId: string | null = null): BracketSeat => ({
+    seatId, slotId, seedGroupId: slotId === 'PI' ? null : 'region', seed: slotId === 'PI' ? null : 16, matchNumber, startingSideNumber, participantId, teamSetAt: null,
+  });
+  const link = (matchNumber: number, target: PlayInLink['target'], outcome: PlayInOutcome = PlayInOutcome.WINNER): PlayInLink => ({ slotId: 'PI', matchNumber, outcome, target });
+  const toSeat = (seatId: string) => ({ kind: PlayInLinkTargetKind.SEAT, seatId }) as const;
+  // Play-in 1 (teams a and b) feeds the 16 seat on game 1's side 2; play-in 2 has one team seated so far.
+  const seats = [
+    seat('pi-1-1', 'PI', 1, 1, 'a'), seat('pi-1-2', 'PI', 1, 2, 'b'), seat('pi-2-1', 'PI', 2, 1, 'c'), seat('pi-2-2', 'PI', 2, 2),
+    seat('r1-16', 'R1', 1, 2), seat('r1-15', 'R1', 2, 2), seat('r1-14', 'R1', 3, 2), seat('r1-none', 'R1', null, null),
+  ];
+  const matches = [1, 2].map((matchNumber) => ({ id: `r1-m${String(matchNumber)}`, matchNumber, slot: { seasonSlotId: 'R1' } }) as Pick<SportEventRoundMatch, 'id' | 'matchNumber' | 'slot'>);
+
+  it('finds each seat a play-in winner fills, on its stored match and side, with its seed and the teams seated behind it', () => {
+    expect(fedSeatsOf({ seats, playInLinks: [link(1, toSeat('r1-16')), link(2, toSeat('r1-15'))] }, matches)).toEqual([
+      { seasonSeatId: 'r1-16', sportEventRoundMatchId: 'r1-m1', sideNumber: 2, seed: 16, seedGroupId: 'region', candidateParticipantIds: ['a', 'b'] },
+      { seasonSeatId: 'r1-15', sportEventRoundMatchId: 'r1-m2', sideNumber: 2, seed: 16, seedGroupId: 'region', candidateParticipantIds: ['c'] },
+    ]);
+  });
+
+  it('finds none for an event with no seats, a loser link, a side link, an unknown seat, a seat starting in no match, or a seat whose match is not stored yet', () => {
+    expect(fedSeatsOf(null, matches)).toEqual([]);
+    expect(fedSeatsOf({ seats, playInLinks: [
+      link(1, toSeat('r1-16'), PlayInOutcome.LOSER),
+      link(1, { kind: PlayInLinkTargetKind.SIDE, matchNumber: 2, sideNumber: 2 }),
+      link(2, toSeat('unknown')),
+      link(2, toSeat('r1-none')),
+      link(2, toSeat('r1-14')),
+    ] }, matches)).toEqual([]);
+  });
+
+  it('reads a pick naming a seat as that seat, one naming a team as that team, and refuses one naming neither', () => {
+    expect(holderOf({ sportEventParticipantId: null, fedSeasonSeatId: 'r1-16' })).toEqual({ kind: PickHolderKind.FED_SEAT, seasonSeatId: 'r1-16' });
+    expect(holderOf({ sportEventParticipantId: 'T1', fedSeasonSeatId: null })).toEqual({ kind: PickHolderKind.TEAM, participantId: 'T1' });
+    expect(() => holderOf({ sportEventParticipantId: null, fedSeasonSeatId: null })).toThrow('neither a team nor a fed seat');
+  });
+
+  it('means no team yet for a seat that is no fed seat of the bracket, or whose match is not in it', () => {
+    const fed: FedSeat[] = [{ seasonSeatId: 'r1-16', sportEventRoundMatchId: 'gone', sideNumber: 2, seed: 16, seedGroupId: null, candidateParticipantIds: [] }];
+
+    expect(pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: 'other' }, eightTeamBracket(), fed)).toBeNull();
+    expect(pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: 'r1-16' }, eightTeamBracket(), fed)).toBeNull();
   });
 });
