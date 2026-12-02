@@ -180,7 +180,7 @@ const OUT_ROUND_BY_POSITION: ReadonlyMap<string, OutRound> = new Map<string, Out
 const PLACE_PATTERN = /^(T?)(\d{1,3})$/;
 
 /** The place a position states (`1`, `T4`), or undefined for none (no position yet, CUT, WD, DQ). */
-export function readPlace(position: string | null): GolfRoundUpdate['place'] {
+function readPlace(position: string | null): GolfRoundUpdate['place'] {
   const place = position === null ? null : PLACE_PATTERN.exec(position);
   if (!place || Number(place[2]) < 1) {
     return undefined;
