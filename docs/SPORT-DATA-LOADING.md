@@ -72,8 +72,11 @@ side 2, each with a player key from the event's field (`null` where an earlier m
 fills the side) and its `homeAway` for game 1 (`NONE` for both at a neutral site, else one
 `HOME` and one `AWAY`; a synced game has its away team on side 1), whether it is on a neutral
 site, its `scheduledAt`, and `advancesTo` (the round, match and `sideNumber` its winner moves on
-to; `null` for the final), and its `regionLabel` (the March Madness region or NFL
-conference) where it has one. A bracket played over several slots names each round's slot
+to; `null` for the final), and its `seedGroup` (the code of its region, conference or draw
+quarter in the event's competition, such as `REGION_1` or `AFC`) where it has one; a code the
+competition has no group for is refused. An event whose groups take a name each Season (March
+Madness's regions) gives them in `seedGroupNames`, code to name (`{ "REGION_1": "South" }`), which
+the run sets on the event's Season. A bracket played over several slots names each round's slot
 definition key in `roundSlotKeys`, round 1 first and FINAL last, in place of `slotKey`; the run
 makes a test slot of each and plays round n in the nth (#2006). Whether it reseeds is its slots'
 `pairing` (the NFL's are `RESEEDED`), so a reseeded file gives its first-round games

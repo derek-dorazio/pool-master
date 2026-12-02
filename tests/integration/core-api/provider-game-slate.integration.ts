@@ -130,7 +130,7 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
     if (semifinal === undefined) throw new Error('fixture: no semifinal');
     const competitionId = semifinal.definition.sportLeagueCompetitionId;
     const group = await prisma.sportLeagueCompetitionSeedGroup.create({
-      data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Seated League', description: 'The whole league, seeded as one.', orderIndex: 1 },
+      data: { sportLeagueId: sportLeague.id, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Seated League', description: 'The whole league, seeded as one.', orderIndex: 1, namedPerSeason: false },
     });
     // Four seats unless asked for more, 1 v 2 and 3 v 4, the better seed on side 1.
     const team = (seed: number) => `${externalId}-seed-${String(seed)}`;

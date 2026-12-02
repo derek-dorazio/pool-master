@@ -244,7 +244,7 @@ describe('basketball-2025-nba-playoffs-test.json', () => {
   it('plays each series as one game scored in games won, Oklahoma City beating Indiana 4-3 in the Finals', () => {
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
     expect(matches.every((match) => match.result !== undefined && Math.max(expectDefined(match.result.homeScore), expectDefined(match.result.awayScore)) === 4)).toBe(true);
-    expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.regionLabel === 'East' || match.regionLabel === 'West')).toBe(true);
+    expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.seedGroup === 'EAST' || match.seedGroup === 'WEST')).toBe(true);
     expect(matches[14]).toMatchObject({ advancesTo: null, isNeutralSite: false, result: { winner: 'HOME', homeScore: 4, awayScore: 3 } });
   });
 });
@@ -301,9 +301,10 @@ describe('basketball-2026-ncaa-tournaments-test.json', () => {
       for (let seed = 1; seed <= 16; seed += 1) expect(tournament.field.filter((entry) => entry.seed === seed)).toHaveLength(4);
       expect(matches.map((match) => match.roundNumber)).toEqual([1, 2, 3, 4, 5, 6].flatMap((round) => Array<number>(2 ** (6 - round)).fill(round)));
       expect(matches.every((match) => match.result !== undefined)).toBe(true);
-      expect(matches.filter((match) => match.roundNumber >= 5).every((match) => match.regionLabel === undefined)).toBe(true);
+      expect(matches.filter((match) => match.roundNumber >= 5).every((match) => match.seedGroup === undefined)).toBe(true);
     }
-    expect(new Set(men.matches?.map((match) => match.regionLabel))).toEqual(new Set(['East', 'South', 'West', 'Midwest', undefined]));
+    expect(new Set(men.matches?.map((match) => match.seedGroup))).toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', undefined]));
+    expect(men.seedGroupNames).toEqual({ REGION_1: 'South', REGION_2: 'East', REGION_3: 'Midwest', REGION_4: 'West' });
   });
 
   it('seeds each First Four winner straight into the place it won, each team in the field once', () => {
@@ -332,7 +333,7 @@ describe('hockey-2026-nhl-playoffs-test.json', () => {
       const seeds = playoffs.field.filter((entry) => conferenceOf.get(entry.player) === conference).map((entry) => entry.seed);
       expect([...seeds].sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     }
-    expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.regionLabel === 'East' || match.regionLabel === 'West')).toBe(true);
+    expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.seedGroup === 'EAST' || match.seedGroup === 'WEST')).toBe(true);
   });
 
   it('plays each best-of-seven series as one game scored in games won, Carolina beating Vegas 4-2 in the Stanley Cup Final', () => {
@@ -368,7 +369,7 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
     for (let seed = 1; seed <= 4; seed += 1) expect(men.field.filter((entry) => entry.seed === seed)).toHaveLength(4);
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
     expect(matches.every((match) => match.isNeutralSite && match.result !== undefined)).toBe(true);
-    expect(new Set(matches.map((match) => match.regionLabel))).toEqual(new Set(['Albany', 'Loveland', 'Sioux Falls', 'Worcester', undefined]));
+    expect(new Set(matches.map((match) => match.seedGroup))).toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4', undefined]));
   });
 
   it('seeds the women\'s three first-round winners 6 to 8 straight into the quarterfinals, each team in the field once', () => {
@@ -403,7 +404,7 @@ describe('baseball-2025-mlb-postseason-test.json', () => {
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
     const seedOf = new Map(postseason.field.map((entry) => [entry.player, entry.seed]));
     expect(matches.filter((match) => match.roundNumber === 2).map((match) => [seedOf.get(match.home ?? ''), match.away])).toEqual([[2, null], [1, null], [1, null], [2, null]]);
-    expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.regionLabel === 'AL' || match.regionLabel === 'NL')).toBe(true);
+    expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.seedGroup === 'AL' || match.seedGroup === 'NL')).toBe(true);
   });
 
   it('plays each round as series scored in games won, the Dodgers beating Toronto 4-3 in the World Series', () => {
@@ -487,7 +488,7 @@ describe('soccer-2025-mls-cup-playoffs-test.json', () => {
     for (let seed = 1; seed <= 9; seed += 1) expect(playoffs.field.filter((entry) => entry.seed === seed)).toHaveLength(2);
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5]);
     expect(matches.filter((match) => match.roundNumber === 1).every((match) => match.advancesTo?.side === 'AWAY')).toBe(true);
-    expect(matches.filter((match) => match.roundNumber < 5).every((match) => match.regionLabel === 'Eastern Conference' || match.regionLabel === 'Western Conference')).toBe(true);
+    expect(matches.filter((match) => match.roundNumber < 5).every((match) => match.seedGroup === 'EAST' || match.seedGroup === 'WEST')).toBe(true);
   });
 
   it('scores each round one series in games won with no half-time score, and every single game with one, Inter Miami beating Vancouver 3-1 in MLS Cup', () => {
@@ -540,12 +541,13 @@ describe('soccer-2025-ncaa-tournaments-test.json', () => {
     expect(homeAwayFileMatch(expectDefined(men.matches?.at(-1)))).toMatchObject({ home: null, away: null, result: { winner: 'AWAY', homeScore: 2, awayScore: 3 } });
   });
 
-  it('splits the women\'s 64 into four brackets of eight seeds, each named for its 1 seed, Florida State winning the final', () => {
+  it('splits the women\'s 64 into four seed groups of eight seeds, each named this Season for its 1 seed, Florida State winning the final', () => {
     const matches = (women.matches ?? []).map(homeAwayFileMatch);
     expect(women.field).toHaveLength(64);
     for (let seed = 1; seed <= 8; seed += 1) expect(women.field.filter((entry) => entry.seed === seed)).toHaveLength(4);
-    expect(new Set(matches.filter((match) => match.roundNumber <= 4).map((match) => match.regionLabel)))
-      .toEqual(new Set(['Notre Dame bracket', 'Vanderbilt bracket', 'Stanford bracket', 'Virginia bracket']));
+    expect(new Set(matches.filter((match) => match.roundNumber <= 4).map((match) => match.seedGroup)))
+      .toEqual(new Set(['REGION_1', 'REGION_2', 'REGION_3', 'REGION_4']));
+    expect(new Set(Object.values(women.seedGroupNames ?? {}))).toEqual(new Set(['Notre Dame bracket', 'Vanderbilt bracket', 'Stanford bracket', 'Virginia bracket']));
     expect(matches.at(-1)).toMatchObject({ result: { winner: 'AWAY', homeScore: 0, awayScore: 1 } });
   });
 

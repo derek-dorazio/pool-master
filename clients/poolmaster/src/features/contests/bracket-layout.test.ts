@@ -10,7 +10,7 @@ describe('bracket layout from a later starting round', () => {
       [5, 'Final Four'],
       [6, 'National Championship'],
     ]);
-    expect(rounds[0]?.regions.map((region) => region.regionLabel)).toEqual(['East', 'West']);
+    expect(rounds[0]?.regions.map((region) => region.seedGroupName)).toEqual(['East', 'West']);
   });
 
   it('closes a second-chance bracket at its first round\'s first game, and a full bracket at the event\'s start', () => {

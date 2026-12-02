@@ -248,7 +248,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "AL",
+              "seedGroup": "AL",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -285,7 +285,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "AL",
+              "seedGroup": "AL",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -322,7 +322,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "NL",
+              "seedGroup": "NL",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -359,7 +359,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "NL",
+              "seedGroup": "NL",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -396,7 +396,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "AL",
+              "seedGroup": "AL",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -433,7 +433,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "AL",
+              "seedGroup": "AL",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -470,7 +470,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "NL",
+              "seedGroup": "NL",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -507,7 +507,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "NL",
+              "seedGroup": "NL",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -544,7 +544,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "AL",
+              "seedGroup": "AL",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -581,7 +581,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "NL",
+              "seedGroup": "NL",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [

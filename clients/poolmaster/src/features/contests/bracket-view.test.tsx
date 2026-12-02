@@ -136,7 +136,7 @@ describe('BracketView on a phone', () => {
   });
 
   it('draws a bracket with no regions as its middle alone, with no tabs', () => {
-    renderView(emptyBracketGames().map((game) => ({ ...game, regionLabel: null })));
+    renderView(emptyBracketGames().map((game) => ({ ...game, seedGroupId: null, seedGroupName: null })));
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-middle')).toBeInTheDocument();

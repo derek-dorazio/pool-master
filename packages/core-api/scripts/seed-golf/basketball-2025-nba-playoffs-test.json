@@ -332,7 +332,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -369,7 +369,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -406,7 +406,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -443,7 +443,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -480,7 +480,7 @@
                 "matchNumber": 3,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "EAST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -517,7 +517,7 @@
                 "matchNumber": 3,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "EAST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -554,7 +554,7 @@
                 "matchNumber": 4,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "EAST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -591,7 +591,7 @@
                 "matchNumber": 4,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "EAST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -628,7 +628,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -665,7 +665,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "West",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -702,7 +702,7 @@
                 "matchNumber": 2,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "EAST",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -739,7 +739,7 @@
                 "matchNumber": 2,
                 "sideNumber": 2
               },
-              "regionLabel": "East",
+              "seedGroup": "EAST",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [
@@ -776,7 +776,7 @@
                 "matchNumber": 1,
                 "sideNumber": 2
               },
-              "regionLabel": "West",
+              "seedGroup": "WEST",
               "result": {
                 "winnerSideNumber": 2,
                 "sides": [
@@ -813,7 +813,7 @@
                 "matchNumber": 1,
                 "sideNumber": 1
               },
-              "regionLabel": "East",
+              "seedGroup": "EAST",
               "result": {
                 "winnerSideNumber": 1,
                 "sides": [

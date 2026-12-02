@@ -19,6 +19,20 @@ export interface EventSeedGroup {
   conferenceId: string | null;
 }
 
+/** A seed group of a Season slot's competition as a root admin names it (10h.2f): its code, whether it takes a Season name, and that name. */
+export interface SeasonSeedGroup extends EventSeedGroup {
+  code: string;
+  namedPerSeason: boolean;
+  /** Its name this Season; null while none is set (always, for a group not named per Season). */
+  seasonName: string | null;
+}
+
+/** One seed group's name this Season as a root admin sets it, or null to clear it. */
+export interface SeasonSeedGroupName {
+  seedGroupId: string;
+  name: string | null;
+}
+
 /** What the event's bracket is built from: its rounds, their Season seats, and its seed groups. */
 export interface EventBracketSeats {
   rounds: EventBracketRound[];
@@ -64,8 +78,12 @@ export interface SeasonSlotBracketSeats {
   sportLeagueId: string;
   /** The event playing the slot, and whether it is still a draft; null while no event plays it. */
   event: { id: string; isDraft: boolean } | null;
+  /** The Season competition the slot is in, and its competition: what a seed group's Season name is keyed by (10h.2f). */
+  sportLeagueSeasonCompetitionId: string;
+  sportLeagueCompetitionId: string;
   seats: BracketSeat[];
-  seedGroups: EventSeedGroup[];
+  /** Every seed group of the slot's competition, in group order, with its name this Season. */
+  seedGroups: SeasonSeedGroup[];
   teams: SeasonSeatTeam[];
   /**
    * Whether the league's selected provider sends its playoff seeds (#2182, 10h.2c.4), which a root
@@ -126,4 +144,9 @@ export interface BracketSeatRepository {
    * conference or division moved. Teams left out keep their rows. Answers every team of the Season.
    */
   setSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<SeasonTeamView[]>;
+  /**
+   * Writes these seed groups' names this Season, all or none (10h.2f): a name set or replaced, a
+   * null name's row removed. Groups left out keep theirs. One statement per group named.
+   */
+  setSeasonSeedGroupNames(target: { sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, names: readonly SeasonSeedGroupName[]): Promise<void>;
 }

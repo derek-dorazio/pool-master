@@ -927,7 +927,7 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     });
     const competitionId = firstRound.definition.sportLeagueCompetitionId;
     const group = await prisma.sportLeagueCompetitionSeedGroup.create({
-      data: { sportLeagueId, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Series League', description: 'The whole league, seeded as one.', orderIndex: 1 },
+      data: { sportLeagueId, sportLeagueCompetitionId: competitionId, code: 'LEAGUE', name: 'Series League', description: 'The whole league, seeded as one.', orderIndex: 1, namedPerSeason: false },
     });
     const seatIds: string[] = [];
     for (let seed = 1; seed <= matches * 2; seed += 1) {

@@ -87,9 +87,12 @@ export interface BracketMatchInput extends MatchPlace {
    * slot definitions link them. Omitted or null for every other match.
    */
   loserAdvancesTo?: BracketAdvance | null;
-  /** The bracket region or conference; omitted or null where the bracket has none. */
-  regionLabel?: string | null;
+  /** The seed group of the event's competition the match is played inside; omitted or null for none. */
+  seedGroupId?: string | null;
 }
+
+/** A test bracket's match as a root admin loads it: its seed group by code, which the load resolves. */
+export type TestBracketMatchInput = Omit<BracketMatchInput, 'seedGroupId'> & { seedGroupCode?: string | null };
 
 /** One match edit; a value left out keeps what is stored. */
 export interface BracketMatchEdit {
@@ -289,6 +292,24 @@ export class SportEventBracketService {
   }
 
   /**
+   * A root admin's test bracket (#2184): each match's seed group named by its code in the event's
+   * competition (10h.2f), then loaded as `loadBracket` loads it. 422 BRACKET_SEED_GROUP_UNKNOWN for
+   * a code the competition has no group for, naming each.
+   */
+  async loadTestBracket(sportEventId: string, matches: readonly TestBracketMatchInput[]): Promise<SportEventRoundMatch[]> {
+    const groups = matches.some((match) => (match.seedGroupCode ?? null) !== null) ? await this.deps.matches.findEventSeedGroups(sportEventId) : [];
+    const idOfCode = new Map(groups.map((group) => [group.code, group.id]));
+    const unknown = [...new Set(matches.flatMap((match) => (match.seedGroupCode == null || idOfCode.has(match.seedGroupCode) ? [] : [match.seedGroupCode])))];
+    if (unknown.length > 0) {
+      throw new SportEventError(`The event's competition has no seed group ${unknown.join(', ')}.`, 'BRACKET_SEED_GROUP_UNKNOWN', 422);
+    }
+    return this.loadBracket(sportEventId, matches.map(({ seedGroupCode, ...match }) => ({
+      ...match,
+      seedGroupId: seedGroupCode == null ? null : idOfCode.get(seedGroupCode) ?? null,
+    })));
+  }
+
+  /**
    * Replaces the event's bracket with `matches`, all or none. 409 SPORT_EVENT_BRACKET_LOCKED once
    * the event is released; 422 BRACKET_INVALID with every problem found when its shape is wrong.
    */
@@ -320,7 +341,7 @@ export class SportEventBracketService {
       sides: sidesOfInput(match, now),
       isNeutralSite: match.isNeutralSite,
       scheduledDate: match.scheduledDate,
-      regionLabel: match.regionLabel ?? null,
+      seedGroupId: match.seedGroupId ?? null,
       advancesToMatchId: match.advancesTo ? idByPlace.get(match.advancesTo) as string : null,
       advancesToSideNumber: match.advancesTo ? match.advancesTo.sideNumber : null,
       loserAdvancesToMatchId: match.loserAdvancesTo ? idByPlace.get(match.loserAdvancesTo) as string : null,
@@ -417,7 +438,7 @@ export class SportEventBracketService {
     if (reseeds) {
       const nameOfRound = roundLabels(rounds);
       for (const gap of findReseededPlaceGaps(bracket)) {
-        const where = gap.regionLabel === null ? nameOfRound(gap.roundNumber) : `${nameOfRound(gap.roundNumber)} in ${gap.regionLabel}`;
+        const where = gap.seedGroupName === null ? nameOfRound(gap.roundNumber) : `${nameOfRound(gap.roundNumber)} in ${gap.seedGroupName}`;
         blockers.push(`${where} has ${gap.openPlaces} open place(s) for ${gap.winnersToCome} ${nameOfRound(gap.roundNumber - 1)} winner(s) still to come`);
       }
     }
