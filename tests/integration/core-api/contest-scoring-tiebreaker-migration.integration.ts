@@ -30,7 +30,7 @@ describe('the contest tiebreaker migration', () => {
     expect(new Set(templates.map((template) => template.scoringConfigurationId)).size).toBe(templates.length);
   });
 
-  it('seeds the game total, 0 to 999, on every pick\'em and bracket template, the winning score to par, -30 to 10, on every other stroke-play template, and no tiebreaker elsewhere', async () => {
+  it('seeds the game total, 0 to 999, on every pick\'em and bracket template, the winning score to par, -40 to 10, on every other stroke-play template, and no tiebreaker elsewhere', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       select: {
         contestType: true,
@@ -43,7 +43,7 @@ describe('the contest tiebreaker migration', () => {
       if (contestType === ContestType.PICK_EM || contestType === ContestType.BRACKET) {
         return { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };
       }
-      return scoringFamily === ScoringFamily.STROKE_PLAY ? { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 } : null;
+      return scoringFamily === ScoringFamily.STROKE_PLAY ? { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 10 } : null;
     };
     const mismatched = templates.filter((template) =>
       JSON.stringify(template.scoringConfiguration.tiebreaker) !== JSON.stringify(expected(template.contestType, template.sportLeague.scoringFamily)));
