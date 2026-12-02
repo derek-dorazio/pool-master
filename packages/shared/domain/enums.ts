@@ -1332,6 +1332,12 @@ export const ProviderSyncFindingKind = {
    */
   DIVISION_UNMAPPED: 'DIVISION_UNMAPPED',
   /**
+   * A root admin's seed load read a seed in a group value the league's provider mapping has no row
+   * for (10h.3a, a World Cup group): the seed seats no team. WARNING, since a group the competition
+   * plays is missing until a migration adds its row. Subject: league, Provider and the value.
+   */
+  SEED_GROUP_UNMAPPED: 'SEED_GROUP_UNMAPPED',
+  /**
    * A Season still open or to come has slots whose competition names a conference that no team
    * holds in the Season yet (#2052): the slots place no game, since a conference's slot takes only
    * its teams' games and the field sync writes a team's Season conference. WARNING; it resolves once

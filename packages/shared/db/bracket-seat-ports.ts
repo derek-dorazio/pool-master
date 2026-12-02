@@ -53,6 +53,15 @@ export interface BracketSeatTeam {
 }
 
 /**
+ * One seat's group as a root admin sets it with the team (10h.3a): only on a seat whose definition
+ * seat has no group and a seed (a World Cup third's), or null to clear it with the team.
+ */
+export interface SeasonSeatGroup {
+  seatId: string;
+  seedGroupId: string | null;
+}
+
+/**
  * One match of a Season slot and the provider's feed ids of the two teams holding it (#2182): a
  * first-round pair of seats both filled, or a stored match whose two sides are set.
  */
@@ -88,6 +97,11 @@ export interface SeasonSlotBracketSeats {
   sportLeagueSeasonCompetitionId: string;
   sportLeagueCompetitionId: string;
   seats: BracketSeat[];
+  /**
+   * The seats whose group the Season sets with the team (10h.3a): their definition seat has a seed
+   * and no group (a World Cup third's). Every other seat's group is its definition's.
+   */
+  seasonGroupSeatIds: ReadonlySet<string>;
   /** Every play-in link of the slot's Season competition (10h.2f.2): a seat one fills holds no team of its own. */
   playInLinks: PlayInLink[];
   /** Every seed group of the slot's competition, in group order, with its name this Season. */
@@ -100,6 +114,14 @@ export interface SeasonSlotBracketSeats {
   providerSeeds: ProviderPlayoffSeeds;
   /** The provider's own id for the Season at the league's selected provider; null while it has none. */
   providerSeasonId: string | null;
+  /** The league's selected provider, which a seed load's findings name; null for a league with none. */
+  providerId: string | null;
+  /**
+   * The seed group each of the selected provider's group values names (10h.3a, the feed's "A" to
+   * GROUP_A), by value: what a seed the feed sends in a group is seated by. Empty for a league whose
+   * seeds have no groups.
+   */
+  providerGroupValues: ReadonlyMap<string, string>;
 }
 
 /**
@@ -143,8 +165,11 @@ export interface PlayInMatchAdvances {
 export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
-  /** Sets each seat's team and its time, all or none. A seated event's field reads its seeds from the seats (10h.2c.5). */
-  setTeams(teams: readonly BracketSeatTeam[]): Promise<void>;
+  /**
+   * Sets each seat's team and its time, and each Season-set group (10h.3a), all or none. A seated
+   * event's field reads its seeds from the seats (10h.2c.5).
+   */
+  setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[]): Promise<void>;
   /**
    * Each match of these Season slots (of the one Season) whose two teams are known, with their feed ids at the
    * provider the league's selected provider mapping names: the seats of a match both filled, and every stored match of an event on one of the

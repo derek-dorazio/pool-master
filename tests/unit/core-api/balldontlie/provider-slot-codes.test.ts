@@ -1,6 +1,7 @@
 import { gameSlotCodeOf, ProviderSeasonType, providerSlotCode, slotPlaysOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-codes';
 import { NFL_GAMES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-contract';
 import { EPL_MATCHES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
+import { WORLD_CUP_MATCHES_ENDPOINT } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 
 // The adapter's one reduction of a game to the code the vendor names its place by (#2005).
@@ -25,6 +26,14 @@ describe('gameSlotCodeOf (#2182)', () => {
     expect(gameSlotCodeOf(NFL_GAMES_ENDPOINT, { postseason: false, status_state: state })).toBeNull();
     expect(gameSlotCodeOf(NFL_GAMES_ENDPOINT, { week: 3, status_state: state })).toBeNull();
     expect(gameSlotCodeOf(EPL_MATCHES_ENDPOINT, { round_number: null, status_state: state })).toBeNull();
+  });
+
+  it('reads a place held in a field of the game\'s place object where the row names one (the World Cup\'s stage order, 10h.3a), and gives no code when that object or field is missing', () => {
+    const state = CompetitionStatusState.SCHEDULED;
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { stage: { order: 3 }, group: null, status_state: state })).toBe('POST:3');
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { stage: {}, status_state: state })).toBeNull();
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { status_state: state })).toBeNull();
+    expect(gameSlotCodeOf(WORLD_CUP_MATCHES_ENDPOINT, { stage: { order: 1 }, group: { name: 'A' }, status_state: state })).toBeNull();
   });
 });
 

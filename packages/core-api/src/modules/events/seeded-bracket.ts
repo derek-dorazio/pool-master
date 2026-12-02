@@ -40,21 +40,44 @@ function groupMembership(data: Pick<SeasonSlotBracketSeats, 'seedGroups' | 'team
 
 /** Why a root admin's seat changes cannot be written: its code and its words. */
 export interface SeatChangeProblem {
-  code: Extract<ApiErrorCode, 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_FED_BY_PLAY_IN' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' | 'BRACKET_SEAT_TEAM_TAKEN'>;
+  code: Extract<ApiErrorCode,
+    | 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_FED_BY_PLAY_IN' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' | 'BRACKET_SEAT_TEAM_TAKEN'
+    | 'BRACKET_SEAT_GROUP_FIXED' | 'BRACKET_SEAT_GROUP_REQUIRED' | 'BRACKET_SEAT_GROUP_SEED_TAKEN' | 'BRACKET_SEED_GROUP_UNKNOWN'>;
   message: string;
 }
 
-/** A root admin's change to one Season seat: the Season team that takes it, or null to empty it. */
+/**
+ * A root admin's change to one Season seat: the Season team that takes it, or null to empty it,
+ * and, on a seat whose group the Season sets (10h.3a, a World Cup third's), the group it takes with
+ * the team; null on every other seat, and when the seat is emptied.
+ */
 export interface SeasonSeatChange {
   seatId: string;
   participantId: string | null;
+  seedGroupId: string | null;
+}
+
+/** The first reason one change's group cannot stand (10h.3a), or null. */
+function seatGroupProblem(data: SeasonSlotBracketSeats, change: SeasonSeatChange): SeatChangeProblem | null {
+  if (!data.seasonGroupSeatIds.has(change.seatId)) {
+    return change.seedGroupId === null ? null : { code: 'BRACKET_SEAT_GROUP_FIXED', message: `Seat ${change.seatId}'s group is its definition's, so it takes no group of its own.` };
+  }
+  if ((change.participantId === null) !== (change.seedGroupId === null)) {
+    return { code: 'BRACKET_SEAT_GROUP_REQUIRED', message: `Seat ${change.seatId} takes its group with its team: both, or neither to empty it.` };
+  }
+  if (change.seedGroupId !== null && !data.seedGroups.some((group) => group.id === change.seedGroupId)) {
+    return { code: 'BRACKET_SEED_GROUP_UNKNOWN', message: `Seed group ${change.seedGroupId} is not one of the Season slot's competition's.` };
+  }
+  return null;
 }
 
 /**
  * The first reason a root admin's changes to a Season slot's seats cannot stand, or null when they
  * can (#2053): every seat is the slot's, every team one of the Season's in the seat's group, no team
- * on a seat a play-in link fills (its team arrives by the link, 10h.2f.2), and after the changes no
- * team holds two of the competition's seats this Season (its real seats, or a test slot's own).
+ * on a seat a play-in link fills (its team arrives by the link, 10h.2f.2), a group only on a seat
+ * whose group the Season sets and always with its team there (10h.3a), and after the changes no
+ * team holds two of the competition's seats this Season (its real seats, or a test slot's own) and
+ * no two of the slot's seats hold one (group, seed).
  */
 export function seasonSeatChangeProblem(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[]): SeatChangeProblem | null {
   const seatOf = new Map(data.seats.map((seat) => [seat.seatId, seat]));
@@ -64,30 +87,60 @@ export function seasonSeatChangeProblem(data: SeasonSlotBracketSeats, changes: r
   for (const change of changes) {
     const seat = seatOf.get(change.seatId);
     if (seat?.slotId !== data.seasonSlotId) return { code: 'BRACKET_SEAT_NOT_IN_SLOT', message: `Seat ${change.seatId} is not on Season slot ${data.seasonSlotId}.` };
+    const groupProblem = seatGroupProblem(data, change);
+    if (groupProblem !== null) return groupProblem;
     if (change.participantId === null) continue;
     if (fed.has(change.seatId)) return { code: 'BRACKET_SEAT_FED_BY_PLAY_IN', message: `Seat ${change.seatId} takes its play-in match's winner, so it holds no team of its own.` };
     if (!seasonTeams.has(change.participantId)) {
       return { code: 'BRACKET_SEAT_TEAM_NOT_IN_SEASON', message: `Participant ${change.participantId} is not one of the Season's teams.` };
     }
-    if (!inGroup(seat.seedGroupId, change.participantId)) {
+    if (!inGroup(change.seedGroupId ?? seat.seedGroupId, change.participantId)) {
       return { code: 'BRACKET_SEAT_TEAM_NOT_IN_GROUP', message: `Participant ${change.participantId} is not in the conference seat ${seat.seatId} seeds.` };
     }
   }
-  const held = withSeatTeams(data.seats, changes).flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId]));
+  const after = withSeatGroups(withSeatTeams(data.seats, changes), data.seasonGroupSeatIds, changes);
+  const held = after.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId]));
   const taken = held.find((participantId, index) => held.indexOf(participantId) !== index);
-  return taken === undefined ? null : { code: 'BRACKET_SEAT_TEAM_TAKEN', message: `Participant ${taken} would hold two of the competition's seats.` };
+  if (taken !== undefined) return { code: 'BRACKET_SEAT_TEAM_TAKEN', message: `Participant ${taken} would hold two of the competition's seats.` };
+  // The database's unique (group, seed) cannot see a Season-set group's twin (a definition's null group is distinct), so the rule holds it.
+  const seedsOf = new Map<string, Set<number>>();
+  for (const seat of after) {
+    if (seat.slotId !== data.seasonSlotId || seat.seedGroupId === null || seat.seed === null) continue;
+    const seeds = seedsOf.get(seat.seedGroupId) ?? new Set<number>();
+    if (seeds.has(seat.seed)) {
+      return { code: 'BRACKET_SEAT_GROUP_SEED_TAKEN', message: `Two of Season slot ${data.seasonSlotId}'s seats would hold seed ${String(seat.seed)} of group ${seat.seedGroupId}.` };
+    }
+    seedsOf.set(seat.seedGroupId, seeds.add(seat.seed));
+  }
+  return null;
 }
 
-/** One team's seed as the league's provider sends it, by the team's feed id at that provider. */
+/** The seats with the changes' Season-set groups applied (10h.3a): only a seat whose group the Season sets takes one. */
+export function withSeatGroups(seats: readonly BracketSeat[], seasonGroupSeatIds: ReadonlySet<string>, changes: ReadonlyArray<Pick<SeasonSeatChange, 'seatId' | 'seedGroupId'>>): BracketSeat[] {
+  const groupOf = new Map(changes.flatMap((change) => (seasonGroupSeatIds.has(change.seatId) ? [[change.seatId, change.seedGroupId] as const] : [])));
+  return seats.map((seat) => {
+    const seedGroupId = groupOf.get(seat.seatId);
+    return seedGroupId === undefined ? seat : { ...seat, seedGroupId };
+  });
+}
+
+/**
+ * One team's seed as the league's provider sends it, by the team's feed id at that provider, and
+ * the seed group it is in, read through the group's provider mapping row (10h.3a); null for a
+ * league whose seeds have no groups.
+ */
 export interface ProviderSeed {
   externalId: string;
   seed: number;
+  seedGroupId: string | null;
 }
 
 /**
  * The changes a provider's seeds make to a Season slot's seats (#2182, 10h.2c.4), which a root
  * admin loads with one press and then reviews: each seeded team takes the slot's seat with its seed
- * in its group, by the same group rule as a root admin's choice (`seasonSeatChangeProblem`). A seat
+ * in its group, by the same group rule as a root admin's choice (`seasonSeatChangeProblem`); a seed
+ * the feed sends in a group takes only that group's seat with its seed (a World Cup group's winner,
+ * 10h.3a), never a seat whose group the Season sets. A seat
  * no seed names keeps its team, unless the provider seeds that team into another of the slot's
  * seats, which takes it. Left out, so the admin sees them empty or keyed: a seed whose team is not
  * one of the Season's, a seed that fits no seat or more than one, a seat more than one seed names,
@@ -101,8 +154,8 @@ export function providerSeedChanges(data: SeasonSlotBracketSeats, seeds: readonl
   const placed = seeds.flatMap((seed) => {
     const participantId = participantOf.get(seed.externalId);
     if (participantId === undefined || heldElsewhere.has(participantId)) return [];
-    const fits = slotSeats.filter((seat) => seat.seed === seed.seed && inGroup(seat.seedGroupId, participantId));
-    return fits.length === 1 ? [{ seatId: fits[0].seatId, participantId }] : [];
+    const fits = slotSeats.filter((seat) => seat.seed === seed.seed && (seed.seedGroupId === null ? inGroup(seat.seedGroupId, participantId) : seat.seedGroupId === seed.seedGroupId && !data.seasonGroupSeatIds.has(seat.seatId)));
+    return fits.length === 1 ? [{ seatId: fits[0].seatId, participantId, seedGroupId: null }] : [];
   });
   const namings = new Map<string, number>();
   for (const { seatId } of placed) namings.set(seatId, (namings.get(seatId) ?? 0) + 1);
@@ -112,7 +165,7 @@ export function providerSeedChanges(data: SeasonSlotBracketSeats, seeds: readonl
   // A team the seeds move leaves the seat it held, unless the seeds fill that seat too.
   const vacated = slotSeats.flatMap((seat) => {
     const moved = seat.participantId !== null && seatOfTeam.has(seat.participantId) && seatOfTeam.get(seat.participantId) !== seat.seatId;
-    return moved && !takenSeats.has(seat.seatId) ? [{ seatId: seat.seatId, participantId: null }] : [];
+    return moved && !takenSeats.has(seat.seatId) ? [{ seatId: seat.seatId, participantId: null, seedGroupId: null }] : [];
   });
   const current = new Map(slotSeats.map((seat) => [seat.seatId, seat.participantId]));
   return [...taken, ...vacated].filter((change) => current.get(change.seatId) !== change.participantId);

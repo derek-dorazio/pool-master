@@ -312,7 +312,17 @@
     "crossRegionPairings": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
     "regionLabel": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
     "useSettleAgain": "#2017 (18.B2): Re-settle on the finding (18.B)",
-    "rebuildEventLeaderboards": "#2017 (18.B2): Re-settle on the finding (18.B)"
+    "rebuildEventLeaderboards": "#2017 (18.B2): Re-settle on the finding (18.B)",
+    "worldCupScopeId": "#2182 (10h.3a): the World Cup is read by its Season slots' codes, never by a built scope id",
+    "toWorldCupEvent": "#2182 (10h.3a): toWorldCupGamesEvent, one event per edition read by slot codes",
+    "toWorldCupEvents": "#2182 (10h.3a): toWorldCupSeasonEvents",
+    "roundsOf": "#2182 (10h.3a): rounds are the Season slots, never counted from the feed's stages",
+    "bracketMatchesOf": "#2182 (10h.3a): the World Cup bracket is its Season seats'",
+    "isThirdPlace": "#2182 (10h.3a): the third-place play-off is found by its slot (THIRD_PLACE), never its name",
+    "THIRD_PLACE_STAGE": "#2182 (10h.3a): no stage-name regex; the slot's provider mapping names it",
+    "knockoutMatchesOf": "#2182 (10h.3a): WORLD_CUP_MATCHES_ENDPOINT's season type codes knockout matches",
+    "toWorldCupFieldParticipants": "#2182 (10h.3a): the field is the edition's teams (fieldSource FEED)",
+    "toWorldCupBracket": "#2182 (10h.3a): the World Cup bracket is its Season seats', never the feed's"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -625,5 +635,15 @@
   "crossRegionPairings": 0,
   "regionLabel": 0,
   "useSettleAgain": 0,
-  "rebuildEventLeaderboards": 0
+  "rebuildEventLeaderboards": 0,
+  "worldCupScopeId": 0,
+  "toWorldCupEvent": 0,
+  "toWorldCupEvents": 0,
+  "roundsOf": 0,
+  "bracketMatchesOf": 0,
+  "isThirdPlace": 0,
+  "THIRD_PLACE_STAGE": 0,
+  "knockoutMatchesOf": 0,
+  "toWorldCupFieldParticipants": 0,
+  "toWorldCupBracket": 0
 }

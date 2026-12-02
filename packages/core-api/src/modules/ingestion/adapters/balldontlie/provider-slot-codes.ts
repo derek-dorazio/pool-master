@@ -42,6 +42,11 @@ export interface GamesEndpoint<Row> {
   seasonType?: { field: keyof Row; spellings: ReadonlyArray<{ value: unknown; seasonType: ProviderSeasonType }> };
   /** The field giving the vendor's own week or round for a game. */
   place: keyof Row;
+  /**
+   * Where `place` holds an object rather than a number, the field of it that does (the World
+   * Cup's `stage.order`, 10h.3a); absent where `place` is the number itself.
+   */
+  placeField?: string;
 }
 
 /**
@@ -50,13 +55,19 @@ export interface GamesEndpoint<Row> {
  * season type the row does not spell: no slot's mapping can name it.
  */
 export function gameSlotCodeOf<Row>(endpoint: GamesEndpoint<Row>, game: Row): string | null {
-  const place = game[endpoint.place];
+  const field: unknown = game[endpoint.place];
+  const place = endpoint.placeField === undefined ? field : placeIn(field, endpoint.placeField);
   if (typeof place !== 'number') return null;
   const spelled = endpoint.seasonType;
   const seasonType = spelled === undefined
     ? ProviderSeasonType.REGULAR_SEASON
     : spelled.spellings.find((spelling) => spelling.value === game[spelled.field])?.seasonType;
   return seasonType === undefined ? null : providerSlotCode(seasonType, place);
+}
+
+/** The named field of a game's place object, when the place is one. */
+function placeIn(field: unknown, name: string): unknown {
+  return typeof field === 'object' && field !== null && name in field ? (field as Record<string, unknown>)[name] : undefined;
 }
 
 /**

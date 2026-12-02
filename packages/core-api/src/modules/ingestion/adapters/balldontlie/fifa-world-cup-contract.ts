@@ -1,6 +1,7 @@
 /**
- * The BALLDONTLIE FIFA World Cup responses, as far as PoolMaster reads them (#1496, #1728): an
- * edition's matches and teams (`/fifa/worldcup/v1`).
+ * The BALLDONTLIE FIFA World Cup responses, as far as PoolMaster reads them (#1496, #1728, 10h.3a):
+ * an edition's matches, teams and group standings (`/fifa/worldcup/v1`), and its row of the games
+ * endpoint table.
  *
  * Built the way `nfl-contract.ts` is: each schema names only the fields the adapter uses, with
  * the type and nullability the vendor's published OpenAPI document
@@ -16,6 +17,7 @@
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
+import { ProviderSeasonType, type GamesEndpoint } from './provider-slot-codes';
 
 /** `FIFATeam`: a nation, from an edition's teams and on each side of a match. */
 export const fifaTeamSchema = z.object({
@@ -47,11 +49,18 @@ export const fifaStageSchema = z.object({
 export const fifaMatchTeamSourceSchema = z.object({
   type: z.string().optional(),
   source_match_number: z.number().int().nullable().optional(),
+  /** The group a group-place source names ("A"), read through the seed group's provider mapping row. */
+  source_group_name: z.string().nullable().optional(),
 });
 export type FifaMatchTeamSource = z.infer<typeof fifaMatchTeamSourceSchema>;
 
-/** `FIFAGroup`: read only for whether a match has one, which makes it a group stage match. */
-export const fifaGroupSchema = z.object({});
+/**
+ * `FIFAGroup`: a group stage match's group, and a standing's. A match with one is a group stage
+ * match; its `name` ("A") is the value a seed group's provider mapping row names (10h.3a).
+ */
+export const fifaGroupSchema = z.object({
+  name: z.string().optional(),
+});
 
 /** `FIFAMatch`, from an edition's matches. A knockout side is null until it is decided. */
 export const fifaMatchSchema = z.object({
@@ -76,4 +85,32 @@ export type FifaMatch = z.infer<typeof fifaMatchSchema>;
 export const fifaMatchListSchema = z.object({
   data: z.array(fifaMatchSchema),
   meta: balldontliePaginationSchema.optional(),
+});
+
+/**
+ * The World Cup's row of the games endpoint table (#2182, 10h.3a): an edition's matches, each
+ * knockout match's code its stage's place in the vendor's order of the edition's stages (`POST:n`),
+ * which the knockout slots' provider mappings name. A group stage match has a group and no
+ * postseason spelling, so it has no code and places on no slot until its matchday is fed.
+ */
+export const WORLD_CUP_MATCHES_ENDPOINT: GamesEndpoint<FifaMatch> = {
+  path: '/fifa/worldcup/v1/matches',
+  schema: fifaMatchListSchema,
+  season: { param: 'seasons[]', list: true },
+  query: {},
+  seasonType: { field: 'group', spellings: [{ value: null, seasonType: ProviderSeasonType.POSTSEASON }, { value: undefined, seasonType: ProviderSeasonType.POSTSEASON }] },
+  place: 'stage',
+  placeField: 'order',
+};
+
+/** `FIFAStanding`, from an edition's group standings: a team's place in its group (10h.3a). */
+export const fifaStandingSchema = z.object({
+  team: fifaTeamSchema.optional(),
+  group: fifaGroupSchema.optional(),
+  position: z.number().int().optional(),
+});
+export type FifaStanding = z.infer<typeof fifaStandingSchema>;
+
+export const fifaStandingListSchema = z.object({
+  data: z.array(fifaStandingSchema),
 });
