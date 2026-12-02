@@ -8,6 +8,7 @@ import { expect } from '@jest/globals';
 import { SlotResettleResponseSchema } from '@poolmaster/shared/dto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -172,6 +173,15 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     const corrected = await weekOneCorrected();
     expect((await corrected.resettle(corrected.commissioner)).statusCode).toBe(403);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS } })).resolves.toBe(0);
+  });
+});
+
+describe('the Re-settle repository on rows that are not there', () => {
+  it('answers no contests for a slot that does not exist, and no re-settle time for a contest that does not exist', async () => {
+    const resettles = new PrismaContestResettleRepository(getPrisma());
+
+    await expect(resettles.findCandidates('00000000-0000-4000-8000-000000000000')).resolves.toEqual([]);
+    await expect(resettles.findResettledAt('00000000-0000-4000-8000-000000000000')).resolves.toBeNull();
   });
 });
 
