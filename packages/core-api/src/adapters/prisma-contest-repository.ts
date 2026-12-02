@@ -234,6 +234,29 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
+  async findIdsCoveringSeasonSlot(seasonSlotId: string, filter?: ContestStatusFilter): Promise<string[]> {
+    // The slot's Season first, so the contests' slot rows are found by their (Season, slot) index.
+    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
+    if (slot === null) return [];
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      where: {
+        sportLeagueSeasonId: slot.sportLeagueSeasonId,
+        sportLeagueSeasonCompetitionSlotId: seasonSlotId,
+        ...((filter?.statuses || filter?.excludeStatuses?.length) && {
+          contest: {
+            status: {
+              ...(filter.statuses && { in: [...filter.statuses] }),
+              ...(filter.excludeStatuses?.length && { notIn: [...filter.excludeStatuses] }),
+            },
+          },
+        }),
+      },
+      orderBy: [{ contest: { createdAt: 'asc' } }, { contestId: 'asc' }],
+      select: { contestId: true },
+    });
+    return rows.map((row) => row.contestId);
+  }
+
   async findBySportEvents(sportEventIds: readonly string[]): Promise<Contest[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.contest.findMany({

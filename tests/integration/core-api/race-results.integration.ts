@@ -24,6 +24,7 @@ import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { finishSlotsAndSettle } from '../finish-slots';
 
 // The finish-position extension (#622) against real Postgres: what the admin's finishing order
 // leaves in the tables, that it is all or none, the constraints the table holds on its own, and a
@@ -382,8 +383,8 @@ describe('horse racing contest — read and settled from the finishing order', (
     const { prisma, event, owner, contest, winners, scratch } = seeded;
     await createRaceResultService(getAppPrisma(), testDomainEvents()).applyResults(event.id, officialOrder(seeded));
 
-    await expect(createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() }).settleFinishedSportEvent(event.id))
-      .resolves.toMatchObject({ contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 2 });
+    await expect(finishSlotsAndSettle(createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() }), event.id, { settleAt: new Date() }))
+      .resolves.toEqual([expect.objectContaining({ contestId: contest.id, completed: true, standingsUpserted: 2 })]);
 
     const standings = await prisma.contestEntryStanding.findMany({
       where: { contestId: contest.id },

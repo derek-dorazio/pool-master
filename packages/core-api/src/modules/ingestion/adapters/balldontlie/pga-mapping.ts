@@ -30,6 +30,11 @@ export function isTournamentFinal(tournament: PgaTournament): boolean {
   return tournament.status_state === PgaStatusState.FINAL;
 }
 
+/** Whether the feed called the tournament off, cancelled or abandoned: its unfinished rounds are cancelled (18.A). */
+export function isTournamentCancelled(tournament: PgaTournament): boolean {
+  return tournament.status_state === PgaStatusState.CANCELED || tournament.status_state === PgaStatusState.ABANDONED;
+}
+
 export function isClassifiedTournament(tournament: PgaTournament): boolean {
   return tournament.status_state !== PgaStatusState.UNKNOWN;
 }

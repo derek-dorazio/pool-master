@@ -895,12 +895,13 @@ export class ContestManagementService {
   }
 
   /**
-   * A draft's `openBlockedBy`: what holds Open back now; null for a contest past its draft. A read
-   * of the contest answers what it can rather than failing, so it checks the events it finds.
+   * A draft's `openBlockedBy`: what holds Open back now; null for a contest past its draft. It reads
+   * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
+   * here as there, never a check quietly skipped (#2302).
    */
   private async openBlockedBy(contest: Contest, configuration: { configJson?: ContestRules }): Promise<ContestOpenRefusal | null> {
     if (contest.status !== ContestStatus.DRAFT) return null;
-    return this.openingRefusal(contest, await this.sportEventReader.findByIds(contest.sportEventIds), contestCutoff(configuration.configJson, contest));
+    return this.openingRefusal(contest, await this.findContestSportEvents(contest), contestCutoff(configuration.configJson, contest));
   }
 
   /**

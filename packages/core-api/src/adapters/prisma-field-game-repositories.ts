@@ -9,7 +9,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { readFieldMatchIds } from './field-match-read';
@@ -61,6 +61,11 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
     return (await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, feedFinalAt: { not: null } }, select: { id: true } })) !== null;
   }
 
+  async hasUndecidedRounds(sportEventId: string): Promise<boolean> {
+    const decided = { some: { ...FIELD_MATCH_WHERE, status: { in: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] } } };
+    return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, NOT: { matches: decided } }, select: { id: true } })) !== null;
+  }
+
   async findStandings(sportEventId: string): Promise<FieldStanding[]> {
     const rows = await this.prisma.sportEventParticipantStanding.findMany({
       where: { sportEventParticipant: { sportEventId } },
@@ -102,6 +107,14 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         await writeSideResults(tx, sportEventId, rounds);
       }
       await rewriteStandings(tx, apply.standings.map(({ sportEventParticipantId, ...standing }) => ({ sportEventParticipantId, standing })));
+      if (apply.cancelUnfinished) {
+        // A round never played has no FIELD Match yet: it gets one, CANCELLED, with no side.
+        const unplayed = await tx.sportEventRound.findMany({ where: { sportEventId, NOT: { matches: { some: FIELD_MATCH_WHERE } } }, select: { roundNumber: true } });
+        if (unplayed.length > 0) await findOrCreateFieldMatches(tx, sportEventId, unplayed.map(({ roundNumber }) => ({ roundNumber, status: MatchStatus.CANCELLED, completedAt: null, sides: [] })));
+        const unfinished = { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] };
+        await tx.sportEventRoundMatch.updateMany({ where: { sportEventId, ...FIELD_MATCH_WHERE, status: unfinished }, data: { status: MatchStatus.CANCELLED } });
+        await tx.sportEventRoundMatchGame.updateMany({ where: { sportEventId, match: FIELD_MATCH_WHERE, status: unfinished }, data: { status: MatchStatus.CANCELLED } });
+      }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
       await insertBackgroundJobs(tx, apply.jobs ?? []);
     });

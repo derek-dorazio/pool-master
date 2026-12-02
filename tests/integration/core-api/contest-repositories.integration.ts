@@ -1976,11 +1976,11 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     const lifecycle = createEventLifecycleService(getAppPrisma(), {
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
       contestSettlement: createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }) }),
+      jobs: jobs.queue,
       findings: integrationSyncFindings(),
     });
     // Held until the transition has returned, so the email is seen to come from its jobs (#1448, #1458).
     const runner = integrationBackgroundJobs().runWith({
-      SETTLE_SPORT_EVENT_CONTESTS: (payload) => lifecycle.settleFinishedEventContests(payload),
       CONTEST_EVENT_CHANGED_EMAILS: (payload) => emailJobs.contestEventChanged(payload),
     });
 
@@ -1991,7 +1991,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     expect(send).not.toHaveBeenCalled();
 
     // The cancellation's own write decides which contests hear of it and carries one job for the
-    // one contest that goes on, building no email itself (#1458); its settle job then settles.
+    // one contest that goes on, building no email itself (#1458).
     await expect(prisma.backgroundJob.findMany({ where: { type: 'CONTEST_EVENT_CHANGED_EMAILS' }, select: { payload: true } })).resolves.toEqual([{
       payload: { contestId: open.id, sportEventId: event.id, change: { kind: 'CANCELLED', startsAt: event.startDate.toISOString() } },
     }]);

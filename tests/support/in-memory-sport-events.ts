@@ -43,7 +43,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -340,6 +340,8 @@ export class InMemorySportEvents {
   standingRows: SportEventParticipantStanding[] = [];
   /** When the feed called each event's play final (`FieldResultsApply.feedFinalAt`), by event id; first call kept, as the adapter keeps it. */
   feedFinalAtByEvent = new Map<string, Date>();
+  /** Each round's FIELD Match status, by round id, once it has one (written results or a cancelled call, 18.A). */
+  fieldMatchStatusByRound = new Map<string, MatchStatus>();
   /**
    * Each competitor's side result in its event's FIELD Games (#2008): a race's one Game, a golf
    * round's, with the round and the Game's status it is read with.
@@ -1310,7 +1312,9 @@ export class InMemorySportEvents {
           .map(({ createdAt: _created, updatedAt: _updated, ...row }) => ({ ...row }));
       },
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
-      applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt }) => {
+      hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
+        && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),
+      applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);
         if ([...games.flatMap((game) => game.sides), ...standings].some((write) => !entryIds.has(write.sportEventParticipantId))) {
           throw new Error('unknown field row');
@@ -1319,6 +1323,7 @@ export class InMemorySportEvents {
         for (const game of games) {
           const round = this.roundRows.find((row) => row.sportEventId === sportEventId && row.roundNumber === game.roundNumber);
           if (!round) throw new Error(`no round ${game.roundNumber}`);
+          this.fieldMatchStatusByRound.set(round.id, game.status);
           for (const side of game.sides) {
             const row = { ...side, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };
             const index = this.fieldSideRows.findIndex((candidate) => candidate.sportEventParticipantId === side.sportEventParticipantId && candidate.roundNumber === game.roundNumber);
@@ -1336,6 +1341,13 @@ export class InMemorySportEvents {
             this.standingRows.push(standing);
           }
           Object.assign(standing, values);
+        }
+        if (cancelUnfinished) {
+          for (const round of this.roundRows.filter((row) => row.sportEventId === sportEventId)) {
+            if (isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)) continue;
+            this.fieldMatchStatusByRound.set(round.id, MatchStatus.CANCELLED);
+            for (const row of this.fieldSideRows) if (row.sportEventRoundId === round.id) row.gameStatus = MatchStatus.CANCELLED;
+          }
         }
         if (feedFinalAt && !this.feedFinalAtByEvent.has(sportEventId)) this.feedFinalAtByEvent.set(sportEventId, feedFinalAt);
         this.backgroundJobs.push(...(jobs ?? []));

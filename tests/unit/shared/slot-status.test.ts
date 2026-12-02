@@ -28,6 +28,16 @@ describe('seasonSlotStatusOf', () => {
     expect(seasonSlotStatusOf(ScoringFamily.STROKE_PLAY, facts([MatchStatus.COMPLETED, MatchStatus.COMPLETED, MatchStatus.COMPLETED], { feedFinal: true }))).toBe(SeasonSlotStatus.COMPLETED);
   });
 
+  it('cancels a slot whose every Match the feed cancelled, in every scoring family, a golf tournament called off without a final call included', () => {
+    for (const family of Object.values(ScoringFamily)) {
+      expect(seasonSlotStatusOf(family, facts([MatchStatus.CANCELLED, MatchStatus.CANCELLED]))).toBe(SeasonSlotStatus.CANCELLED);
+    }
+  });
+
+  it('completes, not cancels, a slot with some Matches cancelled and the rest completed', () => {
+    expect(seasonSlotStatusOf(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.CANCELLED, MatchStatus.COMPLETED]))).toBe(SeasonSlotStatus.COMPLETED);
+  });
+
   it('never moves a completed or cancelled slot, whatever its Matches do afterwards', () => {
     expect(seasonSlotStatusOf(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.IN_PROGRESS], { current: SeasonSlotStatus.COMPLETED }))).toBe(SeasonSlotStatus.COMPLETED);
     expect(seasonSlotStatusOf(ScoringFamily.HEAD_TO_HEAD, facts([MatchStatus.COMPLETED], { current: SeasonSlotStatus.CANCELLED }))).toBe(SeasonSlotStatus.CANCELLED);

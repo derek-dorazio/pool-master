@@ -128,6 +128,7 @@ export const LiveScoreResultSchema = z.discriminatedUnion('category', [
     ...sportEventScope,
     rounds: z.array(GolfRoundUpdateSchema),
     final: z.boolean().optional().describe('The feed calls the tournament final (#2013): its slot completes on it. Absent or false while it is played.'),
+    cancelled: z.boolean().optional().describe('The feed called the tournament off, cancelled or abandoned (18.A): its FIELD Games not yet completed are cancelled, so a slot none of whose rounds was completed is CANCELLED. Absent or false otherwise.'),
   }),
   z.object({
     category: z.literal('GAME'),
