@@ -3044,9 +3044,9 @@ model SportEventParticipant {
   ranking                     Int?
   /// Source: FEED (the adapter's odds for this event) | ADMIN (field edit). Write: SYNCED.
   oddsToWin                   Decimal?                    @map("odds_to_win") @db.Decimal(10, 2)
-  /// PENDING REFACTOR #2182 (10h.2c.4): a seed is stored only on the Season seat and read from it; the
-  /// feed copy, the seat-to-field copy and the field-row seed edit go. Do not copy or extend.
-  /// Source: FEED (the adapter's seed) | COPY (SportLeagueSeasonCompetitionSlotBracketSeat, by the seat write) | ADMIN (field edit). Write: SYNCED.
+  /// PENDING REFACTOR #2182 (10h.2c.5): a seated event's seed is stored only on the Season seat and
+  /// read from it; the seat-to-field copy and the field-row seed edit go. Do not copy or extend.
+  /// Source: FEED (the NCAA tournament adapter's seed, an unseated bracket; #2350) | COPY (SportLeagueSeasonCompetitionSlotBracketSeat, by the seat write) | ADMIN (field edit). Write: SYNCED.
   seedNumber                  Int?                        @map("seed_number")
   /// A player row's team row in the same event (#2025): set only on a player row, built in a
   /// league with a Clutch Card template. Null on a team row and on an individual sport's row.
@@ -3564,6 +3564,15 @@ enum PrismaProviderWebhookEventSet {
   NONE
 }
 
+/// Whether a provider league sends its postseason's seeds (#2182, 10h.2c.4): a fact about the
+/// provider's data, read by every sport league mapped to it. A root admin loads SENT seeds into a
+/// Season's bracket seats with one press; NOT_SENT seeds are keyed in or pasted. Nothing seeds a
+/// seat on its own.
+enum PrismaProviderPlayoffSeeds {
+  SENT
+  NOT_SENT
+}
+
 /// One data provider (#1997, plans/league-model-redesign.md §4), with the settings each
 /// environment gives it: QA's free-tier rate and production's paid rate are row values, edited on
 /// the Providers page. Seeded by migration. The API key and webhook secret stay in Secrets
@@ -3641,6 +3650,9 @@ model ProviderLeague {
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   statCorrectionHours Int                           @map("stat_correction_hours")
+  /// Whether the provider sends this league's playoff seeds, which a root admin then loads (#2182).
+  /// Source: MIGRATION. Write: ONCE.
+  playoffSeeds        PrismaProviderPlayoffSeeds    @map("playoff_seeds")
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   isEnabled           Boolean                       @default(true) @map("is_enabled")
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
@@ -4569,12 +4581,10 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   /// Which side of that match the seat starts on (the side sense, never home or away).
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.startingSideNumber). Write: ONCE.
   startingSideNumber                 Int?     @map("starting_side_number")
-  /// The Season team holding the seed this Season; null until the feed, a root admin or a skill
-  /// sets it from the published bracket.
-  /// PENDING REFACTOR #2182 (10h.2c.4): only an admin path sets it (the Season seat PUT, the
-  /// "Load seeds from provider" button, the set-bracket-seeds skill); the field sync's
-  /// `seatTeamsFromField` goes. Do not copy or extend.
-  /// Source: FK (SportLeagueSeasonTeam; ADMIN, Season seat PUT | FEED, the field sync's seeds). Write: UPDATED.
+  /// The Season team holding the seed this Season; null until a root admin sets it: the Season
+  /// seat PUT (keyed in, or the set-bracket-seeds skill's paste) or the "Load seeds from provider"
+  /// button. No sync sets it.
+  /// Source: FK (SportLeagueSeasonTeam; ADMIN, Season seat PUT | ADMIN, the provider seed load). Write: UPDATED.
   seasonTeamId                       String?  @map("season_team_id") @db.Uuid
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz

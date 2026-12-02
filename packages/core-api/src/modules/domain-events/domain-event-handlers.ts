@@ -28,6 +28,7 @@ import {
   tellLeagueContestStartedHandler,
   tellLeaguesEventCancelledHandler,
   tellLeaguesEventRescheduledHandler,
+  tellTiebreakerGameChangedHandler,
 } from '../notifications/contest-email-job-requests';
 import {
   activateEventContestsHandler,
@@ -74,6 +75,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Status bubbles up (#2013): a Match that moved refreshes its event's slots, and a slot that moved its event.
   [DomainEventType.MATCH_STATUS_CHANGED]: [refreshSlotStatusHandler],
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
+  // The entries that guessed a replaced tiebreaker game are told; their guess stays (#2016).
+  [DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED]: [tellTiebreakerGameChangedHandler],
   // A completed slot's Games join the rating windows (#2028).
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, closeSeasonChampionshipYearsHandler, rateLeagueOnSlotCompletedHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).

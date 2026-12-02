@@ -67,6 +67,7 @@ import {
   type ProviderParticipant,
   type ProviderBoxScoreOptions,
   type ProviderPlayerGameStats,
+  type ProviderPlayoffSeed,
   type ProviderRosterPlayer,
   type ProviderPayloadCapture,
   type ProviderPayloadCaptureSession,
@@ -168,6 +169,8 @@ interface LeagueReader {
   participants(): Promise<ProviderParticipant[]>;
   /** The league's roster for a season (#2025); absent for a league whose roster is not read. */
   roster?(season: number | undefined): Promise<ProviderRosterPlayer[]>;
+  /** The league's playoff seeds for a season (#2182); absent for a league whose feed sends none. */
+  playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
   boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
   event(eventId: string): LeagueEventReads | null;
@@ -212,12 +215,14 @@ interface ScopeReader<Scope> {
   teams(): Promise<ProviderParticipant[]>;
   eventDetails(scope: Scope): Promise<SportEventDetail | null>;
   liveScores(scope: Scope): Promise<LiveScoreResult>;
+  playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
 }
 
 function scopedReader<Scope>(parse: (eventId: string) => Scope | null, reader: ScopeReader<Scope>): LeagueReader {
   return {
     events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
     participants: () => reader.teams(),
+    ...(reader.playoffSeeds !== undefined && { playoffSeeds: reader.playoffSeeds.bind(reader) }),
     event: (eventId) => {
       const scope = parse(eventId);
       return scope === null ? null : { details: () => reader.eventDetails(scope), liveScores: () => reader.liveScores(scope) };
@@ -287,15 +292,21 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       nfl: () => {
         const reader = new NflReader(this.client);
         // Every event is read by its slots' codes (#2182), never by its id.
-        return { events: (dateRange, season) => reader.upcomingEvents(dateRange, season), participants: () => reader.teams(), event: () => null, roster: () => reader.roster() };
+        return {
+          events: (dateRange, season) => reader.upcomingEvents(dateRange, season),
+          participants: () => reader.teams(),
+          event: () => null,
+          roster: () => reader.roster(),
+          playoffSeeds: (season) => reader.playoffSeeds(season),
+        };
       },
       ncaaf: () => scopedReader(parseCfpScope, new NcaafReader(this.client, now)),
       ncaab: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_MEN), NCAA_MEN),
       ncaaw: () => ncaaReader(new NcaaTournamentReader(this.client, NCAA_WOMEN), NCAA_WOMEN),
-      nba: () => playoffsReader(NBA_PLAYOFFS, new PlayoffsReader(nbaPlayoffsSource(this.client), options.logger)),
-      wnba: () => playoffsReader(WNBA_PLAYOFFS, new PlayoffsReader(wnbaPlayoffsSource(this.client), options.logger)),
-      nhl: () => playoffsReader(NHL_PLAYOFFS, new PlayoffsReader(nhlPlayoffsSource(this.client), options.logger)),
-      mlb: () => playoffsReader(MLB_POSTSEASON, new PlayoffsReader(mlbPostseasonSource(this.client), options.logger)),
+      nba: () => playoffsReader(NBA_PLAYOFFS, new PlayoffsReader(nbaPlayoffsSource(this.client))),
+      wnba: () => playoffsReader(WNBA_PLAYOFFS, new PlayoffsReader(wnbaPlayoffsSource(this.client))),
+      nhl: () => playoffsReader(NHL_PLAYOFFS, new PlayoffsReader(nhlPlayoffsSource(this.client))),
+      mlb: () => playoffsReader(MLB_POSTSEASON, new PlayoffsReader(mlbPostseasonSource(this.client))),
       epl: () => {
         const reader = new EplReader(this.client);
         // Every matchweek is read by its slot's code (#2182), never by its id.
@@ -411,6 +422,25 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
     try {
       return await league.reader.participants();
+    } catch (error) {
+      if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
+      throw error;
+    }
+  }
+
+  /**
+   * One league's playoff seeds for a season (#2182, 10h.2c.4): the league the code names, of the
+   * sport; none for a league whose seeds the adapter does not read. Read only on a root admin's
+   * press. A code that names no enabled league of the sport throws `ProviderLeagueUnknownError` and
+   * reads nothing; a refusal by the plan throws `ProviderLeagueRefusedError`.
+   */
+  async getPlayoffSeeds(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderPlayoffSeed[]> {
+    const code = options.providerLeagueCode;
+    const league = this.leagues.find((each) => each.code === code && each.sport === sport);
+    if (league === undefined) throw new ProviderLeagueUnknownError(this.providerName, code);
+    if (league.reader.playoffSeeds === undefined) return [];
+    try {
+      return await league.reader.playoffSeeds(seasonOfId(options.providerSeasonId));
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;

@@ -15,6 +15,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../contests/final-standings';
+import { ContestEventChangeKind } from '../email/system-email-templates';
 import type { ContestNotices } from './contest-notices';
 import { contestClosesAt } from './contest-summary';
 import type {
@@ -82,7 +83,10 @@ export class ContestEmailJobs {
       this.skipped('email.sportEventChanged.skipped', payload.contestId, 'Skipped the event changed email because its contest or event is gone');
       return NOTHING_SENT;
     }
-    return { changedCount: await this.deps.notices.contestEventChanged(contest, { ...sportEvent, startDate: new Date(payload.change.startsAt) }, payload.change) };
+    // A move or a cancellation is told with the start it left; a replaced tiebreaker game left the start alone.
+    const { change } = payload;
+    const told = change.kind === ContestEventChangeKind.TIEBREAKER_GAME_CHANGED ? sportEvent : { ...sportEvent, startDate: new Date(change.startsAt) };
+    return { changedCount: await this.deps.notices.contestEventChanged(contest, told, change) };
   }
 
   /**

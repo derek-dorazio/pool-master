@@ -1,9 +1,10 @@
 /**
  * A postseason slot's Season bracket seats (#2182, #2053), as a root admin reads and sets them from
- * the published bracket, before or after the postseason's event exists. The feed fills a seat
- * where it sends seeds; seeds are never worked out.
+ * the published bracket, before or after the postseason's event exists, or loads with one press
+ * from a provider that sends seeds. Nothing seeds a seat on its own; seeds are never worked out.
  */
 import { z } from 'zod';
+import { ProviderPlayoffSeeds } from '../domain/enums';
 import { registerSchema } from './schema-registry';
 
 const SeasonSlotSeatTeamDtoSchema = z.object({
@@ -30,6 +31,7 @@ const SeasonSlotBracketSeatsDtoSchema = z.object({
   groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('The seed groups of its seats, in bracket order.'),
   teams: z.array(SeasonSlotSeatTeamDtoSchema).describe('Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).'),
   seats: z.array(SeasonSlotSeatDtoSchema).describe('Its seats, by group and seed.'),
+  providerSeeds: z.enum(ProviderPlayoffSeeds).describe('Whether the league\'s provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.'),
 }).describe('A Season slot\'s bracket seats, set before or after its event exists.');
 export type SeasonSlotBracketSeatsDto = z.infer<typeof SeasonSlotBracketSeatsDtoSchema>;
 

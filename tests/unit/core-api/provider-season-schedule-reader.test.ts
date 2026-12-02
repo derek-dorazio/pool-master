@@ -239,6 +239,29 @@ describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
   });
 });
 
+describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
+  const nflLeague = leagueRow('nfl', { name: 'NFL', sport: { sport: 'FOOTBALL' } });
+  const prisma = (row: unknown = nflLeague) => ({ sportLeague: { findUnique: jest.fn().mockResolvedValue(row) } });
+  const SEED = { externalId: '17', seed: 1 };
+
+  it('asks the league\'s provider for its provider league\'s seeds for the Season, by the provider\'s own id for it', async () => {
+    const getPlayoffSeeds = jest.fn().mockResolvedValue([SEED]);
+    const provider = buildProvider({ providerId: SYNCED_PROVIDER, getPlayoffSeeds });
+
+    await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma()), registryWith(provider)).listPlayoffSeeds('nfl', '2026')).resolves.toEqual([SEED]);
+    expect(getPlayoffSeeds).toHaveBeenCalledWith('FOOTBALL', { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
+  });
+
+  it('reads no seeds from a provider with no seed read, refuses with 422 PROVIDER_LEAGUE_REFUSED when the plan refuses them, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {
+    await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma()), registryWith(buildProvider({ providerId: SYNCED_PROVIDER, getPlayoffSeeds: undefined }))).listPlayoffSeeds('nfl', '2026')).resolves.toEqual([]);
+    const refused = buildProvider({ providerId: SYNCED_PROVIDER, getPlayoffSeeds: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
+    await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma()), registryWith(refused)).listPlayoffSeeds('nfl', '2026'))
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+    await expect(new ProviderSeasonScheduleReader(asPrismaClient(prisma(null)), registryWith(refused)).listPlayoffSeeds('nope', '2026'))
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+  });
+});
+
 describe('ProviderSeasonScheduleReader.listBoxScores', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: { sport: 'FOOTBALL' } });
   const prisma = () => ({ sportLeague: { findUnique: jest.fn().mockResolvedValue(nflLeague) } });

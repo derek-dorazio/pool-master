@@ -14,6 +14,7 @@ import {
   MatchStatus,
   PickEmMode,
   PredictionVoidReason,
+  SlotKind,
   ContestType,
   SportEventStatus,
   contestEntrySlotStatus,
@@ -491,10 +492,17 @@ describe('PredictionService — a submitted week before the first kickoff', () =
 
 /** The contest's board rebuild, as the real handler map collects it for a week that moved status. */
 describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved to another week (#2016)', () => {
-  /** The feed moves the game to another week: its every Game is played there now. */
+  /** The feed moves the game to another week, a WEEK slot named by its number: its every Game is played there now. */
   function moveAway(context: ReturnType<typeof setup>, game: SportEventRoundMatch) {
     const stored = expectDefined(context.week.matches.get(game.id));
-    context.week.putMatches([{ ...stored, games: stored.games.map((each) => ({ ...each, movedToGameId: 'game-in-week-2' })) }]);
+    const target: SportEventRoundMatch = {
+      ...stored,
+      id: 'match-in-week-2',
+      sportEventId: 'event-week-2',
+      slot: { ...stored.slot, seasonSlotId: 'season-slot-week-2', name: null, slotKind: SlotKind.WEEK, weekNumber: 15 },
+      games: stored.games.map((each) => ({ ...each, id: 'game-in-week-2', sportEventId: 'event-week-2', sportEventRoundMatchId: 'match-in-week-2', movedToGameId: null })),
+    };
+    context.week.putMatches([{ ...stored, games: stored.games.map((each) => ({ ...each, movedToGameId: 'game-in-week-2' })) }, target]);
   }
 
   it('voids the picks on a game moved to another week, leaves it out of the week, and sends a week its confidence values no longer fit back to draft', async () => {
@@ -507,7 +515,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
 
     const view = await service.getGamePicks(input);
     expect(view.games.map((game) => game.match.id)).toEqual([games.thursday.id, games.monday.id]);
-    expect(view.voidedPicks).toEqual([expect.objectContaining({ sportEventRoundMatchId: games.sunday.id, reason: PredictionVoidReason.GAME_MOVED })]);
+    expect(view.voidedPicks).toEqual([expect.objectContaining({ sportEventRoundMatchId: games.sunday.id, reason: PredictionVoidReason.GAME_MOVED, movedToSlotName: 'Week 15' })]);
     // Values 3 and 1 no longer make 1 to 2 each once, so the entry fixes them and submits again.
     expect(view.status).toBe(ContestEntryStatus.DRAFT);
   });
@@ -524,7 +532,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
 
     const view = await service.getGamePicks(input);
     expect([view.status, view.gameCount, view.pickedCount]).toEqual([ContestEntryStatus.SUBMITTED, 2, 2]);
-    expect(view.voidedPicks.map((voided) => voided.reason)).toEqual([PredictionVoidReason.GAME_POSTPONED]);
+    expect(view.voidedPicks.map((voided) => [voided.reason, voided.movedToSlotName])).toEqual([[PredictionVoidReason.GAME_POSTPONED, null]]);
   });
 
   it('shows another team none of the entry\'s voided picks', async () => {
@@ -707,6 +715,23 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     context.setNow(at(51));
     await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 }), 'CONTEST_ENTRY_LOCKED', 409);
     expect((await context.service.getGamePicks(context.input)).tiebreakerValue).toBe(47);
+  });
+
+  it('reopens the tiebreaker once the slot\'s tiebreaker game is replaced by one still to start, keeping the guess, and locks it again at the new game\'s kickoff', async () => {
+    const context = await kickedOff();
+    context.setNow(at(51));
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 }), 'CONTEST_ENTRY_LOCKED', 409);
+
+    // Sunday's game is moved out of the week, and the rule replaces it with Monday's, now dated.
+    const { monday } = context.games;
+    context.week.putMatches([...context.week.matches.values()]
+      .filter((match) => match.sportEventId === monday.sportEventId)
+      .map((match) => ({ ...match, ...(match.id === monday.id && { scheduledDate: at(80) }), slot: { ...match.slot, tiebreakerMatchId: monday.id } })));
+
+    expect(await context.service.getGamePicks(context.input)).toMatchObject({ tiebreakerMatchId: monday.id, tiebreakerValue: 41 });
+    await expect(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 })).resolves.toMatchObject({ tiebreakerValue: 30 });
+    context.setNow(at(81));
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 35 }), 'CONTEST_ENTRY_LOCKED', 409);
   });
 
   it('refuses taking the tiebreaker away from a submitted week after the first kickoff with 409 PREDICTION_TIEBREAKER_MISSING', async () => {
