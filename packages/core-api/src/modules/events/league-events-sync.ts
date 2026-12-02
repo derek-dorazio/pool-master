@@ -326,7 +326,10 @@ export class LeagueEventsSync {
       providerValueName: eventName,
     })));
     // A COMPLETED slot the feed still places a late game in keeps its dates (#2351): one finding per
-    // event, the subject the slot status path raises it on, so the two never open two.
+    // event, the subject the slot status path raises it on, so the two never open two. Unlike that
+    // path it is raised whatever the event's automatic lifecycle: the import dates slots from the
+    // feed either way, so a game the feed moved out of a finished slot is news to the root admin
+    // who keeps that event's slots by hand too.
     if (imported.changedAfterCompletedEventIds.length > 0) await this.options.findings.raise(imported.changedAfterCompletedEventIds.map((sportEventId) => ({
       kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
       severity: ProviderSyncFindingSeverity.WARNING,

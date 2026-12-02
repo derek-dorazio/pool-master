@@ -276,6 +276,8 @@ export type SlotDatesChange =
  */
 export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'status'>, play: ProviderSlotPlay): SlotDatesChange | null {
   if (slot.status === SeasonSlotStatus.COMPLETED) {
+    // A COMPLETED slot always has dates, its games' once played; one without any has every game
+    // outside it, and is reported on every sync until a root admin looks at it.
     const inside = slot.startsAt !== null && slot.endsAt !== null && play.startsAt >= slot.startsAt && play.endsAt <= slot.endsAt;
     return inside ? null : { kind: 'CHANGED_AFTER_COMPLETED' };
   }
