@@ -16,6 +16,8 @@ const RUN = `rating-profiles-${Date.now()}`;
 const sportLeagueIds: string[] = [];
 
 afterAll(async () => {
+  // The Re-run test's team: a league's participants go before the league (its findings with them).
+  await getFunctionalPrisma().participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await deleteTestSportLeagues(getFunctionalPrisma(), sportLeagueIds);
   await cleanupFunctionalData();
   await disconnectFunctionalPrisma();
