@@ -24,7 +24,7 @@ import type {
   SportEventRoundMatchWrite,
 } from '@poolmaster/shared/db';
 import { MatchStatus, PeriodKind, UNPLAYED_MATCH_STATUSES } from '@poolmaster/shared/domain';
-import type { BackgroundJobRequest, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { gameInPlayWhere } from './prisma-game-in-play';
@@ -71,6 +71,21 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     return rows.map(toSportEventRoundMatch);
+  }
+
+  async findMovedToSlots(sportEventRoundMatchIds: readonly string[]): Promise<Map<string, SportEventRoundSlot>> {
+    if (sportEventRoundMatchIds.length === 0) return new Map();
+    const rows = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: { sportEventRoundMatchId: { in: [...sportEventRoundMatchIds] }, movedToGameId: { not: null } },
+      select: { sportEventRoundMatchId: true, movedTo: { select: { eventSlot: ROUND_EVENT_SLOT_SELECT } } },
+      orderBy: { gameNumber: 'asc' },
+    });
+    const slots = new Map<string, SportEventRoundSlot>();
+    for (const row of rows) {
+      // A series moves game by game; its match is named by the slot its first moved Game went to.
+      if (row.movedTo !== null && !slots.has(row.sportEventRoundMatchId)) slots.set(row.sportEventRoundMatchId, toRoundSlot(row.movedTo.eventSlot));
+    }
+    return slots;
   }
 
   async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {

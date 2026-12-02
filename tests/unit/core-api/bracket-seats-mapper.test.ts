@@ -3,10 +3,11 @@
  * the seats dialog as the service read them, each choice a Season team, an empty seat with no team.
  */
 import { expect } from '@jest/globals';
+import { ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
 import { toSeasonSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
 
 describe('toSeasonSlotBracketSeatsDto', () => {
-  it('maps a slot\'s groups with their Season team choices and its seats, a filled seat with its team and an empty one with none', () => {
+  it('maps a slot\'s groups with their Season team choices, its seats, a filled seat with its team and an empty one with none, and whether its provider sends seeds', () => {
     const dto = {
       seasonSlotId: 'sf',
       editable: true,
@@ -16,6 +17,7 @@ describe('toSeasonSlotBracketSeatsDto', () => {
         { id: 'seat-1', seedGroupId: 'west', seed: 1, matchNumber: 1, participantId: 'team-a' },
         { id: 'seat-2', seedGroupId: 'west', seed: 2, matchNumber: null, participantId: null },
       ],
+      providerSeeds: ProviderPlayoffSeeds.SENT,
     };
 
     // The event playing the slot is the server's own: the dialog reads the seats, not the event.

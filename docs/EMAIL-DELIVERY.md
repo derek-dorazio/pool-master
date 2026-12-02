@@ -622,6 +622,12 @@ contests a cancellation tells is decided before the event's contests settle. The
 idempotency key names the change and the start it leaves (a move, both starts), so a move back to
 an earlier new date is told again.
 
+The same email tells a replaced tiebreaker game (#2016): when an event slot's tiebreaker game is
+replaced by another, by the rule or a root admin, each open or live contest covering the slot gets
+a job, and it emails only the owners of the entries with a tiebreaker guess on that slot ("New
+tiebreaker game: Week 14"), saying the guess stays and can be changed until the new game starts.
+Its idempotency key names the slot and its new game, so a later replacement is told again.
+
 Event postponed, picks are open again (`CONTEST_REOPENED`, #1808, #1910) goes when a postponement takes a live contest
 back to `OPEN` because its event's start is ahead again (#1792). Nothing reopens a contest while
 event-level `POSTPONED` is gone (#2013): #2015 reopens one whose cutoff moves back past now, and

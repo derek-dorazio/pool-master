@@ -4,7 +4,7 @@ import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { fakeLogger } from '../../../support/fake-logger';
+import { ProviderLeagueRefusedError, ProviderLeagueUnknownError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 
 /**
@@ -114,7 +114,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
   });
 
   describe('getEventDetails', () => {
-    it('gives a finished playoffs with its eight teams, by the feed\'s raw ids, and none of the regular season\'s', async () => {
+    it('gives a finished playoffs with its eight teams, by the feed\'s raw ids, and none of the regular season\'s, reading no standings', async () => {
       const harness = setup();
       restore = harness.restore;
 
@@ -124,20 +124,17 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       expect(detail?.participants).toHaveLength(8);
       expect(detail?.participants.map((team) => team.externalId)).not.toContain('3');
       expect(detail?.participants[0]).toMatchObject({ externalId: '8', name: 'Minnesota Lynx', abbreviation: 'MIN' });
-      expect(requestLine(harness.api)).toEqual(['/wnba/v1/games?seasons[]=2025&per_page=100', '/wnba/v1/standings?season=2025']);
+      expect(requestLine(harness.api)).toEqual(['/wnba/v1/games?seasons[]=2025&per_page=100']);
     });
 
-    it('gives each team the playoff seed the feed\'s standings send, which fills the Season\'s seats, and each series as a game, Game 1\'s home team at home, with no bracket of its own', async () => {
+    it('gives the field with no seed, since a team\'s seed is its Season seat\'s, and each series as a game, Game 1\'s home team at home, with no bracket of its own', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
 
       const team = (id: number) => String(id);
-      // Minnesota 1, Las Vegas 2, Atlanta 3, Phoenix 4, New York 5, Indiana 6, Seattle 7, Golden State 8.
-      expect(new Map(detail?.participants.map((participant) => [participant.externalId, participant.seed]))).toEqual(new Map([
-        [team(8), 1], [team(7), 2], [team(1), 3], [team(10), 4], [team(9), 5], [team(5), 6], [team(11), 7], [team(18), 8],
-      ]));
+      expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
       expect(detail?.bracket).toBeUndefined();
       expect(detail?.rounds).toBe(3);
       expect(detail?.games).toHaveLength(7);
@@ -146,31 +143,44 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
         { games: ['4252021', '4252022', '4252023', '4252024'].map((providerGameId, index) => ({ providerGameId, gameNumber: index + 1 })), homeTeamExternalId: team(7), awayTeamExternalId: team(10), scheduledAt: new Date('2025-10-03T23:30:00.000Z') },
       ]);
     });
+  });
 
-    it('still gives the field, unseeded, and every series as a game when the plan does not include the standings, and warns', async () => {
-      const logger = fakeLogger();
-      const harness = setup({ ...defaultRoutes, '/wnba/v1/standings': () => ({ status: 401, body: { error: 'Unauthorized' } }) }, NOW, logger);
+  describe('getPlayoffSeeds', () => {
+    it('gives each team the playoff seed the feed\'s standings send for the season, by its feed id, for a root admin to load into the Season\'s seats', async () => {
+      const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
+      const seeds = await harness.adapter.getPlayoffSeeds(Sport.BASKETBALL, { providerLeagueCode: 'wnba', providerSeasonId: '2025' });
 
-      expect(detail).toMatchObject({ rounds: 3 });
-      expect(detail?.participants).toHaveLength(8);
-      expect(detail?.games).toHaveLength(7);
-      expect(detail?.participants.every((participant) => participant.seed === undefined)).toBe(true);
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'balldontlie.playoffs.standingsRefused', league: 'wnba', season: 2025, status: 401 }),
-        expect.any(String),
-      );
+      // Minnesota 1, Las Vegas 2, Atlanta 3, Phoenix 4, New York 5, Indiana 6, Seattle 7, Golden State 8.
+      expect(new Map(seeds.map((seed) => [seed.externalId, seed.seed]))).toEqual(new Map([
+        ['8', 1], ['7', 2], ['1', 3], ['10', 4], ['9', 5], ['5', 6], ['11', 7], ['18', 8],
+      ]));
+      expect(requestLine(harness.api)).toEqual(['/wnba/v1/standings?season=2025']);
     });
 
-    it('fails the read when the standings fail for any reason but the plan, so an outage still shows', async () => {
-      const harness = setup({ ...defaultRoutes, '/wnba/v1/standings': () => ({ status: 400, body: { error: 'Bad request' } }) });
+    it('refuses as the provider league\'s refusal when the plan does not include the standings, and fails on any other standings failure, so an outage shows', async () => {
+      const refused = setup({ ...defaultRoutes, '/wnba/v1/standings': () => ({ status: 401, body: { error: 'Unauthorized' } }) });
+      restore = refused.restore;
+      await expect(refused.adapter.getPlayoffSeeds(Sport.BASKETBALL, { providerLeagueCode: 'wnba', providerSeasonId: '2025' })).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
+      refused.restore();
+
+      const failing = setup({ ...defaultRoutes, '/wnba/v1/standings': () => ({ status: 400, body: { error: 'Bad request' } }) });
+      restore = failing.restore;
+      await expect(failing.adapter.getPlayoffSeeds(Sport.BASKETBALL, { providerLeagueCode: 'wnba', providerSeasonId: '2025' })).rejects.toThrow('/wnba/v1/standings');
+    });
+
+    it('gives none for a league whose feed sends no seeds, and refuses a code no enabled league of the sport has, reading nothing', async () => {
+      const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('wnba-2025-postseason', null)).rejects.toThrow('/wnba/v1/standings');
+      await expect(harness.adapter.getPlayoffSeeds(Sport.BASKETBALL, { providerLeagueCode: 'nba', providerSeasonId: '2025' })).resolves.toEqual([]);
+      await expect(harness.adapter.getPlayoffSeeds(Sport.BASKETBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2025' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
+      expect(harness.api.requests).toEqual([]);
     });
+  });
 
+  describe('getEventDetails for an unplayed season', () => {
     it('gives nothing for a season with no playoff game yet, however many regular season games it has', async () => {
       const harness = setup({ ...defaultRoutes, '/wnba/v1/games': pagedRoute(games.filter((game) => game['postseason'] === false)) });
       restore = harness.restore;

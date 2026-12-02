@@ -5,6 +5,7 @@ import {
   getEvent,
   getSeasonSlotBracketSeats,
   listEventParticipants,
+  loadSeasonSlotProviderSeeds,
   setSeasonSlotBracketSeats,
 } from '@poolmaster/shared/generated/hey-api';
 import { ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
@@ -21,7 +22,8 @@ import { deleteTestSportLeagues } from '../support/test-slots';
 // sends no seed: the seats dialog's read names each seat with the Season teams its group allows, a
 // save writes the chosen teams, the event playing the slot gives each seated team its seat's seed
 // and keeps a warning open until every seat holds a team, and a team in two seats, a team outside
-// the Season and a released event are refused.
+// the Season and a released event are refused. A league whose provider sends no seeds has none to
+// load (10h.2c.4).
 
 const RUN = `bracket-seats-${Date.now()}`;
 const TEAMS = ['Owls', 'Hawks', 'Crows', 'Doves'];
@@ -66,7 +68,7 @@ async function seatedLeague(): Promise<string> {
 }
 
 describe('SDK Functional: a Season slot\'s bracket seats', () => {
-  it('lets a root admin fill a draft\'s empty Season seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a team outside the Season and a released event', async () => {
+  it('lets a root admin fill a draft\'s empty Season seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a team outside the Season, a seed load for a league whose provider sends none, and a released event', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Seats Admin' });
     await promoteToRootAdmin(admin);
@@ -97,6 +99,7 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     const read = await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } });
     const seats = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, read.data).slot;
     expect(seats.editable).toBe(true);
+    expect(seats.providerSeeds).toBe('NOT_SENT');
     expect(seats.groups.map((group) => group.name)).toEqual(['League']);
     // Every Season team is offered, field or not, by name.
     expect(seats.teams.map((team) => team.participantId).sort()).toEqual([...teamIds].sort());
@@ -128,6 +131,11 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
       await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(3), participantId: randomUUID() }] } }),
       { status: 422, code: 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' },
     );
+    // The test league has no provider that sends seeds, so there is nothing to load: its seats are keyed in.
+    expectFunctionalError(
+      await loadSeasonSlotProviderSeeds({ client: a, path: { seasonSlotId: semifinal.id } }),
+      { status: 422, code: 'PROVIDER_PLAYOFF_SEEDS_NOT_SENT' },
+    );
 
     // Doves is a Season team not yet in the field: its seat stands, and its seed reaches its field row once it joins.
     await setSeasonSlotBracketSeats({
@@ -144,6 +152,10 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     expect(expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot.editable).toBe(false);
     expectFunctionalError(
       await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(4), participantId: null }] } }),
+      { status: 409, code: 'SPORT_EVENT_BRACKET_LOCKED' },
+    );
+    expectFunctionalError(
+      await loadSeasonSlotProviderSeeds({ client: a, path: { seasonSlotId: semifinal.id } }),
       { status: 409, code: 'SPORT_EVENT_BRACKET_LOCKED' },
     );
   });
