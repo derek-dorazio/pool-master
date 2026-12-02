@@ -139,7 +139,8 @@ interface ContestSettlementRun {
   anyCounted: boolean;
   /**
    * The event a contest picked once is scored on: that of its first counted slot played in an
-   * event (a bracket's or a field contest's one event). Null when none was played.
+   * event (a bracket's or a field contest's one event). Null when none was played. A bracket or
+   * field contest covers slots of one event only, so its first played slot names that event.
    */
   scoredEvent: SportEvent | null;
   settleAt: Date;
