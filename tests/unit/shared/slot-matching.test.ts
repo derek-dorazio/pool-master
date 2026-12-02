@@ -1,9 +1,9 @@
-import { codePlaysByBracket, EventGrouping, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotWindowStatus, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { codePlaysByBracket, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotWindowStatus, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
-const slot = (seasonSlotId: string, providerCode: string | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerCode, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(),
+const slot = (seasonSlotId: string, providerCode: string | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window' | 'status'>> = {}): SyncSeasonSlot => ({
+  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerCode, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(),
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
@@ -154,13 +154,25 @@ describe('playsOutsideSeason', () => {
 describe('slotDatesChange', () => {
   it('gives the play\'s first and last game starts to a slot with no dates or other dates', () => {
     const { startsAt, endsAt } = play('POST:1');
-    expect(slotDatesChange(slot('a', 'POST:1'), play('POST:1'))).toEqual({ startsAt, endsAt });
-    expect(slotDatesChange(slot('a', 'POST:1', { startsAt, endsAt: new Date('2027-01-12T01:00:00Z') }), play('POST:1'))).toEqual({ startsAt, endsAt });
+    expect(slotDatesChange(slot('a', 'POST:1'), play('POST:1'))).toEqual({ kind: 'MOVE', startsAt, endsAt });
+    expect(slotDatesChange(slot('a', 'POST:1', { startsAt, endsAt: new Date('2027-01-12T01:00:00Z') }), play('POST:1'))).toEqual({ kind: 'MOVE', startsAt, endsAt });
   });
 
   it('changes nothing on a slot that already has the play\'s dates', () => {
     const { startsAt, endsAt } = play('POST:1');
     expect(slotDatesChange(slot('a', 'POST:1', { startsAt, endsAt }), play('POST:1'))).toBeNull();
+  });
+
+  it('keeps a COMPLETED slot\'s dates when a late game still carries its code, and reports it as changed after completed', () => {
+    const completed = slot('week-5', 'REG:5', { startsAt: new Date('2027-01-08T18:00:00Z'), endsAt: new Date('2027-01-10T01:00:00Z'), status: SeasonSlotStatus.COMPLETED });
+
+    expect(slotDatesChange(completed, play('REG:5'))).toEqual({ kind: 'CHANGED_AFTER_COMPLETED' });
+  });
+
+  it('changes nothing and reports nothing for a COMPLETED slot whose games all fall inside its span', () => {
+    const completed = slot('week-5', 'REG:5', { startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: new Date('2027-01-12T00:00:00Z'), status: SeasonSlotStatus.COMPLETED });
+
+    expect(slotDatesChange(completed, play('REG:5'))).toBeNull();
   });
 });
 
