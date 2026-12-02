@@ -97,6 +97,11 @@ export const DomainEventType = {
    * stat rows but no scores under the league's composite. Said by `PlayerRatingService`.
    */
   PLAYER_RATINGS_WRITTEN: 'PLAYER_RATINGS_WRITTEN',
+  /**
+   * A Re-settle settled one contest again (18.B): its standings, totals and finishes may have
+   * changed. Said by `SlotResettleService` with the contest's `resettledAt`.
+   */
+  CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -282,7 +287,17 @@ export interface PlayerRatingsWritten {
   missingHistoryProviderCode: ProviderCode | null;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten;
+/** A Re-settle settled one contest again (18.B). */
+export interface ContestResultsCorrected {
+  type: typeof DomainEventType.CONTEST_RESULTS_CORRECTED;
+  contestId: string;
+  /** The Season slot re-settled, which the commissioners' email names. */
+  seasonSlotId: string;
+  /** The RESETTLE_CONTEST job that settled it again: one "Results corrected" email per such job. */
+  resettleJobId: string;
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

@@ -193,6 +193,17 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     });
   }
 
+  async markWaiting(claim: BackgroundJobClaim, waiting: { runAt: Date }): Promise<boolean> {
+    return this.markClaimed(claim, {
+      status: BackgroundJobStatus.QUEUED,
+      runAt: waiting.runAt,
+      leaseUntil: null,
+      attempts: { decrement: 1 },
+      lastError: null,
+      errorType: null,
+    });
+  }
+
   async deleteClaimed(claim: BackgroundJobClaim): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.deleteMany({
       where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts },

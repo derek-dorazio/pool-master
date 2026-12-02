@@ -8,11 +8,12 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
+import { ContestType, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
+import type { SlotResettlePlan } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import {
   SportEventNotSyncedError,
   SportProviderNotFoundError,
@@ -22,6 +23,11 @@ import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { weekRoundSlot } from '../../support/round-slots';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
+/** What a Re-settle of slot-1 reaches: one contest, its year open. */
+const RESETTLE_PLAN: SlotResettlePlan = {
+  seasonSlotId: 'slot-1',
+  contests: [{ contestId: 'contest-1', contestName: 'Pick em', contestType: ContestType.PICK_EM, leagueId: 'league-1', leagueName: 'Office', championshipYear: 2026, yearClosed: false, resettledAt: null }],
+};
 const ISO = AT.toISOString();
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
 const boom = new Error('feed down');
@@ -148,6 +154,7 @@ function fakes() {
   const ingestion = { syncSportEvent: fn({ sport: 'GOLF', eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const leaderboards = { eventsChanged: fn(undefined) };
   const slotStatuses = { setSlotStatus: fn({ changedCount: 1 }) };
+  const slotResettles = { preview: fn(RESETTLE_PLAN), resettle: fn(RESETTLE_PLAN) };
   const handlers = createEventHandlers({
     services: services as unknown as SportEventServices,
     ingestion: ingestion as unknown as IngestionService,
@@ -155,9 +162,10 @@ function fakes() {
     eventOverviews,
     slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
     slotStatuses,
+    slotResettles,
     slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
   });
-  return { services, ingestion, leaderboards, eventOverviews, slotStatuses, handlers };
+  return { services, ingestion, leaderboards, eventOverviews, slotStatuses, slotResettles, handlers };
 }
 const params = { eventId: EVENT_ID };
 
@@ -588,6 +596,27 @@ describe('a slot\'s status set by hand', () => {
     expect(slotStatuses.setSlotStatus).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotId: 'slot-1', actorUserId: admin.userId }));
 
     await expect(callHandler(handlers.setEventSlotStatus, stubRequest({ params: slotParams, body: { toStatus: 'COMPLETED' } }))).rejects.toThrow('without a signed-in user');
+  });
+});
+
+describe('a slot\'s Re-settle', () => {
+  const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
+
+  it('records the signed-in root admin as the one who re-settled, answers the contests it reaches, and refuses to run with no one signed in', async () => {
+    const { handlers, slotResettles } = fakes();
+
+    await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: RESETTLE_PLAN }));
+    expect(slotResettles.resettle).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', actorUserId: admin.userId });
+
+    await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams }))).rejects.toThrow('without a signed-in user');
+  });
+
+  it('previews the contests a Re-settle would reach without re-settling', async () => {
+    const { handlers, slotResettles } = fakes();
+
+    await expect(callHandler(handlers.previewEventSlotResettle, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: RESETTLE_PLAN }));
+    expect(slotResettles.preview).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
+    expect(slotResettles.resettle).not.toHaveBeenCalled();
   });
 });
 

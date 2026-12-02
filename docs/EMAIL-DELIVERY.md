@@ -654,6 +654,15 @@ for the contests it reopens: the postponement, or the postponed event's moved st
 event changed job for them (#1910). Which contests reopen is decided once, in
 `EventLifecycleService`, for both.
 
+Results corrected (`CONTEST_RESULTS_CORRECTED`, 18.B) goes when a root admin re-settles a
+Season slot after a result in it was corrected: each `RESETTLE_CONTEST` job writes one
+`CONTEST_RESULTS_CORRECTED_EMAILS` job as it sets `Contest.resettledAt`, and the job tells the
+league's commissioners, once each, that the slot was settled again and the standings and finishes
+now count the corrected result, with a See the standings button. Its idempotency key is the
+contest job's id, so it is sent once per contest job, and a later Re-settle of the same slot tells
+them again. It is in the
+Commissioner updates category, with no plan feature, so every league's commissioners get it.
+
 Commissioner event emails (#845 C1, C2 and C4) are the third kind of clock-driven email,
 in the Commissioner updates category:
 

@@ -48,6 +48,12 @@ export interface SeriesContest {
 export interface ChampionshipRepository {
   /** Writes a settled contest's finishes; one already written for its contest and squad is kept. Answers how many it wrote. */
   recordFinishes(finishes: readonly LeagueYearFinish[]): Promise<number>;
+  /**
+   * Replaces a re-settled contest's finishes with these (18.B), all or none: its squads placed
+   * again, one no longer placed gone. Each keeps the time the contest first settled. Answers how
+   * many it wrote; `settledAt` dates them when the contest had none.
+   */
+  replaceContestFinishes(contestId: string, finishes: readonly Omit<LeagueYearFinish, 'settledAt'>[], settledAt: Date): Promise<number>;
   /** Every finish of the league, of every year. */
   findByLeague(leagueId: string): Promise<LeagueYearFinish[]>;
   /** The league's finishes of one year; with `settledSince`, only those settled at or after it (#1782). */

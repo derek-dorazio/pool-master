@@ -22,6 +22,14 @@ export class InMemoryChampionship implements ChampionshipRepository {
     return fresh.length;
   }
 
+  /** A corrected contest's finishes replace its old ones, keeping when it first settled. */
+  async replaceContestFinishes(contestId: string, finishes: readonly Omit<LeagueYearFinish, 'settledAt'>[], settledAt: Date): Promise<number> {
+    const first = this.finishes.find((kept) => kept.contestId === contestId)?.settledAt ?? settledAt;
+    const kept = this.finishes.filter((finish) => finish.contestId !== contestId);
+    this.finishes.splice(0, this.finishes.length, ...kept, ...finishes.map((finish) => ({ ...finish, settledAt: first })));
+    return finishes.length;
+  }
+
   async findByLeague(leagueId: string): Promise<LeagueYearFinish[]> {
     return this.finishes.filter((finish) => finish.leagueId === leagueId);
   }

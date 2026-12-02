@@ -114,3 +114,13 @@ export class JobLeaderboardRebuilds implements LeaderboardRebuilds {
     await this.jobs.enqueueAll([...new Set(ids)].map((id) => rebuildLeaderboardsJob(this.jobs, subject, id)));
   }
 }
+
+/**
+ * A contest settled again by a Re-settle (18.B) shows its corrected standings: its boards rebuild,
+ * written with its re-settle marked done.
+ */
+export const rebuildCorrectedContestLeaderboardsHandler: DomainEventHandler<typeof DomainEventType.CONTEST_RESULTS_CORRECTED> = {
+  key: 'rebuild-corrected-contest-leaderboards',
+  queues: [BackgroundJobType.REBUILD_LEADERBOARDS],
+  jobs: (event, { queue }) => [rebuildLeaderboardsJob(queue, LeaderboardRebuildSubject.CONTEST, event.contestId)],
+};

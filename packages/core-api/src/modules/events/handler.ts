@@ -61,9 +61,11 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { SlotStatusService } from './slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonTeamListResponse, SetSeasonSeedGroupNamesRequest, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonTeamsRequest, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonTeamListResponse, SetSeasonSeedGroupNamesRequest, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonTeamsRequest, SlotResettleResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
+import { toSlotResettleResponse } from '../../mappers/slot-resettle.mapper';
+import type { SlotResettleService } from './slot-resettle-service';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
 import { eventFieldCache } from './wiring';
@@ -117,6 +119,8 @@ export interface EventHandlerDeps {
   slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
   /** A root admin confirms the games a Season slot holds (#2349): a game with no code is placed only so. */
   slotGames: Pick<SeasonSlotGamesService, 'slotGames' | 'setSlotGames'>;
+  /** A root admin re-settles a Season slot whose results were corrected after it completed (18.B). */
+  slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
 }
 
 /**
@@ -124,7 +128,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, leaderboards, eventOverviews, slotTiebreakers, slotStatuses, slotGames }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, leaderboards, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotResettles }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, bracket, contests } = services;
 
   /** An admin action's answer: the event with the root admin's counts. */
@@ -514,6 +518,26 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
         actorUserId: rootAdminUserId(request),
       });
       return eventResponse(request.params.eventId);
+    },
+
+    /** The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm. */
+    previewEventSlotResettle: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
+    ): Promise<SlotResettleResponse> => {
+      await requireEvent(request.params.eventId);
+      return toSlotResettleResponse(await slotResettles.preview(request.params.eventId, request.params.seasonSlotId));
+    },
+
+    /** A root admin re-settles one of the event's slots (18.B); answers the contests it reaches. */
+    resettleEventSlot: async (
+      request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
+    ): Promise<SlotResettleResponse> => {
+      await requireEvent(request.params.eventId);
+      return toSlotResettleResponse(await slotResettles.resettle({
+        sportEventId: request.params.eventId,
+        seasonSlotId: request.params.seasonSlotId,
+        actorUserId: rootAdminUserId(request),
+      }));
     },
 
     updateEventBracketMatch: async (

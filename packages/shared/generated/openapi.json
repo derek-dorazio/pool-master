@@ -936,7 +936,8 @@
           "LEAGUE_MEMBER_JOINED",
           "CONTEST_EXPANDED",
           "LEAGUE_PLAN_PREVIEW_ENDING",
-          "CONTEST_REOPENED"
+          "CONTEST_REOPENED",
+          "CONTEST_RESULTS_CORRECTED"
         ],
         "description": "A system email template."
       },
@@ -1042,6 +1043,10 @@
                 "type": "boolean",
                 "description": "Whether this email is sent."
               },
+              "CONTEST_RESULTS_CORRECTED": {
+                "type": "boolean",
+                "description": "Whether this email is sent."
+              },
               "EVENT_COMING_UP": {
                 "type": "boolean",
                 "description": "Whether this email is sent."
@@ -1092,6 +1097,7 @@
               "CONTEST_RESULTS",
               "CONTEST_EVENT_CHANGED",
               "CONTEST_REOPENED",
+              "CONTEST_RESULTS_CORRECTED",
               "EVENT_COMING_UP",
               "EVENT_READY_FOR_CONTESTS",
               "EVENT_WEEKLY_DIGEST",
@@ -48262,7 +48268,8 @@
               "LEAGUE_MEMBER_JOINED",
               "CONTEST_EXPANDED",
               "LEAGUE_PLAN_PREVIEW_ENDING",
-              "CONTEST_REOPENED"
+              "CONTEST_REOPENED",
+              "CONTEST_RESULTS_CORRECTED"
             ],
             "description": "The system email, by its template key."
           },
@@ -48389,7 +48396,8 @@
                     "LEAGUE_MEMBER_JOINED",
                     "CONTEST_EXPANDED",
                     "LEAGUE_PLAN_PREVIEW_ENDING",
-                    "CONTEST_REOPENED"
+                    "CONTEST_REOPENED",
+                    "CONTEST_RESULTS_CORRECTED"
                   ],
                   "description": "The system email, by its template key."
                 },
@@ -48520,7 +48528,8 @@
               "LEAGUE_MEMBER_JOINED",
               "CONTEST_EXPANDED",
               "LEAGUE_PLAN_PREVIEW_ENDING",
-              "CONTEST_REOPENED"
+              "CONTEST_REOPENED",
+              "CONTEST_RESULTS_CORRECTED"
             ],
             "description": "The system email, by its template key."
           },
@@ -49501,6 +49510,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "CONTEST_RESULTS_CORRECTED": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "EVENT_COMING_UP": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -49551,6 +49564,7 @@
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
                       "CONTEST_REOPENED",
+                      "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
                       "EVENT_WEEKLY_DIGEST",
@@ -49679,6 +49693,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "CONTEST_RESULTS_CORRECTED": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "EVENT_COMING_UP": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -49729,6 +49747,7 @@
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
                       "CONTEST_REOPENED",
+                      "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
                       "EVENT_WEEKLY_DIGEST",
@@ -51981,6 +52000,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "CONTEST_RESULTS_CORRECTED": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "EVENT_COMING_UP": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -52031,6 +52054,7 @@
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
                             "CONTEST_REOPENED",
+                            "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
                             "EVENT_WEEKLY_DIGEST",
@@ -52159,6 +52183,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "CONTEST_RESULTS_CORRECTED": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "EVENT_COMING_UP": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -52209,6 +52237,7 @@
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
                             "CONTEST_REOPENED",
+                            "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
                             "EVENT_WEEKLY_DIGEST",
@@ -54050,6 +54079,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "CONTEST_RESULTS_CORRECTED": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "EVENT_COMING_UP": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -54100,6 +54133,7 @@
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
                       "CONTEST_REOPENED",
+                      "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
                       "EVENT_WEEKLY_DIGEST",
@@ -55642,6 +55676,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "CONTEST_RESULTS_CORRECTED": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "EVENT_COMING_UP": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -55692,6 +55730,7 @@
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
                       "CONTEST_REOPENED",
+                      "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
                       "EVENT_WEEKLY_DIGEST",
@@ -55819,6 +55858,10 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
+                      "CONTEST_RESULTS_CORRECTED": {
+                        "type": "boolean",
+                        "description": "Whether this email is sent."
+                      },
                       "EVENT_COMING_UP": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -55869,6 +55912,7 @@
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
                       "CONTEST_REOPENED",
+                      "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
                       "EVENT_WEEKLY_DIGEST",
@@ -58066,6 +58110,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "CONTEST_RESULTS_CORRECTED": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "EVENT_COMING_UP": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -58116,6 +58164,7 @@
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
                             "CONTEST_REOPENED",
+                            "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
                             "EVENT_WEEKLY_DIGEST",
@@ -58243,6 +58292,10 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
+                            "CONTEST_RESULTS_CORRECTED": {
+                              "type": "boolean",
+                              "description": "Whether this email is sent."
+                            },
                             "EVENT_COMING_UP": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -58293,6 +58346,7 @@
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
                             "CONTEST_REOPENED",
+                            "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
                             "EVENT_WEEKLY_DIGEST",
@@ -60782,6 +60836,87 @@
           "slot"
         ],
         "additionalProperties": false
+      },
+      "SlotResettleResponse": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contestName": {
+                  "type": "string"
+                },
+                "contestType": {
+                  "type": "string",
+                  "enum": [
+                    "TIERED",
+                    "BUDGET_PICK",
+                    "RANDOM_DRAW",
+                    "PICK_EM",
+                    "BRACKET",
+                    "SURVIVOR",
+                    "SQUARES",
+                    "CLUTCH_CARD"
+                  ]
+                },
+                "leagueId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "leagueName": {
+                  "type": "string"
+                },
+                "championshipYear": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The league championship year the contest counts toward."
+                },
+                "yearClosed": {
+                  "type": "boolean",
+                  "description": "Whether its league has closed that championship year: its results stand, and Re-settle skips it."
+                },
+                "resettledAt": {
+                  "description": "When a Re-settle last settled the contest again; null for one never re-settled.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "contestId",
+                "contestName",
+                "contestType",
+                "leagueId",
+                "leagueName",
+                "championshipYear",
+                "yearClosed",
+                "resettledAt"
+              ],
+              "additionalProperties": false,
+              "description": "A contest covering the slot, as Re-settle reaches it."
+            },
+            "description": "Every contest covering the slot but a draft, by contest id; each with yearClosed false is settled again."
+          }
+        },
+        "required": [
+          "seasonSlotId",
+          "contests"
+        ],
+        "additionalProperties": false,
+        "description": "What a Re-settle of a Season slot reaches."
       },
       "SetSeasonSeedGroupNamesRequest": {
         "type": "object",
@@ -83926,6 +84061,10 @@
               "CONTEST_REOPENED_EMAILS",
               "SETTLE_SLOT_CONTESTS",
               "SETTLE_CONTEST",
+              "RESETTLE_SLOT_CONTESTS",
+              "RESETTLE_CONTEST",
+              "CLOSE_RESETTLED_SLOT_FINDINGS",
+              "CONTEST_RESULTS_CORRECTED_EMAILS",
               "SETTLE_GAME_CONTESTS",
               "REBUILD_LEADERBOARDS",
               "SYNC_LEAGUE_EVENTS",
@@ -84247,6 +84386,10 @@
                     "CONTEST_REOPENED_EMAILS",
                     "SETTLE_SLOT_CONTESTS",
                     "SETTLE_CONTEST",
+                    "RESETTLE_SLOT_CONTESTS",
+                    "RESETTLE_CONTEST",
+                    "CLOSE_RESETTLED_SLOT_FINDINGS",
+                    "CONTEST_RESULTS_CORRECTED_EMAILS",
                     "SETTLE_GAME_CONTESTS",
                     "REBUILD_LEADERBOARDS",
                     "SYNC_LEAGUE_EVENTS",
@@ -84527,6 +84670,10 @@
                   "CONTEST_REOPENED_EMAILS",
                   "SETTLE_SLOT_CONTESTS",
                   "SETTLE_CONTEST",
+                  "RESETTLE_SLOT_CONTESTS",
+                  "RESETTLE_CONTEST",
+                  "CLOSE_RESETTLED_SLOT_FINDINGS",
+                  "CONTEST_RESULTS_CORRECTED_EMAILS",
                   "SETTLE_GAME_CONTESTS",
                   "REBUILD_LEADERBOARDS",
                   "SYNC_LEAGUE_EVENTS",
@@ -100129,6 +100276,158 @@
         }
       }
     },
+    "/api/v1/events/{eventId}/slots/{seasonSlotId}/resettle": {
+      "get": {
+        "operationId": "previewEventSlotResettle",
+        "summary": "Preview a slot's Re-settle",
+        "tags": [
+          "Events"
+        ],
+        "description": "The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm: every contest covering the slot but a draft, each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What a Re-settle of a Season slot reaches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotResettleResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "resettleEventSlot",
+        "summary": "Re-settle a slot",
+        "tags": [
+          "Events"
+        ],
+        "description": "A root admin re-settles one of the event's COMPLETED slots after a result in it was corrected (18.B, ADR 0013): every contest covering it is settled again from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, and its league's commissioners are told \"Results corrected\". A contest in a championship year its league has closed is skipped (yearClosed). The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, the slot's open findings that Re-settle corrects resolve. The answer lists the contests it reaches. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "eventId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What a Re-settle of a Season slot reaches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotResettleResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}": {
       "patch": {
         "operationId": "updateEventBracketMatch",
@@ -103724,7 +104023,8 @@
                 "LEAGUE_MEMBER_JOINED",
                 "CONTEST_EXPANDED",
                 "LEAGUE_PLAN_PREVIEW_ENDING",
-                "CONTEST_REOPENED"
+                "CONTEST_REOPENED",
+                "CONTEST_RESULTS_CORRECTED"
               ]
             },
             "in": "path",
@@ -103833,7 +104133,8 @@
                 "LEAGUE_MEMBER_JOINED",
                 "CONTEST_EXPANDED",
                 "LEAGUE_PLAN_PREVIEW_ENDING",
-                "CONTEST_REOPENED"
+                "CONTEST_REOPENED",
+                "CONTEST_RESULTS_CORRECTED"
               ]
             },
             "in": "path",
