@@ -216,7 +216,7 @@ job runs outside any request: its own reads, no request query budget.
 | The handler returns `DISCARD_BACKGROUND_JOB` | deleted, fenced to this attempt like every mark: the try did nothing worth a row in Activity (#1865) |
 | The handler throws | `QUEUED` again, due 1, 5 then 30 minutes later; on the fourth failure, `FAILED` |
 | Its stored payload fails its schema | `FAILED` at once: every try would fail alike |
-| The handler returns `RunAgainLater(at, reason)`: it looked, and what it waits on is not done yet | `QUEUED` again, due at `at`, with the attempt handed back and no error: this is no failure, so it never counts toward its four. The handler carries its own deadline in its payload and stops waiting past it (18.B's `CLOSE_RESETTLED_SLOT_FINDINGS`) |
+| The handler returns `RunAgainLater(at, reason)`: it looked, and what it waits on is not done yet | `QUEUED` again, due at `at`, with the attempt handed back and no error: this is no failure, so it never counts toward its four. The runner never gives up on a waiting job: a handler that answers it owns its own give-up, carrying its deadline in its payload and stopping past it (18.B's `CLOSE_RESETTLED_SLOT_FINDINGS`) |
 | The handler throws `PermanentBackgroundJobError` | `FAILED` at once |
 | The handler throws an error that asks to run later (`deferUntil`, such as a provider's `ProviderRateLimitedError`) | `QUEUED` again, due then, with the attempt handed back: the try never counts toward its four, and its error and type stay for Activity |
 | Its task stops mid-run | still `RUNNING` until the lease ends, then due again on any task |

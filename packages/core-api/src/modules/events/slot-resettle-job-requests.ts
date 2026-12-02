@@ -56,12 +56,21 @@ export function resettleSlotContestsJob(jobs: Pick<BackgroundJobQueue, 'request'
   return jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, { ...payload, requestedAt: payload.requestedAt.toISOString() });
 }
 
-/** The job that settles one contest again. */
+/**
+ * The job that settles one contest again. Keyed by the contest and the request, so a retry of the
+ * slot's job queues no second one while the first waits: twins could run at once and both email.
+ */
 export function resettleContestJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: { contestId: string; seasonSlotId: string; requestedAt: string }): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.RESETTLE_CONTEST, payload);
+  return jobs.request(BackgroundJobType.RESETTLE_CONTEST, payload, {
+    dedupeKey: `${BackgroundJobType.RESETTLE_CONTEST}:${payload.contestId}:${payload.requestedAt}`,
+  });
 }
 
-/** The job that closes the slot's findings once its contests are settled again: its first look a check interval out. */
+/**
+ * The job that closes the slot's findings once its contests are settled again: its first look a
+ * check interval out. Keyed by the slot and the request, so a retry of the slot's job queues no
+ * second one while the first waits.
+ */
 export function closeResettledSlotFindingsJob(
   jobs: Pick<BackgroundJobQueue, 'request'>,
   payload: { seasonSlotId: string; sportEventId: string; requestedAt: string },
@@ -71,6 +80,9 @@ export function closeResettledSlotFindingsJob(
   return jobs.request(
     BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS,
     { ...payload, giveUpAt: new Date(requested.getTime() + RESETTLE_GIVE_UP_AFTER_MS).toISOString() },
-    { runAt: new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS) },
+    {
+      runAt: new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS),
+      dedupeKey: `${BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS}:${payload.seasonSlotId}:${payload.requestedAt}`,
+    },
   );
 }

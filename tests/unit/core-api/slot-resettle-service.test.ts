@@ -34,7 +34,8 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   now?: Date;
 } = {}) {
   const slot: SlotStatusState = { seasonSlotId: SLOT, sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses: [] };
-  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const jobRows = inMemoryBackgroundJobs();
+  const queue = new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');
   const resettles = {
     findCandidates: mockFn<ContestResettleRepository['findCandidates']>(async () => candidates),
@@ -54,7 +55,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     now: () => now,
     logger,
   });
-  return { service, resettles, settlement, findings, enqueueAll, logger };
+  return { service, resettles, settlement, findings, enqueueAll, logger, jobRows };
 }
 
 /** The jobs of the one `enqueueAll` call made. */
@@ -116,6 +117,23 @@ describe('the Re-settle\'s slot job', () => {
       [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, closePayload],
     ]);
     expect(jobs[2]?.runAt).toEqual(new Date(REQUESTED.getTime() + RESETTLE_CHECK_EVERY_MS));
+  });
+
+  it('queues each contest job and the close job once when it runs twice for one request, so a retry never runs twin contest jobs that both email', async () => {
+    const { service, jobRows } = setup({ candidates: [candidate('contest-a'), candidate('contest-b')] });
+
+    await expect(service.resettleSlotContests(slotPayload)).resolves.toEqual({ changedCount: 3 });
+    await expect(service.resettleSlotContests(slotPayload)).resolves.toEqual({ changedCount: 0 });
+
+    expect(jobRows.rows.map((job) => job.type)).toEqual([
+      BackgroundJobType.RESETTLE_CONTEST,
+      BackgroundJobType.RESETTLE_CONTEST,
+      BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS,
+    ]);
+
+    // A later press of Re-settle is a new request: its jobs queue alongside.
+    await expect(service.resettleSlotContests({ ...slotPayload, requestedAt: LATER.toISOString() })).resolves.toEqual({ changedCount: 3 });
+    expect(jobRows.rows).toHaveLength(6);
   });
 });
 

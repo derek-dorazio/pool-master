@@ -10,7 +10,8 @@ export const DISCARD_BACKGROUND_JOB: unique symbol = Symbol('discard background 
  * What a handler answers when what it waits on is not done yet (18.B): the job is queued again
  * for `at`, as it was, and the try does not count toward its attempts. Not done yet is no error:
  * the job keeps no error and logs at INFO. Wake, check, sleep, wake again: a handler that waits
- * this way carries its own deadline in its payload and gives up past it, so it never waits forever.
+ * this way owns its own give-up (the runner never gives up on a waiting job): it carries its
+ * deadline in its payload and stops past it, so it never waits forever.
  */
 export class RunAgainLater {
   constructor(
