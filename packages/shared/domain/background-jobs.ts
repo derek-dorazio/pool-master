@@ -125,6 +125,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: BackgroundJobKind.SYNC,
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.RECHECK_EVENT_REMINDERS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.REFRESH_SLOT_STATUS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REFRESH_EVENT_STATUS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobKind.OTHER,

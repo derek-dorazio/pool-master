@@ -331,6 +331,7 @@ describe('writeGameScores', () => {
 
     expect(moving.applySync.mock.calls[0]?.[1]?.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: 'week-11' }],
+      [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'week-11' }],
       [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId: 'week-11' }],
     ]);
     expect(still.applySync.mock.calls.flatMap(([, jobs]) => jobs ?? [])).toEqual([]);
@@ -607,8 +608,8 @@ describe('writeGameScores', () => {
 
       const [[sync, jobs]] = applySync.mock.calls;
       expect(sync.created.map((each) => [each.sportEventRoundMatchId, each.gameNumber, each.sportEventSlotId])).toEqual([2, 3, 4, 5].map((number) => ['m1', number, 'event-slot-1']));
-      // The new Games join the slot's, so the event's slots choose their tiebreaker games again, with the write.
-      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: EVENT_ID }]]);
+      // The new Games join the slot's, so the event's slots choose their tiebreaker games again and their contests' reminders are looked at again, with the write.
+      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: EVENT_ID }], [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }]]);
       expect(mappedOf(applySync)).toEqual([['m1-g1', 's1'], ...sync.created.map((each, index) => [each.id, `s${index + 2}`])]);
       // Buffalo is side 1 and Kansas City side 2 throughout; home court moves with the games the provider lists Buffalo at home.
       expect(scoresOf(applySync).map(([, status, sides]) => [status, sides])).toEqual([

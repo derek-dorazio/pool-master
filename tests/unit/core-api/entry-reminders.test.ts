@@ -12,6 +12,7 @@ import {
   MatchSide,
   MatchStatus,
   ContestType,
+  SlotKind,
   SportEventStatus,
   type Contest,
   type ContestEntrySquare,
@@ -279,6 +280,73 @@ describe('EntryReminders.queueDue', () => {
 
     expect(remindedUserIds()).toEqual([drafting.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('Your Week 7 entry is saved as a draft.');
+  });
+
+  /** A live pick'em season: Week 6's picks closed, Week 7's closing at `week7ClosesAt`. */
+  function liveSeason(week7ClosesAt: Date) {
+    const league = world.addLeague();
+    const week6 = world.addSportEvent({ name: 'Week 6', status: SportEventStatus.COMPLETED, startDate: new Date(week7ClosesAt.getTime() - 7 * 24 * HOUR) });
+    const week7 = world.addSportEvent({ name: 'Week 7', startDate: week7ClosesAt });
+    const seeded = contestWithRules(league.id, { status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, sportEventIds: [week6.id, week7.id] });
+    // The season's slots are its weeks, named by their week number.
+    const contest = { ...seeded, coveredSlots: seeded.coveredSlots.map((slot, index) => ({ ...slot, slotKind: SlotKind.WEEK, weekNumber: 6 + index })) };
+    world.contests.set(contest.id, contest);
+    return { league, week6, week7, contest };
+  }
+
+  it('tells the owners whose next week is not submitted that its picks are open, once, as soon as the week before has closed', async () => {
+    const week7ClosesAt = new Date(CLOSES_AT.getTime() + 5 * 24 * HOUR);
+    const { league, week6, week7, contest } = liveSeason(week7ClosesAt);
+    const drafting = member(league.id, 'Dana');
+    const submitted = member(league.id, 'Sam');
+    await enter(contest.id, drafting.squad.id, week6.id);
+    await enter(contest.id, submitted.squad.id, week7.id);
+
+    await reminders().queueDue(CLOSES_AT);
+    await reminders().queueDue(new Date(CLOSES_AT.getTime() + 10 * 60_000));
+
+    expect(remindedUserIds()).toEqual([drafting.user.id]);
+    expect(outbox.rows[0]?.subject).toContain('Week 7 picks are open');
+    expect(outbox.rows[0]?.idempotencyKey).toContain(`${contest.id}:${expectDefined(world.entrySlotIdsOfContest(contest.id).at(1))}:opened`);
+  });
+
+  it('sends no opened notice for a week whose first reminder is already due, which tells of it instead', async () => {
+    const { league, week6, contest } = liveSeason(CLOSES_AT);
+    const drafting = member(league.id, 'Dana');
+    await enter(contest.id, drafting.squad.id, week6.id);
+
+    await reminders().queueDue(before(CLOSES_AT, 48, 1));
+
+    expect(outbox.rows).toHaveLength(1);
+    expect(outbox.rows[0]?.idempotencyKey).toContain(':48h');
+  });
+
+  it('sends no opened notice for a contest\'s first week, which the new contest email told of, nor for a later week while it is still being picked', async () => {
+    const league = world.addLeague();
+    const week6 = world.addSportEvent({ name: 'Week 6', startDate: new Date(CLOSES_AT.getTime() + 5 * 24 * HOUR) });
+    const week7 = world.addSportEvent({ name: 'Week 7', startDate: new Date(CLOSES_AT.getTime() + 12 * 24 * HOUR) });
+    const contest = contestWithRules(league.id, { status: ContestStatus.OPEN, contestType: ContestType.PICK_EM, sportEventIds: [week6.id, week7.id] });
+    member(league.id, 'Dana');
+
+    await reminders().queueDue(CLOSES_AT);
+
+    expect(outbox.rows).toEqual([]);
+    expect(world.reminderChecks.get(contest.id)).toEqual(before(week6.startDate, 48));
+  });
+
+  it('looks again at a contest picked week by week when a week\'s picks close, so the next week\'s opened notice goes then', async () => {
+    const week7ClosesAt = new Date(CLOSES_AT.getTime() + 5 * 24 * HOUR);
+    const league = world.addLeague();
+    const week6 = world.addSportEvent({ name: 'Week 6', status: SportEventStatus.COMPLETED, startDate: new Date(CLOSES_AT.getTime() - 2 * 24 * HOUR) });
+    const week7 = world.addSportEvent({ name: 'Week 7', startDate: week7ClosesAt });
+    const week8 = world.addSportEvent({ name: 'Week 8', startDate: new Date(week7ClosesAt.getTime() + 7 * 24 * HOUR) });
+    const contest = contestWithRules(league.id, { status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, sportEventIds: [week6.id, week7.id, week8.id] });
+
+    await reminders().queueDue(CLOSES_AT);
+
+    expect(world.reminderChecks.get(contest.id)).toEqual(before(week7ClosesAt, 48));
+    await reminders().queueDue(before(week7ClosesAt, 3, 5));
+    expect(world.reminderChecks.get(contest.id)).toEqual(week7ClosesAt);
   });
 
   it('sends no reminder within 6 hours of the contest opening, when the new contest email has just gone out', async () => {
