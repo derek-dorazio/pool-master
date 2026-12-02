@@ -11,7 +11,9 @@
  *   it and when are kept on the slot and logged; the rule leaves an admin's choice alone.
  * - **A cancelled or moved game** is replaced by the rule's choice whoever chose it, started or
  *   not, and raises a TIEBREAKER_GAME_REPLACED finding. Guesses are kept on the entries, so they
- *   carry over to the new game.
+ *   carry over to the new game, and reopen until it starts.
+ * - **Any replacement** of one game by another, by the rule or an admin, tells the entries that
+ *   guessed it (SLOT_TIEBREAKER_GAMES_CHANGED, #2016).
  *
  * Each write tells the event's results changed, so its contests' boards are rebuilt with it.
  */
@@ -27,7 +29,7 @@ import {
   hasTiebreakerGameStarted,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
-import { DomainEventType, type DomainEvents } from '../domain-events';
+import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 
@@ -85,6 +87,7 @@ export class SlotTiebreakerService {
     const now = this.now();
     const slots = await this.deps.slots.findBySportEvent(sportEventId);
     const writes: SlotTiebreakerWrite[] = [];
+    const changes: SlotTiebreakerGameChange[] = [];
     const replaced: SlotTiebreakerState[] = [];
     for (const slot of slots) {
       const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
@@ -93,13 +96,14 @@ export class SlotTiebreakerService {
       const next = chooseSlotTiebreakerGame(slot.games);
       if (!lost && (next?.id ?? null) === slot.tiebreakerGameId) continue;
       writes.push({ sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: next?.id ?? null, chosen: null });
+      if (slot.tiebreakerGameId !== null && next !== null) changes.push(gameChange(slot, next));
       if (lost) replaced.push(slot);
       this.deps.logger?.info(
         { action: 'events.slotTiebreaker.chosenByRule', data: { sportEventId, seasonSlotId: slot.seasonSlotId, from: slot.tiebreakerGameId, to: next?.id ?? null, replaced: lost } },
         'Chose a slot\'s tiebreaker game by the rule',
       );
     }
-    await this.save(sportEventId, writes);
+    await this.save(sportEventId, writes, changes);
     await this.deps.findings.raise(replaced.map((slot) => replacedFinding(slot, sportEventId)));
     return { changedCount: writes.length, replacedCount: replaced.length };
   }
@@ -130,7 +134,8 @@ export class SlotTiebreakerService {
       throw new SportEventError('The tiebreaker game has started.', 'TIEBREAKER_GAME_STARTED', 409);
     }
     const chosen = { at: now, byUserId: actorUserId };
-    await this.save(sportEventId, [{ sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: game.id, chosen }]);
+    const changes = slot.tiebreakerGameId !== null && slot.tiebreakerGameId !== game.id ? [gameChange(slot, game)] : [];
+    await this.save(sportEventId, [{ sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: game.id, chosen }], changes);
     this.deps.logger?.info(
       { action: 'events.slotTiebreaker.chosenByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.tiebreakerGameId, to: game.id } },
       'A root admin chose a slot\'s tiebreaker game',
@@ -138,13 +143,23 @@ export class SlotTiebreakerService {
     return viewOf({ ...slot, tiebreakerGameId: game.id, chosen }, now);
   }
 
-  /** Writes the slots' new games with the jobs a change to the event's results carries. */
-  private async save(sportEventId: string, writes: readonly SlotTiebreakerWrite[]): Promise<void> {
+  /**
+   * Writes the slots' new games with the jobs a change to the event's results carries, and, for
+   * `changes`, the slots whose game was replaced by another, the jobs that tell their guessers.
+   */
+  private async save(sportEventId: string, writes: readonly SlotTiebreakerWrite[], changes: readonly SlotTiebreakerGameChange[]): Promise<void> {
     if (writes.length === 0) return;
     const changed = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-    await this.deps.slots.saveTiebreakerGames(writes, changed.jobs);
+    const replaced = changes.length === 0 ? null : await this.deps.domainEvents.collect({ type: DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED, sportEventId, slots: changes });
+    await this.deps.slots.saveTiebreakerGames(writes, [...changed.jobs, ...(replaced?.jobs ?? [])]);
     changed.queued();
+    replaced?.queued();
   }
+}
+
+/** The slot's game replaced by `game`. */
+function gameChange(slot: SlotTiebreakerState, game: SlotTiebreakerGame): SlotTiebreakerGameChange {
+  return { seasonSlotId: slot.seasonSlotId, tiebreakerGameId: game.id, gameStartsAt: game.scheduledDate };
 }
 
 function viewOf(slot: SlotTiebreakerState, now: Date): SlotTiebreakerView {

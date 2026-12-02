@@ -19,7 +19,8 @@ import {
   entrySlotOfEvent,
 } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import { PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { slotLabel } from '@poolmaster/shared/display-strings';
+import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -42,6 +43,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { expectSameStatementCount } from '../query-scaling';
 
 /** Two weeks of one season far ahead, so no pick has locked. */
 const WEEK_1 = new Date('2099-10-04T17:00:00.000Z');
@@ -188,7 +190,7 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
     expect(await weekStatus(week)).toBe(ContestEntryStatus.DRAFT);
   });
 
-  it('voids a survivor pick on the game the provider moves to another week, with its reason, and frees its team to be picked again', async () => {
+  it('voids a survivor pick on the game the provider moves to another week, with its reason and the week it moved to, and frees its team to be picked again', async () => {
     const week1 = await providerWeek(WEEK_1);
     const week2 = await providerWeek(WEEK_2);
     const moved = expectDefined(week1.games[0]);
@@ -207,9 +209,30 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
     expect(await runVoidJobs()).toEqual([{ sportEventId: week1.event.id }]);
     expect(await picksOf(moved)).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_MOVED }]);
     expect((await service.getGamePicks(viewOf(week2))).survivor?.usedTeams).toEqual([]);
+    // The voided pick names the week its game now plays in, as every screen names that slot.
+    const week2Slot = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(week2.event.id)).at(0)).slot;
     expect((await service.getGamePicks(viewOf(week1))).voidedPicks).toEqual([
-      expect.objectContaining({ sportEventRoundMatchId: moved.id, reason: PredictionVoidReason.GAME_MOVED }),
+      expect.objectContaining({ sportEventRoundMatchId: moved.id, reason: PredictionVoidReason.GAME_MOVED, movedToSlotName: slotLabel(week2Slot) }),
     ]);
   });
 });
 
+
+describe('the slot a moved game went to, read for voided picks (#2016)', () => {
+  it('reads the slots of 2 and of 20 moved games in the same statements', async () => {
+    const prisma = getPrisma();
+    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+    await expectSameStatementCount({
+      seed: async (rows) => {
+        const from = await seedFootballWeek({ games: rows, startDate: WEEK_1, status: SportEventStatus.SCHEDULED });
+        const to = await seedFootballWeek({ games: rows, startDate: WEEK_2, status: SportEventStatus.SCHEDULED });
+        const targets = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: to.event.id }, select: { id: true } });
+        const sources = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: from.event.id }, select: { id: true } });
+        await Promise.all(sources.map((game, index) => prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { movedToGameId: expectDefined(targets[index]).id } })));
+        return from.games.map((game) => game.id);
+      },
+      call: (matchIds) => matches.findMovedToSlots(matchIds),
+      rowsShown: (slots) => slots.size,
+    });
+  });
+});
