@@ -5,8 +5,10 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
+import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { expectDefined } from '../../support/expect-defined';
 import { PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
@@ -26,7 +28,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
-import { contestOnEvents, contestTemplateId, standingSlotOfEventRow } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
 import { linkTestSlot } from '../../support/test-slots';
 
 let jobLock: PostgresJobLock;
@@ -207,9 +209,11 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     ]);
     // The standings go to the commissioner alone, as no member has an entry placed on the week's
     // board; the reminder goes to every member too, as no squad has an entry in that contest yet.
+    // The season's first week has closed and its second's games are known, so each entry's owner,
+    // with nothing submitted for it, is told its picks are open (18.C).
     for (const squad of squads) {
       const owner = await getPrisma().squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
-      await expect(told(league.id, owner.userId)).resolves.toEqual([`CONTEST_ENTRY_REMINDER:${reminded.id}`]);
+      await expect(told(league.id, owner.userId)).resolves.toEqual([reminded.id, season.id].map((contestId) => `CONTEST_ENTRY_REMINDER:${contestId}`).sort());
     }
     await expect(told(digest.league.id, digest.commissioner.user.id)).resolves.toEqual([expect.stringMatching(/^EVENT_WEEKLY_DIGEST:/)]);
     await expect(told(null, rootAdmin.user.id)).resolves.toEqual([`EVENT_STILL_DRAFT:${stillDraft.event.id}`]);
@@ -307,6 +311,48 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await lifecycleSweep(new Date()).sweep();
 
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).status).toBe(ContestStatus.OPEN);
+  });
+
+  it('tells, once, the owners with nothing submitted for a pick\'em season\'s next week that its picks are open, when a write to the week\'s games has the reminder sweep look again (18.C)', async () => {
+    const now = new Date();
+    const { league, squads } = await seedLeagueWithTeams(2);
+    const weekOne = await seedFootballWeek({ games: 1, startDate: new Date(now.getTime() - 3 * DAY), status: SportEventStatus.COMPLETED, played: 1 });
+    const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(now.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED });
+    const season = await contestOn(league.id, [weekOne.event.id, weekTwo.event.id], ContestStatus.ACTIVE);
+    await getPrisma().contestConfiguration.create({
+      data: {
+        contestId: season.id,
+        templateId: await contestTemplateId(getPrisma(), season.id),
+        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+      },
+    });
+    const weekTwoSlot = await entrySlotOfEventRow(getPrisma(), season.id, weekTwo.event.id);
+    const [drafting, submitted] = await Promise.all(squads.map((squad, index) => getPrisma().contestEntry.create({
+      data: { contestId: season.id, squadId: squad.id, entryNumber: 1, name: `Entry ${String(index)}` },
+    })));
+    await getPrisma().contestEntrySlot.createMany({
+      data: [
+        { contestId: season.id, contestEntryId: expectDefined(drafting).id, contestSeasonSlotId: weekTwoSlot },
+        { contestId: season.id, contestEntryId: expectDefined(submitted).id, contestSeasonSlotId: weekTwoSlot, status: ContestEntryStatus.SUBMITTED, submittedAt: now },
+      ],
+    });
+    // Swept already: the contest's next look is days away, so only the games write brings it back.
+    await getPrisma().contest.update({ where: { id: season.id }, data: { nextReminderAt: new Date(now.getTime() + 2 * DAY) } });
+    const { sweep } = lifecycleSweep(now);
+    const reminders = () => getPrisma().emailMessage.findMany({ where: { leagueId: league.id, templateKey: 'CONTEST_ENTRY_REMINDER' } });
+
+    await sweep();
+    await expect(reminders()).resolves.toEqual([]);
+
+    await recheckEventRemindersJobHandler(new PrismaContestRepository(getAppPrisma()), () => now)({ sportEventId: weekTwo.event.id });
+    await sweep();
+    await sweep();
+
+    const drafter = await getPrisma().squadMembership.findFirstOrThrow({ where: { squadId: expectDefined(drafting).squadId } });
+    const sent = await reminders();
+    expect(sent.map((message) => message.recipientUserId)).toEqual([drafter.userId]);
+    expect(sent[0]?.subject).toMatch(/ picks are open: /);
+    expect(sent[0]?.idempotencyKey).toContain(`${season.id}:${weekTwoSlot}:opened`);
   });
 
   it('runs a sweep with nothing due as a no-op, sending no email and logging no failure', async () => {
