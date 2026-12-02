@@ -7,7 +7,7 @@ import type {
 } from '@prisma/client';
 import type { UserRepository, UserUpdate } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, type LeagueRole, type User } from '@poolmaster/shared/domain';
-import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
+import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 
 /**
  * Prisma adapter for `UserRepository`.
@@ -36,10 +36,17 @@ export class PrismaUserRepository implements UserRepository {
     });
   }
 
+  /**
+   * The users under `ids`, each remembered for the request as `findById` remembers one (#2426): a
+   * user already read in the request, the caller whose row the auth guard read first among them,
+   * costs no second query.
+   */
   async findByIds(ids: readonly string[]): Promise<User[]> {
     if (ids.length === 0) return [];
-    const rows = await this.prisma.user.findMany({ where: { id: { in: [...ids] } } });
-    return rows.map(mapToUser);
+    return memoizedReadMany(this.prisma, ReadMemoKey.user, ids, async (missing) => {
+      const rows = await this.prisma.user.findMany({ where: { id: { in: [...missing] } } });
+      return rows.map(mapToUser);
+    });
   }
 
   async findByEmail(email: string): Promise<User | null> {

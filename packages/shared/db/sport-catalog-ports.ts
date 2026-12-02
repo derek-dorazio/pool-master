@@ -172,8 +172,11 @@ export interface SportEventStatusTransition {
   to: SportEvent['status'];
   /** Written with the status, for an event that completes without an end date of its own. */
   endDate?: Date;
-  /** Written with a release, DRAFT to SCHEDULED (#1865): when the event was released. */
-  releasedAt?: Date;
+  /**
+   * Written with a release, DRAFT to SCHEDULED: when the event was released (#1865), and its
+   * latest automatic release check in place of the one before (#1847), null for a release by hand.
+   */
+  release?: { releasedAt: Date; autoReleaseCheck: AutoReleaseCheck | null };
   /**
    * Written in the same transaction as the status, and only when the status moves, such as the
    * job that settles the event's contests (#1448): a move that rolls back queues nothing.
