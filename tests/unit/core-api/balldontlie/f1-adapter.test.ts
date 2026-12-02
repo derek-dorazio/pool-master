@@ -66,9 +66,9 @@ describe('BalldontlieAdapter (Formula 1)', () => {
 
       const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeagueCode: 'f1', providerSeasonId: '2025' });
 
-      expect(listed.map((event) => [event.externalId, event.name, event.status, event.venue, event.providerLeagueCode])).toEqual([
-        ['f1-1108', 'Monaco Grand Prix', 'COMPLETED', 'Circuit de Monaco', 'f1'],
-        ['f1-1124', 'Abu Dhabi Grand Prix', 'SCHEDULED', 'Yas Marina Circuit', 'f1'],
+      expect(listed.map((event) => [event.externalId, event.name, event.venue, event.providerLeagueCode])).toEqual([
+        ['f1-1108', 'Monaco Grand Prix', 'Circuit de Monaco', 'f1'],
+        ['f1-1124', 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', 'f1'],
       ]);
       expect(listed[0].providerSlots).toEqual([{ code: 'f1-1108', startsAt: new Date('2025-05-23T11:30:00.000Z'), endsAt: new Date('2025-05-25T13:00:00.000Z') }]);
       expect(listed[1].sessions).toEqual([

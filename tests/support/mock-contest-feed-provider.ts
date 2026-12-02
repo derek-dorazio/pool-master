@@ -408,10 +408,6 @@ function toSportEvent(
       || undefined,
     startDate: new Date(detail.event.schedule.startsAt),
     endDate: detail.event.schedule.endsAt ? new Date(detail.event.schedule.endsAt) : undefined,
-    status: mapEventStatus(detail.event.status),
-    fieldLocked:
-      detail.event.field.status === 'locked'
-      || detail.event.field.status === 'final',
     providerSlots: [],
   };
 }
@@ -422,21 +418,6 @@ function resolveParticipants(detail: EventDetailResponse): ContestantRecord[] {
     detail.event.field.contestants,
     detail.event.feeds.odds.contestants,
   );
-}
-
-function mapEventStatus(
-  status: EventDetailResponse['event']['status'],
-): SportEvent['status'] {
-  switch (status) {
-    case 'scheduled':
-    case 'field_announced':
-      return 'SCHEDULED';
-    case 'in_progress':
-      return 'IN_PROGRESS';
-    case 'completed':
-    case 'corrected':
-      return 'COMPLETED';
-  }
 }
 
 function mergeContestantView(

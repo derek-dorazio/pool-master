@@ -84,9 +84,9 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, { from: new Date('2025-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'wnba' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status, event.startDate.toISOString()])).toEqual([
-        ['wnba-2025-postseason', 'WNBA Playoffs', 'COMPLETED', '2025-09-14T23:30:00.000Z'],
-        ['wnba-2026-postseason', 'WNBA Playoffs', 'IN_PROGRESS', '2026-09-13T19:00:00.000Z'],
+      expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([
+        ['wnba-2025-postseason', 'WNBA Playoffs', '2025-09-14T23:30:00.000Z'],
+        ['wnba-2026-postseason', 'WNBA Playoffs', '2026-09-13T19:00:00.000Z'],
       ]);
       expect(requestLine(harness.api)).toEqual([
         '/wnba/v1/games?seasons[]=2025&per_page=100',
@@ -120,7 +120,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
 
       const detail = await harness.adapter.getEventDetails('wnba-2025-postseason', null);
 
-      expect(detail).toMatchObject({ externalId: 'wnba-2025-postseason', sport: Sport.BASKETBALL, status: 'COMPLETED', fieldLocked: true });
+      expect(detail).toMatchObject({ externalId: 'wnba-2025-postseason', sport: Sport.BASKETBALL });
       expect(detail?.participants).toHaveLength(8);
       expect(detail?.participants.map((team) => team.externalId)).not.toContain('3');
       expect(detail?.participants[0]).toMatchObject({ externalId: '8', name: 'Minnesota Lynx', abbreviation: 'MIN' });

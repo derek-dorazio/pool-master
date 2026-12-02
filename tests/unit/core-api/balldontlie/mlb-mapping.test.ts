@@ -104,13 +104,12 @@ describe('toMlbPlayoffGame', () => {
       .toThrow(new BalldontlieContractError('/mlb/v1/games', ['a team has no id']));
   });
 
-  it('makes a full postseason, twelve teams to a World Series won four games to three, a completed event of 2025', () => {
+  it('makes a full postseason, twelve teams to a World Series won four games to three, an event of 2025', () => {
     const event = toPlayoffsEvent(MLB_POSTSEASON, 2025, postseason2025.map(toMlbPlayoffGame));
     expect(event).toMatchObject({
       externalId: 'mlb-2025-postseason',
       name: 'MLB Postseason',
       sport: Sport.BASEBALL,
-      status: 'COMPLETED',
       startDate: new Date('2025-09-30T23:08:00.000Z'),
       endDate: new Date('2025-10-30T23:08:00.000Z'),
     });
@@ -123,8 +122,4 @@ describe('toMlbPlayoffGame', () => {
     expect(event.providerSlots.at(-1)?.endsAt).toEqual(new Date('2025-10-30T23:08:00.000Z'));
   });
 
-  it('keeps the postseason in progress after the Division Series, with every listed game final but no World Series yet', () => {
-    const throughDivisionSeries = postseason2025.filter((game) => Date.parse(game.date ?? '') < Date.parse('2025-10-12T00:00:00Z'));
-    expect(toPlayoffsEvent(MLB_POSTSEASON, 2025, throughDivisionSeries.map(toMlbPlayoffGame)).status).toBe('IN_PROGRESS');
-  });
 });

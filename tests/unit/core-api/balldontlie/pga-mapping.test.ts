@@ -42,39 +42,23 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
       location: 'Greensboro, North Carolina, United States of America',
       startDate: new Date('2026-08-06T00:00:00.000Z'),
       endDate: new Date('2026-08-09T00:00:00.000Z'),
-      status: 'COMPLETED',
       rounds: 4,
-      fieldLocked: true,
       providerSlots: [
         { code: '40', startsAt: new Date('2026-08-06T00:00:00.000Z'), endsAt: new Date('2026-08-09T00:00:00.000Z') },
       ],
     });
   });
 
-  it('leaves the round count, end date, venue and place unset when the vendor has none yet, and keeps a scheduled field open', () => {
+  it('leaves the round count, end date, venue and place unset when the vendor has none yet', () => {
     const bare: PgaTournament = { ...tournament(42), rounds: [], end_date: null, course_name: null, city: null, state: null, country: null };
     const event = toSportEvent(bare);
-    expect(event).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
     expect(event.rounds).toBeUndefined();
     expect(event.endDate).toBeUndefined();
     expect(event.venue).toBeUndefined();
     expect(event.location).toBeUndefined();
   });
 
-  it.each([
-    ['scheduled', 'SCHEDULED'],
-    ['in_progress', 'IN_PROGRESS'],
-    ['delayed', 'IN_PROGRESS'],
-    ['suspended', 'IN_PROGRESS'],
-    ['final', 'COMPLETED'],
-    ['postponed', 'POSTPONED'],
-    ['canceled', 'CANCELLED'],
-    ['abandoned', 'CANCELLED'],
-  ] as const)('maps lifecycle state %s to event status %s', (state, status) => {
-    expect(toSportEvent({ ...bmw, status_state: state }).status).toBe(status);
-  });
-
-  it('refuses a tournament whose lifecycle the vendor marks unknown rather than inventing a status', () => {
+  it('refuses a tournament whose lifecycle the vendor marks unknown as not safely classifiable', () => {
     const unknown = tournament(43);
     expect(isClassifiedTournament(unknown)).toBe(false);
     expect(isClassifiedTournament(bmw)).toBe(true);

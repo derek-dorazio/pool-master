@@ -1,7 +1,6 @@
 import { ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
-import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { ncaafGameListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
 import {
   teamsOfGames,
@@ -26,8 +25,6 @@ describe('a college football season as one provider event', () => {
       name: 'College football 2025 season',
       startDate: new Date('2025-11-29T17:00:00.000Z'),
       endDate: new Date('2026-01-20T00:30:00.000Z'),
-      status: 'COMPLETED',
-      fieldLocked: true,
       providerSlots: season2025.map((game) => ({
         code: null, startsAt: new Date(game.date as string), endsAt: new Date(game.date as string), teams: [String(game.home_team?.id), String(game.visitor_team?.id)], gameIds: [String(game.id)],
       })),
@@ -44,15 +41,6 @@ describe('a college football season as one provider event', () => {
       awayTeamExternalId: String(first.visitor_team?.id),
       scheduledAt: new Date(first.date as string),
     }]);
-  });
-
-  it('is under way with its field locked once a game is live', () => {
-    expect(toNcaafSeasonEvent(2026, season2026)).toMatchObject({ status: 'IN_PROGRESS', fieldLocked: true });
-  });
-
-  it('is scheduled with its field open before any kickoff', () => {
-    const notStarted = season2026.filter((game) => game.status_state === CompetitionStatusState.SCHEDULED);
-    expect(toNcaafSeasonEvent(2026, notStarted)).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
   });
 
   it('refuses a game with no date, since it cannot be placed in any window', () => {

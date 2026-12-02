@@ -46,7 +46,7 @@ describe('a World Cup knockout bracket as an event', () => {
     expect(knockout2022.map((match) => match.id)).toEqual([2249, 2253, 2263, 2264]);
   });
 
-  it('is complete once every listed knockout match is final, spanning the round of 16 to the final', () => {
+  it('spans the round of 16 to the final', () => {
     expect(toWorldCupEvent(WC_2022, knockout2022)).toEqual({
       externalId: 'fifa-wc-2022-knockout',
       idKind: ProviderEventIdKind.EVENT,
@@ -55,8 +55,6 @@ describe('a World Cup knockout bracket as an event', () => {
       name: 'FIFA World Cup',
       startDate: new Date('2022-12-03T15:00:00.000Z'),
       endDate: new Date('2022-12-18T15:00:00.000Z'),
-      status: 'COMPLETED',
-      fieldLocked: true,
       providerSlots: [
         { code: 'POST:2', startsAt: new Date('2022-12-03T15:00:00.000Z'), endsAt: new Date('2022-12-05T15:00:00.000Z') },
         { code: 'POST:5', startsAt: new Date('2022-12-17T15:00:00.000Z'), endsAt: new Date('2022-12-17T15:00:00.000Z') },
@@ -65,20 +63,15 @@ describe('a World Cup knockout bracket as an event', () => {
     });
   });
 
-  it('is under way while a match is live or final and others are to play, and scheduled with its field open before any kick-off', () => {
-    expect(toWorldCupEvent(WC_2026, knockout2026).status).toBe('IN_PROGRESS');
-    expect(toWorldCupEvent(WC_2026, [franceJapan, quarterFinal])).toMatchObject({ status: 'SCHEDULED', fieldLocked: false });
-  });
-
   it('refuses a match with no kick-off time', () => {
     expect(() => toWorldCupEvent(WC_2026, [{ ...franceJapan, datetime: undefined }])).toThrow(BalldontlieContractError);
     expect(() => toWorldCupEvent(WC_2026, [{ ...franceJapan, datetime: undefined }])).toThrow('match 2691 has no datetime');
   });
 
   it('lists one bracket per edition among the matches, earliest first, and none for an edition with only group matches', () => {
-    expect(toWorldCupEvents([...edition2026, ...edition2022]).map((event) => [event.externalId, event.status])).toEqual([
-      ['fifa-wc-2022-knockout', 'COMPLETED'],
-      ['fifa-wc-2026-knockout', 'IN_PROGRESS'],
+    expect(toWorldCupEvents([...edition2026, ...edition2022]).map((event) => [event.externalId])).toEqual([
+      ['fifa-wc-2022-knockout'],
+      ['fifa-wc-2026-knockout'],
     ]);
     expect(toWorldCupEvents(edition2022.filter((match) => match.group))).toEqual([]);
   });

@@ -83,9 +83,9 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
 
       const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, { from: new Date('2025-06-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'ncaaf' });
 
-      expect(events.map((event) => [event.externalId, event.name, event.status, event.providerLeagueCode])).toEqual([
-        ['2025', 'College football 2025 season', 'COMPLETED', 'ncaaf'],
-        ['2026', 'College football 2026 season', 'IN_PROGRESS', 'ncaaf'],
+      expect(events.map((event) => [event.externalId, event.name, event.providerLeagueCode])).toEqual([
+        ['2025', 'College football 2025 season', 'ncaaf'],
+        ['2026', 'College football 2026 season', 'ncaaf'],
       ]);
       expect(harness.api.requests.some((request) => request.path.startsWith('/nfl/'))).toBe(false);
       expect(collegeRequests(harness.api)).toEqual([
@@ -123,7 +123,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
 
       const detail = await harness.adapter.getEventDetails('ncaaf-2025-cfp', seasonScope('2025'));
 
-      expect(detail).toMatchObject({ externalId: '2025', sport: Sport.FOOTBALL, status: 'COMPLETED' });
+      expect(detail).toMatchObject({ externalId: '2025', sport: Sport.FOOTBALL });
       expect(detail?.participants.map((team) => team.name)).toContain('Navy Midshipmen');
       expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?seasons[]=2025&per_page=100']);
     });
