@@ -108,6 +108,8 @@ async function migrate(rows: readonly OldMatchRow[], events: ReadonlyArray<{ eve
     await tx.$executeRawUnsafe('DROP TABLE "sport_event_round_match_game_player_stats"');
     await tx.$executeRawUnsafe('DROP TABLE "sport_event_round_match_games"');
     await tx.$executeRawUnsafe('ALTER TABLE "sport_event_round_match_sides" DROP CONSTRAINT "sport_event_round_match_sides_match_fkey"');
+    // A semifinal's loser link (#2353) keys on that index too; a later migration's.
+    await tx.$executeRawUnsafe('ALTER TABLE "sport_event_round_matches" DROP CONSTRAINT "sport_event_round_matches_loser_advances_to_fkey"');
     await tx.$executeRawUnsafe('DROP INDEX "sport_event_round_matches_event_id_key"');
     await tx.$executeRawUnsafe('ALTER TABLE "sport_event_round_matches" ADD COLUMN "external_game_id" VARCHAR(255)');
     await tx.$executeRawUnsafe('CREATE UNIQUE INDEX "sport_event_round_matches_sport_event_id_external_game_id_key" ON "sport_event_round_matches"("sport_event_id", "external_game_id")');
