@@ -213,7 +213,7 @@ export interface SportEventReleaseFacts {
   contestSetupCount: number;
   /** The active tiered and budget setups covering one of the event's slots: those the field's tiers and prices serve. */
   rosterSetupCount: number;
-  /** Active field participants with no seed; 0 unless asked for an event that pairs by seed (#2049). */
+  /** Active field participants with no seed; 0 unless asked for an unseated event that pairs by seed (#2049, #2182). */
   unseededParticipantCount: number;
   /** Seats of the event's Season bracket holding no team; null when none of its slots has a seat (#2182). */
   emptySeatCount: number | null;
@@ -469,8 +469,13 @@ export interface SportEventParticipantRepository {
   findById(id: string): Promise<SportEventParticipant | null>;
   /** The rows with these ids, in no set order; an id with no row is left out (#1201). */
   findByIds(ids: readonly string[]): Promise<SportEventParticipant[]>;
-  /** Ordered by seed, unseeded last. */
+  /**
+   * Ordered by seed, unseeded last. A seated event's rows carry their Season seats' seeds (#2182,
+   * 10h.2c.5), as every read of a field row does.
+   */
   findBySportEvent(sportEventId: string): Promise<SportEventParticipant[]>;
+  /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
+  isSeated(sportEventId: string): Promise<boolean>;
   /** Several events' fields in one read (#1201), each event's ordered by seed, unseeded last. */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /**

@@ -27,12 +27,6 @@ export interface EventBracketSeats {
   seedGroups: EventSeedGroup[];
 }
 
-/** A field row's seed as its seat gives it: the seat's seed, or null once its team holds no seat. */
-export interface FieldSeed {
-  sportEventParticipantId: string;
-  seedNumber: number | null;
-}
-
 /** One seat's team: a participant, or null to clear it. */
 export interface BracketSeatTeam {
   seatId: string;
@@ -82,11 +76,8 @@ export interface SeasonSlotBracketSeats {
 export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
-  /**
-   * Sets each seat's team and each field row's seed, all or none: a seated team's field seed is
-   * its seat's, which seed tiers, the upset bonus and SEEDS_PRESENT read.
-   */
-  setTeams(teams: readonly BracketSeatTeam[], seeds?: readonly FieldSeed[]): Promise<void>;
+  /** Sets each seat's team, all or none. A seated event's field reads its seeds from the seats (10h.2c.5). */
+  setTeams(teams: readonly BracketSeatTeam[]): Promise<void>;
   /**
    * Each match of these Season slots (of the one Season) whose two teams are known, with their feed ids at the
    * provider the league's selected provider mapping names: the seats of a match both filled, and every stored match of an event on one of the

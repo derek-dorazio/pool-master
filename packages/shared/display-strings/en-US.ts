@@ -1221,6 +1221,7 @@ export const enUS = {
     SPORT_EVENT_NOT_TEST_DATA: 'Results for this event come only from its data feed. Only a test event takes them by hand.',
     SPORT_EVENT_RELEASE_REQUIRED: 'This event is a draft: release it instead.',
     SPORT_EVENT_SEEDS_FROM_FEED: 'This event takes its seeds from its feed. Set a missing seed as a bracket seat in the slot.',
+    SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',
     SPORT_EVENT_START_NOT_PLACEHOLDER: 'This event already has a real start time.',
     SPORT_EVENT_TIERS_LOCKED: 'This event has been released, so its tiers and prices are locked.',

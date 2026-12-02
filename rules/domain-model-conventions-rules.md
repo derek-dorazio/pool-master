@@ -644,8 +644,9 @@ table set for every variant.
     because it alternates within a series; a neutral-site Game or a `FIELD` match records
     `NONE`. **The neutral site and the completion time are the Game's** (#2047): a Match keeps
     neither, and its "vs or at" and its `completedAt` are read from its Games through
-    `matchIsNeutralSite` and `matchCompletedAt`. **The seed is on the event field row only**,
-    never copied onto a Match side.
+    `matchIsNeutralSite` and `matchCompletedAt`. **A seed is never copied onto a Match side**:
+    a seated event's seed is its team's Season bracket seat's, which its field row is read with
+    (#2182); an unseated bracket's seed is the field row's.
   - **A Game is one game played** in a Match, and each side's result in that Game is one
     Game side result row (score, position, periods completed, home/away, status). A side's outcome in
     the Match (WON / LOST / TIED / PENDING) is a rollup of its Games.

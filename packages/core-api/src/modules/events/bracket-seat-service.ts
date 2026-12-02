@@ -7,20 +7,20 @@
  * BRACKET_SEATS_EMPTY finding stays open, and the SEATS_FILLED ready check holds the release inside
  * the league's automatic release window.
  *
- * A seated team's field row carries its seat's seed, which seed tiers and prices, the upset bonus
- * and SEEDS_PRESENT read; a team that loses its seat loses that seed. The feed gives a seated
- * event's field no seed of its own.
+ * A seated event's seeds live only on its seats (10h.2c.5): its field rows are read with their
+ * seats' seeds, which seed tiers and prices, the upset bonus and the bracket read, so a team that
+ * loses its seat loses that seed with no field write. The feed gives a seated event's field no seed.
  *
  * The bracket is built from the seats on the event's field sync, so a root admin's seats show in it
  * once that sync runs (Sync now runs it at once).
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, FieldSeed, SeasonSlotBracketSeats, SportEventParticipantRepository } from '@poolmaster/shared/db';
-import { ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BracketSeat, type SportEvent } from '@poolmaster/shared/domain';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, SeasonSlotBracketSeats, SportEventParticipantRepository } from '@poolmaster/shared/db';
+import { ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
-import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatTeams, type SeasonSeatChange, type SeatFieldRow } from './seeded-bracket';
+import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatTeams, type SeasonSeatChange } from './seeded-bracket';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 
@@ -65,9 +65,6 @@ export class BracketSeatService {
     if (data === null) return { kind: 'NONE' };
     const field = await this.deps.field.findBySportEvent(event.id);
     const seats = data.seats;
-    // A seated team that joins the field takes its seat's seed.
-    const seeds = fieldSeedsOf(seats, field);
-    if (seeds.length > 0) await this.deps.seats.setTeams([], seeds);
     await this.followEmptySeats(event, field.length > 0 ? seats.filter((seat) => seat.participantId === null).length : 0);
     const built = seededBracketOf(data, seats, field, neutralRounds);
     const unreadable = { kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, sportLeagueId: event.sportLeagueId, sportEventId: event.id };
@@ -150,7 +147,8 @@ export class BracketSeatService {
 
   /**
    * The one write of a Season slot's seats, all or none, held to `seasonSeatChangeProblem` (422 with
-   * its code). Where an event plays the slot, its field's seeds and empty-seat finding follow.
+   * its code). Where an event plays the slot, its empty-seat finding follows; its field reads the
+   * seats' seeds, so no field row is written.
    */
   private async writeSeasonSlotSeats(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[]): Promise<SeasonSlotSeats> {
     const problem = seasonSeatChangeProblem(data, changes);
@@ -161,13 +159,9 @@ export class BracketSeatService {
     const teams: BracketSeatTeam[] = changes.map((change) => ({ seatId: change.seatId, participantId: change.participantId }));
     const seats = withSeatTeams(data.seats, teams);
     const event = data.event;
-    if (event === null) {
-      await this.deps.seats.setTeams(teams);
-    } else {
+    await this.deps.seats.setTeams(teams);
+    if (event !== null) {
       const field = await this.deps.field.findBySportEvent(event.id);
-      const seated = new Set(seats.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId])));
-      const unseated = new Set(data.seats.flatMap((seat) => (seat.participantId === null || seated.has(seat.participantId) ? [] : [seat.participantId])));
-      await this.deps.seats.setTeams(teams, fieldSeedsOf(seats, field, unseated));
       const eventSeats = await this.deps.seats.findForEvent(event.id);
       const empty = eventSeats === null ? 0 : eventSeats.seats.filter((seat) => seat.participantId === null).length;
       await this.followEmptySeats({ id: event.id, sportLeagueId: data.sportLeagueId }, field.length > 0 ? empty : 0);
@@ -189,18 +183,6 @@ export class BracketSeatService {
     }
     await this.deps.findings.raise([{ ...subject, severity: ProviderSyncFindingSeverity.WARNING, providerId: null, providerValue: null, providerValueName: null }]);
   }
-}
-
-/**
- * The field seeds the seats give: each seated team's row its seat's seed, and each row of an
- * `unseated` team (one that just lost its seat) none; only the rows whose seed changes.
- */
-function fieldSeedsOf(seats: readonly BracketSeat[], field: readonly SeatFieldRow[], unseated: ReadonlySet<string> = new Set()): FieldSeed[] {
-  const seedOf = new Map(seats.flatMap((seat) => (seat.participantId === null ? [] : [[seat.participantId, seat.seed] as const])));
-  return field.flatMap((row) => {
-    const seed = seedOf.get(row.participantId) ?? (unseated.has(row.participantId) ? null : undefined);
-    return seed === undefined || seed === (row.seedNumber ?? null) ? [] : [{ sportEventParticipantId: row.id, seedNumber: seed }];
-  });
 }
 
 function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {

@@ -7,7 +7,7 @@
  */
 
 import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, FieldSeed, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import { ProviderPlayoffSeeds, SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
@@ -65,19 +65,14 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     };
   }
 
-  async setTeams(teams: readonly BracketSeatTeam[], seeds: readonly FieldSeed[] = []): Promise<void> {
-    if (teams.length === 0 && seeds.length === 0) return;
+  async setTeams(teams: readonly BracketSeatTeam[]): Promise<void> {
+    if (teams.length === 0) return;
     const seasonTeamIdOf = await this.seasonTeamIds(teams);
     // A seat's team is unique on its Season slot, so a swap of two teams clears both before setting either.
     await this.prisma.$transaction([
-      ...(teams.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null } })]),
+      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null } }),
       // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync
       ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team) } })])),
-      // poolmaster-allow-query-in-loop: one update per distinct seed, a bracket's seeds at most
-      ...[...new Set(seeds.map((seed) => seed.seedNumber))].map((seedNumber) => this.prisma.sportEventParticipant.updateMany({
-        where: { id: { in: seeds.filter((seed) => seed.seedNumber === seedNumber).map((seed) => seed.sportEventParticipantId) } },
-        data: { seedNumber },
-      })),
     ]);
   }
 
