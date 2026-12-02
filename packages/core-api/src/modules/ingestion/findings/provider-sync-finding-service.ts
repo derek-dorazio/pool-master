@@ -15,6 +15,7 @@ import {
   ProviderSyncRunStatus,
   providerCodeOfSourceId,
   providerSyncFindingActions,
+  providerSyncFindingSubjectMismatch,
   type ProviderSettings,
   type ProviderSyncFinding,
   type ProviderSyncFindingRaise,
@@ -33,6 +34,14 @@ export class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'ProviderSyncFindingError';
+  }
+}
+
+/** A raise whose own-row subject columns do not fit its kind (#2347): a bug in the code raising it. */
+class ProviderSyncFindingSubjectError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProviderSyncFindingSubjectError';
   }
 }
 
@@ -73,9 +82,17 @@ export class ProviderSyncFindingService {
     return this.deps.now?.() ?? new Date();
   }
 
-  /** Raises the sync's findings, deduplicated per kind and subject; an ERROR that opens is logged for the alarm. */
+  /**
+   * Raises the sync's findings, deduplicated per kind and subject; an ERROR that opens is logged
+   * for the alarm. A raise whose own-row subject does not fit its kind (#2347) is a bug in the
+   * raising code, and none of the batch is written.
+   */
   async raise(raises: readonly ProviderSyncFindingRaise[]): Promise<void> {
     if (raises.length === 0) return;
+    for (const raise of raises) {
+      const mismatch = providerSyncFindingSubjectMismatch(raise);
+      if (mismatch !== null) throw new ProviderSyncFindingSubjectError(mismatch);
+    }
     const opened = await this.deps.repository.raise(raises, this.now());
     for (const finding of opened) {
       if (finding.severity === ProviderSyncFindingSeverity.ERROR) {
@@ -327,11 +344,11 @@ export class ProviderSyncFindingService {
 
   /**
    * An app check on a league no longer finds what it raised (#2028): the league's OPEN findings of
-   * the kind resolve, but those with one of `exceptProviderValues`, in one statement. Returns how
-   * many did.
+   * the kind resolve, but those about one of `exceptParticipantIds` (#2347), in one statement.
+   * Returns how many did.
    */
-  async resolveOfLeague(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptProviderValues: readonly string[] }): Promise<number> {
-    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueId: input.sportLeagueId, exceptProviderValues: input.exceptProviderValues }, this.now());
+  async resolveOfLeague(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptParticipantIds: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueId: input.sportLeagueId, exceptParticipantIds: input.exceptParticipantIds }, this.now());
   }
 
   /**

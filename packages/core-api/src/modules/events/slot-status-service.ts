@@ -53,8 +53,8 @@ export class SlotStatusService {
 
   /**
    * Recomputes each Season slot of the event from its Matches, and writes each one that moved. A
-   * COMPLETED slot whose Matches no longer complete it stays COMPLETED and raises the event's
-   * SLOT_CHANGED_AFTER_COMPLETED finding, one per event however many of its slots changed. An event
+   * COMPLETED slot whose Matches no longer complete it stays COMPLETED and raises its own
+   * SLOT_CHANGED_AFTER_COMPLETED finding, one per slot (#2347), with the event. An event
    * whose automatic lifecycle is off holds its slots too: a root admin moves them by hand, and
    * no SLOT_CHANGED_AFTER_COMPLETED is raised for it, since the admin is in charge of its slots.
    */
@@ -68,7 +68,7 @@ export class SlotStatusService {
         { sportEventId, seasonSlotIds: changedAfterCompleted.map((slot) => slot.seasonSlotId) },
         'Kept completed slots COMPLETED although their Matches changed; raised a finding for a root admin',
       );
-      await this.deps.findings.raise([{
+      await this.deps.findings.raise(changedAfterCompleted.map((slot) => ({
         kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
         severity: ProviderSyncFindingSeverity.WARNING,
         sportLeagueId: event.sportLeagueId,
@@ -76,7 +76,8 @@ export class SlotStatusService {
         providerId: null,
         providerValue: null,
         providerValueName: null,
-      }]);
+        seasonSlotId: slot.seasonSlotId,
+      })));
     }
     let changedCount = 0;
     for (const slot of slots) {

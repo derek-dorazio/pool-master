@@ -84271,7 +84271,7 @@
             "additionalProperties": false
           },
           "providerValue": {
-            "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none.",
+            "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
             "type": [
               "string",
               "null"
@@ -84298,6 +84298,79 @@
               "BOX_SCORES",
               null
             ]
+          },
+          "participant": {
+            "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "seasonSlot": {
+            "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "slotKind": {
+                "type": "string",
+                "enum": [
+                  "WEEK",
+                  "PLAY_IN",
+                  "ROUND_OF_64",
+                  "ROUND_OF_32",
+                  "ROUND_OF_16",
+                  "QUARTERFINAL",
+                  "SEMIFINAL",
+                  "THIRD_PLACE",
+                  "FINAL",
+                  "TOURNAMENT"
+                ],
+                "description": "What kind of slot it is, for the word a screen shows when it has no name."
+              },
+              "weekNumber": {
+                "description": "For a WEEK slot, its week; null otherwise.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slotKind",
+              "weekNumber"
+            ],
+            "additionalProperties": false
           },
           "waiveNote": {
             "description": "Why it was waived; set only while WAIVED.",
@@ -84378,6 +84451,8 @@
           "providerValue",
           "providerValueName",
           "syncKind",
+          "participant",
+          "seasonSlot",
           "waiveNote",
           "firstSeenAt",
           "lastSeenAt",
@@ -84699,7 +84774,7 @@
                   "additionalProperties": false
                 },
                 "providerValue": {
-                  "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none.",
+                  "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
                   "type": [
                     "string",
                     "null"
@@ -84726,6 +84801,79 @@
                     "BOX_SCORES",
                     null
                   ]
+                },
+                "participant": {
+                  "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "seasonSlot": {
+                  "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "slotKind": {
+                      "type": "string",
+                      "enum": [
+                        "WEEK",
+                        "PLAY_IN",
+                        "ROUND_OF_64",
+                        "ROUND_OF_32",
+                        "ROUND_OF_16",
+                        "QUARTERFINAL",
+                        "SEMIFINAL",
+                        "THIRD_PLACE",
+                        "FINAL",
+                        "TOURNAMENT"
+                      ],
+                      "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                    },
+                    "weekNumber": {
+                      "description": "For a WEEK slot, its week; null otherwise.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slotKind",
+                    "weekNumber"
+                  ],
+                  "additionalProperties": false
                 },
                 "waiveNote": {
                   "description": "Why it was waived; set only while WAIVED.",
@@ -84806,6 +84954,8 @@
                 "providerValue",
                 "providerValueName",
                 "syncKind",
+                "participant",
+                "seasonSlot",
                 "waiveNote",
                 "firstSeenAt",
                 "lastSeenAt",
@@ -84980,7 +85130,7 @@
                 "additionalProperties": false
               },
               "providerValue": {
-                "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none.",
+                "description": "What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.",
                 "type": [
                   "string",
                   "null"
@@ -85007,6 +85157,79 @@
                   "BOX_SCORES",
                   null
                 ]
+              },
+              "participant": {
+                "description": "Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "seasonSlot": {
+                "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "slotKind": {
+                    "type": "string",
+                    "enum": [
+                      "WEEK",
+                      "PLAY_IN",
+                      "ROUND_OF_64",
+                      "ROUND_OF_32",
+                      "ROUND_OF_16",
+                      "QUARTERFINAL",
+                      "SEMIFINAL",
+                      "THIRD_PLACE",
+                      "FINAL",
+                      "TOURNAMENT"
+                    ],
+                    "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                  },
+                  "weekNumber": {
+                    "description": "For a WEEK slot, its week; null otherwise.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "slotKind",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
               },
               "waiveNote": {
                 "description": "Why it was waived; set only while WAIVED.",
@@ -85087,6 +85310,8 @@
               "providerValue",
               "providerValueName",
               "syncKind",
+              "participant",
+              "seasonSlot",
               "waiveNote",
               "firstSeenAt",
               "lastSeenAt",

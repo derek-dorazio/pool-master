@@ -24,6 +24,8 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     providerValue: 'golfer-9',
     providerValueName: null,
     syncKind: null,
+    participant: null,
+    seasonSlot: null,
     waiveNote: null,
     firstSeenAt: AT,
     lastSeenAt: AT,
@@ -62,6 +64,15 @@ describe('toProviderSyncFindingDto', () => {
       statusChangedBy: { id: '9d4fce2c-9e4c-4a5c-9b87-6dac2c7c8f54', displayName: 'Ada Admin' },
       actions: ['REOPEN'],
     });
+  });
+
+  it('sends a finding\'s own team and Season slot by id and name, with the slot\'s kind and week', () => {
+    const team = { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'Kansas City Chiefs' };
+    const slot = { id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e', name: 'Week 5', slotKind: 'WEEK', weekNumber: 5 };
+    const dto = toProviderSyncFindingDto(finding({ participant: team, seasonSlot: slot as ProviderSyncFinding['seasonSlot'] }));
+
+    expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
+    expect(dto).toMatchObject({ participant: team, seasonSlot: slot });
   });
 });
 

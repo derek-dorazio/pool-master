@@ -25,7 +25,6 @@ export interface RatingRosterRow {
   rosterRowId: string;
   participantId: string;
   teamParticipantId: string;
-  teamName: string;
   baselineRating: number;
   /** As stored now, so only a changed rating is written. */
   rating: number | null;

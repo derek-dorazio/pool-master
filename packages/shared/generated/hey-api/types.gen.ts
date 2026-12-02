@@ -35875,7 +35875,7 @@ export type ProviderSyncFindingDto = {
         name: string;
     } | null;
     /**
-     * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none.
+     * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
      */
     providerValue: string | null;
     /**
@@ -35886,6 +35886,31 @@ export type ProviderSyncFindingDto = {
      * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
      */
     syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+    /**
+     * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.
+     */
+    participant: {
+        id: string;
+        name: string;
+    } | null;
+    /**
+     * Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.
+     */
+    seasonSlot: {
+        id: string;
+        /**
+         * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+         */
+        name: string | null;
+        /**
+         * What kind of slot it is, for the word a screen shows when it has no name.
+         */
+        slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+        /**
+         * For a WEEK slot, its week; null otherwise.
+         */
+        weekNumber: number | null;
+    } | null;
     /**
      * Why it was waived; set only while WAIVED.
      */
@@ -36036,7 +36061,7 @@ export type ProviderSyncFindingListResponse = {
             name: string;
         } | null;
         /**
-         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none.
+         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
          */
         providerValue: string | null;
         /**
@@ -36047,6 +36072,31 @@ export type ProviderSyncFindingListResponse = {
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */
         syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+        /**
+         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.
+         */
+        participant: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.
+         */
+        seasonSlot: {
+            id: string;
+            /**
+             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+             */
+            name: string | null;
+            /**
+             * What kind of slot it is, for the word a screen shows when it has no name.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * For a WEEK slot, its week; null otherwise.
+             */
+            weekNumber: number | null;
+        } | null;
         /**
          * Why it was waived; set only while WAIVED.
          */
@@ -36132,7 +36182,7 @@ export type ProviderSyncFindingResponse = {
             name: string;
         } | null;
         /**
-         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none.
+         * What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.
          */
         providerValue: string | null;
         /**
@@ -36143,6 +36193,31 @@ export type ProviderSyncFindingResponse = {
          * The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
          */
         syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES' | null;
+        /**
+         * Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.
+         */
+        participant: {
+            id: string;
+            name: string;
+        } | null;
+        /**
+         * Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.
+         */
+        seasonSlot: {
+            id: string;
+            /**
+             * The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.
+             */
+            name: string | null;
+            /**
+             * What kind of slot it is, for the word a screen shows when it has no name.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * For a WEEK slot, its week; null otherwise.
+             */
+            weekNumber: number | null;
+        } | null;
         /**
          * Why it was waived; set only while WAIVED.
          */
