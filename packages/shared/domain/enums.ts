@@ -2367,6 +2367,8 @@ export const EmailTemplateKey = {
   LEAGUE_PLAN_PREVIEW_ENDING: 'LEAGUE_PLAN_PREVIEW_ENDING',
   /** A postponement took a live contest back to open before the event's new start, for the league (#1808). */
   CONTEST_REOPENED: 'CONTEST_REOPENED',
+  /** A root admin re-settled a slot of a contest after a result was corrected, for the league's commissioners (18.B). */
+  CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
 } as const;
 export type EmailTemplateKey = (typeof EmailTemplateKey)[keyof typeof EmailTemplateKey];
 /** No natural order: A to Z by its display strings. */
@@ -2478,6 +2480,14 @@ export const BackgroundJobType = {
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
   /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */
   SETTLE_CONTEST: 'SETTLE_CONTEST',
+  /** A root admin's Re-settle of one Season slot (18.B): queues a re-settle job for each contest covering it, and the job that closes its findings. */
+  RESETTLE_SLOT_CONTESTS: 'RESETTLE_SLOT_CONTESTS',
+  /** Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners (18.B). */
+  RESETTLE_CONTEST: 'RESETTLE_CONTEST',
+  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again every 10 minutes until then (18.B). */
+  CLOSE_RESETTLED_SLOT_FINDINGS: 'CLOSE_RESETTLED_SLOT_FINDINGS',
+  /** Queues "Results corrected" to the commissioners of one contest a Re-settle changed (18.B). */
+  CONTEST_RESULTS_CORRECTED_EMAILS: 'CONTEST_RESULTS_CORRECTED_EMAILS',
   /** Settles the squares contests played on one game once the game is decided (#711). */
   SETTLE_GAME_CONTESTS: 'SETTLE_GAME_CONTESTS',
   /** Rebuilds the stored live leaderboards of one event's contests, or of one contest (#1463). */

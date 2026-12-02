@@ -138,6 +138,11 @@ function world({
       recorded.push({ contestId: recording.id, settledAt, positions: standings.map((row) => row.position), statusThen: contestOf(recording.id).status, ranked });
       return standings.length;
     },
+    corrected: [] as Array<{ contestId: string; settledAt: Date; positions: Array<number | null> }>,
+    correctContest: async (correcting: Contest, settledAt: Date) => {
+      championship.corrected.push({ contestId: correcting.id, settledAt, positions: standings.map((row) => row.position) });
+      return standings.length;
+    },
   };
 
   const settledReads = mockFn<ContestEntrySlotStandingRepository['findSlotsSettled']>(async (slots) =>
@@ -392,6 +397,40 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true });
     expect(w.slotStandings).toEqual([]);
+  });
+});
+
+describe('ContestSettlementService.resettleContest — a slot settled again after a correction (18.B)', () => {
+  const CORRECTED_AT = new Date('2026-04-20T12:00:00.000Z');
+
+  it('rewrites the frozen standings and totals of a COMPLETED contest from the corrected scores, corrects its championship finishes and keeps it COMPLETED without moving it', async () => {
+    const w = world();
+    w.finish(SLOT);
+    await settle(w);
+    w.fields.set(MASTERS, [golfer('sep-m1', -1), golfer('sep-m2', -6)]);
+    const movesBefore = w.moves.length;
+
+    const summary = await w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: CORRECTED_AT });
+
+    expect(frozenRows(w.slotStandings)).toEqual([['entry-a', -1, 2], ['entry-b', -6, 1]]);
+    expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position])).toEqual([['entry-a', -1, 2], ['entry-b', -6, 1]]);
+    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
+    expect(w.moves).toHaveLength(movesBefore);
+    expect(w.championship.corrected).toEqual([{ contestId: 'majors', settledAt: CORRECTED_AT, positions: [2, 1] }]);
+    expect(w.recorded.map((row) => row.contestId)).toEqual(['majors']);
+    expect(summary).toMatchObject({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: false });
+  });
+
+  it('freezes nothing again on a slot the contest does not cover, its places standing, and settles nothing for a contest that is gone', async () => {
+    const w = world();
+    w.finish(SLOT);
+    await settle(w);
+    w.fields.set(MASTERS, [golfer('sep-m1', -1), golfer('sep-m2', -6)]);
+
+    await expect(w.service.resettleContest('majors', { seasonSlotId: 'another-slot', settleAt: CORRECTED_AT })).resolves.toMatchObject({ slotsSettled: 0 });
+    expect(frozenRows(w.slotStandings)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.championship.corrected.map((row) => row.positions)).not.toContainEqual([2, 1]);
+    await expect(w.service.resettleContest('gone', { seasonSlotId: SLOT, settleAt: CORRECTED_AT })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
   });
 });
 

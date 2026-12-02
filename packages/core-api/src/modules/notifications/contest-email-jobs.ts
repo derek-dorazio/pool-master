@@ -18,9 +18,11 @@ import { readFinalStandings, type FinalStandingsReadDeps } from '../contests/fin
 import { ContestEventChangeKind } from '../email/system-email-templates';
 import type { ContestNotices } from './contest-notices';
 import { contestClosesAt } from './contest-summary';
+import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
   ContestEventChangedEmailsJobPayload,
   ContestReopenedEmailsJobPayload,
+  ContestResultsCorrectedEmailsJobPayload,
   ContestSettledEmailsJobPayload,
   ContestStartedEmailsJobPayload,
 } from './contest-email-job-requests';
@@ -31,7 +33,7 @@ export interface ContestEmailJobDeps {
   finalStandings: FinalStandingsReadDeps;
   /** The event's games, for a squares grid's cutoff: a reopened contest is checked against its computed start (#2015). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
-  notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened'>;
+  notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -67,6 +69,20 @@ export class ContestEmailJobs {
       return NOTHING_SENT;
     }
     return { changedCount: await this.deps.notices.contestSettled(contest, await readFinalStandings(this.deps.finalStandings, contest)) };
+  }
+
+  /**
+   * "Results corrected" for one contest a Re-settle changed (18.B), naming the slot re-settled as
+   * the contest covers it. A contest gone, or no longer covering the slot, has nothing to tell.
+   */
+  async contestResultsCorrected(payload: ContestResultsCorrectedEmailsJobPayload): Promise<BackgroundJobOutcome> {
+    const contest = await this.deps.contests.findById(payload.contestId);
+    const slot = contest?.coveredSlots.find((covered) => covered.seasonSlotId === payload.seasonSlotId);
+    if (!contest || slot === undefined) {
+      this.skipped('email.contestResultsCorrected.skipped', payload.contestId, 'Skipped the results corrected email because its contest is gone or no longer covers the slot');
+      return NOTHING_SENT;
+    }
+    return { changedCount: await this.deps.notices.contestResultsCorrected(contest, slotLabel(slot), payload.resettleJobId) };
   }
 
   /**

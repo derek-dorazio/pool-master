@@ -11,6 +11,7 @@
 import {
   rebuildChangedResultsLeaderboardsHandler,
   rebuildContestLeaderboardsHandler,
+  rebuildCorrectedContestLeaderboardsHandler,
   rebuildDecidedGameLeaderboardsHandler,
   rebuildEventLeaderboardsHandler,
   rebuildMovedContestLeaderboardsHandler,
@@ -23,6 +24,7 @@ import {
 } from '../player-ratings/rate-league-players-job';
 import { settleFinishedSlotContestsHandler } from '../contests/settle-slot-job-requests';
 import {
+  tellCommissionersResultsCorrectedHandler,
   tellLeagueContestReopenedHandler,
   tellLeagueContestSettledHandler,
   tellLeagueContestStartedHandler,
@@ -90,4 +92,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.PLAYER_FIELD_ROWS_WRITTEN]: [rateLeagueOnPlayerFieldRowsHandler],
   // A rating run that found Games unscored under the league's composite has them scored (#2028).
   [DomainEventType.PLAYER_RATINGS_WRITTEN]: [scoreUnscoredRatingGamesHandler, backfillRatingBoxScoresHandler],
+  // Each contest a root admin's Re-settle settles again (18.B) rebuilds its boards and tells its
+  // league's commissioners.
+  [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler],
 } as const satisfies DomainEventHandlerMap;

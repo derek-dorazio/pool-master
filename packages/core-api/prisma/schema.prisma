@@ -205,6 +205,7 @@ enum PrismaEmailTemplateKey {
   EMAIL_CHANGED
   LEAGUE_PLAN_PREVIEW_ENDING
   CONTEST_REOPENED
+  CONTEST_RESULTS_CORRECTED
 }
 
 enum PrismaEmailMessageStatus {
@@ -247,6 +248,10 @@ enum PrismaBackgroundJobType {
   BACKFILL_RATING_BOX_SCORES
   SETTLE_SLOT_CONTESTS
   SETTLE_CONTEST
+  RESETTLE_SLOT_CONTESTS
+  RESETTLE_CONTEST
+  CLOSE_RESETTLED_SLOT_FINDINGS
+  CONTEST_RESULTS_CORRECTED_EMAILS
 }
 
 enum PrismaBackgroundJobStatus {
@@ -1963,6 +1968,16 @@ model Contest {
   openedAt                 DateTime?           @map("opened_at") @db.Timestamptz
   /// Source: SYSTEM (the contest lifecycle's status moves). Write: UPDATED.
   endsAt                   DateTime?           @map("ends_at") @db.Timestamptz
+  /// When settlement completed the contest (18.B): its final standings and finishes were written
+  /// then. Null until it completes, and for contests completed before it was kept.
+  /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
+  settledAt                DateTime?           @map("settled_at") @db.Timestamptz
+  /// When a root admin's Re-settle last settled the contest again (18.B, ADR 0013): only the latest
+  /// is kept. A Re-settle's contest job skips a contest already re-settled at or after the Re-settle
+  /// began, and its findings close once every contest covering the slot has one at or after it.
+  /// Null for a contest never re-settled. The Re-settle itself is its jobs' rows.
+  /// Source: SYSTEM (the RESETTLE_CONTEST job). Write: UPDATED.
+  resettledAt              DateTime?           @map("resettled_at") @db.Timestamptz
   /// When the entry reminder sweep next looks at the contest (#1170): its next reminder's moment,
   /// the end of the quiet hours after it opened, or once its events or their times change. Null
   /// when no reminder is left; the sweep reads only contests whose moment has come.

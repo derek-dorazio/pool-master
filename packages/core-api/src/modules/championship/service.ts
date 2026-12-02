@@ -128,6 +128,32 @@ export class ChampionshipService {
     return written;
   }
 
+  /**
+   * Writes a re-settled contest's finishes again (18.B): the contest went final before, so its
+   * finishes are replaced from its places as now frozen, each keeping the time it first settled
+   * (`settledAt` when it placed nobody then). Answers how many it wrote.
+   */
+  async correctContest(contest: Pick<Contest, 'id' | 'leagueId' | 'cupWeight' | 'championshipYear'>, settledAt: Date, ranked: readonly RankedContestEntry[]): Promise<number> {
+    const league = await this.deps.leagues.findById(contest.leagueId);
+    if (league === null) {
+      this.deps.logger?.warn({ action: 'championship.correct.leagueMissing', data: { contestId: contest.id, leagueId: contest.leagueId } }, 'Championship finishes not corrected: the contest\'s league is gone');
+      return 0;
+    }
+    const written = await this.deps.finishes.replaceContestFinishes(contest.id, squadContestFinishes(ranked).map((finish) => ({
+      leagueId: contest.leagueId,
+      year: contest.championshipYear,
+      squadId: finish.squadId,
+      contestId: contest.id,
+      place: finish.place,
+      tiedCount: finish.tiedCount,
+      rankedEntryCount: finish.rankedEntryCount,
+      weight: contest.cupWeight,
+      points: cupFinishPoints(leaguePointsTable(league), finish, contest.cupWeight),
+    })), settledAt);
+    this.deps.logger?.info({ action: 'championship.correct', data: { contestId: contest.id, leagueId: contest.leagueId, year: contest.championshipYear, written } }, 'Rewrote a re-settled contest\'s championship finishes');
+    return written;
+  }
+
   /** One year of the league championship: its standings, medal tiles and progress. */
   async getYear(leagueId: string, year: number): Promise<ChampionshipYearView> {
     const cupName = await this.requireCupName(leagueId, year);

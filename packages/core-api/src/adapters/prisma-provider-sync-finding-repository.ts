@@ -125,6 +125,8 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     providerValue: providerValueWhere(filter),
     syncKind: filter.syncKind,
     ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
+    seasonSlotId: filter.seasonSlotId,
+    ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
   };
 }
 

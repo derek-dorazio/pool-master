@@ -25,6 +25,13 @@ export interface ProviderSyncFindingResolveFilter {
   exceptProviderValues?: readonly string[];
   /** Every participant but these (#2347): our own participants a check still finds. */
   exceptParticipantIds?: readonly string[];
+  /** The findings naming this Season slot (18.B): those a Re-settle of it corrects. */
+  seasonSlotId?: string;
+  /**
+   * Only the findings last seen before this moment (18.B): a Re-settle closes what was raised
+   * before it began, and a finding raised again while it ran stays open for the next one.
+   */
+  lastSeenBefore?: Date;
 }
 
 /** A sport league's OPEN findings of one severity, for the Sports page. */

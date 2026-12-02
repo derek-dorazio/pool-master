@@ -138,6 +138,22 @@ describe('background job table (#1440)', () => {
     });
   });
 
+  it('queues a waiting try again for its time with the attempt handed back and an earlier error cleared, and a stale claim cannot make it wait', async () => {
+    const jobs = repository();
+    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('waiting'), start: TEST_JOB_START });
+    const now = soonAfterQueued();
+    const [first] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
+    await jobs.markRetry(first, { runAt: now, error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
+    const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
+    const runAgainAt = new Date(now.getTime() + 10 * MINUTE);
+
+    await expect(jobs.markWaiting(claimed, { runAt: runAgainAt })).resolves.toBe(true);
+    await expect(jobs.markWaiting(claimed, { runAt: runAgainAt })).resolves.toBe(false);
+
+    const row = await getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: claimed.id } });
+    expect(row).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, runAt: runAgainAt, leaseUntil: null, lastError: null, errorType: null });
+  });
+
   it('lets a new job with the same dedupe key queue while the first waits to be retried', async () => {
     const jobs = repository();
     const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry-key'), dedupeKey: 'SYNC_EVENT_FIELD:retry-key', start: TEST_JOB_START };
