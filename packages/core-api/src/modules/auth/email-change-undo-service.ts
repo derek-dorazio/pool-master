@@ -69,6 +69,7 @@ export interface EmailChangeUndoServiceDeps {
   undosPerMinute?: number;
 }
 
+/** Owns the email-changed notice to the old address and its undo link. */
 export class EmailChangeUndoService {
   private readonly now: () => Date;
   private readonly undoLimiter: SlidingWindowRateLimiter;

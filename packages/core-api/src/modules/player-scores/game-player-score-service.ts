@@ -37,6 +37,7 @@ class GamePlayerScoreConflictError extends Error {
   }
 }
 
+/** The one writer of players' composite Game scores. */
 export class GamePlayerScoreService {
   constructor(private readonly deps: GamePlayerScoreServiceDeps) {}
 

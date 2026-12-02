@@ -33,7 +33,8 @@ import {
   ContestEntryStatus,
   ContestStatus,
   PickEmMode,
-  type PredictionVoidReason,
+  PredictionVoidReason,
+  type SportEventRoundSlot,
   ContestType,
   contestEntrySlotStatus,
   entrySlotOfEvent,
@@ -60,6 +61,7 @@ import {
   matchHomeAwayOf,
   type HomeAway,
 } from '@poolmaster/shared/domain';
+import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionChange,
@@ -104,7 +106,7 @@ export interface PredictionServiceDeps {
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents' | 'findMovedToSlots'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   participants: Pick<ParticipantRepository, 'findByIds'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
@@ -217,6 +219,8 @@ export interface VoidedGamePickView {
   /** The team picked; null when it is no longer in the event's field. */
   team: GamePickTeam | null;
   reason: PredictionVoidReason;
+  /** What the slot its game was moved to is called, "Week 15"; null for a postponed game. */
+  movedToSlotName: string | null;
 }
 
 export interface GamePicksSurvivorView {
@@ -360,6 +364,7 @@ function gameRow(
   };
 }
 
+/** Owns a prediction entry's game picks: reading the week, saving, clearing and submitting. */
 export class PredictionService {
   constructor(private readonly deps: PredictionServiceDeps) {}
 
@@ -898,6 +903,23 @@ export class PredictionService {
     };
   }
 
+  /** The entry's voided picks, each moved game's with the slot it moved to, in one read; its own team's only. */
+  private async voidedPicksView(context: WeekContext, team: (fieldId: string | null) => GamePickTeam | null): Promise<VoidedGamePickView[]> {
+    if (!context.ownEntry) return [];
+    const moved = context.voidedPredictions.filter((prediction) => prediction.void?.reason === PredictionVoidReason.GAME_MOVED);
+    const movedTo = moved.length === 0 ? new Map<string, SportEventRoundSlot>() : await this.deps.matches.findMovedToSlots(moved.map((prediction) => prediction.sportEventRoundMatchId));
+    return context.voidedPredictions.flatMap((prediction) => {
+      if (prediction.void === null) return [];
+      const slot = movedTo.get(prediction.sportEventRoundMatchId);
+      return [{
+        sportEventRoundMatchId: prediction.sportEventRoundMatchId,
+        team: team(prediction.sportEventParticipantId),
+        reason: prediction.void.reason,
+        movedToSlotName: slot === undefined ? null : slotLabel(slot),
+      }];
+    });
+  }
+
   private async buildView(context: WeekContext): Promise<GamePicksView> {
     const { contest, engine, sportEvent, window, openingRound, entry, games, now, ownEntry, field } = context;
     const team = await this.teamLookup(field);
@@ -956,13 +978,7 @@ export class PredictionService {
       points: everyPickShown ? score?.points ?? null : null,
       maxPossiblePoints: everyPickShown ? score?.maxPossiblePoints ?? null : null,
       games: viewGames,
-      voidedPicks: ownEntry
-        ? context.voidedPredictions.flatMap((prediction) => (prediction.void === null ? [] : [{
-          sportEventRoundMatchId: prediction.sportEventRoundMatchId,
-          team: team(prediction.sportEventParticipantId),
-          reason: prediction.void.reason,
-        }]))
-        : [],
+      voidedPicks: await this.voidedPicksView(context, team),
     };
   }
 

@@ -30,6 +30,7 @@ export interface MemberServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns league membership: roles and a member's lifecycle. */
 export class MemberService {
   private readonly membershipRepo: LeagueMembershipRepository;
   private readonly membershipTransaction: MembershipTransaction;

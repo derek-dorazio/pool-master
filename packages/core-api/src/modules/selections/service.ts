@@ -191,6 +191,10 @@ export interface SubmitEntryInput {
   actorUserId?: string;
 }
 
+/**
+ * Owns the selection room's two operations and their rules; picks are written through
+ * `ContestEntryPickService`.
+ */
 export class SelectionService {
   constructor(private readonly deps: SelectionServiceDeps) {}
 

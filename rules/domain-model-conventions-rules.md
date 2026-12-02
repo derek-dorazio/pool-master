@@ -1022,10 +1022,11 @@ never works one out from other data, however reliable the inference looks.
   seeds by a formula (1 v 8) rather than read; a bracket path guessed from the schedule; a
   winner taken from the higher score when the feed sends no result; a tiebreak applied by our
   code to decide a league's real standings.
-- **Instead:** read the feed where it sends the fact. Where it does not, the fact is a gap the
-  admin or a skill fills from the league's published source, and until it is filled the code
-  raises an open finding and holds whatever depends on it (a contest cannot release). It
-  never fills the gap with a guess.
+- **Instead:** read the feed where it sends the fact. Where it does not, the fact is a gap,
+  raised for review as a Feed question (*Feed fit* below). Where the answer is an entry (as it
+  is for seeds), the admin or a skill fills it from the league's published source, and until it
+  is filled the code raises an open finding and holds whatever depends on it (a contest cannot
+  release). It never fills the gap with a guess.
 - A league's own tiebreak rules, reseeding rules and play-in formats change between seasons
   and are applied by the league, not by us. An inference that matches this season is the bug
   that ships next season.
@@ -1042,6 +1043,41 @@ never works one out from other data, however reliable the inference looks.
   deleted by #2182. A seed is always set by a root admin: loaded with one press from a provider
   league whose `playoff_seeds` is `SENT` (NFL, WNBA `playoff_seed`), or keyed in or pasted
   through the `set-bracket-seeds` skill. No sync writes a seat.
+
+### Feed fit: right source or none, and a mismatch is raised, not bridged
+
+A provider's feed is shaped for the provider, not for PoolMaster. When the two do not fit, the
+temptation is to make the feed say what we need: read a trade from a box score, find a bracket
+by polling a schedule, call a game a bowl because of its date. Each such bridge works for the
+case it was written on and fails quietly on the next one. Several real defects came from this:
+playoff brackets looked for by polling every few hours for a once-a-year announcement, a trade
+inferred because a player's box score showed a new team, bowls and title games picked by date
+window.
+
+1. **Right source, or none.** Each fact comes from the feed endpoint that states it
+   explicitly: a roster from the roster endpoint, a result from the scores endpoint, a
+   transaction from a transactions endpoint. A fact is never inferred from a feed meant for
+   another fact (a trade from a box score), and a once-a-year event (a bracket announcement,
+   a schedule release) is never caught by polling for it.
+2. **Missing data is not a puzzle.** When no feed states a fact explicitly, it is not derived
+   from dates, order, names, counts or another table. The gap is raised for review as a Feed
+   question (`workflow-rules.md` §1 *Name the kind of every question*), with the options. An
+   entry by a root admin or a skill is one option, not the default answer; another provider,
+   another endpoint, or a change to what the product offers may be the better one.
+3. **A mismatch is surfaced, not bridged.** When the feed's shape does not fit the model (its
+   ids, its grouping, its idea of a season or a round), the work stops at that fact and raises
+   a Feed question naming the fact, what the feed sends and the options. It does not build a
+   translation layer of rules that make the feed look like the model.
+
+A plan or a ticket that needs a fact names the feed endpoint that states it, or names the gap
+and its question. A reviewer rejects a diff that derives a fact a feed does not state, or that
+reads it from an endpoint meant for something else, and asks for the Feed question instead.
+
+The same holds for a feature, not only a fact. An implementer building, or a reviewer
+reviewing, a feature that depends on data no source provides raises that as a Feed question
+before the feature ships, rather than shipping it to run on hand-entered or empty data. A
+contest scored against the spread, offered while no feed sends spreads, is the example: the
+option is turned off until a source exists.
 
 ### An admin entry draws its choices from data that exists before it
 

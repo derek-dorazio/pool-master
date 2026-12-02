@@ -172,6 +172,10 @@ export interface SportEventTierServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/**
+ * Owns a slot's tier set, valuations, tiers and prices; every contest-side reader goes through
+ * `getEffectiveTiersAndValuations`.
+ */
 export class SportEventTierService {
   constructor(private readonly deps: SportEventTierServiceDeps) {}
 

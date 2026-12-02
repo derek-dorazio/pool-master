@@ -20,6 +20,7 @@ export interface YearCloseResult {
   changedCount: number;
 }
 
+/** The one writer of a league's closed championship years; closes a year once, when it is over. */
 export class ChampionshipYearCloseService {
   private readonly now: () => Date;
 

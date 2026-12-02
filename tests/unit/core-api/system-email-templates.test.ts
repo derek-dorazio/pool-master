@@ -1225,6 +1225,19 @@ describe('the member contest emails\' header, contest card and places', () => {
     expect(cancelled.text).toContain('Event cancelled\nThe Masters (PGA Tour)\n');
   });
 
+  it('tells a guesser their slot\'s tiebreaker game changed, that their guess stays and when it closes, with no date under the event', () => {
+    const changed = renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', {
+      ...EMAIL_TEMPLATE_FIXTURES.CONTEST_EVENT_CHANGED,
+      contestName: 'Office Pick\'em',
+      change: { kind: ContestEventChangeKind.TIEBREAKER_GAME_CHANGED, slotName: 'Week 14', gameStartsAt: new Date('2027-12-13T01:20:00.000Z') },
+    }, UTC);
+
+    expect(changed.subject).toBe('New tiebreaker game: Week 14');
+    expect(changed.text).toContain('Tiebreaker game changed\nThe Masters (PGA Tour)\n');
+    expect(changed.text).toContain('The tiebreaker game for Week 14 in Office Pick\'em has changed.');
+    expect(changed.text).toContain('Your guess of the total score stays on your entry, and you can change it until it starts on Dec 13, 2027, 1:20 AM UTC.');
+  });
+
   it('counts down to a reminder\'s close in hours under a day and in days beyond, and shows the contest card with the entries so far', () => {
     const reminder = EMAIL_TEMPLATE_FIXTURES.CONTEST_ENTRY_REMINDER;
     const soon = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', reminder, UTC);

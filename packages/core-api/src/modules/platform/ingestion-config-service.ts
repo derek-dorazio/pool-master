@@ -63,6 +63,7 @@ export const INGESTION_SCHEDULE_SETTINGS = defineSettingsGroup<IngestionSchedule
   }),
 });
 
+/** Owns the ingestion schedule settings group the sync tick reads. */
 export class IngestionConfigService {
   constructor(
     private readonly settings: AppSettingsService,

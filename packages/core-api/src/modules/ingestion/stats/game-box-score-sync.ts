@@ -42,6 +42,10 @@ class GameBoxScoreSyncError extends Error {
   }
 }
 
+/**
+ * Reads some of a league's Games' box scores from its selected provider and hands them to the box
+ * score writer.
+ */
 export class GameBoxScoreSync {
   private readonly writer: GamePlayerStatWriter;
 

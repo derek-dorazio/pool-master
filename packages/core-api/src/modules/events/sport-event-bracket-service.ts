@@ -254,6 +254,7 @@ export interface SportEventBracketServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** Owns an event's bracket: its matches, their links and the reseed; read a bracket here. */
 export class SportEventBracketService {
   constructor(private readonly deps: SportEventBracketServiceDeps) {}
 

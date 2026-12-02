@@ -56,6 +56,7 @@ export class InvalidBackgroundJobPayloadError extends Error {
   }
 }
 
+/** The one way to queue a background job; checks the payload against its type's schema first. */
 export class BackgroundJobQueue {
   private runner?: { wake(): void };
 

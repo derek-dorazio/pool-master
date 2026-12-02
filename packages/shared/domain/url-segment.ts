@@ -6,6 +6,7 @@
  */
 export const URL_SEGMENT_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+/** Whether a value is a valid URL segment (`URL_SEGMENT_PATTERN`). */
 export function isUrlSegment(value: string): boolean {
   return URL_SEGMENT_PATTERN.test(value);
 }

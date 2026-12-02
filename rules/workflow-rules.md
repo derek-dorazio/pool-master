@@ -210,8 +210,10 @@ not tell what was being asked, and each answer moved further from the settled de
 - **One issue per question.** A question that needs a second kind to explain it is two
   questions; raise them separately, each with its own recommendation.
 - **Fix within the kind.** A timing issue is fixed by when or what fills the data; a feed
-  issue by an admin entry or a skill (`domain-model-conventions-rules.md` §17 *Real-world
-  facts are fed or entered, never inferred*); a logic issue in the code. None of them is
+  issue by the endpoint that states the fact, another source, an admin entry or a skill, or a
+  change to what is offered, whichever the owner chooses, never by an inference
+  (`domain-model-conventions-rules.md` §17 *Feed fit: right source or none, and a mismatch is
+  raised, not bridged*); a logic issue in the code. None of them is
   fixed by changing the model unless the question shows, as its own Model issue, that the
   model is wrong.
 - **The escalation format.** A question escalated to the owner gives, in this order:
@@ -267,6 +269,22 @@ for. Nothing here applies to a question the plan leaves open: that is asked as i
 To make the trace possible, a plan lists the settled decisions it builds on, each in a line
 (*Plan file structure*), and a decision the owner settles mid-epic is added to that list in
 the same turn.
+
+### Wide scans report; they file nothing
+
+A review sees one diff, so it cannot see a fact worked out in five places or a helper
+written three times; each copy looks fine on its own. Wide scans read the whole tree on a
+schedule (monthly, when an epic closes, or when the owner asks) to find what reviews let
+through. The `wide-scan` skill sequences them.
+
+- **The output is a findings document, and nothing else.** A scan changes no code and files
+  no ticket. The owner reads the findings and decides which become work; a finding the owner
+  defers stays in the next scan's report.
+- **Every finding is one issue of one kind** (*Name the kind of every question*), with the
+  real case that goes wrong, a fix in the same kind and a verdict (real defect, acceptable,
+  or already ticketed).
+- **A finding cites code, not memory.** Each one names the files and symbols it read; a
+  suspected finding that could not be traced is listed as untraced, not as a defect.
 
 ### Tracker conventions: scope of use
 
@@ -765,7 +783,9 @@ rationale, and the skill table, are in `AGENTS.md` *Task Skills*; the decision a
 alternatives it rejected are ADR-0008. What this section adds is the constraints on the
 files themselves.
 
-- Task skills live in `.claude/skills/<name>/SKILL.md` — one copy, no wrappers. There is no
+- Task skills live in `.claude/skills/<name>/SKILL.md` — one copy, no wrappers. A suite
+  skill (`wide-scan`) may keep one file per member beside its `SKILL.md`; those files obey
+  the same citation rule and `rules:check:skill-references` reads them too. There is no
   `personas/` tree, no `.agents/`, and no `.codex/`; the multi-runtime thin-pointer layout
   was retired along with the personas it carried.
 - A skill sequences work and names the traps. It cites policy as
@@ -854,10 +874,14 @@ Required local pre-push commands:
 3. `npm run test:coverage:service:unit`: the unit suite with the coverage threshold CI enforces
 4. `npm run test:service:functional-api`
 5. `npm run test:poolmaster:unit`
-6. `npm run test:coverage:service:integration`, then `npm run coverage:floors:check`: the
-   integration suite and the per-file repository floor. CI runs it in four shards and merges
-   them; one unsharded run gives the same per-file numbers (`docs/CI-AND-QUALITY-GATES.md`
-   *Repository coverage floor*).
+6. The integration files the change touches, not the whole suite: each changed or added
+   `*.integration.ts`, and the files that exercise a changed repository, service or route
+   (find them by searching `tests/integration` for the changed names). Run them with
+   `npm run test:integration -- <files>`. The full integration suite and
+   the repository coverage floor (`coverage:floors:check`) are CI's gate: it runs the suite in
+   four shards, which takes about an hour end to end when run serially on one machine
+   (`docs/CI-AND-QUALITY-GATES.md` *Repository coverage floor*). Run the whole suite locally
+   only when the owner asks.
 7. `npm run test:coverage:poolmaster:unit`
 8. `npm run rules:check` (it includes `rules:check:duplicates`, the web app copy detector)
 9. `npm run api:check`
@@ -888,7 +912,7 @@ Rules:
   build gets discovered in CI rather than before it.
 
 - Treat these as pre-push gates, not optional follow-up checks.
-- Do not rely on GitHub CI to discover basic lint, unit, or integration failures that could have been caught locally.
+- Do not rely on GitHub CI to discover basic lint, unit, or touched-file integration failures that could have been caught locally.
 - Do not push backend changes on a "likely green" assumption. The local gate
   must actually pass first.
 - Do not intentionally skip required backend gates and defer that validation to
@@ -901,7 +925,7 @@ Rules:
   otherwise explicitly accounted for, including failures caused by stale test
   infrastructure rather than production code.
 - For backend/service changes, the default is simple: no push until lint,
-  typecheck, unit and data integration (each with its coverage floor) and FAPI
+  typecheck, unit (with its coverage floor), the touched integration files and FAPI
   have passed locally. If API contracts changed, `api:refresh` and `api:validate`
   must also pass first.
 - Do not classify a slice as “frontend only” if it changes any shared or
@@ -914,6 +938,13 @@ Rules:
   - backend services that shape client-facing payloads
   Those slices are backend-impacting and must satisfy the full backend gate
   before push even if the user-facing feature is primarily in the webapp.
+- **The thread that pushed owns its PR's CI.** Because the full integration suite runs only
+  in CI, a red integration shard is expected now and then, and nobody else will notice it.
+  After every push the thread watches CI, by subscribing to the PR's activity or with a
+  check scheduled about 20 minutes later. When a job fails, it reads the failure and fixes it
+  straight away, without waiting to be told, pushes, and watches again. It reports the PR
+  green, or hands it to review, only once every job on the latest commit has passed. A PR is
+  never handed to review, or left alone, while CI is red or still running unchecked.
 - **The DB-backed lanes share one database.** Export `DATABASE_URL` before running
   them, run them one at a time (functional, then integration),
   and never two at once: concurrent lanes clean up each other's rows and fail in

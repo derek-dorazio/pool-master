@@ -23,6 +23,7 @@ export interface PickPreviewHandlers {
   previewGamePicks: (request: FastifyRequest<{ Params: LeagueParams; Body: GamePickPreviewRequest }>) => Promise<GamePickPreviewResponse>;
 }
 
+/** The pick preview route handlers; each calls the selection or prediction service. */
 export function createPickPreviewHandlers(selections: SelectionService, predictions: PredictionService): PickPreviewHandlers {
   return {
     previewRosterPicks: async (request) => toRosterPickPreviewResponse(await selections.previewLineup({

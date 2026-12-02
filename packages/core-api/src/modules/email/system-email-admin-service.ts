@@ -70,6 +70,7 @@ export interface SystemEmailAdminServiceOptions {
   now?: () => Date;
 }
 
+/** Reads the root admin's Notifications page and sends an admin a copy of a recent email. */
 export class SystemEmailAdminService {
   private readonly now: () => Date;
 

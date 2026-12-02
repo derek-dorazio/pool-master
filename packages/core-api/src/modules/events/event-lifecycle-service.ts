@@ -134,6 +134,10 @@ type ReopenPlan = ReadonlyMap<number, readonly string[]>;
 const ACTIVATABLE_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED];
 
 
+/**
+ * The one writer of `SportEvent.status`; every caller passes its actor, never its own copy of a
+ * transition.
+ */
 export class EventLifecycleService {
   /** The one writer of a contest's status (#1949), over this service's contests and handler map. */
   private readonly contestLifecycle: ContestLifecycle;

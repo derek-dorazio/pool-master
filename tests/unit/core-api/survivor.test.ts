@@ -575,7 +575,7 @@ describe('PredictionService — a survivor week', () => {
     const view = await context.predictions.getGamePicks(context.input('Alice'));
     expect(view.status).toBe(ContestEntryStatus.DRAFT);
     expect(view.games.map((game) => game.match.id)).toEqual([g6.id]);
-    expect(view.voidedPicks).toEqual([{ sportEventRoundMatchId: g5.id, team: expect.objectContaining({ participantId: context.team.Raiders }), reason: PredictionVoidReason.GAME_POSTPONED }]);
+    expect(view.voidedPicks).toEqual([{ sportEventRoundMatchId: g5.id, team: expect.objectContaining({ participantId: context.team.Raiders }), reason: PredictionVoidReason.GAME_POSTPONED, movedToSlotName: null }]);
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] });
     expect((await context.predictions.submitGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.SUBMITTED);
   });
