@@ -15,7 +15,8 @@
  * UNMAPPED_PARTICIPANT, as the roster sync's does. Only the players whose lines place are
  * rewritten, each to exactly the stats their line sends (#2340): a player whose line is refused, or
  * who has no line this time, keeps their stored rows, as a Game the feed sent no line for keeps
- * its rows. An empty answer is not a correction.
+ * its rows. An empty answer is not a correction. So a player line the feed later drops is kept:
+ * nothing here deletes a player's rows from a Game.
  *
  * A change to a Game a settled contest picking players covers is still written, the feed being the
  * truth, and raises one STATS_CHANGED_AFTER_SETTLEMENT warning per Game for a root admin to look
