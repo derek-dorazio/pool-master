@@ -67,6 +67,7 @@ import {
   type SyncSeasonSlot,
   EventGrouping,
   ProviderEventIdKind,
+  MatchFormat,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -545,7 +546,7 @@ export class SportEventService {
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: input.sportLeagueSeasonId,
           providerId: input.providerId,
-          plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt })),
+          plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt, matchFormat: slot.matchFormat })),
           unplayedSeasonSlotIds: unplayed.map((slot) => slot.seasonSlotId),
           sessionRounds: rounds,
         }));
@@ -1200,9 +1201,9 @@ function onlyOne(summaries: readonly SportEventAdminSummary[]): SportEventAdminS
 
 /**
  * A provider event as a new edition, with the provider's id for it (#2004), on the Season slots its
- * games matched (#2005): its dates are those slots', which are their games'. The rounds follow the
- * dates unless a round count is given, which falls back to sequential days, so `rounds` always
- * matches the rounds created.
+ * games matched (#2005): its dates are those slots', which are their games'. Its rounds are its
+ * sessions where it lists them, one per head-to-head slot (#2355), else the feed's round count on
+ * sequential days, so `rounds` always matches the rounds created.
  */
 function providerEdition(
   input: ProviderEventDetail & {
@@ -1211,8 +1212,8 @@ function providerEdition(
     sportLeagueSeasonId: string;
     providerId: string;
     rounds?: number;
-    /** The free slots its games matched, at least one, each with its games' span. */
-    plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
+    /** The free slots its games matched, at least one, each with its games' span and its definition's match format. */
+    plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date; matchFormat: MatchFormat }>;
     /** The other free slots of a one-event competition, which no game has reached yet; they date nothing. */
     unplayedSeasonSlotIds?: readonly string[];
     /** The sessions it plays as Rounds, numbered, for an event that lists sessions (#2045); at least one. */
@@ -1221,11 +1222,16 @@ function providerEdition(
 ): NewEdition {
   const dates = eventDatesFromSlots(input.plays);
   if (dates === null) throw new Error(`Provider event ${input.externalId} matched no slot.`);
+  // A head-to-head slot is one round of its event (#2355): two sides meet in it, so its model, not
+  // the feed, says how many rounds it is; an event over several slots has a round per slot.
+  const headToHead = input.plays.every((play) => play.matchFormat === MatchFormat.HEAD_TO_HEAD);
   const schedule = input.sessionRounds !== undefined
     ? input.sessionRounds.map(({ roundNumber, session }) => ({ roundNumber, scheduledDate: session.startsAt }))
-    : input.rounds === undefined
-      ? providerEventRoundSchedule(dates.startDate, dates.endDate)
-      : dailyRoundSchedule(input.rounds, dates.startDate);
+    : headToHead
+      ? dailyRoundSchedule(1, dates.startDate)
+      : input.rounds === undefined
+        ? providerEventRoundSchedule(dates.startDate, dates.endDate)
+        : dailyRoundSchedule(input.rounds, dates.startDate);
   return {
     event: {
       // A slate's id names none of our events (#2338): its events are found by their slots.

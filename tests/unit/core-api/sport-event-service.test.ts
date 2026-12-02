@@ -2,7 +2,7 @@ import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/ev
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, EventGrouping, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -352,6 +352,17 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.unmatched).toEqual([]);
     expect(result.created.map(({ event }) => ({ externalId: feedIdOf(event), sportLeagueSeasonId: event.sportLeagueSeasonId, rounds: event.roundCount })))
       .toEqual(slate.map(({ externalId }) => ({ externalId, sportLeagueSeasonId: IN_MEMORY_SEASON_ID, rounds: 4 })));
+  });
+
+  it('gives a one-slot head-to-head event whose feed states no round count one round, its slot, never a made-up four (#2355)', async () => {
+    const { store, service, sportLeague } = setup();
+    const bowl = providerEvent('cfb-2026-rose-bowl', 'Rose Bowl', null, new Date('2027-01-01T22:00:00.000Z'), new Date('2027-01-01T22:00:00.000Z'), ProviderEventIdKind.SEASON_SLATE);
+    const [slotId] = slotsFor(store, sportLeague, [bowl]);
+    store.slotMatchFormats.set(slotId, MatchFormat.HEAD_TO_HEAD);
+
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [bowl]));
+
+    expect(created.map(({ event }) => event.roundCount)).toEqual([1]);
   });
 
   it('puts each created event on the Season slot its code maps to, and gives the slot its games\' dates', async () => {
