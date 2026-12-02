@@ -86,6 +86,10 @@ They come from the owner's league-by-league template review of November 2026.
 - **A slate of one-off postseason games** (bowl games, conference title games): pick'em straight
   up and against the spread, each slate its own competition, so a bowl pick'em leaves out the
   CFP games.
+- **Against the spread is switched off until a feed sends spreads** (#2360): every setup scored
+  against the spread is seeded but inactive, since no provider sends a spread and a live league
+  can't depend on an admin typing one for every game. They are switched back on when a spread
+  feed is chosen.
 - **College football:** limit the weekly pick'em to ranked games, any game with a team ranked
   25 or better, which the commissioner can change.
 - **Survivor on a playoff:** one pick per round. Tennis gets no survivor. A bracket is the

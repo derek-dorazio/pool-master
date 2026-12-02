@@ -451,14 +451,20 @@ export class IngestionPersistence {
       // #384 — the field's own ranking wins. When the field gives none, the rank already on
       // the row stays rather than being blanked.
       const ranking = participant.ranking ?? existing?.ranking ?? null;
+      // A status is written only when the feed states one (#2356): omitted, the row keeps the one
+      // it has (a root admin's Withdrawn included), and a new row starts on the column's ACTIVE.
+      // A draft whose field is its placed games' teams is the exception: there being listed is the
+      // stated fact (the team plays one of its games), as being unlisted is the one it withdraws
+      // on, so a listed team is ACTIVE and a team whose game comes back returns.
+      const status = participant.status ?? (unlistedTeams === UnlistedTeams.WITHDRAW ? SportEventParticipantStatus.ACTIVE : undefined);
       const values = {
-        status: participant.status,
+        ...(status === undefined ? {} : { status }),
         ranking,
         oddsToWin: readEventScopedOddsToWin(participant, detail.externalId),
         seedNumber,
       };
       const before = existing ? normalizeSportEventParticipantRow(existing) : undefined;
-      const after = normalizeSportEventParticipantInput(values);
+      const after = normalizeSportEventParticipantInput({ ...values, status: values.status ?? existing?.status });
       return {
         participantId,
         participant,
@@ -588,7 +594,8 @@ function participantValues(participant: ProviderParticipant) {
     lastName: participant.lastName ?? null,
     nationality: participant.nationality ?? null,
     abbreviation: participant.abbreviation ?? null,
-    status: participant.status === SportEventParticipantStatus.ACTIVE ? ParticipantStatus.ACTIVE : ParticipantStatus.INACTIVE,
+    // Only a feed that states a status sets it (#2356); otherwise the stored one stays.
+    ...(participant.status === undefined ? {} : { status: participant.status === SportEventParticipantStatus.ACTIVE ? ParticipantStatus.ACTIVE : ParticipantStatus.INACTIVE }),
   };
 }
 
@@ -617,7 +624,7 @@ function resolveDisposition(
 }
 
 function normalizeSportEventParticipantInput(input: {
-  status: SportEventParticipantStatus;
+  status: SportEventParticipantStatus | undefined;
   ranking: number | null;
   oddsToWin: number | null;
   seedNumber: number | null;

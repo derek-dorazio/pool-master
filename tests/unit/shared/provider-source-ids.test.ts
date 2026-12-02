@@ -53,7 +53,7 @@ describe('where a synced event is read at its provider (#2004, #2338)', () => {
 });
 
 describe('the id a sync asks its provider by (#2338)', () => {
-  const scope = { providerSeasonId: '2027', providerSlotCodes: ['REG:5'] };
+  const scope = { providerSeasonId: '2027', slotCodes: [{ seasonSlotId: 'slot-REG:5', code: 'REG:5' }] };
 
   it('is the event\'s own id at the provider when it has one, whatever its scope', () => {
     expect(feedEventIdOf({ providerId: 'balldontlie', externalId: '1133' }, scope)).toBe('1133');
@@ -64,14 +64,16 @@ describe('the id a sync asks its provider by (#2338)', () => {
   });
 
   it('is none for an event with no own id and no slot code or Season id to read it by', () => {
-    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, providerSlotCodes: [] })).toBeNull();
+    expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, slotCodes: [] })).toBeNull();
     expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, { ...scope, providerSeasonId: null })).toBeNull();
     expect(feedEventIdOf({ providerId: 'balldontlie', externalId: null }, null)).toBeNull();
   });
 });
 
 describe('the sync kinds a root admin can run on an event now (#2234)', () => {
-  const synced = { syncProviderId: 'balldontlie' };
+  const now = new Date('2026-12-02T12:00:00.000Z');
+  const endedAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+  const synced = { syncProviderId: 'balldontlie', syncCorrectionHours: 72, endDate: endedAgo(1) };
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
@@ -79,12 +81,24 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     [SportEventStatus.IN_PROGRESS, ['FIELD', 'SCORES']],
     [SportEventStatus.COMPLETED, ['FIELD']],
     [SportEventStatus.CANCELLED, []],
-  ])('a synced %s event runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
-    expect(eventSyncKindsOf({ ...synced, status })).toEqual(kinds);
+  ])('a synced %s event an hour past its end runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
+    expect(eventSyncKindsOf({ ...synced, status }, now)).toEqual(kinds);
+  });
+
+  it('a completed event runs its field sync until its correction window closes, and none after it', () => {
+    const completed = { ...synced, status: SportEventStatus.COMPLETED };
+
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(72) }, now)).toEqual(['FIELD']);
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(73) }, now)).toEqual([]);
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(24 * 365) }, now)).toEqual([]);
+  });
+
+  it('a completed event with no stored end has no window to be within, so it runs no field sync', () => {
+    expect(eventSyncKindsOf({ ...synced, endDate: undefined, status: SportEventStatus.COMPLETED }, now)).toEqual([]);
   });
 
   it('an event no provider syncs, such as a test event, runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS })).toEqual([]);
+    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS }, now)).toEqual([]);
   });
 });
 

@@ -79,7 +79,7 @@ import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
-import { SYNC_PROVIDER_SELECT, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
+import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
@@ -360,7 +360,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
           slotMappings: {
             where: { matchType: PrismaSlotProviderMatchType.PROVIDER_CODE, slot: { seasonSlots: { some: { eventSlot: { sportEventId } } } } },
-            select: { providerValue: true },
+            select: { providerValue: true, slot: { select: { seasonSlots: { where: { eventSlot: { sportEventId } }, select: { id: true } } } } },
             orderBy: { providerValue: 'asc' },
           },
         } } } } } },
@@ -375,7 +375,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // A Season has one provider id per league mapping (the mappings' season and provider key).
       providerSeasonId: league.seasonMappings.at(0)?.providerSeasonId ?? null,
       eventGrouping: competition.eventGrouping,
-      providerSlotCodes: league.slotMappings.flatMap((slot) => (slot.providerValue === null ? [] : [slot.providerValue])),
+      // Each code with the event's Season slot of the definition it names (#2341).
+      slotCodes: league.slotMappings.flatMap(({ providerValue, slot }) => (providerValue === null ? [] : slot.seasonSlots.map((seasonSlot) => ({ seasonSlotId: seasonSlot.id, code: providerValue })))),
     };
   }
 
@@ -1618,6 +1619,7 @@ function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_E
   const synced = !isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
   const syncProviderId = synced ? syncProviderIdOf(row.sportLeagueSeason.sportLeague) : null;
   const syncProviderName = synced ? syncProviderNameOf(row.sportLeagueSeason.sportLeague) : null;
+  const syncCorrectionHours = synced ? syncCorrectionHoursOf(row.sportLeagueSeason.sportLeague) : null;
   return {
     id: row.id,
     providerMappings: row.providerMappings.map((mapping) => ({ providerCode: mapping.provider.code, providerName: mapping.provider.name, externalId: mapping.externalId })),
@@ -1641,6 +1643,7 @@ function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_E
     scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily,
     ...(syncProviderId !== null && { syncProviderId }),
     ...(syncProviderName !== null && { syncProviderName }),
+    ...(syncCorrectionHours !== null && { syncCorrectionHours }),
     autoLifecycleEnabled: row.autoLifecycleEnabled,
     ...(row.autoReleaseCheckedAt !== null && row.autoReleaseOutcome !== null && {
       autoReleaseCheck: { checkedAt: row.autoReleaseCheckedAt, outcome: row.autoReleaseOutcome, failedChecks: row.autoReleaseFailedChecks },
