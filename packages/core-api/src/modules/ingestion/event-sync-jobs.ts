@@ -63,7 +63,7 @@ export class EventSyncJobs {
    * the run its admin submitted; any other records a run of its own, as the schedule's or the
    * webhook's, and runs only while its provider runs here (and, for scores, while live scores are
    * on). An event gone, synced by no provider any more, or with neither an id at its provider nor
-   * Season slot codes to read it by, fails the job for good.
+   * a Season provider id to read it by, fails the job for good.
    */
   async run(kind: EventSyncKind, payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<BackgroundJobOutcome> {
     const event = await this.deps.sportEvents.findById(payload.sportEventId);
@@ -73,7 +73,7 @@ export class EventSyncJobs {
     // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
     const feedScope = await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId);
     const eventId = feedEventIdOf(feedRef, feedScope);
-    if (eventId === null) throw new PermanentBackgroundJobError(`Sport event ${event.id} has no id at its provider and no Season slot codes to read it by`);
+    if (eventId === null) throw new PermanentBackgroundJobError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by`);
     const scope = { sport: event.sport, providerId: feedRef.providerId, eventId };
     const feed = async () => this.deps.feeds.runEventSync({ ...scope, sportEventId: event.id, scope: feedScope, kinds: [kind] });
 

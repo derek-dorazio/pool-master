@@ -271,7 +271,11 @@
     "relinkProviderRefs": "#2338 (10h.1e): events of a Season's slate are found by their Season slots, never relinked by id",
     "namesGames": "#2349 (13b.2): the events sync writes no placed games; a root admin confirms a slot's games",
     "leftOver": "#2349 (13b.2): a rest-of-phase window places nothing by date; a game is placed only where it is confirmed",
-    "weeks.indexOf": "#2182 (10h.2e, #2341): an NFL postseason game's round is the slot its POST:n code maps to, never its week's place among the weeks played"
+    "weeks.indexOf": "#2182 (10h.2e, #2341): an NFL postseason game's round is the slot its POST:n code maps to, never its week's place among the weeks played",
+    "cfpScopeId": "#2182 (10h.2d): the CFP's season event is named by the vendor's season id and read by its scope's season",
+    "CfpScope": "#2182 (10h.2d): the event is read by its scope's season, never by an id",
+    "toCfpEvent": "#2182 (10h.2d): toNcaafSeasonEvent, the season's slate",
+    "ncaafSlateName": "#2182 (10h.2d): the slate name inside toNcaafSeasonEvent"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -303,7 +307,7 @@
   "championshipRound": 5,
   "parseNflScope": 0,
   "parsePlayoffsScope": 3,
-  "parseCfpScope": 3,
+  "parseCfpScope": 0,
   "parseEplScope": 0,
   "parseWorldCupScope": 3,
   "parseNcaaTournamentScope": 3,
@@ -543,5 +547,9 @@
   "relinkProviderRefs": 0,
   "namesGames": 0,
   "leftOver": 0,
-  "weeks.indexOf": 0
+  "weeks.indexOf": 0,
+  "cfpScopeId": 0,
+  "CfpScope": 0,
+  "toCfpEvent": 0,
+  "ncaafSlateName": 0
 }

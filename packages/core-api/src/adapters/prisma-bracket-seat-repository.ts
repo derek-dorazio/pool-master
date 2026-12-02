@@ -8,7 +8,7 @@
 
 import { PrismaParticipantType, type PrismaClient } from '@prisma/client';
 import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
-import { ProviderPlayoffSeeds, SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, ProviderPlayoffSeeds, SportEventStatus, type BracketSeat } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
@@ -40,7 +40,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
                   select: {
                     id: true,
                     pairing: true,
-                    definition: { select: { slotKind: true, sportLeagueCompetitionId: true } },
+                    definition: { select: { slotKind: true, sportLeagueCompetitionId: true, competition: { select: { fieldSource: true } } } },
                     bracketSeats: { select: SEAT_SELECT },
                   },
                 },
@@ -63,6 +63,8 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       rounds: slots.map(({ roundNumber, slot }) => ({ roundNumber, seasonSlotId: slot.id, slotKind: slot.definition.slotKind, pairing: slot.pairing })),
       seats: slots.flatMap(({ slot }) => slot.bracketSeats.map((seat) => seatOf(seat, slot.id))),
       seedGroups,
+      // An event never crosses competitions (#2154), so its slots' competitions agree.
+      fieldSource: slots.some(({ slot }) => slot.definition.competition.fieldSource === CompetitionFieldSource.SEATS) ? CompetitionFieldSource.SEATS : CompetitionFieldSource.FEED,
     };
   }
 
