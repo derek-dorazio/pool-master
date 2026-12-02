@@ -1,5 +1,6 @@
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { BackgroundJobType, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
@@ -1417,6 +1418,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(SlotStatusService, {}),
+      slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
     });
     return { store, service, sportLeague, notice, handlers };
@@ -1490,6 +1492,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(SlotStatusService, {}),
+      slotResettles: stubInstance(SlotResettleService, {}),
       slotGames: stubInstance(SeasonSlotGamesService, {}),
     });
     const countContests = jest.spyOn(context.sportEvents, 'countContests');

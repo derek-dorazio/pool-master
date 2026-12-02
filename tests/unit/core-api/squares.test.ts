@@ -112,7 +112,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   };
   const service = new SquaresService(serviceDeps);
   const deps = world.contestServiceDeps({ matches: games.matchRepo(), participants: games.participantRepo(), eventParticipants: games.fieldService() });
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContest: async () => 0 } });
+  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContest: async () => 0, correctContest: async () => 0 } });
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
   const updateGame = (changes: HomeAwayFields & Partial<SportEventRoundMatch>) => {
@@ -765,7 +765,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
       squares: context.squares.repo(),
-      championship: { recordContest },
+      championship: { recordContest, correctContest: async () => 0 },
       domainEvents: testDomainEvents({ queue: jobs }),
     });
     const completedAt = later(KICKOFF, 4);
@@ -855,7 +855,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
       squares: context.squares.repo(),
-      championship: { recordContest: async () => 0 },
+      championship: { recordContest: async () => 0, correctContest: async () => 0 },
     });
 
     await expect(settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) })).resolves.toBe(2);

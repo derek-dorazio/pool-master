@@ -138,6 +138,11 @@ function world({
       recorded.push({ contestId: recording.id, settledAt, positions: standings.map((row) => row.position), statusThen: contestOf(recording.id).status, ranked });
       return standings.length;
     },
+    corrected: [] as Array<{ contestId: string; settledAt: Date; positions: Array<number | null> }>,
+    correctContest: async (correcting: Contest, settledAt: Date) => {
+      championship.corrected.push({ contestId: correcting.id, settledAt, positions: standings.map((row) => row.position) });
+      return standings.length;
+    },
   };
 
   const settledReads = mockFn<ContestEntrySlotStandingRepository['findSlotsSettled']>(async (slots) =>

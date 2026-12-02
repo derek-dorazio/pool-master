@@ -30,6 +30,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contestSettled: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestSettled']>>(async () => 2),
     contestEventChanged: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestEventChanged']>>(async () => 2),
     contestReopened: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestReopened']>>(async () => 2),
+    contestResultsCorrected: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestResultsCorrected']>>(async () => 2),
   };
   const standings = [
     { contestEntryId: 'entry-2', position: 2, displayPosition: '2', totalScore: 1 },

@@ -16,7 +16,7 @@ const SlotResettleContestDtoSchema = z.object({
   yearClosed: z.boolean().describe('Whether its league has closed that championship year: its results stand, and Re-settle skips it.'),
 }).describe('A contest covering the slot, as Re-settle reaches it.');
 
-const SlotResettleResponseSchema = z.object({
+export const SlotResettleResponseSchema = z.object({
   seasonSlotId: z.uuid(),
   contests: z.array(SlotResettleContestDtoSchema).describe('Every contest covering the slot but a draft, by contest id; each with yearClosed false is settled again.'),
 }).describe('What a Re-settle of a Season slot reaches.');

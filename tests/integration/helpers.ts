@@ -139,6 +139,7 @@ import { SlotTiebreakerService } from '../../packages/core-api/src/modules/event
 import { PrismaSlotStatusRepository } from '../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { PrismaSeasonSlotResettleRepository } from '../../packages/core-api/src/adapters/prisma-season-slot-resettle-repository';
 import { SlotResettleService } from '../../packages/core-api/src/modules/events/slot-resettle-service';
+import type { ContestSettlementService } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { SlotStatusService } from '../../packages/core-api/src/modules/events/slot-status-service';
 import { PrismaProviderSyncFindingRepository } from '../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -235,6 +236,26 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
  */
 export function integrationEventLifecycle(prisma: PrismaClient = getAppPrisma()): EventLifecycleService {
   return createEventLifecycleService(prisma, { domainEvents: testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma) });
+}
+
+/**
+ * A root admin's Re-settle of a slot (18.B), as index.ts wires it: over the app's one settlement
+ * and the sync findings, its jobs on the integration queue.
+ */
+export function integrationSlotResettles(
+  prisma: PrismaClient = getAppPrisma(),
+  wiring: { settlement?: ContestSettlementService; domainEvents?: DomainEvents } = {},
+): SlotResettleService {
+  const jobs = integrationBackgroundJobs(prisma).queue;
+  const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: jobs });
+  return new SlotResettleService({
+    slots: new PrismaSlotStatusRepository(prisma),
+    resettles: new PrismaSeasonSlotResettleRepository(prisma),
+    settlement: wiring.settlement ?? createContestSettlementService(prisma, undefined, { domainEvents }),
+    findings: integrationSyncFindings(prisma),
+    domainEvents,
+    jobs,
+  });
 }
 
 /**
@@ -454,15 +475,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   // A root admin's slot action (#2013) over the app's own lifecycle and follow-ups, as index.ts wires it.
   const slotStatuses = integrationSlotStatuses(prisma, { eventLifecycle: eventLifecycleService, domainEvents });
   // A root admin's Re-settle of a slot (18.B) and its two jobs, through the one settlement, as index.ts wires it.
-  const slotResettles = new SlotResettleService({
-    slots: new PrismaSlotStatusRepository(prisma),
-    resettles: new PrismaSeasonSlotResettleRepository(prisma),
-    settlement: contestSettlement,
-    findings: integrationSyncFindings(prisma),
-    domainEvents,
-    jobs: backgroundJobs.queue,
-    logger: testApp.log,
-  });
+  const slotResettles = integrationSlotResettles(prisma, { settlement: contestSettlement, domainEvents });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),

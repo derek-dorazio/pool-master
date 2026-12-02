@@ -4,10 +4,11 @@
  * covering it is settled again through the one settlement path, and the slot's findings resolve.
  */
 import { expect } from '@jest/globals';
-import type { SlotResettleResponse } from '@poolmaster/shared/dto';
+import { SlotResettleResponseSchema } from '@poolmaster/shared/dto';
 import { ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
+import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { contestOnEvents } from '../../support/contest-rows';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -52,7 +53,7 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
 
     const res = await corrected.resettle();
     expect(res.statusCode).toBe(200);
-    expect(res.json<SlotResettleResponse>().contests).toEqual([expect.objectContaining({ contestId: corrected.contest.id, yearClosed: false })]);
+    expect(expectMatchesSchema(SlotResettleResponseSchema, res.json()).contests).toEqual([expect.objectContaining({ contestId: corrected.contest.id, yearClosed: false })]);
     await drainBackgroundJobs();
 
     const after = await corrected.settled();
@@ -155,7 +156,7 @@ describe('the Re-settle preview costs the same statements for 2 contests as for 
       route: 'GET /api/v1/events/{eventId}/slots/{seasonSlotId}/resettle',
       seed: seedContestsOnSlot,
       call: ({ eventId, seasonSlotId, admin }) => get(`/api/v1/events/${eventId}/slots/${seasonSlotId}/resettle`, admin),
-      rowsShown: (response) => response.json<SlotResettleResponse>().contests.length,
+      rowsShown: (response) => expectMatchesSchema(SlotResettleResponseSchema, response.json()).contests.length,
     });
   });
 });
