@@ -1,5 +1,3 @@
-/** Route handlers for squad owner invitations. */
-
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { SquadOwnerInvitationService } from './owner-invitation-service';
 import {

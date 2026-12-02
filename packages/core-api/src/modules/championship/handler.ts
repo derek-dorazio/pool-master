@@ -1,5 +1,3 @@
-/** Route handlers for the league championship and its calendar. */
-
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sendError } from '../../core/error-handler';
 import { toChampionshipCalendarResponse, toChampionshipDto, toChampionshipYearDto } from '../../mappers/championship.mapper';

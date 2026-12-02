@@ -1,5 +1,3 @@
-/** Route handlers for cups. */
-
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { CupSquadPointsQuery, ListCupsQuery } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';

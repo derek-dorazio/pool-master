@@ -1,8 +1,3 @@
-/**
- * Contest setup: a contest's configuration, its template, coverage and year limits. Every setup
- * path goes through `ContestManagementService`.
- */
-
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestConfigTemplateRepository,

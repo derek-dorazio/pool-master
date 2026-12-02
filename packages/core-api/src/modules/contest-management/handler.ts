@@ -1,5 +1,3 @@
-/** Route handlers for contest setup. */
-
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ContestConfigurationRequest, SetContestCoverageRequest, SetContestCupWeightRequest } from '@poolmaster/shared/dto';
 import { createRequestContextLogger } from '../../core/logger';

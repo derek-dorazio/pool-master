@@ -1,5 +1,3 @@
-/** Route handlers for squads. */
-
 import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from 'fastify';
 import type { TeamIconKey } from '@poolmaster/shared/domain';
 import { SquadNotFoundError, SquadOperationError } from './errors';

@@ -1,8 +1,3 @@
-/**
- * Squad owner invitations: an owner invites a co-owner or a replacement owner, and the invitee
- * accepts.
- */
-
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {

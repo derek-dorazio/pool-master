@@ -1,5 +1,3 @@
-/** Route handlers for league history and the year in review. */
-
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { GetSquadYearQuery, ListContestResultsQuery } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
