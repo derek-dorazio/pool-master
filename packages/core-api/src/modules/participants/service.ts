@@ -44,7 +44,6 @@ export interface UpdateParticipantInput {
   ranking?: number | null;
   status?: Participant['status'];
   injuryStatus?: InjuryStatus;
-  photoUrl?: string;
 }
 
 export interface SearchParticipantsInput {

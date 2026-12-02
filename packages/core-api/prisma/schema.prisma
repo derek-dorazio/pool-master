@@ -699,9 +699,6 @@ model User {
   /// How the account signs in. Sign-up sets EMAIL; no other path sets another value today.
   /// Source: SYSTEM (sign-up). Write: ONCE.
   authProvider UserAuthProvider? @map("auth_provider")
-  /// The sign-in provider's id for the account. No code writes it today; it stays null.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  authId       String?           @map("auth_id")
   /// Platform administrator. The platform always keeps at least one.
   /// Source: ADMIN (grant or revoke root admin). Write: UPDATED.
   isRootAdmin  Boolean           @default(false) @map("is_root_admin")
@@ -1750,11 +1747,6 @@ model Participant {
   /// HEALTHY at creation; no sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
   injuryStatus     Json                    @default("{\"status\": \"HEALTHY\"}") @map("injury_status")
-  /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
-  photoUrl         String?                 @map("photo_url")
-  /// No caller writes it (see the findings).
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  photoLastUpdated DateTime?               @map("photo_last_updated") @db.Timestamptz
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
   /// the one participant a provider-synced league takes without a feed id. It joins only a test
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.
@@ -2797,12 +2789,6 @@ model ContestEntryPick {
   entryId                 String   @map("entry_id") @db.Uuid
   /// Source: FK (SportEventParticipant; the member's pick, or the random draw's). Write: ONCE.
   sportEventParticipantId String   @map("sport_event_participant_id") @db.Uuid
-  /// No code writes it: a pick's tier is read from the field row's valuation (see the findings).
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  tier                    String?  @db.VarChar(50)
-  /// No code writes it: a pick's price is read from the field row's valuation (see the findings).
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  cost                    Decimal? @db.Decimal(12, 2)
   /// True for a random draw's picks.
   /// Source: SYSTEM. Write: ONCE.
   isAutoPicked            Boolean  @default(false) @map("is_auto_picked")
@@ -3216,16 +3202,6 @@ model SportEventRoundMatchGame {
   /// say NONE for home or away.
   /// Source: COPY (SportLeagueCompetitionSlot.isNeutralSite) | ADMIN (match edit, applied to every Game of the match). Write: UPDATED.
   isNeutralSite              Boolean           @default(false) @map("is_neutral_site")
-  /// Where the game is played (#2047): its arena or stadium, and its city. A series moves between
-  /// both sides' homes, so each Game has its own. Null until a feed sends one; a golf tournament's
-  /// course stays on its event. No writer sets it today.
-  /// PENDING REFACTOR #2348: the column is dropped (never written; no feed sends it). Do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  venue                      String?           @db.VarChar(500)
-  /// No writer sets it today.
-  /// PENDING REFACTOR #2348: the column is dropped (never written; no feed sends it). Do not copy or extend.
-  /// Source: UNKNOWN. Write: UNKNOWN.
-  location                   String?           @db.VarChar(500)
   /// Source: FEED (game status) | ADMIN (test slots). Write: SYNCED.
   status                     PrismaMatchStatus @default(SCHEDULED)
   /// When the game was last written COMPLETED; null for any other status. A match's and a
