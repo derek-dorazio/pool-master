@@ -1237,8 +1237,28 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     ]);
   }
 
+  async deleteMany(ids: readonly string[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    if (ids.length === 0) return;
+    const own = { sportEventParticipantId: { in: [...ids] } };
+    const entries = await this.prisma.sportEventParticipant.findMany({ where: { id: { in: [...ids] } }, select: { sportEventId: true } });
+    const fieldMatchIds = await readFieldMatchIds(this.prisma, [...new Set(entries.map((entry) => entry.sportEventId))]);
+    await this.prisma.$transaction([
+      // As `delete`: their sides in FIELD matches go with them; a head-to-head side still holds a row.
+      this.prisma.sportEventRoundMatchSide.deleteMany({ where: { ...own, sportEventRoundMatchId: { in: fieldMatchIds } } }),
+      this.prisma.sportEventParticipantStanding.deleteMany({ where: own }),
+      this.prisma.sportEventParticipant.deleteMany({ where: { id: { in: [...ids] } } }),
+      ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
+    ]);
+  }
+
   async countPicks(id: string): Promise<number> {
     return this.prisma.contestEntryPick.count({ where: { sportEventParticipantId: id } });
+  }
+
+  async findPicked(ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.contestEntryPick.findMany({ where: { sportEventParticipantId: { in: [...ids] } }, distinct: ['sportEventParticipantId'], select: { sportEventParticipantId: true } });
+    return rows.map((row) => row.sportEventParticipantId);
   }
 }
 

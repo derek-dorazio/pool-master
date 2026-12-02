@@ -1,3 +1,4 @@
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { testDomainEvents } from '../../support/domain-events';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
@@ -232,7 +233,7 @@ describe('IngestionPersistence', () => {
         id: 'sport-event-1',
         status,
         // A HEAD_TO_HEAD slot, so the event plays matches and a release locks its seeds (#2008).
-        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', providerMappings: [] } } }],
+        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] } } }],
         sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.BASKETBALL } } },
       },
       fieldRow: {
@@ -276,7 +277,7 @@ describe('IngestionPersistence', () => {
       linkedEvent: {
         id: 'sport-event-1',
         status: 'DRAFT',
-        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', providerMappings: [] } } }],
+        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] } } }],
         sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.BASKETBALL } } },
       },
       fieldRow: {
@@ -350,7 +351,7 @@ describe('IngestionPersistence', () => {
       const prisma = fieldSyncPrisma({
         externalId: 'golfer-01',
         eventRow: linkedRow(),
-        linkedEvent: { id: 'sport-event-1', status: 'SCHEDULED', slots: [{ seasonSlot: { definition: { matchFormat: 'FIELD', providerMappings: [{ matchType: 'DATE_WINDOW' }] }, placedGames: [] } }], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
+        linkedEvent: { id: 'sport-event-1', status: 'SCHEDULED', slots: [{ seasonSlot: { definition: { matchFormat: 'FIELD', competition: { fieldSource: 'FEED' }, providerMappings: [{ matchType: 'DATE_WINDOW' }] }, placedGames: [] } }], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
         fieldRow: null,
         createField,
       });
@@ -359,6 +360,23 @@ describe('IngestionPersistence', () => {
 
       expect(createField).not.toHaveBeenCalled();
       expect(result.value.sportEventParticipantsPersisted).toBe(0);
+    });
+
+    it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync no feed game, so the bracket is its seats\' (10h.2d)', async () => {
+      const createField = jest.fn().mockResolvedValue([]);
+      const domainEvents = new RecordingDomainEvents();
+      const prisma = fieldSyncPrisma({
+        externalId: 'golfer-01',
+        eventRow: linkedRow(),
+        linkedEvent: { id: 'sport-event-1', status: 'DRAFT', slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'SEATS' }, providerMappings: [{ matchType: 'DATE_WINDOW' }] }, placedGames: [] } }], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.FOOTBALL } } } },
+        fieldRow: null,
+        createField,
+      });
+
+      await new IngestionPersistence(asPrismaClient(prisma), domainEvents, fakeLogger()).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+
+      expect(createField).not.toHaveBeenCalled();
+      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games: [] }));
     });
 
     it('forgets it too when writing the field fails partway, since some rows may have been written', async () => {

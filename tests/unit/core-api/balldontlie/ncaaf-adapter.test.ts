@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { EventGrouping, ProviderGameState, Sport, type ProviderEventScope } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -64,6 +64,11 @@ const collegeRequests = (api: FakeBalldontlie) => api.requests
   .filter((request) => request.path.startsWith('/ncaaf/'))
   .map((request) => `${request.path}?${decodeURIComponent(request.query.toString())}`);
 
+/** A college football Season's event as the sync scopes it: the Season's provider id, and no slot codes. */
+const seasonScope = (providerSeasonId: string, providerLeagueCode = 'ncaaf'): ProviderEventScope => ({
+  providerLeagueCode, providerSeasonId, slotCodes: [], eventGrouping: EventGrouping.ONE_EVENT,
+});
+
 const gameIdsOf = (result: Awaited<ReturnType<BalldontlieAdapter['getLiveScores']>>) =>
   (result.category === 'GAME' ? result.games.map((game) => game.providerGameId) : []);
 
@@ -72,15 +77,15 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
   afterEach(() => restore?.());
 
   describe('getUpcomingEvents', () => {
-    it('lists each season\'s playoff starting in the range, reading only college football and each season\'s games by season', async () => {
+    it('lists each season\'s slate starting in the range under the vendor\'s season id, reading only college football and each season\'s games by season', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, { from: new Date('2025-06-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'ncaaf' });
 
       expect(events.map((event) => [event.externalId, event.name, event.status, event.providerLeagueCode])).toEqual([
-        ['ncaaf-2025-cfp', 'College football 2025 season', 'COMPLETED', 'ncaaf'],
-        ['ncaaf-2026-cfp', 'College football 2026 season', 'IN_PROGRESS', 'ncaaf'],
+        ['2025', 'College football 2025 season', 'COMPLETED', 'ncaaf'],
+        ['2026', 'College football 2026 season', 'IN_PROGRESS', 'ncaaf'],
       ]);
       expect(harness.api.requests.some((request) => request.path.startsWith('/nfl/'))).toBe(false);
       expect(collegeRequests(harness.api)).toEqual([
@@ -99,7 +104,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       expect(collegeRequests(harness.api)).toEqual([]);
     });
 
-    it('reads only the provider season it is asked for, whatever the clock says, every game of it a play for the sync to place by date window', async () => {
+    it('reads only the provider season it is asked for, whatever the clock says, every game of it a play with no code', async () => {
       const harness = setup(defaultRoutes, Date.UTC(2026, 0, 15));
       restore = harness.restore;
 
@@ -112,13 +117,13 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
   });
 
   describe('getEventDetails', () => {
-    it('gives a playoff with the teams its season\'s games have and no field size, since the field is the seeds placed on it', async () => {
+    it('reads an event by its scope\'s season, whatever id the event was made under, with the teams its season\'s games have and no field size', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('ncaaf-2025-cfp', null);
+      const detail = await harness.adapter.getEventDetails('ncaaf-2025-cfp', seasonScope('2025'));
 
-      expect(detail).toMatchObject({ externalId: 'ncaaf-2025-cfp', sport: Sport.FOOTBALL, status: 'COMPLETED' });
+      expect(detail).toMatchObject({ externalId: '2025', sport: Sport.FOOTBALL, status: 'COMPLETED' });
       expect(detail?.participants.map((team) => team.name)).toContain('Navy Midshipmen');
       expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?seasons[]=2025&per_page=100']);
     });
@@ -127,7 +132,23 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getEventDetails('ncaaf-2027-cfp', null)).resolves.toBeNull();
+      await expect(harness.adapter.getEventDetails('2027', seasonScope('2027'))).resolves.toBeNull();
+    });
+
+    it('reads no college football event by an id alone, since nothing parses a season out of an id', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      await expect(harness.adapter.getEventDetails('ncaaf-2025-cfp', null)).resolves.toBeNull();
+      expect(collegeRequests(harness.api)).toEqual([]);
+    });
+
+    it('reads a scope with no codes by season only for a league whose reader reads a whole Season, and never from another league: an NFL scope with no codes reads nothing, not even a golf tournament with that number', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      await expect(harness.adapter.getEventDetails('2025', seasonScope('2025', 'nfl'))).resolves.toBeNull();
+      expect(harness.api.requests).toEqual([]);
     });
   });
 
@@ -136,9 +157,9 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       const harness = setup(defaultRoutes, Date.UTC(2026, 11, 19, 3));
       restore = harness.restore;
 
-      const result = await harness.adapter.getLiveScores('ncaaf-2026-cfp', null);
+      const result = await harness.adapter.getLiveScores('2026', seasonScope('2026'));
 
-      expect(result).toMatchObject({ category: 'GAME', externalEventId: 'ncaaf-2026-cfp' });
+      expect(result).toMatchObject({ category: 'GAME', externalEventId: '2026' });
       expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?dates[]=2026-12-18&dates[]=2026-12-19&dates[]=2026-12-20&per_page=100']);
       expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.state]) : []).toEqual([
         ['6011', ProviderGameState.IN_PROGRESS],
@@ -152,7 +173,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       const harness = setup({ ...defaultRoutes, '/ncaaf/v1/games': pagedRoute(many) });
       restore = harness.restore;
 
-      const result = await harness.adapter.getLiveScores('ncaaf-2025-cfp', null);
+      const result = await harness.adapter.getLiveScores('2025', seasonScope('2025'));
 
       expect(gameIdsOf(result)).toHaveLength(101);
       expect(harness.api.requests).toHaveLength(2);

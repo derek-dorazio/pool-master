@@ -255,6 +255,7 @@ export function createSportEventServices(
   const seats = new BracketSeatService({
     seats: new PrismaBracketSeatRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
+    fieldWriter: createSportEventParticipantService(prisma, domainEvents, logger),
     findings,
     providerSeeds,
     logger,

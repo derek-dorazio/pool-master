@@ -4,7 +4,7 @@
  * league has them; a league a test made has none, so the builders add them here. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { EventGrouping, type LeaguePhase } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, EventGrouping, type LeaguePhase } from '@poolmaster/shared/domain';
 
 type LeagueDb = Pick<PrismaClient, 'sportLeaguePhase' | 'sportLeagueCompetition'>;
 type SeasonDb = Pick<PrismaClient, 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition'>;
@@ -25,7 +25,7 @@ export interface TestCompetition {
  */
 export async function competitionFor(
   prisma: LeagueDb,
-  input: { sportLeagueId: string; phase: LeaguePhase; code?: string; orderIndex?: number; isSynced?: boolean; eventGrouping?: EventGrouping },
+  input: { sportLeagueId: string; phase: LeaguePhase; code?: string; orderIndex?: number; isSynced?: boolean; eventGrouping?: EventGrouping; fieldSource?: CompetitionFieldSource },
 ): Promise<TestCompetition> {
   const { sportLeagueId, phase } = input;
   // createMany with skipDuplicates, then a read: two first uses can race safely.
@@ -38,7 +38,7 @@ export async function competitionFor(
   }
   const code = input.code ?? phase;
   await prisma.sportLeagueCompetition.createMany({
-    data: [{ sportLeagueId, sportLeaguePhaseId: phaseRow.id, leaguePhase: phase, code, orderIndex: input.orderIndex ?? 1, eventGrouping: input.eventGrouping ?? EventGrouping.ONE_EVENT }],
+    data: [{ sportLeagueId, sportLeaguePhaseId: phaseRow.id, leaguePhase: phase, code, orderIndex: input.orderIndex ?? 1, eventGrouping: input.eventGrouping ?? EventGrouping.ONE_EVENT, fieldSource: input.fieldSource ?? CompetitionFieldSource.FEED }],
     skipDuplicates: true,
   });
   const competition = await prisma.sportLeagueCompetition.findUniqueOrThrow({ where: { sportLeagueId_code: { sportLeagueId, code } }, select: { id: true } });

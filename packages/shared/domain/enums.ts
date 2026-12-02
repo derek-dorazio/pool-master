@@ -244,6 +244,19 @@ export const EventGroupingOrder = explicitOrder<EventGrouping>({
   [EventGrouping.EVENT_PER_SLOT]: 1,
 });
 
+/** Where a competition's field comes from (#2182, 10h.2d), in the order shown. */
+export const CompetitionFieldSource = {
+  /** The feed's teams are the field. */
+  FEED: 'FEED',
+  /** The teams seated on the competition's Season seats are the field (the College Football Playoff). */
+  SEATS: 'SEATS',
+} as const;
+export type CompetitionFieldSource = (typeof CompetitionFieldSource)[keyof typeof CompetitionFieldSource];
+export const CompetitionFieldSourceOrder = explicitOrder<CompetitionFieldSource>({
+  [CompetitionFieldSource.FEED]: 0,
+  [CompetitionFieldSource.SEATS]: 1,
+});
+
 /**
  * What a provider's id for one entry of its schedule names (#2338), as its adapter knows from the
  * endpoint it read: one of our events (a golf tournament, a Formula 1 weekend), or a Season's slate

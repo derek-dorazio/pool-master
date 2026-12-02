@@ -274,7 +274,11 @@
     "entrySlotOfEvent": "#2017 (18.A0): entrySlotOfCoveredSlot for a week, entryOnlySlotOf for a contest picked once",
     "eventOfEntrySlot": "#2017 (18.A0): eventOfCoveredSlot",
     "currentEventWeek": "#2017 (18.A0): the covered slot the API opens on (currentSlotId)",
-    "weeks.indexOf": "#2182 (10h.2e, #2341): an NFL postseason game's round is the slot its POST:n code maps to, never its week's place among the weeks played"
+    "weeks.indexOf": "#2182 (10h.2e, #2341): an NFL postseason game's round is the slot its POST:n code maps to, never its week's place among the weeks played",
+    "cfpScopeId": "#2182 (10h.2d): the CFP's season event is named by the vendor's season id and read by its scope's season",
+    "CfpScope": "#2182 (10h.2d): the event is read by its scope's season, never by an id",
+    "toCfpEvent": "#2182 (10h.2d): toNcaafSeasonEvent, the season's slate",
+    "ncaafSlateName": "#2182 (10h.2d): the slate name inside toNcaafSeasonEvent"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -306,7 +310,7 @@
   "championshipRound": 5,
   "parseNflScope": 0,
   "parsePlayoffsScope": 3,
-  "parseCfpScope": 3,
+  "parseCfpScope": 0,
   "parseEplScope": 0,
   "parseWorldCupScope": 3,
   "parseNcaaTournamentScope": 3,
@@ -549,5 +553,9 @@
   "entrySlotOfEvent": 0,
   "eventOfEntrySlot": 0,
   "currentEventWeek": 0,
-  "weeks.indexOf": 0
+  "weeks.indexOf": 0,
+  "cfpScopeId": 0,
+  "CfpScope": 0,
+  "toCfpEvent": 0,
+  "ncaafSlateName": 0
 }
