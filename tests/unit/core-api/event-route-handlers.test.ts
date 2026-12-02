@@ -151,6 +151,7 @@ function fakes() {
     eventOverviews,
     slotTiebreakers: { listSlotTiebreakers: fn([]), chooseTiebreakerGame: fn(undefined as never) },
     slotStatuses,
+    slotGames: { slotGames: fn(undefined as never), setSlotGames: fn(undefined as never) },
   });
   return { services, ingestion, leaderboards, eventOverviews, slotStatuses, handlers };
 }
