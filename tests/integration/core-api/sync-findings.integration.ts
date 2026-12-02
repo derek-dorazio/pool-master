@@ -162,6 +162,36 @@ describe('the sync findings table', () => {
     ]));
   });
 
+  it('turns only the open findings a filter names to a new severity, counting the sighting, and leaves a resolved one resolved and a new subject unraised', async () => {
+    const prisma = getPrisma();
+    const provider = await balldontlie();
+    const { sportLeagueId } = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Edition', startDate: NOW }, select: { sportLeagueId: true } });
+    const unlisted = (providerValue: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue, providerValueName: providerValue,
+    });
+    await repository().raise([unlisted('players'), unlisted('memorial'), unlisted('masters')], NOW);
+    await repository().resolveOpen({ kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerValues: ['masters'] }, NOW);
+    const later = new Date(NOW.getTime() + 60_000);
+
+    const escalated = await repository().escalateOpen(
+      { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerId: provider.id, providerValues: ['players', 'masters', 'never-raised'] },
+      ProviderSyncFindingSeverity.WARNING,
+      later,
+    );
+
+    expect(escalated).toBe(1);
+    const rows = await prisma.providerSyncFinding.findMany({
+      where: { sportLeagueId, kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED },
+      select: { providerValue: true, severity: true, status: true, seenCount: true, lastSeenAt: true },
+      orderBy: { providerValue: 'asc' },
+    });
+    expect(rows).toEqual([
+      { providerValue: 'masters', severity: ProviderSyncFindingSeverity.INFO, status: ProviderSyncFindingStatus.RESOLVED, seenCount: 1, lastSeenAt: NOW },
+      { providerValue: 'memorial', severity: ProviderSyncFindingSeverity.INFO, status: ProviderSyncFindingStatus.OPEN, seenCount: 1, lastSeenAt: NOW },
+      { providerValue: 'players', severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN, seenCount: 2, lastSeenAt: later },
+    ]);
+  });
+
   it('keeps two slot findings on two slots of one event as two rows, each resolved on its own, and one row per slot when raised again', async () => {
     const prisma = getPrisma();
     const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma)), name: 'Two Slots', startDate: NOW }, select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true } });

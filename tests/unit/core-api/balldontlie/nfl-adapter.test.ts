@@ -151,13 +151,13 @@ describe('BalldontlieAdapter (NFL)', () => {
       expect(requestLine(harness.api)).toEqual([]);
     });
 
-    it('gives a postseason read by its slots\' codes each conference\'s seven seeds as its field, each game with its slot code and no counted round, a round per slot, and no bracket: the bracket is the Season\'s seats', async () => {
+    it('gives a postseason read by its slots\' codes each conference\'s seven seeds as its field, each game with its slot code and no counted round, no round count of its own (its slots are its rounds), and no bracket: the bracket is the Season\'s seats', async () => {
       const harness = setup();
       restore = harness.restore;
 
       const detail = await harness.adapter.getEventDetails('postseason-event', POSTSEASON);
 
-      expect(detail).toMatchObject({ externalId: 'postseason-event', rounds: 4 });
+      expect(detail).toMatchObject({ externalId: 'postseason-event' });
       expect(detail?.participants).toHaveLength(14);
       expect(detail?.participants.slice(0, 2).map((team) => [team.externalId, team.seed])).toEqual([['17', undefined], ['3', undefined]]);
       expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotCode, game.roundNumber])).toEqual([['403601', 'POST:1', undefined], ['403602', 'POST:1', undefined], ['403603', 'POST:2', undefined]]);
@@ -258,7 +258,7 @@ describe('BalldontlieAdapter (NFL)', () => {
 
       const detail = await harness.adapter.getEventDetails('2026', WEEK_12);
 
-      expect(detail).toMatchObject({ externalId: '2026', sport: Sport.FOOTBALL, rounds: 1 });
+      expect(detail).toMatchObject({ externalId: '2026', sport: Sport.FOOTBALL });
       expect(detail?.participants.map((team) => team.externalId)).toEqual(['25', '27', '9', '4', '17', '3', '31', '30']);
       expect(requestLine(harness.api)).toEqual(['/nfl/v1/games?season_types[]=2&season_types[]=3&seasons[]=2026&per_page=100']);
     });

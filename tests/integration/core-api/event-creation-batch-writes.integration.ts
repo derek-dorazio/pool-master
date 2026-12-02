@@ -72,6 +72,8 @@ function providerSlate(count: number, year: number) {
       venue: `Course ${index + 1}`,
       startDate,
       endDate,
+      // The feed lists a tournament's rounds (#2355).
+      rounds: 4,
       providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }],
     };
   });

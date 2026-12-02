@@ -74,7 +74,7 @@ import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks,
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { BracketSeatService } from './bracket-seat-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
-import { dailyRoundSchedule, providerEventRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
+import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import { NO_JOBS_FOR_WRITE, combineJobsForWrite } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -162,14 +162,20 @@ export interface ProviderEventDetail {
    * lists none.
    */
   sessions?: readonly ProviderSession[];
+  /**
+   * How many rounds the provider lists for it (a golf tournament's), where it lists them: a field's
+   * round count (#2355). Left out where it lists none.
+   */
+  rounds?: number;
 }
 
 /**
  * Why a provider Season import left a provider event alone: it is linked already, it has started,
  * its games matched no slot, no template lists a slot they matched, those slots have an event, or
- * it lists sessions and none is scheduled of a type its league plays (#2045).
+ * it lists sessions and none is scheduled of a type its league plays (#2045), or a field plays it
+ * and its feed lists no rounds or sessions yet (#2355), so it is made once the feed lists them.
  */
-export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION';
+export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
 export interface ProviderSeasonImport {
@@ -530,6 +536,11 @@ export class SportEventService {
         // Nothing new: already linked, or the first competition's own reason (NO_SLOT or ALREADY_STARTED when nothing matched).
         const [first] = judged;
         skipped.push({ externalId, name, reason: linkedIds.length > 0 || judged.length === 0 ? 'ALREADY_LINKED' : first.reason ?? 'SLOT_TAKEN' });
+        continue;
+      }
+      // A field's round count is the feed's (#2355): with no rounds or sessions listed yet, it waits.
+      if (rounds === undefined && providerEvent.rounds === undefined && playable.some((plays) => !playsHeadToHead(plays.map(({ slot }) => slot)))) {
+        skipped.push({ externalId, name, reason: 'NO_ROUNDS_LISTED' });
         continue;
       }
       for (const plays of playable) {
@@ -1201,11 +1212,16 @@ function onlyOne(summaries: readonly SportEventAdminSummary[]): SportEventAdminS
   return summary;
 }
 
+/** Whether every one of an event's slots is two sides meeting (#2043), so each is one round of it (#2355). */
+function playsHeadToHead(slots: ReadonlyArray<{ matchFormat: MatchFormat }>): boolean {
+  return slots.every((slot) => slot.matchFormat === MatchFormat.HEAD_TO_HEAD);
+}
+
 /**
  * A provider event as a new edition, with the provider's id for it (#2004), on the Season slots its
  * games matched (#2005): its dates are those slots', which are their games'. Its rounds are its
  * sessions where it lists them, one per head-to-head slot (#2355), else the feed's round count on
- * sequential days, so `rounds` always matches the rounds created.
+ * sequential days, so `rounds` always matches the rounds created; never a guessed count.
  */
 function providerEdition(
   input: ProviderEventDetail & {
@@ -1225,15 +1241,13 @@ function providerEdition(
   const dates = eventDatesFromSlots(input.plays);
   if (dates === null) throw new Error(`Provider event ${input.externalId} matched no slot.`);
   // A head-to-head slot is one round of its event (#2355): two sides meet in it, so its model, not
-  // the feed, says how many rounds it is; an event over several slots has a round per slot.
-  const headToHead = input.plays.every((play) => play.matchFormat === MatchFormat.HEAD_TO_HEAD);
+  // the feed, says how many rounds it is; an event over several slots has a round per slot. A
+  // field's rounds are the feed's, and the import makes none before the feed lists them.
+  const roundCount = playsHeadToHead(input.plays) ? 1 : input.rounds;
+  if (input.sessionRounds === undefined && roundCount === undefined) throw new Error(`Provider event ${input.externalId} lists no rounds.`);
   const schedule = input.sessionRounds !== undefined
     ? input.sessionRounds.map(({ roundNumber, session }) => ({ roundNumber, scheduledDate: session.startsAt }))
-    : headToHead
-      ? dailyRoundSchedule(1, dates.startDate)
-      : input.rounds === undefined
-        ? providerEventRoundSchedule(dates.startDate, dates.endDate)
-        : dailyRoundSchedule(input.rounds, dates.startDate);
+    : dailyRoundSchedule(roundCount ?? 0, dates.startDate);
   return {
     event: {
       // A slate's id names none of our events (#2338): its events are found by their slots.

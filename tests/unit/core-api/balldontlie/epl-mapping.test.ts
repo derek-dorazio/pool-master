@@ -48,7 +48,6 @@ describe('a Premier League matchweek as an event', () => {
       name: 'Premier League Matchweek 11',
       startDate: new Date('2026-11-21T12:30:00.000Z'),
       endDate: new Date('2026-11-23T20:00:00.000Z'),
-      rounds: 1,
       providerSlots: [
         { code: 'REG:11', startsAt: new Date('2026-11-21T12:30:00.000Z'), endsAt: new Date('2026-11-23T20:00:00.000Z') },
       ],

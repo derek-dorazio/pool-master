@@ -54,6 +54,9 @@ function slateEvent(externalId: string, name: string, plays: ReturnType<typeof p
   return { externalId, idKind, name, venue: null, startDate: new Date(Math.min(...starts)), endDate: new Date(Math.max(...ends)), providerSlots: plays };
 }
 
+/** A golf tournament, its four rounds listed by the feed (#2355). */
+const tournament = (externalId: string, name: string, plays: ReturnType<typeof play>[]): SlateEvent => ({ ...slateEvent(externalId, name, plays), rounds: 4 });
+
 /** A Season's one slate of games under the provider's id for the Season (#2338): its events are found by their slots. */
 const seasonSlateEvent = (providerSeasonId: string, name: string, plays: ReturnType<typeof play>[]) => slateEvent(providerSeasonId, name, plays, ProviderEventIdKind.SEASON_SLATE);
 
@@ -1145,7 +1148,7 @@ async function seasonSlotsOf(sportLeagueId: string) {
 describe('The events sync matches golf tournaments to slots by name (#2011)', () => {
   it('creates the Season slot when a tournament\'s normalized name first matches, links its id, and puts the event on it', async () => {
     const { league, definitionIds } = await golfTour(['the memorial tournament']);
-    const memorial = slateEvent('pga-31', 'The Memorial Tournament presented by Workday', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')]);
+    const memorial = tournament('pga-31', 'The Memorial Tournament presented by Workday', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')]);
 
     await runSync(buildSync({ events: [memorial] }), league.id);
 
@@ -1161,12 +1164,12 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
 
   it('matches a linked tournament by its id on the next sync after the provider renames it: no second slot and no finding', async () => {
     const { league } = await golfTour(['the memorial tournament']);
-    const slate = { events: [slateEvent('pga-31', 'The Memorial Tournament', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] };
+    const slate = { events: [tournament('pga-31', 'The Memorial Tournament', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] };
     const sync = buildSync(slate);
     await runSync(sync, league.id);
     const [slot] = await seasonSlotsOf(league.id);
 
-    slate.events = [slateEvent('pga-31', 'Jack\'s Invitational', [play('31', '2027-06-04T12:00:00Z', '2027-06-07T23:00:00Z')])];
+    slate.events = [tournament('pga-31', 'Jack\'s Invitational', [play('31', '2027-06-04T12:00:00Z', '2027-06-07T23:00:00Z')])];
     await runSync(sync, league.id);
 
     expect((await seasonSlotsOf(league.id)).map((each) => [each.id, each.codes, each.startsAt])).toEqual([[slot.id, ['31'], new Date('2027-06-04T12:00:00Z')]]);
@@ -1176,7 +1179,7 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
 
   it('creates nothing for a tournament no pattern names and raises one INFO SLOT_NAME_UNMATCHED finding by its normalized name, seen again on the next sync', async () => {
     const { league } = await golfTour(['the memorial tournament']);
-    const sync = buildSync({ events: [slateEvent('pga-77', 'Zurich Classic of New Orleans 2027', [play('77', '2027-04-22T12:00:00Z', '2027-04-25T23:00:00Z')])] });
+    const sync = buildSync({ events: [tournament('pga-77', 'Zurich Classic of New Orleans 2027', [play('77', '2027-04-22T12:00:00Z', '2027-04-25T23:00:00Z')])] });
 
     await runSync(sync, league.id);
     await runSync(sync, league.id);
@@ -1189,13 +1192,13 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
 
   it('links nothing for a second tournament whose name matches a slot already linked to another, and raises an ERROR SLOT_NAME_AMBIGUOUS finding', async () => {
     const { league } = await golfTour(['u.s. open']);
-    const open = slateEvent('pga-50', 'U.S. Open', [play('50', '2027-06-17T12:00:00Z', '2027-06-20T23:00:00Z')]);
+    const open = tournament('pga-50', 'U.S. Open', [play('50', '2027-06-17T12:00:00Z', '2027-06-20T23:00:00Z')]);
     const slate = { events: [open] };
     const sync = buildSync(slate);
     await runSync(sync, league.id);
     const before = await seasonSlotsOf(league.id);
 
-    slate.events = [open, slateEvent('pga-51', 'U.S. Open', [play('51', '2027-06-24T12:00:00Z', '2027-06-27T23:00:00Z')])];
+    slate.events = [open, tournament('pga-51', 'U.S. Open', [play('51', '2027-06-24T12:00:00Z', '2027-06-27T23:00:00Z')])];
     await runSync(sync, league.id);
 
     expect(await seasonSlotsOf(league.id)).toEqual(before);
@@ -1212,7 +1215,7 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
     // The definition's competition, and its phase, exist in no Season.
     await nameSlotDefinitionFor(prisma, { sportLeagueId: league.id, sportLeagueProviderMappingId: mapping.id, pattern: 'the memorial tournament', seasonIds: [] });
 
-    await runSync(buildSync({ events: [slateEvent('pga-31', 'The Memorial Tournament', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] }), league.id);
+    await runSync(buildSync({ events: [tournament('pga-31', 'The Memorial Tournament', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] }), league.id);
 
     expect(await seasonSlotsOf(league.id)).toEqual([]);
     expect(await eventsWithSlots(league.id)).toEqual([]);
@@ -1227,7 +1230,7 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
     await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueSeasonId: seasonId } });
     expect(await prisma.sportLeagueSeasonPhase.count({ where: { sportLeagueSeasonId: seasonId } })).toBe(1);
 
-    await runSync(buildSync({ events: [slateEvent('pga-31', 'The Memorial Tournament', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] }), league.id);
+    await runSync(buildSync({ events: [tournament('pga-31', 'The Memorial Tournament', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] }), league.id);
 
     expect(await seasonSlotsOf(league.id)).toEqual([]);
     expect((await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id } })).map((finding) => [finding.kind, finding.severity, finding.providerValue]))
@@ -1236,7 +1239,7 @@ describe('The events sync matches golf tournaments to slots by name (#2011)', ()
 
   it('links a tournament on the next sync once "link to existing" adds its name to a slot, resolving its finding', async () => {
     const { league, definitionIds } = await golfTour(['the memorial tournament']);
-    const sync = buildSync({ events: [slateEvent('pga-31', 'Memorial Tournament presented by Workday', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] });
+    const sync = buildSync({ events: [tournament('pga-31', 'Memorial Tournament presented by Workday', [play('31', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] });
     await runSync(sync, league.id);
     const [finding] = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
     const { user: admin } = await createTestUser({ isRootAdmin: true });
@@ -1293,7 +1296,7 @@ describe('Migration 036500 deletes the copies of a Season\'s provider id from it
     const weeks = (await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true } })).map((event) => event.id);
     await holdIds(weeks, '2027');
     const tour = await golfTour(['the memorial tournament']);
-    await runSync(buildSync({ events: [slateEvent('2027', 'The Memorial Tournament', [play('2027', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] }), tour.league.id);
+    await runSync(buildSync({ events: [tournament('2027', 'The Memorial Tournament', [play('2027', '2027-06-03T12:00:00Z', '2027-06-06T23:00:00Z')])] }), tour.league.id);
     const [memorial] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: tour.league.id }, select: { id: true } });
     const playoffs = await weekLeague(['POST:1']);
     await runSync(buildSync({ events: [slateEvent('nfl-2027-postseason', 'NFL Playoffs', [play('POST:1', '2028-01-08T21:30:00Z')])] }), playoffs.league.id);
