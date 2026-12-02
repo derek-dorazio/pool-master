@@ -747,7 +747,7 @@ describe('mock contest feed provider event-first verification', () => {
       typicalGameMinutes: () => undefined,
       statCorrectionHours: () => undefined,
       providerHasPlayerStats: () => true,
-      findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0) },
+      findings: { raiseOfSource: () => Promise.resolve(), resolveGameFindingsNoLongerHeld: () => Promise.resolve(0), resolveSlotsWithoutGamesNoLongerHeld: () => Promise.resolve(0) },
       jobLock: heldHere(),
       now: () => syncVerificationNow,
     });
