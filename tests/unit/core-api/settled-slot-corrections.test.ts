@@ -6,6 +6,7 @@ import { expect } from '@jest/globals';
 import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import type { SlotStatusState } from '@poolmaster/shared/db';
 import type { ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { fakeLogger } from '../../support/fake-logger';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
 const slot = (seasonSlotId: string, status: SeasonSlotStatus): SlotStatusState => ({
@@ -15,16 +16,18 @@ const slot = (seasonSlotId: string, status: SeasonSlotStatus): SlotStatusState =
 function setup(slots: SlotStatusState[]) {
   const reads: string[] = [];
   const raised: ProviderSyncFindingRaise[] = [];
+  const logger = fakeLogger();
   const step = new SettledSlotCorrections({
+    logger,
     slots: { findBySportEvent: (sportEventId) => { reads.push(sportEventId); return Promise.resolve(slots); } },
     findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
   });
-  return { step, reads, raised };
+  return { step, reads, raised, logger };
 }
 
 describe('SettledSlotCorrections', () => {
   it('raises RESULT_CHANGED_AFTER_SETTLEMENT once for each named slot that has COMPLETED, in one slot read however many results name it', async () => {
-    const { step, reads, raised } = setup([slot('week-1', SeasonSlotStatus.COMPLETED), slot('week-2', SeasonSlotStatus.COMPLETED), slot('week-3', SeasonSlotStatus.IN_PROGRESS)]);
+    const { step, reads, raised, logger } = setup([slot('week-1', SeasonSlotStatus.COMPLETED), slot('week-2', SeasonSlotStatus.COMPLETED), slot('week-3', SeasonSlotStatus.IN_PROGRESS)]);
 
     await step.raiseIfSettled('event-1', ['week-1', 'week-1', 'week-3']);
 
@@ -39,6 +42,7 @@ describe('SettledSlotCorrections', () => {
       providerValueName: null,
       seasonSlotId: 'week-1',
     }]);
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'results.changedAfterSettlement', seasonSlotIds: ['week-1'] }), expect.any(String));
   });
 
   it('raises nothing for a change in a slot still being played', async () => {
