@@ -1071,6 +1071,12 @@ A plan or a ticket that needs a fact names the feed endpoint that states it, or 
 and its question. A reviewer rejects a diff that derives a fact a feed does not state, or that
 reads it from an endpoint meant for something else, and asks for the Feed question instead.
 
+The same holds for a feature, not only a fact. An implementer building, or a reviewer
+reviewing, a feature that depends on data no source provides raises that as a Feed question
+before the feature ships, rather than shipping it to run on hand-entered or empty data. A
+contest scored against the spread, offered while no feed sends spreads, is the example: the
+option is turned off until a source exists.
+
 ### An admin entry draws its choices from data that exists before it
 
 When a root admin (or a skill through the admin API) enters a fact the feed does not send,

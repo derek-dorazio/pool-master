@@ -1280,6 +1280,7 @@ model SquadOwnerInvitation {
   /// Source: FK (User). Write: ONCE.
   acceptedBy           String?                          @map("accepted_by") @db.Uuid
   /// The owner the invitee replaces; null for a co-owner invitation. A user id with no foreign key.
+  /// PENDING REFACTOR #2359: becomes a foreign key to User; do not copy or extend.
   /// Source: MEMBER (commissioner replaces an owner). Write: UPDATED.
   replacementForUserId String?                          @map("replacement_for_user_id") @db.Uuid
   createdAt            DateTime                         @default(now()) @map("created_at") @db.Timestamptz
@@ -1750,9 +1751,11 @@ model Participant {
   /// HEALTHY at creation; no sync writes it.
   /// Source: ADMIN (participant edit). Write: UPDATED.
   injuryStatus     Json                    @default("{\"status\": \"HEALTHY\"}") @map("injury_status")
+  /// PENDING REFACTOR #2362: dropped, no provider sends a photo and no screen shows one; do not copy or extend.
   /// Source: FEED (the provider's participant, written by the field and roster syncs) | ADMIN (participant edit). Write: SYNCED.
   photoUrl         String?                 @map("photo_url")
-  /// No caller writes it (see the findings).
+  /// No caller writes it.
+  /// PENDING REFACTOR #2362: dropped; do not copy or extend.
   /// Source: UNKNOWN. Write: UNKNOWN.
   photoLastUpdated DateTime?               @map("photo_last_updated") @db.Timestamptz
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
@@ -2797,10 +2800,12 @@ model ContestEntryPick {
   entryId                 String   @map("entry_id") @db.Uuid
   /// Source: FK (SportEventParticipant; the member's pick, or the random draw's). Write: ONCE.
   sportEventParticipantId String   @map("sport_event_participant_id") @db.Uuid
-  /// No code writes it: a pick's tier is read from the field row's valuation (see the findings).
+  /// No code writes it: a pick's tier is read from the field row's valuation.
+  /// PENDING REFACTOR #2361: dropped; do not copy or extend.
   /// Source: UNKNOWN. Write: UNKNOWN.
   tier                    String?  @db.VarChar(50)
-  /// No code writes it: a pick's price is read from the field row's valuation (see the findings).
+  /// No code writes it: a pick's price is read from the field row's valuation.
+  /// PENDING REFACTOR #2361: dropped; do not copy or extend.
   /// Source: UNKNOWN. Write: UNKNOWN.
   cost                    Decimal? @db.Decimal(12, 2)
   /// True for a random draw's picks.
@@ -3170,6 +3175,7 @@ model SportEventRoundMatchSide {
   sportEventParticipantId String?                @map("sport_event_participant_id") @db.Uuid
   /// Points spread on side 1; half points at most. A pick'em contest scored against the spread reads it.
   /// No sync writes it.
+  /// PENDING REFACTOR #2360: against-the-spread is off until a feed sends spreads; do not copy or extend.
   /// Source: ADMIN (match edit). Write: UPDATED.
   spread                  Decimal?               @db.Decimal(4, 1)
   /// Source: COMPUTED (the head-to-head result writer, from the Games). Write: UPDATED.
@@ -4800,6 +4806,7 @@ model PlatformRuntimeConfig {
   /// Source: ADMIN (platform settings). Write: UPDATED.
   configJson  Json     @map("config_json")
   /// The root admin who saved it last. A user id with no foreign key.
+  /// PENDING REFACTOR #2359: becomes a foreign key to User; do not copy or extend.
   /// Source: SYSTEM (the saving root admin). Write: UPDATED.
   updatedById String?  @map("updated_by_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -4892,6 +4899,7 @@ model PlatformRuntimeConfigHistory {
   /// Source: COPY (PlatformRuntimeConfig.configJson, after). Write: ONCE.
   newJson      Json     @map("new_json")
   /// A user id with no foreign key.
+  /// PENDING REFACTOR #2359: becomes a foreign key to User; do not copy or extend.
   /// Source: SYSTEM (the saving root admin). Write: ONCE.
   changedById  String?  @map("changed_by_id") @db.Uuid
   /// Source: SYSTEM. Write: ONCE.
