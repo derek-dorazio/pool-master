@@ -14,7 +14,7 @@ import {
   drainBackgroundJobs,
   integrationBackgroundJobs, integrationSlotStatuses, integrationSportEventServices, integrationSyncFindings } from '../helpers';
 import { ContestStatus, MatchStatus, PeriodUnit, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
   type GolfScoreRowInput,
@@ -529,6 +529,13 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
         participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
       },
     });
+    // One team's entry on both golfers.
+    const owner = await createTestUser({ displayName: `Part Played Owner ${event.id.slice(0, 6)}` });
+    const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: 'Part Played Team' } });
+    const entry = await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Both golfers', slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
+    });
+    await prisma.contestEntryPick.createMany({ data: [rory, jordan].map((golfer) => ({ entryId: entry.id, sportEventParticipantId: golfer.sep.id })) });
     const service = createStrokePlayResultService(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
     await service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })]);
 
@@ -543,5 +550,8 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     expect(slot.feedFinalAt).toBeInstanceOf(Date);
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
+    // Settled on what was played: each golfer's round 1 to par, and the cancelled round 2 at the rule's unplayedRoundToPar (+8): (-4 + 8) + (-2 + 8).
+    await expect(prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, totalScore: true, position: true } }))
+      .resolves.toEqual([{ contestEntryId: entry.id, totalScore: 10, position: 1 }]);
   });
 });
