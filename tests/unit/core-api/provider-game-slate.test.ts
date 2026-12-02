@@ -391,7 +391,6 @@ describe('ProviderGameSlateService', () => {
       awayTeamExternalId: away === null ? null : team(away),
       scheduledAt: null,
       advancesTo: null,
-      regionLabel: 'AFC',
       ...fill,
     });
     const BRACKET = [
@@ -401,7 +400,7 @@ describe('ProviderGameSlateService', () => {
       // Each round numbers its games from 1 (#2161).
       slot(1, 2, 1, null, { advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.HOME } }),
       slot(2, 2, null, null, { advancesTo: { roundNumber: 3, matchNumber: 1, side: MatchSide.AWAY } }),
-      slot(1, 3, null, null, { regionLabel: null }),
+      slot(1, 3, null, null),
     ];
     const playoffGame = (id: string, roundNumber: number, home: number, away: number, hoursAfterKickoff = 0): ProviderScheduledGame => ({
       games: [{ providerGameId: id, gameNumber: 1 }],
@@ -412,7 +411,7 @@ describe('ProviderGameSlateService', () => {
     });
     const WILD_CARD = [playoffGame('w1', 1, 2, 7), playoffGame('w2', 1, 3, 6), playoffGame('w3', 1, 4, 5)];
 
-    it('loads a synced draft playoff\'s whole bracket, first round to final, with its links and no seed group read from the feed\'s region names, only the final at a neutral site as its slot says', async () => {
+    it('loads a synced draft playoff\'s whole bracket, first round to final, with its links and no seed group, only the final at a neutral site as its slot says', async () => {
       const { sync, sides, rowOf, store, event } = playoffSetup();
 
       await expect(sync(WILD_CARD)).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
@@ -428,26 +427,6 @@ describe('ProviderGameSlateService', () => {
       expect(matchIsNeutralSite(expectDefined(at(3, 1)))).toBe(true);
       expect(matchIsNeutralSite(expectDefined(at(1, 1)))).toBe(false);
       expect(at(1, 1)).toMatchObject({ seedGroupId: null, advancesToMatchId: null });
-    });
-
-    it('logs which regions meet in each match fed from two regions when it loads a bracket, so an admin can check them before release', async () => {
-      const { sync, logger, event } = playoffSetup();
-      const twoRegions = BRACKET.map((match) => (isAtPlace(match, { roundNumber: 2, matchNumber: 2 }) ? { ...match, regionLabel: 'NFC' } : match));
-
-      await sync(WILD_CARD, twoRegions);
-
-      expect(logger.info).toHaveBeenCalledWith(
-        expect.objectContaining({ sportEventId: event.id, crossRegionPairings: [{ roundNumber: 3, matchNumber: 1, regions: ['AFC', 'NFC'] }] }),
-        expect.any(String),
-      );
-    });
-
-    it('logs no region pairing for a bracket whose every feeder shares its next match\'s region', async () => {
-      const { sync, logger } = playoffSetup();
-
-      await sync(WILD_CARD, BRACKET.map((match) => ({ ...match, regionLabel: 'AFC' })));
-
-      expect(logger.info).not.toHaveBeenCalledWith(expect.objectContaining({ crossRegionPairings: expect.anything() }), expect.any(String));
     });
 
     it('dates each round of a loaded playoff by its earliest kickoff, and leaves a round with no kickoff yet where it is', async () => {

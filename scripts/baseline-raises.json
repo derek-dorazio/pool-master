@@ -1725,6 +1725,42 @@
       "key": "standingSlotOf",
       "now": 0,
       "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toNcaaBracket",
+      "now": 0,
+      "reason": "retired by #2350"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ROUND_OF_64_BY_BETTER_SEED",
+      "now": 0,
+      "reason": "retired by #2350"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "OPPONENT_SEED_SUM",
+      "now": 0,
+      "reason": "retired by #2350"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAMES_PER_REGION",
+      "now": 0,
+      "reason": "retired by #2350"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "crossRegionPairings",
+      "now": 0,
+      "reason": "retired by #2350"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "regionLabel",
+      "now": 0,
+      "reason": "retired by #2350"
     }
   ]
 }

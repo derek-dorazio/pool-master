@@ -1,5 +1,5 @@
 import { ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { MatchSide, ProviderGameState, Sport } from '../../../../packages/shared/domain';
+import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, type NcaaBracketGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
@@ -8,7 +8,6 @@ import {
   NCAA_WOMEN,
   ncaaTournamentScopeId,
   parseNcaaTournamentScope,
-  toNcaaBracket,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaScheduledGames,
@@ -16,7 +15,7 @@ import {
   toNcaaTournamentEvent,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { ncaaFullBracket, ncaaTeamId } from '../../../support/ncaa-full-bracket';
+import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
 
 const bracketIn = (file: string, league = 'ncaab'): NcaaBracketGame[] => ncaaBracketListSchema.parse(readBalldontlieFixture(league, file)).data;
 const bracket2025 = bracketIn('bracket-2025.json');
@@ -210,76 +209,9 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
 
 });
 
-describe('an NCAA men\'s bracket from the vendor\'s (#1728)', () => {
+describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)', () => {
   const whole = ncaabBracketListSchema.parse({ data: ncaaFullBracket() }).data;
   const firstFourPlayed = ncaabBracketListSchema.parse({ data: ncaaFullBracket({ firstFourFinal: true }) }).data;
-  const team = (regionId: number, seed: number) => `${ncaaTeamId(regionId, seed)}`;
-
-  it('lays out the First Four as round 1, in region order, each game advancing into the side of the round of 64 game its seed plays in', () => {
-    const bracket = toNcaaBracket(SEASON_2025, whole);
-    expect(bracket?.filter((match) => match.roundNumber === 1).map((match) => [match.matchNumber, match.regionLabel, match.homeTeamExternalId, match.awayTeamExternalId, match.advancesTo])).toEqual([
-      [1, 'East', '111', '151', { roundNumber: 2, matchNumber: 5, side: MatchSide.AWAY }],
-      [2, 'South', '316', '356', { roundNumber: 2, matchNumber: 17, side: MatchSide.AWAY }],
-    ]);
-  });
-
-  it('lays out the round of 64 as round 2 by region in region id order, each region top to bottom by seed, the better seed home and a First Four side empty', () => {
-    const bracket = toNcaaBracket(SEASON_2025, whole);
-    const firstRound = bracket?.filter((match) => match.roundNumber === 2).map((match) => [match.matchNumber, match.regionLabel, match.homeTeamExternalId, match.awayTeamExternalId]);
-    expect(firstRound?.slice(0, 8)).toEqual([
-      [1, 'East', team(1, 1), team(1, 16)],
-      [2, 'East', team(1, 8), team(1, 9)],
-      [3, 'East', team(1, 5), team(1, 12)],
-      [4, 'East', team(1, 4), team(1, 13)],
-      [5, 'East', team(1, 6), null],
-      [6, 'East', team(1, 3), team(1, 14)],
-      [7, 'East', team(1, 7), team(1, 10)],
-      [8, 'East', team(1, 2), team(1, 15)],
-    ]);
-    expect(firstRound?.map((match) => match[1])).toEqual(['East', 'West', 'South', 'Midwest'].flatMap((region) => Array.from({ length: 8 }, () => region)));
-    expect(firstRound?.[16]).toEqual([17, 'South', team(3, 1), null]);
-  });
-
-  it('links each pair of games into the next round through the Elite Eight, the first two regions\' champions meeting in the first semifinal and the last two in the second', () => {
-    const bracket = toNcaaBracket(SEASON_2025, whole) ?? [];
-    const game = (roundNumber: number, matchNumber: number) =>
-      bracket.find((match) => match.roundNumber === roundNumber && match.matchNumber === matchNumber);
-    const to = (roundNumber: number, matchNumber: number, side: MatchSide) => ({ roundNumber, matchNumber, side });
-    expect(bracket).toHaveLength(65);
-    expect(bracket.map((match) => match.roundNumber).filter((round, index, rounds) => rounds.indexOf(round) === index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect([1, 2, 3, 4, 5, 6, 7].map((round) => bracket.filter((match) => match.roundNumber === round).map((match) => match.matchNumber)))
-      .toEqual([2, 32, 16, 8, 4, 2, 1].map((count) => Array.from({ length: count }, (_, index) => index + 1)));
-    expect(([[2, 1], [2, 2], [2, 32], [3, 1], [4, 8], [5, 1], [5, 2], [5, 3], [5, 4], [6, 1], [6, 2]] as const)
-      .map(([round, number]) => [round, number, game(round, number)?.advancesTo])).toEqual([
-      [2, 1, to(3, 1, MatchSide.HOME)],
-      [2, 2, to(3, 1, MatchSide.AWAY)],
-      [2, 32, to(3, 16, MatchSide.AWAY)],
-      [3, 1, to(4, 1, MatchSide.HOME)],
-      [4, 8, to(5, 4, MatchSide.AWAY)],
-      [5, 1, to(6, 1, MatchSide.HOME)],
-      [5, 2, to(6, 1, MatchSide.AWAY)],
-      [5, 3, to(6, 2, MatchSide.HOME)],
-      [5, 4, to(6, 2, MatchSide.AWAY)],
-      [6, 1, to(7, 1, MatchSide.HOME)],
-      [6, 2, to(7, 1, MatchSide.AWAY)],
-    ]);
-    expect(game(7, 1)?.advancesTo).toBeNull();
-    expect([1, 2, 3, 4].map((number) => game(5, number)?.regionLabel)).toEqual(['East', 'West', 'South', 'Midwest']);
-    expect([game(6, 1), game(6, 2), game(7, 1)].map((match) => match?.regionLabel)).toEqual([null, null, null]);
-    expect([game(1, 1), game(2, 1)].map((match) => match?.scheduledAt instanceof Date)).toEqual([true, true]);
-    expect(game(3, 1)?.scheduledAt).toBeNull();
-  });
-
-  it('lays out no bracket for the women\'s tournament, whose bracket names no region, nor for a region short of its eight games', () => {
-    expect(toNcaaBracket(WOMENS_2025, whole)).toBeNull();
-    expect(toNcaaBracket(SEASON_2025, whole.filter((game) => !(game.round === 2 && game.region_label === 'West' && game.home_team?.seed === '1')))).toBeNull();
-  });
-
-  it('lays out the same bracket once the First Four is played, the round of 64 side its winner now shows in still left for the winner to advance into', () => {
-    const shape = (games: NcaaBracketGame[]) => toNcaaBracket(SEASON_2025, games)?.map(({ scheduledAt: _scheduledAt, ...match }) => match);
-    expect(shape(firstFourPlayed)).toEqual(shape(whole));
-    expect(shape(firstFourPlayed)?.filter((match) => match.roundNumber === 2 && match.awayTeamExternalId === null).map((match) => match.matchNumber)).toEqual([5, 17]);
-  });
 
   it('gives every game with both teams, the First Four\'s as round 1 and the round of 64\'s as round 2, a First Four side\'s game once its winner shows in it', () => {
     const games = toNcaaScheduledGames(NCAA_MEN, whole);

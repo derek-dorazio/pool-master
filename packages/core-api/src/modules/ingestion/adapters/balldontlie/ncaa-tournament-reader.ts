@@ -1,6 +1,6 @@
 /**
  * The BALLDONTLIE NCAA basketball tournament reads behind the adapter (#1496), for one league,
- * men's or women's: each season's tournament as an event, its teams with their seeds, its games and the men's whole bracket (#1728), every Division I team, and the
+ * men's or women's: each season's tournament as an event, its teams with their seeds, its games (the bracket is its Season seats', 10h.2f.1b), every Division I team, and the
  * tournament's game scores. The bracket endpoints need the GOAT tier;
  * the teams lists name no paid tier.
  */
@@ -13,7 +13,6 @@ import {
   bracketPathOf,
   ncaaTournamentScopeId,
   teamsPathOf,
-  toNcaaBracket,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
   toNcaaScheduledGames,
@@ -51,13 +50,12 @@ export class NcaaTournamentReader {
     const games = await this.bracketOf(season);
     if (games.length === 0) return null;
     const scope = { league: this.league, season };
-    const participants = toNcaaFieldParticipants(this.league, games);
-    const bracket = toNcaaBracket(scope, games);
+    // The bracket is the Season seats' (10h.2f.1b), set from the committee's published bracket,
+    // never read from the feed's region order.
     return {
       ...toNcaaTournamentEvent(scope, games),
-      participants,
+      participants: toNcaaFieldParticipants(this.league, games),
       games: toNcaaScheduledGames(this.league, games),
-      ...(bracket !== null && { bracket }),
     };
   }
 

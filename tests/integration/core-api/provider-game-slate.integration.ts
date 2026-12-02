@@ -308,7 +308,6 @@ describe('Provider game slate (#1728)', () => {
       awayTeamExternalId: away === null ? null : team(away),
       scheduledAt: roundNumber === 1 ? KICKOFF : null,
       advancesTo,
-      regionLabel: roundNumber === 3 ? null : 'AFC',
     });
     const bracket = [
       slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),

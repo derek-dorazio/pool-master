@@ -151,7 +151,7 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       expect(requestLine(harness.api)).toEqual(['/ncaaw/v1/bracket?season=2025&per_page=100']);
     });
 
-    it('gives a men\'s tournament before the First Four every team, the First Four\'s among them, its games and its whole bracket with the First Four as round 1', async () => {
+    it('gives a men\'s tournament before the First Four every team, the First Four\'s among them, and its games, but no bracket: the bracket is its Season seats\'', async () => {
       const harness = setup({ ...defaultRoutes, '/ncaab/v1/bracket': bracketRoute(bracketRow.array().parse(ncaaFullBracket())) });
       restore = harness.restore;
 
@@ -160,11 +160,10 @@ describe('BalldontlieAdapter (NCAA basketball tournaments)', () => {
       // Two First Four games in this bracket: 62 teams placed straight into the round of 64, and 4 who play in.
       expect(detail?.participants).toHaveLength(66);
       expect(detail?.games).toHaveLength(32);
-      expect(detail?.bracket).toHaveLength(65);
-      expect(detail?.bracket?.filter((match) => match.roundNumber === 1).map((match) => match.advancesTo?.roundNumber)).toEqual([2, 2]);
+      expect(detail?.bracket).toBeUndefined();
     });
 
-    it('gives a women\'s tournament no bracket, since the women\'s bracket names no region', async () => {
+    it('gives a women\'s tournament its games and no bracket, as the men\'s', async () => {
       const harness = setup();
       restore = harness.restore;
 

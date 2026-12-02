@@ -90,6 +90,12 @@ const FieldEntrySchema = z.object({
    * entry is unseeded, as a tennis draw's players outside its 32 seeds are (#704).
    */
   seed: z.number().int().positive().nullable().optional(),
+  /**
+   * The code of the seed group whose seat the entry's seed is (REGION_1 for a March Madness
+   * region), for a seated postseason whose groups are not conferences. Left out, the seat is the
+   * one of the seed whose group is the team's conference, or a league-wide group.
+   */
+  seedGroup: z.string().regex(/^[A-Z][A-Z0-9_]*$/).optional(),
   // Test data only (RESULTS):
   oddsToWin: z.number().positive().optional(),
   /** Strokes per round played. A withdrawal's last entry is the partial round. */
