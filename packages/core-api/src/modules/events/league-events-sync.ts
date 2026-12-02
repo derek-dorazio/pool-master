@@ -70,7 +70,7 @@ export interface LeagueEventsSyncOptions {
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'checkRunOutcome'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource' | 'checkRunOutcome'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
@@ -349,8 +349,9 @@ export class LeagueEventsSync {
 
   /**
    * One INFO EVENT_ROUNDS_UNLISTED per league, Provider and provider event a field plays whose feed
-   * lists no rounds yet (#2355): it is made once the feed lists them. The finding of every other
-   * provider event the slate lists resolves, so one the import has now made closes.
+   * lists no rounds yet (#2355): it is made once the feed lists them. The finding resolves only once
+   * its event is made, or was already: one whose event started while it waited is missed and never
+   * made, so its open finding stays open as a WARNING for a root admin.
    */
   private async checkRoundsListed(
     sportLeagueId: string,
@@ -367,9 +368,19 @@ export class LeagueEventsSync {
       providerValue: row.externalId,
       providerValueName: row.name,
     })));
-    const waitingIds = new Set(waiting.map((row) => row.externalId));
-    const listed = providerEvents.map((event) => event.externalId).filter((externalId) => !waitingIds.has(externalId));
-    if (listed.length > 0) await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerValues: listed });
+    const skippedIds = new Set(skipped.map((row) => row.externalId));
+    const made = [
+      ...providerEvents.map((event) => event.externalId).filter((externalId) => !skippedIds.has(externalId)),
+      ...skipped.filter((row) => row.reason === 'ALREADY_LINKED').map((row) => row.externalId),
+    ];
+    if (made.length > 0) await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerValues: made });
+    const missed = skipped.filter((row) => row.reason === 'ALREADY_STARTED').map((row) => row.externalId);
+    if (missed.length > 0) await this.options.findings.escalateOfSource(providerId, {
+      kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED,
+      sportLeagueId,
+      providerValues: missed,
+      severity: ProviderSyncFindingSeverity.WARNING,
+    });
   }
 
   /**

@@ -115,6 +115,7 @@ function build(options: {
     raise: jest.fn(async (_found: unknown) => undefined),
     raiseOfSource: jest.fn(async (_providerSourceId: string, _found: unknown) => undefined),
     resolveOfSource: jest.fn(async (_providerSourceId: string, _filter: unknown) => 0),
+    escalateOfSource: jest.fn(async (_providerSourceId: string, _input: unknown) => 0),
     checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined),
   };
   const logger = fakeLogger();
@@ -545,6 +546,31 @@ describe('LeagueEventsSync', () => {
         { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: pga.id, sportEventId: null, providerValue: 'open', providerValueName: 'The Open' },
       ]);
       expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['masters'] });
+    });
+
+    it('resolves EVENT_ROUNDS_UNLISTED only for an event made or already linked, and turns an event\'s that started while it waited into a WARNING, never resolving it', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const pga = syncedLeague(seasons, {}, own);
+      const listSeasonEvents: ListSeasonEvents = jest.fn(async (_league: string, _season: string) => [providerEvent('masters'), providerEvent('open'), providerEvent('players'), providerEvent('memorial')]);
+      const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
+        created: [],
+        skipped: [
+          { externalId: 'open', name: 'The Open', reason: 'ALREADY_LINKED' },
+          { externalId: 'players', name: 'The Players', reason: 'ALREADY_STARTED' },
+          { externalId: 'memorial', name: 'The Memorial', reason: 'SLOT_TAKEN' },
+        ],
+        unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, unplacedNames: [],
+        eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
+      }));
+      const { sync, findings } = build({ leagues: [pga], seasons, listSeasonEvents, importProviderSeason });
+
+      await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['masters', 'open'] });
+      expect(findings.escalateOfSource).toHaveBeenCalledWith('balldontlie', {
+        kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: pga.id, providerValues: ['players'], severity: ProviderSyncFindingSeverity.WARNING,
+      });
     });
 
     it('raises one WARNING SLOT_CHANGED_AFTER_COMPLETED for each completed slot the feed still places a late game in, naming the slot and its event as the slot status path does, and none when there is no such event', async () => {
