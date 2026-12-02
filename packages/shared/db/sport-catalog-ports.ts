@@ -844,18 +844,10 @@ export interface ProfileRepository<TProfile, TWrite> {
   /** How many sport leagues name this one profile. */
   countSportLeaguesNaming(id: string): Promise<number>;
   /**
-   * The first source of the other kind's profile of each sport league that names this one (#2160):
-   * for a tier profile, its leagues' pricing profiles' first sources, and the other way round. A
-   * league's two profiles must start with the same source, so a changed first source is checked here.
-   */
-  findPairedFirstSources(id: string): Promise<FieldOrderBasis[]>;
-  /**
    * The new profile, or which unique index refused it: `'codeTaken'` or `'nameTaken'` when another
    * profile of the kind has the code or the name.
    */
   create(input: TWrite): Promise<TProfile | ProfileTaken>;
-  /** The replaced profile, or which unique index refused it, as for create. */
-  update(id: string, input: TWrite): Promise<TProfile | ProfileTaken>;
   /**
    * Deletes the profile unless a sport league or an event slot's tier set names it (#2044); the
    * foreign keys refuse a delete one named meanwhile. Returns how many sport leagues and tier sets

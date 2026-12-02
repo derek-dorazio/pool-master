@@ -36173,7 +36173,7 @@ export type CustomerUserListResponse = {
 };
 
 /**
- * A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first. 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the pricing profile of a sport league that names this one.
+ * A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.
  */
 export type PlatformTierProfileWriteRequest = {
     type: 'EQUAL_GROUPS';
@@ -36557,7 +36557,7 @@ export type PlatformTierProfileResponse = {
 };
 
 /**
- * A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other; 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the tier profile of a sport league that names this one.
+ * A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other.
  */
 export type PlatformPricingProfileWriteRequest = {
     /**
@@ -36899,43 +36899,7 @@ export type PlatformScoringProfileListResponse = {
 };
 
 /**
- * The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.
- */
-export type PlatformRatingProfileNumberRangesDto = {
-    gamesCounted: {
-        min: number;
-        max: number;
-    };
-    lowestDropped: {
-        min: number;
-        max: number;
-    };
-    baselineFillPercent: {
-        min: number;
-        max: number;
-    };
-};
-
-/**
- * A rating profile's three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted.
- */
-export type UpdatePlatformRatingProfileRequest = {
-    /**
-     * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
-     */
-    gamesCounted: number;
-    /**
-     * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
-     */
-    lowestDropped: number;
-    /**
-     * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
-     */
-    baselineFillPercent: number;
-};
-
-/**
- * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.
+ * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none.
  */
 export type PlatformRatingProfileDto = {
     id: string;
@@ -36966,7 +36930,7 @@ export type PlatformRatingProfileDto = {
 };
 
 /**
- * Every rating profile, and the ranges their numbers are held to.
+ * Every rating profile.
  */
 export type PlatformRatingProfileListResponse = {
     /**
@@ -36999,59 +36963,6 @@ export type PlatformRatingProfileListResponse = {
          */
         sportLeagueCount: number;
     }>;
-    /**
-     * The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.
-     */
-    numberRanges: {
-        gamesCounted: {
-            min: number;
-            max: number;
-        };
-        lowestDropped: {
-            min: number;
-            max: number;
-        };
-        baselineFillPercent: {
-            min: number;
-            max: number;
-        };
-    };
-};
-
-/**
- * One rating profile.
- */
-export type PlatformRatingProfileResponse = {
-    /**
-     * How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.
-     */
-    platformRatingProfile: {
-        id: string;
-        /**
-         * The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.
-         */
-        code: string;
-        /**
-         * Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).
-         */
-        description: string;
-        /**
-         * How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped.
-         */
-        gamesCounted: number;
-        /**
-         * How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted.
-         */
-        lowestDropped: number;
-        /**
-         * When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating.
-         */
-        baselineFillPercent: number;
-        /**
-         * How many sport leagues rate their players by it.
-         */
-        sportLeagueCount: number;
-    };
 };
 
 export type ClientLogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -43759,57 +43670,6 @@ export type GetPlatformTierProfileResponses = {
 
 export type GetPlatformTierProfileResponse = GetPlatformTierProfileResponses[keyof GetPlatformTierProfileResponses];
 
-export type UpdatePlatformTierProfileData = {
-    body: PlatformTierProfileWriteRequest;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/tier-profiles/{profileId}';
-};
-
-export type UpdatePlatformTierProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type UpdatePlatformTierProfileError = UpdatePlatformTierProfileErrors[keyof UpdatePlatformTierProfileErrors];
-
-export type UpdatePlatformTierProfileResponses = {
-    /**
-     * One tier profile.
-     */
-    200: PlatformTierProfileResponse;
-};
-
-export type UpdatePlatformTierProfileResponse = UpdatePlatformTierProfileResponses[keyof UpdatePlatformTierProfileResponses];
-
 export type ListPlatformPricingProfilesData = {
     body?: never;
     path?: never;
@@ -43970,57 +43830,6 @@ export type GetPlatformPricingProfileResponses = {
 
 export type GetPlatformPricingProfileResponse = GetPlatformPricingProfileResponses[keyof GetPlatformPricingProfileResponses];
 
-export type UpdatePlatformPricingProfileData = {
-    body: PlatformPricingProfileWriteRequest;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/pricing-profiles/{profileId}';
-};
-
-export type UpdatePlatformPricingProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type UpdatePlatformPricingProfileError = UpdatePlatformPricingProfileErrors[keyof UpdatePlatformPricingProfileErrors];
-
-export type UpdatePlatformPricingProfileResponses = {
-    /**
-     * One pricing profile.
-     */
-    200: PlatformPricingProfileResponse;
-};
-
-export type UpdatePlatformPricingProfileResponse = UpdatePlatformPricingProfileResponses[keyof UpdatePlatformPricingProfileResponses];
-
 export type ListPlatformScoringProfilesData = {
     body?: never;
     path?: never;
@@ -44080,59 +43889,12 @@ export type ListPlatformRatingProfilesError = ListPlatformRatingProfilesErrors[k
 
 export type ListPlatformRatingProfilesResponses = {
     /**
-     * Every rating profile, and the ranges their numbers are held to.
+     * Every rating profile.
      */
     200: PlatformRatingProfileListResponse;
 };
 
 export type ListPlatformRatingProfilesResponse = ListPlatformRatingProfilesResponses[keyof ListPlatformRatingProfilesResponses];
-
-export type UpdatePlatformRatingProfileData = {
-    body: UpdatePlatformRatingProfileRequest;
-    path: {
-        profileId: string;
-    };
-    query?: never;
-    url: '/api/v1/rating-profiles/{profileId}';
-};
-
-export type UpdatePlatformRatingProfileErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    422: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    429: ErrorEnvelope;
-};
-
-export type UpdatePlatformRatingProfileError = UpdatePlatformRatingProfileErrors[keyof UpdatePlatformRatingProfileErrors];
-
-export type UpdatePlatformRatingProfileResponses = {
-    /**
-     * One rating profile.
-     */
-    200: PlatformRatingProfileResponse;
-};
-
-export type UpdatePlatformRatingProfileResponse = UpdatePlatformRatingProfileResponses[keyof UpdatePlatformRatingProfileResponses];
 
 export type ListEventPagesData = {
     body?: never;

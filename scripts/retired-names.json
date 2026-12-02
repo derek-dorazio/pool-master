@@ -260,7 +260,15 @@
     "contestBracketGames": "#2016 (17.C2c): contestCoveredGames, every contest type's covered games",
     "SportPickEm": "#2016 (17.C2c): a spread is offered by the template's config",
     "ContestEntryMatchPrediction": "#2016 (17.D): ContestEntryRoundMatchPrediction, a pick on one Game of a slot",
-    "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction"
+    "contestEntryMatchPrediction": "#2016 (17.D): contestEntryRoundMatchPrediction",
+    "updatePlatformTierProfile": "#2364: profiles are select-only; nothing edits one once made",
+    "updatePlatformPricingProfile": "#2364: profiles are select-only; nothing edits one once made",
+    "updatePlatformRatingProfile": "#2364: profiles are select-only; nothing edits one once made",
+    "useUpdatePlatformRatingProfile": "#2364: profiles are select-only; nothing edits one once made",
+    "updateNumbers": "#2364: profiles are select-only; nothing edits one once made",
+    "findPairedFirstSources": "#2364: profiles are select-only; nothing edits one once made",
+    "toPlatformRatingProfileNumberRangesDto": "#2364: profiles are select-only; nothing edits one once made",
+    "ratingProfileProblem": "#2364: profiles are select-only; nothing edits one once made"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -521,5 +529,13 @@
   "contestBracketGames": 0,
   "SportPickEm": 0,
   "ContestEntryMatchPrediction": 0,
-  "contestEntryMatchPrediction": 0
+  "contestEntryMatchPrediction": 0,
+  "updatePlatformTierProfile": 0,
+  "updatePlatformPricingProfile": 0,
+  "updatePlatformRatingProfile": 0,
+  "useUpdatePlatformRatingProfile": 0,
+  "updateNumbers": 0,
+  "findPairedFirstSources": 0,
+  "toPlatformRatingProfileNumberRangesDto": 0,
+  "ratingProfileProblem": 0
 }

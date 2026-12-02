@@ -94,6 +94,4 @@ export interface PlatformRatingProfileRepository {
   findById(id: string): Promise<PlatformRatingProfileSummary | null>;
   /** Whether a profile with this id exists. */
   exists(id: string): Promise<boolean>;
-  /** Sets one profile's numbers; null when there is no such profile. */
-  updateNumbers(id: string, numbers: RatingProfileNumbers): Promise<PlatformRatingProfileSummary | null>;
 }

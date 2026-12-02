@@ -3088,11 +3088,7 @@ export interface paths {
          * @description 404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
          */
         get: operations["getPlatformTierProfile"];
-        /**
-         * Update a tier profile
-         * @description Replaces the profile's name and layout. Every sport league naming it uses the new layout from then on: a new event starts with its tier count, and the next auto-tiering of a draft event uses it. An event already made keeps its tiers. 404 PLATFORM_TIER_PROFILE_NOT_FOUND, 409 PLATFORM_TIER_PROFILE_CODE_TAKEN, 409 PLATFORM_TIER_PROFILE_NAME_TAKEN, 422 PLATFORM_TIER_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the pricing profile a sport league naming it has. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
-         */
-        put: operations["updatePlatformTierProfile"];
+        put?: never;
         post?: never;
         /**
          * Delete a tier profile
@@ -3140,11 +3136,7 @@ export interface paths {
          * @description 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
          */
         get: operations["getPlatformPricingProfile"];
-        /**
-         * Update a pricing profile
-         * @description Replaces the profile's name and values. A synced field never priced, of any sport league naming it, is priced with the new values; a field already priced keeps the values it was priced with. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND, 409 PLATFORM_PRICING_PROFILE_CODE_TAKEN, 409 PLATFORM_PRICING_PROFILE_NAME_TAKEN, 422 PLATFORM_PRICING_PROFILE_INVALID as for create, 422 PROFILE_FIRST_SOURCES_DIFFER when the first source would differ from the first source of the tier profile a sport league naming it has. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
-         */
-        put: operations["updatePlatformPricingProfile"];
+        put?: never;
         post?: never;
         /**
          * Delete a pricing profile
@@ -3185,7 +3177,7 @@ export interface paths {
         };
         /**
          * List rating profiles
-         * @description Every rating profile, by code, each with its numbers and how many sport leagues name it, and the range each number is held to. A migration seeds them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description Every rating profile, by code, each with its numbers and how many sport leagues name it. A migration seeds them and nothing edits them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
          */
         get: operations["listPlatformRatingProfiles"];
         put?: never;
@@ -3194,26 +3186,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/rating-profiles/{profileId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update a rating profile
-         * @description Sets a rating profile's three numbers, each held to its range. The next rating run of each league naming it reads them; ratings stored already stay until then. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
-         */
-        patch: operations["updatePlatformRatingProfile"];
         trace?: never;
     };
     "/api/v1/event-pages/": {
@@ -30888,7 +30860,7 @@ export interface components {
                 lastSignInAt: string | null;
             }[];
         };
-        /** @description A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first. 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the pricing profile of a sport league that names this one. */
+        /** @description A tier profile's code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can't be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first. */
         PlatformTierProfileWriteRequest: {
             /** @enum {string} */
             type: "EQUAL_GROUPS";
@@ -31154,7 +31126,7 @@ export interface components {
                 updatedAt: string;
             };
         };
-        /** @description A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other; 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the tier profile of a sport league that names this one. */
+        /** @description A pricing profile's code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other. */
         PlatformPricingProfileWriteRequest: {
             /** @description Whole dollars. The salary cap the prices are a share of, and the cap of every budget contest on the event. */
             salaryCap: number;
@@ -31362,31 +31334,7 @@ export interface components {
                 sportLeagueCount: number;
             }[];
         };
-        /** @description The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted. */
-        PlatformRatingProfileNumberRangesDto: {
-            gamesCounted: {
-                min: number;
-                max: number;
-            };
-            lowestDropped: {
-                min: number;
-                max: number;
-            };
-            baselineFillPercent: {
-                min: number;
-                max: number;
-            };
-        };
-        /** @description A rating profile's three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted. */
-        UpdatePlatformRatingProfileRequest: {
-            /** @description How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped. */
-            gamesCounted: number;
-            /** @description How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted. */
-            lowestDropped: number;
-            /** @description When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating. */
-            baselineFillPercent: number;
-        };
-        /** @description How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none. */
+        /** @description How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none. */
         PlatformRatingProfileDto: {
             /** Format: uuid */
             id: string;
@@ -31403,7 +31351,7 @@ export interface components {
             /** @description How many sport leagues rate their players by it. */
             sportLeagueCount: number;
         };
-        /** @description Every rating profile, and the ranges their numbers are held to. */
+        /** @description Every rating profile. */
         PlatformRatingProfileListResponse: {
             /** @description Every rating profile, by code. */
             platformRatingProfiles: {
@@ -31422,41 +31370,6 @@ export interface components {
                 /** @description How many sport leagues rate their players by it. */
                 sportLeagueCount: number;
             }[];
-            /** @description The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted. */
-            numberRanges: {
-                gamesCounted: {
-                    min: number;
-                    max: number;
-                };
-                lowestDropped: {
-                    min: number;
-                    max: number;
-                };
-                baselineFillPercent: {
-                    min: number;
-                    max: number;
-                };
-            };
-        };
-        /** @description One rating profile. */
-        PlatformRatingProfileResponse: {
-            /** @description How a player is rated (#2028): the average of their scores in their team's latest completed Games, the lowest dropped, a short history filled with the position's baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none. */
-            platformRatingProfile: {
-                /** Format: uuid */
-                id: string;
-                /** @description The profile's key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name. */
-                code: string;
-                /** @description Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name). */
-                description: string;
-                /** @description How many of the team's latest completed Games a rating looks at, across Seasons, test slots skipped. */
-                gamesCounted: number;
-                /** @description How many of the lowest values in that window are dropped before averaging; fewer than gamesCounted. */
-                lowestDropped: number;
-                /** @description When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position's baseline rating. */
-                baselineFillPercent: number;
-                /** @description How many sport leagues rate their players by it. */
-                sportLeagueCount: number;
-            };
         };
         /** @enum {string} */
         ClientLogLevel: "debug" | "info" | "warn" | "error" | "fatal";
@@ -41165,95 +41078,6 @@ export interface operations {
             };
         };
     };
-    updatePlatformTierProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profileId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlatformTierProfileWriteRequest"];
-            };
-        };
-        responses: {
-            /** @description One tier profile. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformTierProfileResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     deletePlatformTierProfile: {
         parameters: {
             query?: never;
@@ -41502,95 +41326,6 @@ export interface operations {
             };
         };
     };
-    updatePlatformPricingProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profileId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlatformPricingProfileWriteRequest"];
-            };
-        };
-        responses: {
-            /** @description One pricing profile. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformPricingProfileResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     deletePlatformPricingProfile: {
         parameters: {
             query?: never;
@@ -41712,7 +41447,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every rating profile, and the ranges their numbers are held to. */
+            /** @description Every rating profile. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -41732,86 +41467,6 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    updatePlatformRatingProfile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profileId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePlatformRatingProfileRequest"];
-            };
-        };
-        responses: {
-            /** @description One rating profile. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformRatingProfileResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            422: {
                 headers: {
                     [name: string]: unknown;
                 };

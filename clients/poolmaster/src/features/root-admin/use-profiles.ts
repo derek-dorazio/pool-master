@@ -57,7 +57,7 @@ export function usePlatformScoringProfilesQuery() {
   });
 }
 
-/** The platform's rating profiles (#2028), by code, and the ranges their numbers are held to. */
+/** The platform's rating profiles (#2028), by code. */
 export function usePlatformRatingProfilesQuery() {
   return useQuery({
     queryKey: QueryKeys.rootAdmin.platformRatingProfiles,

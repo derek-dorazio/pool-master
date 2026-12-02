@@ -1506,6 +1506,54 @@
       "key": "packages/core-api/src/adapters/prisma-contest-entry-round-match-prediction-repository.ts",
       "now": 1,
       "reason": "renamed from prisma-contest-entry-match-prediction-repository.ts by #2016; same one use"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "updatePlatformTierProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "updatePlatformPricingProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "updatePlatformRatingProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useUpdatePlatformRatingProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "updateNumbers",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findPairedFirstSources",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toPlatformRatingProfileNumberRangesDto",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ratingProfileProblem",
+      "now": 0,
+      "reason": "retired by #2364"
     }
   ]
 }

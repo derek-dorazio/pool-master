@@ -31,7 +31,7 @@ const SavedProfile = { id: z.uuid(), sportLeagueCount: SportLeagueCountSchema, c
 export const PlatformTierProfileWriteRequestSchema = z.discriminatedUnion('type', [
   EqualGroupsLayoutSchema.extend(TierProfileIdentity),
   RangesLayoutSchema.extend(TierProfileIdentity),
-]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first. 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the pricing profile of a sport league that names this one.');
+]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
 export type PlatformTierProfileWriteRequest = z.infer<typeof PlatformTierProfileWriteRequestSchema>;
 
 export const PlatformTierProfileDtoSchema = z.discriminatedUnion('type', [
@@ -57,7 +57,7 @@ export const PlatformPricingProfileWriteRequestSchema = BudgetPricingProfileSche
   name: ProfileNameSchema,
   description: ProfileDescriptionSchema,
   sources: ProfileSourcesSchema,
-}).describe('A pricing profile\'s code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other; 422 PROFILE_FIRST_SOURCES_DIFFER when a changed first source no longer matches the tier profile of a sport league that names this one.');
+}).describe('A pricing profile\'s code, name, description, sources and values, the whole of it. 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other.');
 export type PlatformPricingProfileWriteRequest = z.infer<typeof PlatformPricingProfileWriteRequestSchema>;
 
 export const PlatformPricingProfileDtoSchema = PlatformPricingProfileWriteRequestSchema.extend({
@@ -111,38 +111,19 @@ const RatingProfileNumbersShape = {
     .describe('When the team has played fewer than gamesCounted Games, each missing Game counts as this percent of the position\'s baseline rating.'),
 };
 
-const NumberRangeSchema = z.object({ min: z.number().int(), max: z.number().int() });
-
-const PlatformRatingProfileNumberRangesDtoSchema = z.object({
-  gamesCounted: NumberRangeSchema,
-  lowestDropped: NumberRangeSchema,
-  baselineFillPercent: NumberRangeSchema,
-}).describe('The range each rating profile number is held to, for the edit form. lowestDropped must also be below gamesCounted.');
-export type PlatformRatingProfileNumberRangesDto = z.infer<typeof PlatformRatingProfileNumberRangesDtoSchema>;
-
-const UpdatePlatformRatingProfileRequestSchema = z.object(RatingProfileNumbersShape)
-  .describe('A rating profile\'s three numbers, the whole of them. 422 PLATFORM_RATING_PROFILE_INVALID when lowestDropped is not below gamesCounted.');
-export type UpdatePlatformRatingProfileRequest = z.infer<typeof UpdatePlatformRatingProfileRequestSchema>;
-
 const PlatformRatingProfileDtoSchema = z.object({
   id: z.uuid(),
   code: ProfileCodeSchema,
   description: z.string().describe('Plain English for agents and root admins: what the profile counts. Screens read the display strings keyed by the code (ratingProfile.<CODE>.name).'),
   ...RatingProfileNumbersShape,
   sportLeagueCount: z.number().int().describe('How many sport leagues rate their players by it.'),
-}).describe('How a player is rated (#2028): the average of their scores in their team\'s latest completed Games, the lowest dropped, a short history filled with the position\'s baseline. Seeded by migration; the root admin edits its numbers. Each sport league names one, or none.');
+}).describe('How a player is rated (#2028): the average of their scores in their team\'s latest completed Games, the lowest dropped, a short history filled with the position\'s baseline. Seeded by migration and never edited (#2364). Each sport league names one, or none.');
 export type PlatformRatingProfileDto = z.infer<typeof PlatformRatingProfileDtoSchema>;
 
 export const PlatformRatingProfileListResponseSchema = z.object({
   platformRatingProfiles: z.array(PlatformRatingProfileDtoSchema).describe('Every rating profile, by code.'),
-  numberRanges: PlatformRatingProfileNumberRangesDtoSchema,
-}).describe('Every rating profile, and the ranges their numbers are held to.');
+}).describe('Every rating profile.');
 export type PlatformRatingProfileListResponse = z.infer<typeof PlatformRatingProfileListResponseSchema>;
-
-export const PlatformRatingProfileResponseSchema = z.object({
-  platformRatingProfile: PlatformRatingProfileDtoSchema,
-}).describe('One rating profile.');
-export type PlatformRatingProfileResponse = z.infer<typeof PlatformRatingProfileResponseSchema>;
 
 registerSchema('PlatformTierProfileWriteRequest', PlatformTierProfileWriteRequestSchema);
 registerSchema('PlatformTierProfileDto', PlatformTierProfileDtoSchema);
@@ -156,8 +137,5 @@ registerSchema('BudgetPricingProfile', BudgetPricingProfileSchema);
 registerSchema('PlatformScoringProfileWeightDto', PlatformScoringProfileWeightDtoSchema);
 registerSchema('PlatformScoringProfileDto', PlatformScoringProfileDtoSchema);
 registerSchema('PlatformScoringProfileListResponse', PlatformScoringProfileListResponseSchema);
-registerSchema('PlatformRatingProfileNumberRangesDto', PlatformRatingProfileNumberRangesDtoSchema);
-registerSchema('UpdatePlatformRatingProfileRequest', UpdatePlatformRatingProfileRequestSchema);
 registerSchema('PlatformRatingProfileDto', PlatformRatingProfileDtoSchema);
 registerSchema('PlatformRatingProfileListResponse', PlatformRatingProfileListResponseSchema);
-registerSchema('PlatformRatingProfileResponse', PlatformRatingProfileResponseSchema);

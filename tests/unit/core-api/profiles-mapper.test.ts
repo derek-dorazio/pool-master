@@ -4,7 +4,7 @@
 import { expect } from '@jest/globals';
 import { PlatformPricingProfileDtoSchema, PlatformRatingProfileListResponseSchema, PlatformTierProfileDtoSchema } from '@poolmaster/shared/dto';
 import { FieldOrderBasis, PlatformTierProfileLastTier, TierProfileType } from '@poolmaster/shared/domain';
-import { toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformRatingProfileNumberRangesDto, toPlatformTierProfileDto } from '../../../packages/core-api/src/mappers/profiles.mapper';
+import { toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformTierProfileDto } from '../../../packages/core-api/src/mappers/profiles.mapper';
 
 const CREATED = new Date('2026-11-18T10:00:00.000Z');
 const UPDATED = new Date('2026-11-18T11:30:00.000Z');
@@ -54,16 +54,14 @@ describe('profile mappers', () => {
     expect(PlatformPricingProfileDtoSchema.safeParse(dto).success).toBe(true);
   });
 
-  it('maps a rating profile with its numbers and league count, and the number ranges, as the list response schema reads them', () => {
+  it('maps a rating profile with its numbers and league count, as the list response schema reads them', () => {
     const dto = toPlatformRatingProfileDto({
       id: '0b1c7e4e-2f4d-4a5b-9c1e-3f8a6d2b7c10', code: 'STANDARD', description: 'A profile for this test.', gamesCounted: 5, lowestDropped: 1, baselineFillPercent: 70, sportLeagueCount: 2,
     });
-    const numberRanges = toPlatformRatingProfileNumberRangesDto();
 
     expect(dto).toEqual({
       id: '0b1c7e4e-2f4d-4a5b-9c1e-3f8a6d2b7c10', code: 'STANDARD', description: 'A profile for this test.', gamesCounted: 5, lowestDropped: 1, baselineFillPercent: 70, sportLeagueCount: 2,
     });
-    expect(numberRanges).toEqual({ gamesCounted: { min: 1, max: 20 }, lowestDropped: { min: 0, max: 19 }, baselineFillPercent: { min: 0, max: 100 } });
-    expect(PlatformRatingProfileListResponseSchema.safeParse({ platformRatingProfiles: [dto], numberRanges }).success).toBe(true);
+    expect(PlatformRatingProfileListResponseSchema.safeParse({ platformRatingProfiles: [dto] }).success).toBe(true);
   });
 });

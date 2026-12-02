@@ -93,7 +93,7 @@ async function leagueNaming(ids: { platformTierProfileId?: string; platformPrici
 }
 
 describe('Contract verification (tier and pricing profiles)', () => {
-  it('creates, reads, lists, updates and deletes a tier profile, each response matching its DTO', async () => {
+  it('creates, reads, lists and deletes a tier profile, each response matching its DTO, and offers no edit: a PUT answers 404 and the profile keeps its code and layout', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Admin', isRootAdmin: true });
     const name = `Capped ${randomUUID().slice(0, 8)}`;
 
@@ -112,9 +112,10 @@ describe('Contract verification (tier and pricing profiles)', () => {
     expect(listed.platformTierProfiles.find((profile) => profile.id === platformTierProfile.id)).toMatchObject({ name, sportLeagueCount: 1 });
     expect(listed.platformTierProfiles.find((profile) => profile.code === 'TIERS_6_OF_10')?.sportLeagueCount).toBeGreaterThan(0);
 
-    const updated = await send('PUT', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin, tierWrite(name, { tierCount: 4, tierSize: 8 }));
-    expect(updated.statusCode).toBe(200);
-    expect(PlatformTierProfileResponseSchema.parse(updated.json()).platformTierProfile).toMatchObject({ tierCount: 4, tierSize: 8, lastTier: 'ALL_REMAINING', lastTierMax: null, sportLeagueCount: 1 });
+    const edit = await send('PUT', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin, { ...tierWrite(name, { tierCount: 4, tierSize: 8 }), code: 'RENAMED_CODE' });
+    expect(edit.statusCode).toBe(404);
+    expect(okBody(await get(`/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin), PlatformTierProfileResponseSchema).platformTierProfile)
+      .toMatchObject({ code: platformTierProfile.code, tierCount: 6, tierSize: 10, lastTier: 'CAPPED', lastTierMax: 15 });
 
     const unused = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(`Unused ${randomUUID().slice(0, 8)}`))).json()).platformTierProfile;
     const deleted = await send('DELETE', `/api/v1/tier-profiles/${unused.id}`, rootAdmin);
@@ -122,7 +123,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
     expect((await get(`/api/v1/tier-profiles/${unused.id}`, rootAdmin)).statusCode).toBe(404);
   });
 
-  it('refuses a tier profile write or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 a capped last tier with no maximum', async () => {
+  it('refuses a tier profile create, read or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 a capped last tier with no maximum', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Refusals Admin', isRootAdmin: true });
     const name = `Refused ${randomUUID().slice(0, 8)}`;
     const { platformTierProfile } = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(name))).json());
@@ -131,7 +132,6 @@ describe('Contract verification (tier and pricing profiles)', () => {
     const unknown = randomUUID();
     const responses = {
       getUnknown: await get(`/api/v1/tier-profiles/${unknown}`, rootAdmin),
-      putUnknown: await send('PUT', `/api/v1/tier-profiles/${unknown}`, rootAdmin, tierWrite(`Ghost ${randomUUID().slice(0, 8)}`)),
       deleteUnknown: await send('DELETE', `/api/v1/tier-profiles/${unknown}`, rootAdmin),
       nameTaken: await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(name, { tierSize: 8 })),
       inUse: await send('DELETE', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin),
@@ -140,7 +140,6 @@ describe('Contract verification (tier and pricing profiles)', () => {
 
     expect(Object.fromEntries(Object.entries(responses).map(([key, response]) => [key, [response.statusCode, errorCode(response)]]))).toEqual({
       getUnknown: [404, 'PLATFORM_TIER_PROFILE_NOT_FOUND'],
-      putUnknown: [404, 'PLATFORM_TIER_PROFILE_NOT_FOUND'],
       deleteUnknown: [404, 'PLATFORM_TIER_PROFILE_NOT_FOUND'],
       nameTaken: [409, 'PLATFORM_TIER_PROFILE_NAME_TAKEN'],
       inUse: [409, 'PLATFORM_TIER_PROFILE_IN_USE'],
@@ -191,21 +190,6 @@ describe('Contract verification (tier and pricing profiles)', () => {
     await expect(getPrisma().platformTierProfile.count({ where: { name: { in: [byOdds, gapped] } } })).resolves.toBe(0);
   });
 
-  it('refuses (422 PROFILE_FIRST_SOURCES_DIFFER) a tier profile edit that changes its first source away from the pricing profile of a league naming it, keeping the sources', async () => {
-    const rootAdmin = await createTestUser({ displayName: 'First Source Admin', isRootAdmin: true });
-    const name = `Paired ${randomUUID().slice(0, 8)}`;
-    const { platformTierProfile } = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(name))).json());
-    // The league's pricing profile is Standard, which starts with odds.
-    await leagueNaming({ platformTierProfileId: platformTierProfile.id });
-
-    const refused = await send('PUT', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin, tierWrite(name, { sources: SEED_FIRST }));
-    const reordered = await send('PUT', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin, tierWrite(name, { sources: [FieldOrderBasis.ODDS, FieldOrderBasis.RANKING] }));
-
-    expect([refused.statusCode, errorCode(refused)]).toEqual([422, 'PROFILE_FIRST_SOURCES_DIFFER']);
-    expect(reordered.statusCode).toBe(200);
-    expect(PlatformTierProfileResponseSchema.parse(reordered.json()).platformTierProfile.sources).toEqual([FieldOrderBasis.ODDS, FieldOrderBasis.RANKING]);
-  });
-
   it('refuses (422 PROFILE_FIRST_SOURCES_DIFFER) a league settings change to a seed-first tier profile while its pricing profile starts with odds, and takes the pair together', async () => {
     const rootAdmin = await createTestUser({ displayName: 'League Profiles Admin', isRootAdmin: true });
     const tiers = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, rangesWrite(`League seeds ${randomUUID().slice(0, 8)}`))).json()).platformTierProfile;
@@ -220,7 +204,7 @@ describe('Contract verification (tier and pricing profiles)', () => {
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } })).resolves.toMatchObject({ platformTierProfileId: tiers.id, platformPricingProfileId: prices.id });
   });
 
-  it('creates, reads, lists, updates and deletes a pricing profile, each response matching its DTO, and refuses with pricing profiles\' own codes', async () => {
+  it('creates, reads, lists and deletes a pricing profile, each response matching its DTO, offers no edit (a PUT answers 404, the values unchanged), and refuses with pricing profiles\' own codes', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Pricing Profile Admin', isRootAdmin: true });
     const name = `Pricey ${randomUUID().slice(0, 8)}`;
 
@@ -235,9 +219,9 @@ describe('Contract verification (tier and pricing profiles)', () => {
     const listed = PlatformPricingProfileListResponseSchema.parse(listResponse.json());
     expect(listed.platformPricingProfiles.map((profile) => profile.name)).toEqual(expect.arrayContaining(['Standard', 'Small', name]));
 
-    const updated = await send('PUT', `/api/v1/pricing-profiles/${platformPricingProfile.id}`, rootAdmin, pricingWrite(name, { unit: 50 }));
-    expect(updated.statusCode).toBe(200);
-    expect(PlatformPricingProfileResponseSchema.parse(updated.json()).platformPricingProfile).toMatchObject({ unit: 50, steepness: 4 });
+    const edit = await send('PUT', `/api/v1/pricing-profiles/${platformPricingProfile.id}`, rootAdmin, pricingWrite(name, { unit: 50 }));
+    expect(edit.statusCode).toBe(404);
+    expect(okBody(await get(`/api/v1/pricing-profiles/${platformPricingProfile.id}`, rootAdmin), PlatformPricingProfileResponseSchema).platformPricingProfile).toMatchObject({ unit: platformPricingProfile.unit, steepness: 2.5 });
 
     const invalid = await send('POST', '/api/v1/pricing-profiles/', rootAdmin, pricingWrite(`Upside down ${randomUUID().slice(0, 8)}`, { floorSharePercent: 30 }));
     expect([invalid.statusCode, errorCode(invalid)]).toEqual([422, 'PLATFORM_PRICING_PROFILE_INVALID']);

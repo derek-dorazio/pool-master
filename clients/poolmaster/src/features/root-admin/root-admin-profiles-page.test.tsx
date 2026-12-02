@@ -8,21 +8,18 @@ import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminProfilesPage } from './root-admin-profiles-page';
 import { platformPricingProfilesFixture, sportLeagueFixture, STANDARD_PLATFORM_PRICING_PROFILE_ID } from './sport-test-fixtures';
 
-// /manage/sports/profiles (#1849): the tier and pricing profile grids, each row's see-then-Edit
+// /manage/sports/profiles (#1849): the tier and pricing profile grids, each row's read-only view
 // dialog with the sport leagues naming it, New, and Delete the server refuses while one is used.
 
 const mocks = vi.hoisted(() => ({
   listPlatformTierProfiles: vi.fn(),
   createPlatformTierProfile: vi.fn(),
-  updatePlatformTierProfile: vi.fn(),
   deletePlatformTierProfile: vi.fn(),
   listPlatformPricingProfiles: vi.fn(),
   createPlatformPricingProfile: vi.fn(),
-  updatePlatformPricingProfile: vi.fn(),
   deletePlatformPricingProfile: vi.fn(),
   listPlatformScoringProfiles: vi.fn(),
   listPlatformRatingProfiles: vi.fn(),
-  updatePlatformRatingProfile: vi.fn(),
   listSportLeagues: vi.fn(),
 }));
 
@@ -34,7 +31,6 @@ const CAPPED_ID = '00000000-0000-4000-8000-0000000000a2';
 const RANGES_ID = '00000000-0000-4000-8000-0000000000a3';
 const REDZONE_ID = '00000000-0000-4000-8000-0000000000c1';
 const STANDARD_RATING_ID = '00000000-0000-4000-8000-0000000000d1';
-const RATING_RANGES = { gamesCounted: { min: 1, max: 20 }, lowestDropped: { min: 0, max: 19 }, baselineFillPercent: { min: 0, max: 100 } };
 const STANDARD_RATING = { id: STANDARD_RATING_ID, code: 'STANDARD', description: 'The latest four games, the lowest dropped.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100, sportLeagueCount: 1 };
 
 type EqualGroupsProfile = Extract<PlatformTierProfileDto, { type: 'EQUAL_GROUPS' }>;
@@ -72,7 +68,7 @@ function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProf
       }],
     },
   });
-  mocks.listPlatformRatingProfiles.mockResolvedValue({ data: { platformRatingProfiles: [STANDARD_RATING], numberRanges: RATING_RANGES } });
+  mocks.listPlatformRatingProfiles.mockResolvedValue({ data: { platformRatingProfiles: [STANDARD_RATING] } });
   mocks.listSportLeagues.mockResolvedValue({
     data: {
       sportLeagues: [
@@ -181,7 +177,7 @@ describe('RootAdminProfilesPage', () => {
     await waitFor(() => expect(screen.queryByTestId('root-admin-scoring-profile-dialog')).not.toBeInTheDocument());
   });
 
-  it('lists each rating profile by its seeded name with its window, fill and use, and opens it with the sport leagues naming it', async () => {
+  it('lists each rating profile by its seeded name with its window, fill and use, and opens it to read only, with the sport leagues naming it', async () => {
     seed();
     renderPage();
 
@@ -194,43 +190,7 @@ describe('RootAdminProfilesPage', () => {
     const dialog = await screen.findByTestId('root-admin-rating-profile-dialog');
     expect(within(dialog).getByTestId('root-admin-rating-profile-dialog-fill')).toHaveTextContent('100% of the position baseline');
     expect(await within(dialog).findByTestId('root-admin-rating-profile-dialog-leagues-nfl')).toHaveTextContent('NFL');
-  });
-
-  it('edits a rating profile\'s numbers, refusing one past the range the API sends before it asks, shows the server\'s refusal, and saves once corrected', async () => {
-    seed();
-    mocks.updatePlatformRatingProfile
-      .mockResolvedValueOnce({ error: { error: { code: 'PLATFORM_RATING_PROFILE_INVALID', message: 'Dropping the lowest 4 of 4 Games leaves nothing to average; drop fewer than the Games counted.' } }, response: { status: 422 } })
-      .mockResolvedValueOnce({ data: { platformRatingProfile: { ...STANDARD_RATING, gamesCounted: 6, lowestDropped: 2 } } });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId(`root-admin-rating-profile-${STANDARD_RATING_ID}`));
-    const dialog = await screen.findByTestId('root-admin-rating-profile-dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
-    const games = within(dialog).getByTestId('root-admin-rating-profile-dialog-games-input');
-    const dropped = within(dialog).getByTestId('root-admin-rating-profile-dialog-dropped-input');
-
-    await userEvent.clear(games);
-    await userEvent.type(games, '21');
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save rating profile' })).toBeDisabled());
-
-    await userEvent.clear(games);
-    await userEvent.type(games, '4');
-    await userEvent.clear(dropped);
-    await userEvent.type(dropped, '4');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rating profile' }));
-    expect(await within(dialog).findByText('These rating numbers can\'t be used together.')).toBeInTheDocument();
-
-    await userEvent.clear(games);
-    await userEvent.type(games, '6');
-    await userEvent.clear(dropped);
-    await userEvent.type(dropped, '2');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save rating profile' }));
-
-    await waitFor(() => expect(mocks.updatePlatformRatingProfile).toHaveBeenLastCalledWith(expect.objectContaining({
-      path: { profileId: STANDARD_RATING_ID },
-      body: { gamesCounted: 6, lowestDropped: 2, baselineFillPercent: 100 },
-    })));
-    expect(mocks.updatePlatformRatingProfile).toHaveBeenCalledTimes(2);
+    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
   it('refuses a new pricing profile with no description before it asks the server', async () => {
@@ -246,9 +206,8 @@ describe('RootAdminProfilesPage', () => {
     expect(mocks.createPlatformPricingProfile).not.toHaveBeenCalled();
   });
 
-  it('opens a tier profile in view with the sport leagues naming it and its description, then Edit saves the whole profile, description included, and comes back to the view', async () => {
+  it('opens a tier profile in view with the sport leagues naming it and its description, and offers no Edit, since a profile is never changed once made', async () => {
     seed();
-    mocks.updatePlatformTierProfile.mockResolvedValue({ data: { platformTierProfile: platformTierProfile({ name: '6 tiers of 12', tierSize: 12 }) } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId(`root-admin-tier-profile-${GOLF_ID}`));
@@ -258,25 +217,8 @@ describe('RootAdminProfilesPage', () => {
     expect(within(leagues).queryByText('ATP')).not.toBeInTheDocument();
 
     expect(screen.getByText('Six equal tiers of ten, for a golf field.')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-dialog-edit'));
-    const description = await screen.findByTestId('root-admin-tier-profile-editor-description');
-    await userEvent.clear(description);
-    await userEvent.type(description, 'Six tiers of twelve, for a full golf field.');
-    const size = await screen.findByTestId('root-admin-tier-profile-editor-tier-size');
-    await userEvent.clear(size);
-    await userEvent.type(size, '12');
-    const name = screen.getByTestId('root-admin-tier-profile-editor-name');
-    await userEvent.clear(name);
-    await userEvent.type(name, '6 tiers of 12');
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
-
-    await waitFor(() => expect(mocks.updatePlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
-      path: { profileId: GOLF_ID },
-      body: { type: 'EQUAL_GROUPS', code: 'TIERS_6_OF_10', name: '6 tiers of 12', description: 'Six tiers of twelve, for a full golf field.', sources: ['ODDS', 'SEED', 'RANKING'], tierCount: 6, tierSize: 12, lastTier: 'ALL_REMAINING', lastTierMax: null },
-    })));
-    expect(await screen.findByTestId('root-admin-tier-profile-dialog-edit')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-tier-profile-editor-name')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-tier-profile-dialog-edit')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-tier-profile-editor-code')).not.toBeInTheDocument();
   });
 
   it('asks a new tier profile for the most in its last tier once Capped is chosen, shows the server\'s refusal of a cap left blank under the cap field alone, and creates it with that cap', async () => {
@@ -435,26 +377,18 @@ describe('RootAdminProfilesPage', () => {
       body: { code: 'BIG', name: 'Big', description: 'Budget prices under a large cap.', sources: ['ODDS', 'SEED', 'RANKING', 'RATING'], salaryCap: 100000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
     })));
     expect(mocks.createPlatformPricingProfile).toHaveBeenCalledTimes(2);
-    expect(await screen.findByTestId('root-admin-pricing-profile-dialog-edit')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-pricing-profile-dialog')).toHaveTextContent('Big');
+    expect(screen.queryByTestId('root-admin-pricing-profile-editor-name')).not.toBeInTheDocument();
   });
 
-  it('shows the server\'s refusal of a pricing profile name another has inside the form, and Cancel goes back to the view', async () => {
+  it('opens a pricing profile in view with no Edit, since a profile is never changed once made', async () => {
     seed();
-    mocks.updatePlatformPricingProfile.mockResolvedValue({
-      error: { error: { code: 'PLATFORM_PRICING_PROFILE_NAME_TAKEN', message: 'Another pricing profile is already named "Small".' } },
-      response: { status: 409 },
-    });
     renderPage();
 
     await userEvent.click(await screen.findByTestId(`root-admin-pricing-profile-${STANDARD_PLATFORM_PRICING_PROFILE_ID}`));
-    await userEvent.click(await screen.findByTestId('root-admin-pricing-profile-dialog-edit'));
-    const name = await screen.findByTestId('root-admin-pricing-profile-editor-name');
-    await userEvent.clear(name);
-    await userEvent.type(name, 'Small');
-    await userEvent.click(screen.getByTestId('root-admin-pricing-profile-editor-save'));
 
-    expect(await screen.findByText('A pricing profile already uses that name.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByTestId('root-admin-pricing-profile-dialog-edit')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-pricing-profile-dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-pricing-profile-dialog-edit')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-pricing-profile-editor-name')).not.toBeInTheDocument();
   });
 });
