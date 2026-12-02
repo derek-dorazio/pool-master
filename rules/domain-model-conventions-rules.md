@@ -411,6 +411,57 @@ Test: can you describe what a column means without referencing any other
 column's value? If yes, it belongs. If no, the table is two tables in
 disguise.
 
+### Every model and field says where its facts come from
+
+The schema is the one description of the model. The tables and columns show what exists; the
+`///` comment on each says what it means, where its value comes from and which table is the
+one home of a concept, so anyone about to add a table, a column or a computation searches the
+schema first and finds the fact already held. A separate model document was rejected because
+it drifts from the schema; the comment changes in the same diff as the column.
+
+- **Every model** has, in its `///` block, what it is and a line
+  `Definitive for: <concept>` naming the concept it is the one home of ("a team's conference
+  in one Season"), or `Definitive for: none, <what it is instead>` ("none, a Season copy of
+  SportLeagueCompetitionSlot", "none, a provider mapping of SportEvent", "none, a log of sync
+  runs"). Before adding a table, search `Definitive for:` for the concept.
+- **Every scalar and enum field** has, in its `///` block, what it means and a line
+  `Source: <SOURCE> (<detail>). Write: <WRITE>.` A field with more than one source lists each,
+  separated by ` | `. Relation fields carry no line (their foreign key does), and neither do
+  `id`, `createdAt` and `updatedAt`.
+
+| Source | Meaning | Detail |
+|---|---|---|
+| `FEED` | Written from a provider's feed by the sync | the provider and the feed field |
+| `MIGRATION` | Reference data set by a migration | |
+| `ADMIN` | Entered by a root admin, through the admin UI, the admin API or a skill calling it | the route or screen, when it helps |
+| `MEMBER` | Entered by a user of the app: an account holder, a league member, a commissioner | |
+| `COPY` | Copied from another row when this one is made, and kept as this row's own | the `Model.field` copied |
+| `COMPUTED` | Worked out by the app from other stored facts, then stored | the one writer (function or job); it is the only place the fact is computed (§17 *One computation per fact*) |
+| `SYSTEM` | The app's own bookkeeping: a status it moves, a token, a counter, when it did something | |
+| `FK` | A foreign key | the definitive table it points at |
+| `UNKNOWN` | Not established from the code | raised as a finding, never left |
+
+| Write | Meaning |
+|---|---|
+| `ONCE` | Set when the row is made, never changed |
+| `SYNCED` | Rewritten from its source on every sync or run |
+| `UPDATED` | Changed later by its source's actions |
+| `UNKNOWN` | Not established from the code; raised as a finding |
+
+A comment documents the target, never a defect. Where a model or field has a filed refactor
+ticket, its comment adds a line `PENDING REFACTOR #<N>: <what it should be>; do not copy or
+extend.`, so nobody builds on the thing the ticket removes. Where the code contradicts a rule or
+a plan and no ticket exists, the comment says only what the code does, and the contradiction is
+raised as a finding of its own (`workflow-rules.md` §1 *Name the kind of every question*), never
+written up as correct. A change to a field's type,
+optionality, default or relation is a change to its fact, so its comment is re-read and changed
+in the same diff.
+
+`rules:check:schema-docs` fails a model without its `Definitive for:` line, a field without a
+well-formed source line, and a field whose definition changed while its comment did not.
+Models written before the rule are listed in `scripts/schema-docs-baseline.json` with the lines
+each still lacks; the list only shrinks.
+
 ### No nullable either/or parents
 
 A row never has two or more nullable foreign keys of which exactly one is set ("this pick
