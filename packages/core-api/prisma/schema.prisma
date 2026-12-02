@@ -2910,8 +2910,9 @@ model SportEvent {
 }
 
 /// The provider's id for an event (#2004, plan §9d): the sync writes one when it creates the event
-/// from its provider's schedule, under the league's provider mapping it read. An event with none is
-/// a test event, made by hand on a test slot. A provider's event id names at most one event.
+/// from its provider's schedule, under the league's provider mapping it read, when the provider's id
+/// names that one event (a tournament, a race). An event with none is a test event, made by hand on
+/// a test slot, or an event a Season slate reaches, found by Season and slot (#2338).
 /// Definitive for: none, a provider mapping of SportEvent.
 model SportEventProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -2923,9 +2924,7 @@ model SportEventProviderMapping {
   /// The league's provider mapping the sync read the event under.
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own id for the event, as it sends it.
-  /// PENDING REFACTOR #2338: a game league's events are found by Season and slot and carry no row here;
-  /// a week event's copy of the provider's season id goes. Do not copy or extend.
+  /// The provider's own id for the event, as it sends it: an event-shaped league's id for this one event.
   /// Source: FEED (the provider's event id). Write: ONCE.
   externalId                   String   @map("external_id") @db.VarChar(255)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -2937,9 +2936,11 @@ model SportEventProviderMapping {
 
   /// An event has one id per provider.
   @@unique([sportEventId, providerId])
-  /// Not unique (#2154): a provider event whose games reach several competitions of a Season (a
-  /// season's slate of college football games: its bowls, its title games, its CFP) is one event
-  /// per competition, each holding the provider's id. No event crosses competitions.
+  /// Not unique: a provider event whose games reach several competitions of a Season (a season's
+  /// slate of college football games: its bowls, its title games, its CFP) is still one event per
+  /// competition, each holding the provider's id, until that slate is found by Season and slot
+  /// like the NFL's and Premier League's (10h.2d). A Season slate's id is never an event's id
+  /// (#2338): its events are found by Season and slot and hold no row here.
   @@index([providerId, externalId])
   @@index([sportLeagueProviderMappingId])
   @@map("sport_event_provider_mappings")

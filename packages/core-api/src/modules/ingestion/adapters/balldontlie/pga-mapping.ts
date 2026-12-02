@@ -6,7 +6,7 @@
  * mappings (#2011, `placeSlotsByName`).
  */
 
-import { GameSideStatus, Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { GameSideStatus, ProviderEventIdKind, Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -66,6 +66,7 @@ export function toSportEvent(tournament: PgaTournament): SportEvent {
   const location = [tournament.city, tournament.state, tournament.country].filter(Boolean).join(', ');
   return {
     externalId: String(tournament.id),
+    idKind: ProviderEventIdKind.EVENT,
     providerId: BALLDONTLIE_PROVIDER_ID,
     sport: Sport.GOLF,
     name: tournament.name,
