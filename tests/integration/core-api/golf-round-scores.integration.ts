@@ -14,7 +14,7 @@ import {
   drainBackgroundJobs,
   integrationBackgroundJobs, integrationSlotStatuses, integrationSportEventServices, integrationSyncFindings } from '../helpers';
 import { ContestStatus, MatchStatus, PeriodUnit, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
-import { contestOnEvents } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
   type GolfScoreRowInput,
@@ -509,5 +509,39 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.CANCELLED);
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
     await expect(prisma.contestEntryStanding.count({ where: { contestId: contest.id } })).resolves.toBe(0);
+  });
+  it('completes its slot on the round played when the feed calls it off after round 1, and its contest settles (#2384)', async () => {
+    const prisma = getPrisma();
+    const { event, round1, rory, jordan } = await createField('called off part-played');
+    await prisma.sportEventRound.create({
+      data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 2, scheduledDate: new Date('2026-05-08T12:00:00.000Z') },
+    });
+    const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GCP${event.id.slice(0, 6).toUpperCase()}`, name: `Part Played League ${event.id}` } });
+    const contest = await prisma.contest.create({
+      data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: 'Part Played Pool', status: 'ACTIVE', contestType: 'TIERED' },
+    });
+    // Its rules: the golfer's total to par, a round not played counting by the rule (#2384 settles on them).
+    await prisma.contestConfiguration.create({
+      data: {
+        contestId: contest.id,
+        templateId: await contestTemplateId(prisma, contest.id),
+        configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
+        participantScoringRules: { create: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', sortOrder: 1, config: { unplayedRoundToPar: 8 } } },
+      },
+    });
+    const service = createStrokePlayResultService(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
+    await service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })]);
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+    // The REFRESH_SLOT_STATUS job the call-off queued, which the app's test runner leaves waiting.
+    await integrationSlotStatuses().refreshSlots(event.id);
+    await drainBackgroundJobs();
+
+    const rounds = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { status: true, sportEventRound: { select: { roundNumber: true } } }, orderBy: { sportEventRound: { roundNumber: 'asc' } } });
+    expect(rounds.map(({ status, sportEventRound }) => [sportEventRound.roundNumber, status])).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED]]);
+    const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { feedFinalAt: true, seasonSlot: { select: { status: true } } } });
+    expect(slot.feedFinalAt).toBeInstanceOf(Date);
+    expect(slot.seasonSlot.status).toBe(SeasonSlotStatus.COMPLETED);
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
   });
 });

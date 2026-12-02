@@ -446,6 +446,22 @@ describe('StrokePlayResultService — provider sync', () => {
     expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id)]));
   });
 
+  it('records the feed\'s call-off as its final word on the tournament, once, so a slot with a round played completes on it (#2384)', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2)], 'balldontlie');
+    expect(store.feedFinalAtByEvent.has(event.id)).toBe(false);
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+    const calledOffAt = store.feedFinalAtByEvent.get(event.id);
+    store.backgroundJobs.length = 0;
+    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+
+    expect(calledOffAt).toBeInstanceOf(Date);
+    expect(store.feedFinalAtByEvent.get(event.id)).toBe(calledOffAt);
+    expect(store.backgroundJobs).toEqual([]);
+  });
+
   it('cancels every round of a tournament the feed calls off before a shot is played, so its slot is cancelled', async () => {
     const { store, service, event } = await syncSetup();
     await store.addRounds(event.id, fourRounds);
