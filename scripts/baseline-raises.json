@@ -1533,6 +1533,21 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "authId",
+      "now": 0,
+      "reason": "retired by #2363"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "photoUrl",
+      "now": 0,
+      "reason": "retired by #2362"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "photoLastUpdated",
+      "now": 0,
+      "reason": "retired by #2362",
       "key": "relinkProviderRefs",
       "now": 0,
       "reason": "retired by #2338"

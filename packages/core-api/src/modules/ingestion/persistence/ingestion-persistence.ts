@@ -584,7 +584,6 @@ function participantValues(participant: ProviderParticipant) {
     lastName: participant.lastName ?? null,
     nationality: participant.nationality ?? null,
     abbreviation: participant.abbreviation ?? null,
-    photoUrl: participant.photoUrl ?? null,
     status: participant.status === SportEventParticipantStatus.ACTIVE ? ParticipantStatus.ACTIVE : ParticipantStatus.INACTIVE,
   };
 }

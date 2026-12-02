@@ -36,20 +36,18 @@ describe('participant mappers', () => {
   it('leaves out the dates a participant does not have', () => {
     const dto = mapParticipantToDto(scottie);
 
-    expect(dto).toMatchObject({ id: 'p-scheffler', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z', photoLastUpdated: undefined });
+    expect(dto).toMatchObject({ id: 'p-scheffler', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z' });
     expect(dto.injuryStatus).toEqual({ status: 'HEALTHY', detail: undefined, expectedReturn: undefined, updatedAt: undefined, source: undefined });
   });
 
-  it('gives an injury its expected return and update time, and a photo its update time, as ISO strings', () => {
+  it('gives an injury its expected return and update time as ISO strings', () => {
     const injured = {
       ...scottie,
-      photoLastUpdated: new Date('2026-03-01T00:00:00.000Z'),
       injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn: new Date('2026-05-01T00:00:00.000Z'), updatedAt: new Date('2026-04-01T00:00:00.000Z'), source: 'PGA' },
     } as unknown as Participant;
 
     const dto = mapParticipantToDto(injured);
 
-    expect(dto.photoLastUpdated).toBe('2026-03-01T00:00:00.000Z');
     expect(dto.injuryStatus).toEqual({ status: 'OUT', detail: 'Wrist', expectedReturn: '2026-05-01T00:00:00.000Z', updatedAt: '2026-04-01T00:00:00.000Z', source: 'PGA' });
   });
 
@@ -252,8 +250,6 @@ describe('stored pick mapper', () => {
     id: 'pick-1',
     entryId: 'entry-1',
     sportEventParticipantId: 'sep-1',
-    tier: null,
-    cost: null,
     isAutoPicked: false,
     lineupSlot: null,
     pickSequence: null,
@@ -267,8 +263,6 @@ describe('stored pick mapper', () => {
       id: 'pick-1',
       entryId: 'entry-1',
       sportEventParticipantId: 'sep-1',
-      tier: undefined,
-      cost: undefined,
       isAutoPicked: false,
       lineupSlot: undefined,
       pickSequence: undefined,
@@ -278,16 +272,10 @@ describe('stored pick mapper', () => {
     });
   });
 
-  it('carries every optional column a pick has, reading a Decimal cost as a number', () => {
-    expect(mapContestEntryPickRowToDomain({ ...row, tier: 'A', cost: { toNumber: () => 12.5 }, lineupSlot: 1, pickSequence: 7 })).toMatchObject({
-      tier: 'A',
-      cost: 12.5,
+  it('carries every optional column a pick has', () => {
+    expect(mapContestEntryPickRowToDomain({ ...row, lineupSlot: 1, pickSequence: 7 })).toMatchObject({
       lineupSlot: 1,
       pickSequence: 7,
     });
-  });
-
-  it('keeps a cost already given as a number', () => {
-    expect(mapContestEntryPickRowToDomain({ ...row, cost: 9000 }).cost).toBe(9000);
   });
 });
