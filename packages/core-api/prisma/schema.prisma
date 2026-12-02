@@ -3218,10 +3218,12 @@ model SportEventRoundMatchGame {
   isNeutralSite              Boolean           @default(false) @map("is_neutral_site")
   /// Where the game is played (#2047): its arena or stadium, and its city. A series moves between
   /// both sides' homes, so each Game has its own. Null until a feed sends one; a golf tournament's
-  /// course stays on its event. No writer sets it today (see the schema-comments findings).
+  /// course stays on its event. No writer sets it today.
+  /// PENDING REFACTOR #2348: the column is dropped (never written; no feed sends it). Do not copy or extend.
   /// Source: UNKNOWN. Write: UNKNOWN.
   venue                      String?           @db.VarChar(500)
-  /// No writer sets it today (see the schema-comments findings).
+  /// No writer sets it today.
+  /// PENDING REFACTOR #2348: the column is dropped (never written; no feed sends it). Do not copy or extend.
   /// Source: UNKNOWN. Write: UNKNOWN.
   location                   String?           @db.VarChar(500)
   /// Source: FEED (game status) | ADMIN (test slots). Write: SYNCED.
@@ -4732,10 +4734,12 @@ model ProviderSyncFinding {
   /// The finding's subject value. Part of the subject. Mostly what the feed sent that nothing maps
   /// (a participant id); for PLAYER_RATING_HISTORY_MISSING, our own team participant's id; null for
   /// kinds about our own rows (bracket seats, slot status, tiebreaker, lifecycle).
+  /// PENDING REFACTOR #2347: feed values only; our own subjects move to participantId and seasonSlotId. Do not copy or extend.
   /// Source: FEED (the unmapped value as sent) | SYSTEM (our own subject's id where the finding is about our rows: the team participant for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
   providerValue         String?                           @map("provider_value") @db.VarChar(255)
   /// The name for that value: the feed's own, or our team's name for PLAYER_RATING_HISTORY_MISSING.
   /// Not part of the subject.
+  /// PENDING REFACTOR #2347: the feed's name only. Do not copy or extend.
   /// Source: FEED (the provider's name for the value) | SYSTEM (our own subject's name where the finding is about our rows: the team for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
