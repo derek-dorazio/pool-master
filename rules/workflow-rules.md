@@ -210,8 +210,10 @@ not tell what was being asked, and each answer moved further from the settled de
 - **One issue per question.** A question that needs a second kind to explain it is two
   questions; raise them separately, each with its own recommendation.
 - **Fix within the kind.** A timing issue is fixed by when or what fills the data; a feed
-  issue by an admin entry or a skill (`domain-model-conventions-rules.md` §17 *Real-world
-  facts are fed or entered, never inferred*); a logic issue in the code. None of them is
+  issue by the endpoint that states the fact, another source, an admin entry or a skill, or a
+  change to what is offered, whichever the owner chooses, never by an inference
+  (`domain-model-conventions-rules.md` §17 *Feed fit: right source or none, and a mismatch is
+  raised, not bridged*); a logic issue in the code. None of them is
   fixed by changing the model unless the question shows, as its own Model issue, that the
   model is wrong.
 - **The escalation format.** A question escalated to the owner gives, in this order:
