@@ -238,7 +238,20 @@ describe('GamePlayerStatWriter', () => {
       sportEventId: 'event-week-12',
       providerValue: '8',
       providerValueName: 'Lamar Jackson',
+      participantId: RAVENS,
     }]);
+  });
+
+  it('names the team the feed\'s line gave on a player-not-in-Game finding where that team is mapped, and no team where it is unmapped or the line names none', async () => {
+    const { raised, write } = harness();
+
+    await write([week[0]], [
+      line('7001', '8', [{ stat: SportStat.RUSHING_YARDS, value: 80 }]),
+      line('7001', '2', [{ stat: SportStat.RECEPTIONS, value: 2 }], null, '77'),
+      line('7001', '99', [{ stat: SportStat.RECEPTIONS, value: 1 }]),
+    ]);
+
+    expect(raised.map((finding) => [finding.providerValue, finding.participantId])).toEqual([['8', RAVENS], ['2', null], ['99', null]]);
   });
 
   it('raises an unmapped participant for a feed id no player is mapped from, once', async () => {

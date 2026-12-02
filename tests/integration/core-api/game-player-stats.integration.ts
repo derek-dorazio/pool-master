@@ -126,8 +126,8 @@ const statRows = (sportLeagueId: string) => getPrisma().sportEventRoundMatchGame
 });
 
 describe('a Game\'s box score', () => {
-  it('writes each player\'s stats on the side of the team their line names, and refuses a first line whose team is not in the Game', async () => {
-    const { league, games } = await footballWeek(2);
+  it('writes each player\'s stats on the side of the team their line names, and refuses a first line whose team is not in the Game with a finding naming that team', async () => {
+    const { league, games, chiefs } = await footballWeek(2);
     const { sync, findings } = boxScoreSync(() => [
       { providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 291 }, { stat: SportStat.PASSING_TOUCHDOWNS, value: 3 }] },
       { providerGameId: '7002', playerExternalId: '101', playerName: 'Chief 1', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.RECEPTIONS, value: 4 }] },
@@ -140,7 +140,7 @@ describe('a Game\'s box score', () => {
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_TOUCHDOWNS, value: 3 },
       { player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 291 },
     ]);
-    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '101' })]);
+    expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '101', participantId: chiefs.id })]);
   });
 
   it('rewrites a corrected stat and keeps one row per Game, player and stat', async () => {

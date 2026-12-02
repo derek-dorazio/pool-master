@@ -190,15 +190,25 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
 };
 
 /**
+ * The own-row columns a kind may name but need not (#2388): a box score line refused from its
+ * Game names the team the feed's line gave, when that team is one of the league's, and none when
+ * the feed names no team or one the league does not map.
+ */
+const KIND_OPTIONAL_OWN_SUBJECTS: Readonly<Partial<Record<ProviderSyncFindingKind, readonly ProviderSyncFindingOwnSubject[]>>> = {
+  [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: ['participantId'],
+};
+
+/**
  * Why a raise's own-row subject does not fit its kind, or null when it does: it leaves out a
  * column its kind declares, or sets one its kind does not.
  */
 export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindingSubject, 'kind' | ProviderSyncFindingOwnSubject>): string | null {
   const declared = KIND_OWN_SUBJECTS[raise.kind];
+  const optional = KIND_OPTIONAL_OWN_SUBJECTS[raise.kind] ?? [];
   for (const column of ['participantId', 'seasonSlotId'] as const) {
     const set = raise[column] !== undefined && raise[column] !== null;
     if (declared.includes(column) && !set) return `${raise.kind} names its ${column}, and the raise leaves it out`;
-    if (!declared.includes(column) && set) return `${raise.kind} has no ${column}, and the raise sets one`;
+    if (!declared.includes(column) && !optional.includes(column) && set) return `${raise.kind} has no ${column}, and the raise sets one`;
   }
   return null;
 }

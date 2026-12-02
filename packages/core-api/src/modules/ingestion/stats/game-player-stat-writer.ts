@@ -11,7 +11,8 @@
  * - otherwise, on the first write, the side of the team the feed's line names, the team the
  *   player played for in that Game, never today's roster.
  * A first line naming no team, or one that is not a side of the Game, is refused, raising one
- * BOX_SCORE_PLAYER_NOT_IN_GAME warning; a feed id no player of the league is mapped from raises
+ * BOX_SCORE_PLAYER_NOT_IN_GAME warning naming the team the line gave where the league maps it
+ * (#2388); a feed id no player of the league is mapped from raises
  * UNMAPPED_PARTICIPANT, as the roster sync's does. Only the players whose lines place are
  * rewritten, each to exactly the stats their line sends (#2340): a player whose line is refused, or
  * who has no line this time, keeps their stored rows, as a Game the feed sent no line for keeps
@@ -157,10 +158,11 @@ export class GamePlayerStatWriter {
       if (game === undefined) continue;
       const player = players.get(line.playerExternalId);
       const keptSideId = player === undefined ? undefined : keptSideByPlayer.get(playerKey(game.sportEventRoundMatchGameId, player.participantId));
-      const placed = placeStatLine(game, player, line, keptSideId, line.teamExternalId === null ? undefined : teams.get(line.teamExternalId));
+      const lineTeamParticipantId = line.teamExternalId === null ? undefined : teams.get(line.teamExternalId);
+      const placed = placeStatLine(game, player, line, keptSideId, lineTeamParticipantId);
       if (!placed.placed) {
         if (placed.reason === StatLineRefusal.UNMAPPED) unmapped.set(line.playerExternalId, { externalId: line.playerExternalId, name: line.playerName });
-        else notInGame.set(`${game.sportEventId}|${line.playerExternalId}`, notInGameFinding(input.sportLeagueId, game, line));
+        else notInGame.set(`${game.sportEventId}|${line.playerExternalId}`, notInGameFinding(input.sportLeagueId, game, line, lineTeamParticipantId ?? null));
         continue;
       }
       const rows = rowsByGame.get(game.sportEventRoundMatchGameId) ?? new Map<string, GamePlayerStatRow>();
@@ -211,7 +213,8 @@ export class GamePlayerStatWriter {
   }
 }
 
-function notInGameFinding(sportLeagueId: string, game: StatGame, line: ProviderPlayerGameStats): Omit<ProviderSyncFindingRaise, 'providerId'> {
+/** The finding for a refused line: the player as the feed named them, and the team the line gave where the league maps it (#2388). */
+function notInGameFinding(sportLeagueId: string, game: StatGame, line: ProviderPlayerGameStats, lineTeamParticipantId: string | null): Omit<ProviderSyncFindingRaise, 'providerId'> {
   return {
     kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
     severity: ProviderSyncFindingSeverity.WARNING,
@@ -219,6 +222,7 @@ function notInGameFinding(sportLeagueId: string, game: StatGame, line: ProviderP
     sportEventId: game.sportEventId,
     providerValue: line.playerExternalId,
     providerValueName: line.playerName,
+    participantId: lineTeamParticipantId,
   };
 }
 

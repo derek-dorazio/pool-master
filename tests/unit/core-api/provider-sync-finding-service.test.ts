@@ -199,6 +199,14 @@ describe('a finding kind\'s own-row subject columns', () => {
     });
   });
 
+  it('lets a player-not-in-Game finding name the team the feed\'s line gave or none, and refuses it a slot', () => {
+    const kind = ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME;
+
+    expect(providerSyncFindingSubjectMismatch({ kind })).toBeNull();
+    expect(providerSyncFindingSubjectMismatch({ kind, participantId: 'team-1' })).toBeNull();
+    expect(providerSyncFindingSubjectMismatch({ kind, seasonSlotId: 'slot-1' })).toMatch(/has no seasonSlotId/);
+  });
+
   it.each([
     ['leaves out the team its kind names', { kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING }],
     ['sets a slot its kind does not name', { kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, participantId: 'team-1', seasonSlotId: 'slot-1' }],
