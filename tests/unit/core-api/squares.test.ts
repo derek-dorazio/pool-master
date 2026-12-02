@@ -801,6 +801,40 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(queued).toHaveBeenCalledTimes(1);
   });
 
+  it('settles a COMPLETED squares contest again on its corrected final score (18.B): the final\'s box moves to its new holder, the championship finishes are corrected, and the contest stays COMPLETED', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.squares.addBox(context.contest.id, context.bob.id, 3, 4);
+    context.drawInOrder();
+    const quarters = [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13)];
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [...quarters, period(4, 24, 20)] });
+    const correctContest = jest.fn<ChampionshipService['correctContest']>(async () => 0);
+    const settlement = new ContestSettlementService({
+      ...context.deps,
+      matches: context.games.matchRepo(),
+      standings: context.world.standingRepo(),
+      contests: context.world.contestRepo(),
+      sportEvents: context.world.sportEventRepo(),
+      squares: context.squares.repo(),
+      championship: { recordContest: async () => 0, correctContest },
+      domainEvents: testDomainEvents(),
+    });
+    await settlement.settleFinishedGame(context.superBowl.id, context.game.id, { completedAt: later(KICKOFF, 4) });
+    expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
+
+    // The final was 24-13, not 27-20: Bob's box (home 4, away 3) now holds it as well as the second quarter's.
+    context.updateGame({ homeScore: 24, awayScore: 13, periodScores: [...quarters, period(4, 24, 13)] });
+    const correctedAt = later(KICKOFF, 30);
+    const summary = await settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: correctedAt });
+
+    expect(summary).toMatchObject({ slotsSettled: 1 });
+    expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
+    expect(correctContest).toHaveBeenCalledWith(expect.objectContaining({ id: context.contest.id }), correctedAt, [
+      { squadId: context.bob.squadId, position: 1 },
+      { squadId: context.alice.squadId, position: 2 },
+    ]);
+  });
+
   it('waits for every quarter\'s score when the result goes in first, then settles with all four winners once the last quarter is entered', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
