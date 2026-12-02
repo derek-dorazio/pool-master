@@ -10,6 +10,8 @@ import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { slotStatusRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
+import { expectDefined } from '../../support/expect-defined';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -23,7 +25,7 @@ const NOW = new Date('2026-05-02T22:30:00.000Z');
 /** The session types the event's league plays as Rounds, as its session type mappings name them. */
 let playedSessionTypes: string[] = ['Race'];
 
-async function setup(sport: Sport = Sport.HORSE_RACING) {
+async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots = NO_SETTLED_SLOTS.settledSlots) {
   const store = new InMemorySportEvents();
   const sportRow = store.addSport(sport);
   const event = store.addEvent({ sport });
@@ -36,7 +38,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING) {
   const scratchedHorse = store.addParticipant(sportRow.id, 'Drift', { id: idOf('Drift') });
   const scratched = store.addToField(event.id, scratchedHorse.id, { status: SportEventParticipantStatus.WITHDRAWN });
   const domainEvents = new RecordingDomainEvents();
-  const service = new RaceResultService({
+  const service = new RaceResultService({ settledSlots,
     events: store.sportEventRepo(),
     field: store.fieldRepo(),
     participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -275,7 +277,7 @@ describe('RaceResultService — apply', () => {
 describe('RaceResultService — clock', () => {
   it('stamps the standings an apply writes with the current time when it has no clock of its own', async () => {
     const { store, event } = await setup();
-    const service = new RaceResultService({ domainEvents: testDomainEvents(),
+    const service = new RaceResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(),
       field: store.fieldRepo(),
       participants: store.participantRepo(), mappings: store.mappingRepo(),
@@ -426,7 +428,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
   it('stamps the feed\'s race with the current time when the service has no clock of its own', async () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
-    const service = new RaceResultService({ domainEvents: testDomainEvents(),
+    const service = new RaceResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(),
       events: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(), mappings: store.mappingRepo(),
       fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventSessionTypes: async () => ['Race'] },
       storesRaceResults: eventStoresRaceResults,
@@ -446,5 +448,53 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
     expect(store.fieldSideRows).toEqual([]);
     expect(outcome).toMatchObject({ updatesReturned: 3, updatesPersisted: 0, updatesSkipped: 3 });
+  });
+});
+
+describe('RaceResultService — an order changed after its slot settled (18.B)', () => {
+  const PROVIDER = 'balldontlie';
+  const runner = (name: string, position: number) => ({ participantExternalId: `feed-${name}`, status: GameSideStatus.FINISHED, position });
+  const race = (first: string, second: string): RaceSessionUpdate => ({
+    providerSessionId: '5503', sessionType: 'Race', startsAt: '2026-05-02T20:00:00.000Z', isOfficial: true,
+    runners: [runner(first, 1), runner(second, 2), { participantExternalId: 'feed-Comet', status: GameSideStatus.DID_NOT_FINISH, position: null }],
+  });
+
+  /** The settled-slot step, recording the slots each write names before it is made. */
+  function recordingSettledSlots() {
+    const named: string[][] = [];
+    return { named, settledSlots: { raiseIfSettled: (_sportEventId: string, seasonSlotIds: Iterable<string>) => { named.push([...seasonSlotIds]); return Promise.resolve(); } } };
+  }
+
+  beforeEach(() => { playedSessionTypes = ['Race']; });
+
+  it('hands the race\'s slot to the settled-slot step before an admin\'s changed order is written, and nothing for an order sent again unchanged', async () => {
+    const { named, settledSlots } = recordingSettledSlots();
+    const { store, service, event } = await setup(Sport.HORSE_RACING, settledSlots);
+    const raceSlot = expectDefined((await store.roundRepo().findBySportEvent(event.id))[0], 'race round').slot.seasonSlotId;
+
+    await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
+    await service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER });
+
+    expect(named).toEqual([[raceSlot]]);
+  });
+
+  it('hands the race\'s slot to the settled-slot step before the feed\'s corrected race is written, and nothing for a race sent again unchanged', async () => {
+    const { named, settledSlots } = recordingSettledSlots();
+    const { store, service, event } = await setup(Sport.AUTO_RACING, settledSlots);
+    const raceSlot = expectDefined((await store.roundRepo().findBySportEvent(event.id))[0], 'race round').slot.seasonSlotId;
+
+    await service.persistSessionUpdatesForSportEvent(event.id, [race('Arrow', 'Bolt')], PROVIDER);
+    await service.persistSessionUpdatesForSportEvent(event.id, [race('Arrow', 'Bolt')], PROVIDER);
+    await service.persistSessionUpdatesForSportEvent(event.id, [race('Bolt', 'Arrow')], PROVIDER);
+
+    expect(named).toEqual([[raceSlot], [raceSlot]]);
+  });
+
+  it('writes nothing when the settled-slot step fails, and the failure reaches the caller', async () => {
+    const { store, service, event } = await setup(Sport.HORSE_RACING, { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) });
+
+    await expect(service.applyResults(event.id, { isOfficial: true, rows: FULL_ORDER })).rejects.toThrow('findings write failed');
+
+    expect(store.fieldSideRows).toEqual([]);
   });
 });

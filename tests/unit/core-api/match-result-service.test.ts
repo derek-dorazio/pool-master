@@ -15,6 +15,7 @@ import { DomainEventType } from '../../../packages/core-api/src/modules/domain-e
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { bracketRoundSlots } from '../../support/round-slots';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
+import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
 // The admin's match results against an in-memory store (#699): what a result saves (the winner,
 // the next match's side, every team's standing), what it refuses, and the correction lock. The
@@ -29,7 +30,7 @@ const AS_OF = new Date('2027-03-19T04:00:00.000Z');
 class HomeAwayResults {
   private readonly service: MatchResultService;
 
-  constructor(deps: Omit<MatchResultServiceDeps, 'slots' | 'findings'> & Partial<Pick<MatchResultServiceDeps, 'slots' | 'findings'>>) {
+  constructor(deps: Omit<MatchResultServiceDeps, 'settledSlots'> & Partial<Pick<MatchResultServiceDeps, 'settledSlots'>>) {
     this.service = new MatchResultService({ ...NO_SETTLED_SLOTS, ...deps });
   }
 
@@ -197,8 +198,10 @@ describe('MatchResultService.recordResult', () => {
     const raised: unknown[] = [];
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
-      slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
-      findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+      settledSlots: new SettledSlotCorrections({
+        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+      }),
     });
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
     expect(raised).toEqual([]);
@@ -225,8 +228,10 @@ describe('MatchResultService.recordResult', () => {
     const raised: unknown[] = [];
     const service = new HomeAwayResults({
       domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
-      slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
-      findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+      settledSlots: new SettledSlotCorrections({
+        slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+        findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+      }),
     });
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
 

@@ -1,7 +1,7 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { GameSideStatus, MatchStatus, Sport, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { GameSideStatus, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaFieldGameRepository, PrismaSportEventParticipantRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
@@ -15,6 +15,7 @@ import {
   getApp,
   getAppPrisma,
   getPrisma,
+  integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
@@ -352,7 +353,7 @@ describe('horse racing contest — read and settled from the finishing order', (
   it('ranks entries by points, higher first, with a scratched pick scoring the did-not-finish points', async () => {
     const seeded = await seedContest();
     const { suffix, event, owner, contest, winners, scratch } = seeded;
-    await createRaceResultService(getAppPrisma(), testDomainEvents()).applyResults(event.id, officialOrder(seeded));
+    await createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings()).applyResults(event.id, officialOrder(seeded));
 
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
 
@@ -370,7 +371,7 @@ describe('horse racing contest — read and settled from the finishing order', (
   it('shows no points on the board while the result is provisional', async () => {
     const seeded = await seedContest();
     const { event, owner, contest } = seeded;
-    await createRaceResultService(getAppPrisma(), testDomainEvents()).applyResults(event.id, { ...officialOrder(seeded), isOfficial: false });
+    await createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings()).applyResults(event.id, { ...officialOrder(seeded), isOfficial: false });
 
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
 
@@ -381,7 +382,7 @@ describe('horse racing contest — read and settled from the finishing order', (
   it('settles the contest, freezing each entry\'s points as its standing total, and the completed board reads them back', async () => {
     const seeded = await seedContest();
     const { prisma, event, owner, contest, winners, scratch } = seeded;
-    await createRaceResultService(getAppPrisma(), testDomainEvents()).applyResults(event.id, officialOrder(seeded));
+    await createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings()).applyResults(event.id, officialOrder(seeded));
 
     await expect(finishSlotsAndSettle(createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() }), event.id, { settleAt: new Date() }))
       .resolves.toEqual([expect.objectContaining({ contestId: contest.id, completed: true, standingsUpserted: 2 })]);
@@ -403,5 +404,50 @@ describe('horse racing contest — read and settled from the finishing order', (
       [winners.id, '1', 6],
       [scratch.id, '2', 3],
     ]);
+  });
+});
+
+describe('horse racing — a finishing order changed after its slot completed (18.B)', () => {
+  const order = (first: { participantId: string }, second: { participantId: string }, third: { participantId: string }) => ({
+    isOfficial: true,
+    rows: [first, second, third].map(({ participantId }, index) => ({ participantId, resultStatus: GameSideStatus.FINISHED, finishPosition: index + 1, startPosition: null })),
+  });
+
+  /** The race's Season slot, moved to `status` as a slot whose play is over is. */
+  async function slotOf(eventId: string, status: SeasonSlotStatus) {
+    const prisma = getPrisma();
+    const { sportLeagueSeasonCompetitionSlotId } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: sportLeagueSeasonCompetitionSlotId }, data: { status } });
+    return sportLeagueSeasonCompetitionSlotId;
+  }
+
+  const raisedFindings = (sportEventId: string) => getPrisma().providerSyncFinding.findMany({
+    where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, sportEventId },
+    select: { status: true, severity: true, seasonSlotId: true },
+  });
+
+  it('stores a stewards\' change to the order of a race whose slot is COMPLETED and raises RESULT_CHANGED_AFTER_SETTLEMENT for that slot', async () => {
+    const { event, arrow, bolt, comet } = await seedRace();
+    const service = createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings());
+    await service.applyResults(event.id, order(arrow, bolt, comet));
+    const seasonSlotId = await slotOf(event.id, SeasonSlotStatus.COMPLETED);
+
+    await service.applyResults(event.id, order(bolt, arrow, comet));
+
+    const results = await new PrismaFieldGameRepository(getAppPrisma()).findResults(event.id);
+    expect(results.find((result) => result.sportEventParticipantId === bolt.id)?.position).toBe(1);
+    await expect(raisedFindings(event.id)).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, seasonSlotId }]);
+  });
+
+  it('raises nothing when a COMPLETED slot\'s order is sent again unchanged, or changed while its slot is still being played', async () => {
+    const { event, arrow, bolt, comet } = await seedRace();
+    const service = createRaceResultService(getAppPrisma(), testDomainEvents(), integrationSyncFindings());
+    await service.applyResults(event.id, order(arrow, bolt, comet));
+    await service.applyResults(event.id, order(bolt, arrow, comet));
+    await slotOf(event.id, SeasonSlotStatus.COMPLETED);
+
+    await service.applyResults(event.id, order(bolt, arrow, comet));
+
+    await expect(raisedFindings(event.id)).resolves.toEqual([]);
   });
 });

@@ -55,6 +55,7 @@ import {
 } from '../../sport-catalog/participant-row-resolver';
 import { displayPlace, placesFormFinishingOrder, standingStatusForResult } from './race-order';
 import type { ScoringFamilyEvent } from '../scoring-family-module';
+import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, type SyncWriteDiagnostics, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 
@@ -134,6 +135,8 @@ export interface RaceResultServiceDeps {
   storesRaceResults: (event: ScoringFamilyEvent) => boolean;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** Raises a finishing order changed in a slot that has settled, for a root admin (18.B). */
+  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -278,6 +281,13 @@ export class RaceResultService {
       scoreToPar: null,
     }));
 
+    // A finishing order changed in a slot that has settled leaves its contests' standings behind:
+    // raised before the write (SettledSlotCorrections says why).
+    if (preview.rows.some((row) => row.change !== RaceResultChange.UNCHANGED)) {
+      const race = (await this.deps.rounds.findBySportEvent(sportEventId)).filter((round) => round.roundNumber === RACE_ROUND_NUMBER);
+      await this.deps.settledSlots.raiseIfSettled(sportEventId, race.map((round) => round.slot.seasonSlotId));
+    }
+
     const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
     // The race's Game moves its Match, and with it the slot's status (#2013).
     const statusChanged = await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId });
@@ -332,6 +342,7 @@ export class RaceResultService {
       .reduce((total, session) => total + session.runners.length, 0);
     const rows: SyncWriteDetailRow[] = [];
     const games: FieldGameWrite[] = [];
+    const changedRoundNumbers = new Set<number>();
     let standings: FieldStandingWrite[] = [];
     const asOf = (this.deps.now ?? (() => new Date()))();
     for (const { roundNumber, session } of played) {
@@ -368,6 +379,7 @@ export class RaceResultService {
         });
       }
       if (unchanged) continue;
+      changedRoundNumbers.add(roundNumber);
       games.push({ roundNumber, status, completedAt: session.isOfficial ? asOf : null, sides });
       // The event's standing is its last played session's finishing order: sessions run in start
       // order, so a weekend playing the sprint and the race stands on the race.
@@ -389,6 +401,9 @@ export class RaceResultService {
       );
     }
     if (games.length > 0) {
+      // A session changed in a slot that has settled leaves its contests' standings behind: raised
+      // before the write (SettledSlotCorrections says why).
+      await this.deps.settledSlots.raiseIfSettled(sportEventId, eventRounds.filter((round) => changedRoundNumbers.has(round.roundNumber)).map((round) => round.slot.seasonSlotId));
       // A Game's status moved with its results, so the slot's status is refreshed in the same write
       // and a race the feed calls final completes its slot.
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });

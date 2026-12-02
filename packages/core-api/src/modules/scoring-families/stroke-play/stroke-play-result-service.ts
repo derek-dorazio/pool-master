@@ -53,6 +53,7 @@ import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/c
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
 import { feedIdsOfCandidates, matchAmong, resolveParticipantRow, type ParticipantRowResolution } from '../../sport-catalog/participant-row-resolver';
 import type { ScoringFamilyEvent } from '../scoring-family-module';
+import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 
 export class StrokePlayResultError extends Error {
@@ -132,6 +133,8 @@ export interface StrokePlayResultServiceDeps {
   storesGolfRoundScores: (event: ScoringFamilyEvent) => boolean;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** Raises a round changed in a slot that has settled, for a root admin (18.B). */
+  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -305,6 +308,9 @@ export class StrokePlayResultService {
       return { write, side, before, disposition: before === undefined ? 'CREATED' as const : sameSide(before, side) ? 'UNCHANGED' as const : 'UPDATED' as const };
     });
     const changed = planned.filter((plan) => plan.disposition !== 'UNCHANGED');
+    // A round written or corrected in a slot that has settled leaves its contests' standings behind:
+    // raised before the write (SettledSlotCorrections says why).
+    await this.deps.settledSlots.raiseIfSettled(sportEventId, changed.map((plan) => plan.write.round.slot.seasonSlotId));
 
     const asOf = (this.deps.now ?? (() => new Date()))();
     // The event's results as they stand after the write: every golfer's rounds, by field row.
