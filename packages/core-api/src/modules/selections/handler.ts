@@ -123,7 +123,7 @@ export function createSelectionHandlers(service: SelectionService, predictions: 
     // Fastify has checked the body's structure against the published schema, which cannot hold the
     // refines: a pick names a team or a play-in-fed seat, exactly one, and each game once.
     const parsed = SaveGamePicksRequestSchema.safeParse(request.body);
-    if (!parsed.success) throw selectionErrors.gamePicksInvalid(parsed.error.issues.at(0)?.message ?? 'Invalid game picks.');
+    if (!parsed.success) throw selectionErrors.gamePicksInvalid(parsed.error.issues.map((issue) => issue.message).join(' '));
     const view = await predictions.saveGamePicks({
       ...gamePicksInput(request),
       picks: toGamePickWrites(request.body),
