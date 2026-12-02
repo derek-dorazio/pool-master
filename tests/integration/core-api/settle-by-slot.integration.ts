@@ -4,12 +4,14 @@
  * root admin completing week 1's slot leaves the event in progress, and week 1 settles on its own.
  */
 import { expect } from '@jest/globals';
-import { ContestStatus, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SportEventStatus, gameNumbered, gameScoreOf, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
+import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { HOME_SIDE } from '../../support/match-sides';
+import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { singleGameResult } from '../../support/match-rows';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { GAMES_PER_WEEK, homePicks, predictionService, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 
 beforeAll(() => setupIntegrationTests());
@@ -88,5 +90,47 @@ describe('a contest settles when a covered slot finishes, not when its event doe
     ]));
     expect(afterWeek2.totals).toEqual([{ totalScore: 2 * GAMES_PER_WEEK, position: 1 }]);
     expect(afterWeek2.contestStatus).toBe(ContestStatus.COMPLETED);
+  });
+});
+
+/** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
+function matchResults() {
+  return createMatchResultService(getAppPrisma(), testDomainEvents(), { activateContestsPastCutoff: () => Promise.resolve() }, integrationSyncFindings());
+}
+
+describe('a result corrected after its slot completed (18.B)', () => {
+  it('stores a score corrected on a final Match in a COMPLETED slot, leaves the settled standings as they were, and raises RESULT_CHANGED_AFTER_SETTLEMENT for that slot', async () => {
+    const { event, contest, week1, completeWeek, settled } = await seasonPlayed();
+    await completeWeek(week1);
+    const before = await settled();
+    const week1Slot = expectDefined(contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === week1.input.contestSeasonSlotId));
+    const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id)).find((match) => match.id === week1.games[0]?.id));
+
+    // 20-17 becomes 21-17: the same winner, a different total.
+    await matchResults().recordResult(event.id, matchPlaceOf(game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 21 }] });
+
+    const stored = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id)).find((match) => match.id === game.id));
+    expect(stored.status).toBe(MatchStatus.COMPLETED);
+    expect(gameScoreOf(expectDefined(gameNumbered(stored, 1) ?? undefined), HOME_SIDE)).toBe(21);
+    await drainBackgroundJobs();
+    expect((await settled()).slotStandings).toEqual(before.slotStandings);
+    await expect(getPrisma().providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, sportEventId: event.id },
+      select: { status: true, severity: true, seasonSlotId: true },
+    })).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, seasonSlotId: week1Slot.seasonSlotId }]);
+  });
+
+  it('raises nothing when the sync repeats a completed Match\'s result, or corrects one in a slot still being played', async () => {
+    const { event, week1, week2, completeWeek } = await seasonPlayed();
+    await completeWeek(week1);
+    const games = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(event.id);
+    const week1Game = expectDefined(games.find((match) => match.id === week1.games[0]?.id));
+    const week2Game = expectDefined(games.find((match) => match.id === week2.games[0]?.id));
+
+    await matchResults().recordResult(event.id, matchPlaceOf(week1Game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    // Week 2's slot is not COMPLETED, so its correction is no finding either.
+    await matchResults().recordResult(event.id, matchPlaceOf(week2Game), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 17 }, { sideNumber: HOME_SIDE, score: 24 }] });
+
+    await expect(getPrisma().providerSyncFinding.count({ where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT } })).resolves.toBe(0);
   });
 });

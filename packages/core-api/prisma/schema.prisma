@@ -599,6 +599,7 @@ enum PrismaProviderSyncFindingKind {
   GAME_PLACEMENT_CONFLICT
   THIRD_PLACE_SOURCE_MISMATCH
   GAME_MATCH_AMBIGUOUS
+  RESULT_CHANGED_AFTER_SETTLEMENT
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

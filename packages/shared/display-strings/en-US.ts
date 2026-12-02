@@ -370,6 +370,7 @@ export const enUS = {
       GAME_PLACEMENT_CONFLICT: 'Confirmed game now seated elsewhere',
       THIRD_PLACE_SOURCE_MISMATCH: 'Third-place match cannot be linked',
       GAME_MATCH_AMBIGUOUS: 'Two games fit one match',
+      RESULT_CHANGED_AFTER_SETTLEMENT: 'Result changed after settlement',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',

@@ -38,6 +38,7 @@ import type {
   GameSideScoreWrite,
   MatchResultWrite,
   MatchSideFill,
+  SlotStatusRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
@@ -51,11 +52,16 @@ import {
   MatchStatus,
   ParticipantStandingStatus,
   PeriodKind,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  SeasonSlotStatus,
   finalRoundsOfMatches,
   SportEventStatus,
   compareScores,
   gameNumbered,
   gameScoreOf,
+  gameWinnerSideNumber,
+  shootoutScoreOf,
   getSportDefinition,
   periodNoun,
   rankSortedScores,
@@ -78,6 +84,7 @@ import type { EventLifecycleService } from '../../events/event-lifecycle-service
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
+import type { ProviderSyncFindingService } from '../../ingestion/findings/provider-sync-finding-service';
 
 /** One side's part of a result: its score (games won, for a series) and its shoot-out kicks scored. */
 interface SideResultInput {
@@ -113,8 +120,44 @@ export interface MatchResultServiceDeps {
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /** The event's Season slots, read only when a result corrects a completed Match (18.B). */
+  slots: Pick<SlotStatusRepository, 'findBySportEvent'>;
+  /** Where a result corrected in a COMPLETED slot is raised for a root admin (18.B). */
+  findings: Pick<ProviderSyncFindingService, 'raise'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
+}
+
+/** The scores a result names, by side: what a correction is compared against. */
+type ResultSides = Pick<MatchResultInput, 'winnerSideNumber' | 'sides'>;
+
+/** Each side's score and shoot-out in the match as stored, for the sides a result names. */
+export function storedResultSides(match: SportEventRoundMatch, result: ResultSides): { sideNumber: number; score: number | null; shootoutScore: number | null }[] {
+  const gameOne = gameNumbered(match, 1);
+  return result.sides.map(({ sideNumber }) => ({
+    sideNumber,
+    score: match.slot.seriesGames === 1 ? (gameOne === null ? null : gameScoreOf(gameOne, sideNumber)) : seriesWinsOf(match, sideNumber),
+    shootoutScore: match.slot.seriesGames === 1 && gameOne !== null ? shootoutScoreOf(gameOne, sideNumber) : null,
+  }));
+}
+
+/** A series side's Games won, as stored. */
+function seriesWinsOf(match: SportEventRoundMatch, sideNumber: number): number {
+  return match.games.filter((game) => gameWinnerSideNumber(game) === sideNumber).length;
+}
+
+/**
+ * Whether the match already holds this result: completed, the same winner, and each side's score
+ * (and a single game's shoot-out) the same. A repeated sync writes nothing; a result that differs
+ * on a completed match is a correction.
+ */
+export function holdsResult(match: SportEventRoundMatch, result: ResultSides): boolean {
+  if (match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== result.winnerSideNumber) return false;
+  const stored = storedResultSides(match, result);
+  return result.sides.every((side) => {
+    const before = stored.find((each) => each.sideNumber === side.sideNumber);
+    return before?.score === side.score && (match.slot.seriesGames !== 1 || before.shootoutScore === (side.shootoutScore ?? null));
+  });
 }
 
 /** Each side's outcome once the match is decided: the winner WON and the other LOST, or both TIED. */
@@ -269,6 +312,8 @@ export class MatchResultService {
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: ${scoreProblem}.`, 'MATCH_RESULT_INVALID', 422);
     }
     const winnerChanges = match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== input.winnerSideNumber;
+    // A different result on a final Match is a correction (18.B): stored, and raised when its slot has settled.
+    const corrects = match.status === MatchStatus.COMPLETED && (!holdsResult(match, input) || match.ending !== ending);
     if (winnerChanges) {
       this.assertNextMatchOpen(sportEventId, bracket, match);
     }
@@ -296,13 +341,35 @@ export class MatchResultService {
     const jobs = await this.decided(sportEventId, match.id, now);
     const after = await this.write(sportEventId, bracket, result, sideFills, jobs.jobs);
     jobs.queued();
-    this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges }, 'Saved a match result');
+    this.deps.logger?.info({ sportEventId, ...place, winnerSideNumber: input.winnerSideNumber, ending, winnerChanges, corrects }, 'Saved a match result');
+    if (corrects) await this.raiseIfSettled(sportEvent, match);
     // The bracket as written stands in for a read of it (#1355). A scheduled event's slot can be
     // under way before the event follows it (#2013), so its contests are asked too.
     if (TAKES_RESULTS.includes(sportEvent.status)) {
       await this.deps.contestActivation.activateContestsPastCutoff(sportEvent, now, after);
     }
     return after;
+  }
+
+  /**
+   * A result corrected on a Match whose Season slot is COMPLETED (18.B): the settled standings stay
+   * as they were, so a root admin is told, and re-settles the slot. A slot still being played
+   * settles with the corrected result on its own.
+   */
+  private async raiseIfSettled(sportEvent: SportEvent, match: SportEventRoundMatch): Promise<void> {
+    const slot = (await this.deps.slots.findBySportEvent(sportEvent.id)).find((each) => each.seasonSlotId === match.slot.seasonSlotId);
+    if (slot?.status !== SeasonSlotStatus.COMPLETED) return;
+    this.deps.logger?.warn({ sportEventId: sportEvent.id, sportEventRoundMatchId: match.id, seasonSlotId: slot.seasonSlotId }, 'A result changed after its slot completed; raised a finding for a root admin');
+    await this.deps.findings.raise([{
+      kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: sportEvent.sportLeagueId,
+      sportEventId: sportEvent.id,
+      providerId: null,
+      providerValue: null,
+      providerValueName: null,
+      seasonSlotId: slot.seasonSlotId,
+    }]);
   }
 
   /**
