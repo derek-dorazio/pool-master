@@ -4,9 +4,12 @@
  * unreadable-seat findings that follow, and the refusals.
  */
 import { expect, jest } from '@jest/globals';
-import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget } from '@poolmaster/shared/db';
 import {
   CompetitionFieldSource,
+  MatchStatus,
+  PlayInLinkTargetKind,
+  PlayInOutcome,
   ProviderPlayoffSeeds,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -15,10 +18,13 @@ import {
   SportEventParticipantStatus,
   SportEventStatus,
   type BracketSeat,
+  type PlayInLink,
   type ProviderSyncFindingRaise,
   type SportEvent,
+  type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
+import type { PlayInLinkInput } from '../../../packages/core-api/src/modules/events/play-in-links';
 
 const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
@@ -72,7 +78,9 @@ function harness(options: {
   season?: SeasonSlotBracketSeats;
   providerSeeds?: readonly { externalId: string; seed: number }[];
   seasonTeams?: SeasonTeamsTarget | null;
+  matches?: readonly SportEventRoundMatch[];
 }) {
+  const linkWrites: [{ seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, PlayInLink[], PlayInMatchAdvances[]][] = [];
   const seasonTeamWrites: SeasonTeamRow[][] = [];
   const nameWrites: [{ sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, SeasonSeedGroupName[]][] = [];
   const providerReads: [string, string][] = [];
@@ -102,9 +110,12 @@ function harness(options: {
         nameWrites.push([target, [...names]]);
         return Promise.resolve();
       },
-      setPlayInLinks: () => Promise.resolve(),
+      setPlayInLinks: (target, links, advances) => {
+        linkWrites.push([target, [...links], [...advances]]);
+        return Promise.resolve();
+      },
     },
-    matches: { findBySportEvent: () => Promise.resolve([]) },
+    matches: { findBySportEvent: () => Promise.resolve([...(options.matches ?? [])]) },
     field: { findBySportEvent: jest.fn(() => {
       reads.push('field');
       return Promise.resolve((options.field ?? FIELD).map((row) => ({ ...row, sportEventId: EVENT_ID })));
@@ -134,7 +145,7 @@ function harness(options: {
       },
     },
   });
-  return { service, event, written, raised, resolved, providerReads, seasonTeamWrites, nameWrites, followed, reads };
+  return { service, event, written, raised, resolved, providerReads, seasonTeamWrites, nameWrites, followed, reads, linkWrites };
 }
 
 describe('BracketSeatService', () => {
@@ -473,5 +484,73 @@ describe('a root admin\'s Season seed group names (10h.2f)', () => {
     const { service } = harness({ seats: null, season: regions() });
 
     expect((await service.seasonSeedGroups('SF')).map((group) => [group.code, group.namedPerSeason, group.seasonName])).toEqual([['REGION_1', true, null], ['REGION_2', true, 'Midwest'], ['AFC', false, null]]);
+  });
+});
+
+describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
+  // Play-in match 1 (teams e and f) feeds the semifinal's 4 seat, which no team holds.
+  const SEATS = [seat('PI', 'LEAGUE', 0, 1, 1, 'e'), seat('PI', 'LEAGUE', 0, 1, 2, 'f'), seat('SF', 'LEAGUE', 1, 1, 1, 'a'), seat('SF', 'LEAGUE', 4, 1, 2), seat('SF', 'LEAGUE', 2, 2, 1, 'b'), seat('SF', 'LEAGUE', 3, 2, 2, 'c')];
+  const FOUR_SEAT = 'SF-LEAGUE-4';
+  const eventSeats: EventBracketSeats = {
+    ...playoff(SEATS, CompetitionFieldSource.SEATS),
+    rounds: [{ roundNumber: 1, seasonSlotId: 'PI', slotKind: SlotKind.PLAY_IN, pairing: SlotPairing.FIXED }, ...playoff([]).rounds.map((round) => ({ ...round, roundNumber: round.roundNumber + 1 }))],
+  };
+  const playInSlot = (event: SeasonSlotBracketSeats['event']): SeasonSlotBracketSeats => ({
+    ...season(SEATS, event),
+    seasonSlotId: 'PI',
+    slotKind: SlotKind.PLAY_IN,
+    slotKinds: new Map([['PI', SlotKind.PLAY_IN], ['SF', SlotKind.SEMIFINAL]]),
+  });
+  const match = (id: string, roundNumber: number, matchNumber: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status }) as SportEventRoundMatch;
+  const MATCHES = [match('pi-1', 1, 1), match('sf-1', 2, 1), match('sf-2', 2, 2)];
+  const winnerToFourSeat: PlayInLinkInput = { matchNumber: 1, outcome: PlayInOutcome.WINNER, toSeatId: FOUR_SEAT, toMatchNumber: null, toSideNumber: null };
+  const link: PlayInLink = { slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: FOUR_SEAT } };
+
+  it('writes a draft\'s links with the play-in match\'s winner sent onto the stored match and side its seat starts on, resolves the empty-seat warning the fed seat no longer holds, and answers the links', async () => {
+    const { service, linkWrites, resolved, raised } = harness({ seats: eventSeats, season: playInSlot({ id: EVENT_ID, isDraft: true }), matches: MATCHES });
+
+    const answer = await service.setPlayInLinks('PI', [winnerToFourSeat], 'admin-1');
+
+    expect(linkWrites).toEqual([[
+      { seasonSlotId: 'PI', sportLeagueSeasonCompetitionId: 'season-competition' },
+      [link],
+      [{ sportEventRoundMatchId: 'pi-1', advancesToMatchId: 'sf-1', advancesToSideNumber: 2, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null }],
+    ]]);
+    expect(resolved).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, sportEventId: EVENT_ID })]);
+    expect(raised).toEqual([]);
+    expect(answer.playInLinks).toEqual([link]);
+  });
+
+  it('raises the empty-seat warning again when the links are cleared, since the 4 seat then waits for a team', async () => {
+    const { service, raised } = harness({ seats: { ...eventSeats, playInLinks: [link] }, season: { ...playInSlot({ id: EVENT_ID, isDraft: true }), playInLinks: [link] }, matches: MATCHES });
+
+    expect((await service.setPlayInLinks('PI', [], 'admin-1')).playInLinks).toEqual([]);
+    expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, severity: ProviderSyncFindingSeverity.WARNING })]);
+  });
+
+  it('writes only the links, with no advance and no finding, while no event plays the slot', async () => {
+    const { service, linkWrites, resolved, raised } = harness({ seats: null, season: playInSlot(null) });
+
+    await service.setPlayInLinks('PI', [winnerToFourSeat], 'admin-1');
+
+    expect(linkWrites).toEqual([[expect.anything(), [link], []]]);
+    expect([...resolved, ...raised]).toEqual([]);
+  });
+
+  it('refuses, writing nothing, a link with no target, links on a slot that is not a play-in slot, a change to a decided play-in match, and a released bracket with no match for the new target', async () => {
+    const refusals: [ReturnType<typeof harness>, string, Promise<unknown>][] = [];
+    const attempt = (options: Parameters<typeof harness>[0], slotId: string, inputs: PlayInLinkInput[], code: string) => {
+      const run = harness(options);
+      refusals.push([run, code, run.service.setPlayInLinks(slotId, inputs, 'admin-1')]);
+    };
+    attempt({ seats: null, season: playInSlot(null) }, 'PI', [{ ...winnerToFourSeat, toSeatId: null }], 'PLAY_IN_LINK_TARGET_INVALID');
+    attempt({ seats: null, season: season(EMPTY, null) }, 'SF', [winnerToFourSeat], 'PLAY_IN_LINK_SLOT_NOT_PLAY_IN');
+    attempt({ seats: eventSeats, season: playInSlot({ id: EVENT_ID, isDraft: true }), matches: [match('pi-1', 1, 1, MatchStatus.COMPLETED), ...MATCHES.slice(1)] }, 'PI', [winnerToFourSeat], 'PLAY_IN_DECIDED');
+    attempt({ seats: eventSeats, season: playInSlot({ id: EVENT_ID, isDraft: false }), matches: [match('pi-1', 1, 1)] }, 'PI', [winnerToFourSeat], 'SPORT_EVENT_BRACKET_LOCKED');
+
+    for (const [run, code, result] of refusals) {
+      await expect(result).rejects.toMatchObject({ code, statusCode: code === 'SPORT_EVENT_BRACKET_LOCKED' ? 409 : 422 });
+      expect(run.linkWrites).toEqual([]);
+    }
   });
 });

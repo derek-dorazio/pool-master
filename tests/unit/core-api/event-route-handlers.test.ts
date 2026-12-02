@@ -8,7 +8,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
+import { PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, Sport, SportEventStatus, SportEventParticipantStatus, type SportEvent, type SportEventOverview, MatchSide } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -140,6 +140,7 @@ function fakes() {
       seasonSlotSeats: fn(SEASON_SLOT_SEATS),
       setSeasonSlotSeats: fn(SEASON_SLOT_SEATS),
       loadProviderSeeds: fn(SEASON_SLOT_SEATS),
+      setPlayInLinks: fn({ ...SEASON_SLOT_SEATS, playInLinks: [{ slotId: 'slot-1', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-1' } }] }),
       setSeasonTeams: fn([{ participantId: 'p1', name: 'Aces', conferenceId: 'conf-1', divisionId: null }]),
     },
   };
@@ -605,6 +606,16 @@ describe('a Season slot\'s bracket seats', () => {
     for (const answer of [set, loaded]) {
       expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1', providerSeeds: ProviderPlayoffSeeds.SENT, seats: [expect.objectContaining({ id: 'seat-1', participantId: 'p1' })] }) });
     }
+  });
+
+  it('answers a root admin\'s play-in links as the slot then stands, each link with its one target, written as the signed-in root admin', async () => {
+    const { handlers, services } = fakes();
+    const links = [{ matchNumber: 1, outcome: PlayInOutcome.WINNER, toSeatId: 'seat-1', toMatchNumber: null, toSideNumber: null }];
+
+    const answer = await callHandler(handlers.setSeasonSlotPlayInLinks, stubRequest({ params: slotParams, body: { links }, authUser: admin }));
+
+    expect(services.seats.setPlayInLinks).toHaveBeenCalledWith('slot-1', links, admin.userId);
+    expect(answer.body).toEqual({ slot: expect.objectContaining({ seasonSlotId: 'slot-1', playInLinks: links }) });
   });
 
   it('hands on the time a past bracket was announced, which each seat set takes, as a date', async () => {
