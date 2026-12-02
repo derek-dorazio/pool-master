@@ -268,6 +268,22 @@ To make the trace possible, a plan lists the settled decisions it builds on, eac
 (*Plan file structure*), and a decision the owner settles mid-epic is added to that list in
 the same turn.
 
+### Wide scans report; they file nothing
+
+A review sees one diff, so it cannot see a fact worked out in five places or a helper
+written three times; each copy looks fine on its own. Wide scans read the whole tree on a
+schedule (monthly, when an epic closes, or when the owner asks) to find what reviews let
+through. The `wide-scan` skill sequences them.
+
+- **The output is a findings document, and nothing else.** A scan changes no code and files
+  no ticket. The owner reads the findings and decides which become work; a finding the owner
+  defers stays in the next scan's report.
+- **Every finding is one issue of one kind** (*Name the kind of every question*), with the
+  real case that goes wrong, a fix in the same kind and a verdict (real defect, acceptable,
+  or already ticketed).
+- **A finding cites code, not memory.** Each one names the files and symbols it read; a
+  suspected finding that could not be traced is listed as untraced, not as a defect.
+
 ### Tracker conventions: scope of use
 
 - Use one epic issue per active feature lane or cross-module initiative.
@@ -765,7 +781,9 @@ rationale, and the skill table, are in `AGENTS.md` *Task Skills*; the decision a
 alternatives it rejected are ADR-0008. What this section adds is the constraints on the
 files themselves.
 
-- Task skills live in `.claude/skills/<name>/SKILL.md` — one copy, no wrappers. There is no
+- Task skills live in `.claude/skills/<name>/SKILL.md` — one copy, no wrappers. A suite
+  skill (`wide-scan`) may keep one file per member beside its `SKILL.md`; those files obey
+  the same citation rule and `rules:check:skill-references` reads them too. There is no
   `personas/` tree, no `.agents/`, and no `.codex/`; the multi-runtime thin-pointer layout
   was retired along with the personas it carried.
 - A skill sequences work and names the traps. It cites policy as
