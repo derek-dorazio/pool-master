@@ -1456,6 +1456,12 @@ export const ProviderSyncFindingAction = {
   COMPLETE_SLOT: 'COMPLETE_SLOT',
   /** Rate the league's players again (PLAYER_RATING_HISTORY_MISSING): queues its rating job. */
   RERUN_RATINGS: 'RERUN_RATINGS',
+  /**
+   * Settle the finding's COMPLETED slot again (18.B, ADR 0013), for a result, a box score or the
+   * slot itself changed after it completed: the confirm lists the contests it reaches, and the
+   * Re-settle resolves the finding once every one is settled again.
+   */
+  RESETTLE: 'RESETTLE',
   /** Mark it fixed. */
   RESOLVE: 'RESOLVE',
   /** Accept it as it is, with a note. */
@@ -1470,9 +1476,10 @@ export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingA
   [ProviderSyncFindingAction.LINK_SLOT]: 1,
   [ProviderSyncFindingAction.COMPLETE_SLOT]: 2,
   [ProviderSyncFindingAction.RERUN_RATINGS]: 3,
-  [ProviderSyncFindingAction.RESOLVE]: 4,
-  [ProviderSyncFindingAction.WAIVE]: 5,
-  [ProviderSyncFindingAction.REOPEN]: 6,
+  [ProviderSyncFindingAction.RESETTLE]: 4,
+  [ProviderSyncFindingAction.RESOLVE]: 5,
+  [ProviderSyncFindingAction.WAIVE]: 6,
+  [ProviderSyncFindingAction.REOPEN]: 7,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */

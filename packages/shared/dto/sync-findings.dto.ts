@@ -37,7 +37,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
     name: z.string().nullable().describe('The league\'s proper name for the slot, or a test slot\'s label; null: screens use the word for its kind.'),
     slotKind: z.enum(SlotKind).describe('What kind of slot it is, for the word a screen shows when it has no name.'),
     weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
-  }).nullable().describe('Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding\'s slot; null for every other kind.'),
+  }).nullable().describe('Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.'),
   waiveNote: z.string().nullable().describe('Why it was waived; set only while WAIVED.'),
   firstSeenAt: DateTimeSchema.describe('When the sync first raised it.'),
   lastSeenAt: DateTimeSchema.describe('When the sync last raised it.'),

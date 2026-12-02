@@ -333,6 +333,8 @@ export const QueryKeys = {
     syncFinding: (findingId: QueryKeyId) => ['poolmaster', 'root-admin', 'sync-findings', findingId] as const,
     // The slots a tournament name finding can be linked to (#2011), under its finding.
     syncFindingSlotChoices: (findingId: QueryKeyId) => ['poolmaster', 'root-admin', 'sync-findings', findingId, 'slot-choices'] as const,
+    // The contests a Re-settle of a finding's slot would reach (18.B), under its finding.
+    syncFindingResettlePlan: (findingId: QueryKeyId) => ['poolmaster', 'root-admin', 'sync-findings', findingId, 'resettle-plan'] as const,
     // Customers › Users (#1883): every user, which any user's edit or account action refreshes.
     users: ['poolmaster', 'root-admin', 'users'] as const,
   },

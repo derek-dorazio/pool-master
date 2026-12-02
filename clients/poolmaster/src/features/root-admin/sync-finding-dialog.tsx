@@ -20,6 +20,7 @@ import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
 import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingTitle } from './sync-finding-labels';
+import { SyncFindingResettleConfirm } from './sync-finding-resettle-confirm';
 import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery } from './use-sync-findings';
 
 const NONE = '—';
@@ -36,6 +37,11 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
   const [waiveNote, setWaiveNote] = useState('');
   const [isLinking, setIsLinking] = useState(false);
   const [slotDefinitionId, setSlotDefinitionId] = useState('');
+  const [isResettling, setIsResettling] = useState(false);
+  // A Re-settle kind always names its event and slot; a finding without both offers no Re-settle.
+  const resettleSubject = finding.sportEvent === null || finding.seasonSlot === null
+    ? null
+    : { eventId: finding.sportEvent.id, seasonSlotId: finding.seasonSlot.id };
   const slotChoices = useSyncFindingSlotChoicesQuery(finding.id, isLinking);
   const linkMutation = useLinkSyncFindingSlot(finding.id, {
     onSuccess: (saved) => {
@@ -103,6 +109,15 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           description: 'Rates this sports league\'s players again. Once the team\'s missing games have box scores, the run resolves the finding.',
           control: (
             <Button data-testid={buttonTestId} disabled={rerunMutation.isPending} onClick={() => rerunMutation.mutate()} size="sm" type="button" variant="secondary">
+              {label}
+            </Button>
+          ),
+        };
+      case ProviderSyncFindingAction.RESETTLE:
+        return {
+          description: 'Settles every contest on this slot again from the results stored now, after a result changed once it completed. Lists the contests first. The finding resolves once all are done.',
+          control: resettleSubject === null ? NONE : (
+            <Button data-testid={buttonTestId} onClick={() => setIsResettling(true)} size="sm" type="button" variant="secondary">
               {label}
             </Button>
           ),
@@ -199,6 +214,15 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           <Textarea data-testid={`${testId}-waive-note`} onChange={(event) => setWaiveNote(event.target.value)} rows={3} value={waiveNote} />
         </FormField>
       </ConfirmDialog>
+      {resettleSubject === null ? null : (
+        <SyncFindingResettleConfirm
+          findingId={finding.id}
+          onClose={() => setIsResettling(false)}
+          open={isResettling}
+          subject={resettleSubject}
+          testId={`${testId}-resettle`}
+        />
+      )}
       <ConfirmDialog
         confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.LINK_SLOT)}
         error={isLinking ? linkErrorText : null}

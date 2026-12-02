@@ -115,7 +115,6 @@ import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { fixtureTourId, freshEventEdition, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
 import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
-import { RecordingLeaderboardRebuilds } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -377,7 +376,6 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerRegistry: registry,
     cdn: new RecordingCdnInvalidator(),
     domainEvents: testDomainEvents(),
-    leaderboards: new RecordingLeaderboardRebuilds(),
     webhookProviderIds: providerRows.webhookProviderIds,
     slotTiebreakers: new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationSlotStatuses(prisma),

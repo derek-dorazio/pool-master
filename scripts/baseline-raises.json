@@ -1605,9 +1605,6 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "photoLastUpdated",
-      "now": 0,
-      "reason": "retired by #2362",
       "key": "relinkProviderRefs",
       "now": 0,
       "reason": "retired by #2338"
@@ -1791,6 +1788,18 @@
       "key": "PROVIDER_EVENT_DEFAULT_ROUNDS",
       "now": 0,
       "reason": "retired by #2355"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useSettleAgain",
+      "now": 0,
+      "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "rebuildEventLeaderboards",
+      "now": 0,
+      "reason": "retired by #2017"
     }
   ]
 }

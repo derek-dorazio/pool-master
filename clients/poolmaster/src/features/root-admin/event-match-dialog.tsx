@@ -7,7 +7,6 @@ import {
   type Fact,
 } from '@/features/shared/ui';
 import { type EventMatchGameRow, type EventMatchRow } from './event-match-rows';
-import { useSettleAgain } from './use-settle-again';
 
 type GameResult = EventMatchGameRow['results'][number];
 
@@ -27,21 +26,18 @@ function describePlace(result: GameResult): string {
  * A match on the Event page's Matches grid (⤢, the Event page spec): its round, sides, start,
  * status, score, winner, each side and how it came out, each game with each side's result in it
  * (where it played, its score, shoot-out and period scores), and when it was settled. Results come only from the feed
- * (#2074): nothing here enters or corrects one.
- * Once the match has a result, Settle again rebuilds the event's contests' boards from the results.
+ * (#2074): nothing here enters or corrects one. A result changed after its slot settled is
+ * corrected by Re-settle, from the finding it raises.
  */
 export function EventMatchDialog({
-  eventId,
   onClose,
   row,
 }: {
-  eventId: string;
   onClose: () => void;
   row: EventMatchRow;
 }) {
   const preferences = useDisplayPreferences();
   const testId = 'root-admin-event-match-dialog';
-  const settleAgain = useSettleAgain(eventId, testId);
   const facts: Fact[] = [
     { id: 'round', label: displayString('word.roundHeading'), value: row.roundName, testId: `${testId}-round` },
     {
@@ -86,19 +82,15 @@ export function EventMatchDialog({
   ];
 
   return (
-    <>
-      <DetailEditModal
-        actions={row.match.isFinal ? [settleAgain.action] : undefined}
-        facts={facts}
-        factsTitle="Details"
-        mode="view"
-        onCancel={onClose}
-        onOpenChange={(open) => (open ? undefined : onClose())}
-        open={!settleAgain.confirmOpen}
-        testId={testId}
-        title={row.pairingLabel}
-      />
-      {settleAgain.confirmDialog}
-    </>
+    <DetailEditModal
+      facts={facts}
+      factsTitle="Details"
+      mode="view"
+      onCancel={onClose}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      open
+      testId={testId}
+      title={row.pairingLabel}
+    />
   );
 }

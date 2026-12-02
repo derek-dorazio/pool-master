@@ -84849,7 +84849,7 @@
             "additionalProperties": false
           },
           "seasonSlot": {
-            "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+            "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
             "type": [
               "object",
               "null"
@@ -84959,6 +84959,7 @@
                 "LINK_SLOT",
                 "COMPLETE_SLOT",
                 "RERUN_RATINGS",
+                "RESETTLE",
                 "RESOLVE",
                 "WAIVE",
                 "REOPEN"
@@ -85354,7 +85355,7 @@
                   "additionalProperties": false
                 },
                 "seasonSlot": {
-                  "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+                  "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
                   "type": [
                     "object",
                     "null"
@@ -85464,6 +85465,7 @@
                       "LINK_SLOT",
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
+                      "RESETTLE",
                       "RESOLVE",
                       "WAIVE",
                       "REOPEN"
@@ -85712,7 +85714,7 @@
                 "additionalProperties": false
               },
               "seasonSlot": {
-                "description": "Our own Season slot it is about: a TIEBREAKER_GAME_REPLACED or SLOT_CHANGED_AFTER_COMPLETED finding's slot; null for every other kind.",
+                "description": "Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.",
                 "type": [
                   "object",
                   "null"
@@ -85822,6 +85824,7 @@
                     "LINK_SLOT",
                     "COMPLETE_SLOT",
                     "RERUN_RATINGS",
+                    "RESETTLE",
                     "RESOLVE",
                     "WAIVE",
                     "REOPEN"
@@ -97278,62 +97281,6 @@
             }
           },
           "422": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/events/{eventId}/leaderboards/rebuild": {
-      "post": {
-        "operationId": "rebuildEventLeaderboards",
-        "summary": "Settle an event's contests again",
-        "tags": [
-          "Events"
-        ],
-        "description": "Queues a rebuild of every leaderboard on the event's contests from the results stored now, and returns at once; the job shows in Activity. Changes no result. For a rebuild that failed or never ran, or after a scoring fix. Root admin only.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response"
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

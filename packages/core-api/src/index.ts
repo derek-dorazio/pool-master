@@ -154,7 +154,7 @@ import { PrismaProviderSyncFindingRepository } from './adapters/prisma-provider-
 import { ParticipantService } from './modules/participants/service';
 import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-bindings';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
-import { JobLeaderboardRebuilds, leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
+import { leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
 import { scoringFamilyForEvent } from './modules/scoring-families';
@@ -237,9 +237,6 @@ export function buildApp(options: BuildAppOptions = {}) {
   const contestNotices = createContestNotices(prisma, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log });
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(prisma, { notices: contestNotices, logger: app.log });
-  // Live leaderboards are computed once per score write (#1435): every write that changes what a
-  // board is computed from tells this, which queues one rebuild job per event or contest (#1463).
-  const leaderboards = new JobLeaderboardRebuilds(backgroundJobs);
   const leaderboardRebuilder = createContestService(prisma, app.log, { planEntitlements });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
@@ -625,7 +622,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     providerRegistry: registry,
     cdn,
     domainEvents,
-    leaderboards,
     services: sportEventServices,
     webhookProviderIds,
     slotTiebreakers,

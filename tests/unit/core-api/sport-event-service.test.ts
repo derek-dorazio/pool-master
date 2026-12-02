@@ -37,7 +37,6 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
-import { RecordingLeaderboardRebuilds } from '../../support/recording-leaderboard-rebuilds';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
@@ -1437,7 +1436,6 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
-      leaderboards: new RecordingLeaderboardRebuilds(),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(SlotStatusService, {}),
@@ -1511,7 +1509,6 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         providerGames: stubInstance(ProviderGameSlateService, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
-      leaderboards: new RecordingLeaderboardRebuilds(),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
       slotTiebreakers: stubInstance(SlotTiebreakerService, {}),
       slotStatuses: stubInstance(SlotStatusService, {}),

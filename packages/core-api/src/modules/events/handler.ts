@@ -1,5 +1,4 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { LeaderboardRebuilds } from '../contests/leaderboard-snapshots';
 import type {
   AddSportEventParticipantsRequest,
   AddSportEventParticipantsResponse,
@@ -109,8 +108,6 @@ function isOfferableEventList(query: SportEventListQuery): boolean {
 export interface EventHandlerDeps {
   services: SportEventServices;
   ingestion: IngestionService;
-  /** Settle again (#1890): the event's contests' boards rebuilt from the results stored now. */
-  leaderboards: Pick<LeaderboardRebuilds, 'eventsChanged'>;
   /** The Event page's header and sync rows (#1889), by the League page's rules. */
   eventOverviews: Pick<SportLeaguePageService, 'getEventOverview' | 'listEventPlayerField'>;
   /** Each slot's tiebreaker game (#2048): the Slots tab reads it and a root admin chooses it. */
@@ -128,7 +125,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, leaderboards, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotResettles }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotResettles }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, bracket, contests } = services;
 
   /** An admin action's answer: the event with the root admin's counts. */
@@ -206,16 +203,6 @@ export function createEventHandlers({ services, ingestion, leaderboards, eventOv
     /** "Release for contests" (#431): the one way out of DRAFT, after its readiness checks. */
     releaseEvent: async (request: FastifyRequest<EventParams>): Promise<SportEventResponse> => {
       return { event: mapSportEventToDto(await sportEvents.releaseEvent(request.params.eventId)) };
-    },
-
-    /** Settle again (#1890): queues one rebuild of the event's contests' boards from the results stored now; 204. */
-    rebuildEventLeaderboards: async (request: FastifyRequest<EventParams>, reply: FastifyReply) => {
-      const { eventId } = request.params;
-      await requireEvent(eventId);
-      // poolmaster-allow-direct-job: a root admin's Settle again route starts the rebuild
-      await leaderboards.eventsChanged([eventId]);
-      (request.contextLogger ?? request.log).info({ action: 'events.route.leaderboards.rebuild.queued', data: { eventId } }, 'Queued a rebuild of the event\'s leaderboards');
-      return reply.status(204).send();
     },
 
     /**

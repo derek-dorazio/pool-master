@@ -306,7 +306,9 @@
     "OPPONENT_SEED_SUM": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
     "GAMES_PER_REGION": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
     "crossRegionPairings": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
-    "regionLabel": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order"
+    "regionLabel": "#2182 (10h.2f.1b): the NCAA bracket is its Season seats' (seedGroupId, seasonSlot seats), never the feed's region order",
+    "useSettleAgain": "#2017 (18.B2): Re-settle on the finding (18.B)",
+    "rebuildEventLeaderboards": "#2017 (18.B2): Re-settle on the finding (18.B)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -613,5 +615,7 @@
   "OPPONENT_SEED_SUM": 0,
   "GAMES_PER_REGION": 0,
   "crossRegionPairings": 0,
-  "regionLabel": 0
+  "regionLabel": 0,
+  "useSettleAgain": 0,
+  "rebuildEventLeaderboards": 0
 }

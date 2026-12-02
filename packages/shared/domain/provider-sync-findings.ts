@@ -125,15 +125,15 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_OVERDUE]: [],
   [ProviderSyncFindingKind.FIELD_CONTEST_CANNOT_OPEN]: [],
   [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [ProviderSyncFindingAction.COMPLETE_SLOT],
-  [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: [],
-  [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [],
+  [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: [ProviderSyncFindingAction.RESETTLE],
+  [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [ProviderSyncFindingAction.RESETTLE],
   [ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]: [],
   [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: [ProviderSyncFindingAction.RERUN_RATINGS],
   [ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT]: [],
   [ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH]: [],
   [ProviderSyncFindingKind.GAME_MATCH_AMBIGUOUS]: [],
-  [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: [],
+  [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: [ProviderSyncFindingAction.RESETTLE],
   [ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED]: [],
 };
 

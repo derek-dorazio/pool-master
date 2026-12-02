@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   listProviderSyncFindingSlotChoices: vi.fn(),
   linkProviderSyncFindingSlot: vi.fn(),
   rerunProviderSyncFindingRatings: vi.fn(),
+  previewEventSlotResettle: vi.fn(),
+  resettleEventSlot: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -74,6 +76,18 @@ const RATING_HISTORY = finding({
   id: 'finding-6', kind: 'PLAYER_RATING_HISTORY_MISSING', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
   provider: null, providerValue: null, providerValueName: null, participant: { id: 'team-chiefs', name: 'Kansas City Chiefs' }, actions: ['RERUN_RATINGS', 'RESOLVE', 'WAIVE'],
 });
+const RESULT_CHANGED = finding({
+  id: 'finding-7', kind: 'RESULT_CHANGED_AFTER_SETTLEMENT', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
+  sportEvent: { id: 'event-1', name: 'NFL Week 3' }, provider: null, providerValue: null, providerValueName: null,
+  seasonSlot: { id: 'slot-3', name: null, slotKind: 'WEEK', weekNumber: 3 }, actions: ['RESETTLE', 'RESOLVE', 'WAIVE'],
+});
+/** A contest a Re-settle of week 3 reaches, as its preview lists it. */
+function resettleContest(contestId: string, overrides: { contestName?: string; yearClosed?: boolean } = {}) {
+  return {
+    contestId, contestName: overrides.contestName ?? `Pool ${contestId}`, contestType: 'PICKEM', leagueId: 'league-1', leagueName: 'Office League',
+    championshipYear: 2026, yearClosed: overrides.yearClosed ?? false, resettledAt: null,
+  };
+}
 const WAIVED = finding({
   id: 'finding-3', status: 'WAIVED', providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',
   statusChangedBy: { id: 'admin-1', displayName: 'Root Admin' }, actions: ['REOPEN'],
@@ -219,6 +233,79 @@ describe('RootAdminSyncFindingsPage', () => {
 
     expect(await screen.findByTestId(`${DIALOG}-error`)).toBeInTheDocument();
     expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
+  });
+
+  it('reads a Re-settle\'s contests only once its confirm opens, lists each with the closed-year one marked, and queues it on confirm', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
+    const plan = { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a', { contestName: 'Week pick\'em' }), resettleContest('contest-b', { yearClosed: true })] };
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: plan });
+    mocks.resettleEventSlot.mockResolvedValue({ data: plan });
+    renderPage();
+
+    await openFinding('finding-7');
+    expect(mocks.previewEventSlotResettle).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
+
+    expect(await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`)).toHaveTextContent('Week pick\'em · Office League · 2026');
+    expect(screen.getByTestId(`${DIALOG}-resettle-contest-contest-a`)).not.toHaveTextContent('Year closed');
+    expect(screen.getByTestId(`${DIALOG}-resettle-contest-contest-b`)).toHaveTextContent('Year closed: its results stand');
+    expect(mocks.previewEventSlotResettle).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-3' } }));
+    fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
+
+    await waitFor(() => expect(mocks.resettleEventSlot).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1', seasonSlotId: 'slot-3' } })));
+    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-resettle`)).not.toBeInTheDocument());
+    await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
+  });
+
+  it('says a slot no contest covers re-settles only its findings, and still lets it be confirmed', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [] } });
+    renderPage();
+
+    await openFinding('finding-7');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
+
+    expect(await screen.findByTestId(`${DIALOG}-resettle-none`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeEnabled();
+  });
+
+  it('keeps Re-settle off, and says why, when every contest on the slot is in a closed year', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-b', { yearClosed: true })] } });
+    renderPage();
+
+    await openFinding('finding-7');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
+
+    expect(await screen.findByTestId(`${DIALOG}-resettle-all-closed`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${DIALOG}-resettle-confirm`)).toBeDisabled();
+  });
+
+  it('keeps the Re-settle confirm open with the server\'s reason when the slot is refused', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
+    mocks.previewEventSlotResettle.mockResolvedValue({ data: { seasonSlotId: 'slot-3', contests: [resettleContest('contest-a')] } });
+    mocks.resettleEventSlot.mockResolvedValue({
+      error: { error: { code: 'SEASON_SLOT_NOT_COMPLETED', message: 'Season slot slot-3 is IN_PROGRESS, not COMPLETED.' } },
+      response: { status: 409 },
+    });
+    renderPage();
+
+    await openFinding('finding-7');
+    fireEvent.click(screen.getByTestId(`${DIALOG}-RESETTLE`));
+    await screen.findByTestId(`${DIALOG}-resettle-contest-contest-a`);
+    fireEvent.click(screen.getByTestId(`${DIALOG}-resettle-confirm`));
+
+    expect(await screen.findByTestId(`${DIALOG}-resettle-error`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${DIALOG}-resettle`)).toBeInTheDocument();
+  });
+
+  it('offers no Re-settle button when the finding names no slot', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [{ ...RESULT_CHANGED, seasonSlot: null }] } });
+    renderPage();
+
+    await openFinding('finding-7');
+
+    expect(screen.queryByTestId(`${DIALOG}-RESETTLE`)).not.toBeInTheDocument();
   });
 
   it('resolves a finding with one click and reloads the findings', async () => {
