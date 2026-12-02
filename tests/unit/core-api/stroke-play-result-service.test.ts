@@ -301,8 +301,8 @@ describe('StrokePlayResultService — admin rounds are bounded by the event sche
   });
 });
 
-// #246 — event-side position: the provider supplies no live rank, so every score write
-// re-ranks the whole event from its to-par, once, instead of each reader deriving it.
+// #246 — event-side position: a test event's admin scores carry no feed place (#2352), so every
+// score write re-ranks the whole event from its to-par, once, instead of each reader deriving it.
 describe('StrokePlayResultService — event-side position', () => {
   const positions = (store: InMemorySportEvents) =>
     Object.fromEntries(store.standingRows.map((standing) => [standing.sportEventParticipantId, [standing.position, standing.displayPosition]]));
@@ -464,6 +464,47 @@ describe('StrokePlayResultService — provider sync', () => {
     ], 'balldontlie');
 
     expect([anaEntry.id, benEntry.id].map((id) => [standingOf(store, id)?.scoreToPar, standingOf(store, id)?.displayPosition])).toEqual([[-12, 'T1'], [-12, 'T1']]);
+  });
+
+  it('stores the places the feed states, 1 and 2, for two golfers level on to-par after a playoff, not "T1" and "T1"', async () => {
+    const { store, service, event, anaEntry, benEntry } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    const placed = (position: number) => ({ place: { position, tied: false } });
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [
+      ...[1, 2, 3, 4].map((round) => ({ ...update('ext-ana', round, -3), ...placed(2) })),
+      ...[1, 2, 3, 4].map((round) => ({ ...update('ext-ben', round, -3), ...placed(1) })),
+    ], 'balldontlie');
+
+    expect([anaEntry.id, benEntry.id].map((id) => [standingOf(store, id)?.scoreToPar, standingOf(store, id)?.position, standingOf(store, id)?.displayPosition]))
+      .toEqual([[-12, 2, '2'], [-12, 1, '1']]);
+  });
+
+  it('shows a place the feed states as shared with a "T", and leaves a golfer the feed places nowhere after the cut unplaced', async () => {
+    const { store, service, event, anaEntry, benEntry } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [
+      { ...update('ext-ana', 1, -1), place: { position: 4, tied: true } },
+      { ...update('ext-ben', 1, -9), status: 'FINISHED', missedCut: true as const },
+    ], 'balldontlie');
+
+    expect(standingOf(store, anaEntry.id)).toMatchObject({ position: 4, displayPosition: 'T4' });
+    expect(standingOf(store, benEntry.id)).toMatchObject({ status: 'ELIMINATED', position: null, displayPosition: null });
+  });
+
+  it('keeps the feed\'s place for a golfer a later tick does not name, rather than re-ranking them on to-par', async () => {
+    const { store, service, event, anaEntry, benEntry } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [
+      { ...update('ext-ana', 1, -2), place: { position: 2, tied: false } },
+      { ...update('ext-ben', 1, -2), place: { position: 1, tied: false } },
+    ], 'balldontlie');
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [{ ...update('ext-ana', 2, -1), place: { position: 1, tied: false } }], 'balldontlie');
+
+    expect(standingOf(store, anaEntry.id)).toMatchObject({ position: 1, displayPosition: '1' });
+    expect(standingOf(store, benEntry.id)).toMatchObject({ position: 1, displayPosition: '1' });
   });
 
   it('gives a cut golfer no side in the rounds after the cut: their sides come only from the rounds the feed reports them in', async () => {

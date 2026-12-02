@@ -13,6 +13,7 @@ import {
   pgaTournamentRoundSchema,
   pgaTournamentSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
+import { readPlace } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
 import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -150,5 +151,27 @@ describe('BALLDONTLIE PGA fields the adapter reads', () => {
     expect(contractGaps(asDateTime, spec.component('PGATournamentV2'), 'PGATournamentV2')).toEqual([
       'PGATournamentV2.start_date: the adapter reads format date-time; the vendor documents date',
     ]);
+  });
+});
+
+describe('BALLDONTLIE PGA places', () => {
+  const resultFixtures = ['doc-example-tournament-results.json', 'tournament-results-41-live.json', 'tournament-results-40-final.json'];
+  // The vendor's own numeric position beside each `position`, read straight from the fixture.
+  const vendoredResults = resultFixtures.flatMap((file) => (readBalldontlieFixture('pga', file) as { data: Array<{ position: string | null; position_numeric: number | null }> }).data
+    .map((raw) => ({ position: raw.position, positionNumeric: raw.position_numeric })));
+
+  it('reads the place every vendored position states as the vendor\'s own numeric position, tied when it shows a "T", and none for CUT or WD', () => {
+    expect(vendoredResults.map(({ position, positionNumeric }) => [position, readPlace(position) ?? null, positionNumeric])).toEqual([
+      ['1', { position: 1, tied: false }, 1],
+      ['1', { position: 1, tied: false }, 1],
+      ['T2', { position: 2, tied: true }, 2],
+      ['T2', { position: 2, tied: true }, 2],
+      ['CUT', null, null],
+      ['1', { position: 1, tied: false }, 1],
+      ['WD', null, null],
+    ]);
+    for (const { position, positionNumeric } of vendoredResults) {
+      expect(readPlace(position)?.position ?? null).toBe(positionNumeric);
+    }
   });
 });

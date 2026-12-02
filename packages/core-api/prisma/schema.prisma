@@ -3452,9 +3452,9 @@ model SportEventParticipantStanding {
   id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEventParticipant). Write: ONCE.
   sportEventParticipantId String                    @unique @map("sport_event_participant_id") @db.Uuid
-  /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
+  /// Source: FEED (a stroke-play feed's stated place, #2352) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   position                Int?
-  /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
+  /// Source: FEED (a stroke-play feed's stated place, "T3" when shared, #2352) | COMPUTED (the scoring family's result service where no feed states it: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   displayPosition         String?                   @map("display_position") @db.VarChar(20)
   /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   status                  ParticipantStandingStatus @default(ACTIVE)
