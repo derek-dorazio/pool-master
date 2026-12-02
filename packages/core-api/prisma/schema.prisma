@@ -2873,9 +2873,9 @@ model SportEvent {
   /// How the event is decided, as its provider's feed names it (#2430): individuals or teams, on
   /// a score or in matches. Null where the feed sends no format (most leagues): then nothing is
   /// judged on it. Release is held while it is not one its provider mapping scores
-  /// (`SportLeagueProviderMappingScoredFormat`).
-  /// Source: FEED (the provider event's format). Write: SYNCED (a value the feed sends replaces it;
-  /// a feed that omits it keeps it).
+  /// (`SportLeagueProviderMappingScoredFormat`). A value the feed sends replaces it; a feed that
+  /// omits it keeps it.
+  /// Source: FEED (the provider event's format). Write: SYNCED.
   format                  PrismaCompetitionFormat?
   /// The event's sport league (#2010): its Season is one of this league's, by a composite key.
   /// Source: FK (SportLeague). Write: ONCE.

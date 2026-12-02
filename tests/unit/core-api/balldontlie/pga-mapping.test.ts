@@ -9,7 +9,6 @@ import {
   type PgaTournamentResult,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
 import {
-  competitionFormatOf,
   fieldPlayerIds,
   isClassifiedTournament,
   requireStrokePlay,
@@ -74,13 +73,14 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
   });
 
   it('names each tournament\'s format as the feed states it, so a team stroke play tournament reads as team stroke play and no stated format as another format', () => {
+    const formatOf = (format_type: PgaTournament['format_type']) => toSportEvent({ ...bmw, format_type }).format;
     expect(toSportEvent(tournament(44)).format).toBe(CompetitionFormat.TEAM_SCORE);
-    expect(competitionFormatOf('STROKE_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_SCORE);
-    expect(competitionFormatOf('MATCH_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_MATCH);
-    expect(competitionFormatOf('TEAM_STROKE')).toBe(CompetitionFormat.TEAM_SCORE);
-    expect(competitionFormatOf('TEAM_CUP')).toBe(CompetitionFormat.TEAM_MATCH);
-    expect(competitionFormatOf('UNKNOWN_SPECIAL_FORMAT')).toBe(CompetitionFormat.OTHER);
-    expect(competitionFormatOf(null)).toBe(CompetitionFormat.OTHER);
+    expect(formatOf('STROKE_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_SCORE);
+    expect(formatOf('MATCH_PLAY')).toBe(CompetitionFormat.INDIVIDUAL_MATCH);
+    expect(formatOf('TEAM_STROKE')).toBe(CompetitionFormat.TEAM_SCORE);
+    expect(formatOf('TEAM_CUP')).toBe(CompetitionFormat.TEAM_MATCH);
+    expect(formatOf('UNKNOWN_SPECIAL_FORMAT')).toBe(CompetitionFormat.OTHER);
+    expect(formatOf(null)).toBe(CompetitionFormat.OTHER);
   });
 });
 

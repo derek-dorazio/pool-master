@@ -78,7 +78,7 @@ export function toSportEvent(tournament: PgaTournament): SportEvent {
  * format, or one it calls special, is OTHER: never scored until it is placed. A code the vendor
  * adds is refused by the contract's enum before it gets here.
  */
-export function competitionFormatOf(formatType: PgaFormatType | null): CompetitionFormat {
+function competitionFormatOf(formatType: PgaFormatType | null): CompetitionFormat {
   switch (formatType) {
     case PgaFormatType.STROKE_PLAY:
       return CompetitionFormat.INDIVIDUAL_SCORE;

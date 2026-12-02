@@ -17,6 +17,8 @@ afterAll(async () => {
 /** The reference rows the baseline migrations seed. */
 const PGA_TOUR = '2d39e488-42b8-4354-b8ca-47852b8a60b5';
 const BALLDONTLIE = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
+/** The provider leagues whose adapter maps a format onto each event: BALLDONTLIE's PGA. A new one is added here with its rows. */
+const FORMAT_SENDING_LEAGUES = [{ providerId: BALLDONTLIE, code: 'pga' }] as const;
 
 describe('the scored formats (migration 043600)', () => {
   it('gives PGA TOUR\'s mapping to BALLDONTLIE\'s PGA league individual stroke play as its one scored format', async () => {
@@ -26,6 +28,16 @@ describe('the scored formats (migration 043600)', () => {
     });
 
     expect(mappings.map((mapping) => mapping.scoredFormats.map((row) => row.format))).toEqual([[CompetitionFormat.INDIVIDUAL_SCORE]]);
+  });
+
+  it('gives every mapping of a provider league whose feed names a format at least one scored format, so a new mapping added without one fails here', async () => {
+    const mappings = await getPrisma().sportLeagueProviderMapping.findMany({
+      where: { OR: FORMAT_SENDING_LEAGUES.map((league) => ({ providerLeague: league })) },
+      select: { sportLeagueId: true, _count: { select: { scoredFormats: true } } },
+    });
+
+    expect(mappings.map((mapping) => mapping.sportLeagueId)).toContain(PGA_TOUR);
+    expect(mappings.filter((mapping) => mapping._count.scoredFormats === 0)).toEqual([]);
   });
 
   it('gives a scored format to no mapping of a feed that names no format', async () => {

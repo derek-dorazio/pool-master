@@ -559,20 +559,20 @@ describe('LeagueEventsSync', () => {
       const importProviderSeason = jest.fn(async (): Promise<ProviderSeasonImport> => ({
         created: [], skipped: [{ externalId: 'zurich', name: 'Zurich Classic', reason: 'FORMAT_NOT_SCORED' }], unmatched: [], placed: [], unplaced: [], conflicted: [], slotsNeedingDates: null, slotsWithoutConferenceTeams: null, unplacedNames: [],
         eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [],
-        unscoredFormats: [{ externalId: 'zurich', name: 'Zurich Classic', linked: false }, { externalId: 'made', name: 'Made Classic', linked: true }],
+        unscoredFormats: [{ externalId: 'zurich', name: 'Zurich Classic', format: CompetitionFormat.TEAM_SCORE, linked: false }, { externalId: 'made', name: 'Made Classic', format: CompetitionFormat.OTHER, linked: true }],
       }));
       const { sync, findings } = build({ leagues: [pga], seasons, listSeasonEvents, importProviderSeason });
 
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [
-        { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: pga.id, sportEventId: null, providerValue: 'zurich', providerValueName: 'Zurich Classic' },
-        { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: null, providerValue: 'made', providerValueName: 'Made Classic' },
+        { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: pga.id, sportEventId: null, providerValue: 'zurich', providerValueName: 'Zurich Classic: Team stroke play' },
+        { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: pga.id, sportEventId: null, providerValue: 'made', providerValueName: 'Made Classic: Unnamed or unknown format' },
       ]);
       expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, exceptProviderValues: ['zurich', 'made'] });
     });
 
-    it('reads nothing of formats for a slate that names none (#2430)', async () => {
+    it('resolves every open EVENT_FORMAT_NOT_SCORED of the league once the feed sends no format at all, raising none (#2430)', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
@@ -580,7 +580,8 @@ describe('LeagueEventsSync', () => {
 
       await sync.run({ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED }));
+      expect(findings.raiseOfSource).not.toHaveBeenCalledWith('balldontlie', expect.arrayContaining([expect.objectContaining({ kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED })]));
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: pga.id, exceptProviderValues: [] });
     });
 
     it('resolves EVENT_ROUNDS_UNLISTED only for an event made or already linked, and turns an event\'s that started while it waited into a WARNING, never resolving it', async () => {

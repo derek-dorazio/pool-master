@@ -377,7 +377,7 @@ describe('SportEventService.importProviderSeason', () => {
     const result = await service.importProviderSeason(importOf(sportLeague, [team, individual]));
 
     expect(result.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'FORMAT_NOT_SCORED' }]);
-    expect(result.unscoredFormats).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', linked: false }]);
+    expect(result.unscoredFormats).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', format: CompetitionFormat.TEAM_SCORE, linked: false }]);
     expect(result.created.map(({ event }) => ({ externalId: feedIdOf(event), format: event.format }))).toEqual([{ externalId: 'pga-2026-b', format: CompetitionFormat.INDIVIDUAL_SCORE }]);
   });
 
@@ -390,7 +390,7 @@ describe('SportEventService.importProviderSeason', () => {
     const again = await service.importProviderSeason(importOf(sportLeague, [{ ...slate[0], format: CompetitionFormat.TEAM_SCORE }]));
 
     expect(again.skipped).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', reason: 'ALREADY_LINKED' }]);
-    expect(again.unscoredFormats).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', linked: true }]);
+    expect(again.unscoredFormats).toEqual([{ externalId: 'pga-2026-a', name: 'Alpha Open', format: CompetitionFormat.TEAM_SCORE, linked: true }]);
   });
 
   it('gives a one-slot head-to-head event whose feed states no round count one round, its slot, never a made-up four (#2355)', async () => {

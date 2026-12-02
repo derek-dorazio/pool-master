@@ -189,7 +189,7 @@ export interface ProviderSeasonImport {
    * Each provider event whose format its league's provider does not score (#2430): those left
    * alone for it, and any already made whose feed now names an unscored format.
    */
-  unscoredFormats: Array<{ externalId: string; name: string; linked: boolean }>;
+  unscoredFormats: Array<{ externalId: string; name: string; format: CompetitionFormat; linked: boolean }>;
   /** Each code no slot mapping includes, once, with the name of an event whose games carry it. */
   unmatched: Array<{ code: string; eventName: string }>;
   /** Each place the slot mappings placed games in, with the name of the event they are in (#2012). */
@@ -634,7 +634,7 @@ export class SportEventService {
       ...written.flatMap(({ event }, index) => (editionNames[index] === null ? [] : [[event.id, editionNames[index]] as const])),
     ]);
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
-      format !== undefined && !scored.has(format) ? [{ externalId, name, linked: linkedIdsByExternalId.has(externalId) }] : []
+      format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
     return { created, skipped, unscoredFormats, unmatched: [...unmatched.values()], placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()] };
   }

@@ -100,7 +100,7 @@ export const enUS = {
       INDIVIDUAL_MATCH: 'Individual match play',
       TEAM_SCORE: 'Team stroke play',
       TEAM_MATCH: 'Team match play',
-      OTHER: 'Another format',
+      OTHER: 'Unnamed or unknown format',
     },
     SeasonSlotStatus: {
       SCHEDULED: 'Scheduled',
