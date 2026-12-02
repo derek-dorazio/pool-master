@@ -912,6 +912,7 @@ export class SelectionService {
       selectedEntryId: resolvedSelectedEntryId,
       selectedEntryName: selectedEntry?.name ?? null,
       tiebreakerValue: contestEntrySlotTiebreaker(contestEntryById.get(resolvedSelectedEntryId ?? '') ?? { slots: [] }, context.entrySlotId),
+      tiebreaker: context.configuration?.tiebreaker ?? null,
       isComplete,
       lineupSummary: resolvedSelectedEntryId
         ? engine.summarizeLineup({

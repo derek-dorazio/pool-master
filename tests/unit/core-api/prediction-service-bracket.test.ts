@@ -23,6 +23,7 @@ import {
   contestEntrySlotTiebreaker,
   type ContestEntry,
   type SportEventRoundMatch,
+  TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
@@ -85,6 +86,7 @@ function setup(options: {
   });
   const configuration = world.addConfiguration(contest.id, {
     configJson: { contestType: ContestType.BRACKET },
+    tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
   });
   const rules = [knockoutScoringRule(configuration.id, {
     roundValues: [1, 2, 4, 8],

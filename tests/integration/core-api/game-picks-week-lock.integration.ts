@@ -36,6 +36,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -119,6 +120,7 @@ async function seedPickedWeek() {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },

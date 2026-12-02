@@ -263,6 +263,7 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     selectedEntryId: 'entry-1',
     selectedEntryName: 'Birdie Hunters Entry 1',
     tiebreakerValue: null,
+    tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
     selectionGroups,
     pickHistories: [],
     availableParticipantIds: selectionGroups.flatMap((group) =>
@@ -378,6 +379,7 @@ describe('ContestEntryPage', () => {
         selectedEntryId: 'entry-1',
         selectedEntryName: 'Birdie Hunters Entry 1',
         tiebreakerValue: null,
+        tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
         selectionGroups: [
           {
             groupId: 'tier-1',
@@ -519,7 +521,7 @@ describe('ContestEntryPage', () => {
     );
   });
 
-  it('submits a complete horse racing entry with no tiebreaker to choose, since a race asks for no prediction', async () => {
+  it('submits a complete entry with no tiebreaker to choose when its contest has no tiebreaker', async () => {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
@@ -527,16 +529,19 @@ describe('ContestEntryPage', () => {
       },
     });
     getSelectionStateMock.mockResolvedValue({
-      data: buildSelectionState([
-        {
-          groupId: 'tier-1',
-          groupName: 'Tier 1',
-          groupNumber: 1,
-          picksFromGroup: 1,
-          selectedParticipantIds: ['sep-1'],
-          participants: [buildGolfParticipant('sep-1', 'Sovereignty', 1, true)],
-        },
-      ]),
+      data: {
+        ...buildSelectionState([
+          {
+            groupId: 'tier-1',
+            groupName: 'Tier 1',
+            groupNumber: 1,
+            picksFromGroup: 1,
+            selectedParticipantIds: ['sep-1'],
+            participants: [buildGolfParticipant('sep-1', 'Sovereignty', 1, true)],
+          },
+        ]),
+        tiebreaker: null,
+      },
     });
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- forwards the untyped selection-state mock's resolution.
     submitContestEntryMock.mockImplementation(() => getSelectionStateMock());
@@ -563,16 +568,19 @@ describe('ContestEntryPage', () => {
   it('lands a submit from an entry reached by its unscoped link on the contest page, not Not found', async () => {
     primeCommonMocks();
     getSelectionStateMock.mockResolvedValue({
-      data: buildSelectionState([
-        {
-          groupId: 'tier-1',
-          groupName: 'Tier 1',
-          groupNumber: 1,
-          picksFromGroup: 1,
-          selectedParticipantIds: ['sep-1'],
-          participants: [buildGolfParticipant('sep-1', 'Sovereignty', 1, true)],
-        },
-      ]),
+      data: {
+        ...buildSelectionState([
+          {
+            groupId: 'tier-1',
+            groupName: 'Tier 1',
+            groupNumber: 1,
+            picksFromGroup: 1,
+            selectedParticipantIds: ['sep-1'],
+            participants: [buildGolfParticipant('sep-1', 'Sovereignty', 1, true)],
+          },
+        ]),
+        tiebreaker: null,
+      },
     });
     getContestMock.mockResolvedValue({ data: { contest: contestFixture({ sport: 'HORSE_RACING', name: 'Derby Pick 3' }) } });
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- forwards the untyped selection-state mock's resolution.
@@ -674,6 +682,7 @@ describe('ContestEntryPage', () => {
         selectedEntryId: 'entry-1',
         selectedEntryName: 'Birdie Hunters Entry 1',
         tiebreakerValue,
+        tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
         selectionGroups: [
           {
             groupId: 'tier-1',

@@ -16,6 +16,7 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { asBeforeContestTypeRename, uncachedStatement } from '../../support/put-back-sql';
 import { deleteTestSportLeagues } from '../../support/test-slots';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
 const made = { sportLeagueIds: [] as string[] };
 
@@ -109,6 +110,7 @@ async function seedLeague() {
   await putEventInSlot(prisma, event.id, otherDefinitionId);
   const template = await prisma.contestConfigTemplate.create({
     data: {
+      scoringConfigurationId: await newScoringConfigurationId(prisma),
       sportLeagueId: sportLeague.id, contestType: 'TIERED', templateKey: 'coverage-tiered', name: 'Coverage Tiered',
       description: 'A template listing one of the event\'s two slots.', sortOrder: 1, isDefault: true, configJson: { contestType: 'TIERED' },
       coverageMode: 'ALL_LISTED', slots: { create: { sportLeagueCompetitionSlotId: listedDefinitionId } },
@@ -119,7 +121,7 @@ async function seedLeague() {
     data: {
       leagueId: league.id, sportLeagueSeasonId, championshipYear: 2026, name, status: 'OPEN', contestType: 'TIERED',
       seasonSlots: { create: covered.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
-      configuration: { create: { templateId: template.id } },
+      configuration: { create: { templateId: template.id, scoringConfigurationId: await newScoringConfigurationId(prisma) } },
     },
   })).id;
   // Before the migration a contest linked the whole event, so each starts with its event's link alone.

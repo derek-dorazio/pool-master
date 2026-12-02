@@ -1,5 +1,6 @@
 import { extractErrorMessage } from '@/lib/errors';
-import { parseBracketTiebreaker } from './bracket-layout';
+import type { ContestTiebreakerDto } from '@/lib/api';
+import { parseTiebreakerGuess } from './contest-tiebreaker';
 import type { useEntryName } from './use-entry-name';
 import type { useGamePicks } from './use-game-picks';
 
@@ -21,7 +22,7 @@ export function gameEntryFinish({
   savedTiebreaker,
   submitFallback,
   submits,
-  tiebreakerMax,
+  tiebreaker,
   writes: { saveMutation, submitMutation, tiebreakerDraft },
 }: {
   /** The server's word that the entry can be submitted now, its tiebreaker as saved. */
@@ -32,15 +33,15 @@ export function gameEntryFinish({
   /** Runs once a submit lands, such as returning to the contest's page. */
   onSubmitted: () => void;
   savedTiebreaker: number | null;
-  /** The highest tiebreaker the server takes, from the picks read. */
-  tiebreakerMax: number;
+  /** The contest's tiebreaker from the picks read: the range a guess takes; null when it has none. */
+  tiebreaker: ContestTiebreakerDto | null;
   /** The submit refusal's fallback, which names what is submitted: "this bracket", "this week". */
   submitFallback: string;
   /** The button submits; otherwise it only saves the name and tiebreaker of a submitted entry. */
   submits: boolean;
   writes: GamePicksWrites;
 }) {
-  const typedTiebreaker = tiebreakerDraft === null ? null : parseBracketTiebreaker(tiebreakerDraft, tiebreakerMax);
+  const typedTiebreaker = tiebreakerDraft === null || tiebreaker === null ? null : parseTiebreakerGuess(tiebreakerDraft, tiebreaker);
   const tiebreakerChanged = typedTiebreaker !== null && typedTiebreaker !== savedTiebreaker;
   // A save with no picks is the tiebreaker's, from this card.
   const isTiebreakerSave = saveMutation.variables?.picks.length === 0;

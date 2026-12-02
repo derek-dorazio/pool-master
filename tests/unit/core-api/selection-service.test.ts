@@ -115,6 +115,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
   return {
     id: 'config-1',
     templateId: 'template-1',
+    tiebreaker: null,
     contestId: CONTEST_ID,
     // Every tier takes the contest's picksPerTier (#479): two tiers × 2 is a roster of 4.
     configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 3 },

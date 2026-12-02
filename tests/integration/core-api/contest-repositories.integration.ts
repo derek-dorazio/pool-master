@@ -45,6 +45,7 @@ import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../pack
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { oneEventSlotId } from '../../support/test-slots';
+import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -397,7 +398,7 @@ describe('ContestRepository', () => {
         status: ContestStatus.DRAFT, contestType: ContestType.BRACKET,
       });
       await prisma.contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.BRACKET } },
+        data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.BRACKET } },
       });
       return contest;
     };
@@ -623,6 +624,7 @@ describe('ContestRepository', () => {
     const contest = await createContest(league.id, event.id, 'Draft With Rules', ContestStatus.DRAFT);
     const configuration = await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         participantScoringRules: {
@@ -856,6 +858,7 @@ describe('ContestConfigurationRepository', () => {
     const contest = await createContest(league.id, event.id, 'Budget rules', ContestStatus.DRAFT);
     await getPrisma().contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
         configJson: {
@@ -890,7 +893,7 @@ describe('ContestConfigurationRepository', () => {
       [notAsked, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }],
     ] as const) {
       await getPrisma().contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), configJson },
+        data: { scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)), contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), configJson },
       });
     }
     const repository = new PrismaContestConfigurationRepository(getPrisma());
@@ -907,7 +910,7 @@ describe('ParticipantContestScoringRuleRepository', () => {
   async function configurationFor(name: string) {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, name, ContestStatus.DRAFT);
-    return getPrisma().contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) } });
+    return getPrisma().contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)), contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id) } });
   }
 
   it('writes a rule\'s typed settings into its config column and reads them back as the definition\'s settings', async () => {
@@ -1003,6 +1006,7 @@ describe('ContestConfigTemplateRepository', () => {
   async function createTemplate(key: string, slotDefinitionIds: readonly string[], sortOrder: number, sportLeagueId?: string) {
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
+        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
         sportLeagueId: sportLeagueId ?? (await createGolfLeagues()).pga.id,
         coverageMode: TemplateCoverageMode.ONE_SLOT,
         contestType: 'TIERED',
@@ -1848,6 +1852,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     const open = await createContest(league.id, event.id, 'Starts With The Event', ContestStatus.OPEN);
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, open.id)),
         contestId: open.id,
         templateId: await contestTemplateId(prisma, open.id),
         configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
@@ -2011,6 +2016,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const open = await createContest(league.id, event.id, 'Reminded Pool', ContestStatus.OPEN);
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, open.id)),
         contestId: open.id,
         templateId: await contestTemplateId(prisma, open.id),
         configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },

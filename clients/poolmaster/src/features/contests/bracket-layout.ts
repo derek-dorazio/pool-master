@@ -144,12 +144,3 @@ export function describeBracketTiebreaker(value: number | null, scoreUnit: strin
   return value === null ? 'No tiebreaker was saved.' : `Tiebreaker: ${value} total ${scoreUnit} in the final.`;
 }
 
-/** A tiebreaker as typed: a whole number of total points from 0 to `max`, the most the server takes, or null. */
-export function parseBracketTiebreaker(text: string, max: number): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) {
-    return null;
-  }
-  const value = Number(trimmed);
-  return value <= max ? value : null;
-}

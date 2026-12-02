@@ -63,7 +63,7 @@ export const pickEmPredictionEngine: PredictionEngine = {
       && confidence <= gameCount;
   },
 
-  findWeekIssues({ configuration, gameMatchIds, predictions, tiebreakerValue }) {
+  findWeekIssues({ configuration, gameMatchIds, predictions }) {
     const issues: PredictionIssue[] = [];
     const games = new Set(gameMatchIds);
     const picked = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId));
@@ -79,9 +79,6 @@ export const pickEmPredictionEngine: PredictionEngine = {
       : values.every((value) => value === null);
     if (!confidenceValid) {
       issues.push({ kind: PredictionIssueKind.CONFIDENCE_INVALID });
-    }
-    if (tiebreakerValue === null) {
-      issues.push({ kind: PredictionIssueKind.TIEBREAKER_MISSING });
     }
     return issues;
   },

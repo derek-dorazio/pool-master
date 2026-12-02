@@ -8,6 +8,7 @@ import type {
   Contest,
   RosterContestType,
   ContestConfiguration,
+  ContestTiebreaker,
   ContestEntry,
   ContestEntryStatus,
   SelectionStatus,
@@ -160,6 +161,8 @@ export interface SelectionView {
   selectedEntryId: string | null;
   selectedEntryName: string | null;
   tiebreakerValue: number | null;
+  /** The contest's tiebreaker (#368); null when it has none. */
+  tiebreaker: ContestTiebreaker | null;
   isComplete: boolean;
   /** The viewed entry's lineup as its engine summarises it; null without an entry or a summary. */
   lineupSummary: LineupSummary | null;

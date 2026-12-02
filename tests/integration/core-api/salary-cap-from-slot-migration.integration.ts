@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { contestOnEvents } from '../../support/contest-rows';
+import { newScoringConfigurationIds } from '../../support/scoring-configuration';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -53,10 +54,11 @@ describe('the salary cap from slot migration', () => {
       const budget = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Budget ${suffix}`, status: 'OPEN', contestType: 'BUDGET_PICK' } });
       const tiered = await tx.contest.create({ data: { leagueId: league.id, ...coverage, name: `Tiered ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
       // As the old rules held them: a budget contest's with the cap it copied on save.
+      const [budgetScoring = '', tieredScoring = ''] = await newScoringConfigurationIds(tx, 2);
       await tx.contestConfiguration.createMany({
         data: [
-          { contestId: budget.id, templateId: templateOf('BUDGET_PICK'), configJson: { contestType: 'BUDGET_PICK', rosterSize: 6, salaryCap: 50_000, countedScores: 4 }, maxEntriesPerSquad: 1 },
-          { contestId: tiered.id, templateId: templateOf('TIERED'), configJson: tieredRules, maxEntriesPerSquad: 1 },
+          { scoringConfigurationId: budgetScoring, contestId: budget.id, templateId: templateOf('BUDGET_PICK'), configJson: { contestType: 'BUDGET_PICK', rosterSize: 6, salaryCap: 50_000, countedScores: 4 }, maxEntriesPerSquad: 1 },
+          { scoringConfigurationId: tieredScoring, contestId: tiered.id, templateId: templateOf('TIERED'), configJson: tieredRules, maxEntriesPerSquad: 1 },
         ],
       });
       for (const statement of migrationStatements()) {

@@ -24,7 +24,8 @@ import { TiebreakerField } from './contest-entry-selection';
 import { areContestEntriesOpen } from './contest-status';
 import { ContestEntryFrame } from './contest-header';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestEntryTiebreaker, contestEventStart, contestRosterParticipantNoun } from './contest-sport';
+import { contestEventStart, contestRosterParticipantNoun } from './contest-sport';
+import { entryTiebreakerUi } from './contest-tiebreaker';
 import { entryWriteKeys, useContestEntryQuery } from './use-contest-entries';
 import { contestSchedule } from './use-contest-schedule';
 import { ContestEventSwitcher } from './contest-event-switcher';
@@ -415,9 +416,9 @@ export function RosterContestEntryPage() {
   const contest = contestQuery.data;
   const selectionState = selectionStateQuery.data;
   const participantNoun = contestRosterParticipantNoun(contest);
-  // The prediction the contest's scoring family asks for: a golf entry's winning score, none
-  // for a race, whose entries submit without one.
-  const tiebreaker = contestEntryTiebreaker(contest);
+  // The contest's tiebreaker, the API's (#2018): a golf entry's winning score, none for a race,
+  // whose entries submit without one.
+  const tiebreaker = entryTiebreakerUi(selectionState.tiebreaker);
   const entrySummary = entryQuery.data?.entry ?? null;
   const myEntryIds = contest.myEntryIds ?? [];
   const isMyEntry = myEntryIds.includes(entryId);

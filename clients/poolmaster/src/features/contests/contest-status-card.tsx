@@ -25,12 +25,14 @@ function NotOpenCard({
   contest,
   event,
   openBlockedBy,
+  tiebreaker,
   tierCount,
 }: {
   configuration: ContestManagementDetailDto['configuration'];
   contest: ContestDto;
   event: SportEventDto;
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
+  tiebreaker: ContestManagementDetailDto['tiebreaker'];
   tierCount: number;
 }) {
   const checks = getContestReadinessChecks(event, { openBlockedBy, startsAt: contest.startsAt }, new Date());
@@ -51,6 +53,7 @@ function NotOpenCard({
             rulesError={null}
             contestType={configuration.contestType}
             surface="inverse"
+            tiebreaker={tiebreaker}
             tierCount={tierCount}
           />
         </>
@@ -240,6 +243,7 @@ export function ContestStatusCard({
   leagueCode,
   openBlockedBy,
   teamCount,
+  tiebreaker,
   tierCount,
 }: {
   /** The contest's saved rules: a set-up contest previews its entry from them. */
@@ -250,6 +254,8 @@ export function ContestStatusCard({
   /** What holds a set-up contest's Open back now, the API's (#2015); null when it can open. */
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
   teamCount: number;
+  /** The contest's tiebreaker, the API's: a set-up contest's preview takes guesses in its range. */
+  tiebreaker: ContestManagementDetailDto['tiebreaker'];
   /** The event's tier count, which a tiered preview needs. */
   tierCount: number;
 }) {
@@ -261,6 +267,7 @@ export function ContestStatusCard({
           contest={contest}
           event={event}
           openBlockedBy={openBlockedBy}
+          tiebreaker={tiebreaker}
           tierCount={tierCount}
         />
       );

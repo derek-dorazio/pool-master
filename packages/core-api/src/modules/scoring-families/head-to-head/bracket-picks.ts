@@ -42,6 +42,9 @@ import {
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
   type SportEventRoundMatch,
+  compareTieOrders,
+  rankSortedStandings,
+  tiebreakerDistance,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
 import { proposeRoundMatchups, reseededRounds } from '../../events/bracket-reseed';
@@ -519,32 +522,18 @@ export interface RankedPredictionStanding {
 
 /**
  * Ranks a prediction contest's entries for one event, a bracket or a pick'em week (#717), by
- * points, most first. Among equal points, once the tiebreaker game's total is known (a bracket's
- * final, a week's last game) the entry whose tiebreaker is closest ranks first; an entry without
- * one ranks after those with one. Entries still level share a position ("T2"), as roster
+ * points, most first. Among equal points, once the tiebreaker's actual value is known the entry
+ * whose guess is closest ranks first (`tiebreakerDistance`); an entry without one ranks after
+ * those with one. Entries still level share a position ("T2"), as roster
  * standings do. Each standing comes back whole, with its place added, best first.
  */
 export function rankPredictionStandings<Standing extends PredictionStandingInput>(
   standings: readonly Standing[],
-  finalTotal: number | null,
+  tiebreakerActual: number | null,
 ): Array<Standing & RankedPredictionStanding> {
-  const distance = (standing: PredictionStandingInput): number =>
-    finalTotal === null ? 0
-      : standing.tiebreakerValue === null ? Number.MAX_SAFE_INTEGER
-        : Math.abs(standing.tiebreakerValue - finalTotal);
-  const sorted = [...standings].sort((left, right) =>
-    right.points - left.points || distance(left) - distance(right));
-  const key = (standing: PredictionStandingInput) => `${standing.points}/${distance(standing)}`;
-  const counts = new Map<string, number>();
-  for (const standing of sorted) counts.set(key(standing), (counts.get(key(standing)) ?? 0) + 1);
-  let lastKey: string | null = null;
-  let lastPosition = 0;
-  return sorted.map((standing, index) => {
-    if (key(standing) !== lastKey) {
-      lastKey = key(standing);
-      lastPosition = index + 1;
-    }
-    const tied = (counts.get(key(standing)) ?? 1) > 1;
-    return { ...standing, position: lastPosition, displayPosition: tied ? `T${lastPosition}` : String(lastPosition) };
-  });
+  const sorted = standings
+    .map((standing) => ({ standing, distance: tiebreakerDistance(standing.tiebreakerValue, tiebreakerActual) }))
+    .sort((left, right) => right.standing.points - left.standing.points || compareTieOrders(left.distance, right.distance));
+  const ranks = rankSortedStandings(sorted.map(({ standing, distance }) => ({ score: standing.points, tieOrder: distance })));
+  return sorted.map(({ standing }, index) => ({ ...standing, ...ranks[index] }));
 }

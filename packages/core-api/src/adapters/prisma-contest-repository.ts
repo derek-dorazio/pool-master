@@ -20,6 +20,7 @@ import { ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
+import { deleteContestConfigurations } from './contest-configuration-delete';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 
@@ -475,8 +476,7 @@ export class PrismaContestRepository implements ContestRepository {
       await lockContestRow(tx, id);
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId: id } } });
       await tx.contestEntry.deleteMany({ where: { contestId: id } });
-      await tx.participantContestScoringRule.deleteMany({ where: { contestConfiguration: { contestId: id } } });
-      await tx.contestConfiguration.deleteMany({ where: { contestId: id } });
+      await deleteContestConfigurations(tx, { contestId: id });
       await tx.contest.delete({ where: { id } });
     }));
   }
@@ -499,8 +499,7 @@ export class PrismaContestRepository implements ContestRepository {
       const contestId = { in: drafts.map((draft) => draft.id) };
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId } } });
       await tx.contestEntry.deleteMany({ where: { contestId } });
-      await tx.participantContestScoringRule.deleteMany({ where: { contestConfiguration: { contestId } } });
-      await tx.contestConfiguration.deleteMany({ where: { contestId } });
+      await deleteContestConfigurations(tx, { contestId });
       await tx.contest.deleteMany({ where: { id: contestId } });
       return drafts;
     });

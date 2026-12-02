@@ -91,9 +91,15 @@ Two readings of this chain have both been held at once, so it is worth stating p
   replay; leftovers go undealt. The draw submits every entry, closes entries and reveals every
   pick at once. It is final: no undo, no redraw, and a dealt golfer who withdraws scores by the
   sport's normal rules.
-- **A prediction event's tiebreaker is per event** (#717), on `ContestEntryEvent`: one guess of
+- **A contest's tiebreaker is a model row** (#368, #2018): `ContestScoringTiebreaker` on the
+  contest's `ContestScoringConfiguration`, its kind (the tiebreaker game's total points, or the
+  winning score against par) and the range of guesses taken, seeded per league on its templates
+  and copied to each contest. No row, no tiebreaker. Code reads kind, min and max the same way for
+  every sport. Entries tied on score are ordered by the guess closest to the actual value.
+- **A prediction event's tiebreaker guess is per event** (#717), on the entry's slot row: one guess of
   its tiebreaker game's total points, a bracket's final or a pick'em week's last game by kickoff.
-  Every week needs one to submit. A roster contest's tiebreaker stays on the `ContestEntry`.
+  A week needs one to submit where the contest has a tiebreaker. A roster contest's guess stays on
+  its one slot row too.
 - **A pick'em pick scores by the pool's mode** (#717), not by a scoring definition: 1 point
   straight up, its confidence value in a confidence pool, nothing for a loss or a tie.
 - **There are no tie picks** (#2016). Every game pick names a side and the team on it, in every
@@ -207,6 +213,7 @@ Rules that are not choices (the small-field even split) stay in code, not in a d
 | `Contest` | contest | One league's game on the Season slots it covers: format, contest type and scoring | The `SportEvent`s that play those slots |
 | `ContestSeasonSlot` | what a contest covers (a week, a round, a tournament) | One Season slot a contest covers, resolved from its template and event at creation and again when its event or starting slot changes in Set up, fixed once it opens; play order comes from the slot | The Season slot itself, which every contest on it shares |
 | `ContestConfiguration` | contest settings | The contest's rules: roster size, picks per tier, entries per member, counting picks, prizes, and its scoring (a scoring definition and its settings, such as a racing points table) | `ContestConfigTemplate`, a global starting point it may be created from: sport-wide, or one sport league's own preset (`sportLeagueId`) |
+| `ContestScoringConfiguration` | (not shown) | A template's or contest configuration's typed scoring settings, one per owner (#2018); its `ContestScoringTiebreaker` child is the tiebreaker's kind and guess range, copied from template to contest at creation | The untyped `configJson` rules beside it |
 | `ContestEntry` | entry | One lineup a squad submits to one contest. A squad may hold several (`entryNumber`) | The squad itself |
 | `ContestEntryEvent` | entry status (submitted, not submitted) | An entry's draft/submitted status for one event of its contest | The entry itself |
 | `ContestEntryPick` | pick, lineup | One field member chosen on one entry. The entry's picks for an event are its lineup for that event | A `SportEventParticipant`, which it points at |

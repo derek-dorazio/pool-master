@@ -1,7 +1,7 @@
 /**
  * The prediction engines: pick'em (#716) — which confidence values one pick may carry, and what
  * stops a week of picks being submitted, in a straight-up and a confidence pool — and bracket
- * (#721), whose later games offer the entry's own picked winners and which needs a tiebreaker.
+ * (#721), whose later games offer the entry's own picked winners. Whether a guess is owed is the contest's tiebreaker, checked by the prediction service.
  */
 import { expect } from '@jest/globals';
 import { MatchSide, PickEmMode, PickOutcome, ContestType, SlotKind, UpsetBonusRule, type ContestScoringSettings } from '@poolmaster/shared/domain';
@@ -56,19 +56,19 @@ describe('pick\'em engine — acceptsConfidence', () => {
 describe('pick\'em engine — findWeekIssues', () => {
   it('finds nothing in a straight-up week with every game picked and no values', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null, null), tiebreakerValue: 40,
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null, null),
     })).toEqual([]);
   });
 
   it('finds nothing in a confidence week whose values are 1 to the game count, each once', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 3, 1), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 3, 1),
     })).toEqual([]);
   });
 
   it('reports an incomplete week with how many of its games are picked', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null), tiebreakerValue: 40,
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null),
     })).toEqual([{ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 }]);
   });
 
@@ -77,47 +77,40 @@ describe('pick\'em engine — findWeekIssues', () => {
       configuration: STRAIGHT_UP,
       gameMatchIds: GAMES,
       predictions: [...picks(null, null), { sportEventRoundMatchId: 'cancelled-game', sportEventParticipantId: 'home-9', fedSeasonSeatId: null, confidence: null }],
-      tiebreakerValue: 40,
     })).toEqual([{ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 }]);
   });
 
   it('reports invalid confidence when a confidence pick has no value', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, null, 3), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, null, 3),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a value is above the game count', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 2, 4), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 2, 4),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a value is used twice', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 3, 3), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 3, 3),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a straight-up pick carries a value', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, 2, null), tiebreakerValue: 40,
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, 2, null),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports both an incomplete week and a repeated value together', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 2), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 2),
     })).toEqual([
       { kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 },
       { kind: PredictionIssueKind.CONFIDENCE_INVALID },
     ]);
-  });
-
-  it('reports a missing tiebreaker on a week otherwise ready to submit', () => {
-    expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null, null), tiebreakerValue: null,
-    })).toEqual([{ kind: PredictionIssueKind.TIEBREAKER_MISSING }]);
   });
 });
 
@@ -226,22 +219,16 @@ describe('bracket engine', () => {
     })).toBeNull();
   });
 
-  it('finds nothing in a bracket with every game picked and a tiebreaker given', () => {
-    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket, tiebreakerValue: 140 })).toEqual([]);
+  it('finds nothing in a bracket with every game picked', () => {
+    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket })).toEqual([]);
   });
 
-  it('reports a bracket with a game unpicked and no tiebreaker as incomplete and missing its tiebreaker', () => {
+  it('reports a bracket with a game unpicked as incomplete, leaving the tiebreaker to the contest\'s own check', () => {
     expect(bracketPredictionEngine.findWeekIssues({
-      configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket.slice(0, 6), tiebreakerValue: null,
+      configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket.slice(0, 6),
     })).toEqual([
       { kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 6, gameCount: 7 },
-      { kind: PredictionIssueKind.TIEBREAKER_MISSING },
     ]);
-  });
-
-  it('reports only the missing tiebreaker on a fully picked bracket', () => {
-    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket, tiebreakerValue: null }))
-      .toEqual([{ kind: PredictionIssueKind.TIEBREAKER_MISSING }]);
   });
 });
 

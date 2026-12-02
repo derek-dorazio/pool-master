@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -143,7 +143,10 @@ export async function loadBracketStandings(
   const finalTotal = finalTotalPoints(games);
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points, tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entrySlotId) })),
-    finalTotal,
+    tiebreakerActual(configuration?.tiebreaker ?? null, {
+      winningScoreToPar: winningScoreToPar(field.map((row) => row.standing)),
+      tiebreakerGameTotalPoints: finalTotal,
+    }),
   );
   return {
     eventCancelled,

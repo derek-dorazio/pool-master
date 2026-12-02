@@ -1542,7 +1542,7 @@ export interface paths {
         head?: never;
         /**
          * Update a contest entry
-         * @description Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MANAGER_REQUIRED when the caller has no squad.
+         * @description Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MANAGER_REQUIRED when the caller has no squad. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's tiebreaker range (`tiebreaker` on the contest read).
          */
         patch: operations["updateContestEntry"];
         trace?: never;
@@ -4158,7 +4158,7 @@ export interface paths {
         get: operations["getGamePicks"];
         /**
          * Save game picks
-         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, `fedSeasonSeatId` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
+         * @description Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's `tiebreakerValue`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's `tiebreaker` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, `fedSeasonSeatId` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A value may repeat until the week is submitted. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT. In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round's one pick, each later round holds at most one pick (a new one replaces the entry's pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round. 404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest's events' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.
          */
         put: operations["saveGamePicks"];
         post?: never;
@@ -7678,6 +7678,18 @@ export interface components {
                  */
                 roleAfterAccept: "MEMBER";
             };
+        };
+        /** @description A contest's tiebreaker: entries tied on score in a slot are ordered by the guess closest to the actual value; entries still tied, or with no guess, share their place or follow. */
+        ContestTiebreakerDto: {
+            /**
+             * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             * @enum {string}
+             */
+            kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+            /** @description The lowest guess a save takes. */
+            min: number;
+            /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+            max: number;
         };
         /**
          * @description Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
@@ -15542,6 +15554,18 @@ export interface components {
              * @description Seeded template chosen when the contest was created, if any.
              */
             templateId?: string | null;
+            /** @description The contest's tiebreaker (#368), copied from its template: what an entry guesses and the range a save takes. Null when it has none. */
+            tiebreaker: {
+                /**
+                 * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                 * @enum {string}
+                 */
+                kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                /** @description The lowest guess a save takes. */
+                min: number;
+                /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                max: number;
+            } | null;
         };
         /** @description One slot definition a contest template covers (#2010), with the facts screens show. */
         ContestTemplateSlotDto: {
@@ -15999,6 +16023,18 @@ export interface components {
                 /** @description The lives a survivor entry has when the rules leave them out. */
                 livesDefault: number;
             };
+            /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
+            tiebreaker: {
+                /**
+                 * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                 * @enum {string}
+                 */
+                kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                /** @description The lowest guess a save takes. */
+                min: number;
+                /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                max: number;
+            } | null;
         };
         /** @description Managed-contest detail response. */
         ContestManagementResponse: {
@@ -16174,6 +16210,18 @@ export interface components {
                  * @description Seeded template chosen when the contest was created, if any.
                  */
                 templateId?: string | null;
+                /** @description The contest's tiebreaker (#368), copied from its template: what an entry guesses and the range a save takes. Null when it has none. */
+                tiebreaker: {
+                    /**
+                     * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     * @enum {string}
+                     */
+                    kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                    /** @description The lowest guess a save takes. */
+                    min: number;
+                    /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                    max: number;
+                } | null;
             };
         };
         /** @description Filters for listing contest configuration templates. Every filter is optional. */
@@ -16607,6 +16655,18 @@ export interface components {
                     /** @description The lives a survivor entry has when the rules leave them out. */
                     livesDefault: number;
                 };
+                /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
+                tiebreaker: {
+                    /**
+                     * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     * @enum {string}
+                     */
+                    kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                    /** @description The lowest guess a save takes. */
+                    min: number;
+                    /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                    max: number;
+                } | null;
             }[];
         };
         /** @description Contest template update payload. Every field optional; at least one is required. */
@@ -17377,6 +17437,18 @@ export interface components {
                     /** @description The lives a survivor entry has when the rules leave them out. */
                     livesDefault: number;
                 };
+                /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
+                tiebreaker: {
+                    /**
+                     * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     * @enum {string}
+                     */
+                    kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                    /** @description The lowest guess a save takes. */
+                    min: number;
+                    /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                    max: number;
+                } | null;
             };
         };
         /** @description Request payload for creating a contest. */
@@ -19328,6 +19400,18 @@ export interface components {
             selectedEntryId?: string | null;
             selectedEntryName?: string | null;
             tiebreakerValue?: number | null;
+            /** @description The contest's tiebreaker (#368): what the viewed entry guesses and the range a save takes; null when the contest has none, and its entries guess nothing. */
+            tiebreaker: {
+                /**
+                 * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                 * @enum {string}
+                 */
+                kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                /** @description The lowest guess a save takes. */
+                min: number;
+                /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                max: number;
+            } | null;
             selectionGroups?: {
                 groupId: string;
                 groupName: string;
@@ -19442,7 +19526,7 @@ export interface components {
                 /** @description A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted. */
                 confidence?: number | null;
             }[];
-            /** @description The event's tiebreaker: the total points the entry expects in its tiebreaker game (`tiebreakerMatchId`: a bracket's final, a pick'em week's last game), both teams together. Required before submit; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game's pick has locked. */
+            /** @description The event's tiebreaker guess, of what the contest's `tiebreaker` names: the total points of its tiebreaker game (`tiebreakerMatchId`: a bracket's final, a pick'em week's game its slot names), both teams together. Required before submit when the contest has a tiebreaker; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game's pick has locked, 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range. */
             tiebreakerValue?: number | null;
         };
         /** @description A survivor contest's leaderboard: who is still in, and when each entry went out. */
@@ -19780,8 +19864,18 @@ export interface components {
             tiebreakerMatchId: string | null;
             /** @description The entry's tiebreaker for the event, the tiebreaker game's total points. Null when not given, and on another team's entry until that game's picks are revealed. */
             tiebreakerValue: number | null;
-            /** @description The highest tiebreaker a save takes; 0 is the lowest. A higher one is refused with 400. */
-            tiebreakerMax: number;
+            /** @description The contest's tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess. */
+            tiebreaker: {
+                /**
+                 * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                 * @enum {string}
+                 */
+                kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                /** @description The lowest guess a save takes. */
+                min: number;
+                /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                max: number;
+            } | null;
             /** @description Points so far: a bracket's round values and upset bonuses, a pick'em pick's 1 point, or its confidence value, for each correct pick. Null on another team's entry until all its picks are revealed. */
             points: number | null;
             /** @description Points so far plus what every pick still pending is worth: the most the entry can still reach. Null where points is. */
@@ -20116,8 +20210,6 @@ export interface components {
              * @description The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.
              */
             tiebreakerMatchId: string | null;
-            /** @description The highest tiebreaker an entry's save would take; 0 is the lowest. */
-            tiebreakerMax: number;
             /** @description The games an entry would pick, in game-number order: cancelled games left out. */
             games: {
                 /** Format: uuid */
@@ -26912,6 +27004,18 @@ export interface components {
                     /** @description The lives a survivor entry has when the rules leave them out. */
                     livesDefault: number;
                 };
+                /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
+                tiebreaker: {
+                    /**
+                     * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     * @enum {string}
+                     */
+                    kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                    /** @description The lowest guess a save takes. */
+                    min: number;
+                    /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                    max: number;
+                } | null;
             };
             /** @description Where the offer sits on its page, first first. */
             sortOrder: number;
@@ -27426,6 +27530,18 @@ export interface components {
                         /** @description The lives a survivor entry has when the rules leave them out. */
                         livesDefault: number;
                     };
+                    /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
+                    tiebreaker: {
+                        /**
+                         * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                         * @enum {string}
+                         */
+                        kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                        /** @description The lowest guess a save takes. */
+                        min: number;
+                        /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                        max: number;
+                    } | null;
                 };
                 /** @description Where the offer sits on its page, first first. */
                 sortOrder: number;
@@ -27943,6 +28059,18 @@ export interface components {
                             /** @description The lives a survivor entry has when the rules leave them out. */
                             livesDefault: number;
                         };
+                        /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
+                        tiebreaker: {
+                            /**
+                             * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                             * @enum {string}
+                             */
+                            kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                            /** @description The lowest guess a save takes. */
+                            min: number;
+                            /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                            max: number;
+                        } | null;
                     };
                     /** @description Where the offer sits on its page, first first. */
                     sortOrder: number;
@@ -28471,6 +28599,18 @@ export interface components {
                             /** @description The lives a survivor entry has when the rules leave them out. */
                             livesDefault: number;
                         };
+                        /** @description The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none. */
+                        tiebreaker: {
+                            /**
+                             * @description What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                             * @enum {string}
+                             */
+                            kind: "WINNING_SCORE_TO_PAR" | "GAME_TOTAL_POINTS";
+                            /** @description The lowest guess a save takes. */
+                            min: number;
+                            /** @description The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE. */
+                            max: number;
+                        } | null;
                     };
                     /** @description Where the offer sits on its page, first first. */
                     sortOrder: number;
@@ -36724,6 +36864,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45425,6 +45574,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

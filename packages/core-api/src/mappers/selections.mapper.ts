@@ -108,6 +108,7 @@ export function toSelectionStateResponse(view: SelectionView): SelectionStateRes
     selectedEntryId: view.selectedEntryId,
     selectedEntryName: view.selectedEntryName,
     tiebreakerValue: view.tiebreakerValue,
+    tiebreaker: view.tiebreaker,
     selectionGroups: view.selectionGroups.map(toSelectionGroupDto),
     pickHistories: view.picks.map(toPickHistoryDto),
     availableParticipantIds: view.availableSportEventParticipantIds,

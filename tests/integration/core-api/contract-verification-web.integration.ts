@@ -57,6 +57,7 @@ import { makeSlotTiebreaker } from '../../support/slot-tiebreaker-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { contestTemplateId, coverEvents, entrySlotIdsOfRow, entrySlotOfEventRow, placeEventForTemplate, seasonYearOf } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -836,6 +837,7 @@ describe('Contract verification (web)', () => {
     });
     await getPrisma().contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
         maxEntriesPerSquad: 1,
@@ -894,6 +896,7 @@ describe('Contract verification (web)', () => {
     });
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,
@@ -964,6 +967,7 @@ describe('Contract verification (web)', () => {
     });
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,

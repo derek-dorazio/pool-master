@@ -42,6 +42,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
+import { newScoringConfigurationId, newScoringConfigurationIds } from '../../support/scoring-configuration';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -993,10 +994,11 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const { rounds } = repos();
     await createRoundRows(getPrisma(), rounds, event, [{ roundNumber: 1, scheduledDate: event.startDate }, { roundNumber: 2, scheduledDate: event.startDate }]);
     const template = { coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {} } as const;
+    const [ownScoring = '', offScoring = ''] = await newScoringConfigurationIds(getPrisma(), 2);
     await getPrisma().contestConfigTemplate.createMany({
       data: [
-        { ...template, sportLeagueId: league.id, templateKey: `own-${randomUUID()}` },
-        { ...template, sportLeagueId: league.id, templateKey: `off-${randomUUID()}`, active: false },
+        { ...template, scoringConfigurationId: ownScoring, sportLeagueId: league.id, templateKey: `own-${randomUUID()}` },
+        { ...template, scoringConfigurationId: offScoring, sportLeagueId: league.id, templateKey: `off-${randomUUID()}`, active: false },
       ],
     });
 
@@ -1015,7 +1017,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     // Tiered over the event's slot counts; a pick'em over it does not.
     const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
     const covering = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: league.id, active: true }, select: { id: true } });
-    const pickEm = await getPrisma().contestConfigTemplate.create({ data: { ...template, contestType: 'PICK_EM', sportLeagueId: league.id, templateKey: `pick-${randomUUID()}` } });
+    const pickEm = await getPrisma().contestConfigTemplate.create({ data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), ...template, contestType: 'PICK_EM', sportLeagueId: league.id, templateKey: `pick-${randomUUID()}` } });
     await getPrisma().contestConfigTemplateSlot.createMany({
       data: [covering.id, pickEm.id].map((templateId) => ({ sportLeagueId: league.id, templateId, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId })),
     });
