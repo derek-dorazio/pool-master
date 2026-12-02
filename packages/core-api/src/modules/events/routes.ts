@@ -716,7 +716,8 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
         + 'Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round\'s seats lets the postseason\'s event be made. '
         + 'Where an event plays the slot, its field rows are read with the seats\' seeds (a seat is a seed\'s one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. '
         + '404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season\'s, '
-        + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats. Root admin only.',
+        + 'BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat\'s conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition\'s seats, '
+        + 'BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only.',
       operationId: 'setSeasonSlotBracketSeats',
       params: {
         type: 'object',

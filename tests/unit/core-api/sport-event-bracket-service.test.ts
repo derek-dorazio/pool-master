@@ -111,6 +111,20 @@ describe('SportEventBracketService.loadBracket', () => {
     await expect(context.service.loadBracket(context.event.id, onSides(twoEnds))).rejects.toMatchObject({ statusCode: 422 });
   });
 
+  it('sets each side\'s team at the time its seat says, else at the load, and an empty side at none (10h.2d)', async () => {
+    const context = setup();
+    const announced = new Date('2027-03-16T00:00:00.000Z');
+    const [first, ...rest] = onSides(bracketOf(context));
+    const before = Date.now();
+
+    const matches = await context.service.loadBracket(context.event.id, [{ ...first, sides: first.sides.map((side) => ({ ...side, teamSetAt: announced })) }, ...rest]);
+
+    const [seated, loaded, final] = matches;
+    expect(seated.sides.map((side) => side.teamSetAt)).toEqual([announced, announced]);
+    expect(loaded.sides.every((side) => (side.teamSetAt?.getTime() ?? 0) >= before)).toBe(true);
+    expect(final.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
+  });
+
   it('replaces the bracket already loaded rather than adding to it', async () => {
     const context = setup();
     await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));

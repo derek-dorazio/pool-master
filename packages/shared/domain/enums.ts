@@ -1415,6 +1415,14 @@ export const ProviderSyncFindingKind = {
    * and event; no Provider. It resolves once the bracket loads.
    */
   THIRD_PLACE_SOURCE_MISMATCH: 'THIRD_PLACE_SOURCE_MISMATCH',
+  /**
+   * Two provider games could be one match's game (10h.2d): on a competition whose field comes from
+   * its seats, both are between the match's two teams and kick off after both sides were set (the
+   * vendor listing a game twice). Neither is linked, never one chosen by order. WARNING, one per
+   * game. Subject: league, event, Provider and the provider's game id. The match links on the next
+   * scores sync once the feed lists only one of them; a root admin resolves the finding then.
+   */
+  GAME_MATCH_AMBIGUOUS: 'GAME_MATCH_AMBIGUOUS',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

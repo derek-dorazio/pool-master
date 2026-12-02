@@ -18,7 +18,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
 import type { EventLifecycleService } from '../events/event-lifecycle-service';
-import type { ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
+import type { CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore } from '../contests/contest-leaderboard-calculator';
 import type { SportEventParticipantView } from '../events/sport-event-participant-service';
@@ -46,6 +46,11 @@ export interface LiveScoreWriteDeps {
 /** The in-progress event a provider's live scores are written to. */
 export interface LiveScoreTargetEvent {
   id: string;
+  /**
+   * Where its competition's field comes from (10h.2d). A seats-fed competition's feed marks no
+   * game as its own, so a game links to a match only if it kicks off after both sides were set.
+   */
+  fieldSource: CompetitionFieldSource;
 }
 
 /** A live-score result category, the discriminant of a provider's `LiveScoreResult`. */

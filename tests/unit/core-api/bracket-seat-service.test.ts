@@ -24,7 +24,7 @@ const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
 
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number, startingSideNumber: number, participantId: string | null = null): BracketSeat {
-  return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId };
+  return { seatId: `${slotId}-${seedGroupId}-${String(seed)}`, slotId, seedGroupId, seed, matchNumber, startingSideNumber, participantId, teamSetAt: null };
 }
 
 /** A league-wide four-team playoff: 1 v 4 and 2 v 3 in the semifinal, the winners in the final. */
@@ -155,6 +155,24 @@ describe('BracketSeatService', () => {
     expect(noField.raised).toEqual([]);
   });
 
+  it('has a seats-fed field follow its seats again once the seated bracket loads, so one sync settles it, and a fed field never', async () => {
+    const full = EMPTY.map((each, index) => ({ ...each, participantId: FIELD[index].participantId }));
+    const seatsFed = harness({ seats: playoff(full, CompetitionFieldSource.SEATS) });
+    const built = await seatsFed.service.seatedBracket(seatsFed.event, new Set());
+    if (built.kind !== 'SEATED') throw new Error('Expected a seated bracket');
+    seatsFed.followed.length = 0;
+
+    await seatsFed.service.followLoadedBracket(EVENT_ID, built);
+
+    expect(seatsFed.followed).toEqual([[EVENT_ID, ['a', 'b', 'c', 'd'], null]]);
+
+    const fed = harness({ seats: playoff(full) });
+    const fedBuilt = await fed.service.seatedBracket(fed.event, new Set());
+    if (fedBuilt.kind !== 'SEATED') throw new Error('Expected a seated bracket');
+    await fed.service.followLoadedBracket(EVENT_ID, fedBuilt);
+    expect(fed.followed).toEqual([]);
+  });
+
   it('raises a BRACKET_SEATS_UNREADABLE error and loads no bracket when the seats fit no round', async () => {
     const { service, event, raised } = harness({ seats: playoff([...EMPTY, seat('SF', 'LEAGUE', 5, 3, 1)]) });
 
@@ -193,6 +211,33 @@ describe('BracketSeatService', () => {
     expect(await service.seatedBracket(event, new Set())).toEqual({ kind: 'NONE' });
   });
 
+  it('sets each seat whose team changes at the time a past bracket was announced, and leaves a seat given its own team again unwritten, so it keeps its time', async () => {
+    const announced = new Date('2025-12-07T17:00:00Z');
+    const held = EMPTY.map((each) => (each.seatId === 'SF-LEAGUE-1' ? { ...each, participantId: 'a', teamSetAt: announced } : each));
+    const { service, written } = harness({ seats: null, season: season(held, null) });
+
+    await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a' }, { seatId: 'SF-LEAGUE-4', participantId: 'd' }], 'admin-1', announced);
+
+    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-4', participantId: 'd', teamSetAt: announced }]]);
+  });
+
+  it('refuses a stated announcement in the future with a 422, writing no seat, since it would hold back every game until then', async () => {
+    const { service, written } = harness({ seats: null, season: season(EMPTY, null) });
+
+    await expect(service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a' }], 'admin-1', new Date(Date.now() + 60_000)))
+      .rejects.toMatchObject({ code: 'BRACKET_SEATS_SET_IN_FUTURE', statusCode: 422 });
+    expect(written).toEqual([]);
+  });
+
+  it('empties a seat with no time, so a side built from it later has none', async () => {
+    const held = EMPTY.map((each) => (each.seatId === 'SF-LEAGUE-1' ? { ...each, participantId: 'a', teamSetAt: new Date('2025-12-07T17:00:00Z') } : each));
+    const { service, written } = harness({ seats: null, season: season(held, null) });
+
+    await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: null }], 'admin-1');
+
+    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: null, teamSetAt: null }]]);
+  });
+
   it('offers every Season team for a slot whose postseason has no event yet, and writes a root admin\'s seats with no finding', async () => {
     const { service, written, raised, resolved } = harness({ seats: null, season: season(EMPTY, null) });
 
@@ -208,7 +253,7 @@ describe('BracketSeatService', () => {
 
     const slot = await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a' }], 'admin-1');
 
-    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: 'a' }]]);
+    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: 'a', teamSetAt: expect.any(Date) }]]);
     expect(slot.seats.find((each) => each.id === 'SF-LEAGUE-1')?.participantId).toBe('a');
     expect([...raised, ...resolved]).toEqual([]);
   });
@@ -277,7 +322,7 @@ describe('BracketSeatService', () => {
     const slot = await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-3', participantId: 'd' }], 'admin-1');
 
     // The seat is the seed's one home: the field reads it from there, so the write is the seat's alone.
-    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-3', participantId: 'd' }]]);
+    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-3', participantId: 'd', teamSetAt: expect.any(Date) }]]);
     expect(slot.seats.find((each) => each.id === 'SF-LEAGUE-3')?.participantId).toBe('d');
     expect(resolved.map((subject) => subject.kind)).toEqual([ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]);
   });
@@ -327,7 +372,7 @@ describe('BracketSeatService', () => {
     const slot = await service.loadProviderSeeds('SF', 'admin-1');
 
     expect(providerReads).toEqual([[LEAGUE_ID, '2025']]);
-    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: 'a' }, { seatId: 'SF-LEAGUE-4', participantId: 'd' }]]);
+    expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: 'a', teamSetAt: expect.any(Date) }, { seatId: 'SF-LEAGUE-4', participantId: 'd', teamSetAt: expect.any(Date) }]]);
     expect(slot.providerSeeds).toBe(ProviderPlayoffSeeds.SENT);
     expect(slot.seats.map((each) => each.participantId)).toEqual(['a', null, null, 'd']);
   });

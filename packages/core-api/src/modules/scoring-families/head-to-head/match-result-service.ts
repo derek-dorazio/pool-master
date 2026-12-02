@@ -71,6 +71,7 @@ import {
   type SlotPeriods,
   hasPeriodScores,
   isPlayedByLosers,
+  sidesSetAt,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { EventLifecycleService } from '../../events/event-lifecycle-service';
@@ -427,10 +428,10 @@ export class MatchResultService {
    */
   private advance(bracket: readonly SportEventRoundMatch[], match: SportEventRoundMatch, rowId: string | null): MatchSideFill | null {
     if (match.advancesToMatchId !== null && match.advancesToSideNumber !== null) {
-      return { id: match.advancesToMatchId, sideNumber: match.advancesToSideNumber, sportEventParticipantId: rowId };
+      return sideFillOf({ id: match.advancesToMatchId, sideNumber: match.advancesToSideNumber }, match, rowId);
     }
     const placed = placementOf(bracket, match);
-    return placed ? { id: placed.match.id, sideNumber: placed.sideNumber, sportEventParticipantId: rowId } : null;
+    return placed ? sideFillOf({ id: placed.match.id, sideNumber: placed.sideNumber }, match, rowId) : null;
   }
 
   private async write(
@@ -449,7 +450,8 @@ export class MatchResultService {
         ...candidate,
         sides: candidate.sides.map((side) => {
           const fill = fills.find((each) => each.sideNumber === side.sideNumber);
-          return fill === undefined ? side : { ...side, sportEventParticipantId: fill.sportEventParticipantId };
+          // The same team written again keeps its time (10h.2d).
+          return fill === undefined ? side : { ...side, sportEventParticipantId: fill.sportEventParticipantId, teamSetAt: side.sportEventParticipantId === fill.sportEventParticipantId ? side.teamSetAt : fill.teamSetAt };
         }),
       };
     });
@@ -538,7 +540,17 @@ function winnerSideNumberOf(match: SportEventRoundMatch): number | null {
 function loserAdvance(match: SportEventRoundMatch, rowId: string | null): MatchSideFill | null {
   return match.loserAdvancesToMatchId === null || match.loserAdvancesToSideNumber === null
     ? null
-    : { id: match.loserAdvancesToMatchId, sideNumber: match.loserAdvancesToSideNumber, sportEventParticipantId: rowId };
+    : sideFillOf({ id: match.loserAdvancesToMatchId, sideNumber: match.loserAdvancesToSideNumber }, match, rowId);
+}
+
+/**
+ * A side a result fills with one of `from`'s teams, the winner's or the loser's: set when `from`'s
+ * own sides were (10h.2d), never when the result came in, so a past season loaded today keeps its
+ * bracket's time. A result is taken only once both of `from`'s sides hold a team
+ * (MATCH_SIDES_NOT_SET), so the side always takes one.
+ */
+function sideFillOf(side: Pick<MatchSideFill, 'id' | 'sideNumber'>, from: SportEventRoundMatch, rowId: string | null): MatchSideFill {
+  return { ...side, sportEventParticipantId: rowId, teamSetAt: sidesSetAt(from) };
 }
 
 /**

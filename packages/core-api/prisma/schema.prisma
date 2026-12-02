@@ -598,6 +598,7 @@ enum PrismaProviderSyncFindingKind {
   PLAYER_RATING_HISTORY_MISSING
   GAME_PLACEMENT_CONFLICT
   THIRD_PLACE_SOURCE_MISMATCH
+  GAME_MATCH_AMBIGUOUS
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -3187,6 +3188,15 @@ model SportEventRoundMatchSide {
   spread                  Decimal?               @db.Decimal(4, 1)
   /// Source: COMPUTED (the head-to-head result writer, from the Games). Write: UPDATED.
   outcome                 PrismaMatchSideOutcome @default(PENDING)
+  /// When the side's team was set in the real world (#2182, 10h.2d): a game between the match's
+  /// two teams is its game only if it kicks off after both sides were set, so an earlier meeting
+  /// (a regular-season game) never links. Null while the side holds no team, or for a side set
+  /// before this column (no one knows when). A side built from the seats takes its seat's
+  /// `teamSetAt`; a side a result fills takes the later of its feeding match's two sides'
+  /// `teamSetAt` (never the result's `completedAt`, the time it was written); any other write
+  /// takes the time of the write. The same team written again keeps it.
+  /// Source: SYSTEM (the write that sets the side's team, from the seat or the feeding result). Write: UPDATED.
+  teamSetAt               DateTime?              @map("team_set_at") @db.Timestamptz
   createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime               @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -4564,48 +4574,54 @@ model SportLeagueSeasonCompetitionSlot {
 /// here the same way, never into the definition.
 /// Definitive for: which Season team holds each seed this Season (the playoff seeds).
 model SportLeagueSeasonCompetitionSlotBracketSeat {
-  id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId                      String   @map("sport_league_id") @db.Uuid
+  sportLeagueId                      String    @map("sport_league_id") @db.Uuid
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.sportLeagueCompetitionId). Write: ONCE.
-  sportLeagueCompetitionId           String   @map("sport_league_competition_id") @db.Uuid
+  sportLeagueCompetitionId           String    @map("sport_league_competition_id") @db.Uuid
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.sportLeagueCompetitionSlotId). Write: ONCE.
-  sportLeagueCompetitionSlotId       String   @map("sport_league_competition_slot_id") @db.Uuid
+  sportLeagueCompetitionSlotId       String    @map("sport_league_competition_slot_id") @db.Uuid
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
-  sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
+  sportLeagueSeasonCompetitionSlotId String    @map("sport_league_season_competition_slot_id") @db.Uuid
   /// The Season slot's Season, so the seat's team is one of that Season's teams (#2053).
   /// Source: COPY (SportLeagueSeasonCompetitionSlot.sportLeagueSeasonId). Write: ONCE.
-  sportLeagueSeasonId                String   @map("sport_league_season_id") @db.Uuid
+  sportLeagueSeasonId                String    @map("sport_league_season_id") @db.Uuid
   /// The Season slot's Season competition, so a team's seat is one row per Season competition
   /// (10h.2c.5): the pair (Season, competition) goes through the table that holds it (#2335).
   /// Source: COPY (SportLeagueSeasonCompetitionSlot.sportLeagueSeasonCompetitionId). Write: ONCE.
-  sportLeagueSeasonCompetitionId     String   @map("sport_league_season_competition_id") @db.Uuid
+  sportLeagueSeasonCompetitionId     String    @map("sport_league_season_competition_id") @db.Uuid
   /// The Season slot is a test slot, whose seats are a test event's own: only real seats are held
   /// to one per team per Season competition (10h.2c.5).
   /// Source: COPY (SportLeagueSeasonCompetitionSlot.isTestData). Write: ONCE.
-  isTestData                         Boolean  @map("is_test_data")
+  isTestData                         Boolean   @map("is_test_data")
   /// The definition seat this is the Season's copy of.
   /// Source: FK (SportLeagueCompetitionSlotBracketSeat). Write: ONCE.
-  definitionSeatId                   String   @map("definition_seat_id") @db.Uuid
+  definitionSeatId                   String    @map("definition_seat_id") @db.Uuid
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.seedGroupId). Write: ONCE.
-  seedGroupId                        String   @map("seed_group_id") @db.Uuid
+  seedGroupId                        String    @map("seed_group_id") @db.Uuid
   /// The team's place in its seed group, from 1.
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.seed). Write: ONCE.
   seed                               Int
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
   /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.matchNumber). Write: ONCE.
-  matchNumber                        Int?     @map("match_number")
+  matchNumber                        Int?      @map("match_number")
   /// Which side of that match the seat starts on (the side sense, never home or away).
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.startingSideNumber). Write: ONCE.
-  startingSideNumber                 Int?     @map("starting_side_number")
+  startingSideNumber                 Int?      @map("starting_side_number")
   /// The Season team holding the seed this Season; null until a root admin sets it: the Season
   /// seat PUT (keyed in, or the set-bracket-seeds skill's paste) or the "Load seeds from provider"
   /// button. No sync sets it.
   /// Source: FK (SportLeagueSeasonTeam; ADMIN, Season seat PUT | ADMIN, the provider seed load). Write: UPDATED.
-  seasonTeamId                       String?  @map("season_team_id") @db.Uuid
-  createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  seasonTeamId                       String?   @map("season_team_id") @db.Uuid
+  /// When the seat's team was set in the real world (#2182, 10h.2d): the bracket's announcement
+  /// (Selection Sunday). The seat PUT states it for a past Season's seats (the test data file
+  /// carries the date); otherwise it is the time of the write. Null while the seat holds no team;
+  /// the same team written again keeps it. The sides built from the seat take it.
+  /// Source: ADMIN (Season seat PUT, or the time of that write). Write: UPDATED.
+  teamSetAt                          DateTime? @map("team_set_at") @db.Timestamptz
+  createdAt                          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   /// Through the Season, the definition slot, the Season competition and the test flag, so the
   /// Season slot is one of that definition's in the seat's Season, and the seat's copies of its
