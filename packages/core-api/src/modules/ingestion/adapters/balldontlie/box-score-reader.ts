@@ -39,7 +39,7 @@ export class BoxScoreReader {
   }
 
   private toLine(row: Record<string, unknown>): ProviderPlayerGameStats {
-    const { gameId, playerId, playerName } = this.endpoint.ids(row);
+    const { gameId, playerId, playerName, teamId } = this.endpoint.ids(row);
     if (gameId === undefined || playerId === undefined) {
       throw new BalldontlieContractError(this.endpoint.path, [`a box score row names no ${gameId === undefined ? 'game' : 'player'}`]);
     }
@@ -47,6 +47,6 @@ export class BoxScoreReader {
       const value = row[column];
       return typeof value === 'number' ? [{ stat, value }] : [];
     });
-    return { providerGameId: String(gameId), playerExternalId: participantFeedId(playerId), playerName, stats };
+    return { providerGameId: String(gameId), playerExternalId: participantFeedId(playerId), playerName, teamExternalId: teamId === undefined ? null : participantFeedId(teamId), stats };
   }
 }

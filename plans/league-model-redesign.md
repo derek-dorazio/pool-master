@@ -330,8 +330,10 @@ The current model was built one sport at a time and leans on code to look right:
 ## 5. Player stats, scores and ratings
 
 - **…GamePlayerStat**: the raw box score, one row per Game, player and `SportStat` code.
-  - The team is stored on the row and checked: the player's team row, or the player row
-    itself in individual sports, is a side of that Game's Match.
+  - The side is stored on the row: the player row itself in individual sports, else the side
+    of the team the feed's line names for that Game. It is set on the player's first line in
+    the Game and kept on every correction, which changes only the values (#2340); a first line
+    whose team is not a side of the Game is refused, and a refused line leaves stored rows.
   - The enum gains the codes the composites need.
 - **Composite definitions** (Redzone, Triple Threat, Box Score, Power Play, Hat Trick)
   become platform-level rows of weights per stat code, and each league picks one.

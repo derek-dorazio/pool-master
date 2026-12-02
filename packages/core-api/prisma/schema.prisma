@@ -3273,10 +3273,11 @@ model SportEventRoundMatchGameProviderMapping {
 
 /// A player's stat in one Game (#2026, plans/league-model-redesign.md §5): the raw box score, one
 /// row per Game, player and `SportStat` code, written only by the box score writer. The side is the
-/// player's team's side of the Game's Match (their Season roster row's team), or the player's own
-/// side where the player is a side (a golfer, a driver): the composite key keeps it one of the
-/// Game's own Match's sides, and the writer refuses a player whose team plays neither. The player is
-/// a participant of the league. A stat the feed does not send for a player has no row.
+/// side the player played for in that Game: the player's own where the player is a side (a golfer,
+/// a driver), else the side of the team the feed's line names on the player's first line, kept on
+/// every correction (#2340). The composite key keeps it one of the Game's own Match's sides, and the
+/// writer refuses a first line whose team plays neither side. The player is a participant of the
+/// league. A stat the feed does not send for a player has no row.
 /// Definitive for: a player's box score stat in one Game.
 model SportEventRoundMatchGamePlayerStat {
   id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3286,10 +3287,9 @@ model SportEventRoundMatchGamePlayerStat {
   sportEventRoundMatchId     String          @map("sport_event_round_match_id") @db.Uuid
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId String          @map("sport_event_round_match_game_id") @db.Uuid
-  /// The side the player played for: their team's, or their own.
-  /// PENDING REFACTOR #2340: a correction keeps the side the player played for; today the writer picks it
-  /// from the player's current roster team. Do not copy or extend.
-  /// Source: COMPUTED (`game-player-stat-writer.ts`, from the Season roster). Write: SYNCED.
+  /// The side the player played for in the Game: their own, or their team's. Set on the player's
+  /// first line in the Game and never recomputed, so a trade after the Game moves nothing (#2340).
+  /// Source: FEED (the team the box score line names, resolved to its side) | COMPUTED (the player's own side). Write: ONCE.
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
   /// The player, an individual participant of the league.
   /// Source: FK (Participant). Write: ONCE.
