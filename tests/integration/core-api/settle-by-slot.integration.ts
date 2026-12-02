@@ -25,7 +25,7 @@ async function playGames(sportEventId: string, gameIds: readonly string[]) {
   const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
     // poolmaster-allow-query-in-loop: a test week's two games
-    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFill: null, standings: [] });
+    await matches.applyResult({ result: singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] }), sideFills: [], standings: [] });
   }
 }
 
