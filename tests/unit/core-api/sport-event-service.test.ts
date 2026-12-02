@@ -432,7 +432,7 @@ describe('SportEventService.importProviderSeason', () => {
     const again = await service.importProviderSeason(importOf(sportLeague, [{ ...slate[0], providerSlots: [playOf(slate[0].externalId, slate[0].startDate, late), playOf(slate[0].externalId, late, late)] }]));
 
     expect(store.seasonSlots.find((each) => each.id === slot.id)).toEqual(expect.objectContaining({ startsAt: slate[0].startDate, endsAt: slate[0].endDate }));
-    expect(again.changedAfterCompletedEventIds).toEqual([eventId]);
+    expect(again.changedAfterCompleted).toEqual([{ sportEventId: eventId, seasonSlotId: slot.id }]);
   });
 
   it('reports no completed slot changed when every game still falls inside its dates', async () => {
@@ -444,7 +444,7 @@ describe('SportEventService.importProviderSeason', () => {
 
     const again = await service.importProviderSeason(importOf(sportLeague, [slate[0]]));
 
-    expect(again.changedAfterCompletedEventIds).toEqual([]);
+    expect(again.changedAfterCompleted).toEqual([]);
   });
 
   it('creates no second event on a slot another event already plays', async () => {
