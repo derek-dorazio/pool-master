@@ -1,7 +1,7 @@
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { ContestStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestLeaderboardSnapshotRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { LEADERBOARD_BOARD_FORMAT } from '../../../packages/core-api/src/modules/contests/leaderboard-snapshots';
@@ -28,6 +28,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
+import { finishSlotsAndSettle } from '../finish-slots';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -394,7 +395,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
 });
 
 describe('Roster settlement freezes the last live board (#1435)', () => {
-  it('freezes the same entries, totals and places, a shared T1 included, that the live board showed just before the event ended, and nothing for a cancelled event', async () => {
+  it('freezes the same entries, totals and places, a shared T1 included, that the live board showed just before the event ended, and nothing for a cancelled event\'s slot', async () => {
     const cancelled = await createEvent('Masters', 200, SportEventStatus.CANCELLED);
     // Golfers 1 to 4 finish the live major at -5, -3, -2 and level par; two count per entry.
     const live = await createEvent('PGA', 1, SportEventStatus.IN_PROGRESS, [-5, -3, -2, 0]);
@@ -415,15 +416,20 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
 
     const prisma = getPrisma();
     await prisma.sportEvent.update({ where: { id: live.event.id }, data: { status: SportEventStatus.COMPLETED } });
-    await createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() }).settleFinishedSportEvent(live.event.id);
+    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    // The cancelled major's slot was called off, then the live one's completes (18.A).
+    await finishSlotsAndSettle(settlement, cancelled.event.id, { settleAt: new Date(), toStatus: SeasonSlotStatus.CANCELLED });
+    await finishSlotsAndSettle(settlement, live.event.id, { settleAt: new Date() });
 
     const byPlace = { orderBy: [{ position: 'asc' as const }, { contestEntryId: 'asc' as const }] };
     const frozenTotals = await prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, ...byPlace });
-    const frozenEvent = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, live.event.id) }, ...byPlace });
+    // Its standings freeze on its one entry slot (18.A), from the live major, the one counted.
+    const frozenEvent = await prisma.contestEntrySlotStanding.findMany({ where: { contestId: contest.id }, ...byPlace });
     const sameOrder = <Row extends readonly unknown[]>(rows: Row[]) => [...rows].sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     expect(sameOrder(frozenTotals.map((row) => [row.contestEntryId, row.totalScore, row.displayPosition]))).toEqual(sameOrder(liveTotals));
     expect(sameOrder(frozenEvent.map((row) => [row.contestEntryId, row.totalScore, row.position]))).toEqual(sameOrder(liveEvent));
-    expect(await prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, contest.id, cancelled.event.id) } })).toBe(0);
+    // The cancelled major counts for nothing: the contest's one set of frozen standings is the live one's.
+    expect(await prisma.contestEntrySlotStanding.count({ where: { contestId: contest.id } })).toBe(2);
     expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
   });
 });

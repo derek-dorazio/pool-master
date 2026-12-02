@@ -53,8 +53,8 @@ export class SlotStatusService {
 
   /**
    * Recomputes each Season slot of the event from its Matches, and writes each one that moved. A
-   * COMPLETED slot whose Matches no longer complete it stays COMPLETED and raises the event's
-   * SLOT_CHANGED_AFTER_COMPLETED finding, one per event however many of its slots changed. An event
+   * COMPLETED slot whose Matches no longer complete it stays COMPLETED and raises its own
+   * SLOT_CHANGED_AFTER_COMPLETED finding, one per slot (#2347), with the event. An event
    * whose automatic lifecycle is off holds its slots too: a root admin moves them by hand, and
    * no SLOT_CHANGED_AFTER_COMPLETED is raised for it, since the admin is in charge of its slots.
    */
@@ -68,7 +68,7 @@ export class SlotStatusService {
         { sportEventId, seasonSlotIds: changedAfterCompleted.map((slot) => slot.seasonSlotId) },
         'Kept completed slots COMPLETED although their Matches changed; raised a finding for a root admin',
       );
-      await this.deps.findings.raise([{
+      await this.deps.findings.raise(changedAfterCompleted.map((slot) => ({
         kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
         severity: ProviderSyncFindingSeverity.WARNING,
         sportLeagueId: event.sportLeagueId,
@@ -76,7 +76,8 @@ export class SlotStatusService {
         providerId: null,
         providerValue: null,
         providerValueName: null,
-      }]);
+        seasonSlotId: slot.seasonSlotId,
+      })));
     }
     let changedCount = 0;
     for (const slot of slots) {
@@ -90,6 +91,7 @@ export class SlotStatusService {
         seasonSlotId: slot.seasonSlotId,
         from: slot.status,
         to,
+        changedAt: new Date(),
       });
       // poolmaster-allow-query-in-loop: one event's slots, each a guarded write of its own
       const moved = await this.deps.slots.transitionStatus(slot.seasonSlotId, { from: slot.status, to }, followUps.jobs);
@@ -126,6 +128,7 @@ export class SlotStatusService {
     if (!adminSlotStatusMoves(slot.status).includes(toStatus)) {
       throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
     }
+    const setBy = { userId: actorUserId, at: input.now ?? new Date() };
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.SEASON_SLOT_STATUS_CHANGED,
       sportEventId,
@@ -134,8 +137,8 @@ export class SlotStatusService {
       seasonSlotId,
       from: slot.status,
       to: toStatus,
+      changedAt: setBy.at,
     });
-    const setBy = { userId: actorUserId, at: input.now ?? new Date() };
     const moved = await this.deps.slots.transitionStatus(seasonSlotId, { from: slot.status, to: toStatus, setBy }, followUps.jobs);
     if (!moved) {
       throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);

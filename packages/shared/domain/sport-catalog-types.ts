@@ -237,6 +237,12 @@ export interface SportEventRoundMatch extends DomainEntity {
   advancesToMatchId: string | null;
   /** The `sideNumber` of the next match's side the winner fills; set exactly with `advancesToMatchId`. */
   advancesToSideNumber: number | null;
+  /**
+   * The third-place match a semifinal's loser moves on to, and the side it fills (#2353), as the
+   * bracket load linked them from the slot definitions; both null for every other match.
+   */
+  loserAdvancesToMatchId: string | null;
+  loserAdvancesToSideNumber: number | null;
   /** The bracket region or conference ("East", "AFC"); null where the bracket has none. */
   regionLabel: string | null;
   /** Side 1 then side 2 (#2046). */
@@ -260,6 +266,12 @@ export interface SportEventRoundMatchSide {
   spread: number | null;
   /** Rolled up from the Games by the result writer; PENDING until the match is decided. */
   outcome: MatchSideOutcome;
+  /**
+   * When the side's team was set in the real world (10h.2d): a game between the match's two teams
+   * is its game only if it kicks off after both sides were set. Null while the side holds no team,
+   * or for one set before this was stored.
+   */
+  teamSetAt: Date | null;
 }
 
 /**

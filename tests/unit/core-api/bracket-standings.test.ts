@@ -22,7 +22,6 @@ import {
   type ContestConfiguration,
   type ContestEntry,
   type ParticipantContestScoringRule,
-  firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
 import { loadBracketStandings } from '../../../packages/core-api/src/modules/contests/bracket-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -137,9 +136,9 @@ function setup(options: { rules?: (configurationId: string) => ParticipantContes
     play: (...rounds: Array<ReadonlyMap<number, GameResult>>) => {
       for (const results of rounds) games.putMatches(withResults([...games.matches.values()], results));
     },
-    completeEvent: () => {
-      world.sportEvents.set(sportEvent.id, { ...expectDefined(world.sportEvents.get(sportEvent.id)), status: SportEventStatus.COMPLETED });
-    },
+    /** The event and its covered slots complete, as the slot refresh moves them (18.A). */
+    completeEvent: () => world.setEventStatus(sportEvent.id, SportEventStatus.COMPLETED),
+    settle: () => settlement.settleContest(contest.id, { settleAt: SETTLED_AT }),
   };
 }
 
@@ -258,8 +257,8 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
 
-    const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
-    const eventSlot = firstCoveredSlotOfEvent(context.contest, context.sportEvent.id);
+    const summary = await context.settle();
+    const eventSlot = context.entrySlotId;
 
     const frozen = [...context.world.standings.values()]
       .map((row) => [row.contestEntryId, row.totalScore, row.position, row.displayPosition, row.scoredPickCount])
@@ -274,7 +273,30 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       .map((row) => [row.contestEntryId, row.contestSeasonSlotId, row.totalScore]))
       .toEqual([['entry-alice', eventSlot, 12], ['entry-bob', eventSlot, 12], ['entry-cara', eventSlot, 5]]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toEqual({ sportEventId: context.sportEvent.id, contestsSettled: 1, contestsCompleted: 1, standingsUpserted: 3 });
+    expect(summary).toEqual({ contestId: context.contest.id, slotsSettled: 1, standingsUpserted: 3, completed: true });
+  });
+
+  it('leaves the contest ACTIVE when its championship write fails, and a retry completes it without freezing its slot again', async () => {
+    const context = setup();
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    context.completeEvent();
+    let failNext = true;
+    const settlement = new ContestSettlementService({
+      domainEvents: testDomainEvents(), ...context.deps, contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
+      championship: {
+        recordContest: async () => {
+          if (!failNext) return 0;
+          failNext = false;
+          throw new Error('championship write failed');
+        },
+      },
+    });
+    const settle = () => settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT });
+
+    await expect(settle()).rejects.toThrow('championship write failed');
+    expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
+
+    await expect(settle()).resolves.toEqual({ contestId: context.contest.id, slotsSettled: 0, standingsUpserted: 3, completed: true });
   });
 
   it('freezes the same points and places the live bracket leaderboard showed with every result in, before the event completed', async () => {
@@ -283,7 +305,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const live = await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
     context.completeEvent();
 
-    await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    await context.settle();
 
     const frozen = [...context.world.standings.values()]
       .sort((left, right) => (left.position ?? Infinity) - (right.position ?? Infinity))
@@ -291,7 +313,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     expect(frozen).toEqual(live.board.entries.map((row) => [row.entryId, row.points, row.displayPosition]));
   });
 
-  it('reads the bracket\'s games and field once for every bracket contest on the event, and settles each of them', async () => {
+  it('reads the bracket\'s games and field once for each bracket contest it settles, and settles each of them', async () => {
     const context = setup();
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second bracket pool',
@@ -332,19 +354,19 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       championship: { recordContest: async () => 0 },
     });
 
-    const summary = await settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
 
-    expect(summary).toMatchObject({ contestsSettled: 2, contestsCompleted: 2, standingsUpserted: 3 });
-    expect(reads.sort()).toEqual([`field:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`]);
+    expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
+    expect(reads.sort()).toEqual([`field:${context.sportEvent.id}`, `field:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`, `matches:${context.sportEvent.id}`]);
   });
 
-  it('settles nothing for a bracket whose event has not completed', async () => {
+  it('settles nothing for a bracket whose covered slots have not finished', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK);
 
-    const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    const summary = await context.settle();
 
-    expect(summary.contestsSettled).toBe(0);
+    expect(summary).toMatchObject({ slotsSettled: 0, completed: false });
     expect(context.world.standings.size).toBe(0);
   });
 
@@ -357,34 +379,23 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     });
     context.completeEvent();
 
-    const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    const summary = await context.settle();
 
-    expect(summary).toMatchObject({ contestsSettled: 0, standingsUpserted: 0 });
+    expect(summary).toMatchObject({ slotsSettled: 0, standingsUpserted: 0, completed: false });
     expect([context.world.standings.size, context.world.slotStandings.size]).toEqual([0, 0]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
   });
 
-  it('completes a bracket whose event was cancelled with no standings, whatever results it holds', async () => {
+  it('completes a bracket whose covered slots were cancelled with no standings, whatever results it holds', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
-    context.world.sportEvents.set(context.sportEvent.id, { ...expectDefined(context.world.sportEvents.get(context.sportEvent.id)), status: SportEventStatus.CANCELLED });
+    context.world.setEventStatus(context.sportEvent.id, SportEventStatus.CANCELLED);
 
-    const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    const summary = await context.settle();
 
     expect([context.world.standings.size, context.world.slotStandings.size]).toEqual([0, 0]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toMatchObject({ contestsCompleted: 1, standingsUpserted: 0 });
-  });
-
-  it('leaves a pick\'em contest on the completed event unsettled and ACTIVE', async () => {
-    const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
-    context.completeEvent();
-
-    const summary = await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
-
-    expect(summary.contestsSettled).toBe(0);
-    expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
+    expect(summary).toMatchObject({ completed: true, standingsUpserted: 0 });
   });
 });
 
@@ -450,7 +461,7 @@ describe('ContestService.getBracketLeaderboard', () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
-    await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    await context.settle();
     // A correction after settlement: the final was really won by T2, 66 to 70.
     context.play(new Map([[7, { home: 'T1', away: 'T2', winner: AWAY, homeScore: 66, awayScore: 70 }]]));
 
@@ -466,8 +477,8 @@ describe('ContestService.getBracketLeaderboard', () => {
   it('answers a bracket whose event was cancelled with every entry unscored, since a cancelled event counts for nothing', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
-    context.world.sportEvents.set(context.sportEvent.id, { ...expectDefined(context.world.sportEvents.get(context.sportEvent.id)), status: SportEventStatus.CANCELLED });
-    await context.settlement.settleFinishedSportEvent(context.sportEvent.id, { completedAt: SETTLED_AT });
+    context.world.setEventStatus(context.sportEvent.id, SportEventStatus.CANCELLED);
+    await context.settle();
 
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 

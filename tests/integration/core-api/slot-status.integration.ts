@@ -68,7 +68,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') 
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
-    isNeutralSite: false, scheduledDate: KICKOFF, advancesToMatchId: null, advancesToSideNumber: null, regionLabel: null,
+    isNeutralSite: false, scheduledDate: KICKOFF, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null,
   })));
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return { event, matchIds, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
@@ -166,7 +166,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     const moved = await new PrismaSlotStatusRepository(getAppPrisma()).transitionStatus(
       seasonSlotId,
       { from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED },
-      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED })).jobs].flat(),
+      [(await testDomainEvents().collect({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: event.id, seasonSlotId, sportLeagueId: event.sportLeagueId, isTestSlot: false, from: SeasonSlotStatus.IN_PROGRESS, to: SeasonSlotStatus.COMPLETED, changedAt: new Date() })).jobs].flat(),
     );
 
     expect(moved).toBe(false);

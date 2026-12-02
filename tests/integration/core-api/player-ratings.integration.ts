@@ -120,12 +120,18 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
   }
 
   /**
-   * Writes a week's box score: a stat row for each player `scoreOf` gives a value, and that value
-   * as their REDZONE score unless `scored` is false (a composite changed since).
+   * Writes a week's box score: a stat row for each player `scoreOf` gives a value, on the side of
+   * the team `playedFor` names (by default their roster team), and that value as their REDZONE
+   * score unless `scored` is false (a composite changed since).
    */
-  const boxScore = async (week: number, scoreOf: (player: { id: string; name: string }) => number | null, scored = true) => {
+  const boxScore = async (
+    week: number,
+    scoreOf: (player: { id: string; name: string }) => number | null,
+    scored = true,
+    playedFor: (player: { id: string; name: string }) => string = (player) => teamOfPlayer.get(player.id) ?? '',
+  ) => {
     const rows = (weeks[week - 1]?.games ?? []).flatMap((game) => players.flatMap((player) => {
-      const sideId = game.sideOfTeam.get(teamOfPlayer.get(player.id) ?? '');
+      const sideId = game.sideOfTeam.get(playedFor(player));
       const value = scoreOf(player);
       return sideId === undefined || value === null ? [] : [{ game, player, sideId, value }];
     }));
@@ -157,8 +163,8 @@ const ratingsOf = async (sportLeagueId: string) => (await getPrisma().sportLeagu
 
 const historyFindings = (sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
   where: { sportLeagueId, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING },
-  select: { id: true, status: true, severity: true, providerValue: true, providerValueName: true },
-  orderBy: { providerValueName: 'asc' },
+  select: { id: true, status: true, severity: true, participantId: true, providerValue: true, providerValueName: true },
+  orderBy: { participant: { name: 'asc' } },
 });
 
 describe('rating a league\'s players', () => {
@@ -186,7 +192,7 @@ describe('rating a league\'s players', () => {
     expect(await ratingsOf(league.id)).toEqual(first);
   });
 
-  it('counts a completed Game with no box score as 0 and raises one WARNING for its team, keyed by the team; a run after the box score arrives resolves it', async () => {
+  it('counts a completed Game with no box score as 0 and raises one WARNING for its team, naming the team as its participant and no feed value; a run after the box score arrives resolves it', async () => {
     const { league, teams, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
     await boxScore(1, () => 12);
 
@@ -194,7 +200,7 @@ describe('rating a league\'s players', () => {
     // 0, 12, 10, 10 with the 0 dropped.
     expect((await ratingsOf(league.id)).map((row) => row.rating)).toEqual([10.67, 10.67]);
     expect(await historyFindings(league.id)).toEqual(teams.map((team) => expect.objectContaining({
-      status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, providerValue: team.id, providerValueName: team.name,
+      status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, participantId: team.id, providerValue: null, providerValueName: null,
     })));
 
     await boxScore(2, () => 12);
@@ -236,6 +242,42 @@ describe('rating a league\'s players', () => {
 
     const ratingJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId: league.id }, select: { payload: true } });
     expect(ratingJobs.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id }]);
+  });
+
+  it('rates a player traded before week 3 on their old team\'s weeks 1 and 2 and their roster team\'s weeks 3 and 4, from the sides of their stat rows', async () => {
+    const { league, teams, boxScore } = await ratedLeague({ teams: 4, playersPerTeam: 1, weeks: 4 });
+    const [rosterTeamId, oldTeamId] = [teams[0]?.id ?? '', teams[2]?.id ?? ''];
+    for (let week = 1; week <= 4; week += 1) {
+      // poolmaster-allow-query-in-loop: fixture box scores
+      await boxScore(week, () => week * 3, true, (player) => (player.name !== 'Player 0-0' ? '' : week <= 2 ? oldTeamId : rosterTeamId));
+      // poolmaster-allow-query-in-loop: fixture box scores
+      await boxScore(week, (player) => (player.name === 'Player 0-0' ? null : 1));
+    }
+
+    await service().rateLeague(league.id);
+
+    // 12, 9, 6, 3 with the 3 dropped; on the roster team's Games alone it would be 12, 9, 0, 0.
+    expect((await ratingsOf(league.id)).find((row) => row.name === 'Player 0-0')?.rating).toBe(9);
+  });
+
+  it('rates a league in the same statements for 2 weeks of Games as for 20, with a traded player\'s rows on both teams\' sides', async () => {
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma());
+    await expectSameStatementCount({
+      seed: async (weeks) => {
+        const fixture = await ratedLeague({ teams: 2, playersPerTeam: 2, weeks });
+        for (let week = 1; week <= weeks; week += 1) {
+          // poolmaster-allow-query-in-loop: fixture box scores
+          await fixture.boxScore(week, () => 5, true, (player) => fixture.teams[(week + (player.name.startsWith('Player 0') ? 0 : 1)) % 2]?.id ?? '');
+        }
+        return fixture;
+      },
+      call: async ({ league }) => {
+        await service().rateLeague(league.id);
+        const edition = await getAppPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
+        return ratings.findWindowGames(league.id, edition.currentSeasonId ?? '');
+      },
+      rowsShown: (history) => history.playerSides.length,
+    });
   });
 
   it('rates a league in the same statements for 2 teams as for 20', async () => {
@@ -282,7 +324,7 @@ describe('the rating store\'s empty answers', () => {
 
     await expect(ratings.findLeague(randomUUID())).resolves.toBeNull();
     await expect(ratings.findAsOfSeasonSlotId(randomUUID())).resolves.toBeNull();
-    await expect(ratings.findWindowGames(fixture.league.id, randomUUID())).resolves.toEqual([]);
+    await expect(ratings.findWindowGames(fixture.league.id, randomUUID())).resolves.toEqual({ games: [], playerSides: [] });
     await ratings.writeRatings({ writes: [], ratingAsOfSeasonSlotId: null, ratedAt: new Date(), jobs: [] });
 
     await expect(ratingsOf(fixture.league.id)).resolves.toEqual(before);

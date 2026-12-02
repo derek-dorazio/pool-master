@@ -184,9 +184,8 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.POSTPONED }]);
     await predictions.voidUnplayedGamePicks(game.sportEventId);
   };
-  const setEventStatus = (sportEventId: string, status: SportEventStatus) => {
-    world.sportEvents.set(sportEventId, { ...expectDefined(world.sportEvents.get(sportEventId)), status });
-  };
+  /** Moves a week's event, and its slot with it, as the slot refresh does (18.A). */
+  const setEventStatus = (sportEventId: string, status: SportEventStatus) => world.setEventStatus(sportEventId, status);
   const viewerId = expectDefined(users.get('Alice'));
   return {
     world, games, contest, week1, week2, week3, team, deps, contestService, settlement, predictions, seasonReads,
@@ -216,7 +215,7 @@ async function expectRefused(promise: Promise<unknown>, code: string, statusCode
 
 async function settle(context: Context, sportEventId: string, completedAt: Date) {
   context.setEventStatus(sportEventId, SportEventStatus.COMPLETED);
-  return context.settlement.settleFinishedSportEvent(sportEventId, { completedAt });
+  return context.settlement.settleContest(context.contest.id, { settleAt: completedAt });
 }
 
 function survivorWeek(overrides: Partial<SurvivorWeek> & Pick<SurvivorWeek, 'sportEventId'>): SurvivorWeek {
@@ -807,7 +806,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     context.playWeek3();
     const summary = await settle(context, context.week3.id, later(WEEK_3, 48));
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1 });
+    expect(summary).toMatchObject({ completed: true });
     const totals = (await context.world.standingRepo().findByContest(context.contest.id))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
@@ -819,9 +818,9 @@ describe('ContestSettlementService — a survivor contest', () => {
     const context = setup();
     context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
 
-    const summary = await context.settlement.settleFinishedSportEvent(context.week1.id, { completedAt: later(WEEK_1, 48) });
+    const summary = await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_1, 48) });
 
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 0, standingsUpserted: 0 });
+    expect(summary).toMatchObject({ slotsSettled: 0, completed: false, standingsUpserted: 0 });
     expect(await context.world.slotStandingRepo().findByContest(context.contest.id)).toEqual([]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
   });
@@ -900,15 +899,12 @@ describe('ContestSettlementService — a survivor contest', () => {
       championship: { recordContest: async () => 0 },
     });
 
-    const summary = await settlement.settleFinishedSportEvent(context.week3.id, { completedAt: later(WEEK_3, 48) });
+    const summaries = [await settlement.settleContest(context.contest.id, { settleAt: later(WEEK_3, 48) }), await settlement.settleContest(second.id, { settleAt: later(WEEK_3, 48) })];
 
-    expect(summary).toMatchObject({ contestsSettled: 2, contestsCompleted: 2 });
+    expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
     const weeks = [context.week1.id, context.week2.id, context.week3.id];
-    // The week being settled is already in hand, so only the other two are read.
-    expect(reads.sort()).toEqual([
-      ...[context.week1.id, context.week2.id].map((id) => `event:${id}`),
-      ...weeks.map((id) => `matches:${id}`),
-    ].sort());
+    // Each contest's settlement reads its weeks' events in one read, and each week's games once.
+    expect(reads.sort()).toEqual([...weeks, ...weeks].flatMap((id) => [`event:${id}`, `matches:${id}`]).sort());
   });
 
   it('ranks the settled season by the run, not the weekly snapshots, when a postponed week 1 game is played after week 2 settled', async () => {
@@ -1060,7 +1056,7 @@ describe('A survivor contest with two lives', () => {
     // Nobody picks week 3: Alice loses her first life and stays in; Bob and Dan go out in it.
     context.playWeek3();
     const summary = await settle(context, context.week3.id, later(WEEK_3, 48));
-    expect(summary).toMatchObject({ contestsSettled: 1, contestsCompleted: 1 });
+    expect(summary).toMatchObject({ completed: true });
     const totals = (await context.world.standingRepo().findByContest(context.contest.id))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));

@@ -116,9 +116,12 @@ export function providerSeedChanges(data: SeasonSlotBracketSeats, seeds: readonl
 }
 
 /** The seats with the given team changes applied. */
-export function withSeatTeams(seats: readonly BracketSeat[], teams: readonly BracketSeatTeam[]): BracketSeat[] {
-  const teamOf = new Map(teams.map((team) => [team.seatId, team.participantId]));
-  return seats.map((seat) => (teamOf.has(seat.seatId) ? { ...seat, participantId: teamOf.get(seat.seatId) ?? null } : seat));
+export function withSeatTeams(seats: readonly BracketSeat[], teams: ReadonlyArray<Pick<BracketSeatTeam, 'seatId' | 'participantId'> & Partial<Pick<BracketSeatTeam, 'teamSetAt'>>>): BracketSeat[] {
+  const teamOf = new Map(teams.map((team) => [team.seatId, team]));
+  return seats.map((seat) => {
+    const team = teamOf.get(seat.seatId);
+    return team === undefined ? seat : { ...seat, participantId: team.participantId, teamSetAt: team.teamSetAt === undefined ? seat.teamSetAt : team.teamSetAt };
+  });
 }
 
 /**
@@ -152,14 +155,20 @@ export function seededBracketOf(
       return {
         roundNumber,
         matchNumber: match.matchNumber,
-        sides: match.sides.map((side) => ({
-          sideNumber: side.sideNumber,
-          sportEventParticipantId: fieldRowOf(side.seat?.participantId ?? null),
-          homeAway: neutral ? HomeAway.NONE : side.sideNumber === BETTER_SEED_SIDE ? HomeAway.HOME : HomeAway.AWAY,
-        })),
+        sides: match.sides.map((side) => {
+          const sportEventParticipantId = fieldRowOf(side.seat?.participantId ?? null);
+          return {
+            sideNumber: side.sideNumber,
+            sportEventParticipantId,
+            homeAway: neutral ? HomeAway.NONE : side.sideNumber === BETTER_SEED_SIDE ? HomeAway.HOME : HomeAway.AWAY,
+            // The side's team was set when its seat's was (10h.2d), never when the bracket loads.
+            teamSetAt: sportEventParticipantId === null ? null : side.seat?.teamSetAt ?? null,
+          };
+        }),
         isNeutralSite: neutral,
         scheduledDate: null,
         advancesTo: match.advancesTo === null ? null : { roundNumber: round(match.advancesTo.slotId), matchNumber: match.advancesTo.matchNumber, sideNumber: match.advancesTo.sideNumber },
+        loserAdvancesTo: match.loserAdvancesTo === null ? null : { roundNumber: round(match.loserAdvancesTo.slotId), matchNumber: match.loserAdvancesTo.matchNumber, sideNumber: match.loserAdvancesTo.sideNumber },
         regionLabel: match.seedGroupIds.length === 1 ? groupName.get(match.seedGroupIds[0]) ?? null : null,
       };
     }),

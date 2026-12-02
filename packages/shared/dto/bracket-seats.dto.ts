@@ -46,6 +46,9 @@ const SetSeasonSlotBracketSeatsRequestSchema = z.object({
     seatId: z.uuid().describe('One of the slot\'s seats (SeasonSlotSeatDto.id).'),
     participantId: z.uuid().nullable().describe('One of the slot\'s `teams`, or null to empty the seat.'),
   })).min(1).describe('The seats to set, each once; seats left out keep their team.'),
+  teamsSetAt: z.iso.datetime().optional().describe(
+    'When the bracket was announced, for a past Season\'s seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match\'s game only if it kicks off after both were set, so a past Season\'s games link only when this is stated.',
+  ),
 });
 export type SetSeasonSlotBracketSeatsRequest = z.infer<typeof SetSeasonSlotBracketSeatsRequestSchema>;
 

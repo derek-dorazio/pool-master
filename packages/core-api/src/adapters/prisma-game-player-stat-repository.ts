@@ -1,7 +1,7 @@
 /**
  * Prisma adapter for the box score writer's port (#2026): a Game's player stat rows
- * (`sport_event_round_match_game_player_stats`), its Match's sides, and the players a box score's
- * feed ids name with their Season roster row's team.
+ * (`sport_event_round_match_game_player_stats`), its Match's sides, and the players and teams a
+ * box score's feed ids name.
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
@@ -45,23 +45,22 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     }));
   }
 
-  async findStatPlayers(input: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>> {
-    if (input.playerExternalIds.length === 0) return new Map();
-    const mappings = await this.prisma.participantProviderMapping.findMany({
-      where: {
-        sportLeagueId: input.sportLeagueId,
-        provider: { code: input.providerCode },
-        participantType: ParticipantType.INDIVIDUAL,
-        externalId: { in: [...new Set(input.playerExternalIds)] },
-      },
+  async findStatPlayers(input: { sportLeagueId: string; providerCode: ProviderCode; playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>> {
+    const mappings = await this.findMappings(input.sportLeagueId, input.providerCode, ParticipantType.INDIVIDUAL, input.playerExternalIds);
+    return new Map(mappings.map((mapping) => [mapping.externalId, { participantId: mapping.participantId }]));
+  }
+
+  async findStatTeams(input: { sportLeagueId: string; providerCode: ProviderCode; teamExternalIds: readonly string[] }): Promise<Map<string, string>> {
+    const mappings = await this.findMappings(input.sportLeagueId, input.providerCode, ParticipantType.TEAM, input.teamExternalIds);
+    return new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
+  }
+
+  private async findMappings(sportLeagueId: string, providerCode: ProviderCode, participantType: ParticipantType, externalIds: readonly string[]): Promise<Array<{ externalId: string; participantId: string }>> {
+    if (externalIds.length === 0) return [];
+    return this.prisma.participantProviderMapping.findMany({
+      where: { sportLeagueId, provider: { code: providerCode }, participantType, externalId: { in: [...new Set(externalIds)] } },
       select: { externalId: true, participantId: true },
     });
-    const rows = mappings.length === 0 ? [] : await this.prisma.sportLeagueSeasonParticipantTeam.findMany({
-      where: { sportLeagueSeasonId: input.sportLeagueSeasonId, participantId: { in: mappings.map((mapping) => mapping.participantId) } },
-      select: { participantId: true, teamParticipantId: true },
-    });
-    const teamByPlayer = new Map(rows.map((row) => [row.participantId, row.teamParticipantId]));
-    return new Map(mappings.map((mapping) => [mapping.externalId, { participantId: mapping.participantId, teamParticipantId: teamByPlayer.get(mapping.participantId) ?? null }]));
   }
 
   async findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<GamePlayerStatRow[]> {

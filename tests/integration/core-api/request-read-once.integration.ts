@@ -431,7 +431,12 @@ describe('Opening a contest (#1355)', () => {
  * the numbers are drawn, and the first three quarters are scored. With `gameFinished`, the game's
  * final result is already in, as an event finished after its last game would have it.
  */
-async function squaresContestUnderWay(options: { gameFinished: boolean; contests?: number }) {
+/**
+ * A game under way, or finished, on a test event, with `contests` pools on it, each with one entry:
+ * squares pools on the game holding a row of boxes, or with `contestType` SURVIVOR, survivor pools
+ * on its slot, which settle when the slot finishes (18.A) as squares settle with their game.
+ */
+async function squaresContestUnderWay(options: { gameFinished: boolean; contests?: number; contestType?: 'SQUARES' | 'SURVIVOR' }) {
   // A game whose result an admin saves is on a test event: the admin result routes write only there (#2074).
   const prisma = getPrisma();
   const { commissioner, leagueId, squadId } = await leagueWithTeam();
@@ -472,29 +477,30 @@ async function squaresContestUnderWay(options: { gameFinished: boolean; contests
     ...(options.gameFinished ? { result: { winnerSideNumber: 1, scores: [31, 27] } } : { inProgress: true }),
     periods: [[0, 7], [10, 7], [14, 7]],
   });
-  // Each contest is a squares pool on the same game, with one entry holding a row of boxes.
+  const survivor = options.contestType === 'SURVIVOR';
   const contestIds: string[] = [];
   for (let number = 1; number <= (options.contests ?? 1); number++) {
     const contest = await prisma.contest.create({
       data: {
         leagueId,
         ...(await contestOnEvents(prisma, [event.id])),
-        squaresGame: await squaresGameCreate(prisma, game.id),
-        name: `Read Once Squares ${suffix} ${number}`,
+        ...(survivor ? {} : { squaresGame: await squaresGameCreate(prisma, game.id) }),
+        name: `Read Once ${survivor ? 'Survivor' : 'Squares'} ${suffix} ${number}`,
         status: 'ACTIVE',
-        contestType: 'SQUARES',
+        contestType: options.contestType ?? 'SQUARES',
       },
     });
     const entry = await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId, entryNumber: 1, name: `Read Once Entry ${suffix} ${number}`, slots: await entrySlotsCreate(prisma, contest.id) },
     });
+    contestIds.push(contest.id);
+    if (survivor) continue;
     await prisma.contestEntrySquare.createMany({
       data: TIER_KEYS.map((_, columnIndex) => ({ contestId: contest.id, contestEntryId: entry.id, rowIndex: 0, columnIndex })),
     });
     await prisma.contestSquaresDraw.create({
       data: { contestId: contest.id, seed: 'read-once', rowDigits: [1, 0, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
     });
-    contestIds.push(contest.id);
   }
   return { admin, eventId: event.id, contestId: contestIds[0] ?? '', contestIds, gameId: game.id, commissionerId: commissioner.user.id };
 }
@@ -620,9 +626,9 @@ async function slotStatusRequest(headers: Record<string, string>, eventId: strin
   return { method: 'POST', url: `/api/v1/events/${eventId}/slots/${sportLeagueSeasonCompetitionSlotId}/status`, headers, payload: { toStatus } };
 }
 
-describe('Finishing an event (#1355, #1448)', () => {
+describe('Finishing an event (#1355, #1448, 18.A)', () => {
   it('answers an event\'s status change with a fixed set of statements that settles nothing, then settles its contest in the job, reading its final places once for its championship finishes and once for its results email, and asks once whether its championship year can close', async () => {
-    const { admin, eventId, contestId, commissionerId } = await squaresContestUnderWay({ gameFinished: true });
+    const { admin, eventId, contestId, commissionerId } = await squaresContestUnderWay({ gameFinished: true, contestType: 'SURVIVOR' });
 
     const { response, statements } = await measureRequest(await slotStatusRequest(admin.headers, eventId, 'COMPLETED'));
 
@@ -632,14 +638,15 @@ describe('Finishing an event (#1355, #1448)', () => {
     expect(requestCounts(statements)).toEqual(PINNED_TRANSITION_COUNTS);
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, payload: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       // Ordered as the job types are declared: the event's, then the slot's, which finished before
-      // it was seen to start, so its contests are taken live first (#2013).
-      { type: 'SETTLE_SPORT_EVENT_CONTESTS', payload: { sportEventId: eventId, completedAt: expect.any(String) } },
+      // it was seen to start, so its contests are taken live first (#2013), and settled (18.A).
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
       { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       { type: 'REFRESH_EVENT_STATUS', payload: { sportEventId: eventId } },
       { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', payload: { sportEventId: eventId, seasonSlotId: expect.any(String) } },
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
+      // The completed slot settles its contests in a job of its own (18.A).
+      { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, completed: true, settleAt: expect.any(String) } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -648,11 +655,12 @@ describe('Finishing an event (#1355, #1448)', () => {
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     // The settle job's contest wrote its final results email job, which queued the email, and the
-    // settlement asked for one more rebuild of the event's boards after the status change's own,
-    // and the contest going final asked whether its league's championship year can close (#2021).
+    // settlement's frozen week asked for one more rebuild of the event's boards after the status
+    // change's own, its completion the rebuild of its own boards, and the contest going final asked
+    // whether its league's championship year can close (#2021).
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, status: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       { type: 'CONTEST_SETTLED_EMAILS', status: 'SUCCEEDED' },
-      { type: 'SETTLE_SPORT_EVENT_CONTESTS', status: 'SUCCEEDED' },
+      { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
       // The slot's activation finds its contests live. Its event already stands where its slots put
@@ -663,13 +671,16 @@ describe('Finishing an event (#1355, #1448)', () => {
       { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', status: 'SUCCEEDED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
+      // The slot's settle job, and the one settle job it queued for its one contest (18.A).
+      { type: 'SETTLE_SLOT_CONTESTS', status: 'SUCCEEDED' },
+      { type: 'SETTLE_CONTEST', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });
 
   it('sends the same statements to finish an event with three contests as with one, as their settling is the job\'s', async () => {
-    const one = await squaresContestUnderWay({ gameFinished: true });
-    const three = await squaresContestUnderWay({ gameFinished: true, contests: 3 });
+    const one = await squaresContestUnderWay({ gameFinished: true, contestType: 'SURVIVOR' });
+    const three = await squaresContestUnderWay({ gameFinished: true, contests: 3, contestType: 'SURVIVOR' });
 
     const [withOne, withThree] = [
       await measureRequest(await slotStatusRequest(one.admin.headers, one.eventId, 'COMPLETED')),
@@ -683,8 +694,8 @@ describe('Finishing an event (#1355, #1448)', () => {
     expect(statuses.map(({ status }) => status)).toEqual(Array(4).fill(ContestStatus.COMPLETED));
   });
 
-  it('leaves no contest half settled when the settle job fails part way: the retry completes the rest once, and the one already completed keeps its result', async () => {
-    const { admin, eventId, contestIds } = await squaresContestUnderWay({ gameFinished: true, contests: 2 });
+  it('leaves no contest half settled when one contest\'s settle job fails: its retry completes it once, and the one already completed keeps its result', async () => {
+    const { admin, eventId, contestIds } = await squaresContestUnderWay({ gameFinished: true, contests: 2, contestType: 'SURVIVOR' });
     const [first, second] = contestIds;
     const failing = failSecondContestCompletionOnce(second);
     const settled = () => getPrisma().contest.findMany({
@@ -697,26 +708,27 @@ describe('Finishing an event (#1355, #1448)', () => {
       await measureRequest(await slotStatusRequest(admin.headers, eventId, 'COMPLETED'));
       await drainBackgroundJobs();
 
-      const [afterFailure] = await getPrisma().backgroundJob.findMany({ where: { type: 'SETTLE_SPORT_EVENT_CONTESTS' }, select: { status: true, attempts: true, lastError: true } });
-      expect(afterFailure).toEqual({ status: 'QUEUED', attempts: 1, lastError: expect.stringContaining('connection lost') });
+      // Each contest settles in its own job: the second's failed and waits for its retry.
+      const secondJob = async () => expectDefined((await getPrisma().backgroundJob.findMany({ where: { type: 'SETTLE_CONTEST' }, select: { payload: true, status: true, attempts: true, lastError: true } }))
+        .find(({ payload }) => (payload as { contestId: string }).contestId === second));
+      const afterFailure = await secondJob();
+      expect({ status: afterFailure.status, attempts: afterFailure.attempts, lastError: afterFailure.lastError })
+        .toEqual({ status: 'QUEUED', attempts: 1, lastError: expect.stringContaining('connection lost') });
       const [firstSettled, secondUnsettled] = await settled();
       expect([firstSettled.status, secondUnsettled.status]).toEqual([ContestStatus.COMPLETED, ContestStatus.ACTIVE]);
 
       // The retry, made due now rather than after its backoff.
-      await getPrisma().backgroundJob.updateMany({ where: { type: 'SETTLE_SPORT_EVENT_CONTESTS' }, data: { runAt: new Date() } });
+      await getPrisma().backgroundJob.updateMany({ where: { type: 'SETTLE_CONTEST' }, data: { runAt: new Date() } });
       await drainBackgroundJobs();
 
       await expect(settled()).resolves.toEqual([
         { id: first, status: ContestStatus.COMPLETED, endsAt: firstSettled.endsAt },
         { id: second, status: ContestStatus.COMPLETED, endsAt: firstSettled.endsAt },
       ]);
-      // Each contest has its one entry's standing, and was completed (and told of its results) once.
-      const standings = await getPrisma().contestEntryStanding.groupBy({ by: ['contestId'], where: { contestId: { in: contestIds } }, _count: true, orderBy: { contestId: 'asc' } });
-      expect(standings.map(({ _count }) => _count)).toEqual([1, 1]);
+      // Each contest was completed, and told of its results, once.
       const emailJobs = await getPrisma().backgroundJob.findMany({ where: { type: 'CONTEST_SETTLED_EMAILS' }, select: { payload: true } });
       expect(emailJobs.map(({ payload }) => (payload as { contestId: string }).contestId).sort()).toEqual([...contestIds].sort());
-      await expect(getPrisma().backgroundJob.findFirst({ where: { type: 'SETTLE_SPORT_EVENT_CONTESTS' }, select: { status: true, attempts: true } }))
-        .resolves.toEqual({ status: 'SUCCEEDED', attempts: 2 });
+      await expect(secondJob()).resolves.toMatchObject({ status: 'SUCCEEDED', attempts: 2 });
     } finally {
       failing.mockRestore();
     }

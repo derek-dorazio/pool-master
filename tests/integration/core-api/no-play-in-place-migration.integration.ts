@@ -78,7 +78,7 @@ async function eventWithPlayInPlace() {
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (participantId: string) => expectDefined(rows.find((row) => row.participantId === participantId)).id;
   await new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, [{
-    id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: sides(rowOf(duke.id), rowOf(pairing.id)), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, regionLabel: null,
+    id: randomUUID(), roundNumber: 1, matchNumber: 1, sides: sides(rowOf(duke.id), rowOf(pairing.id)), isNeutralSite: true, scheduledDate: null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, regionLabel: null,
   }]);
   return { event, duke, pairing, dukeRow: rowOf(duke.id), placeRow: rowOf(pairing.id) };
 }

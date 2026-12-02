@@ -334,12 +334,12 @@ describe('Activity reads and job results (#1819)', () => {
     const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
 
     await queue.enqueue(BackgroundJobType.SYNC_LEAGUE_EVENTS, { sportLeagueId: sportLeague.id });
-    await queue.enqueueAll([queue.request(BackgroundJobType.SETTLE_SPORT_EVENT_CONTESTS, { sportEventId: event.id, completedAt: new Date().toISOString() })]);
+    await queue.enqueueAll([queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId: event.id, completed: true, settleAt: new Date().toISOString() })]);
 
     const rows = await getPrisma().backgroundJob.findMany({ orderBy: { createdAt: 'asc' } });
     expect(rows.map((row) => [row.type, row.sportLeagueId, row.sportEventId])).toEqual([
       [BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeague.id, null],
-      [BackgroundJobType.SETTLE_SPORT_EVENT_CONTESTS, null, event.id],
+      [BackgroundJobType.SETTLE_SLOT_CONTESTS, null, event.id],
     ]);
   });
 
@@ -444,10 +444,10 @@ describe('Activity reads and job results (#1819)', () => {
     const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR);
     const prisma = getPrisma();
     const leagueSync = await prisma.backgroundJob.create({ data: { type: 'SYNC_LEAGUE_EVENTS', trigger: JobTrigger.SYSTEM, payload: {}, sportLeagueId: sportLeague.id, createdAt: at(1), status: 'SUCCEEDED', completedAt: at(1) } });
-    const eventSettle = await prisma.backgroundJob.create({ data: { type: 'SETTLE_SPORT_EVENT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: event.id, createdAt: at(2) } });
-    const oldEventSettle = await prisma.backgroundJob.create({ data: { type: 'SETTLE_SPORT_EVENT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: event.id, createdAt: at(48) } });
+    const eventSettle = await prisma.backgroundJob.create({ data: { type: 'SETTLE_SLOT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: event.id, createdAt: at(2) } });
+    const oldEventSettle = await prisma.backgroundJob.create({ data: { type: 'SETTLE_SLOT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: event.id, createdAt: at(48) } });
     await prisma.backgroundJob.create({ data: { type: 'SYNC_LEAGUE_EVENTS', trigger: JobTrigger.SYSTEM, payload: {}, sportLeagueId: other.sportLeague.id, createdAt: at(1) } });
-    await prisma.backgroundJob.create({ data: { type: 'SETTLE_SPORT_EVENT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: other.event.id, createdAt: at(1) } });
+    await prisma.backgroundJob.create({ data: { type: 'SETTLE_SLOT_CONTESTS', trigger: JobTrigger.SYSTEM, payload: {}, sportEventId: other.event.id, createdAt: at(1) } });
     await prisma.backgroundJob.create({ data: { type: 'REBUILD_LEADERBOARDS', trigger: JobTrigger.SYSTEM, payload: {}, createdAt: at(1) } });
     const window = { createdFrom: at(24), createdTo: at(0) };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);

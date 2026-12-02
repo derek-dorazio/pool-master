@@ -1406,6 +1406,23 @@ export const ProviderSyncFindingKind = {
    * game id.
    */
   GAME_PLACEMENT_CONFLICT: 'GAME_PLACEMENT_CONFLICT',
+  /**
+   * A postseason whose competition has a third-place match cannot link its semifinal losers to it
+   * (#2353): its definition is not exactly two SEMIFINAL matches and one THIRD_PLACE match, or the
+   * provider's own loser sources disagree with the definition (semifinal n's loser fills side n;
+   * the fed load, 10h.2g.2). ERROR, as BRACKET_SEATS_UNREADABLE: the bracket is left unloaded, a
+   * mismatch surfaced and never bridged. Subject: league
+   * and event; no Provider. It resolves once the bracket loads.
+   */
+  THIRD_PLACE_SOURCE_MISMATCH: 'THIRD_PLACE_SOURCE_MISMATCH',
+  /**
+   * Two provider games could be one match's game (10h.2d): on a competition whose field comes from
+   * its seats, both are between the match's two teams and kick off after both sides were set (the
+   * vendor listing a game twice). Neither is linked, never one chosen by order. WARNING, one per
+   * game. Subject: league, event, Provider and the provider's game id. The match links on the next
+   * scores sync once the feed lists only one of them; a root admin resolves the finding then.
+   */
+  GAME_MATCH_AMBIGUOUS: 'GAME_MATCH_AMBIGUOUS',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2438,8 +2455,10 @@ export const BackgroundJobType = {
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
   /** Queues "Event postponed, picks are open again" to the league of one contest a postponement took back to open (#1808, #1910). */
   CONTEST_REOPENED_EMAILS: 'CONTEST_REOPENED_EMAILS',
-  /** Settles the contests of one event that just completed or was cancelled (#1448). */
-  SETTLE_SPORT_EVENT_CONTESTS: 'SETTLE_SPORT_EVENT_CONTESTS',
+  /** Queues a settle job for each contest covering one Season slot that just completed or was cancelled (18.A). */
+  SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
+  /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */
+  SETTLE_CONTEST: 'SETTLE_CONTEST',
   /** Settles the squares contests played on one game once the game is decided (#711). */
   SETTLE_GAME_CONTESTS: 'SETTLE_GAME_CONTESTS',
   /** Rebuilds the stored live leaderboards of one event's contests, or of one contest (#1463). */

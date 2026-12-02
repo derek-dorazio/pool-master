@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { testDomainEvents } from '../../support/domain-events';
-import { PeriodUnit, Sport } from '@poolmaster/shared/domain';
+import { MatchStatus, PeriodUnit, Sport } from '@poolmaster/shared/domain';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -427,6 +427,54 @@ describe('StrokePlayResultService — provider sync', () => {
 
     expect(store.backgroundJobs).toEqual([]);
     expect(store.feedFinalAtByEvent.get(event.id)).toBe(firstCall);
+  });
+
+  /** Each of the event's rounds, by number, with its FIELD Match status (none before it has one). */
+  const roundStatuses = (store: InMemorySportEvents, sportEventId: string) => store.roundRows
+    .filter((round) => round.sportEventId === sportEventId)
+    .map((round) => [round.roundNumber, store.fieldMatchStatusByRound.get(round.id) ?? null]);
+
+  it('cancels every round not yet decided when the feed calls the tournament off, a round never played included, keeps a round played, and refreshes the slot\'s status (18.A)', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2), { ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie');
+    store.backgroundJobs.length = 0;
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+
+    expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
+    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id)]));
+  });
+
+  it('cancels every round of a tournament the feed calls off before a shot is played, so its slot is cancelled', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+
+    expect(roundStatuses(store, event.id)).toEqual([1, 2, 3, 4].map((roundNumber) => [roundNumber, MatchStatus.CANCELLED]));
+    expect(store.backgroundJobs).toEqual(expect.arrayContaining([slotStatusRefreshJob(event.id)]));
+  });
+
+  it('cancels a round still being played when the feed\'s call to cancel comes on the same tick as its scores', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-ben', 1, 2)], 'balldontlie');
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [{ ...update('ext-ana', 2, 0), thru: 9, status: null }], 'balldontlie', { cancelled: true });
+
+    expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED], [3, MatchStatus.CANCELLED], [4, MatchStatus.CANCELLED]]);
+  });
+
+  it('writes nothing and queues no job on a later tick that repeats the feed\'s call to cancel', async () => {
+    const { store, service, event } = await syncSetup();
+    await store.addRounds(event.id, fourRounds);
+    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+    store.backgroundJobs.length = 0;
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie', { cancelled: true });
+
+    expect(store.backgroundJobs).toEqual([]);
   });
 
   it('skips a score for a round on an event with no round schedule rather than creating the round', async () => {

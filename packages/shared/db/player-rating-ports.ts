@@ -25,25 +25,41 @@ export interface RatingRosterRow {
   rosterRowId: string;
   participantId: string;
   teamParticipantId: string;
-  teamName: string;
   baselineRating: number;
   /** As stored now, so only a changed rating is written. */
   rating: number | null;
   ratingAsOfSeasonSlotId: string | null;
 }
 
+/** One of a Game's sides held by a TEAM participant. */
+export interface RatingWindowSide {
+  sportEventRoundMatchSideId: string;
+  teamParticipantId: string;
+}
+
 /** A completed Game of a completed, non-test Season slot, with the teams that played it. */
 export interface RatingWindowGame {
   sportEventRoundMatchGameId: string;
   sportEventId: string;
-  /** The TEAM participants on its sides. */
-  teamParticipantIds: readonly string[];
+  /** Its sides held by TEAM participants. */
+  sides: readonly RatingWindowSide[];
 }
 
-/** The box score state of a window's Games under one composite. */
+/** The side a player's stat rows in a Game are on: the team they played for in it (#2340). */
+export interface RatingPlayerSide {
+  sportEventRoundMatchGameId: string;
+  participantId: string;
+  sportEventRoundMatchSideId: string;
+}
+
+/** A league's window Games, newest first, and the side of every player who has stat rows in them. */
+export interface RatingWindowHistory {
+  games: RatingWindowGame[];
+  playerSides: RatingPlayerSide[];
+}
+
+/** The scores of a window's Games under one composite. */
 export interface RatingGameScores {
-  /** Games with any stat row. */
-  gameIdsWithStats: ReadonlySet<string>;
   /** Games with any score row under the composite. */
   gameIdsScored: ReadonlySet<string>;
   /** Each player's score in each scored Game, by Game then player. */
@@ -65,11 +81,12 @@ export interface PlayerRatingRepository {
   findRosterRows(sportLeagueSeasonId: string): Promise<RatingRosterRow[]>;
   /**
    * The league's completed Games in its COMPLETED, non-test Season slots of the current Season and
-   * the one before it, newest first, each with its teams: a window reaches across one Season
-   * boundary and no further, which bounds the read. Two reads.
+   * the one before it, newest first, each with its team sides, and the side of each player's stat
+   * rows in each of them (one per player and Game): a window reaches across one Season boundary
+   * and no further, which bounds the read. Three reads, however many players and Games.
    */
-  findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowGame[]>;
-  /** Which of the Games have stat rows and score rows under the composite, and the scores. Two reads. */
+  findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowHistory>;
+  /** Which of the Games have score rows under the composite, and the scores. One read. */
   findGameScores(sportEventRoundMatchGameIds: readonly string[], platformScoringProfileId: string): Promise<RatingGameScores>;
   /**
    * Stores the ratings, all as of one slot and time, with the write's follow-up `jobs`, in one

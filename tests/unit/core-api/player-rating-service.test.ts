@@ -1,11 +1,11 @@
 /**
- * The player rating job (#2028) over a fake rating store: which Games make each team's window,
+ * The player rating job (#2028) over a fake rating store: which Games make each player's window,
  * how a short or missing history counts, which ratings are written, and the findings and scoring
  * follow-ups a run leaves. The reads themselves, and their count, are proved against Postgres in
  * player-ratings.integration.ts.
  */
 import { expect } from '@jest/globals';
-import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
+import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingPlayerSide, RatingRosterRow, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
 import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
@@ -20,9 +20,14 @@ const LEAGUE: RatingLeague = {
 };
 
 const rosterRow = (participantId: string, teamParticipantId: string, overrides: Partial<RatingRosterRow> = {}): RatingRosterRow => ({
-  rosterRowId: `row-${participantId}`, participantId, teamParticipantId, teamName: `Team ${teamParticipantId}`, baselineRating: 10, rating: null, ratingAsOfSeasonSlotId: null, ...overrides,
+  rosterRowId: `row-${participantId}`, participantId, teamParticipantId, baselineRating: 10, rating: null, ratingAsOfSeasonSlotId: null, ...overrides,
 });
-const game = (id: string, teams: string[], sportEventId = 'event-1'): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, teamParticipantIds: teams });
+const sideOf = (teamParticipantId: string) => `side-${teamParticipantId}`;
+const game = (id: string, teams: string[], sportEventId = 'event-1'): RatingWindowGame => ({
+  sportEventRoundMatchGameId: id,
+  sportEventId,
+  sides: teams.map((teamParticipantId) => ({ sportEventRoundMatchSideId: sideOf(teamParticipantId), teamParticipantId })),
+});
 
 /** A rating store over the given league, roster, Games newest first, and each Game's state. */
 function ratingStore(input: {
@@ -33,19 +38,39 @@ function ratingStore(input: {
   scored?: Record<string, Record<string, number>>;
   /** Games with stat rows but no scores under the composite. */
   statsOnly?: string[];
+  /**
+   * The team each player's stat rows are on, by Game; by default every scored player of a Game
+   * played for their roster team.
+   */
+  played?: Record<string, Record<string, string>>;
 }) {
   const written: { writes: readonly RatingWrite[]; ratingAsOfSeasonSlotId: string | null; ratedAt: Date; jobs: readonly BackgroundJobRequest[] }[] = [];
   const scoresAsked: string[][] = [];
   const scored = input.scored ?? {};
+  const teamByPlayer = new Map((input.roster ?? []).map((row) => [row.participantId, row.teamParticipantId]));
+  const played = input.played ?? Object.fromEntries(Object.entries(scored).map(([gameId, players]) => [
+    gameId,
+    Object.fromEntries(Object.keys(players).flatMap((participantId) => {
+      const teamId = teamByPlayer.get(participantId);
+      return teamId === undefined ? [] : [[participantId, teamId]];
+    })),
+  ]));
+  // Every Game with a box score has a line for an unrostered player on its first side, so it has stat rows whoever played.
+  const gamesWithStats = (input.games ?? []).filter((each) => each.sportEventRoundMatchGameId in scored || (input.statsOnly ?? []).includes(each.sportEventRoundMatchGameId));
+  const playerSides: RatingPlayerSide[] = [
+    ...gamesWithStats.flatMap((each) => each.sides.slice(0, 1).map((side) => ({ sportEventRoundMatchGameId: each.sportEventRoundMatchGameId, participantId: 'unrostered', sportEventRoundMatchSideId: side.sportEventRoundMatchSideId }))),
+    ...Object.entries(played).flatMap(([gameId, players]) => Object.entries(players).map(([participantId, teamId]) => ({
+      sportEventRoundMatchGameId: gameId, participantId, sportEventRoundMatchSideId: sideOf(teamId),
+    }))),
+  ];
   const ratings: PlayerRatingRepository = {
     findLeague: async () => (input.league === undefined ? LEAGUE : input.league),
     findAsOfSeasonSlotId: async () => 'slot-5',
     findRosterRows: async () => input.roster ?? [],
-    findWindowGames: async () => input.games ?? [],
+    findWindowGames: async () => ({ games: input.games ?? [], playerSides }),
     findGameScores: async (gameIds): Promise<RatingGameScores> => {
       scoresAsked.push([...gameIds]);
       return {
-        gameIdsWithStats: new Set([...Object.keys(scored), ...(input.statsOnly ?? [])]),
         gameIdsScored: new Set(Object.keys(scored)),
         scoreByGameAndPlayer: new Map(Object.entries(scored).map(([gameId, players]) => [gameId, new Map(Object.entries(players))])),
       };
@@ -54,10 +79,10 @@ function ratingStore(input: {
     findFieldRatings: async () => new Map(),
   };
   const raised: ProviderSyncFindingRaise[] = [];
-  const resolved: { kind: string; sportLeagueId: string; exceptProviderValues: readonly string[] }[] = [];
+  const resolved: { kind: string; sportLeagueId: string; exceptParticipantIds: readonly string[] }[] = [];
   const findings = {
     raise: async (raises: readonly ProviderSyncFindingRaise[]) => { raised.push(...raises); },
-    resolveOfLeague: async (input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptProviderValues: readonly string[] }) => { resolved.push(input); return 0; },
+    resolveOfLeague: async (input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptParticipantIds: readonly string[] }) => { resolved.push(input); return 0; },
   };
   const service = new PlayerRatingService({ ratings, domainEvents: testDomainEvents(), findings, now: () => NOW });
   return { service, written, raised, resolved, scoresAsked };
@@ -78,7 +103,7 @@ describe('PlayerRatingService.rateLeague when there is nothing to rate', () => {
   });
 });
 
-describe('PlayerRatingService.rateLeague over a team\'s window', () => {
+describe('PlayerRatingService.rateLeague over a player\'s window', () => {
   it('rates a player on their team\'s latest Games only, counting a Game they missed as 0 and dropping the lowest', async () => {
     const store = ratingStore({
       roster: [rosterRow('p1', 'team-a')],
@@ -105,6 +130,82 @@ describe('PlayerRatingService.rateLeague over a team\'s window', () => {
     expect(store.written[0]?.writes).toEqual([{ rosterRowId: 'row-p1', rating: 11 }, { rosterRowId: 'row-p2', rating: 6 }]);
   });
 
+  it('rates a player traded after Week 10 and rated after Week 12 on their two old-team Games and two new-team Games, not the new team\'s four', async () => {
+    const store = ratingStore({
+      roster: [rosterRow('traded', 'jets'), rosterRow('jet', 'jets'), rosterRow('bill', 'bills')],
+      games: [
+        game('jets-12', ['jets', 'team-x']), game('bills-12', ['bills', 'team-y']),
+        game('jets-11', ['jets', 'team-x']), game('bills-11', ['bills', 'team-y']),
+        game('jets-10', ['jets', 'team-x']), game('bills-10', ['bills', 'team-y']),
+        game('jets-9', ['jets', 'team-x']), game('bills-9', ['bills', 'team-y']),
+      ],
+      scored: {
+        'jets-12': { traded: 40, jet: 5 }, 'jets-11': { traded: 30, jet: 5 }, 'jets-10': { jet: 5 }, 'jets-9': { jet: 5 },
+        'bills-12': { bill: 5 }, 'bills-11': { bill: 5 }, 'bills-10': { traded: 20, bill: 5 }, 'bills-9': { traded: 10, bill: 5 },
+      },
+      played: {
+        'jets-12': { traded: 'jets', jet: 'jets' }, 'jets-11': { traded: 'jets', jet: 'jets' }, 'jets-10': { jet: 'jets' }, 'jets-9': { jet: 'jets' },
+        'bills-12': { bill: 'bills' }, 'bills-11': { bill: 'bills' }, 'bills-10': { traded: 'bills', bill: 'bills' }, 'bills-9': { traded: 'bills', bill: 'bills' },
+      },
+    });
+
+    await store.service.rateLeague('league-1');
+
+    // 40, 30, 20, 10 with the 10 dropped; the Jets' Weeks 9 and 10 would have counted 0 instead.
+    expect(store.written[0]?.writes).toContainEqual({ rosterRowId: 'row-traded', rating: 30 });
+  });
+
+  it('counts a Game of the player\'s team inside their span that they missed as 0, and no Game of either team between their last old-team Game and first new-team Game', async () => {
+    const store = ratingStore({
+      league: { ...LEAGUE, ratingProfile: { gamesCounted: 4, lowestDropped: 0, baselineFillPercent: 100 } },
+      roster: [rosterRow('traded', 'jets')],
+      games: [
+        game('jets-12', ['jets', 'team-x']), game('bills-12', ['bills', 'team-y']),
+        game('jets-11', ['jets', 'team-x']), game('bills-11', ['bills', 'team-y']),
+        game('bills-10', ['bills', 'team-y']), game('jets-9', ['jets', 'team-x']),
+        game('bills-9', ['bills', 'team-y']), game('bills-8', ['bills', 'team-y']), game('bills-7', ['bills', 'team-y']),
+      ],
+      scored: {
+        'jets-12': { traded: 40 }, 'bills-12': {}, 'jets-11': {}, 'bills-11': {}, 'bills-10': { traded: 20 }, 'jets-9': {}, 'bills-9': {}, 'bills-8': { traded: 12 }, 'bills-7': {},
+      },
+      played: { 'jets-12': { traded: 'jets' }, 'bills-10': { traded: 'bills' }, 'bills-8': { traded: 'bills' } },
+    });
+
+    await store.service.rateLeague('league-1');
+
+    // Jets 12, then Bills 10, the missed Bills 9 at 0, and Bills 8: (40 + 20 + 0 + 12) / 4.
+    expect(store.scoresAsked).toEqual([['jets-12', 'bills-10', 'bills-9', 'bills-8']]);
+    expect(store.written[0]?.writes).toEqual([{ rosterRowId: 'row-traded', rating: 18 }]);
+  });
+
+  it('counts a Game with no box score before a player\'s first Game for its team, so the backfill reads it, and drops it once its box score shows they missed it', async () => {
+    const games = [game('g3', ['team-a', 'team-x']), game('g2', ['team-a', 'team-y']), game('g1', ['team-a', 'team-x'])];
+    const league = { ...LEAGUE, ratingProfile: { gamesCounted: 3, lowestDropped: 0, baselineFillPercent: 100 } };
+    const unknown = ratingStore({ league, roster: [rosterRow('p1', 'team-a')], games, scored: { g3: { p1: 9 } } });
+    const settled = ratingStore({ league, roster: [rosterRow('p1', 'team-a')], games, scored: { g3: { p1: 9 }, g2: {}, g1: {} } });
+
+    await expect(unknown.service.findMissingWindowGames('league-1')).resolves.toEqual([games[1], games[2]]);
+    await settled.service.rateLeague('league-1');
+
+    // Settled: only g3 is theirs; the rest of the window is the baseline of 10: (9 + 10 + 10) / 3.
+    expect(settled.scoresAsked).toEqual([['g3']]);
+    expect(settled.written[0]?.writes).toEqual([{ rosterRowId: 'row-p1', rating: 9.67 }]);
+  });
+
+  it('rates a player with no stat rows on their current team\'s latest Games, each counted 0', async () => {
+    const store = ratingStore({
+      league: { ...LEAGUE, ratingProfile: { gamesCounted: 2, lowestDropped: 0, baselineFillPercent: 100 } },
+      roster: [rosterRow('new', 'team-a'), rosterRow('regular', 'team-a')],
+      games: [game('g3', ['team-a', 'team-x']), game('g2', ['team-b', 'team-x']), game('g1', ['team-a', 'team-y'])],
+      scored: { g3: { regular: 8 }, g2: {}, g1: { regular: 6 } },
+    });
+
+    await store.service.rateLeague('league-1');
+
+    expect(store.scoresAsked).toEqual([['g3', 'g1']]);
+    expect(store.written[0]?.writes).toEqual([{ rosterRowId: 'row-new', rating: 0 }, { rosterRowId: 'row-regular', rating: 7 }]);
+  });
+
   it('writes only the ratings that changed, and a rating whose slot moved on even when its value did not', async () => {
     const store = ratingStore({
       roster: [
@@ -120,7 +221,7 @@ describe('PlayerRatingService.rateLeague over a team\'s window', () => {
 });
 
 describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
-  it('counts a Game with no stats as 0 and raises one warning per team missing history, keyed by the team, resolving the rest', async () => {
+  it('counts a Game with no stats as 0 and raises one warning per team missing history, naming the team as its participant, resolving the rest', async () => {
     const store = ratingStore({
       roster: [rosterRow('p1', 'team-a'), rosterRow('p2', 'team-a'), rosterRow('p3', 'team-b')],
       games: [game('g2', ['team-a', 'team-b']), game('g1', ['team-a', 'team-b'])],
@@ -136,10 +237,11 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
       sportLeagueId: 'league-1',
       sportEventId: null,
       providerId: null,
-      providerValue: team,
-      providerValueName: `Team ${team}`,
+      providerValue: null,
+      providerValueName: null,
+      participantId: team,
     })));
-    expect(store.resolved).toEqual([{ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptProviderValues: ['team-a', 'team-b'] }]);
+    expect(store.resolved).toEqual([{ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-a', 'team-b'] }]);
   });
 
   it('counts a Game with stats but no scores under the composite as 0 and writes its scoring with the ratings, by event, raising nothing', async () => {
@@ -152,7 +254,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
 
     await expect(store.service.rateLeague('league-1')).resolves.toMatchObject({ teamsMissingHistory: 0, gamesQueuedForScoring: 2 });
     expect(store.raised).toEqual([]);
-    expect(store.resolved).toEqual([expect.objectContaining({ exceptProviderValues: [] })]);
+    expect(store.resolved).toEqual([expect.objectContaining({ exceptParticipantIds: [] })]);
     expect(store.written[0]?.jobs).toEqual([expect.objectContaining({
       type: BackgroundJobType.SCORE_GAME_PLAYERS,
       payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g2', 'g3'] },

@@ -224,7 +224,6 @@ enum PrismaBackgroundJobType {
   CONTEST_STARTED_EMAILS
   CONTEST_SETTLED_EMAILS
   CONTEST_EVENT_CHANGED_EMAILS
-  SETTLE_SPORT_EVENT_CONTESTS
   SETTLE_GAME_CONTESTS
   REBUILD_LEADERBOARDS
   CONTEST_REOPENED_EMAILS
@@ -245,6 +244,8 @@ enum PrismaBackgroundJobType {
   RATE_LEAGUE_PLAYERS
   VOID_UNPLAYED_GAME_PICKS
   BACKFILL_RATING_BOX_SCORES
+  SETTLE_SLOT_CONTESTS
+  SETTLE_CONTEST
 }
 
 enum PrismaBackgroundJobStatus {
@@ -596,6 +597,8 @@ enum PrismaProviderSyncFindingKind {
   BRACKET_SEATS_UNREADABLE
   PLAYER_RATING_HISTORY_MISSING
   GAME_PLACEMENT_CONFLICT
+  THIRD_PLACE_SOURCE_MISMATCH
+  GAME_MATCH_AMBIGUOUS
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -1772,6 +1775,7 @@ model Participant {
   /// A player's stats, one row per Game and stat (#2026).
   gameStats              SportEventRoundMatchGamePlayerStat[]
   gameScores             SportEventRoundMatchGamePlayerScore[]
+  providerSyncFindings ProviderSyncFinding[]
 
   /// The target of the composite keys that keep a participant's rows in its own league.
   @@unique([sportLeagueId, id])
@@ -3106,40 +3110,51 @@ model SportEventRound {
 /// SportEventRoundMatchGame rows with each side's result. In a bracket it is also a slot:
 /// `advancesToMatchId`/`advancesToSideNumber` name the next match and the side its winner fills
 /// (null for the final). Database check: both or neither. That the next match belongs to the
-/// match's own event is the bracket service's check.
-/// Definitive for: a match (a meeting of sides, or one ranked field), its status and its bracket link.
+/// match's own event is the bracket service's check. `loserAdvancesToMatchId`/`loserAdvancesToSideNumber`
+/// (#2353) name the third-place match a semifinal's loser goes to and the side it fills, set by the
+/// bracket load from the slot definitions; database check both or neither, and the composite key
+/// keeps that match in the match's own event.
+/// Definitive for: a match (a meeting of sides, or one ranked field), its status and its bracket link, and where its loser goes, for a semifinal whose competition has a third-place match.
 model SportEventRoundMatch {
-  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEvent). Write: ONCE.
-  sportEventId         String            @map("sport_event_id") @db.Uuid
+  sportEventId              String            @map("sport_event_id") @db.Uuid
   /// Source: FK (SportEventRound). Write: ONCE.
-  sportEventRoundId    String            @map("sport_event_round_id") @db.Uuid
+  sportEventRoundId         String            @map("sport_event_round_id") @db.Uuid
   /// Source: FEED (the provider's game order or bracket) | COMPUTED (`seeded-bracket.ts`, from the bracket seats). Write: ONCE.
-  matchNumber          Int               @map("match_number")
+  matchNumber               Int               @map("match_number")
   /// Source: FEED (the game's scheduled start) | ADMIN (test events). Write: SYNCED.
-  scheduledDate        DateTime?         @map("scheduled_date") @db.Timestamptz
+  scheduledDate             DateTime?         @map("scheduled_date") @db.Timestamptz
   /// Rolled up from the match's Games by the result writer (#2046).
   /// Source: FEED (game status) | COMPUTED (rolled up from its Games by the result writer) | ADMIN (test slots). Write: SYNCED.
-  status               PrismaMatchStatus @default(SCHEDULED)
+  status                    PrismaMatchStatus @default(SCHEDULED)
   /// How the match ended (#704): PLAYED unless it stopped early. A walkover has no scores.
   /// Source: ADMIN (match result, test slots) | SYSTEM (PLAYED on cancel). Write: UPDATED.
-  ending               PrismaMatchEnding @default(PLAYED)
+  ending                    PrismaMatchEnding @default(PLAYED)
   /// Source: COMPUTED (`seeded-bracket.ts`, by the generic advancement rule) | FEED (a provider bracket). Write: ONCE.
-  advancesToMatchId    String?           @map("advances_to_match_id") @db.Uuid
+  advancesToMatchId         String?           @map("advances_to_match_id") @db.Uuid
   /// The side of the next match the winner fills (#2046): that match's `sideNumber`.
   /// Source: COMPUTED (`seeded-bracket.ts`) | FEED (a provider bracket). Write: ONCE.
-  advancesToSideNumber Int?              @map("advances_to_side_number")
+  advancesToSideNumber      Int?              @map("advances_to_side_number")
+  /// The third-place match a semifinal's loser goes to (#2353); null for every other match.
+  /// Source: COMPUTED (the bracket load, from the slot definitions: semifinal n's loser fills side n). Write: ONCE.
+  loserAdvancesToMatchId    String?           @map("loser_advances_to_match_id") @db.Uuid
+  /// The side of the third-place match the loser fills: that match's `sideNumber`.
+  /// Source: COMPUTED (the bracket load). Write: ONCE.
+  loserAdvancesToSideNumber Int?              @map("loser_advances_to_side_number")
   /// The bracket region or conference the match is in ("East", "AFC"); null where the bracket
   /// has none. A reseeded round pairs the teams of one region (#722).
   /// Source: COPY (SportLeagueCompetitionSeedGroup.name) | FEED (a provider bracket's region). Write: ONCE.
-  regionLabel          String?           @map("region_label") @db.VarChar(40)
-  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  regionLabel               String?           @map("region_label") @db.VarChar(40)
+  createdAt                 DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime          @updatedAt @map("updated_at") @db.Timestamptz
 
   sportEvent      SportEvent                         @relation(fields: [sportEventId], references: [id])
   sportEventRound SportEventRound                    @relation(fields: [sportEventRoundId], references: [id])
   advancesTo      SportEventRoundMatch?              @relation("SportEventRoundMatchAdvancesTo", fields: [advancesToMatchId], references: [id], onDelete: NoAction)
   fedBy           SportEventRoundMatch[]             @relation("SportEventRoundMatchAdvancesTo")
+  loserAdvancesTo SportEventRoundMatch?              @relation("SportEventRoundMatchLoserAdvancesTo", fields: [sportEventId, loserAdvancesToMatchId], references: [sportEventId, id], onDelete: NoAction, onUpdate: NoAction, map: "sport_event_round_matches_loser_advances_to_fkey")
+  loserFedBy      SportEventRoundMatch[]             @relation("SportEventRoundMatchLoserAdvancesTo")
   predictions     ContestEntryRoundMatchPrediction[]
   games           SportEventRoundMatchGame[]
   sides           SportEventRoundMatchSide[]
@@ -3150,6 +3165,8 @@ model SportEventRoundMatch {
   @@unique([sportEventId, id], map: "sport_event_round_matches_event_id_key")
   // Two matches cannot feed the same side of the next one.
   @@unique([advancesToMatchId, advancesToSideNumber])
+  // Two semifinals cannot send their losers to the same side.
+  @@unique([loserAdvancesToMatchId, loserAdvancesToSideNumber])
   @@map("sport_event_round_matches")
 }
 
@@ -3175,6 +3192,15 @@ model SportEventRoundMatchSide {
   spread                  Decimal?               @db.Decimal(4, 1)
   /// Source: COMPUTED (the head-to-head result writer, from the Games). Write: UPDATED.
   outcome                 PrismaMatchSideOutcome @default(PENDING)
+  /// When the side's team was set in the real world (#2182, 10h.2d): a game between the match's
+  /// two teams is its game only if it kicks off after both sides were set, so an earlier meeting
+  /// (a regular-season game) never links. Null while the side holds no team, or for a side set
+  /// before this column (no one knows when). A side built from the seats takes its seat's
+  /// `teamSetAt`; a side a result fills takes the later of its feeding match's two sides'
+  /// `teamSetAt` (never the result's `completedAt`, the time it was written); any other write
+  /// takes the time of the write. The same team written again keeps it.
+  /// Source: SYSTEM (the write that sets the side's team, from the seat or the feeding result). Write: UPDATED.
+  teamSetAt               DateTime?              @map("team_set_at") @db.Timestamptz
   createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime               @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -3285,10 +3311,11 @@ model SportEventRoundMatchGameProviderMapping {
 
 /// A player's stat in one Game (#2026, plans/league-model-redesign.md §5): the raw box score, one
 /// row per Game, player and `SportStat` code, written only by the box score writer. The side is the
-/// player's team's side of the Game's Match (their Season roster row's team), or the player's own
-/// side where the player is a side (a golfer, a driver): the composite key keeps it one of the
-/// Game's own Match's sides, and the writer refuses a player whose team plays neither. The player is
-/// a participant of the league. A stat the feed does not send for a player has no row.
+/// side the player played for in that Game: the player's own where the player is a side (a golfer,
+/// a driver), else the side of the team the feed's line names on the player's first line, kept on
+/// every correction (#2340). The composite key keeps it one of the Game's own Match's sides, and the
+/// writer refuses a first line whose team plays neither side. The player is a participant of the
+/// league. A stat the feed does not send for a player has no row.
 /// Definitive for: a player's box score stat in one Game.
 model SportEventRoundMatchGamePlayerStat {
   id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3298,10 +3325,9 @@ model SportEventRoundMatchGamePlayerStat {
   sportEventRoundMatchId     String          @map("sport_event_round_match_id") @db.Uuid
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId String          @map("sport_event_round_match_game_id") @db.Uuid
-  /// The side the player played for: their team's, or their own.
-  /// PENDING REFACTOR #2340: a correction keeps the side the player played for; today the writer picks it
-  /// from the player's current roster team. Do not copy or extend.
-  /// Source: COMPUTED (`game-player-stat-writer.ts`, from the Season roster). Write: SYNCED.
+  /// The side the player played for in the Game: their own, or their team's. Set on the player's
+  /// first line in the Game and never recomputed, so a trade after the Game moves nothing (#2340).
+  /// Source: FEED (the team the box score line names, resolved to its side) | COMPUTED (the player's own side). Write: ONCE.
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
   /// The player, an individual participant of the league.
   /// Source: FK (Participant). Write: ONCE.
@@ -4158,8 +4184,9 @@ model SportLeagueCompetitionSeedGroup {
 /// One seat of a postseason slot's bracket (#2182): where a seed starts, by the league's published
 /// format. Seed-only: a side no seat seeds is fed by the previous round's winners, by the generic
 /// advancement rule over the ordered slots (half as many matches: 2n-1 and 2n feed n; the same
-/// number: n feeds n's unseeded side; PLAY_IN and THIRD_PLACE slots never linked). A bye is a seed
-/// seat on a later slot opposite a fed side. Set by migration.
+/// number: n feeds n's unseeded side; a PLAY_IN slot is never linked, and a THIRD_PLACE slot's one
+/// match takes the semifinal losers, semifinal n's to side n, #2353). A bye is a seed seat on a later
+/// slot opposite a fed side. Set by migration.
 /// Definitive for: where each seed starts in a postseason slot's bracket, timeless.
 model SportLeagueCompetitionSlotBracketSeat {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4527,6 +4554,7 @@ model SportLeagueSeasonCompetitionSlot {
   providerLinks     SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames       SportLeagueSeasonCompetitionSlotGameProviderMapping[]
   bracketSeats      SportLeagueSeasonCompetitionSlotBracketSeat[]
+  providerSyncFindings ProviderSyncFinding[]
 
   /// The target of an event slot's composite key.
   @@unique([sportLeagueSeasonId, id], map: "sport_league_season_competition_slots_season_id_key")
@@ -4551,48 +4579,54 @@ model SportLeagueSeasonCompetitionSlot {
 /// here the same way, never into the definition.
 /// Definitive for: which Season team holds each seed this Season (the playoff seeds).
 model SportLeagueSeasonCompetitionSlotBracketSeat {
-  id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId                      String   @map("sport_league_id") @db.Uuid
+  sportLeagueId                      String    @map("sport_league_id") @db.Uuid
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.sportLeagueCompetitionId). Write: ONCE.
-  sportLeagueCompetitionId           String   @map("sport_league_competition_id") @db.Uuid
+  sportLeagueCompetitionId           String    @map("sport_league_competition_id") @db.Uuid
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.sportLeagueCompetitionSlotId). Write: ONCE.
-  sportLeagueCompetitionSlotId       String   @map("sport_league_competition_slot_id") @db.Uuid
+  sportLeagueCompetitionSlotId       String    @map("sport_league_competition_slot_id") @db.Uuid
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
-  sportLeagueSeasonCompetitionSlotId String   @map("sport_league_season_competition_slot_id") @db.Uuid
+  sportLeagueSeasonCompetitionSlotId String    @map("sport_league_season_competition_slot_id") @db.Uuid
   /// The Season slot's Season, so the seat's team is one of that Season's teams (#2053).
   /// Source: COPY (SportLeagueSeasonCompetitionSlot.sportLeagueSeasonId). Write: ONCE.
-  sportLeagueSeasonId                String   @map("sport_league_season_id") @db.Uuid
+  sportLeagueSeasonId                String    @map("sport_league_season_id") @db.Uuid
   /// The Season slot's Season competition, so a team's seat is one row per Season competition
   /// (10h.2c.5): the pair (Season, competition) goes through the table that holds it (#2335).
   /// Source: COPY (SportLeagueSeasonCompetitionSlot.sportLeagueSeasonCompetitionId). Write: ONCE.
-  sportLeagueSeasonCompetitionId     String   @map("sport_league_season_competition_id") @db.Uuid
+  sportLeagueSeasonCompetitionId     String    @map("sport_league_season_competition_id") @db.Uuid
   /// The Season slot is a test slot, whose seats are a test event's own: only real seats are held
   /// to one per team per Season competition (10h.2c.5).
   /// Source: COPY (SportLeagueSeasonCompetitionSlot.isTestData). Write: ONCE.
-  isTestData                         Boolean  @map("is_test_data")
+  isTestData                         Boolean   @map("is_test_data")
   /// The definition seat this is the Season's copy of.
   /// Source: FK (SportLeagueCompetitionSlotBracketSeat). Write: ONCE.
-  definitionSeatId                   String   @map("definition_seat_id") @db.Uuid
+  definitionSeatId                   String    @map("definition_seat_id") @db.Uuid
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.seedGroupId). Write: ONCE.
-  seedGroupId                        String   @map("seed_group_id") @db.Uuid
+  seedGroupId                        String    @map("seed_group_id") @db.Uuid
   /// The team's place in its seed group, from 1.
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.seed). Write: ONCE.
   seed                               Int
   /// The match of the slot the seat starts in, numbered in bracket order. Null, with the side, for
   /// a seat that waits out a reseeded slot's pairing (the NFL's 1 seeds).
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.matchNumber). Write: ONCE.
-  matchNumber                        Int?     @map("match_number")
+  matchNumber                        Int?      @map("match_number")
   /// Which side of that match the seat starts on (the side sense, never home or away).
   /// Source: COPY (SportLeagueCompetitionSlotBracketSeat.startingSideNumber). Write: ONCE.
-  startingSideNumber                 Int?     @map("starting_side_number")
+  startingSideNumber                 Int?      @map("starting_side_number")
   /// The Season team holding the seed this Season; null until a root admin sets it: the Season
   /// seat PUT (keyed in, or the set-bracket-seeds skill's paste) or the "Load seeds from provider"
   /// button. No sync sets it.
   /// Source: FK (SportLeagueSeasonTeam; ADMIN, Season seat PUT | ADMIN, the provider seed load). Write: UPDATED.
-  seasonTeamId                       String?  @map("season_team_id") @db.Uuid
-  createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  seasonTeamId                       String?   @map("season_team_id") @db.Uuid
+  /// When the seat's team was set in the real world (#2182, 10h.2d): the bracket's announcement
+  /// (Selection Sunday). The seat PUT states it for a past Season's seats (the test data file
+  /// carries the date); otherwise it is the time of the write. Null while the seat holds no team;
+  /// the same team written again keeps it. The sides built from the seat take it.
+  /// Source: ADMIN (Season seat PUT, or the time of that write). Write: UPDATED.
+  teamSetAt                          DateTime? @map("team_set_at") @db.Timestamptz
+  createdAt                          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   /// Through the Season, the definition slot, the Season competition and the test flag, so the
   /// Season slot is one of that definition's in the seat's Season, and the seat's copies of its
@@ -4762,17 +4796,24 @@ model ProviderSyncFinding {
   sportEventId          String?                           @map("sport_event_id") @db.Uuid
   /// Source: FK (Provider). Write: ONCE.
   providerId            String?                           @map("provider_id") @db.Uuid
-  /// The finding's subject value. Part of the subject. Mostly what the feed sent that nothing maps
-  /// (a participant id); for PLAYER_RATING_HISTORY_MISSING, our own team participant's id; null for
-  /// kinds about our own rows (bracket seats, slot status, tiebreaker, lifecycle).
-  /// PENDING REFACTOR #2347: feed values only; our own subjects move to participantId and seasonSlotId. Do not copy or extend.
-  /// Source: FEED (the unmapped value as sent) | SYSTEM (our own subject's id where the finding is about our rows: the team participant for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
+  /// What the feed sent that nothing maps (a participant id, a tournament name, a game id). Part
+  /// of the subject; null for kinds about our own rows, which name them by participantId or
+  /// seasonSlotId.
+  /// Source: FEED (the unmapped value as sent). Write: ONCE.
   providerValue         String?                           @map("provider_value") @db.VarChar(255)
-  /// The name for that value: the feed's own, or our team's name for PLAYER_RATING_HISTORY_MISSING.
-  /// Not part of the subject.
-  /// PENDING REFACTOR #2347: the feed's name only. Do not copy or extend.
-  /// Source: FEED (the provider's name for the value) | SYSTEM (our own subject's name where the finding is about our rows: the team for PLAYER_RATING_HISTORY_MISSING). Write: ONCE.
+  /// The feed's own name for that value, when it sent one. Not part of the subject.
+  /// Source: FEED (the provider's name for the value). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
+  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING finding
+  /// (#2347). Part of the subject; null for every kind that does not declare it
+  /// (`providerSyncFindingSubjectColumns`).
+  /// Source: FK (Participant). Write: ONCE.
+  participantId         String?                           @map("participant_id") @db.Uuid
+  /// Our own Season slot the finding is about: TIEBREAKER_GAME_REPLACED and
+  /// SLOT_CHANGED_AFTER_COMPLETED (#2347). Part of the subject; null for every kind that does not
+  /// declare it.
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId          String?                           @map("season_slot_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
   /// Source: SYSTEM (the sync that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
@@ -4802,15 +4843,21 @@ model ProviderSyncFinding {
   provider        Provider?        @relation(fields: [providerId], references: [id], onDelete: Cascade)
   syncRun         ProviderSyncRun? @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
   statusChangedBy User?            @relation("SyncFindingStatusChangedBy", fields: [statusChangedByUserId], references: [id], onDelete: SetNull)
+  /// Scoped to the finding's league: the team is one of its league's participants (#2332).
+  participant     Participant?                       @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_participant_id_fkey")
+  /// Scoped to the finding's league: the slot is one of its league's Season slots (#2332).
+  seasonSlot      SportLeagueSeasonCompetitionSlot?  @relation(fields: [sportLeagueId, seasonSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_season_slot_id_fkey")
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, syncKind], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])
   @@index([providerId])
   @@index([syncRunId])
+  @@index([participantId])
+  @@index([seasonSlotId])
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.
   @@index([status, statusChangedAt])

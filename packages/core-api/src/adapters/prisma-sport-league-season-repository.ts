@@ -181,6 +181,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         windowStartsAt: true,
         windowEndsAt: true,
         windowStatus: true,
+        status: true,
         eventSlot: { select: { sportEventId: true } },
         providerLinks: { where: { sportLeagueProviderMappingId }, select: { providerValue: true } },
         // The games a root admin confirmed on the slot (#2349): a game with no code is placed only so.
@@ -188,6 +189,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         definition: {
           select: {
             key: true,
+            matchFormat: true,
             providerMappings: {
               where: { sportLeagueProviderMappingId, matchType: { in: [PrismaSlotProviderMatchType.PROVIDER_CODE, ...WINDOW_MATCH_TYPES] } },
               select: { matchType: true, providerValue: true },
@@ -218,6 +220,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         confirmedGameIds: new Set(row.placedGames.map((game) => game.externalId)),
         startsAt: row.startsAt,
         endsAt: row.endsAt,
+        status: row.status,
+        matchFormat: row.definition.matchFormat,
         placedByWindow: byWindow,
         restOfPhase: mappings.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.REST_OF_PHASE),
         // The database check sets the three window columns together.

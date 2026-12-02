@@ -310,6 +310,11 @@ export interface ProviderPlayerGameStats {
   playerExternalId: string;
   /** The player's name as the feed sends it with the line, for a finding about them; null where it sends none. */
   playerName: string | null;
+  /**
+   * The provider's id for the team the player played for in this game (#2340): it places the line
+   * on that team's side when the player's line is first written. Null where the feed names none.
+   */
+  teamExternalId: string | null;
   /** Each stat the feed sent a value for; a stat it left out or sent empty is not here. */
   stats: ReadonlyArray<{ stat: SportStat; value: number }>;
 }

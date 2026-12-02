@@ -21,7 +21,7 @@ import {
   rateLeagueOnScoresWrittenHandler,
   rateLeagueOnSlotCompletedHandler,
 } from '../player-ratings/rate-league-players-job';
-import { settleFinishedEventContestsHandler } from '../contests/settle-sport-event-job-requests';
+import { settleFinishedSlotContestsHandler } from '../contests/settle-slot-job-requests';
 import {
   tellLeagueContestReopenedHandler,
   tellLeagueContestSettledHandler,
@@ -50,7 +50,6 @@ import type { DomainEventHandlerMap } from './domain-event-handler';
 export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_STATUS_CHANGED]: [
     activateEventContestsHandler,
-    settleFinishedEventContestsHandler,
     tellLeaguesEventCancelledHandler,
     rebuildEventLeaderboardsHandler,
     releasedEventStatusHandler,
@@ -77,8 +76,9 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.GAMES_POSTPONED_OR_MOVED]: [voidUnplayedGamePicksHandler],
   // The entries that guessed a replaced tiebreaker game are told; their guess stays (#2016).
   [DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED]: [tellTiebreakerGameChangedHandler],
-  // A completed slot's Games join the rating windows (#2028).
-  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, closeSeasonChampionshipYearsHandler, rateLeagueOnSlotCompletedHandler],
+  // A completed slot's Games join the rating windows (#2028). A finished slot settles the contests
+  // covering it (18.A), after they go live, so each is told it went live before it is told it finished.
+  [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, settleFinishedSlotContestsHandler, closeSeasonChampionshipYearsHandler, rateLeagueOnSlotCompletedHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],
