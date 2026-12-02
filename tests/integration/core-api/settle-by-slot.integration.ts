@@ -95,7 +95,7 @@ describe('a contest settles when a covered slot finishes, not when its event doe
 
 /** The app's Match result writer, as the sync's game scores and a root admin's test results reach it. */
 function matchResults() {
-  return createMatchResultService(getAppPrisma(), testDomainEvents(), { activateContestsPastCutoff: () => Promise.resolve() }, integrationSyncFindings());
+  return createMatchResultService(getAppPrisma(), testDomainEvents(), { activateContestsPastCutoff: () => Promise.resolve(0) }, integrationSyncFindings());
 }
 
 describe('a result corrected after its slot completed (18.B)', () => {
