@@ -205,6 +205,7 @@ enum PrismaEmailTemplateKey {
   EMAIL_CHANGED
   LEAGUE_PLAN_PREVIEW_ENDING
   CONTEST_REOPENED
+  CONTEST_RESULTS_CORRECTED
 }
 
 enum PrismaEmailMessageStatus {
@@ -246,6 +247,9 @@ enum PrismaBackgroundJobType {
   BACKFILL_RATING_BOX_SCORES
   SETTLE_SLOT_CONTESTS
   SETTLE_CONTEST
+  RESETTLE_SLOT_CONTESTS
+  RESETTLE_CONTEST
+  CONTEST_RESULTS_CORRECTED_EMAILS
 }
 
 enum PrismaBackgroundJobStatus {
@@ -750,6 +754,7 @@ model User {
   runtimeConfigsUpdated    PlatformRuntimeConfig[]            @relation("PlatformRuntimeConfigUpdatedBy")
   runtimeConfigChanges     PlatformRuntimeConfigHistory[]     @relation("PlatformRuntimeConfigChangedBy")
   ownerReplacementInvites  SquadOwnerInvitation[]             @relation("SquadOwnerReplacementFor")
+  seasonSlotsResettled SeasonSlotResettle[]
 
   @@index([isRootAdmin, isActive])
   /// Trigram indexes serve the root admin user search, a substring match on each column (#1180).
@@ -2004,6 +2009,7 @@ model Contest {
   @@index([nextReminderAt])
   @@index([platformScoringProfileId])
   @@map("contests")
+  resettles SeasonSlotResettleContest[]
 }
 
 /// One sports league's season-long points race in a league (#841): "2026 PGA Tour Cup". Made when
@@ -2143,6 +2149,52 @@ model LeagueYearReview {
   @@unique([leagueId, championshipYear])
   @@index([sentByUserId])
   @@map("league_year_reviews")
+}
+
+/// A root admin's Re-settle of one Season slot (18.B, ADR 0013): a result in the slot was corrected
+/// after it completed, so every contest covering it is settled again from its results as they now
+/// stand. The record of who corrected which slot and when; its contests are its rows in
+/// `SeasonSlotResettleContest`. Each Re-settle is its own row: a slot can be corrected more than once.
+/// Definitive for: that a Season slot was re-settled, by whom and when.
+model SeasonSlotResettle {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId      String   @map("season_slot_id") @db.Uuid
+  /// The root admin who re-settled it; null once their account is gone.
+  /// Source: FK (User). Write: ONCE.
+  resettledByUserId String?  @map("resettled_by_user_id") @db.Uuid
+  /// Source: SYSTEM. Write: ONCE.
+  resettledAt       DateTime @map("resettled_at") @db.Timestamptz
+
+  seasonSlot  SportLeagueSeasonCompetitionSlot @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
+  resettledBy User?                            @relation(fields: [resettledByUserId], references: [id], onDelete: SetNull)
+  contests    SeasonSlotResettleContest[]
+
+  @@index([seasonSlotId])
+  @@index([resettledByUserId])
+  @@map("season_slot_resettles")
+}
+
+/// One contest a Re-settle settles again (18.B): every contest covering the slot but those in a
+/// championship year already closed. Its job sets `settledAt` once the contest is settled again;
+/// the slot's findings resolve once every row of the Re-settle has one.
+/// Definitive for: which contests a Re-settle changed, and when each was settled again.
+model SeasonSlotResettleContest {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SeasonSlotResettle). Write: ONCE.
+  seasonSlotResettleId String    @map("season_slot_resettle_id") @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
+  contestId            String    @map("contest_id") @db.Uuid
+  /// When its re-settle job settled the contest again; null until then.
+  /// Source: SYSTEM. Write: ONCE.
+  settledAt            DateTime? @map("settled_at") @db.Timestamptz
+
+  resettle SeasonSlotResettle @relation(fields: [seasonSlotResettleId], references: [id], onDelete: Cascade)
+  contest  Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@unique([seasonSlotResettleId, contestId])
+  @@index([contestId])
+  @@map("season_slot_resettle_contests")
 }
 
 /// A league's closed championship year (#2021, plan §9c): written once, when every Season of that
@@ -4568,6 +4620,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
   @@map("sport_league_season_competition_slots")
+  resettles         SeasonSlotResettle[]
 }
 
 /// One seat of a Season slot's bracket (#2182): the Season's copy of a definition seat, made with

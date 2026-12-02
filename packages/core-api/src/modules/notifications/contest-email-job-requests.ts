@@ -60,6 +60,15 @@ export const ContestReopenedEmailsJobPayloadSchema = z.object({
 });
 export type ContestReopenedEmailsJobPayload = z.infer<typeof ContestReopenedEmailsJobPayloadSchema>;
 
+export const ContestResultsCorrectedEmailsJobPayloadSchema = z.object({
+  contestId: z.string().min(1),
+  /** The Season slot re-settled, which the email names. */
+  seasonSlotId: z.string().min(1),
+  /** The Re-settle that corrected the contest: the email goes once per contest and Re-settle. */
+  seasonSlotResettleId: z.string().min(1),
+});
+export type ContestResultsCorrectedEmailsJobPayload = z.infer<typeof ContestResultsCorrectedEmailsJobPayloadSchema>;
+
 /** Builds the jobs a contest's move writes in its transaction. */
 export type ContestEmailJobRequests = Pick<BackgroundJobQueue, 'request'>;
 
@@ -242,4 +251,18 @@ export const tellLeagueContestSettledHandler: DomainEventHandler<typeof DomainEv
   queues: [BackgroundJobType.CONTEST_SETTLED_EMAILS],
   when: (event) => event.to === ContestStatus.COMPLETED,
   jobs: (event, { queue }) => [contestSettledEmailsJob(queue, event.contest.id)],
+};
+
+/**
+ * "Results corrected" (18.B): a Re-settle settled the contest again, so its league's commissioners
+ * are told. Its dedupe key is the contest and the Re-settle: a retry of the write queues one job.
+ */
+export const tellCommissionersResultsCorrectedHandler: DomainEventHandler<typeof DomainEventType.CONTEST_RESULTS_CORRECTED> = {
+  key: 'tell-commissioners-results-corrected',
+  queues: [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS],
+  jobs: (event, { queue }) => [queue.request(
+    BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS,
+    { contestId: event.contestId, seasonSlotId: event.seasonSlotId, seasonSlotResettleId: event.seasonSlotResettleId },
+    { dedupeKey: `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:${event.contestId}:${event.seasonSlotResettleId}` },
+  )],
 };

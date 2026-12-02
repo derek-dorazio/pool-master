@@ -260,3 +260,4 @@ export type {
   RatingWindowSide,
   RatingWrite,
 } from './player-rating-ports';
+export type { ResettleCandidate, ResettleContestRow, SeasonSlotResettleRepository } from './season-slot-resettle-ports';

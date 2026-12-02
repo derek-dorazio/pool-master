@@ -57,6 +57,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
         providerValue: providerValueWhere(filter),
         syncKind: filter.syncKind,
         ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
+        seasonSlotId: filter.seasonSlotId,
       },
       data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
     });

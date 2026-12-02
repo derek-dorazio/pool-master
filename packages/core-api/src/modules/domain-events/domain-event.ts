@@ -97,6 +97,16 @@ export const DomainEventType = {
    * stat rows but no scores under the league's composite. Said by `PlayerRatingService`.
    */
   PLAYER_RATINGS_WRITTEN: 'PLAYER_RATINGS_WRITTEN',
+  /**
+   * A root admin re-settled a Season slot whose results were corrected after it completed (18.B),
+   * naming the Re-settle recorded. Said by `SlotResettleService`.
+   */
+  SEASON_SLOT_RESETTLE_REQUESTED: 'SEASON_SLOT_RESETTLE_REQUESTED',
+  /**
+   * A Re-settle settled one contest again (18.B): its standings, totals and finishes may have
+   * changed. Said by `SlotResettleService` with the contest's re-settle marked done.
+   */
+  CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -282,7 +292,26 @@ export interface PlayerRatingsWritten {
   missingHistoryProviderCode: ProviderCode | null;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten;
+/** A root admin re-settled a Season slot (18.B). */
+export interface SeasonSlotResettleRequested {
+  type: typeof DomainEventType.SEASON_SLOT_RESETTLE_REQUESTED;
+  seasonSlotResettleId: string;
+  seasonSlotId: string;
+  /** The event the slot is played in, which the jobs' records are scoped to. */
+  sportEventId: string;
+}
+
+/** A Re-settle settled one contest again (18.B). */
+export interface ContestResultsCorrected {
+  type: typeof DomainEventType.CONTEST_RESULTS_CORRECTED;
+  contestId: string;
+  /** The Season slot re-settled, which the commissioners' email names. */
+  seasonSlotId: string;
+  /** The Re-settle that corrected it: one "Results corrected" email per contest and Re-settle. */
+  seasonSlotResettleId: string;
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonSlotsRescheduled | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | SeasonSlotResettleRequested | ContestResultsCorrected;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

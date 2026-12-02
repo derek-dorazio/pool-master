@@ -187,6 +187,17 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
 };
 
 /**
+ * The findings a root admin's Re-settle of their Season slot corrects (18.B, ADR 0013): a slot
+ * changed after it completed, a box score or a Match result changed after settlement. Re-settle
+ * resolves every open one naming the slot.
+ */
+export const RESETTLE_FINDING_KINDS = [
+  ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
+  ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
+  ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
+] as const satisfies readonly ProviderSyncFindingKind[];
+
+/**
  * Why a raise's own-row subject does not fit its kind, or null when it does: it leaves out a
  * column its kind declares, or sets one its kind does not.
  */

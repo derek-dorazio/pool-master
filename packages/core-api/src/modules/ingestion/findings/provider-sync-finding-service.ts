@@ -16,6 +16,7 @@ import {
   providerCodeOfSourceId,
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
+  RESETTLE_FINDING_KINDS,
   type ProviderSettings,
   type ProviderSyncFinding,
   type ProviderSyncFindingRaise,
@@ -340,6 +341,19 @@ export class ProviderSyncFindingService {
    */
   async resolveOfEvent(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }): Promise<number> {
     return this.deps.repository.resolveOpen({ kind: input.kind, sportLeagueId: input.sportLeagueId, sportEventId: input.sportEventId }, this.now());
+  }
+
+  /**
+   * A root admin's Re-settle of a Season slot finished (18.B): every OPEN finding naming the slot
+   * that a Re-settle corrects resolves, one statement per kind. Returns how many did.
+   */
+  async resolveResettledSlot(seasonSlotId: string): Promise<number> {
+    let resolved = 0;
+    for (const kind of RESETTLE_FINDING_KINDS) {
+      // poolmaster-allow-query-in-loop: the three kinds a Re-settle corrects
+      resolved += await this.deps.repository.resolveOpen({ kind, seasonSlotId }, this.now());
+    }
+    return resolved;
   }
 
   /**

@@ -10,11 +10,13 @@ import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests'
 import {
   ContestEventChangedEmailsJobPayloadSchema,
   ContestReopenedEmailsJobPayloadSchema,
+  ContestResultsCorrectedEmailsJobPayloadSchema,
   ContestSettledEmailsJobPayloadSchema,
   ContestStartedEmailsJobPayloadSchema,
 } from '../notifications/contest-email-job-requests';
 import { SettleContestJobPayloadSchema, SettleSlotContestsJobPayloadSchema } from '../contests/settle-slot-job-requests';
 import { SettleGameContestsJobPayloadSchema } from '../contests/settle-game-job-requests';
+import { ResettleContestJobPayloadSchema, ResettleSlotContestsJobPayloadSchema } from '../events/slot-resettle-job-requests';
 import { LeaderboardRebuildSubject, RebuildLeaderboardsJobPayloadSchema } from '../contests/leaderboard-rebuild-job-requests';
 import { ReleaseSportEventJobPayloadSchema } from '../events/release-sport-event-job';
 import { SyncEventGamesAndTiersJobPayloadSchema } from '../events/synced-field-follow-up-job';
@@ -39,6 +41,9 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CONTEST_REOPENED_EMAILS]: ContestReopenedEmailsJobPayloadSchema,
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: SettleSlotContestsJobPayloadSchema,
   [BackgroundJobType.SETTLE_CONTEST]: SettleContestJobPayloadSchema,
+  [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: ResettleSlotContestsJobPayloadSchema,
+  [BackgroundJobType.RESETTLE_CONTEST]: ResettleContestJobPayloadSchema,
+  [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: ContestResultsCorrectedEmailsJobPayloadSchema,
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: SettleGameContestsJobPayloadSchema,
   [BackgroundJobType.REBUILD_LEADERBOARDS]: RebuildLeaderboardsJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: SyncLeagueEventsJobPayloadSchema,
@@ -82,6 +87,9 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   // A contest may cover several events, so the job names none.
   [BackgroundJobType.SETTLE_CONTEST]: () => ({}),
+  [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.RESETTLE_CONTEST]: () => ({}),
+  [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: () => ({}),
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REBUILD_LEADERBOARDS]: ({ subject, id }) => (subject === LeaderboardRebuildSubject.EVENT ? { sportEventId: id } : {}),
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ({ sportEventId }) => ({ sportEventId }),

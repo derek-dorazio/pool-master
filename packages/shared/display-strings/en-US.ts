@@ -771,6 +771,7 @@ export const enUS = {
       CONTEST_EXPANDED: 'Contest expanded',
       LEAGUE_PLAN_PREVIEW_ENDING: 'Premium preview period ending',
       CONTEST_REOPENED: 'Event postponed, picks open again',
+      CONTEST_RESULTS_CORRECTED: 'Results corrected',
     },
     EmailAudience: {
       MEMBERS: 'Members',
@@ -803,6 +804,9 @@ export const enUS = {
       CONTEST_REOPENED_EMAILS: 'Event postponed, picks open again',
       SETTLE_SLOT_CONTESTS: 'Settle a slot\'s contests',
       SETTLE_CONTEST: 'Settle contest',
+      RESETTLE_SLOT_CONTESTS: 'Re-settle a slot\'s contests',
+      RESETTLE_CONTEST: 'Re-settle contest',
+      CONTEST_RESULTS_CORRECTED_EMAILS: 'Results corrected',
       SETTLE_GAME_CONTESTS: 'Settle game contests',
       REBUILD_LEADERBOARDS: 'Rebuild leaderboards',
       SYNC_LEAGUE_EVENTS: 'Event list',

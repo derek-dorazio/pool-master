@@ -177,6 +177,7 @@ export const EmailConfigSchema = z.object({
     CONTEST_RESULTS: templateSwitch,
     CONTEST_EVENT_CHANGED: templateSwitch,
     CONTEST_REOPENED: templateSwitch,
+    CONTEST_RESULTS_CORRECTED: templateSwitch,
     EVENT_COMING_UP: templateSwitch,
     EVENT_READY_FOR_CONTESTS: templateSwitch,
     EVENT_WEEKLY_DIGEST: templateSwitch,

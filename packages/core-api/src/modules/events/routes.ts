@@ -41,6 +41,7 @@ import type { LeaderboardRebuilds } from '../contests/leaderboard-snapshots';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import { PublicReadPath } from '../../core/public-cache';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
+import type { SlotResettleService } from './slot-resettle-service';
 import type { SlotStatusService } from './slot-status-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
@@ -66,6 +67,8 @@ export interface EventsModuleOptions {
   slotTiebreakers: Pick<SlotTiebreakerService, 'listSlotTiebreakers' | 'chooseTiebreakerGame'>;
   /** A root admin's slot status (#2013), on the app's one slot status service. */
   slotStatuses: Pick<SlotStatusService, 'setSlotStatus'>;
+  /** A root admin's Re-settle of a slot (18.B), on the app's one settlement and findings. */
+  slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
   /** The app's findings, for the event services the module builds when none are passed. */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>;
 }
@@ -131,6 +134,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     }),
     slotTiebreakers: opts.slotTiebreakers,
     slotStatuses: opts.slotStatuses,
+    slotResettles: opts.slotResettles,
     slotGames: new SeasonSlotGamesService({
       seasons: new PrismaSportLeagueSeasonRepository(prisma),
       seasonSchedule: new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
@@ -836,6 +840,46 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SportEventResponse'), ...errors(400, 401, 403, 404, 409) },
     },
     handler: handler.setEventSlotStatus,
+  });
+
+  const RESETTLE_PARAMS = {
+    type: 'object',
+    required: ['eventId', 'seasonSlotId'],
+    properties: { eventId: uuid, seasonSlotId: uuid },
+  } as const;
+
+  fastify.get('/:eventId/slots/:seasonSlotId/resettle', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Preview a slot\'s Re-settle',
+      description: 'The contests a Re-settle of one of the event\'s slots would reach (18.B), for the root admin\'s confirm: every contest covering the slot but a draft, '
+        + 'each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. '
+        + '404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only.',
+      operationId: 'previewEventSlotResettle',
+      params: RESETTLE_PARAMS,
+      response: { 200: schemaRef('SlotResettleResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.previewEventSlotResettle,
+  });
+
+  fastify.post('/:eventId/slots/:seasonSlotId/resettle', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Re-settle a slot',
+      description: 'A root admin re-settles one of the event\'s COMPLETED slots after a result in it was corrected (18.B, ADR 0013): every contest covering it is settled again '
+        + 'from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, '
+        + 'and its league\'s commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). '
+        + 'The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, '
+        + 'the slot\'s open findings that Re-settle corrects resolve. The answer lists the contests it reaches. '
+        + '404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, '
+        + 'and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only.',
+      operationId: 'resettleEventSlot',
+      params: RESETTLE_PARAMS,
+      response: { 200: schemaRef('SlotResettleResponse'), ...errors(401, 403, 404, 409) },
+    },
+    handler: handler.resettleEventSlot,
   });
 
   fastify.patch('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber', {

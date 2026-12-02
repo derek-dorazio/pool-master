@@ -99,7 +99,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
-  championship: Pick<ChampionshipService, 'recordContest'>;
+  championship: Pick<ChampionshipService, 'recordContest' | 'correctContest'>;
   /**
    * What follows settlement's writes: a contest's completion queues its final results email job
    * and its boards' rebuild (#845 F1, F2, #1387, #1949, #1973), and a slot's frozen standings
@@ -191,15 +191,58 @@ export class ContestSettlementService {
    * Idempotent: a slot settles once, so a retry after a failure part way settles only the rest.
    */
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
-    const none = { contestId, ...NOTHING_SETTLED };
     const contest = await this.deps.contests.findById(contestId);
-    if (!contest || NOT_SETTLED.includes(contest.status) || contest.contestType === ContestType.SQUARES) return none;
+    if (!contest || NOT_SETTLED.includes(contest.status) || contest.contestType === ContestType.SQUARES) return { contestId, ...NOTHING_SETTLED };
+    return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
+  }
+
+  /**
+   * Re-settles one contest on a Season slot a root admin corrected (18.B, ADR 0013): the slot's
+   * frozen standings are written again from its results as they now stand, through the same path
+   * that settled them, and so are the contest's totals and its championship finishes once it has
+   * gone final; its other slots keep theirs. A completed contest stays COMPLETED. A squares contest
+   * is settled again on its one Game. A DRAFT is never settled.
+   */
+  async resettleContest(contestId: string, input: { seasonSlotId: string; settleAt: Date }): Promise<ContestSettlementSummary> {
+    const contest = await this.deps.contests.findById(contestId);
+    if (!contest || contest.status === ContestStatus.DRAFT) return { contestId, ...NOTHING_SETTLED };
+    if (contest.contestType === ContestType.SQUARES) return this.resettleSquares(contest, input.settleAt);
+    return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
+  }
+
+  /** A squares contest settled again on its Game (18.B): its winners and standings as its scores now stand. */
+  private async resettleSquares(contest: Contest, settleAt: Date): Promise<ContestSettlementSummary> {
+    const none = { contestId: contest.id, ...NOTHING_SETTLED };
+    const sportEventId = contest.coveredSlots.find(isPlayedSlot)?.sportEventId;
+    const sportEvent = sportEventId === undefined ? null : await this.deps.sportEvents.findById(sportEventId);
+    if (sportEvent === null) return none;
+    const reads = this.sharedReads([sportEvent]);
+    const game = (await reads.matches.findBySportEvent(sportEvent.id)).find((candidate) => candidate.id === contest.squaresGame?.sportEventRoundMatchId);
+    if (game === undefined || !isMatchDecided(game.status)) {
+      this.logger.info({ contestId: contest.id, sportEventId: sportEvent.id, status: game?.status ?? null }, 'Skipped re-settling a squares contest because its game is not decided');
+      return none;
+    }
+    const settled = await this.settleSquaresContest(reads, contest, sportEvent, settleAt);
+    return { contestId: contest.id, slotsSettled: 1, ...settled };
+  }
+
+  /**
+   * Settles one contest as its covered slots stand: the finished slots with no frozen standings
+   * yet, and on a re-settle the corrected slot whatever it holds (18.B).
+   */
+  private async settle(contest: Contest, input: { settleAt: Date; resettleSeasonSlotId: string | null }): Promise<ContestSettlementSummary> {
+    const contestId = contest.id;
+    const none = { contestId, ...NOTHING_SETTLED };
+    // Squares settle on their Game (`settleFinishedGame`, `resettleSquares`), never by slot.
+    const { contestType } = contest;
+    if (contestType === ContestType.SQUARES) return none;
     const finished = contest.coveredSlots.filter((slot) => isSlotStatusSettled(slot.status));
     if (finished.length === 0) return none;
     const counted = finished.filter((slot) => isSlotCounted(slot.status));
-    // A slot whose standings are already frozen keeps them: read for all of them at once.
+    // A slot whose standings are already frozen keeps them, but the slot a root admin re-settles:
+    // read for all of them at once.
     const frozen = await this.deps.slotStandings.findSlotsSettled(counted.map((slot) => ({ contestId, contestSeasonSlotId: frozenSlotOf(contest, slot) })));
-    const toSettle = counted.filter(isPlayedSlot).filter((slot) => !frozen.has(frozenSlotOf(contest, slot)));
+    const toSettle = counted.filter(isPlayedSlot).filter((slot) => slot.seasonSlotId === input.resettleSeasonSlotId || !frozen.has(frozenSlotOf(contest, slot)));
     const eventIds = [...new Set(contest.coveredSlots.filter(isPlayedSlot).map((slot) => slot.sportEventId))];
     const events = await this.deps.sportEvents.findByIds(eventIds);
     const reads = this.sharedReads(events);
@@ -221,7 +264,7 @@ export class ContestSettlementService {
       settleAt: input.settleAt,
       rebuildOf: (sportEventId) => rebuild.jobsFor([sportEventId]),
     };
-    const settled = await this.settleByType(run, contest.contestType);
+    const settled = await this.settleByType(run, contestType);
     // The standings writes have committed: wake the runner for the rebuild they carried.
     if (settled.slotsSettled > 0) rebuild.queued();
     this.logger.info({
@@ -596,6 +639,12 @@ export class ContestSettlementService {
   private async complete(contest: Contest, completedAt: Date): Promise<boolean> {
     const final = await readFinalStandings(this.deps, contest);
     const ranked = final.entries.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
+    // Only a re-settle (18.B) reaches a contest already final: its finishes are written again, and
+    // it stays COMPLETED, its final results told once.
+    if (contest.status === ContestStatus.COMPLETED) {
+      await this.deps.championship.correctContest(contest, completedAt, ranked);
+      return false;
+    }
     await this.deps.championship.recordContest(contest, completedAt, ranked);
     // Its handler tells the league F1 or F2, the final results, by a job written with the move.
     return this.contestLifecycle.transition(contest.id, {
