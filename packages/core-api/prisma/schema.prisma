@@ -1857,12 +1857,11 @@ model SportLeagueSeasonTeam {
   participantId       String   @map("participant_id") @db.Uuid
   /// PENDING REFACTOR #2336: conference becomes optional, so a league with no conferences has Season
   /// team rows. Do not copy or extend.
-  /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping) | ADMIN
-  /// (the Season team PUT, for a league the team sync does not fill; the next team sync wins). Write: SYNCED.
+  /// The Season team PUT sets it for a league the team sync does not fill (test data); on a synced league the next team sync wins.
+  /// Source: FEED (the team's conference, through SportLeagueConferenceProviderMapping) | ADMIN (the Season team PUT). Write: SYNCED.
   conferenceId        String   @map("conference_id") @db.Uuid
   /// Null where the conference has no divisions, or the feed names none.
-  /// Source: FEED (the team's division, through SportLeagueConferenceDivisionProviderMapping) | ADMIN
-  /// (the Season team PUT; the next team sync wins). Write: SYNCED.
+  /// Source: FEED (the team's division, through SportLeagueConferenceDivisionProviderMapping) | ADMIN (the Season team PUT). Write: SYNCED.
   divisionId          String?  @map("division_id") @db.Uuid
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
