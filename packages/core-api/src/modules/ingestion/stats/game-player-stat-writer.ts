@@ -228,6 +228,7 @@ function statsChangedAfterSettlementFinding(sportLeagueId: string, game: StatGam
     severity: ProviderSyncFindingSeverity.WARNING,
     sportLeagueId,
     sportEventId: game.sportEventId,
+    seasonSlotId: game.seasonSlotId,
     providerValue: game.providerGameId,
     providerValueName: null,
   };

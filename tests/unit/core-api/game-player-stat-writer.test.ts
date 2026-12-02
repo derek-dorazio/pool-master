@@ -33,6 +33,7 @@ function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS
     sportLeagueId: 'league-nfl',
     sportLeagueSeasonId: SEASON,
     providerGameId,
+    seasonSlotId: 'slot-week-12',
     sides: [
       { sportEventRoundMatchSideId: `side-1-${id}`, participantId: home },
       { sportEventRoundMatchSideId: `side-2-${id}`, participantId: away },
@@ -258,7 +259,7 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.rows.filter((row) => row.sportEventRoundMatchGameId === 'game-1')).toHaveLength(3);
   });
 
-  it('still writes a changed box score of a Game a settled player-pick contest covers, raising one STATS_CHANGED_AFTER_SETTLEMENT warning for that Game', async () => {
+  it('still writes a changed box score of a Game a settled player-pick contest covers, raising one STATS_CHANGED_AFTER_SETTLEMENT warning for that Game, naming its Season slot', async () => {
     const { stats, raised, write, collected } = harness();
     const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, true), week[1]];
     await write(settled, box);
@@ -274,6 +275,7 @@ describe('GamePlayerStatWriter', () => {
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: 'league-nfl',
       sportEventId: 'event-week-12',
+      seasonSlotId: 'slot-week-12',
       providerValue: '7001',
       providerValueName: null,
     }]);

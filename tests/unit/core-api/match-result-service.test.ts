@@ -1,9 +1,9 @@
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { BackgroundJobType, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSide, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSide, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
-import { MatchResultService, describeScoreProblem, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -14,6 +14,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { bracketRoundSlots } from '../../support/round-slots';
+import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 
 // The admin's match results against an in-memory store (#699): what a result saves (the winner,
 // the next match's side, every team's standing), what it refuses, and the correction lock. The
@@ -28,8 +29,8 @@ const AS_OF = new Date('2027-03-19T04:00:00.000Z');
 class HomeAwayResults {
   private readonly service: MatchResultService;
 
-  constructor(deps: ConstructorParameters<typeof MatchResultService>[0]) {
-    this.service = new MatchResultService(deps);
+  constructor(deps: Omit<MatchResultServiceDeps, 'slots' | 'findings'> & Partial<Pick<MatchResultServiceDeps, 'slots' | 'findings'>>) {
+    this.service = new MatchResultService({ ...NO_SETTLED_SLOTS, ...deps });
   }
 
   async recordResult(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
@@ -188,6 +189,52 @@ describe('MatchResultService.recordResult', () => {
     const final = bracket.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }));
     expect(final?.sides.map((side) => side.teamSetAt)).toEqual([null, later]);
     expect(store.matchRows.find((match) => match.id === final?.id)?.sides.map((side) => side.teamSetAt)).toEqual([null, later]);
+  });
+
+  it('raises RESULT_CHANGED_AFTER_SETTLEMENT for the match\'s slot when a score is corrected on a final match whose slot has completed, and stores the correction', async () => {
+    const { store, event } = await setup();
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+    const raised: unknown[] = [];
+    const service = new HomeAwayResults({
+      domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
+      slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueId: event.sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+      findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+    });
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
+    expect(raised).toEqual([]);
+
+    const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { ...awayWins, awayScore: 81 });
+
+    expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ winnerSide: MatchSide.AWAY, awayScore: 81 });
+    expect(raised).toEqual([{
+      kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: event.sportLeagueId,
+      sportEventId: event.id,
+      providerId: null,
+      providerValue: null,
+      providerValueName: null,
+      seasonSlotId: first.slot.seasonSlotId,
+    }]);
+  });
+
+  it('raises nothing when a final match\'s result is saved again unchanged, or corrected while its slot is still being played', async () => {
+    const { store, event } = await setup();
+    const first = expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })), 'match 1');
+    let slotStatus: SeasonSlotStatus = SeasonSlotStatus.COMPLETED;
+    const raised: unknown[] = [];
+    const service = new HomeAwayResults({
+      domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF,
+      slots: { findBySportEvent: () => Promise.resolve([{ seasonSlotId: first.slot.seasonSlotId, sportLeagueId: event.sportLeagueId, status: slotStatus, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }]) },
+      findings: { raise: (raises) => { raised.push(...raises); return Promise.resolve(); } },
+    });
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
+
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins);
+    slotStatus = SeasonSlotStatus.IN_PROGRESS;
+    await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { ...awayWins, awayScore: 81 });
+
+    expect(raised).toEqual([]);
   });
 
   it('records when the result came in, and moves it with a correction (#1889)', async () => {
@@ -1057,7 +1104,7 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
     const setUp = await week();
     const first = expectDefined(setUp.store.matchRows.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 })));
     first.games = [];
-    const bySide = new MatchResultService({ domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: setUp.store.sportEventRepo(), matches: setUp.store.matchRepo(), now: () => AS_OF });
+    const bySide = new MatchResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: setUp.store.sportEventRepo(), matches: setUp.store.matchRepo(), now: () => AS_OF });
     return { ...setUp, first, bySide };
   }
 
@@ -1080,7 +1127,7 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
 
   it('leaves a side\'s Game 1 score as it was when a walkover names no side\'s score', async () => {
     const { store, event } = await week();
-    const bySide = new MatchResultService({ domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
+    const bySide = new MatchResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
 
     const after = await bySide.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 2, sides: [], ending: MatchEnding.WALKOVER });
 
@@ -1090,7 +1137,7 @@ describe('MatchResultService on matches missing a Game or a side (#2046)', () =>
 
   it('counts a side a period score leaves out as 0 at the end of that period', async () => {
     const { store, event } = await week();
-    const bySide = new MatchResultService({ domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
+    const bySide = new MatchResultService({ ...NO_SETTLED_SLOTS, domainEvents: testDomainEvents(), contestActivation: NO_CONTEST_ACTIVATION, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), now: () => AS_OF });
 
     const after = await bySide.recordPeriodScore(event.id, { roundNumber: 1, matchNumber: 1 }, 1, [{ sideNumber: 2, score: 7 }]);
 

@@ -5,6 +5,9 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expectDefined } from '../../support/expect-defined';
 import { BackgroundJobType, ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportStat } from '@poolmaster/shared/domain';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
@@ -24,6 +27,13 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+
+/** Migration 042500's backfill of a stats finding's slot, run from its file: its last statement. */
+const BACKFILL_STATEMENT = expectDefined(readFileSync(join(__dirname, '../../../packages/core-api/prisma/migrations/20271218042500_result_changed_after_settlement/migration.sql'), 'utf8')
+  .split(/;\s*\n/)
+  .map((statement) => statement.replace(/^\s*--.*$/gm, '').trim())
+  .filter((statement) => statement.length > 0)
+  .at(-1));
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -286,9 +296,27 @@ describe('a box score corrected after a player-pick contest settled', () => {
 
     expect(result).toMatchObject({ gamesChanged: 1, gamesChangedAfterSettlement: 1 });
     expect(await statRows(league.id)).toEqual([{ player: { name: 'Chief 0' }, side: { sideNumber: 1 }, stat: SportStat.PASSING_YARDS, value: 301 }]);
+    const { eventSlot } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
     expect(findings.raiseOfSource).toHaveBeenCalledWith(expect.any(String), [expect.objectContaining({
-      kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, sportLeagueId: league.id, sportEventId, providerValue: '7001',
+      kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, sportLeagueId: league.id, sportEventId, seasonSlotId: eventSlot.sportLeagueSeasonCompetitionSlotId, providerValue: '7001',
     })]);
+  });
+
+  it('migration 042500 gives a stats finding stored without its slot the Season slot of the Game its provider game id names, and leaves one whose Game is gone without a slot', async () => {
+    const { league, games } = await footballWeek(1);
+    const prisma = getPrisma();
+    const game = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: games[0].id }, select: { sportEventId: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
+    const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+    const stored = (providerValue: string) => prisma.providerSyncFinding.create({
+      data: { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, severity: 'WARNING', sportLeagueId: league.id, sportEventId: game.sportEventId, providerId: provider.id, providerValue, firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date() },
+      select: { id: true },
+    });
+    const [found, gone] = [await stored('7001'), await stored('9999')];
+
+    await prisma.$executeRawUnsafe(BACKFILL_STATEMENT);
+
+    const slots = await prisma.providerSyncFinding.findMany({ where: { id: { in: [found.id, gone.id] } }, select: { id: true, seasonSlotId: true } });
+    expect(Object.fromEntries(slots.map((row) => [row.id, row.seasonSlotId]))).toEqual({ [found.id]: game.eventSlot.sportLeagueSeasonCompetitionSlotId, [gone.id]: null });
   });
 
   it('raises nothing for a correction while the player-pick contest covering the Game is still open, nor for a settled contest of another type', async () => {

@@ -175,7 +175,7 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names, the rating finding its team and the two slot findings their slot', () => {
+  it('declares for every kind which of our own rows it names, the rating finding its team and the slot findings, the three a Re-settle corrects among them, their slot', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own column.
     const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
@@ -186,12 +186,16 @@ describe('a finding kind\'s own-row subject columns', () => {
     expect(needing.sort()).toEqual([
       ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING,
       ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED,
+      ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
+      ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
       ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
       [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
+      [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
+      [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
     });
   });
 

@@ -52,6 +52,7 @@ import { SportEventContestService } from './sport-event-contest-service';
 import { PrismaSportEventContestReader } from '../../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
 import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
+import { PrismaSlotStatusRepository } from '../../adapters/prisma-slot-status-repository';
 import { BracketSeatService } from './bracket-seat-service';
 import { SportEventTierService } from './sport-event-tier-service';
 
@@ -150,6 +151,8 @@ export function createMatchResultService(
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** The app's event lifecycle, so a result that passes a contest's cutoff puts it live with its email (#1954). */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
+  /** Where a result corrected after its slot completed is raised (18.B). */
+  findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): MatchResultService {
   return new MatchResultService({
@@ -157,6 +160,8 @@ export function createMatchResultService(
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     contestActivation,
     domainEvents,
+    slots: new PrismaSlotStatusRepository(prisma),
+    findings,
     logger,
   });
 }
@@ -171,6 +176,7 @@ export function createGameScoreWriterDeps(
   providerId: string,
   domainEvents: Pick<DomainEvents, 'collect'>,
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>,
+  findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): GameScoreWriterDeps {
   return {
@@ -179,7 +185,7 @@ export function createGameScoreWriterDeps(
     games: new PrismaSportEventRoundMatchGameRepository(prisma),
     eventParticipants: new PrismaSportEventParticipantRepository(prisma),
     mappings: new PrismaParticipantProviderMappingRepository(prisma),
-    results: createMatchResultService(prisma, domainEvents, contestActivation, logger),
+    results: createMatchResultService(prisma, domainEvents, contestActivation, findings, logger),
     domainEvents,
     logger,
   };
@@ -295,7 +301,7 @@ export function createSportEventServices(
     seats,
     strokePlayResults: createStrokePlayResultService(prisma, domainEvents, logger),
     raceResults: createRaceResultService(prisma, domainEvents, logger),
-    matchResults: createMatchResultService(prisma, domainEvents, lifecycle, logger),
+    matchResults: createMatchResultService(prisma, domainEvents, lifecycle, findings, logger),
     sportLeagues: buildSportLeagueService(prisma, logger, providers),
   };
 }
