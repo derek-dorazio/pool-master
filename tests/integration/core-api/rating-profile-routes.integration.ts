@@ -5,8 +5,8 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { RATING_PROFILE_GAMES_COUNTED_RANGE, Sport } from '@poolmaster/shared/domain';
-import { PlatformRatingProfileListResponseSchema, PlatformRatingProfileResponseSchema, SportLeagueResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
+import { Sport } from '@poolmaster/shared/domain';
+import { PlatformRatingProfileListResponseSchema, SportLeagueResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
 import {
   cleanupTestData,
@@ -62,7 +62,7 @@ async function leagueNaming(platformRatingProfileId: string | null): Promise<str
 }
 
 describe('Contract verification (rating profiles)', () => {
-  it('lists every rating profile by code with its numbers and league count, and the ranges the numbers are held to, matching its DTO', async () => {
+  it('lists every rating profile by code with its numbers and league count, matching its DTO', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Rating Profile Lister', isRootAdmin: true });
     const profileId = await ratingProfile(`List ${randomUUID().slice(0, 8)}`);
     await leagueNaming(profileId);
@@ -71,31 +71,18 @@ describe('Contract verification (rating profiles)', () => {
 
     expect(body.platformRatingProfiles.find((profile) => profile.code === 'STANDARD')).toMatchObject({ gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 });
     expect(body.platformRatingProfiles.find((profile) => profile.id === profileId)).toMatchObject({ sportLeagueCount: 1 });
-    expect(body.numberRanges.gamesCounted).toEqual(RATING_PROFILE_GAMES_COUNTED_RANGE);
     expect(body.platformRatingProfiles.map((profile) => profile.code)).toEqual(body.platformRatingProfiles.map((profile) => profile.code).sort());
   });
 
-  it('sets a profile\'s numbers and answers it as it now stands, matching its DTO', async () => {
+  it('offers no route that changes a rating profile: a PATCH or PUT answers 404 and the profile keeps its numbers', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Rating Profile Editor', isRootAdmin: true });
     const profileId = await ratingProfile(`Edit ${randomUUID().slice(0, 8)}`);
 
-    const response = await patch(`/api/v1/rating-profiles/${profileId}`, rootAdmin, { gamesCounted: 6, lowestDropped: 2, baselineFillPercent: 80 });
+    const patched = await patch(`/api/v1/rating-profiles/${profileId}`, rootAdmin, { gamesCounted: 6, lowestDropped: 2, baselineFillPercent: 80 });
+    const put = await getApp().inject({ method: 'PUT', url: `/api/v1/rating-profiles/${profileId}`, headers: rootAdmin.headers, payload: { gamesCounted: 6, lowestDropped: 2, baselineFillPercent: 80 } });
 
-    expect(okBody(response, PlatformRatingProfileResponseSchema).platformRatingProfile).toMatchObject({ id: profileId, gamesCounted: 6, lowestDropped: 2, baselineFillPercent: 80 });
-  });
-
-  it('refuses dropping as many Games as it counts with 422 PLATFORM_RATING_PROFILE_INVALID, a number out of range with 400, and an unknown profile with 404, changing nothing', async () => {
-    const rootAdmin = await createTestUser({ displayName: 'Rating Profile Refused', isRootAdmin: true });
-    const profileId = await ratingProfile(`Refuse ${randomUUID().slice(0, 8)}`);
-
-    const dropsAll = await patch(`/api/v1/rating-profiles/${profileId}`, rootAdmin, { gamesCounted: 3, lowestDropped: 3, baselineFillPercent: 100 });
-    const tooMany = await patch(`/api/v1/rating-profiles/${profileId}`, rootAdmin, { gamesCounted: RATING_PROFILE_GAMES_COUNTED_RANGE.max + 1, lowestDropped: 1, baselineFillPercent: 100 });
-    const unknown = await patch(`/api/v1/rating-profiles/${randomUUID()}`, rootAdmin, { gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 });
-
-    expect([dropsAll.statusCode, errorCode(dropsAll)]).toEqual([422, 'PLATFORM_RATING_PROFILE_INVALID']);
-    expect(tooMany.statusCode).toBe(400);
-    expect([unknown.statusCode, errorCode(unknown)]).toEqual([404, 'PLATFORM_RATING_PROFILE_NOT_FOUND']);
-    expect(await getPrisma().platformRatingProfile.findUniqueOrThrow({ where: { id: profileId }, select: { gamesCounted: true, lowestDropped: true } })).toEqual({ gamesCounted: 4, lowestDropped: 1 });
+    expect([patched.statusCode, put.statusCode]).toEqual([404, 404]);
+    expect(await getPrisma().platformRatingProfile.findUniqueOrThrow({ where: { id: profileId }, select: { gamesCounted: true, lowestDropped: true, baselineFillPercent: true } })).toEqual({ gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 });
   });
 
   it('names a rating profile for a sport league, then clears it with null, and refuses one that does not exist with 404, keeping the one it had', async () => {
@@ -114,15 +101,11 @@ describe('Contract verification (rating profiles)', () => {
     expect(okBody(cleared, SportLeagueResponseSchema).sportLeague.platformRatingProfileId).toBeNull();
   });
 
-  it('refuses the rating profile list and an edit to a member who is not a root admin with 403', async () => {
+  it('refuses the rating profile list to a member who is not a root admin with 403', async () => {
     const member = await createTestUser({ displayName: 'Rating Profile Non Admin' });
-    const profileId = await ratingProfile(`Member ${randomUUID().slice(0, 8)}`);
-
     const listed = await get('/api/v1/rating-profiles/', member);
-    const edited = await patch(`/api/v1/rating-profiles/${profileId}`, member, { gamesCounted: 5, lowestDropped: 1, baselineFillPercent: 100 });
 
     expect([listed.statusCode, listed.json<ErrorEnvelope>().error.code]).toEqual([403, 'ROOT_ADMIN_ACCESS_REQUIRED']);
-    expect(edited.statusCode).toBe(403);
   });
 });
 

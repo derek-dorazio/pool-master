@@ -25,15 +25,13 @@ const SIX_OF_TEN: EqualGroupsWrite = { code: 'TIERS_6_OF_10', name: '6 tiers of 
 const STANDARD: PricingWrite = { code: 'STANDARD', name: 'Standard', description: 'A profile for this test.', sources: ODDS_FIRST, salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
 
 /**
- * Profiles in a list, each league naming one by id in `uses`; `paired` holds, by profile id, the
- * first sources of the other kind's profiles its leagues name.
+ * Profiles in a list, each league naming one by id in `uses`.
  */
 function memoryProfiles<TProfile extends { id: string; code: string; name: string }, TWrite extends { code: string; name: string }>(
   build: (id: string, write: TWrite) => TProfile,
 ) {
   const rows: TProfile[] = [];
   const uses = new Map<string, number>();
-  const paired = new Map<string, FieldOrderBasis[]>();
   let sequence = 0;
   const repo: ProfileRepository<TProfile, TWrite> = {
     findAll: async () => [...rows].sort((left, right) => left.name.localeCompare(right.name)),
@@ -41,7 +39,6 @@ function memoryProfiles<TProfile extends { id: string; code: string; name: strin
     findBySportLeague: async () => null,
     countSportLeagues: async () => new Map(uses),
     countSportLeaguesNaming: async (id) => uses.get(id) ?? 0,
-    findPairedFirstSources: async (id) => paired.get(id) ?? [],
     // The unique indexes on code and name, as the adapter answers them.
     create: async (write) => {
       if (rows.some((row) => row.code === write.code)) return 'codeTaken';
@@ -49,13 +46,6 @@ function memoryProfiles<TProfile extends { id: string; code: string; name: strin
       const row = build(`profile-${++sequence}`, write);
       rows.push(row);
       return row;
-    },
-    update: async (id, write) => {
-      if (rows.some((row) => row.code === write.code && row.id !== id)) return 'codeTaken';
-      if (rows.some((row) => row.name === write.name && row.id !== id)) return 'nameTaken';
-      const index = rows.findIndex((row) => row.id === id);
-      rows[index] = build(id, write);
-      return rows[index];
     },
     deleteUnlessUsed: async (id) => {
       const index = rows.findIndex((row) => row.id === id);
@@ -65,7 +55,7 @@ function memoryProfiles<TProfile extends { id: string; code: string; name: strin
       return used;
     },
   };
-  return { repo, rows, uses, paired };
+  return { repo, rows, uses };
 }
 
 function tierService() {
@@ -120,35 +110,13 @@ describe('ProfileService — tier profiles', () => {
     expect(rows).toHaveLength(1);
   });
 
-  it('refuses a second profile with a code already taken with 409 PLATFORM_TIER_PROFILE_CODE_TAKEN, and an update onto another profile\'s code the same way', async () => {
+  it('refuses a second profile with a code already taken with 409 PLATFORM_TIER_PROFILE_CODE_TAKEN', async () => {
     const { service, rows } = tierService();
-    const { profile } = await service.create(SIX_OF_TEN);
-    const other = await service.create({ ...SIX_OF_TEN, code: 'TIERS_6_OF_8', name: '6 tiers of 8', description: 'A profile for this test.', tierSize: 8 });
+    await service.create(SIX_OF_TEN);
+    await service.create({ ...SIX_OF_TEN, code: 'TIERS_6_OF_8', name: '6 tiers of 8', description: 'A profile for this test.', tierSize: 8 });
 
     await expect(service.create({ ...SIX_OF_TEN, name: 'Another name' })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN', statusCode: 409 });
-    await expect(service.update(other.profile.id, { ...other.profile, code: profile.code })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN', statusCode: 409 });
     expect(rows.map((row) => row.code)).toEqual(['TIERS_6_OF_10', 'TIERS_6_OF_8']);
-  });
-
-  it('replaces a profile\'s name and layout, keeping its own name free to reuse, and answers it with its league count', async () => {
-    const { service, uses } = tierService();
-    const { profile } = await service.create(SIX_OF_TEN);
-    uses.set(profile.id, 5);
-
-    const updated = await service.update(profile.id, { ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 15 });
-
-    expect(updated).toMatchObject({ profile: { id: profile.id, name: '6 tiers of 10', lastTier: 'CAPPED', lastTierMax: 15 }, sportLeagueCount: 5 });
-  });
-
-  it('refuses an update to an unknown profile (404), to bad values (422), or to another profile\'s name (409), changing nothing', async () => {
-    const { service, rows } = tierService();
-    const { profile } = await service.create(SIX_OF_TEN);
-    await service.create({ ...SIX_OF_TEN, code: 'OTHER', name: 'Other' });
-
-    await expect(service.update('profile-gone', SIX_OF_TEN)).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NOT_FOUND', statusCode: 404 });
-    await expect(service.update(profile.id, { ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', statusCode: 422 });
-    await expect(service.update(profile.id, { ...SIX_OF_TEN, name: 'Other' })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NAME_TAKEN', statusCode: 409 });
-    expect(rows.find((row) => row.id === profile.id)).toMatchObject(SIX_OF_TEN);
   });
 
   it('creates a ranges profile ordered by seed first, with its ranges', async () => {
@@ -167,26 +135,6 @@ describe('ProfileService — tier profiles', () => {
     await expect(service.create({ code: 'GAPPED', name: 'Gapped', description: 'A profile for this test.', sources: SEED_FIRST, type: TierProfileType.RANGES, ranges }))
       .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', statusCode: 422 });
     expect(rows).toEqual([]);
-  });
-
-  it('refuses (422 PROFILE_FIRST_SOURCES_DIFFER) a new first source a league naming the profile does not start its pricing profile with, changing nothing', async () => {
-    const { service, rows, paired } = tierService();
-    const { profile } = await service.create(SIX_OF_TEN);
-    paired.set(profile.id, [FieldOrderBasis.ODDS]);
-
-    await expect(service.update(profile.id, { ...SIX_OF_TEN, sources: SEED_FIRST }))
-      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER', statusCode: 422 });
-    expect(rows[0]?.sources).toEqual(ODDS_FIRST);
-  });
-
-  it('accepts reordering the sources after the first, and a new first source while no league names the profile', async () => {
-    const { service, paired } = tierService();
-    const { profile } = await service.create(SIX_OF_TEN);
-    const free = await service.create({ ...SIX_OF_TEN, code: 'FREE', name: 'Free' });
-    paired.set(profile.id, [FieldOrderBasis.ODDS]);
-
-    await expect(service.update(profile.id, { ...SIX_OF_TEN, sources: [FieldOrderBasis.ODDS, FieldOrderBasis.RANKING] })).resolves.toMatchObject({ profile: { sources: ['ODDS', 'RANKING'] } });
-    await expect(service.update(free.profile.id, { ...SIX_OF_TEN, code: 'FREE', name: 'Free', description: 'A profile for this test.', sources: SEED_FIRST })).resolves.toMatchObject({ profile: { sources: SEED_FIRST } });
   });
 
   it('deletes a profile no sport league names', async () => {
@@ -240,11 +188,4 @@ describe('ProfileService — pricing profiles', () => {
     await expect(service.delete(profile.id)).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_IN_USE', statusCode: 409 });
   });
 
-  it('refuses (422 PROFILE_FIRST_SOURCES_DIFFER) a pricing profile\'s new first source its leagues\' tier profiles do not start with', async () => {
-    const { service, paired } = pricingService();
-    const { profile } = await service.create(STANDARD);
-    paired.set(profile.id, [FieldOrderBasis.ODDS, FieldOrderBasis.ODDS]);
-
-    await expect(service.update(profile.id, { ...STANDARD, sources: SEED_FIRST })).rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER', statusCode: 422 });
-  });
 });

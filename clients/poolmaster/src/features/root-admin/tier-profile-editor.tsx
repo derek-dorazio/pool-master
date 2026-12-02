@@ -7,39 +7,37 @@ import {
   TierProfileType,
   TierProfileTypeOrder,
 } from '@poolmaster/shared/domain';
-import { createPlatformTierProfile, updatePlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
+import { createPlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, FormField, Input, Select, useMutationActionWorkflow } from '@/features/shared/ui';
 import { hasErrorCode, throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { clearsSaveError } from './clears-save-error';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
-import { formValuesOf, LAST_TIER_MAX_BLANK, NEW_RANGE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
+import { LAST_TIER_MAX_BLANK, NEW_RANGE, NEW_TIER_PROFILE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 
 /** A blank number box is no value (null), not zero. */
 const nullableNumber = (value: unknown) => (value === '' || value === null || value === undefined ? null : Number(value));
 
 /**
- * A tier profile's dialog (#1849): its view, then its form on Edit, or a new one's form. Save
- * writes the whole profile and hands back what the server saved; a refusal (a taken code or name, a bad
- * layout) stays in the dialog.
+ * A tier profile's dialog (#1849): a profile's view, or a new one's form. A profile once made is
+ * never edited (#2364). Save creates the profile and hands back what the server saved; a refusal (a
+ * taken code or name, a bad layout) stays in the dialog.
  */
 export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTierProfileDto>) {
-  const { onSaved, profile } = dialog;
+  const { onSaved } = dialog;
   const form = useForm<TierProfileFormValues>({
     // A refused layout (PLATFORM_TIER_PROFILE_INVALID) shows under the cap for equal groups, and
     // above the form, with the server's reason, for ranges.
     resolver: tierProfileResolver,
-    defaultValues: formValuesOf(profile),
+    defaultValues: NEW_TIER_PROFILE,
   });
   const rangeRows = useFieldArray({ control: form.control, name: 'ranges' });
   const save = useMutationActionWorkflow({
     action: async (values: TierProfileFormValues) => {
       const body = requestOf(values);
-      const response = profile
-        ? await updatePlatformTierProfile({ path: { profileId: profile.id }, body })
-        : await createPlatformTierProfile({ body });
+      const response = await createPlatformTierProfile({ body });
       if (!response.data?.platformTierProfile) {
         throwApiError(response.error, 'Tier profile response is missing data.');
       }
@@ -65,7 +63,6 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
       errorFallback="We could not save the tier profile."
       fieldRefusal={isRanges ? undefined : 'PLATFORM_TIER_PROFILE_INVALID'}
       form={form}
-      formValues={formValuesOf(profile)}
       identity={{ errors, onEdit: clearError, register: (field) => form.register(field, { onChange: clearError }), sources: sources.field }}
       kind="tier"
       save={save}
@@ -122,10 +119,10 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
               data-testid="root-admin-tier-profile-editor-last-tier"
               id="tier-profile-last-tier"
               {...form.register('lastTier', {
-                onChange: (event: { target: { value: string } }) => {
+                onChange: () => {
                   clearError();
-                  // Capped asks for the most it takes; All remaining takes none.
-                  form.setValue('lastTierMax', event.target.value === PlatformTierProfileLastTier.CAPPED ? (profile?.type === TierProfileType.EQUAL_GROUPS ? profile.lastTierMax : null) : null);
+                  // A switch of last tier starts the cap blank: Capped asks for the most it takes, All remaining takes none.
+                  form.setValue('lastTierMax', null);
                 },
               })}
             >

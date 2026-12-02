@@ -1533,6 +1533,54 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "updatePlatformTierProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "updatePlatformPricingProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "updatePlatformRatingProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useUpdatePlatformRatingProfile",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "updateNumbers",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findPairedFirstSources",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toPlatformRatingProfileNumberRangesDto",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ratingProfileProblem",
+      "now": 0,
+      "reason": "retired by #2364"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "authId",
       "now": 0,
       "reason": "retired by #2363"

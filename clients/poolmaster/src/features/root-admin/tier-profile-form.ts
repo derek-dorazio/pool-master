@@ -9,7 +9,7 @@ import {
   TierRangeSchema,
 } from '@poolmaster/shared/domain';
 import { PlatformTierProfileWriteRequestSchema } from '@poolmaster/shared/dto';
-import type { PlatformTierProfileDto, PlatformTierProfileWriteRequest } from '@/lib/api';
+import type { PlatformTierProfileWriteRequest } from '@/lib/api';
 import { numberFieldErrors } from '@/lib/number-field-errors';
 
 /** The tier profile editor's form (#1849, #2160): its values, the request they make, and its checks. */
@@ -44,7 +44,8 @@ export type TierProfileFormValues = Omit<EqualGroupsRequest, 'type'> & {
 const ALL_SOURCES = explicitOrderValues(FieldOrderBasisOrder);
 export const NEW_RANGE: RangeRow = { fromValue: 1, toValue: null };
 
-const NEW_PROFILE: TierProfileFormValues = {
+/** A new tier profile's form as it opens; a profile once made is never edited (#2364). */
+export const NEW_TIER_PROFILE: TierProfileFormValues = {
   code: '',
   name: '',
   description: '',
@@ -56,14 +57,6 @@ const NEW_PROFILE: TierProfileFormValues = {
   lastTierMax: null,
   ranges: [NEW_RANGE],
 };
-
-export function formValuesOf(profile: PlatformTierProfileDto | null): TierProfileFormValues {
-  if (profile === null) return NEW_PROFILE;
-  const identity = { code: profile.code, name: profile.name, description: profile.description, sources: [...profile.sources] };
-  return profile.type === TierProfileType.EQUAL_GROUPS
-    ? { ...NEW_PROFILE, ...identity, type: profile.type, tierCount: profile.tierCount, tierSize: profile.tierSize, lastTier: profile.lastTier, lastTierMax: profile.lastTierMax }
-    : { ...NEW_PROFILE, ...identity, type: profile.type, ranges: profile.ranges.map(({ fromValue, toValue }) => ({ fromValue, toValue })) };
-}
 
 /** The request for the chosen layout: a cap only for a capped last tier, each range numbered by its place. */
 export function requestOf(values: TierProfileFormValues): PlatformTierProfileWriteRequest {
