@@ -106,6 +106,8 @@ export const BracketShapeProblemKind = {
   MATCH_NUMBER_INVALID: 'MATCH_NUMBER_INVALID',
   /** A seat with no match on a slot whose previous slot is FIXED: nothing would place it. */
   SEAT_WITHOUT_MATCH: 'SEAT_WITHOUT_MATCH',
+  /** A main-round seat with no seed line (no group and seed): only a PLAY_IN slot's seats go without one (10h.2f.2). */
+  SEAT_WITHOUT_SEED_LINE: 'SEAT_WITHOUT_SEED_LINE',
   /** A first-round side no seat holds, which nothing fills. */
   SIDE_NEITHER_SEEDED_NOR_FED: 'SIDE_NEITHER_SEEDED_NOR_FED',
   /**
@@ -298,9 +300,10 @@ function linkThirdPlace(slots: readonly BracketSlot[], matches: MutableMatch[]):
   return null;
 }
 
-/** Puts each seat with a match on its side; a problem for a match or side the slot lacks, a side taken twice, or a seat that nothing would place. */
+/** Puts each seat with a match on its side; a problem for a seat with no seed line, a match or side the slot lacks, a side taken twice, or a seat that nothing would place. */
 function seatOn(slot: BracketSlot, round: MutableMatch[], seats: readonly BracketSeat[], afterFixed: boolean): BracketShapeProblem | null {
   for (const seat of seats) {
+    if (seat.seed === null) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_SEED_LINE, slotId: slot.slotId, matchNumber: seat.matchNumber };
     if (seat.matchNumber === null || seat.startingSideNumber === null) {
       if (afterFixed) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: slot.slotId, matchNumber: null };
       continue;

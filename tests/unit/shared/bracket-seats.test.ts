@@ -160,6 +160,11 @@ describe('bracketFromSeats', () => {
       expect(problems).toEqual([{ kind: 'SEAT_WITHOUT_MATCH', slotId: 'R2', matchNumber: null }]);
     });
 
+    it('names a main-round seat with no seed line, which only a play-in slot\'s seats may lack', () => {
+      const seedLess = { ...seat('R1', 'G', 2, 1, 2), seedGroupId: null, seed: null };
+      expect(bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seedLess]).problems).toEqual([{ kind: 'SEAT_WITHOUT_SEED_LINE', slotId: 'R1', matchNumber: 1 }]);
+    });
+
     it('names a first-round side no seat holds', () => {
       const { problems } = bracketFromSeats([roundOne], [seat('R1', 'G', 1, 1, 1), seat('R1', 'G', 2, null, null)]);
       expect(problems).toEqual([{ kind: 'SIDE_NEITHER_SEEDED_NOR_FED', slotId: 'R1', matchNumber: 1 }]);
