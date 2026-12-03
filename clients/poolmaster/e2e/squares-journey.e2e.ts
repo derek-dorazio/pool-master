@@ -137,6 +137,7 @@ test('act 1: the root admin releases an American football event of one game betw
     // Squares are played only on slots the league marks for them (#2476): the NFL's postseason
     // rounds, never a regular-season week, so the game is a test Super Bowl.
     const sportLeague = await findSeededSportLeagueThroughApi(api, headers, 'FOOTBALL', run.tourUrlSegment);
+    // Squares are played on a single postseason game, never on a regular-season week (#2019): the game is a final.
     const event = await createTestEventThroughApi(api, headers, {
       sportLeagueId: sportLeague.id,
       slotKind: 'FINAL',

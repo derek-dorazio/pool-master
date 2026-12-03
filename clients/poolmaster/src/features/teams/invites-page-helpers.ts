@@ -1,4 +1,4 @@
-import { EmailMessageStatus, EmailSkipReason, InvitationStatus } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSkipReason, InvitationState } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { LeagueInvitationDto, SendLeagueInvitationsResponse } from '@/lib/api';
 import { buildInvitePath } from '@/features/leagues/league-routing';
@@ -22,9 +22,9 @@ export function buildInviteUrl(inviteCode: string): string {
   return `${window.location.origin}${buildInvitePath(inviteCode)}`;
 }
 
+/** Whether the API answered this invitation as expired; the web never compares expiresAt with the clock. */
 export function isExpiredInvitation(invitation: LeagueInvitationDto): boolean {
-  return invitation.status === InvitationStatus.EXPIRED
-    || (invitation.expiresAt ? new Date(invitation.expiresAt).getTime() < Date.now() : false);
+  return invitation.status === InvitationState.EXPIRED;
 }
 
 /** What an invite by email came to: a toast when it was sent, a notice when there is more to do. */

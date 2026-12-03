@@ -51,7 +51,7 @@ export interface EventsModuleOptions {
   providerRegistry?: ProviderRegistry;
   cdn: CdnInvalidator;
   /** What follows each admin results, field or game write (#1946): the app's one map. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
+  domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /**
    * The app's one set of event services, shared with the synced event creation sweep so both
    * write through the same instances; omitted, the module builds its own.

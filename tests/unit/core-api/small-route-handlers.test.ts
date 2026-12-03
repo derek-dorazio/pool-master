@@ -223,7 +223,10 @@ describe('event page handler errors', () => {
 describe('squares handlers', () => {
   const board = {
     contest: { id: 'c1', status: ContestStatus.OPEN },
-    game: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }),
+    match: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }),
+    game: legacyMatch({ id: 'game-1', slot: weekRoundSlot() }).games[0],
+    scoreLines: { row: { periods: [null, null, null, null], total: null }, column: { periods: [null, null, null, null], total: null }, livePeriodNumber: null },
+    liveBox: null,
     digits: null,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
     winners: [],

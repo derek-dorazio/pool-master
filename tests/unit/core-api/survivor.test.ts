@@ -155,7 +155,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     now: () => now,
   });
   const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const predictions = new PredictionService({
@@ -886,6 +886,7 @@ describe('ContestSettlementService — a survivor contest', () => {
           reads.push(...sportEventIds.map((sportEventId) => `matches:${sportEventId}`));
           return matches.findBySportEvents(sportEventIds);
         },
+        findByGameId: async (gameId) => matches.findByGameId(gameId),
       },
       sportEvents: {
         ...sportEvents,

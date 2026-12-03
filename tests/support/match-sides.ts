@@ -351,7 +351,7 @@ export function homeAndAwayOf(sides: ReadonlyMap<number, { kind: string; partici
   return { home: holderName(sides?.get(HOME_SIDE)), away: holderName(sides?.get(AWAY_SIDE)) };
 }
 
-/** A squares contest's Game (#2050): Game 1 of the match, as `legacyMatch` names it. */
-export function squaresGameOf(matchId: string): { sportEventRoundMatchGameId: string; sportEventRoundMatchId: string } {
-  return { sportEventRoundMatchGameId: `${matchId}-g1`, sportEventRoundMatchId: matchId };
+/** A squares contest's Game (#2050): Game 1 of the match, as `legacyMatch` names it, unless another number is given. */
+export function squaresGameOf(matchId: string, gameNumber = 1): { sportEventRoundMatchGameId: string } {
+  return { sportEventRoundMatchGameId: `${matchId}-g${String(gameNumber)}` };
 }

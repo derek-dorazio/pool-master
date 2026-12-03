@@ -521,7 +521,7 @@ describe('SDK Functional: Root Admin', () => {
     }
   });
 
-  it("lists templates by the slot definitions they cover, refuses a bracket on a week or ALL_LISTED across two competitions' slots, and moves a default by unsetting the old one (#2010, #2153)", async () => {
+  it("lists templates by the slot definitions they cover, with no bracket or squares on a week, refuses a bracket on a week or ALL_LISTED across two competitions' slots, and moves a default by unsetting the old one (#2010, #2153)", async () => {
     const user = await buildRegisteredUser({ displayName: 'Root Admin Template Coverage User' });
     await promoteToRootAdmin(user);
     const prisma = getFunctionalPrisma();
@@ -533,8 +533,9 @@ describe('SDK Functional: Root Admin', () => {
 
     const onWeek = await listContestConfigTemplates({ client: user.client, query: { sportLeagueId: nfl.id, slotDefinitionIds: [week.id] } });
     const keys = onWeek.data?.templates.map((template) => template.templateKey) ?? [];
-    expect(keys).toEqual(expect.arrayContaining(['nfl-pick-em-straight-up', 'nfl-survivor', 'nfl-squares']));
-    expect(keys.filter((key) => key.startsWith('nfl-bracket'))).toEqual([]);
+    expect(keys).toEqual(expect.arrayContaining(['nfl-pick-em-straight-up', 'nfl-survivor']));
+    // Squares are played on single postseason games, never on a regular-season week (#2019).
+    expect(keys.filter((key) => key.startsWith('nfl-bracket') || key === 'nfl-squares')).toEqual([]);
     expect(onWeek.data?.templates.every((template) => template.slots.some((slot) => slot.id === week.id))).toBe(true);
 
     const bracket = await templateOf('nfl-bracket-doubling');

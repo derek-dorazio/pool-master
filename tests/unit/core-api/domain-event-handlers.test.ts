@@ -10,6 +10,7 @@ import {
   type DomainEventHandlerContext,
   type DomainEventHandlerMap,
   type GameDecided,
+  type MatchGameDecided,
   type SportEventFieldSynced,
   type SportEventRescheduled,
   type SportEventResultsChanged,
@@ -123,7 +124,8 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SPORT_EVENT_RESCHEDULED: ['tell-leagues-event-rescheduled', 'reopen-rescheduled-event-contests'],
       SPORT_EVENT_RESULTS_CHANGED: ['rebuild-leaderboards-for-changed-results'],
       SPORT_EVENT_GAMES_CHANGED: ['refresh-slot-tiebreakers', 'recheck-event-reminders'],
-      GAME_DECIDED: ['settle-decided-game-contests', 'rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game'],
+      GAME_DECIDED: ['rebuild-leaderboards-for-decided-game', 'refresh-slot-tiebreakers-for-decided-game', 'recheck-event-reminders-for-decided-game'],
+      MATCH_GAME_DECIDED: ['settle-decided-game-contests'],
       CONTEST_ENTRY_SLOT_STATUS_CHANGED: ['rebuild-contest-leaderboards'],
       CONTEST_STATUS_CHANGED: [
         'tell-league-contest-started',
@@ -609,22 +611,40 @@ describe('SPORT_EVENT_RESULTS_CHANGED handlers', () => {
 });
 
 describe('GAME_DECIDED handlers', () => {
-  it('settles the squares contests on the decided game at the moment it was decided, then rebuilds its event\'s boards, runs its slots\' tiebreaker rule and looks again at its contests\' reminders, whoever decided it', async () => {
+  it('rebuilds its event\'s boards, runs its slots\' tiebreaker rule and looks again at its contests\' reminders, and settles no squares contest, whoever decided the match', async () => {
     const { events } = domainEvents();
 
-    expect((await events.collect(gameDecided)).jobs).toEqual([
-      {
-        type: BackgroundJobType.SETTLE_GAME_CONTESTS,
-        payload: { sportEventId: 'sport-event-1', sportEventRoundMatchId: 'game-1', completedAt: DECIDED_AT.toISOString() },
-        sportEventId: 'sport-event-1',
-        runAt: undefined,
-        start: TEST_JOB_START,
-        dedupeKey: 'SETTLE_GAME_CONTESTS:game-1',
-      },
-      EVENT_REBUILD,
-      SLOT_TIEBREAKERS_REFRESH,
-      REMINDERS_RECHECK,
+    expect((await events.collect(gameDecided)).jobs).toEqual([EVENT_REBUILD, SLOT_TIEBREAKERS_REFRESH, REMINDERS_RECHECK]);
+  });
+});
+
+describe('MATCH_GAME_DECIDED handlers', () => {
+  it('settles the squares contests played on that one Game at the moment it was decided, one job waiting per Game', async () => {
+    const { events } = domainEvents();
+    const matchGameDecided: MatchGameDecided = { type: DomainEventType.MATCH_GAME_DECIDED, sportEventId: 'sport-event-1', sportEventRoundMatchGameId: 'game-1-g3', decidedAt: DECIDED_AT };
+
+    expect((await events.collect(matchGameDecided)).jobs).toEqual([{
+      type: BackgroundJobType.SETTLE_GAME_CONTESTS,
+      payload: { sportEventId: 'sport-event-1', sportEventRoundMatchGameId: 'game-1-g3', completedAt: DECIDED_AT.toISOString() },
+      sportEventId: 'sport-event-1',
+      runAt: undefined,
+      start: TEST_JOB_START,
+      dedupeKey: 'SETTLE_GAME_CONTESTS:game-1-g3',
+    }]);
+  });
+
+  it('wakes the runner once for a write that decides a match and several of its Games together', async () => {
+    const { events, queue } = domainEvents();
+    const decidedGame = (id: string): MatchGameDecided => ({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId: 'sport-event-1', sportEventRoundMatchGameId: id, decidedAt: DECIDED_AT });
+
+    const written = await events.collectAll([gameDecided, decidedGame('game-1-g1'), decidedGame('game-1-g2')]);
+
+    expect(typesOf(written.jobs)).toEqual([
+      BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.RECHECK_EVENT_REMINDERS,
+      BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTESTS,
     ]);
+    written.queued();
+    expect(queue.queued).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -854,10 +874,10 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_EVENT_REMINDERS` |',
-      '| `GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
       '| `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
+      '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
       '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-reopened` | `CONTEST_REOPENED_EMAILS` |',
@@ -891,7 +911,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

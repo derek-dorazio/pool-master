@@ -1228,6 +1228,10 @@ export class InMemorySportEvents {
         const row = this.matchRows.find((match) => match.id === id);
         return row ? copyMatch(row) : null;
       },
+      findByGameId: async (gameId) => {
+        const row = this.matchRows.find((match) => match.games.some((game) => game.id === gameId));
+        return row ? copyMatch(row) : null;
+      },
       findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
       findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
       findBySportEvents,

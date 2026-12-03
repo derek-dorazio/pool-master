@@ -420,12 +420,17 @@ export interface LeagueInvitationRepository {
   createMany(invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[]): Promise<LeagueInvitation[]>;
   update(id: string, updates: Partial<LeagueInvitation>): Promise<LeagueInvitation>;
   /**
-   * Counts one use of a PENDING invitation by `acceptedBy` (#2405), in the database and only while
-   * it is under its `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the
-   * row as the caller read it; the count is checked against the row as it stands. Null when it is
-   * no longer PENDING or has no use left, so two people taking a one-use link at once seat one.
+   * Counts one use of a PENDING invitation (#2405), in the database and only while it is under its
+   * `maxUses` (0 is unlimited); its last use marks it ACCEPTED. `invitation` is the row as the
+   * caller read it; the count is checked against the row as it stands. Null when it is no longer
+   * PENDING or has no use left, so two people taking a one-use link at once seat one.
+   * `acceptance` is written for a one-person emailed invite and is null for a shared link, which
+   * keeps no acceptor (#2411).
    */
-  recordUse(invitation: LeagueInvitation, use: { acceptedBy: string; acceptedAt: Date }): Promise<LeagueInvitation | null>;
+  recordUse(
+    invitation: LeagueInvitation,
+    acceptance: { acceptedBy: string; acceptedAt: Date } | null,
+  ): Promise<LeagueInvitation | null>;
 }
 
 /**
@@ -588,6 +593,12 @@ export interface ContestRepository {
   findSportLeagueIdsOfEveryYear(leagueId: string): Promise<ReadonlyMap<number, string[]>>;
   /** The event's contests, oldest first, optionally narrowed to or away from some statuses. */
   findBySportEvent(sportEventId: string, filter?: ContestStatusFilter): Promise<Contest[]>;
+  /**
+   * The squares contests played on any of these Games (#2019), oldest first, optionally narrowed
+   * to or away from some statuses, in one read however many Games: a decided Game's settle job and
+   * a score correction's check read them.
+   */
+  findSquaresOnGames(gameIds: readonly string[], filter?: ContestStatusFilter): Promise<Contest[]>;
   /**
    * The ids of the contests covering one Season slot (18.A), oldest first, optionally narrowed to
    * or away from some statuses: a finished slot's settle job fans out over them, in two reads (the
