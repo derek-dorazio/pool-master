@@ -1816,6 +1816,33 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(submittedBody()).toMatchObject({ name: 'Super Bowl Squares', sportEventIds: ['nfl-playoffs'], startingSlotId: 'slot-super-bowl', templateId: NFL_SQUARES_TEMPLATE.id });
   });
 
+  it('starts at the slot a commissioner email names, so a Super Bowl email opens on the Super Bowl rather than the playoffs\' first open slot', async () => {
+    primeFootballMocks();
+    const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', startDate: '2099-01-10T18:00:00.000Z' };
+    const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
+    const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
+    listContestOfferingsMock.mockResolvedValue({ data: {
+      offerings: [
+        ...served.data.offerings.filter((offering) => offering.sportEventId !== playoffs.id),
+        { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares' },
+        { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
+      ],
+      events: served.data.events,
+    } });
+    // The link's template is among the active templates, as every league's are.
+    const templatesBySlot = listContestConfigTemplatesMock.getMockImplementation() as (options: TemplateQuery) => Promise<{ data: { templates: unknown[] } }>;
+    listContestConfigTemplatesMock.mockImplementation(async (options: TemplateQuery) => {
+      const listed = await templatesBySlot(options);
+      return options.query?.slotDefinitionIds === undefined ? { data: { templates: [...listed.data.templates, NFL_SQUARES_TEMPLATE] } } : listed;
+    });
+
+    renderCreateContestPage(`/league/BIGDAWGS/admin/contests/new?template=${NFL_SQUARES_TEMPLATE.id}&event=${playoffs.id}&slot=slot-super-bowl`);
+
+    await waitFor(() => expect(screen.getByTestId('contest-event-nfl-playoffs')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId('contest-covers-slot-super-bowl')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Super Bowl Squares'));
+  });
+
   it('says the games could not load, in red with Retry, and offers them once Retry succeeds', async () => {
     primeFootballMocks();
     const choices = await (listEventSquaresGamesMock() as Promise<unknown>);

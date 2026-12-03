@@ -543,12 +543,12 @@ export interface ContestSetupTile {
   url: string;
 }
 
-/** C1: an event starts in about 10 days, for a commissioner to plan a contest on it. */
+/** C1: a slot set (#2020) starts in about 10 days, for a commissioner to plan a contest on it. */
 export interface EventComingUpEmailData {
   userName: string;
   leagueName: string;
   event: EmailEventHeader;
-  /** Whether the event is open for contests yet; a DRAFT one is not. */
+  /** Whether the slot set is open for contests yet: false while its event is a draft. */
   released: boolean;
   /** The default setups offered on it, each linking to the event's page, or to the league's contest types page when no page offers it (Q9). */
   setups: ContestSetupTile[];
@@ -558,7 +558,7 @@ export interface EventComingUpEmailData {
   contestsUrl: string;
 }
 
-/** C2: an event is released and starts within 7 days, and the league has no contest on it. */
+/** C2: a default setup can open on a slot set (#2020) starting within 7 days, and the league has no contest on that set. */
 export interface EventReadyForContestsEmailData {
   userName: string;
   leagueName: string;
