@@ -143,7 +143,7 @@ describe('play-in links (10h.2f.2)', () => {
     const { seats } = integrationSportEventServices();
     await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4])], 'root-admin');
 
-    await expect(seats.setSeasonSlotSeats(fixture.semifinal.id, [{ seatId: fixture.seedSeat[4], participantId: fixture.playInTeams[0].participantId }], 'root-admin'))
+    await expect(seats.setSeasonSlotSeats(fixture.semifinal.id, [{ seatId: fixture.seedSeat[4], participantId: fixture.playInTeams[0].participantId, seedGroupId: null }], 'root-admin'))
       .rejects.toMatchObject({ code: 'BRACKET_SEAT_FED_BY_PLAY_IN', statusCode: 422 });
   });
 

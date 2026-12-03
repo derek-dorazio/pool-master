@@ -58,6 +58,9 @@ function slotData(overrides: Partial<SeasonSlotBracketSeats> = {}): SeasonSlotBr
     teams: [],
     providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     providerSeasonId: null,
+    seasonGroupSeatIds: new Set(),
+    providerId: null,
+    providerGroupValues: new Map(),
     ...overrides,
   };
 }

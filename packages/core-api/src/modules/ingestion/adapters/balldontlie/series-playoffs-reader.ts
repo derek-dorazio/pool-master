@@ -100,7 +100,7 @@ export class PlayoffsReader {
   async playoffSeeds(season: number): Promise<ProviderPlayoffSeed[]> {
     if (this.source.seeds === undefined) return [];
     const seeds = await this.source.seeds(season);
-    return [...seeds].map(([externalId, seed]) => ({ externalId, seed }));
+    return [...seeds].map(([externalId, seed]) => ({ externalId, seed, groupValue: null }));
   }
 
   /** Every team of the league. */

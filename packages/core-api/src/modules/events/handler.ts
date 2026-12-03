@@ -440,7 +440,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     ): Promise<SeasonSlotBracketSeatsResponse> => {
       const slot = await services.seats.setSeasonSlotSeats(
         request.params.seasonSlotId,
-        request.body.seats,
+        request.body.seats.map((seat) => ({ seatId: seat.seatId, participantId: seat.participantId, seedGroupId: seat.seedGroupId ?? null })),
         rootAdminUserId(request),
         request.body.teamsSetAt === undefined ? undefined : new Date(request.body.teamsSetAt),
       );

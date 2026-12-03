@@ -443,7 +443,7 @@ describe('Provider game slate (#1728)', () => {
     const slot = await seats.seasonSlotSeats(semifinal.id);
     const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
     await seats.setSeasonSlotSeats(semifinal.id, [
-      { seatId: seatOf(3), participantId: participantOf.get(3) ?? '' }, { seatId: seatOf(4), participantId: participantOf.get(4) ?? '' },
+      { seatId: seatOf(3), participantId: participantOf.get(3) ?? '', seedGroupId: null }, { seatId: seatOf(4), participantId: participantOf.get(4) ?? '', seedGroupId: null },
     ], 'root-admin');
     expect(await openWarnings()).toBe(0);
 
@@ -493,7 +493,7 @@ describe('Provider game slate (#1728)', () => {
 
   describe('a root admin\'s load of the provider\'s seeds (10h.2c.4)', () => {
     /** The provider's seeds the stand-in answers: each fixture's teams by feed id, seed for seed. */
-    let providerSeeds: { externalId: string; seed: number }[] = [];
+    let providerSeeds: { externalId: string; seed: number; groupValue: string | null }[] = [];
     const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeagueCode: string; providerSeasonId: string }) => Promise.resolve(providerSeeds));
     beforeAll(() => getProviderRegistry().register(fakeSportDataProvider({ providerId: PROVIDER, getPlayoffSeeds })));
     const load = (seasonSlotId: string, viewer: { headers: Record<string, string> }) => getApp().inject({
@@ -505,7 +505,7 @@ describe('Provider game slate (#1728)', () => {
       const { event, externalId, semifinal, team, row } = await seatedPlayoff(new Set());
       const rootAdmin = await createTestUser({ isRootAdmin: true });
       // The provider seeds three of the four: the fourth seat waits for the admin.
-      providerSeeds = [1, 2, 3].map((seed) => ({ externalId: team(seed), seed }));
+      providerSeeds = [1, 2, 3].map((seed) => ({ externalId: team(seed), seed, groupValue: null }));
       getPlayoffSeeds.mockClear();
 
       const response = await load(semifinal.id, rootAdmin);
@@ -543,7 +543,7 @@ describe('Provider game slate (#1728)', () => {
       const scaling = await measureQueryScaling({
         seed: async (rows) => {
           const playoff = await seatedPlayoff(new Set(), rows);
-          return { ...playoff, rootAdmin: await createTestUser({ isRootAdmin: true }), seeds: Array.from({ length: rows }, (_, index) => ({ externalId: playoff.team(index + 1), seed: index + 1 })) };
+          return { ...playoff, rootAdmin: await createTestUser({ isRootAdmin: true }), seeds: Array.from({ length: rows }, (_, index) => ({ externalId: playoff.team(index + 1), seed: index + 1, groupValue: null })) };
         },
         call: ({ semifinal, rootAdmin, seeds }) => {
           providerSeeds = seeds;
@@ -580,7 +580,7 @@ describe('Provider game slate (#1728)', () => {
       const slot = await seats.seasonSlotSeats(semifinal.id);
       const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: seatOf(4), participantId: participantOf.get(4) ?? '' }, { seatId: seatOf(3), participantId: null }], 'root-admin');
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: seatOf(4), participantId: participantOf.get(4) ?? '', seedGroupId: null }, { seatId: seatOf(3), participantId: null, seedGroupId: null }], 'root-admin');
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
@@ -602,7 +602,7 @@ describe('Provider game slate (#1728)', () => {
       const slot = await seats.seasonSlotSeats(semifinal.id);
       const announced = new Date('2026-01-11T18:00:00.000Z');
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '' }], 'root-admin', announced);
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin', announced);
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
 
       const sides = await getPrisma().sportEventRoundMatchSide.findMany({
@@ -620,7 +620,7 @@ describe('Provider game slate (#1728)', () => {
       await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [] });
       const slot = await seats.seasonSlotSeats(semifinal.id);
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: null }], 'root-admin');
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: null, seedGroupId: null }], 'root-admin');
       // The old bracket's side still holds seed 4's row, so the seat write keeps it.
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
 
@@ -635,7 +635,7 @@ describe('Provider game slate (#1728)', () => {
       const { seats } = integrationSportEventServices();
       const slot = await seats.seasonSlotSeats(semifinal.id);
 
-      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '' }], 'root-admin');
+      await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin');
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });

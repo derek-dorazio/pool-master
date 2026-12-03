@@ -8,7 +8,7 @@
 
 import { PrismaParticipantType, PrismaPredictionVoidReason, type Prisma, type PrismaClient } from '@prisma/client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
+import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, PlayInMatchAdvances, PlayInSeatPickVoids, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SeasonTeamRow, SeasonTeamsTarget, SeasonTeamView } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderPlayoffSeeds, SlotKind, SportEventStatus, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
@@ -91,14 +91,18 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     };
   }
 
-  async setTeams(teams: readonly BracketSeatTeam[]): Promise<void> {
-    if (teams.length === 0) return;
+  async setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[]): Promise<void> {
+    if (teams.length === 0 && groups.length === 0) return;
     const seasonTeamIdOf = await this.seasonTeamIds(teams);
-    // A seat's team is unique on its Season slot, so a swap of two teams clears both before setting either.
+    // A seat's team, and its (group, seed), are unique on its Season slot, so a swap clears both seats before setting either.
     await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction([
-      this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null, teamSetAt: null } }),
+      ...(teams.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: teams.map((team) => team.seatId) } }, data: { seasonTeamId: null, teamSetAt: null } })]),
+      // A seat whose group only the Season sets (10h.3a): none on most leagues' writes, so no statement.
+      ...(groups.length === 0 ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { id: { in: groups.map((group) => group.seatId) } }, data: { seedGroupId: null } })]),
       // poolmaster-allow-query-in-loop: one update per seat whose team changes, a few at most per sync
       ...teams.flatMap((team) => (team.participantId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: team.seatId }, data: { seasonTeamId: seasonTeamIdOf(team), teamSetAt: team.teamSetAt } })])),
+      // poolmaster-allow-query-in-loop: one update per Season-set group, eight at most (a World Cup's thirds)
+      ...groups.flatMap((group) => (group.seedGroupId === null ? [] : [this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.update({ where: { id: group.seatId }, data: { seedGroupId: group.seedGroupId } })])),
     ]));
   }
 
@@ -201,7 +205,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
         where: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, seasonSlot: scope },
         orderBy: [{ seed: 'asc' }, { id: 'asc' }],
-        select: { ...SEAT_SELECT, sportLeagueSeasonCompetitionSlotId: true },
+        select: { ...SEAT_SELECT, sportLeagueSeasonCompetitionSlotId: true, definitionSeat: { select: { seedGroupId: true, seed: true } } },
       }),
       this.prisma.sportLeagueCompetitionSeedGroup.findMany({
         where: { sportLeagueCompetitionId: slot.definition.sportLeagueCompetitionId },
@@ -210,6 +214,8 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
           id: true, code: true, name: true, conferenceId: true, namedPerSeason: true,
           // Its name this Season (10h.2f): one row at most, by the unique key.
           seasonNames: { where: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId }, select: { name: true } },
+          // Its value at the selected provider (10h.3a): one row at most, by the unique key.
+          providerValues: { where: { sportLeagueProviderMappingId: { in: selected === null ? [] : [selected.id] } }, select: { providerValue: true } },
         },
       }),
       this.prisma.sportLeagueSeasonTeam.findMany({
@@ -256,11 +262,14 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId,
       sportLeagueCompetitionId: slot.definition.sportLeagueCompetitionId,
       seats: seats.map((seat) => seatOf(seat, seat.sportLeagueSeasonCompetitionSlotId)),
+      seasonGroupSeatIds: new Set(seats.flatMap((seat) => (seat.definitionSeat.seed !== null && seat.definitionSeat.seedGroupId === null ? [seat.id] : []))),
       playInLinks: links.map(toPlayInLink),
-      seedGroups: seedGroups.map(({ seasonNames, ...group }) => ({ ...group, seasonName: seasonNames.at(0)?.name ?? null })),
+      seedGroups: seedGroups.map((group) => ({ id: group.id, code: group.code, name: group.name, conferenceId: group.conferenceId, namedPerSeason: group.namedPerSeason, seasonName: group.seasonNames.at(0)?.name ?? null })),
       teams: teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, feedId: team.team.providerMappings.at(0)?.externalId ?? null })),
       providerSeeds: selected?.providerLeague.playoffSeeds ?? ProviderPlayoffSeeds.NOT_SENT,
       providerSeasonId: selected === null ? null : slot.season.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected.id)?.providerSeasonId ?? null,
+      providerId: selected?.providerLeague.providerId ?? null,
+      providerGroupValues: new Map(seedGroups.flatMap((group) => group.providerValues.map((value) => [value.providerValue, group.id] as const))),
     };
   }
 
