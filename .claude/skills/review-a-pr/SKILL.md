@@ -31,6 +31,9 @@ faults.
 - Read the PR body's Review triggers section and blast-radius disclosure
   (`rules/review-triggers.md` §2 *The trigger list*). A trigger the diff plainly has and the
   body does not name is itself a finding.
+- Before raising any question for the owner, search the decision record and name what you
+  searched; a question it already answers is a finding against the PR, not a question
+  (`rules/workflow-rules.md` §1 *Search the decision record before asking*).
 - Get the whole diff and the file list. Check the branch is based on a recent main; a review
   of a stale base misses conflicts with work that just landed.
 
