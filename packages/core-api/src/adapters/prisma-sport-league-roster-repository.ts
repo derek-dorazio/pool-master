@@ -28,16 +28,20 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
   }): Promise<RosterIds> {
     const { id: providerId } = await this.prisma.provider.findUniqueOrThrow({ where: { code: input.providerCode }, select: { id: true } });
     const [teams, players] = await Promise.all([
-      // A team is one of the Season's teams (#2337), found through its TEAM participant's mapping.
-      input.teamExternalIds.length === 0 ? [] : this.prisma.sportLeagueSeasonTeam.findMany({
+      // A team is a TEAM participant of the league mapped from the feed's id, and is in the Season
+      // when it has a row in the Season's team list (#2337); a mapped team without one is #2422.
+      input.teamExternalIds.length === 0 ? [] : this.prisma.participantProviderMapping.findMany({
         where: {
-          sportLeagueSeasonId: input.sportLeagueSeasonId,
-          team: { participantType: ParticipantType.TEAM, providerMappings: { some: { providerId, participantType: ParticipantType.TEAM, externalId: { in: [...input.teamExternalIds] } } } },
+          sportLeagueId: input.sportLeagueId,
+          providerId,
+          participantType: ParticipantType.TEAM,
+          externalId: { in: [...input.teamExternalIds] },
         },
-        select: { id: true, team: { select: { providerMappings: {
-          where: { providerId, participantType: ParticipantType.TEAM, externalId: { in: [...input.teamExternalIds] } },
-          select: { externalId: true },
-        } } } },
+        select: {
+          externalId: true,
+          participantId: true,
+          participant: { select: { seasonTeams: { where: { sportLeagueSeasonId: input.sportLeagueSeasonId }, select: { id: true } } } },
+        },
       }),
       input.playerExternalIds.length === 0 ? [] : this.prisma.participantProviderMapping.findMany({
         where: {
@@ -55,7 +59,8 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
     });
     return {
       providerId,
-      seasonTeamIdByExternalId: new Map(teams.flatMap((team) => team.team.providerMappings.map((mapping) => [mapping.externalId, team.id] as const))),
+      seasonTeamIdByExternalId: new Map(teams.flatMap((team) => team.participant.seasonTeams.map((row) => [team.externalId, row.id] as const))),
+      participantIdByTeamExternalId: new Map(teams.map((team) => [team.externalId, team.participantId])),
       playerByExternalId: new Map(players.map((player) => [player.externalId, { participantId: player.participantId, name: player.participant.name }])),
       rowByPlayerId: new Map(rows.map((row) => [row.participantId, { seasonTeamId: row.seasonTeamId, sportLeaguePositionId: row.sportLeaguePositionId }])),
     };

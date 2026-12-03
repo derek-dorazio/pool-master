@@ -7,9 +7,10 @@
  *
  * Each player the feed lists becomes a roster row naming their team and position by id:
  * - the team is the Season's team row (#2337) of the TEAM participant the feed's team id is mapped
- *   to. A team id no team is mapped from, or whose team has no row in the Season's team list,
- *   skips the player and raises one UNMAPPED_PARTICIPANT finding per league, Provider and id; the
- *   roster never makes a team or its Season row;
+ *   to. A team id no team is mapped from skips the player and raises one UNMAPPED_PARTICIPANT
+ *   finding per league, Provider and id. A mapped team with no row in the Season's team list skips
+ *   the player and raises one ROSTER_TEAM_NOT_IN_SEASON warning on that team (#2422), resolved by
+ *   the first roster sync that no longer finds it so. The roster never makes a team or its Season row;
  * - the position is the league's position whose provider code is the feed's, and only one whose
  *   players can be picked into a field (`isFieldEligible`). A code with no row is not one of the
  *   league's positions (the provider codes are inclusion only), and a player with none, or with an
@@ -27,6 +28,8 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSyncRunRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
   ProviderSyncKind,
   ProviderSyncRunStatus,
   type BackgroundJobOutcome,
@@ -50,7 +53,7 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raiseUnmappedParticipants' | 'checkRunOutcome'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'raiseUnmappedParticipants' | 'checkRunOutcome'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
@@ -69,8 +72,10 @@ export interface RosterSyncCounts {
   rowsChanged: number;
   /** Players left off: no eligible position of the league. */
   notEligible: number;
-  /** Players left off: their team is not mapped, or not one of the Season's teams. */
+  /** Players left off: no team of the league is mapped from their team's feed id. */
   teamUnmapped: number;
+  /** Players left off: their team is mapped but has no row in the Season's team list. */
+  teamNotInSeason: number;
 }
 
 /** Runs a sport league's roster sync job from its selected provider. */
@@ -166,16 +171,27 @@ export class LeagueRosterSync {
     });
 
     const unmappedTeams = new Map<string, string>();
+    const teamsNotInSeason = new Set<string>();
+    let teamNotInSeason = 0;
+    let teamUnmapped = 0;
     const newPlayers: Array<{ participantId: string; externalId: string; name: string }> = [];
     const renamedPlayers: Array<{ participantId: string; name: string }> = [];
     const newRows: RosterRowWrite[] = [];
     const movedRows: RosterRowWrite[] = [];
     const seenPlayerIds: string[] = [];
     for (const { player, teamExternalId, sportLeaguePositionId } of placed) {
-      // A team with no row in the Season's team list is unmapped here: the roster writes no team (#2337).
+      // The roster writes no team and no Season team row (#2337): a team id no team is mapped from
+      // is unmapped, and a mapped team the Season does not list is raised on that team (#2422).
       const seasonTeamId = ids.seasonTeamIdByExternalId.get(teamExternalId);
       if (seasonTeamId === undefined) {
-        unmappedTeams.set(teamExternalId, player.teamName ?? `${player.name}'s team`);
+        const mappedTeamId = ids.participantIdByTeamExternalId.get(teamExternalId);
+        if (mappedTeamId === undefined) {
+          unmappedTeams.set(teamExternalId, player.teamName ?? `${player.name}'s team`);
+          teamUnmapped += 1;
+        } else {
+          teamsNotInSeason.add(mappedTeamId);
+          teamNotInSeason += 1;
+        }
         continue;
       }
       const known = ids.playerByExternalId.get(player.externalId);
@@ -217,7 +233,23 @@ export class LeagueRosterSync {
       providerSourceId: league.providerSourceId,
       participants: [...unmappedTeams].map(([externalId, name]) => ({ externalId, name })),
     });
-    const teamUnmapped = placed.filter((entry) => !ids.seasonTeamIdByExternalId.has(entry.teamExternalId)).length;
+    await this.options.findings.raise([...teamsNotInSeason].map((participantId) => ({
+      kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.sportLeagueId,
+      sportEventId: null,
+      providerId: ids.providerId,
+      providerValue: null,
+      providerValueName: null,
+      participantId,
+    })));
+    // A team the Season now lists, or the feed no longer names, has its warning resolved. This runs
+    // only on a pass the feed answered: a failed read throws before the roster is written.
+    await this.options.findings.resolveOfLeague({
+      kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
+      sportLeagueId: league.sportLeagueId,
+      exceptParticipantIds: [...teamsNotInSeason],
+    });
     return {
       listed: players.length,
       rostered: seenPlayerIds.length,
@@ -225,6 +257,7 @@ export class LeagueRosterSync {
       rowsChanged: newRows.length + movedRows.length,
       notEligible: players.length - placed.length,
       teamUnmapped,
+      teamNotInSeason,
     };
   }
 
@@ -266,5 +299,5 @@ export class LeagueRosterSync {
 }
 
 function emptyCounts(): RosterSyncCounts {
-  return { listed: 0, rostered: 0, playersCreated: 0, rowsChanged: 0, notEligible: 0, teamUnmapped: 0 };
+  return { listed: 0, rostered: 0, playersCreated: 0, rowsChanged: 0, notEligible: 0, teamUnmapped: 0, teamNotInSeason: 0 };
 }

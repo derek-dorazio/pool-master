@@ -644,6 +644,7 @@ enum PrismaProviderSyncFindingKind {
   EVENT_FORMAT_NOT_SCORED
   COVERED_EVENT_UNLISTED
   EVENT_NAME_MISSING
+  ROSTER_TEAM_NOT_IN_SEASON
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -5338,8 +5339,8 @@ model ProviderSyncFinding {
   /// games by season type alone, and with no season type. Part of the subject.
   /// Source: FEED (the place as sent). Write: ONCE.
   providerPlace         Int?                              @map("provider_place")
-  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING finding
-  /// (#2347). Part of the subject; null for every kind that does not declare it
+  /// Our own participant the finding is about: the team of a PLAYER_RATING_HISTORY_MISSING
+  /// (#2347) or ROSTER_TEAM_NOT_IN_SEASON (#2422) finding. Part of the subject; null for every kind that does not declare it
   /// (`providerSyncFindingSubjectColumns`).
   /// Source: FK (Participant). Write: ONCE.
   participantId         String?                           @map("participant_id") @db.Uuid

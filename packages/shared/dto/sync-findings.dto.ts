@@ -36,7 +36,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
     place: z.number().int().nullable().describe('The feed\'s own week or round within that season type; null where it places the games by season type alone (a play-in).'),
   }).nullable().describe('The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`.'),
   syncKind: z.enum(ProviderSyncKind).nullable().describe('The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.'),
-  participant: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING finding; null for every other kind.'),
+  participant: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind.'),
   seasonSlot: z.object({
     id: z.uuid(),
     name: z.string().nullable().describe('The league\'s proper name for the slot, or a test slot\'s label; null: screens use the word for its kind.'),
