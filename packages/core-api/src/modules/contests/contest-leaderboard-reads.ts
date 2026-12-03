@@ -10,7 +10,7 @@ import type {
   ContestEntryWithSquad,
   ParticipantContestScoringRuleRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntrySlotStatus, contestRoundCoverage, entryOnlySlotOf, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ScoreDirection } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntrySlotStatus, contestEntrySlotTiebreaker, contestRoundCoverage, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
   SportEventParticipantView,
@@ -71,15 +71,20 @@ export function rankContestEvent(input: {
   countingRule: ContestCountingRule;
   direction: ScoreDirection;
   submitted: readonly ContestLeaderboardEntryInput[];
-}): { rows: ContestEntryStandingRow[]; scores: ParticipantScore[] } {
-  const { field, event, scoring, coverage, countingRule, direction, submitted } = input;
+  /** The contest's tiebreaker (#368): entries tied on score are ordered by the closest guess. */
+  tiebreaker: ContestTiebreaker | null;
+}): { rows: ContestEntryStandingRow[]; scores: ParticipantScore[]; tiebreakerActual: number | null } {
+  const { field, event, scoring, coverage, countingRule, direction, submitted, tiebreaker } = input;
   const scores = toParticipantScores(field, event, scoring, coverage);
   const scoreById = new Map(scores.map((score) => [score.sportEventParticipantId, score]));
+  // A field contest reads no Game, so a game's total points is not among its facts.
+  const actual = tiebreakerActual(tiebreaker, { winningScoreToPar: winningScoreToPar(field.map((row) => row.standing)), tiebreakerGameTotalPoints: null });
   const rows = rankContestEntryStandings(
     submitted.map((entry) => buildContestEntryStanding(entry, scoreById, countingRule, direction)),
     direction,
+    actual,
   );
-  return { rows, scores };
+  return { rows, scores, tiebreakerActual: actual };
 }
 
 /**
@@ -99,6 +104,7 @@ export async function loadContestScoringConfiguration(
   return {
     configJson: configuration.configJson ?? null,
     coverage: contestRoundCoverage(contest),
+    tiebreaker: configuration.tiebreaker,
     participantScoringRules: rules.map((rule) => ({
       sortOrder: rule.sortOrder,
       scoring: rule.scoring,
@@ -111,6 +117,7 @@ export async function loadContestScoringConfiguration(
 export function toLeaderboardEntryInput(
   entry: ContestEntryWithSquad,
   picks: ContestLeaderboardEntryInput['picks'],
+  entrySlotId: string | null,
 ): ContestLeaderboardEntryInput {
   return {
     id: entry.id,
@@ -118,6 +125,7 @@ export function toLeaderboardEntryInput(
     name: entry.name,
     squadId: entry.squadId,
     squad: { name: entry.squadName },
+    tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
     picks,
   };
 }
@@ -174,5 +182,5 @@ export function submittedLeaderboardEntries(
   const eventPicks = picks.get(event.sportEventId);
   return entries
     .filter((entry) => contestEntrySlotStatus(entry, event.entrySlotId) === ContestEntryStatus.SUBMITTED)
-    .map((entry) => toLeaderboardEntryInput(entry, eventPicks?.get(entry.id) ?? []));
+    .map((entry) => toLeaderboardEntryInput(entry, eventPicks?.get(entry.id) ?? [], event.entrySlotId));
 }

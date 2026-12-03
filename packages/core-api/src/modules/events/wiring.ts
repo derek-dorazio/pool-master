@@ -280,6 +280,7 @@ export function createSportEventServices(
     fieldWriter: createSportEventParticipantService(prisma, domainEvents, logger),
     findings,
     providerSeeds,
+    domainEvents,
     logger,
   });
   const sportEventService = new SportEventService({

@@ -1823,6 +1823,48 @@
       "key": "rebuildEventLeaderboards",
       "now": 0,
       "reason": "retired by #2017"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_PICKS_TIEBREAKER_MAX",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "tiebreakerMax",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "WINNING_SCORE_OPTIONS",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestEntryTiebreaker",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "entryTiebreaker",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "parseBracketTiebreaker",
+      "now": 0,
+      "reason": "retired by #2018"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GolfTiebreakerSchema",
+      "now": 0,
+      "reason": "retired by #2018"
     }
   ]
 }

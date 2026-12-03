@@ -29,7 +29,7 @@ import {
   PeriodKind,
   PeriodUnit,
 } from '@poolmaster/shared/domain';
-import { CUP_CUSTOM_POINTS_MAX, CUP_CUSTOM_POINTS_MAX_PLACES, GAME_PICKS_TIEBREAKER_MAX, SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
+import { CUP_CUSTOM_POINTS_MAX, CUP_CUSTOM_POINTS_MAX_PLACES, SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildLeague, buildProviderMapping, buildUser } from '../../factories';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
@@ -463,8 +463,8 @@ describe('toGamePicksResponse', () => {
     match: match(),
     kickoff: AT,
     sides: [
-      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', seedNumber: null }, spread: null },
-      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', seedNumber: null }, spread: null },
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', seedNumber: null }, predictedFedSeat: null, spread: null },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', seedNumber: null }, predictedFedSeat: null, spread: null },
     ],
     locked: false,
     revealed: false,
@@ -491,17 +491,18 @@ describe('toGamePicksResponse', () => {
     gameCount: 3,
     tiebreakerMatchId: null,
     tiebreakerValue: null,
+    tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     points: null,
     maxPossiblePoints: null,
     games,
   } as unknown as GamePicksView);
-  const pick = { sportEventParticipantId: 'h', confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
+  const pick = { sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
 
-  it('sends a game with no pick as a null pick, an unsubmitted entry\'s submission time as null, and the highest tiebreaker a save takes', () => {
+  it('sends a game with no pick as a null pick, an unsubmitted entry\'s submission time as null, and the contest\'s tiebreaker with its range', () => {
     const dto = toGamePicksResponse(view([game({})], null));
 
     expect(dto.submittedAt).toBeNull();
-    expect(dto.tiebreakerMax).toBe(GAME_PICKS_TIEBREAKER_MAX);
+    expect(dto.tiebreaker).toEqual({ kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 });
     expect(dto.games[0]).toEqual(expect.objectContaining({ sportEventRoundMatchId: 'm1', matchNumber: 3, kickoff: ISO, pick: null }));
   });
 
@@ -510,12 +511,12 @@ describe('toGamePicksResponse', () => {
 
     expect(dto.submittedAt).toBe(ISO);
     expect(dto.games[0].pick).toEqual({
-      sportEventParticipantId: 'h', sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
+      sportEventParticipantId: 'h', fedSeasonSeatId: null, sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
     });
   });
 
   it('sends each side with where it plays, and a pick\'s side as the side its team is predicted on, none for a team on no side', () => {
-    const elsewhere = { sportEventParticipantId: 'x', confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
+    const elsewhere = { sportEventParticipantId: 'x', fedSeasonSeatId: null, confidence: null, pickedAt: AT } as unknown as GamePickGame['pick'];
 
     const dto = toGamePicksResponse(view([game({ pick }), game({ pick: elsewhere })], AT));
 
@@ -539,7 +540,7 @@ describe('toGamePicksResponse', () => {
 });
 
 describe('toGamePickPreviewResponse', () => {
-  it('sends the highest tiebreaker a save takes with a setup\'s pick preview', () => {
+  it('sends a setup\'s pick preview with its games and counts', () => {
     const preview = {
       sportEventId: 'e1',
       contestType: 'PICK_EM',
@@ -553,7 +554,6 @@ describe('toGamePickPreviewResponse', () => {
 
     const dto = toGamePickPreviewResponse(preview);
 
-    expect(dto.tiebreakerMax).toBe(GAME_PICKS_TIEBREAKER_MAX);
     expect(dto).toEqual(expect.objectContaining({ sportEventId: 'e1', pickedCount: 0, gameCount: 0, games: [] }));
   });
 });

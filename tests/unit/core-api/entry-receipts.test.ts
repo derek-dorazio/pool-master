@@ -13,6 +13,7 @@ import {
   Sport,
   type ContestEntryRoundMatchPrediction,
   type SportLeague,
+  TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryReceipts, type DrawnSquaresBoard, type EntryReceiptDeps } from '../../../packages/core-api/src/modules/notifications';
@@ -68,6 +69,7 @@ function game(options: {
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.AWAY,
         team: away,
         predictedTeam: options.predictedAway === undefined ? away : team(options.predictedAway),
+        predictedFedSeat: null,
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
       },
       {
@@ -75,6 +77,7 @@ function game(options: {
         homeAway: options.neutral ? HomeAway.NONE : HomeAway.HOME,
         team: home,
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
+        predictedFedSeat: null,
         spread: null,
       },
     ],
@@ -158,6 +161,7 @@ describe('EntryReceipts', () => {
       contestType: ContestType.PICK_EM,
       mode: null,
       againstTheSpread: false,
+      tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
       survivor: null,
       status: ContestEntryStatus.SUBMITTED,
       submittedAt: SUBMITTED_AT,

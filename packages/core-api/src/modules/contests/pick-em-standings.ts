@@ -9,16 +9,18 @@ import {
   ContestType,
   SeasonSlotStatus,
   contestEntrySlotTiebreaker,
+  tiebreakerActual,
   standingPicks,
   type Contest,
   type ContestCoveredSlot,
   type ContestEntryRoundMatchPrediction,
+  type ContestTiebreaker,
   type SportEvent,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { rankPredictionStandings, type BracketScore } from '../scoring-families/head-to-head/bracket-picks';
-import { gameTotalPoints, scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../scoring-families/head-to-head/game-picks';
+import { gameTotalPoints, scoreGamePicks, slotTiebreakerGame, weeklyTeamPicks, type GamePickScoring, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import type { BracketStandingsReadDeps } from './bracket-standings';
 
 export type PickEmStandingsReadDeps = Pick<BracketStandingsReadDeps, 'configurations' | 'entries' | 'predictions' | 'matches'>;
@@ -53,16 +55,25 @@ export class PickEmRulesMissingError extends Error {
   }
 }
 
-/** How the contest scores its picks, read from its stored rules: its mode, and whether against the spread (#720). */
+/** How a pick'em contest scores and ranks a week: its picks' scoring, and its tiebreaker (#368). */
+export interface PickEmScoring extends GamePickScoring {
+  tiebreaker: ContestTiebreaker | null;
+}
+
+/**
+ * How the contest scores its picks, read from its stored rules: its mode, and whether against
+ * the spread (#720); and its tiebreaker, which orders entries tied on a week's points (#368).
+ */
 export async function loadPickEmScoring(
   deps: Pick<PickEmStandingsReadDeps, 'configurations'>,
   contestId: string,
-): Promise<GamePickScoring> {
-  const rules = (await deps.configurations.findByContest(contestId))?.configJson;
-  if (rules?.contestType !== ContestType.PICK_EM) {
+): Promise<PickEmScoring> {
+  const configuration = await deps.configurations.findByContest(contestId);
+  const rules = configuration?.configJson;
+  if (configuration === null || rules?.contestType !== ContestType.PICK_EM) {
     throw new PickEmRulesMissingError(contestId);
   }
-  return { mode: rules.mode, againstTheSpread: rules.againstTheSpread };
+  return { mode: rules.mode, againstTheSpread: rules.againstTheSpread, tiebreaker: configuration.tiebreaker };
 }
 
 /** The week's games as they count (#743, #762): what both the week's standings and the season leaderboard read. */
@@ -100,7 +111,7 @@ export async function loadPickEmWeekStandings(
   contest: Pick<Contest, 'id'>,
   slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId' | 'slotDefinitionId' | 'status'>,
   sportEvent: Pick<SportEvent, 'id'>,
-  scoring: GamePickScoring,
+  scoring: PickEmScoring,
   eventMatches?: readonly SportEventRoundMatch[],
   eventPredictions?: readonly ContestEntryRoundMatchPrediction[],
 ): Promise<PickEmWeekStandings> {
@@ -113,10 +124,10 @@ export async function loadPickEmWeekStandings(
   const { slotCancelled, games, tiebreakerTotalPoints: tiebreakerTotal } = pickEmWeekGames(slot, matches);
   // The week's picks are those on its own slot's games; a voided pick counts for nothing (#2016).
   const weekMatchIds = new Set(matches.filter((match) => match.slot.seasonSlotId === slot.seasonSlotId).map((match) => match.id));
-  const predictions = standingPicks(eventPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId))
-    .filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId));
+  const predictions = weeklyTeamPicks(standingPicks(eventPredictions ?? await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId))
+    .filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId)));
 
-  const picksByEntry = new Map<string, ContestEntryRoundMatchPrediction[]>();
+  const picksByEntry = new Map<string, TeamPick<ContestEntryRoundMatchPrediction>[]>();
   for (const prediction of predictions) {
     const picks = picksByEntry.get(prediction.contestEntryId);
     if (picks) picks.push(prediction);
@@ -130,7 +141,8 @@ export async function loadPickEmWeekStandings(
   }));
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points })),
-    tiebreakerTotal,
+    // A pick'em week reads Games, not a field, so a winning score against par is not among its facts.
+    tiebreakerActual(scoring.tiebreaker, { winningScoreToPar: null, tiebreakerGameTotalPoints: tiebreakerTotal }),
   );
   return {
     contestSeasonSlotId: entrySlotId,

@@ -458,6 +458,14 @@ enum PrismaTemplateCoverageMode {
   FROM_SLOT
 }
 
+/// What a contest's tiebreaker guess is of (#368, #2018): WINNING_SCORE_TO_PAR, the event winner's
+/// total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker Game. Mirrors
+/// the domain `TiebreakerKind`.
+enum PrismaTiebreakerKind {
+  WINNING_SCORE_TO_PAR
+  GAME_TOTAL_POINTS
+}
+
 enum PrismaContestType {
   TIERED
   BUDGET_PICK
@@ -1471,11 +1479,13 @@ enum PrismaPlatformTierProfileLastTier {
   CAPPED
 }
 
-/// Why a game pick was voided (#2016): its game was moved to another slot, or postponed. The order
-/// they are declared in is their only order. Mirrors the domain `PredictionVoidReason`.
+/// Why a game pick was voided (#2016): its game was moved to another slot, or postponed; or
+/// (10h.2f.2) the seat it picked is no longer fed by the play-in it was. The order they are
+/// declared in is their only order. Mirrors the domain `PredictionVoidReason`.
 enum PrismaPredictionVoidReason {
   GAME_MOVED
   GAME_POSTPONED
+  PLAY_IN_LINK_CHANGED
 }
 
 /// A value a field can be put in order by (#1807, #2160): odds to win, seed or rank.
@@ -2222,24 +2232,29 @@ model ContestSeasonSlot {
 /// A contest's settings, taken from its template at creation and editable while Set up.
 /// Definitive for: a contest's rules (its configuration).
 model ContestConfiguration {
-  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
-  contestId            String   @unique @map("contest_id") @db.Uuid
+  contestId              String   @unique @map("contest_id") @db.Uuid
   /// Source: FK (ContestConfigTemplate). Write: ONCE.
-  templateId           String   @map("template_id") @db.Uuid
+  templateId             String   @map("template_id") @db.Uuid
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  configJson           Json?    @map("config_json")
+  configJson             Json?    @map("config_json")
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  minimumEntries       Int?     @map("minimum_entries")
+  minimumEntries         Int?     @map("minimum_entries")
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  maxEntriesPerSquad   Int?     @map("max_entries_per_squad")
+  maxEntriesPerSquad     Int?     @map("max_entries_per_squad")
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  totalPrizePoolAmount Float?   @map("total_prize_pool_amount")
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  totalPrizePoolAmount   Float?   @map("total_prize_pool_amount")
+  /// The contest's own scoring (#2018), a copy of its template's made at creation; never shared
+  /// with the template or another contest.
+  /// Source: FK (ContestScoringConfiguration; COPY of the template's, at creation). Write: ONCE.
+  scoringConfigurationId String   @unique @map("scoring_configuration_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   contest                 Contest                         @relation(fields: [contestId], references: [id])
   template                ContestConfigTemplate           @relation(fields: [templateId], references: [id])
+  scoringConfiguration    ContestScoringConfiguration     @relation("ContestConfigurationScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
   participantScoringRules ParticipantContestScoringRule[]
 
   @@index([templateId])
@@ -2249,39 +2264,43 @@ model ContestConfiguration {
 /// A contest setup a commissioner starts from, one sport league's.
 /// Definitive for: a contest setup (template) and the rules it starts a contest with.
 model ContestConfigTemplate {
-  id            String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                     String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The sport league whose events this template is offered for. Every setup belongs to one
   /// league (#1825): golf's PGA TOUR and LPGA Tour each have their own copy of the same setups,
   /// seeded by migration, so a league's setups can change without touching another's.
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId String                     @map("sport_league_id") @db.Uuid
+  sportLeagueId          String                     @map("sport_league_id") @db.Uuid
   /// A `ContestType` value: how an entry in a contest created from this template picks.
   /// Source: MIGRATION. Write: ONCE.
-  contestType   PrismaContestType          @map("contest_type")
+  contestType            PrismaContestType          @map("contest_type")
   /// Source: MIGRATION. Write: ONCE.
-  templateKey   String                     @map("template_key") @db.VarChar(100)
+  templateKey            String                     @map("template_key") @db.VarChar(100)
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  name          String                     @db.VarChar(120)
+  name                   String                     @db.VarChar(120)
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  description   String                     @db.VarChar(500)
+  description            String                     @db.VarChar(500)
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  sortOrder     Int                        @map("sort_order")
+  sortOrder              Int                        @map("sort_order")
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  isDefault     Boolean                    @default(false) @map("is_default")
+  isDefault              Boolean                    @default(false) @map("is_default")
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  active        Boolean                    @default(true)
+  active                 Boolean                    @default(true)
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  configJson    Json                       @map("config_json")
+  configJson             Json                       @map("config_json")
   /// How a contest made from the template covers its slot definitions (#2010).
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  coverageMode  PrismaTemplateCoverageMode @map("coverage_mode")
-  createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
+  coverageMode           PrismaTemplateCoverageMode @map("coverage_mode")
+  /// The template's scoring (#2018): a contest made from it copies the row.
+  /// Source: FK (ContestScoringConfiguration; MIGRATION). Write: ONCE.
+  scoringConfigurationId String                     @unique @map("scoring_configuration_id") @db.Uuid
+  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
 
-  sportLeague     SportLeague                 @relation(fields: [sportLeagueId], references: [id], onDelete: Restrict)
-  configurations  ContestConfiguration[]
-  eventPageOffers EventPageOffer[]
-  slots           ContestConfigTemplateSlot[]
+  sportLeague          SportLeague                 @relation(fields: [sportLeagueId], references: [id], onDelete: Restrict)
+  scoringConfiguration ContestScoringConfiguration @relation("ContestConfigTemplateScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
+  configurations       ContestConfiguration[]
+  eventPageOffers      EventPageOffer[]
+  slots                ContestConfigTemplateSlot[]
 
   /// Two leagues' copies of one setup share its template key; a league has each key once per
   /// contest type (#2051). One default per (sport league, contest type) is a partial unique
@@ -2393,6 +2412,47 @@ model EventPageOffer {
   @@unique([eventPageId, sortOrder])
   @@index([templateId])
   @@map("event_page_offers")
+}
+
+/// The scoring of one contest setup or one contest (#2018, plan 18b). A template points at one
+/// and each contest at its own, copied from its template's at creation (rows and children); the
+/// two owner columns are each unique and nothing else points here, so a template and a contest
+/// never share one. Scoring settings join it in 18b.2.
+/// Definitive for: the scoring of one template or one contest.
+model ContestScoringConfiguration {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  template             ContestConfigTemplate?    @relation("ContestConfigTemplateScoring")
+  contestConfiguration ContestConfiguration?     @relation("ContestConfigurationScoring")
+  tiebreaker           ContestScoringTiebreaker?
+
+  @@map("contest_scoring_configurations")
+}
+
+/// A scoring configuration's tiebreaker (#368, #2018): what an entry guesses and the range it may
+/// guess in. No row, no tiebreaker. Entries tied on score in a slot are ordered by the guess
+/// closest to the actual value; still tied share the place. Ranges are per sport league, seeded
+/// on its templates by migration from a source, and copied to each contest.
+/// Definitive for: a contest's or template's tiebreaker kind and guess range.
+model ContestScoringTiebreaker {
+  /// Source: FK (ContestScoringConfiguration). Write: ONCE.
+  configurationId String               @id @map("configuration_id") @db.Uuid
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation). Write: ONCE.
+  kind            PrismaTiebreakerKind
+  /// The lowest guess taken.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation). Write: ONCE.
+  min             Int
+  /// The highest guess taken; at least `min`.
+  /// Source: MIGRATION (template) | COPY (the template's, at contest creation). Write: ONCE.
+  max             Int
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestScoringConfiguration @relation(fields: [configurationId], references: [id], onDelete: Cascade)
+
+  @@map("contest_scoring_tiebreakers")
 }
 
 /// One scoring rule a contest's configuration applies to its picks, by a scoring definition
@@ -2513,8 +2573,17 @@ model ContestEntryRoundMatchPrediction {
   sportEventRoundMatchId     String                      @map("sport_event_round_match_id") @db.Uuid
   /// The team picked to win. In a bracket a later game's side means "the winner of the game
   /// before", which can win while the team picked is out, so the team is kept with its side.
+  /// Null for a pick of a play-in-fed seat (`fedSeasonSeatId`): a database check holds exactly one.
   /// Source: MEMBER (the team picked). Write: UPDATED.
-  sportEventParticipantId    String                      @map("sport_event_participant_id") @db.Uuid
+  sportEventParticipantId    String?                     @map("sport_event_participant_id") @db.Uuid
+  /// The main-round Season seat a play-in feeds, picked as the seat, never as a play-in team (the
+  /// NCAA's "16 South", whichever team wins the First Four; 10h.2f.2): the team that comes through
+  /// the seat is the pick. Null for a team pick. The prediction service holds it to a fed seat of
+  /// the match's event's Season competition, which no scoped key can reach. ON DELETE RESTRICT is
+  /// intended: a seat a pick names goes only with its event (a test slot's delete, a league's), and
+  /// the pick's match already restricts the event's delete, so the seat adds no new block.
+  /// Source: MEMBER (the seat picked). Write: UPDATED.
+  fedSeasonSeatId            String?                     @map("fed_season_seat_id") @db.Uuid
   /// The match side picked to win (#2046). There are no tie picks (#2016).
   /// Source: MEMBER (the side picked). Write: UPDATED.
   sportEventRoundMatchSideId String                      @map("sport_event_round_match_side_id") @db.Uuid
@@ -2531,15 +2600,17 @@ model ContestEntryRoundMatchPrediction {
   createdAt                  DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
 
-  contestEntry          ContestEntry             @relation(fields: [contestEntryId], references: [id], onDelete: Cascade)
-  sportEventRoundMatch  SportEventRoundMatch     @relation(fields: [sportEventRoundMatchId], references: [id], onDelete: Restrict)
-  sportEventParticipant SportEventParticipant    @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
+  contestEntry          ContestEntry                                 @relation(fields: [contestEntryId], references: [id], onDelete: Cascade)
+  sportEventRoundMatch  SportEventRoundMatch                         @relation(fields: [sportEventRoundMatchId], references: [id], onDelete: Restrict)
+  sportEventParticipant SportEventParticipant?                       @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
+  fedSeasonSeat         SportLeagueSeasonCompetitionSlotBracketSeat? @relation(fields: [fedSeasonSeatId], references: [id], onDelete: Restrict)
   /// The composite key keeps the side one of the predicted match's own (#2046).
-  side                  SportEventRoundMatchSide @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchSideId], references: [sportEventRoundMatchId, id], onDelete: Restrict, map: "contest_entry_round_match_predictions_side_fkey")
+  side                  SportEventRoundMatchSide                     @relation(fields: [sportEventRoundMatchId, sportEventRoundMatchSideId], references: [sportEventRoundMatchId, id], onDelete: Restrict, map: "contest_entry_round_match_predictions_side_fkey")
 
   @@unique([contestEntryId, sportEventRoundMatchId])
   @@index([sportEventRoundMatchId, sportEventRoundMatchSideId])
   @@index([sportEventParticipantId])
+  @@index([fedSeasonSeatId])
   @@map("contest_entry_round_match_predictions")
 }
 
@@ -4784,6 +4855,8 @@ model SportLeagueSeasonCompetitionSlotBracketSeat {
   seedGroup      SportLeagueCompetitionSeedGroup?        @relation(fields: [sportLeagueCompetitionId, seedGroupId], references: [sportLeagueCompetitionId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_seed_group_fkey")
   /// The play-in link that fills this seat with its match's winner, if one does (10h.2f.2).
   playInLink     SportLeagueSeasonCompetitionPlayInLink?
+  /// Bracket picks of this seat as a play-in-fed seat (10h.2f.2).
+  fedSeatPicks   ContestEntryRoundMatchPrediction[]
   /// Through the seat's Season, so a seat only ever holds one of its Season's teams (#2053).
   seasonTeam     SportLeagueSeasonTeam?                  @relation(fields: [sportLeagueSeasonId, seasonTeamId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "sport_league_season_slot_bracket_seats_season_team_fkey")
 

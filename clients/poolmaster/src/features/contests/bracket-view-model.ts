@@ -7,7 +7,7 @@
  */
 import { MatchStatus, PickOutcome } from '@poolmaster/shared/domain';
 import type { TeamLineMark } from '@/features/shared/ui';
-import { buildBracketRounds, describeOpenSide, isFinalGame, type BracketGame, type BracketRound, type BracketTeam } from './bracket-layout';
+import { bracketTeamOf, buildBracketRounds, describeOpenSide, isFinalGame, pickedHolderId, type BracketGame, type BracketRound, type BracketTeam } from './bracket-layout';
 
 /** One line of a game: the team the entry's picks put there, or an open line waiting for them. */
 export interface BracketLine {
@@ -16,7 +16,7 @@ export interface BracketLine {
   /** How the pick that put the team here stands: right, wrong (or already out), not played yet. */
   mark: TeamLineMark;
   /** On a wrong line, the team that really won the place, once it is known. */
-  actual: BracketTeam | null;
+  actual: { name: string } | null;
   /** Whether this is the entry's pick to win the game. */
   isPicked: boolean;
   /** An open line's words: whose winner fills it. */
@@ -69,9 +69,6 @@ function markOf(pick: BracketGame['pick'] | undefined): TeamLineMark {
   return (pick?.outcome && MARKS[pick.outcome]) ?? 'none';
 }
 
-function pickedTeamId(game: BracketGame): string | null {
-  return game.pick?.sportEventParticipantId ?? null;
-}
 
 /**
  * The line a team stands on in a game: marked by the entry's pick that sent it there, in the
@@ -80,7 +77,7 @@ function pickedTeamId(game: BracketGame): string | null {
 function drawLine(
   game: BracketGame,
   team: BracketTeam | null,
-  realTeam: BracketTeam | null,
+  realTeam: BracketGame['sides'][number]['team'],
   feederPick: BracketGame['pick'] | undefined,
   openLabel: string,
 ): BracketLine {
@@ -89,20 +86,20 @@ function drawLine(
     team,
     mark,
     actual: mark === 'wrong' && realTeam && realTeam.sportEventParticipantId !== team?.sportEventParticipantId ? realTeam : null,
-    isPicked: team !== null && pickedTeamId(game) === team.sportEventParticipantId,
+    isPicked: team !== null && pickedHolderId(game.pick) === team.holderId,
     openLabel,
   };
 }
 
 /** A region's winner as the entry picked it: its last game's pick, marked by how that pick stands. */
 function winnerLine(game: BracketGame): BracketLine | null {
-  const id = pickedTeamId(game);
-  const team = game.sides.find((side) => side.predictedTeam?.sportEventParticipantId === id)?.predictedTeam ?? null;
+  const id = pickedHolderId(game.pick);
+  const team = game.sides.map(bracketTeamOf).find((line) => line !== null && line.holderId === id) ?? null;
   if (!team) {
     return null;
   }
   const realWinner = game.status === MatchStatus.COMPLETED && game.pick?.outcome === PickOutcome.BUSTED
-    ? game.sides.find((side) => side.team !== null && side.team.sportEventParticipantId !== id)?.team ?? null
+    ? game.sides.find((side) => side.team !== null && side.team.sportEventParticipantId !== team.sportEventParticipantId)?.team ?? null
     : null;
   return { team, mark: markOf(game.pick), actual: realWinner, isPicked: false, openLabel: '' };
 }
@@ -119,7 +116,8 @@ function drawChampion(rounds: readonly BracketRound[]): BracketChampion | null {
 /** The bracket's games drawn as regions meeting in the middle, with every line marked. */
 export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
   const rounds = buildBracketRounds(games);
-  const feederPicks = new Map<string, NonNullable<BracketGame['pick']>>();
+  // Each round's lines, by holder, marked by the pick of the round before that sent them there.
+  const feederPicks = new Map<number, Map<string, NonNullable<BracketGame['pick']>>>();
   const drawnRounds = rounds.map((round) => {
     const openLabel = describeOpenSide(round, rounds);
     const regions = round.regions.map((region) => ({
@@ -127,19 +125,18 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
       games: region.games.map((game): BracketDrawnGame => ({
         game,
         // One line per side, side 1 first.
-        lines: [...game.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => drawLine(
-          game,
-          side.predictedTeam,
-          side.team,
-          side.predictedTeam ? feederPicks.get(`${round.roundNumber}:${side.predictedTeam.sportEventParticipantId}`) : undefined,
-          openLabel,
-        )),
+        lines: [...game.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => {
+          const line = bracketTeamOf(side);
+          return drawLine(game, line, side.team, line ? feederPicks.get(round.roundNumber)?.get(line.holderId) : undefined, openLabel);
+        }),
       })),
     }));
     // This round's picks mark the lines their teams stand on in the next.
     for (const game of round.regions.flatMap((region) => region.games)) {
-      if (game.pick?.sportEventParticipantId) {
-        feederPicks.set(`${round.roundNumber + 1}:${game.pick.sportEventParticipantId}`, game.pick);
+      const holderId = pickedHolderId(game.pick);
+      if (game.pick && holderId !== null) {
+        const next = feederPicks.get(round.roundNumber + 1) ?? new Map<string, NonNullable<BracketGame['pick']>>();
+        feederPicks.set(round.roundNumber + 1, next.set(holderId, game.pick));
       }
     }
     return { round, regions };

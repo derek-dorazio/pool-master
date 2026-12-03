@@ -62,6 +62,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
 export function weekPick(picked: Team, overrides: Partial<NonNullable<Game['pick']>> = {}): NonNullable<Game['pick']> {
   return {
     sportEventParticipantId: picked.sportEventParticipantId,
+    fedSeasonSeatId: null,
     sideNumber: null,
     confidence: null,
     pickedAt: '2099-09-01T12:00:00.000Z',
@@ -104,7 +105,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     pickedCount: games.filter((each) => each.pick !== null).length,
     gameCount: games.length,
     tiebreakerMatchId: 'match-1',
-    tiebreakerMax: 999,
+    tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
     points: 0,
     maxPossiblePoints: games.length,

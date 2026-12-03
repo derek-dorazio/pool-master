@@ -80,7 +80,6 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
     pickedCount: pickedTeam ? 1 : 0,
     gameCount: 1,
     tiebreakerMatchId: 'match-1',
-    tiebreakerMax: 999,
     games: [{
       sportEventRoundMatchId: 'match-1',
       matchNumber: 1,
@@ -95,7 +94,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       sides: awayAtHomeSides(bills, chiefs, { spread: 3.5 }),
       locked: false,
       pick: pickedTeam
-        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
+        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
         : null,
     }],
     ...overrides,
@@ -117,6 +116,7 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
           participant={golfer}
           rulesError={null}
           contestType="TIERED"
+          tiebreaker={null}
           tierCount={2}
           {...overrides}
         />
@@ -218,6 +218,7 @@ describe('Preview contest entry', () => {
       event: nflEvent,
       participant: team,
       contestType: 'PICK_EM',
+      tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
       tierCount: 0,
     });
     openPreview();

@@ -189,6 +189,7 @@ function template(overrides: Partial<ContestConfigTemplateDto> = {}): ContestCon
   return {
     id: '00000000-0000-4000-8000-00000000c001',
     sportLeagueId: 'nba',
+    tiebreaker: null,
     coverageMode: 'ALL_LISTED',
     slots: [],
     contestFormat: 'PREDICTION',

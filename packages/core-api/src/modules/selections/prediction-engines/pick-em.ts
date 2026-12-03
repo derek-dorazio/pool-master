@@ -5,7 +5,7 @@
  */
 
 import { PickEmMode, ContestType, type ContestRules } from '@poolmaster/shared/domain';
-import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
+import { holderOf, predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../../scoring-families/head-to-head/game-picks';
 import { PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
@@ -37,7 +37,7 @@ export const pickEmPredictionEngine: PredictionEngine = {
     const sides = new Map(games.map((game) => [game.id, realSides(game)]));
     const stands = (prediction: (typeof predictions)[number]) => {
       const game = sides.get(prediction.sportEventRoundMatchId);
-      return game !== undefined && predictedSideOf(game, prediction.sportEventParticipantId) !== null;
+      return game !== undefined && predictedSideOf(game, holderOf(prediction)) !== null;
     };
     return {
       sides,
@@ -63,7 +63,7 @@ export const pickEmPredictionEngine: PredictionEngine = {
       && confidence <= gameCount;
   },
 
-  findWeekIssues({ configuration, gameMatchIds, predictions, tiebreakerValue }) {
+  findWeekIssues({ configuration, gameMatchIds, predictions }) {
     const issues: PredictionIssue[] = [];
     const games = new Set(gameMatchIds);
     const picked = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId));
@@ -79,9 +79,6 @@ export const pickEmPredictionEngine: PredictionEngine = {
       : values.every((value) => value === null);
     if (!confidenceValid) {
       issues.push({ kind: PredictionIssueKind.CONFIDENCE_INVALID });
-    }
-    if (tiebreakerValue === null) {
-      issues.push({ kind: PredictionIssueKind.TIEBREAKER_MISSING });
     }
     return issues;
   },

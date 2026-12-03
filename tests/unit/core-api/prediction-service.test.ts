@@ -3,6 +3,7 @@
  * submitting, and what another team sees — against an in-memory world, so each test asserts the
  * stored picks and the week's status rather than the calls that wrote them.
  */
+import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
@@ -20,6 +21,8 @@ import {
   contestEntrySlotStatus,
   type ContestEntry,
   type SportEventRoundMatch,
+  TiebreakerKind,
+  type ContestTiebreaker,
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SubmittedWeek } from '../../../packages/core-api/src/modules/notifications';
@@ -39,7 +42,10 @@ const NOW = new Date('2026-09-10T20:00:00.000Z');
 const at = (offsetHours: number) => new Date(NOW.getTime() + offsetHours * HOUR);
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 
-function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; contestType?: ContestType } = {}) {
+/** The pick'em tiebreaker as the templates seed it: the tiebreaker game's total points, 0 to 999. */
+const GAME_TOTAL_TIEBREAKER: ContestTiebreaker = { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };
+
+function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; contestType?: ContestType; tiebreaker?: ContestTiebreaker | null } = {}) {
   const logger = fakeLogger();
   /** When set, the next write decides its change and then fails, as a write the database refuses after the check does. */
   let failNextWrite = false;
@@ -71,7 +77,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
-    ? { configJson: { contestType: ContestType.PICK_EM, mode, againstTheSpread: false } }
+    ? { configJson: { contestType: ContestType.PICK_EM, mode, againstTheSpread: false }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
@@ -91,6 +97,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const jobQueue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
   const service = new PredictionService({
+    seats: NO_BRACKET_SEATS,
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     scoringRules: world.scoringRuleRepo(),
@@ -119,6 +126,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const pick = (game: SportEventRoundMatch, confidence: number | null, side: 'home' | 'away' = 'home'): ContestEntryRoundMatchPredictionWrite => ({
     sportEventRoundMatchId: game.id,
     sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
+    fedSeasonSeatId: null,
     confidence,
   });
 
@@ -245,7 +253,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     await expectRefused(
       context.service.saveGamePicks({
         ...context.input,
-        picks: [{ sportEventRoundMatchId: context.games.thursday.id, sportEventParticipantId: 'field-not-playing', confidence: 3 }],
+        picks: [{ sportEventRoundMatchId: context.games.thursday.id, sportEventParticipantId: 'field-not-playing', fedSeasonSeatId: null, confidence: 3 }],
       }),
       'PREDICTION_GAME_STARTED', 409,
     );
@@ -256,7 +264,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     await expectRefused(
       context.service.saveGamePicks({
         ...context.input,
-        picks: [{ sportEventRoundMatchId: context.games.sunday.id, sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId ?? '', confidence: 99 }],
+        picks: [{ sportEventRoundMatchId: context.games.sunday.id, sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId ?? '', fedSeasonSeatId: null, confidence: 99 }],
       }),
       'PREDICTION_TEAM_NOT_IN_GAME', 400,
     );
@@ -406,6 +414,36 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     expect((await context.service.getGamePicks(context.input)).canSubmit).toBe(false);
     await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_TIEBREAKER_MISSING', 409);
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
+  });
+
+  it('submits a full week with no tiebreaker guess in a contest that has no tiebreaker', async () => {
+    const context = setup({ tiebreaker: null });
+    await context.service.saveGamePicks({
+      ...context.input,
+      picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 2), context.pick(context.games.monday, 1)],
+    });
+
+    expect((await context.service.getGamePicks(context.input)).tiebreaker).toBeNull();
+    await expect(context.service.submitGamePicks(context.input)).resolves.toMatchObject({ status: ContestEntryStatus.SUBMITTED });
+  });
+
+  it.each([-1, 1000])('refuses a tiebreaker guess of %i, outside the contest tiebreaker\'s 0 to 999, with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE, saving nothing', async (tiebreakerValue) => {
+    const context = setup();
+    await expectRefused(
+      context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)], tiebreakerValue }),
+      'CONTEST_TIEBREAKER_OUT_OF_RANGE',
+      422,
+    );
+    expect((await context.service.getGamePicks(context.input)).tiebreakerValue).toBeNull();
+  });
+
+  it('refuses a tiebreaker guess in a contest with no tiebreaker with 409 CONTEST_TIEBREAKER_NOT_TAKEN', async () => {
+    const context = setup({ tiebreaker: null });
+    await expectRefused(
+      context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)], tiebreakerValue: 40 }),
+      'CONTEST_TIEBREAKER_NOT_TAKEN',
+      409,
+    );
   });
 
   it('changes nothing when a submitted week is submitted again, keeping its first submittedAt', async () => {
@@ -866,7 +904,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     expect(preview.gameCount).toBe(3);
     expect(preview.games.map((row) => row.match.matchNumber)).toEqual([1, 2, 3]);
     expect(preview.pickedCount).toBe(2);
-    expect(preview.games[0].pick).toMatchObject({ sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId, confidence: 3 });
+    expect(preview.games[0].pick).toMatchObject({ sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId, fedSeasonSeatId: null, confidence: 3 });
     expect(context.storedPicks()).toEqual([]);
   });
 

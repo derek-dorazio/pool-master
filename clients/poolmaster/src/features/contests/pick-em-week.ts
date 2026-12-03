@@ -27,7 +27,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'survivor' | 'tiebreakerMatchId' | 'tiebreakerMax' | 'tiebreakerValue'
+  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -80,8 +80,9 @@ export function firstKickoff(games: readonly PickEmGame[]): string | null {
  * The tiebreaker field's label, naming its game (#1769): "Tiebreaker · total points, Seahawks at
  * 49ers", or null while the week has no tiebreaker game.
  */
-export function tiebreakerLabel(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreakerMatchId'>, scoreUnit: string): string | null {
-  const game = tiebreakerGame(gamePicks);
+export function tiebreakerLabel(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreakerMatchId' | 'tiebreaker'>, scoreUnit: string): string | null {
+  // A contest with no tiebreaker asks for no guess (#2018).
+  const game = gamePicks.tiebreaker === null ? null : tiebreakerGame(gamePicks);
   return game ? `Tiebreaker · total ${scoreUnit}, ${describeMatchup(game)}` : null;
 }
 
@@ -222,7 +223,7 @@ export function weekSubmitHint(
       return hint;
     }
   }
-  if (gamePicks.tiebreakerValue === null && tiebreakerOpen) {
+  if (gamePicks.tiebreaker !== null && gamePicks.tiebreakerValue === null && tiebreakerOpen) {
     return 'Enter your tiebreaker to submit.';
   }
   return null;

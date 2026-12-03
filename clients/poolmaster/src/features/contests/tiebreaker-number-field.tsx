@@ -1,5 +1,5 @@
 import { FormField, Input } from '@/features/shared/ui';
-import { parseBracketTiebreaker } from './bracket-layout';
+import { parseTiebreakerGuess, type TiebreakerRange } from './contest-tiebreaker';
 
 /**
  * A pick'em week's or a bracket's tiebreaker (#1769): one number, the total of a named game's
@@ -7,34 +7,34 @@ import { parseBracketTiebreaker } from './bracket-layout';
  * "Tiebreaker · total points, SEA @ SF".
  *
  * Not `TiebreakerField` (contest-entry-selection.tsx): a roster contest picks its tiebreaker from
- * the options its scoring family lists, in a select, and saves it with the entry details.
+ * its range in a select, and saves it with the entry details.
  */
 export function TiebreakerNumberField({
   disabled = false,
   label,
-  max,
   onChange,
+  range,
   testId,
   text,
 }: {
   disabled?: boolean;
   label: string;
-  /** The highest tiebreaker the server takes, from the picks read (`tiebreakerMax`). */
-  max: number;
   onChange: (text: string) => void;
+  /** The guesses the server takes, from the contest's tiebreaker on the picks read. */
+  range: TiebreakerRange;
   /** The input's test id. */
   testId: string;
   text: string;
 }) {
-  const isInvalid = text.trim() !== '' && parseBracketTiebreaker(text, max) === null;
+  const isInvalid = text.trim() !== '' && parseTiebreakerGuess(text, range) === null;
   return (
-    <FormField error={isInvalid ? `Enter a whole number from 0 to ${String(max)}.` : undefined} label={label}>
+    <FormField error={isInvalid ? `Enter a whole number from ${String(range.min)} to ${String(range.max)}.` : undefined} label={label}>
       <Input
         data-testid={testId}
         disabled={disabled}
         inputMode="numeric"
-        max={max}
-        min={0}
+        max={range.max}
+        min={range.min}
         onChange={(event) => onChange(event.target.value)}
         type="number"
         value={text}

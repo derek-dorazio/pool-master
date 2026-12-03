@@ -22,6 +22,7 @@ describe('contest entry standing — best N of the entry\'s picks', () => {
     name: 'Fairway Fliers',
     squadId: 'squad-1',
     squad: { name: 'Squad One' },
+    tiebreakerValue: null,
     picks,
     ...overrides,
   });
@@ -187,6 +188,7 @@ describe('contest entry ranking — ties', () => {
     displayPosition: null,
     countingPickLimit: 2,
     scoredPickCount: 2,
+    tiebreakerValue: null,
     picks: [],
   });
 
@@ -194,6 +196,7 @@ describe('contest entry ranking — ties', () => {
     const ranked = rankContestEntryStandings(
       [row('c', 3, -4), row('a', 1, -4), row('d', 4, 2), row('b', 2, -8)],
       'LOWER_IS_BETTER',
+      null,
     );
 
     expect(ranked.map((entry) => [entry.entryId, entry.position, entry.displayPosition])).toEqual([
@@ -208,13 +211,14 @@ describe('contest entry ranking — ties', () => {
     const ranked = rankContestEntryStandings(
       [row('id-2', 1, 0, 'Bravo'), row('id-1', 1, 0, 'Bravo'), row('id-3', 1, 0, 'Alpha')],
       'LOWER_IS_BETTER',
+      null,
     );
 
     expect(ranked.map((entry) => entry.entryId)).toEqual(['id-3', 'id-1', 'id-2']);
   });
 
   it('leaves every entry unranked when none has a score yet', () => {
-    const ranked = rankContestEntryStandings([row('a', 1, null), row('b', 2, null)], 'LOWER_IS_BETTER');
+    const ranked = rankContestEntryStandings([row('a', 1, null), row('b', 2, null)], 'LOWER_IS_BETTER', null);
 
     expect(ranked.map((entry) => [entry.entryId, entry.position, entry.displayPosition])).toEqual([
       ['a', null, null],
@@ -235,6 +239,7 @@ describe('settled contest standings — unranked standings', () => {
     displayPosition: null,
     countingPickLimit: 2,
     scoredPickCount: 0,
+    tiebreakerValue: null,
     picks: [],
   });
   const standing = (contestEntryId: string, position: number | null) => ({

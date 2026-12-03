@@ -6,7 +6,6 @@
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
 import { finalRoundsOfMatches, matchIsNeutralSite } from '@poolmaster/shared/domain';
 import {
-  GAME_PICKS_TIEBREAKER_MAX,
   type GamePickGameDto,
   type GamePickPreviewGameDto,
   type GamePickPreviewRequest,
@@ -17,9 +16,16 @@ import {
 import type { GamePickGame, GamePickSide, GamePicksView, GamePreview, GamesPreview } from '../modules/selections/prediction-service';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 
-/** The side a pick's team is on among a game's predicted teams; null while it is on neither. */
-function pickedSideNumber(sides: readonly GamePickSide[], sportEventParticipantId: string): number | null {
-  return sides.find((side) => side.predictedTeam?.sportEventParticipantId === sportEventParticipantId)?.sideNumber ?? null;
+/**
+ * The side a pick is on among a game's predicted sides: a seat pick's the side its fed seat is
+ * predicted on (10h.2f.2), a team pick's the side its team is; null while it is on neither.
+ */
+function pickedSideNumber(sides: readonly GamePickSide[], pick: { sportEventParticipantId: string | null; fedSeasonSeatId: string | null }): number | null {
+  const { sportEventParticipantId, fedSeasonSeatId } = pick;
+  const side = fedSeasonSeatId === null
+    ? sides.find((each) => each.predictedFedSeat === null && each.predictedTeam !== null && each.predictedTeam.sportEventParticipantId === sportEventParticipantId)
+    : sides.find((each) => each.predictedFedSeat?.seasonSeatId === fedSeasonSeatId);
+  return side?.sideNumber ?? null;
 }
 
 function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>): GamePickGameDto {
@@ -42,7 +48,8 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
       ? null
       : {
         sportEventParticipantId: pick.sportEventParticipantId,
-        sideNumber: pickedSideNumber(game.sides, pick.sportEventParticipantId),
+        fedSeasonSeatId: pick.fedSeasonSeatId,
+        sideNumber: pickedSideNumber(game.sides, pick),
         confidence: pick.confidence,
         pickedAt: pick.pickedAt.toISOString(),
         outcome: pickScore?.outcome ?? null,
@@ -72,7 +79,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     gameCount: view.gameCount,
     tiebreakerMatchId: view.tiebreakerMatchId,
     tiebreakerValue: view.tiebreakerValue,
-    tiebreakerMax: GAME_PICKS_TIEBREAKER_MAX,
+    tiebreaker: view.tiebreaker,
     points: view.points,
     maxPossiblePoints: view.maxPossiblePoints,
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),
@@ -80,11 +87,12 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
   };
 }
 
-/** The picks a save request, or a preview's trial picks (#1612), name, with an omitted confidence as none. */
+/** The picks a save request, or a preview's trial picks (#1612), name: a team or a fed seat (10h.2f.2), with an omitted one, or confidence, as none. */
 export function toGamePickWrites(request: SaveGamePicksRequest | GamePickPreviewRequest): ContestEntryRoundMatchPredictionWrite[] {
   return request.picks.map((pick) => ({
     sportEventRoundMatchId: pick.sportEventRoundMatchId,
-    sportEventParticipantId: pick.sportEventParticipantId,
+    sportEventParticipantId: pick.sportEventParticipantId ?? null,
+    fedSeasonSeatId: pick.fedSeasonSeatId ?? null,
     confidence: pick.confidence ?? null,
   }));
 }
@@ -108,7 +116,8 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
       ? null
       : {
         sportEventParticipantId: pick.sportEventParticipantId,
-        sideNumber: pickedSideNumber(game.sides, pick.sportEventParticipantId),
+        fedSeasonSeatId: pick.fedSeasonSeatId,
+        sideNumber: pickedSideNumber(game.sides, pick),
         confidence: pick.confidence,
       },
   };
@@ -125,7 +134,6 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     pickedCount: preview.pickedCount,
     gameCount: preview.gameCount,
     tiebreakerMatchId: preview.tiebreakerMatchId,
-    tiebreakerMax: GAME_PICKS_TIEBREAKER_MAX,
     games: preview.games.map((game) => toGamePickPreviewGameDto(game, finalRounds)),
   };
 }

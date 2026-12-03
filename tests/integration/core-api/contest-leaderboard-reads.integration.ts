@@ -29,6 +29,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { finishSlotsAndSettle } from '../finish-slots';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -124,6 +125,7 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
@@ -209,6 +211,7 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },

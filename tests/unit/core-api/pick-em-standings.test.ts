@@ -21,6 +21,7 @@ import {
   type ContestEntry,
   type SportEventRoundMatch,
   firstCoveredSlotOfEvent,
+  TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { loadPickEmWeekStandings } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
@@ -65,6 +66,7 @@ function setup() {
   });
   world.addConfiguration(contest.id, {
     configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
+    tiebreaker: GAME_TOTAL_TIEBREAKER,
   });
   const viewer = world.addUser({ email: 'viewer@example.com' });
   world.addMember(league.id, viewer.id);
@@ -90,6 +92,7 @@ function setup() {
         games.predictions.set(`${entry.id}:${game.id}`, {
           id: `prediction-${entry.id}-${game.id}`, contestEntryId: entry.id, sportEventRoundMatchId: game.id,
           sportEventParticipantId: expectDefined(side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId),
+          fedSeasonSeatId: null,
           confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
         });
       }
@@ -171,7 +174,7 @@ describe('loadPickEmWeekStandings', () => {
     const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
       predictions: context.games.predictionRepo(),
       matches: context.games.matchRepo(),
-    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, tiebreaker: GAME_TOTAL_TIEBREAKER });
 
     expect(week).toMatchObject({ gameCount: 3, tiebreakerTotalPoints: 41, slotCancelled: false });
     expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.tiebreakerValue, standing.displayPosition])).toEqual([
@@ -200,7 +203,7 @@ describe('loadPickEmWeekStandings — games the entry is not asked to pick (#201
     const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
       predictions: context.games.predictionRepo(),
       matches: context.games.matchRepo(),
-    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, tiebreaker: GAME_TOTAL_TIEBREAKER });
 
     expect(week).toMatchObject({ gameCount: 1, tiebreakerTotalPoints: null });
     expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.score.maxPossiblePoints, standing.displayPosition])).toEqual([
@@ -223,7 +226,7 @@ describe('loadPickEmWeekStandings — an entry with no picks', () => {
     const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
       predictions: context.games.predictionRepo(),
       matches: context.games.matchRepo(),
-    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false });
+    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, tiebreaker: GAME_TOTAL_TIEBREAKER });
 
     expect(week.entries.at(-1)).toMatchObject({ entry: { name: 'Blank' }, score: { points: 0, maxPossiblePoints: 0 }, displayPosition: '4' });
   });
@@ -546,6 +549,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     games.predictions.set(`${second.id}:${g1.id}`, {
       id: `prediction-${second.id}-${g1.id}`, contestEntryId: second.id, sportEventRoundMatchId: g1.id,
       sportEventParticipantId: expectDefined(homeAwayOf(g1).awaySportEventParticipantId),
+      fedSeasonSeatId: null,
       confidence: null, pickedAt: T0, void: null, createdAt: T0, updatedAt: T0,
     });
     const thirdId = 'entry-alice-3';
@@ -623,3 +627,6 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     expect(board.entries.find((entry) => entry.entryId === 'entry-alice')?.displayPosition).toBe('T1');
   });
 });
+
+/** The pick'em tiebreaker as the templates seed it: the tiebreaker game's total points, 0 to 999. */
+const GAME_TOTAL_TIEBREAKER = { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };

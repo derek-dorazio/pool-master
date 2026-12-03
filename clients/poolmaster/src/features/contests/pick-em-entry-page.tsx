@@ -189,7 +189,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     savedTiebreaker: gamePicks.tiebreakerValue,
     submitFallback: 'We could not submit this week. Please try again.',
     submits,
-    tiebreakerMax: gamePicks.tiebreakerMax,
+    tiebreaker: gamePicks.tiebreaker,
     writes: { saveMutation, submitMutation, tiebreakerDraft },
   });
   // What still blocks Submit, counting a tiebreaker typed but not yet saved: the button saves it first.
@@ -295,11 +295,11 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
           testId="pick-em-finish"
           title="Name and submit"
         >
-          {tiebreakerFieldLabel ? (
+          {tiebreakerFieldLabel && gamePicks.tiebreaker ? (
             <TiebreakerNumberField
               disabled={isFinishing}
               label={tiebreakerFieldLabel}
-              max={gamePicks.tiebreakerMax}
+              range={gamePicks.tiebreaker}
               onChange={setTiebreakerDraft}
               testId="pick-em-tiebreaker-input"
               text={tiebreakerText}

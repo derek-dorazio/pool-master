@@ -11,6 +11,7 @@ import type {
   ContestType,
   Sport,
   SportEventStatus,
+  TiebreakerKind,
 } from './enums';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
@@ -140,10 +141,26 @@ export interface ContestConfiguration extends DomainEntity {
   minimumEntries?: number;
   maxEntriesPerSquad?: number | null;
   totalPrizePoolAmount?: number | null;
+  /** The contest's tiebreaker (#368, #2018), copied from its template at creation; null when it has none. */
+  tiebreaker: ContestTiebreaker | null;
 }
 
-/** What a contest configuration is written from: everything but its ids and times. */
-export type ContestConfigurationWrite = Omit<ContestConfiguration, 'id' | 'createdAt' | 'updatedAt'>;
+/**
+ * A contest's or template's tiebreaker (#368, #2018): what an entry guesses, and the lowest and
+ * highest guess taken. Entries tied on score in a slot are ordered by the guess closest to the
+ * actual value. The range is the league's, seeded on its templates.
+ */
+export interface ContestTiebreaker {
+  kind: TiebreakerKind;
+  min: number;
+  max: number;
+}
+
+/**
+ * What a contest configuration is written from: everything but its ids and times. Its
+ * tiebreaker is written once, at creation, as a copy of the template's.
+ */
+export type ContestConfigurationWrite = Omit<ContestConfiguration, 'id' | 'createdAt' | 'updatedAt' | 'tiebreaker'>;
 
 /** Seeded reusable contest template selected during commissioner create flow. */
 export interface ContestConfigTemplate extends DomainEntity {
@@ -165,6 +182,8 @@ export interface ContestConfigTemplate extends DomainEntity {
   isDefault: boolean;
   active: boolean;
   configJson: ContestRulesWithEntryLimit;
+  /** The tiebreaker a contest made from the template copies (#2018); null when it has none. */
+  tiebreaker: ContestTiebreaker | null;
 }
 
 /** A slot definition one of an event's Season slots plays (#2010): its id and kind. */

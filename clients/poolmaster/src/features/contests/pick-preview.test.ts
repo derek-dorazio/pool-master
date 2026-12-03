@@ -63,7 +63,6 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
     pickedCount: 0,
     gameCount: 2,
     tiebreakerMatchId: 'match-2',
-    tiebreakerMax: 999,
     games: [previewGame(1), previewGame(2)],
     ...overrides,
   };
@@ -77,6 +76,7 @@ const teamPickOf = (team: typeof bills, confidence?: number | null) => ({
 /** A trial pick as the preview answers it: with its team's side, the Bills away on side 1 and the Chiefs home on side 2. */
 const previewPickOf = (team: typeof bills, confidence?: number | null) => ({
   ...teamPickOf(team, confidence),
+  fedSeasonSeatId: null,
   sideNumber: team === bills ? 1 : 2,
 });
 
@@ -144,7 +144,7 @@ describe('pickPreviewUnavailableReason', () => {
 
 describe('toPreviewWeek', () => {
   it('draws a setup\'s week as the commissioner\'s own unscored trial with the tiebreaker as typed', () => {
-    const week = toPreviewWeek(preview({ games: [previewGame(1, { ...previewPickOf(bills) }), previewGame(2)] }), 41);
+    const week = toPreviewWeek(preview({ games: [previewGame(1, { ...previewPickOf(bills) }), previewGame(2)] }), 41, null);
 
     expect(week.ownEntry).toBe(true);
     expect(week.survivor).toBeNull();
@@ -157,7 +157,7 @@ describe('toPreviewWeek', () => {
 
 describe('trial game picks', () => {
   it('replaces the tapped game\'s pick and keeps the others that stand', () => {
-    const week = toPreviewWeek(preview({ games: [previewGame(1, previewPickOf(bills)), previewGame(2, previewPickOf(chiefs))] }), null);
+    const week = toPreviewWeek(preview({ games: [previewGame(1, previewPickOf(bills)), previewGame(2, previewPickOf(chiefs))] }), null, null);
 
     expect(previewTeamPick(week, week.games[0], chiefs)).toEqual([
       { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' },
@@ -167,7 +167,7 @@ describe('trial game picks', () => {
 
   it('builds on the picks that still stand, so a bracket pick the server dropped stays dropped', () => {
     // Game 2's earlier pick no longer stands: the answer shows it with none.
-    const week = toPreviewWeek(preview({ contestType: 'BRACKET', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
+    const week = toPreviewWeek(preview({ contestType: 'BRACKET', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null, null);
 
     expect(previewTeamPick(week, week.games[0], chiefs)).toEqual([
       { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-chiefs' },
@@ -175,7 +175,7 @@ describe('trial game picks', () => {
   });
 
   it('keeps only the one new pick in a survivor week', () => {
-    const week = toPreviewWeek(preview({ contestType: 'SURVIVOR', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null);
+    const week = toPreviewWeek(preview({ contestType: 'SURVIVOR', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null, null);
 
     expect(previewTeamPick(week, week.games[1], chiefs)).toEqual([
       { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' },
@@ -186,7 +186,7 @@ describe('trial game picks', () => {
     const week = toPreviewWeek(preview({
       mode: 'CONFIDENCE',
       games: [previewGame(1, previewPickOf(bills, 2)), previewGame(2, previewPickOf(chiefs, 1))],
-    }), null);
+    }), null, null);
 
     expect(previewConfidence(week, week.games[0], 1)).toEqual([
       { sportEventRoundMatchId: 'match-1', ...teamPickOf(bills, 1) },

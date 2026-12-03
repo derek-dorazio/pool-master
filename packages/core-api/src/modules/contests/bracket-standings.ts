@@ -5,16 +5,20 @@
  * contest-leaderboard-reads.ts is for roster contests. The rules are in bracket-picks.ts.
  */
 import type {
+  BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntryWithSquad,
   SportEventRoundMatchRepository,
 } from '@poolmaster/shared/db';
-import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, type Contest, type SportEvent } from '@poolmaster/shared/domain';
+import { PickOutcome, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type SportEvent } from '@poolmaster/shared/domain';
 import {
   bracketFinal,
   contestCoveredGames,
   finalTotalPoints,
   rankPredictionStandings,
+  fedSeatsOf,
+  holderOf,
+  pickedTeamOf,
   resolveBracketPicks,
   scoreBracketPicks,
   type BracketScore,
@@ -30,6 +34,8 @@ import {
 export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** The event's seats and play-in links: the sides a play-in feeds, each picked as its seat (10h.2f.2). */
+  seats: Pick<BracketSeatRepository, 'findForEvent'>;
 }
 
 /** An entry's pick to win a bracket's final, and how that pick stands (#877, #1753). */
@@ -87,11 +93,12 @@ export async function loadBracketStandings(
   const sportEventId = sportEvent.id;
   const entrySlotId = entryOnlySlotOf(contest);
   const eventCancelled = sportEvent.status === SportEventStatus.CANCELLED;
-  const [configuration, entries, matches, field] = await Promise.all([
+  const [configuration, entries, matches, field, eventSeats] = await Promise.all([
     loadContestScoringConfiguration(deps, contest),
     entrySlotId === null ? [] : deps.entries.findByContestWithSquad(contestId, { submittedFor: entrySlotId }),
     deps.matches.findBySportEvent(sportEventId),
     loadEventField(deps, sportEventId),
+    deps.seats.findForEvent(sportEventId),
   ]);
   const scoring = resolveContestScoringDefinition(configuration);
   if (!scoring.ok) {
@@ -104,6 +111,7 @@ export async function loadBracketStandings(
   const games = eventCancelled ? [] : contestCoveredGames(matches, scoring.coverage);
   const seedOf = knockoutSeeds(field.map((row) => row.entry));
   const withdrawn = withdrawnRowIds(field.map((row) => row.entry), matches);
+  const fedSeats = fedSeatsOf(eventSeats, matches);
   const predictions = await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId);
 
   const picksByEntry = new Map<string, typeof predictions>();
@@ -116,10 +124,12 @@ export async function loadBracketStandings(
   const final = bracketFinal(games);
   const rowOf = new Map(field.map((row) => [row.entry.id, row]));
   const scored = entries.map((entry) => {
-    const { kept } = resolveBracketPicks(games, picksByEntry.get(entry.id) ?? [], seedOf, withdrawn);
-    const score = scoreBracketPicks(games, kept, seedOf, settings, withdrawn);
+    const { kept } = resolveBracketPicks(games, picksByEntry.get(entry.id) ?? [], seedOf, withdrawn, fedSeats);
+    const score = scoreBracketPicks(games, kept, seedOf, settings, withdrawn, fedSeats);
     const finalPick = final ? kept.find((pick) => pick.sportEventRoundMatchId === final.id) : undefined;
-    const row = finalPick ? rowOf.get(finalPick.sportEventParticipantId) : undefined;
+    // A champion picked as a play-in-fed seat is named once its play-in is final (10h.2f.2).
+    const championTeam = finalPick === undefined ? null : pickedTeamOf(holderOf(finalPick), matches, fedSeats);
+    const row = championTeam === null ? undefined : rowOf.get(championTeam);
     const champion: BracketChampionPick | null = final && row
       ? {
         sportEventParticipantId: row.entry.id,
@@ -133,7 +143,10 @@ export async function loadBracketStandings(
   const finalTotal = finalTotalPoints(games);
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points, tiebreakerValue: contestEntrySlotTiebreaker(standing.entry, entrySlotId) })),
-    finalTotal,
+    tiebreakerActual(configuration?.tiebreaker ?? null, {
+      winningScoreToPar: winningScoreToPar(field.map((row) => row.standing)),
+      tiebreakerGameTotalPoints: finalTotal,
+    }),
   );
   return {
     eventCancelled,

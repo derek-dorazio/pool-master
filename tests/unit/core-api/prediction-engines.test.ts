@@ -1,7 +1,7 @@
 /**
  * The prediction engines: pick'em (#716) — which confidence values one pick may carry, and what
  * stops a week of picks being submitted, in a straight-up and a confidence pool — and bracket
- * (#721), whose later games offer the entry's own picked winners and which needs a tiebreaker.
+ * (#721), whose later games offer the entry's own picked winners. Whether a guess is owed is the contest's tiebreaker, checked by the prediction service.
  */
 import { expect } from '@jest/globals';
 import { MatchSide, PickEmMode, PickOutcome, ContestType, SlotKind, UpsetBonusRule, type ContestScoringSettings } from '@poolmaster/shared/domain';
@@ -19,7 +19,7 @@ const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDEN
 const GAMES = ['game-1', 'game-2', 'game-3'];
 
 function picks(...confidences: Array<number | null>) {
-  return confidences.map((confidence, index) => ({ sportEventRoundMatchId: `game-${index + 1}`, sportEventParticipantId: `home-${index + 1}`, confidence }));
+  return confidences.map((confidence, index) => ({ sportEventRoundMatchId: `game-${index + 1}`, sportEventParticipantId: `home-${index + 1}`, fedSeasonSeatId: null, confidence }));
 }
 
 describe('pick\'em engine — registry and pick window', () => {
@@ -56,19 +56,19 @@ describe('pick\'em engine — acceptsConfidence', () => {
 describe('pick\'em engine — findWeekIssues', () => {
   it('finds nothing in a straight-up week with every game picked and no values', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null, null), tiebreakerValue: 40,
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null, null),
     })).toEqual([]);
   });
 
   it('finds nothing in a confidence week whose values are 1 to the game count, each once', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 3, 1), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 3, 1),
     })).toEqual([]);
   });
 
   it('reports an incomplete week with how many of its games are picked', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null), tiebreakerValue: 40,
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null),
     })).toEqual([{ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 }]);
   });
 
@@ -76,48 +76,41 @@ describe('pick\'em engine — findWeekIssues', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
       configuration: STRAIGHT_UP,
       gameMatchIds: GAMES,
-      predictions: [...picks(null, null), { sportEventRoundMatchId: 'cancelled-game', sportEventParticipantId: 'home-9', confidence: null }],
-      tiebreakerValue: 40,
+      predictions: [...picks(null, null), { sportEventRoundMatchId: 'cancelled-game', sportEventParticipantId: 'home-9', fedSeasonSeatId: null, confidence: null }],
     })).toEqual([{ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 }]);
   });
 
   it('reports invalid confidence when a confidence pick has no value', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, null, 3), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, null, 3),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a value is above the game count', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 2, 4), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 2, 4),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a value is used twice', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 3, 3), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(1, 3, 3),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports invalid confidence when a straight-up pick carries a value', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, 2, null), tiebreakerValue: 40,
+      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, 2, null),
     })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
   });
 
   it('reports both an incomplete week and a repeated value together', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 2), tiebreakerValue: 40,
+      configuration: CONFIDENCE, gameMatchIds: GAMES, predictions: picks(2, 2),
     })).toEqual([
       { kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 },
       { kind: PredictionIssueKind.CONFIDENCE_INVALID },
     ]);
-  });
-
-  it('reports a missing tiebreaker on a week otherwise ready to submit', () => {
-    expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: STRAIGHT_UP, gameMatchIds: GAMES, predictions: picks(null, null, null), tiebreakerValue: null,
-    })).toEqual([{ kind: PredictionIssueKind.TIEBREAKER_MISSING }]);
   });
 });
 
@@ -129,7 +122,7 @@ describe('pick\'em engine — resolvePicks, scorePicks and the tiebreaker', () =
       games,
       predictions: [{ ...bracketPick(1, 'T8'), confidence: null }, { ...bracketPick(2, 'T1'), confidence: null }],
       seedOf: EIGHT_SEEDS,
-      withdrawn: NONE_WITHDRAWN,
+      withdrawn: NONE_WITHDRAWN, fedSeats: [],
     });
 
     expect(homeAndAwayOf(resolved.sides.get('m1'))).toEqual({ home: 'T1', away: 'T8' });
@@ -138,9 +131,9 @@ describe('pick\'em engine — resolvePicks, scorePicks and the tiebreaker', () =
   });
 
   it('scores a week by its pool\'s mode, and cannot score one whose rules are not pick\'em rules', () => {
-    expect(pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, scoring: null }))
+    expect(pickEmPredictionEngine.scorePicks({ configuration: STRAIGHT_UP, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null }))
       .toMatchObject({ points: 0, maxPossiblePoints: 0 });
-    expect(pickEmPredictionEngine.scorePicks({ configuration: undefined, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, scoring: null })).toBeNull();
+    expect(pickEmPredictionEngine.scorePicks({ configuration: undefined, games, predictions: [], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null })).toBeNull();
   });
 
   it('takes the game its slot names as the tiebreaker game, not the week\'s last kickoff', () => {
@@ -197,7 +190,7 @@ describe('bracket engine', () => {
       games: eightTeamBracket(),
       predictions: fullBracket.map((each) => (each.sportEventRoundMatchId === 'm1' ? { ...each, sportEventParticipantId: 'T8' } : each)),
       seedOf: EIGHT_SEEDS,
-      withdrawn: NONE_WITHDRAWN,
+      withdrawn: NONE_WITHDRAWN, fedSeats: [],
     });
 
     expect(homeAndAwayOf(resolved.sides.get('m5'))).toEqual({ home: 'T8', away: 'T4' });
@@ -206,7 +199,7 @@ describe('bracket engine', () => {
 
   it('scores the picks with the contest\'s knockout round values', () => {
     const played = withResults(eightTeamBracket(), new Map([[1, { winner: MatchSide.HOME }], [2, { winner: MatchSide.AWAY }]]));
-    const score = expectDefined(bracketPredictionEngine.scorePicks({ configuration: undefined, games: played, predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, scoring: KNOCKOUT }));
+    const score = expectDefined(bracketPredictionEngine.scorePicks({ configuration: undefined, games: played, predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: KNOCKOUT }));
 
     expect(score.picks.get('m1')).toEqual({ outcome: PickOutcome.CORRECT, points: 1 });
     expect(score.picks.get('m2')).toEqual({ outcome: PickOutcome.BUSTED, points: 0 });
@@ -215,33 +208,27 @@ describe('bracket engine', () => {
   });
 
   it('scores nothing when the contest has no knockout round-points scoring', () => {
-    expect(bracketPredictionEngine.scorePicks({ configuration: undefined, games: eightTeamBracket(), predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, scoring: null })).toBeNull();
+    expect(bracketPredictionEngine.scorePicks({ configuration: undefined, games: eightTeamBracket(), predictions: fullBracket, seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], scoring: null })).toBeNull();
     expect(bracketPredictionEngine.scorePicks({
       configuration: undefined,
       games: eightTeamBracket(),
       predictions: fullBracket,
       seedOf: EIGHT_SEEDS,
-      withdrawn: NONE_WITHDRAWN,
+      withdrawn: NONE_WITHDRAWN, fedSeats: [],
       scoring: { participantScoringDefinitionId: 'GOLF_RELATIVE_TO_PAR_TOTAL', config: { unplayedRoundToPar: 8 } },
     })).toBeNull();
   });
 
-  it('finds nothing in a bracket with every game picked and a tiebreaker given', () => {
-    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket, tiebreakerValue: 140 })).toEqual([]);
+  it('finds nothing in a bracket with every game picked', () => {
+    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket })).toEqual([]);
   });
 
-  it('reports a bracket with a game unpicked and no tiebreaker as incomplete and missing its tiebreaker', () => {
+  it('reports a bracket with a game unpicked as incomplete, leaving the tiebreaker to the contest\'s own check', () => {
     expect(bracketPredictionEngine.findWeekIssues({
-      configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket.slice(0, 6), tiebreakerValue: null,
+      configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket.slice(0, 6),
     })).toEqual([
       { kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 6, gameCount: 7 },
-      { kind: PredictionIssueKind.TIEBREAKER_MISSING },
     ]);
-  });
-
-  it('reports only the missing tiebreaker on a fully picked bracket', () => {
-    expect(bracketPredictionEngine.findWeekIssues({ configuration: undefined, gameMatchIds: GAME_IDS, predictions: fullBracket, tiebreakerValue: null }))
-      .toEqual([{ kind: PredictionIssueKind.TIEBREAKER_MISSING }]);
   });
 });
 
@@ -250,7 +237,7 @@ describe('picks in each engine name a team (#2016)', () => {
   const team = (matchNumber: number, row: string) => ({ ...bracketPick(matchNumber, row), confidence: null });
 
   it('keeps a pick\'em pick on a game of the week and strands one on a game the week does not have', () => {
-    const resolved = pickEmPredictionEngine.resolvePicks({ games, predictions: [team(1, 'T1'), team(2, 'T4'), team(99, 'T1')], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN });
+    const resolved = pickEmPredictionEngine.resolvePicks({ games, predictions: [team(1, 'T1'), team(2, 'T4'), team(99, 'T1')], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [] });
 
     expect(resolved.kept.map((each) => each.sportEventRoundMatchId)).toEqual(['m1', 'm2']);
     expect(resolved.stranded.map((each) => each.sportEventRoundMatchId)).toEqual(['m99']);

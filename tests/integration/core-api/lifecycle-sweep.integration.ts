@@ -30,6 +30,7 @@ import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } 
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
 import { linkTestSlot } from '../../support/test-slots';
+import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 let jobLock: PostgresJobLock;
 
@@ -165,6 +166,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     // Standings and reminders read the contest's rules.
     await getPrisma().contestConfiguration.createMany({
       data: await Promise.all([season, reminded].map(async (contest) => ({
+        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
         configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },
@@ -321,6 +323,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const season = await contestOn(league.id, [weekOne.event.id, weekTwo.event.id], ContestStatus.ACTIVE);
     await getPrisma().contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), season.id)),
         contestId: season.id,
         templateId: await contestTemplateId(getPrisma(), season.id),
         configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },

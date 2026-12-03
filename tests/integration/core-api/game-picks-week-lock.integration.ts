@@ -5,6 +5,7 @@
  * second request reaches its write, having loaded the week, before the first may write, and then
  * waits until the first has committed, so the interleaving is the same on every run.
  */
+import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
@@ -35,6 +36,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -68,6 +70,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     },
   };
   return new PredictionService({
+    seats: new PrismaBracketSeatRepository(prisma),
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),
@@ -117,6 +120,7 @@ async function seedPickedWeek() {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false },

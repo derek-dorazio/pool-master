@@ -502,8 +502,16 @@ export interface ContestEntryPick extends DomainEntity {
 export type ContestEntryRoundMatchPrediction = DomainEntity & {
   contestEntryId: string;
   sportEventRoundMatchId: string;
-  /** The field row of the team picked to win. */
-  sportEventParticipantId: string;
+  /**
+   * The field row of the team picked to win; null for a pick of a play-in-fed seat. Exactly one of
+   * this and `fedSeasonSeatId` is set; read a pick's team through `pickedTeamOf`.
+   */
+  sportEventParticipantId: string | null;
+  /**
+   * The main-round Season seat a play-in feeds, picked as the seat, never as a play-in team
+   * (10h.2f.2): the team that comes through it is the pick. Null for a team pick.
+   */
+  fedSeasonSeatId: string | null;
   /** Null in a straight-up pool, and in a confidence pool until the entry gives one. */
   confidence: number | null;
   pickedAt: Date;

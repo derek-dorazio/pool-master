@@ -450,7 +450,7 @@ export function createContestHandlers(contestService: ContestService) {
       }
       if (err instanceof ContestEntryOperationError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 400, err.code, err.message);
       }
       logger.error({ contestId: request.params.contestId, entryId: request.params.entryId, userId, err }, 'contest update entry route failed');
       throw err;

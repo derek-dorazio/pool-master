@@ -61,16 +61,20 @@ import {
   hasSportEventStarted,
   matchHomeAwayOf,
   type HomeAway,
+  type ContestTiebreaker,
+  tiebreakerGuessIssue,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionChange,
+  BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryRoundMatchPredictionWrite,
   ContestEntryRepository,
   ContestRepository,
+  EventBracketSeats,
   LockedPredictionWeek,
   ParticipantContestScoringRuleRepository,
   ParticipantRepository,
@@ -82,7 +86,7 @@ import type {
 import { resolveContestScoringDefinition } from '../contests/contest-leaderboard-calculator';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, openingRoundNumber, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
-import { predictedOn, predictedSideOf, realSides, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
+import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
 import { VOIDING_CONTEST_TYPES, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';
 import {
   PredictionIssueKind,
@@ -111,6 +115,8 @@ export interface PredictionServiceDeps {
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   participants: Pick<ParticipantRepository, 'findByIds'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
+  /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
+  seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** Sends the entry's owners a receipt of a submitted week (#867); none sends nothing. */
   receipts?: GamePicksReceiptNotice;
   /**
@@ -148,6 +154,19 @@ export interface GamePickTeam {
   seedNumber: number | null;
 }
 
+/** A bracket seat a play-in feeds (10h.2f.2), as a pick screen draws it: its seed and the teams that may come through it. */
+export interface GamePickFedSeat {
+  seasonSeatId: string;
+  seedNumber: number | null;
+  candidates: GamePickTeam[];
+}
+
+/** The event's teams as a pick screen names them: by field row, and by participant for a fed seat's play-in teams. */
+interface TeamLookup {
+  byField: (fieldId: string | null) => GamePickTeam | null;
+  byParticipant: (participantId: string) => GamePickTeam | null;
+}
+
 /** One side of a game as a pick screen draws it (#2016). */
 export interface GamePickSide {
   sideNumber: number;
@@ -155,8 +174,10 @@ export interface GamePickSide {
   homeAway: HomeAway;
   /** The team really on the side; null until it is decided. */
   team: GamePickTeam | null;
-  /** The team the entry's own picks put on the side: in a bracket, its picks of the games before; else the real team. */
+  /** The team the entry's own picks put on the side: in a bracket, its picks of the games before; else the real team. A fed seat's once its play-in is final. */
   predictedTeam: GamePickTeam | null;
+  /** In a bracket, the play-in-fed seat the entry's picks put on the side (10h.2f.2), which a pick of the side names; else null. */
+  predictedFedSeat: GamePickFedSeat | null;
   /** The points spread, on side 1 only; null until set. */
   spread: number | null;
 }
@@ -203,6 +224,8 @@ export interface GamePicksView {
   tiebreakerMatchId: string | null;
   /** The entry's tiebreaker for the event; null when not given, or hidden until its game is revealed. */
   tiebreakerValue: number | null;
+  /** The contest's tiebreaker (#368): what the guess is of and its range; null when it has none. */
+  tiebreaker: ContestTiebreaker | null;
   /** Points so far and the most still possible; null while hidden or where the type is not scored yet. */
   points: number | null;
   maxPossiblePoints: number | null;
@@ -304,6 +327,8 @@ interface WeekSetup {
   seedOf: Map<string, number | null>;
   /** The field rows withdrawn after the draw (#704): a pick of one made before stands, and loses. */
   withdrawn: Set<string>;
+  /** A bracket's first-round sides a play-in feeds (10h.2f.2), each picked as its seat; empty for any other contest type. */
+  fedSeats: FedSeat[];
   /** The games the entry picks, in game-number order: cancelled games are not picked. */
   games: SportEventRoundMatch[];
   /** The game whose total points the tiebreaker guesses, among `games`. */
@@ -333,9 +358,9 @@ interface WeekContext extends WeekSetup {
  * team on, which in a bracket's later game the entry's earlier picks decide.
  */
 function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: ReadonlyMap<string, PredictedSides>): ContestEntryRoundMatchPredictionSidedWrite {
-  const sideNumber = predictedSideOf(sides.get(pick.sportEventRoundMatchId), pick.sportEventParticipantId);
-  // A saved pick whose team its game does not offer is refused before it is written.
-  if (sideNumber === null) throw new Error(`Game ${pick.sportEventRoundMatchId} does not offer team ${pick.sportEventParticipantId}.`);
+  const sideNumber = predictedSideOf(sides.get(pick.sportEventRoundMatchId), holderOf(pick));
+  // A saved pick whose team or seat its game does not offer is refused before it is written.
+  if (sideNumber === null) throw new Error(`Game ${pick.sportEventRoundMatchId} does not offer pick ${pick.sportEventParticipantId ?? pick.fedSeasonSeatId ?? ''}.`);
   return { ...pick, sideNumber };
 }
 
@@ -345,9 +370,9 @@ function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: Read
  * its pick is closed for the contest given, an opened one for a preview.
  */
 function gameRow(
-  setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window'>,
+  setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window' | 'games' | 'fedSeats'>,
   contest: Pick<Contest, 'status' | 'drawnAt'>,
-  team: (fieldId: string | null) => GamePickTeam | null,
+  teams: TeamLookup,
   match: SportEventRoundMatch,
   sides: PredictedSides | undefined,
   now: Date,
@@ -356,13 +381,23 @@ function gameRow(
   return {
     match,
     kickoff: match.scheduledDate ?? setup.sportEvent.startDate,
-    sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({
-      sideNumber: side.sideNumber,
-      homeAway: matchHomeAwayOf(match, side.sideNumber),
-      team: team(side.sportEventParticipantId),
-      predictedTeam: team(predictedOn(shownSides, side.sideNumber)),
-      spread: side.spread,
-    })),
+    sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => {
+      const predicted = predictedOn(shownSides, side.sideNumber);
+      const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
+      return {
+        sideNumber: side.sideNumber,
+        homeAway: matchHomeAwayOf(match, side.sideNumber),
+        team: teams.byField(side.sportEventParticipantId),
+        // A fed seat's team is the one that came through it, once its play-in is final (10h.2f.2).
+        predictedTeam: teams.byField(predicted === null ? null : pickedTeamOf(predicted, setup.games, setup.fedSeats)),
+        predictedFedSeat: fedSeat === undefined ? null : {
+          seasonSeatId: fedSeat.seasonSeatId,
+          seedNumber: fedSeat.seed,
+          candidates: fedSeat.candidateParticipantIds.flatMap((participantId) => teams.byParticipant(participantId) ?? []),
+        },
+        spread: side.spread,
+      };
+    }),
     locked: !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, setup.openingRound, now),
   };
 }
@@ -388,8 +423,13 @@ export class PredictionService {
   async saveGamePicks(input: SaveGamePicksInput): Promise<GamePicksView> {
     const context = await this.loadWeek(input);
     this.assertCanChange(context, input.actorUserId);
-    if (input.tiebreakerValue !== undefined && !this.isTiebreakerOpen(context)) {
-      throw selectionErrors.tiebreakerLocked(context.entry.id);
+    if (input.tiebreakerValue !== undefined) {
+      if (!this.isTiebreakerOpen(context)) throw selectionErrors.tiebreakerLocked(context.entry.id);
+      // The guess is the contest's tiebreaker's, within its range (#2018).
+      const tiebreaker = context.configuration?.tiebreaker ?? null;
+      const issue = tiebreakerGuessIssue(tiebreaker, input.tiebreakerValue);
+      if (issue === 'NOT_TAKEN') throw selectionErrors.tiebreakerNotTaken(context.entry.id);
+      if (issue === 'OUT_OF_RANGE' && tiebreaker !== null) throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
     }
 
     const gamesById = new Map(context.games.map((game) => [game.id, game]));
@@ -408,9 +448,10 @@ export class PredictionService {
       this.assertGameOpen(context, game);
       this.assertNotEliminated(context, game.id);
       // A team withdrawn after the draw (#704) is in no game: an earlier pick of it stands, a new one can't.
-      if (context.withdrawn.has(pick.sportEventParticipantId)) {
+      if (pick.sportEventParticipantId !== null && context.withdrawn.has(pick.sportEventParticipantId)) {
         throw selectionErrors.teamNotInGame(pick.sportEventParticipantId, game.id);
       }
+      this.assertFedSidePickedBySeat(context, pick);
     }
 
     // Judged against the picks as they stand under the entry's lock (#1268). A saved pick must
@@ -424,7 +465,7 @@ export class PredictionService {
         ...input.picks,
       ]);
       const refused = resolved.stranded.find((pick) => saved.has(pick.sportEventRoundMatchId));
-      if (refused) throw selectionErrors.teamNotInGame(refused.sportEventParticipantId, refused.sportEventRoundMatchId);
+      if (refused) throw selectionErrors.teamNotInGame(refused.sportEventParticipantId ?? refused.fedSeasonSeatId ?? '', refused.sportEventRoundMatchId);
       for (const pick of input.picks) this.assertTeamUnused(current, pick, resolved.kept);
       // A pick a new one replaces (survivor's one pick a week) is cleared only while its game is open.
       for (const pick of resolved.stranded) {
@@ -691,14 +732,21 @@ export class PredictionService {
     }
   }
 
-  private findWeekIssues(context: WeekContext, predictions: readonly WeekPrediction[], tiebreakerValue: number | null) {
-    return context.engine.findWeekIssues({
+  /**
+   * Everything stopping the week being submitted: the engine's issues, and a missing guess when
+   * the contest has a tiebreaker (#2018), whatever the contest type.
+   */
+  private findWeekIssues(context: WeekContext, predictions: readonly WeekPrediction[], tiebreakerValue: number | null): PredictionIssue[] {
+    const issues = context.engine.findWeekIssues({
       configuration: context.configuration?.configJson,
       gameMatchIds: context.games.map((game) => game.id),
       predictions,
-      tiebreakerValue,
       season: context.season,
     });
+    const tiebreaker = context.configuration?.tiebreaker ?? null;
+    return tiebreaker !== null && tiebreakerValue === null
+      ? [...issues, { kind: PredictionIssueKind.TIEBREAKER_MISSING }]
+      : issues;
   }
 
   /**
@@ -706,13 +754,33 @@ export class PredictionService {
    * another round of this event (#785) among the picks that stand after the change.
    */
   private assertTeamUnused(context: WeekContext, pick: WeekPrediction, standing: readonly WeekPrediction[]): void {
-    if (context.season === null) return;
+    // A seat pick is a bracket's only (`assertFedSidePickedBySeat`); survivor reads teams.
     const { sportEventParticipantId } = pick;
+    if (context.season === null || sportEventParticipantId === null) return;
     const participantId = context.season.participantIdOf.get(sportEventParticipantId);
     const usedInAnotherRound = standing.some((other) => other.sportEventRoundMatchId !== pick.sportEventRoundMatchId
       && other.sportEventParticipantId === sportEventParticipantId);
     if (usedInAnotherRound || (participantId !== undefined && context.season.usedTeamWeeks.has(participantId))) {
       throw selectionErrors.teamAlreadyUsed(context.entry.id, sportEventParticipantId);
+    }
+  }
+
+  /**
+   * A side a play-in feeds is picked as its seat (10h.2f.2), before and after the play-in, so a
+   * pick never changes meaning: a seat pick names one of the bracket's fed seats (422
+   * PICK_SEAT_NOT_FED otherwise, and always outside a bracket, whose fed seats are none), and a
+   * team that came through a play-in is refused (422 PICK_FED_SIDE_BY_SEAT). The fed seats are
+   * the event's own, so a seat of another Season competition is never one. Whether the seat is in
+   * the game, on the side picked, is the bracket rule's (`resolveBracketPicks`).
+   */
+  private assertFedSidePickedBySeat(context: WeekContext, pick: WeekPrediction): void {
+    if (pick.fedSeasonSeatId !== null) {
+      if (!context.fedSeats.some((seat) => seat.seasonSeatId === pick.fedSeasonSeatId)) throw selectionErrors.seatNotFed(pick.fedSeasonSeatId, pick.sportEventRoundMatchId);
+      return;
+    }
+    const team = pick.sportEventParticipantId;
+    if (team !== null && context.fedSeats.some((seat) => pickedTeamOf({ kind: PickHolderKind.FED_SEAT, seasonSeatId: seat.seasonSeatId }, context.games, context.fedSeats) === team)) {
+      throw selectionErrors.fedSideByTeam(team, pick.sportEventRoundMatchId);
     }
   }
 
@@ -729,7 +797,7 @@ export class PredictionService {
   }
 
   private resolvePicks<Pick extends WeekPrediction>(context: WeekContext, predictions: readonly Pick[]) {
-    return context.engine.resolvePicks({ games: context.games, predictions, seedOf: context.seedOf, withdrawn: context.withdrawn });
+    return context.engine.resolvePicks({ games: context.games, predictions, seedOf: context.seedOf, withdrawn: context.withdrawn, fedSeats: context.fedSeats });
   }
 
   private assertOwner(context: WeekContext, actorUserId: string | undefined): void {
@@ -805,19 +873,20 @@ export class PredictionService {
     const entry = await this.deps.entries.findByIdWithSquad(entryId);
     if (!entry || entry.contestId !== contestId) throw selectionErrors.entryNotFound(entryId, contestId);
 
-    const [sportEvents, configuration, matches, predictions, memberships, field] = await Promise.all([
+    const [sportEvents, configuration, matches, predictions, memberships, field, fedPlaces] = await Promise.all([
       this.deps.sportEvents.findByIds([sportEventId]),
       this.deps.configurations.findByContest(contestId),
       this.deps.matches.findBySportEvent(sportEventId),
       this.deps.predictions.findByEntryAndEvent(entryId, sportEventId),
       this.deps.squadMemberships.findBySquads([entry.squadId]),
       this.deps.field.findBySportEvent(sportEventId),
+      this.fedPlacesFor(contestType, sportEventId),
     ]);
     const sportEvent = sportEvents.at(0);
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
     const rules = configuration?.configJson;
     if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
-    const setup = this.weekSetup(rules, scope, sportEvent, matches, field);
+    const setup = this.weekSetup(rules, scope, sportEvent, matches, field, fedPlaces);
     const now = this.now();
     // The week's picks are those on its own slot's games, voided ones included.
     const weekMatchIds = new Set(matches.filter((match) => coversMatchRound(scope.coverage, match)).map((match) => match.id));
@@ -841,6 +910,11 @@ export class PredictionService {
     };
   }
 
+  /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2): read for a bracket, never for a weekly pool, whose picks are teams. */
+  private async fedPlacesFor(contestType: PredictionContestType, sportEventId: string): Promise<EventBracketSeats | null> {
+    return contestType === ContestType.BRACKET ? this.deps.seats.findForEvent(sportEventId) : null;
+  }
+
   /**
    * What a game setup's rules make of an event: the games an entry picks (never a cancelled
    * game, and only its covered slots', #2014, #2016), the mode and spread, whether ties may be picked, the
@@ -853,6 +927,7 @@ export class PredictionService {
     sportEvent: SportEvent,
     matches: SportEventRoundMatch[],
     field: SportEventParticipant[],
+    fedPlaces: EventBracketSeats | null,
   ): WeekSetup {
     // Every contest type picks only its covered slots' games (#2014, #2016): a survivor pick on a
     // play-in the template leaves out would count toward no week and still use its team up. A
@@ -871,6 +946,7 @@ export class PredictionService {
       field,
       seedOf: knockoutSeeds(field),
       withdrawn: withdrawnRowIds(field, matches),
+      fedSeats: fedSeatsOf(fedPlaces, matches),
       games,
       tiebreakerGame: engine.tiebreakerGame({ games }),
     };
@@ -927,7 +1003,7 @@ export class PredictionService {
   }
 
   /** The entry's voided picks, each moved game's with the slot it moved to, in one read; its own team's only. */
-  private async voidedPicksView(context: WeekContext, team: (fieldId: string | null) => GamePickTeam | null): Promise<VoidedGamePickView[]> {
+  private async voidedPicksView(context: WeekContext, teams: TeamLookup): Promise<VoidedGamePickView[]> {
     if (!context.ownEntry) return [];
     const moved = context.voidedPredictions.filter((prediction) => prediction.void?.reason === PredictionVoidReason.GAME_MOVED);
     const movedTo = moved.length === 0 ? new Map<string, SportEventRoundSlot>() : await this.deps.matches.findMovedToSlots(moved.map((prediction) => prediction.sportEventRoundMatchId));
@@ -936,7 +1012,7 @@ export class PredictionService {
       const slot = movedTo.get(prediction.sportEventRoundMatchId);
       return [{
         sportEventRoundMatchId: prediction.sportEventRoundMatchId,
-        team: team(prediction.sportEventParticipantId),
+        team: teams.byField(prediction.sportEventParticipantId),
         reason: prediction.void.reason,
         movedToSlotName: slot === undefined ? null : slotLabel(slot),
       }];
@@ -945,7 +1021,7 @@ export class PredictionService {
 
   private async buildView(context: WeekContext): Promise<GamePicksView> {
     const { contest, engine, sportEvent, window, openingRound, entry, games, now, ownEntry, field } = context;
-    const team = await this.teamLookup(field);
+    const teams = await this.teamLookup(field);
     const predictionByMatchId = new Map(context.predictions.map((prediction) => [prediction.sportEventRoundMatchId, prediction]));
     const resolved = this.resolvePicks(context, context.predictions);
     const score = await this.scorePicks(context, resolved.kept);
@@ -957,7 +1033,7 @@ export class PredictionService {
       const prediction = predictionByMatchId.get(match.id) ?? null;
       // Another team's predicted sides would show its picks, so until they are revealed it sees the game's own.
       return {
-        ...gameRow(context, contest, team, match, shown ? resolved.sides.get(match.id) : undefined, now),
+        ...gameRow(context, contest, teams, match, shown ? resolved.sides.get(match.id) : undefined, now),
         revealed,
         pick: shown ? prediction : null,
         pickScore: shown && prediction !== null ? score?.picks.get(match.id) ?? null : null,
@@ -996,12 +1072,13 @@ export class PredictionService {
       canSubmit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
+      tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
       points: everyPickShown ? score?.points ?? null : null,
       maxPossiblePoints: everyPickShown ? score?.maxPossiblePoints ?? null : null,
       games: viewGames,
-      voidedPicks: await this.voidedPicksView(context, team),
+      voidedPicks: await this.voidedPicksView(context, teams),
     };
   }
 
@@ -1017,13 +1094,14 @@ export class PredictionService {
     const sportEvent = (await this.deps.sportEvents.findByIds([input.sportEventId])).at(0);
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
-    const [matches, field] = await Promise.all([
+    const [matches, field, fedPlaces] = await Promise.all([
       this.deps.matches.findBySportEvent(sportEvent.id),
       this.deps.field.findBySportEvent(sportEvent.id),
+      this.fedPlacesFor(rules.contestType, sportEvent.id),
     ]);
-    const team = await this.teamLookup(field);
+    const teams = await this.teamLookup(field);
     // A setup's preview names no template yet, so it previews every game of the event.
-    const setup = this.weekSetup(rules, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field);
+    const setup = this.weekSetup(rules, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field, fedPlaces);
     const { engine, games } = setup;
     const gameIds = new Set(games.map((game) => game.id));
     const unknown = input.picks.find((pick) => !gameIds.has(pick.sportEventRoundMatchId));
@@ -1041,6 +1119,7 @@ export class PredictionService {
       })),
       seedOf: setup.seedOf,
       withdrawn: setup.withdrawn,
+      fedSeats: setup.fedSeats,
     });
     const pickByMatchId = new Map(resolved.kept.map((pick) => [pick.sportEventRoundMatchId, pick]));
     const now = this.now();
@@ -1054,23 +1133,29 @@ export class PredictionService {
       gameCount: games.length,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
       games: games.map((match) => ({
-        ...gameRow(setup, OPENED_CONTEST, team, match, resolved.sides.get(match.id), now),
+        ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),
         pick: pickByMatchId.get(match.id) ?? null,
       })),
     };
   }
 
   /** Each field row as a game names its team, by row id: null for a side still to be decided. */
-  private async teamLookup(field: readonly SportEventParticipant[]): Promise<(fieldId: string | null) => GamePickTeam | null> {
+  private async teamLookup(field: readonly SportEventParticipant[]): Promise<TeamLookup> {
     const participants = await this.deps.participants.findByIds(field.map((row) => row.participantId));
     const nameByParticipantId = new Map(participants.map((participant) => [participant.id, participant.name]));
-    const teamByFieldId = new Map(field.map((row) => [row.id, {
+    const teamOf = (row: SportEventParticipant): GamePickTeam => ({
       sportEventParticipantId: row.id,
       participantId: row.participantId,
       name: nameByParticipantId.get(row.participantId) ?? '',
       seedNumber: row.seedNumber ?? null,
-    }]));
-    return (fieldId) => (fieldId === null ? null : teamByFieldId.get(fieldId) ?? null);
+    });
+    const teamByFieldId = new Map(field.map((row) => [row.id, teamOf(row)]));
+    // A play-in team is in the event's field once seated (10h.2d), one row per participant.
+    const teamByParticipantId = new Map(field.map((row) => [row.participantId, teamOf(row)]));
+    return {
+      byField: (fieldId) => (fieldId === null ? null : teamByFieldId.get(fieldId) ?? null),
+      byParticipant: (participantId) => teamByParticipantId.get(participantId) ?? null,
+    };
   }
 
   /**
@@ -1091,6 +1176,7 @@ export class PredictionService {
     const scoring = resolveContestScoringDefinition({
       configJson: context.configuration?.configJson ?? null,
       coverage: contestRoundCoverage(context.contest),
+      tiebreaker: context.configuration?.tiebreaker ?? null,
       participantScoringRules: rules,
     });
     return context.engine.scorePicks({
@@ -1099,6 +1185,7 @@ export class PredictionService {
       predictions,
       seedOf: context.seedOf,
       withdrawn: context.withdrawn,
+      fedSeats: context.fedSeats,
       scoring: scoring.ok ? scoring.scoring : null,
     });
   }

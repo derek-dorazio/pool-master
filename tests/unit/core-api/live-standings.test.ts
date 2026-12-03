@@ -309,6 +309,7 @@ describe('LiveStandings.queueDue', () => {
       displayPosition: position === null ? null : String(position),
       countingPickLimit: 4,
       scoredPickCount: 4,
+      tiebreakerValue: null,
       picks: [],
       events: [],
       ...extra,

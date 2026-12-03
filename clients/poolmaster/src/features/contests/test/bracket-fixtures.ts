@@ -86,6 +86,7 @@ function openingGame(matchNumber: number, region: string, sideOne: Team, sideTwo
 export function gamePick(picked: Team, overrides: Partial<NonNullable<Game['pick']>> = {}): NonNullable<Game['pick']> {
   return {
     sportEventParticipantId: picked.sportEventParticipantId,
+    fedSeasonSeatId: null,
     sideNumber: null,
     confidence: null,
     pickedAt: '2099-03-01T12:00:00.000Z',
@@ -165,7 +166,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     pickedCount: games.filter((game) => game.pick !== null).length,
     gameCount: games.length,
     tiebreakerMatchId: null,
-    tiebreakerMax: 999,
+    tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
     points: 0,
     maxPossiblePoints: 0,

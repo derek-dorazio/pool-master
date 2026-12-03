@@ -112,6 +112,4 @@ export interface LeaderboardContext {
 /** One scoring family's web presentation. */
 export interface ScoringFamilyUi {
   leaderboard(response: ContestLeaderboardResponse, sport: SportDefinition, context?: LeaderboardContext): ScoringFamilyLeaderboard;
-  /** The entry's tiebreaker prediction, or null when the family asks for none. */
-  entryTiebreaker: EntryTiebreakerUi | null;
 }

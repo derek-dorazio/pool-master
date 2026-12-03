@@ -35,7 +35,7 @@ import type {
   ContestExpansionRepository,
   ContestLeaderboardSnapshot,
   ContestLeaderboardSnapshotRepository,
-  ContestEntrySeasonPrediction,
+  BracketSeatRepository,
 } from '@poolmaster/shared/db';
 import type {
   Contest,
@@ -73,15 +73,14 @@ import {
   SurvivorWeekOutcome,
   PickOutcome,
   survivorLivesOf,
-  PARTICIPANT_SCORING_DEFINITIONS,
-  ScoringFamily,
-  eventSportDefinition,
   sideOfParticipant,
   opposingSideOf,
   matchHomeAwayOf,
   matchScoreOf,
   currentCoveredSlot,
   standingPicks,
+  tiebreakerGuessIssue,
+  formatTiebreakerGuess,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -119,7 +118,7 @@ import {
 } from './leaderboard-snapshots';
 import { loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
 import { contestWeeksOf } from './contest-weeks';
-import { scoreGamePicks } from '../scoring-families/head-to-head/game-picks';
+import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import type { BracketScore } from '../scoring-families/head-to-head/bracket-picks';
@@ -129,6 +128,7 @@ import {
   applySettledContestStandings,
   applySettledContestTotals,
   rankContestTotals,
+  oneSlotPlaces,
   resolveContestCountingRule,
   hasUpsetBonus,
   resolveLineupSize,
@@ -234,6 +234,8 @@ export interface ContestServiceDeps {
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
+  /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
+  seats: Pick<BracketSeatRepository, 'findForEvent'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<ParticipantRepository, 'findByIds'>;
@@ -1038,6 +1040,8 @@ export class ContestService {
     // Each revealed event's standings: frozen once it settled, else computed from its field. The
     // shown event is always computed too, for its picks' scores.
     const eventScores: ContestEntryEventScore[] = [];
+    // Each event's places, for a one-slot contest's totals to keep its tiebreaker order (#368).
+    const eventPlaces: Array<{ entryId: string; position: number | null }> = [];
     const resultsByEntry = new Map<string, ContestEntryEventResultRow[]>();
     const entriesById = new Map<string, ContestLeaderboardEntryInput>();
     // The shown event is one of the revealed events, and is always computed, so the loop sets it.
@@ -1050,7 +1054,7 @@ export class ContestService {
       let rows: ContestEntryStandingRow[] | null = null;
       if (isShown || (settled.length === 0 && event.status !== SportEventStatus.CANCELLED)) {
         const field = await readField(event.id);
-        const { rows: rankedRows, scores } = rankContestEvent({ field, event, scoring: scoring.scoring, coverage: scoring.coverage, countingRule, direction, submitted: entries });
+        const { rows: rankedRows, scores } = rankContestEvent({ field, event, scoring: scoring.scoring, coverage: scoring.coverage, countingRule, direction, submitted: entries, tiebreaker: configuration?.tiebreaker ?? null });
         rows = rankedRows;
         if (settled.length > 0) {
           rows = applySettledContestStandings(rows, settled.map(toSettledStanding));
@@ -1073,6 +1077,7 @@ export class ContestService {
           displayPosition: standing.displayPosition,
           scoredPickCount: standing.scoredPickCount,
         }));
+      eventPlaces.push(...results.map((result) => ({ entryId: result.entryId, position: result.position })));
       for (const result of results) {
         eventScores.push({ entryId: result.entryId, score: result.score, scoredPickCount: result.scoredPickCount });
         // Pushed in the contest's event order, so each entry's results read in that order.
@@ -1085,12 +1090,12 @@ export class ContestService {
     // that standing alone, with no picks.
     for (const entry of contestEntries) {
       if (!entriesById.has(entry.id) && resultsByEntry.has(entry.id)) {
-        entriesById.set(entry.id, toLeaderboardEntryInput(entry, []));
+        entriesById.set(entry.id, toLeaderboardEntryInput(entry, [], entryOnlySlotOf(contest)));
       }
     }
     const shownRows = new Map(shown.rows.map((row) => [row.entryId, row]));
 
-    let totals = rankContestTotals([...entriesById.values()], eventScores, direction);
+    let totals = rankContestTotals([...entriesById.values()], eventScores, direction, oneSlotPlaces(contest, eventPlaces));
     // A settled contest answers from its frozen totals (#246); a live one sums its events. Both
     // count picks under the contest's counting rule as configured (#2016).
     if (contest.status === ContestStatus.COMPLETED) {
@@ -1116,6 +1121,7 @@ export class ContestService {
         score: total.score,
         position: total.position,
         displayPosition: total.displayPosition,
+        tiebreakerValue: total.entry.tiebreakerValue,
         countingPickLimit: shownRow?.countingPickLimit ?? countingRule.count,
         scoredPickCount: shownRow?.scoredPickCount ?? 0,
         picks: shownRow?.picks ?? [],
@@ -1320,10 +1326,10 @@ export class ContestService {
     // it missed and the current week's picks game by game; the week under way scores from it too.
     // A voided pick counts for nothing (#2016), and a pick on a week not started is not read here.
     const startedWeekIds = new Set(contestWeeks.filter((week) => week.started && week.event.status !== SportEventStatus.CANCELLED).map((week) => week.slot.contestSeasonSlotId));
-    const seasonPicks = standingPicks(await this.deps.predictions.findByEntriesAndEvents(
+    const seasonPicks = weeklySeasonTeamPicks(standingPicks(await this.deps.predictions.findByEntriesAndEvents(
       counted.map((entry) => entry.id),
       [...new Set(contestWeeks.filter((week) => startedWeekIds.has(week.slot.contestSeasonSlotId)).map((week) => week.event.id))],
-    )).filter((pick) => {
+    ))).filter((pick) => {
       const weekId = weekOfMatch.get(pick.sportEventRoundMatchId);
       return weekId !== undefined && startedWeekIds.has(weekId);
     });
@@ -1406,6 +1412,8 @@ export class ContestService {
         scoredPickCount: 0,
       }))),
       'HIGHER_IS_BETTER',
+      // A one-week contest's total keeps the week's tiebreaker order (#368).
+      oneSlotPlaces(contest, weeks.flatMap(({ live }) => live?.entries.map((standing) => ({ entryId: standing.entry.id, position: standing.position })) ?? [])),
     ).map((total) => [total.entryId, total]));
     const seasonFrozen = contest.status === ContestStatus.COMPLETED
       ? new Map((await this.deps.standings.findByContest(contestId)).map((standing) => [standing.contestEntryId, standing]))
@@ -1808,6 +1816,18 @@ export class ContestService {
           'CONTEST_FORMAT_MISMATCH',
         );
       }
+      // The guess is the contest's tiebreaker's, within its range (#2018).
+      const tiebreaker = (await this.deps.configurations.findByContest(contestId))?.tiebreaker ?? null;
+      const issue = tiebreakerGuessIssue(tiebreaker, updates.tiebreakerValue);
+      if (issue !== null) {
+        this.logger.warn({ contestId, entryId, userId, issue }, 'contest entry update refused a tiebreaker guess');
+        throw issue === 'NOT_TAKEN'
+          ? new ContestEntryOperationError('This contest has no tiebreaker to guess.', 'CONTEST_TIEBREAKER_NOT_TAKEN')
+          : new ContestEntryOperationError(
+            `A tiebreaker guess must be from ${String(tiebreaker?.min)} to ${String(tiebreaker?.max)}.`,
+            'CONTEST_TIEBREAKER_OUT_OF_RANGE',
+          );
+      }
       pendingUpdates.tiebreakerValue = updates.tiebreakerValue;
     }
 
@@ -1852,6 +1872,7 @@ export class ContestService {
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
     ]);
+    const tiebreaker = input.configuration?.tiebreaker ?? null;
     const entryById = new Map(entryRows.filter((row) => row.contestId === contestId).map((row) => [row.id, row]));
     if (!league) {
       this.logger.warn({
@@ -1887,7 +1908,6 @@ export class ContestService {
     // A sweepstakes entry is dealt its picks by the draw (#867): nobody submitted it, and there is
     // nothing left to change.
     const quickPick = rules?.contestType === ContestType.RANDOM_DRAW;
-    const golf = eventSportDefinition(sportEvent).scoringFamily === ScoringFamily.STROKE_PLAY;
     const templateKey = 'CONTEST_ENTRY_COMPLETED';
     const sends: Array<{ userId: string; input: EmailSendInput<typeof templateKey> }> = [];
 
@@ -1914,13 +1934,10 @@ export class ContestService {
         entryName: entry.name,
         entryUrl: buildEntryUrl(this.appBaseUrl, league.leagueCode, contestId, entryId),
         ...(!quickPick && { submittedAt: entry.updatedAt }),
-        // Only golf's roster has a tiebreaker: a predicted winning score relative to par. Submit
-        // does not require one, so a lineup submitted without it says so; a sweepstakes shows one
-        // only when its entry gave it.
-        ...(golf && (!quickPick || tiebreakerValue !== null) && {
-          tiebreaker: tiebreakerValue === null
-            ? 'None'
-            : PARTICIPANT_SCORING_DEFINITIONS.GOLF_RELATIVE_TO_PAR_TOTAL.format(tiebreakerValue),
+        // A contest with a tiebreaker shows the guess (#2018). Submit does not require one, so a
+        // lineup submitted without it says so; a sweepstakes shows one only when its entry gave it.
+        ...(tiebreaker !== null && (!quickPick || tiebreakerValue !== null) && {
+          tiebreaker: tiebreakerValue === null ? 'None' : formatTiebreakerGuess(tiebreaker.kind, tiebreakerValue),
         }),
         receipt: quickPick
           ? { kind: EntryReceiptKind.QUICK_PICK, picks: lineup.tiers.flatMap((tier) => tier.participantNames) }
@@ -2377,7 +2394,7 @@ function boardOfKind<K extends LeaderboardKind>(stored: StoredLeaderboard, kind:
  */
 function revealedWeekPicks(
   week: { games: PickEmWeekGames },
-  picks: readonly ContestEntryRoundMatchPrediction[],
+  picks: readonly TeamPick<ContestEntryRoundMatchPrediction>[],
   score: BracketScore | undefined,
   isRevealed: (game: SportEventRoundMatch) => boolean,
 ): PickEmLeaderboardEntryPickRow[] {
@@ -2397,7 +2414,7 @@ function revealedWeekPicks(
 }
 
 /** A pick that did not come true, named by its team (#1751); null names a tie pick. */
-function missedPickOf(pick: ContestEntrySeasonPrediction, teamLabelOf: ReadonlyMap<string, string>): PickEmLeaderboardMissedPickRow[] {
+function missedPickOf(pick: { participantId: string }, teamLabelOf: ReadonlyMap<string, string>): PickEmLeaderboardMissedPickRow[] {
   const teamName = teamLabelOf.get(pick.participantId);
   // Every picked team was read above; a participant row that has since gone names nothing.
   return teamName === undefined ? [] : [{ teamName }];

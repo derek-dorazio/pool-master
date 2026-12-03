@@ -30,6 +30,7 @@ import {
 import { contestWeeksOf } from './contest-weeks';
 import { hasRoundMatchStarted, openingRoundNumber } from './entry-window';
 import { survivorRun, type SurvivorRun, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
+import { weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 
 export interface SurvivorStandingsReadDeps {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
@@ -170,8 +171,8 @@ export function survivorWeeksOf(
   });
 }
 
-/** A survivor pick read across the season, with the participant it names. */
-export type SurvivorSeasonPick = ContestEntrySeasonPrediction;
+/** A survivor pick read across the season, with the team and participant it names (survivor picks a team, never a seat). */
+export type SurvivorSeasonPick = TeamPick<ContestEntrySeasonPrediction> & { participantId: string };
 
 /**
  * Each entry's pick per week, by the week's covered slot: a survivor week holds one. A pick on a
@@ -184,7 +185,7 @@ export function survivorPicksByEntry(
 ): Map<string, Map<string, SurvivorSeasonPick>> {
   const weekOfGame = new Map(weeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const)));
   const byEntry = new Map<string, Map<string, SurvivorSeasonPick>>();
-  for (const prediction of predictions) {
+  for (const prediction of weeklySeasonTeamPicks(predictions)) {
     const key = weekOfGame.get(prediction.sportEventRoundMatchId);
     if (key === undefined) continue;
     const picks = byEntry.get(prediction.contestEntryId) ?? new Map<string, SurvivorSeasonPick>();

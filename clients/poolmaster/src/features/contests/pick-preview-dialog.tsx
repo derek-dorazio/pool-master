@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import {
   previewGamePicks,
   previewRosterPicks,
+  type ContestTiebreakerDto,
   type GamePickPreviewRequest,
   type RosterPickPreviewRequest,
   type SportEventDto,
@@ -13,7 +14,7 @@ import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
-import { parseBracketTiebreaker } from './bracket-layout';
+import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
@@ -24,6 +25,7 @@ import {
   pickPreviewUnavailableReason,
   previewConfidence,
   previewRulesFor,
+  previewBracketPick,
   previewTeamPick,
   toPreviewWeek,
   trialPickedAtById,
@@ -133,10 +135,12 @@ function GamePickPreview({
   event,
   leagueId,
   rules,
+  tiebreaker: setupTiebreaker,
 }: {
   event: PickPreviewEvent;
   leagueId: string;
   rules: GamePickPreviewRequest['rules'];
+  tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [picks, setPicks] = useState<GamePickPreviewRequest['picks']>([]);
   const [tiebreakerText, setTiebreakerText] = useState('');
@@ -151,7 +155,7 @@ function GamePickPreview({
   if (!preview) {
     return <PreviewPending query={previewQuery} />;
   }
-  const week = toPreviewWeek(preview, tiebreakerValue);
+  const week = toPreviewWeek(preview, tiebreakerValue, setupTiebreaker);
   const isBusy = previewQuery.isFetching;
   const tiebreaker = tiebreakerLabel(week, contestScoreUnit(event.sport));
   const error = previewQuery.isError
@@ -164,7 +168,7 @@ function GamePickPreview({
         <BracketView
           drawing={drawBracket(week.games)}
           isOwnEntry
-          picking={{ isBusy, onPick: (game, team) => setPicks(previewTeamPick(week, game, team)) }}
+          picking={{ isBusy, onPick: (game, line) => setPicks(previewBracketPick(week, game, line)) }}
         />
       </div>
     );
@@ -179,14 +183,14 @@ function GamePickPreview({
         onConfidence={(game, value) => setPicks(previewConfidence(week, game, value))}
         onPick={(game, team) => setPicks(previewTeamPick(week, game, team))}
       />
-      {tiebreaker ? (
+      {tiebreaker && week.tiebreaker ? (
         <TiebreakerNumberField
           label={tiebreaker}
-          max={week.tiebreakerMax}
           onChange={(text) => {
             setTiebreakerText(text);
-            setTiebreakerValue(parseBracketTiebreaker(text, week.tiebreakerMax));
+            setTiebreakerValue(week.tiebreaker ? parseTiebreakerGuess(text, week.tiebreaker) : null);
           }}
+          range={week.tiebreaker}
           testId="pick-em-tiebreaker-input"
           text={tiebreakerText}
         />
@@ -213,6 +217,7 @@ export function PickPreviewAction({
   contestType,
   surface = 'default',
   tierCount,
+  tiebreaker,
 }: {
   /** The rules as they stand, or null while they don't read. */
   configuration: ContestConfigurationRequest | null;
@@ -225,6 +230,8 @@ export function PickPreviewAction({
   /** `inverse` on a navy panel, such as a set-up contest's status panel. */
   surface?: 'default' | 'inverse';
   tierCount: number;
+  /** The setup's tiebreaker, from its template or its contest: the range a trial guess takes; null when it has none. */
+  tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const previewRules = configuration ? previewRulesFor(configuration) : null;
@@ -262,7 +269,7 @@ export function PickPreviewAction({
                   sportEventId={event.id}
                 />
               ) : (
-                <GamePickPreview event={event} leagueId={leagueId} rules={previewRules.rules} />
+                <GamePickPreview event={event} leagueId={leagueId} rules={previewRules.rules} tiebreaker={tiebreaker} />
               )}
             </div>
           )}

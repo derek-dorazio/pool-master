@@ -232,6 +232,10 @@ export const enUS = {
       SQUARES: 'Squares',
       CLUTCH_CARD: 'Clutch Card',
     },
+    TiebreakerKind: {
+      WINNING_SCORE_TO_PAR: 'Winning score relative to par',
+      GAME_TOTAL_POINTS: 'Total points',
+    },
     TemplateCoverageMode: {
       ONE_SLOT: 'One of these',
       ALL_LISTED: 'All of these',
@@ -250,6 +254,7 @@ export const enUS = {
     PredictionVoidReason: {
       GAME_POSTPONED: 'Game postponed',
       GAME_MOVED: 'Game moved to another week',
+      PLAY_IN_LINK_CHANGED: 'Play-in changed',
     },
     SurvivorWeekOutcome: {
       SURVIVED: 'Survived',
@@ -1082,6 +1087,8 @@ export const enUS = {
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
     CONTEST_SCORING_ROUNDS_MISMATCH: 'The scoring does not match the event\'s rounds.',
     CONTEST_SCORING_SETTINGS_REQUIRED: 'This contest needs its scoring settings.',
+    CONTEST_TIEBREAKER_NOT_TAKEN: 'This contest has no tiebreaker to guess.',
+    CONTEST_TIEBREAKER_OUT_OF_RANGE: 'That tiebreaker guess is outside the range this contest takes.',
     CONTEST_TYPE_NOT_ALLOWED: 'That pick type is not offered for this event.',
     CONTEST_SPREAD_NOT_OFFERED: 'This contest cannot be scored against the spread.',
     CONTEST_SQUARES_GAME_INVALID: 'That game cannot be used for squares.',
@@ -1196,6 +1203,8 @@ export const enUS = {
     PREDICTION_ONE_PICK_REQUIRED: 'Pick exactly one team.',
     PREDICTION_TEAM_ALREADY_USED: 'You already picked this team: each team is picked once.',
     PREDICTION_TEAM_NOT_IN_GAME: 'That team is not playing in this game.',
+    PICK_FED_SIDE_BY_SEAT: 'A play-in feeds that spot, so pick the seed, not a team.',
+    PICK_SEAT_NOT_FED: 'No play-in feeds that seed, so pick its team.',
     PREDICTION_TIEBREAKER_MISSING: 'Enter a tiebreaker before you submit.',
     PREDICTION_WEEK_INCOMPLETE: 'Pick every game before you submit.',
     PRICE_MISSING: 'This pick has no price yet, so it can’t be chosen.',

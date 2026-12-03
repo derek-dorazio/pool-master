@@ -54,6 +54,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, rowSideTeam } from '../../support/match-rows';
 import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
+import { newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // No mocks.
 
@@ -96,6 +97,7 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
@@ -191,6 +193,7 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
     });
     await prisma.contestConfiguration.create({
       data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
@@ -261,7 +264,7 @@ async function seedContestsInSportLeagues(
     });
     if (bracket) {
       await prisma.contestConfiguration.create({
-        data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.BRACKET } },
+        data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.BRACKET } },
       });
     }
     events.push({ ...event, championshipYear: contest.championshipYear });
@@ -295,8 +298,10 @@ async function seedTemplates(templates: number) {
   const prisma = getPrisma();
   const { event } = await seedEventWithField(0, { ownSportLeague: true });
   const { sportLeagueId } = event;
+  const scoringConfigurationIds = await newScoringConfigurationIds(prisma, templates);
   await prisma.contestConfigTemplate.createMany({
-    data: Array.from({ length: templates }, (_, index) => ({
+    data: scoringConfigurationIds.map((scoringConfigurationId, index) => ({
+      scoringConfigurationId,
       sportLeagueId,
       coverageMode: 'ONE_SLOT' as const,
       contestType: ContestType.TIERED,
@@ -348,7 +353,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
       contestType,
     },
   });
-  await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: RULES_OF[contestType] } });
+  await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: RULES_OF[contestType] } });
   const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
   // Each week's entry slot (#2016): where an entry's status for the week is kept.
   const covering = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(contest.id));
@@ -367,6 +372,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
         saves: picked.map((game) => ({
           sportEventRoundMatchId: game.id,
           sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
+          fedSeasonSeatId: null,
           sideNumber: HOME_SIDE,
           confidence: null,
         })),
@@ -422,6 +428,7 @@ async function seedBracketContest(entries: number) {
   });
   await prisma.contestConfiguration.create({
     data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       configJson: { contestType: ContestType.BRACKET },
@@ -443,6 +450,7 @@ async function seedBracketContest(entries: number) {
       saves: [first, second, final].map((game) => ({
         sportEventRoundMatchId: game.id,
         sportEventParticipantId: expectDefined(rowSideTeam(game, HOME_SIDE)),
+        fedSeasonSeatId: null,
         sideNumber: HOME_SIDE,
         confidence: null,
       })),
@@ -470,7 +478,7 @@ async function seedSquaresContest(entries: number) {
     },
   });
   await prisma.contestConfiguration.create({
-    data: { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } },
+    data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } },
   });
   for (const [index, squad] of seeded.squads.entries()) {
     const entry = await prisma.contestEntry.create({

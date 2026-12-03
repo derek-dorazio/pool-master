@@ -16,7 +16,7 @@ interface SideTeams {
 }
 
 function side(sideNumber: 1 | 2, homeAway: Side['homeAway'], team: Team | null, { predicted = team, spread = null }: SideTeams = {}): Side {
-  return { sideNumber, homeAway, team, predictedTeam: predicted, spread: sideNumber === 1 ? spread : null };
+  return { sideNumber, homeAway, team, predictedTeam: predicted, predictedFedSeat: null, spread: sideNumber === 1 ? spread : null };
 }
 
 /**

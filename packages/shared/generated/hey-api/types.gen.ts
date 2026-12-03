@@ -4711,6 +4711,24 @@ export type TeamOwnerInvitationPreviewResponse = {
 };
 
 /**
+ * A contest's tiebreaker: entries tied on score in a slot are ordered by the guess closest to the actual value; entries still tied, or with no guess, share their place or follow.
+ */
+export type ContestTiebreakerDto = {
+    /**
+     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+     */
+    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+    /**
+     * The lowest guess a save takes.
+     */
+    min: number;
+    /**
+     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+     */
+    max: number;
+};
+
+/**
  * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
  */
 export type MatchStatusDto = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
@@ -14786,6 +14804,23 @@ export type ContestManagementDetailDto = {
      * Seeded template chosen when the contest was created, if any.
      */
     templateId?: string | null;
+    /**
+     * The contest's tiebreaker (#368), copied from its template: what an entry guesses and the range a save takes. Null when it has none.
+     */
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
 };
 
 /**
@@ -15413,6 +15448,23 @@ export type ContestConfigTemplateDto = {
          */
         livesDefault: number;
     };
+    /**
+     * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+     */
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
 };
 
 /**
@@ -15691,6 +15743,23 @@ export type ContestManagementResponse = {
          * Seeded template chosen when the contest was created, if any.
          */
         templateId?: string | null;
+        /**
+         * The contest's tiebreaker (#368), copied from its template: what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     };
 };
 
@@ -16292,6 +16361,23 @@ export type ContestConfigTemplateListResponse = {
              */
             livesDefault: number;
         };
+        /**
+         * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     }>;
 };
 
@@ -17373,6 +17459,23 @@ export type ContestConfigTemplateResponse = {
              */
             livesDefault: number;
         };
+        /**
+         * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     };
 };
 
@@ -19907,6 +20010,23 @@ export type SelectionStateResponse = {
     selectedEntryId?: string | null;
     selectedEntryName?: string | null;
     tiebreakerValue?: number | null;
+    /**
+     * The contest's tiebreaker (#368): what the viewed entry guesses and the range a save takes; null when the contest has none, and its entries guess nothing.
+     */
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
     selectionGroups?: Array<{
         groupId: string;
         groupName: string;
@@ -20054,16 +20174,20 @@ export type SaveGamePicksRequest = {
          */
         sportEventRoundMatchId: string;
         /**
-         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
+         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.
          */
-        sportEventParticipantId: string;
+        sportEventParticipantId?: string | null;
+        /**
+         * In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side's `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.
+         */
+        fedSeasonSeatId?: string | null;
         /**
          * A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.
          */
         confidence?: number | null;
     }>;
     /**
-     * The event's tiebreaker: the total points the entry expects in its tiebreaker game (`tiebreakerMatchId`: a bracket's final, a pick'em week's last game), both teams together. Required before submit; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game's pick has locked.
+     * The event's tiebreaker guess, of what the contest's `tiebreaker` names: the total points of its tiebreaker game (`tiebreakerMatchId`: a bracket's final, a pick'em week's game its slot names), both teams together. Required before submit when the contest has a tiebreaker; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game's pick has locked, 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range.
      */
     tiebreakerValue?: number | null;
 };
@@ -20511,9 +20635,22 @@ export type GamePicksResponse = {
      */
     tiebreakerValue: number | null;
     /**
-     * The highest tiebreaker a save takes; 0 is the lowest. A higher one is refused with 400.
+     * The contest's tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.
      */
-    tiebreakerMax: number;
+    tiebreaker: {
+        /**
+         * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+         */
+        kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+        /**
+         * The lowest guess a save takes.
+         */
+        min: number;
+        /**
+         * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+         */
+        max: number;
+    } | null;
     /**
      * Points so far: a bracket's round values and upset bonuses, a pick'em pick's 1 point, or its confidence value, for each correct pick. Null on another team's entry until all its picks are revealed.
      */
@@ -20627,6 +20764,34 @@ export type GamePicksResponse = {
                 seedNumber: number | null;
             } | null;
             /**
+             * In a bracket, the play-in-fed seat the entry's own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.
+             */
+            predictedFedSeat: {
+                /**
+                 * The seat: what a pick of it names (`fedSeasonSeatId`).
+                 */
+                seasonSeatId: string;
+                /**
+                 * The seat's seed, which the team that comes through it takes; null where the seat has none.
+                 */
+                seedNumber: number | null;
+                /**
+                 * The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner".
+                 */
+                candidates: Array<{
+                    /**
+                     * The team's field row in the event: what a pick names.
+                     */
+                    sportEventParticipantId: string;
+                    participantId: string;
+                    name: string;
+                    /**
+                     * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
+                     */
+                    seedNumber: number | null;
+                }>;
+            } | null;
+            /**
              * The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.
              */
             spread: number | null;
@@ -20644,11 +20809,15 @@ export type GamePicksResponse = {
          */
         pick: {
             /**
-             * The team picked to win.
+             * The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).
              */
-            sportEventParticipantId: string;
+            sportEventParticipantId: string | null;
             /**
-             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
+             * In a bracket, the play-in-fed seat picked to win (10h.2f.2); null when the pick names a team. Exactly one of the two is set.
+             */
+            fedSeasonSeatId: string | null;
+            /**
+             * The side the picked team or seat is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
              */
             sideNumber: number | null;
             /**
@@ -20679,7 +20848,7 @@ export type GamePicksResponse = {
          */
         sportEventRoundMatchId: string;
         /**
-         * The team picked; null when it is no longer in the event's field.
+         * The team picked; null when it is no longer in the event's field, and for a seat pick.
          */
         team: {
             /**
@@ -20694,9 +20863,9 @@ export type GamePicksResponse = {
             seedNumber: number | null;
         } | null;
         /**
-         * Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week.
+         * Why the pick no longer counts: GAME_POSTPONED when the feed postponed its game, GAME_MOVED when its game is now played in another week, PLAY_IN_LINK_CHANGED when the seat it picked is no longer fed by the play-in it was (10h.2f.2).
          */
-        reason: 'GAME_MOVED' | 'GAME_POSTPONED';
+        reason: 'GAME_MOVED' | 'GAME_POSTPONED' | 'PLAY_IN_LINK_CHANGED';
         /**
          * What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.
          */
@@ -20873,9 +21042,13 @@ export type GamePickPreviewRequest = {
          */
         sportEventRoundMatchId: string;
         /**
-         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016).
+         * The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.
          */
-        sportEventParticipantId: string;
+        sportEventParticipantId?: string | null;
+        /**
+         * In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side's `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.
+         */
+        fedSeasonSeatId?: string | null;
         /**
          * A confidence pool's value for this pick, 1 to the week's number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.
          */
@@ -20906,10 +21079,6 @@ export type GamePickPreviewResponse = {
      * The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.
      */
     tiebreakerMatchId: string | null;
-    /**
-     * The highest tiebreaker an entry's save would take; 0 is the lowest.
-     */
-    tiebreakerMax: number;
     /**
      * The games an entry would pick, in game-number order: cancelled games left out.
      */
@@ -21015,6 +21184,34 @@ export type GamePickPreviewResponse = {
                 seedNumber: number | null;
             } | null;
             /**
+             * In a bracket, the play-in-fed seat the entry's own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.
+             */
+            predictedFedSeat: {
+                /**
+                 * The seat: what a pick of it names (`fedSeasonSeatId`).
+                 */
+                seasonSeatId: string;
+                /**
+                 * The seat's seed, which the team that comes through it takes; null where the seat has none.
+                 */
+                seedNumber: number | null;
+                /**
+                 * The teams seated in the play-in games behind the seat, one of which comes through it: "16 Howard / Wagner".
+                 */
+                candidates: Array<{
+                    /**
+                     * The team's field row in the event: what a pick names.
+                     */
+                    sportEventParticipantId: string;
+                    participantId: string;
+                    name: string;
+                    /**
+                     * The team's seed in the event ("1" in a navy square beside its name on a bracket); null where the event seeds no field, or this team.
+                     */
+                    seedNumber: number | null;
+                }>;
+            } | null;
+            /**
              * The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.
              */
             spread: number | null;
@@ -21028,11 +21225,15 @@ export type GamePickPreviewResponse = {
          */
         pick: {
             /**
-             * The team picked to win.
+             * The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).
              */
-            sportEventParticipantId: string;
+            sportEventParticipantId: string | null;
             /**
-             * The side the picked team is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
+             * In a bracket, the play-in-fed seat picked to win (10h.2f.2); null when the pick names a team. Exactly one of the two is set.
+             */
+            fedSeasonSeatId: string | null;
+            /**
+             * The side the picked team or seat is on (#2016): its side in the game's `sides`, by the entry's own predicted teams in a bracket. Null only while the team picked is on neither side as the entry's picks now stand.
              */
             sideNumber: number | null;
             /**
@@ -30635,6 +30836,23 @@ export type EventPageOfferDto = {
              */
             livesDefault: number;
         };
+        /**
+         * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+         */
+        tiebreaker: {
+            /**
+             * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+             */
+            kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+            /**
+             * The lowest guess a save takes.
+             */
+            min: number;
+            /**
+             * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+             */
+            max: number;
+        } | null;
     };
     /**
      * Where the offer sits on its page, first first.
@@ -31337,6 +31555,23 @@ export type EventPageDto = {
                  */
                 livesDefault: number;
             };
+            /**
+             * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+             */
+            tiebreaker: {
+                /**
+                 * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                 */
+                kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                /**
+                 * The lowest guess a save takes.
+                 */
+                min: number;
+                /**
+                 * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                 */
+                max: number;
+            } | null;
         };
         /**
          * Where the offer sits on its page, first first.
@@ -32044,6 +32279,23 @@ export type EventPageResponse = {
                      */
                     livesDefault: number;
                 };
+                /**
+                 * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+                 */
+                tiebreaker: {
+                    /**
+                     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     */
+                    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                    /**
+                     * The lowest guess a save takes.
+                     */
+                    min: number;
+                    /**
+                     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                     */
+                    max: number;
+                } | null;
             };
             /**
              * Where the offer sits on its page, first first.
@@ -32766,6 +33018,23 @@ export type EventPageListResponse = {
                      */
                     livesDefault: number;
                 };
+                /**
+                 * The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.
+                 */
+                tiebreaker: {
+                    /**
+                     * What the guess is of: WINNING_SCORE_TO_PAR, the event winner's total against par; GAME_TOTAL_POINTS, the combined score of the slot's tiebreaker game.
+                     */
+                    kind: 'WINNING_SCORE_TO_PAR' | 'GAME_TOTAL_POINTS';
+                    /**
+                     * The lowest guess a save takes.
+                     */
+                    min: number;
+                    /**
+                     * The highest guess a save takes; at least `min`. A guess outside the range is refused with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE.
+                     */
+                    max: number;
+                } | null;
             };
             /**
              * Where the offer sits on its page, first first.
@@ -40891,6 +41160,10 @@ export type UpdateContestEntryErrors = {
      * Standard API error envelope.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
 };
 
 export type UpdateContestEntryError = UpdateContestEntryErrors[keyof UpdateContestEntryErrors];
@@ -46863,6 +47136,10 @@ export type SaveGamePicksErrors = {
      * Standard API error envelope.
      */
     409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
 };
 
 export type SaveGamePicksError = SaveGamePicksErrors[keyof SaveGamePicksErrors];

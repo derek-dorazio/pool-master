@@ -17,7 +17,7 @@ import type {
   SurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
 import type { PickWindow } from '../../contests/entry-window';
-import type { BracketScore, PredictedSides } from '../../scoring-families/head-to-head/bracket-picks';
+import type { BracketScore, FedSeat, PredictedSides } from '../../scoring-families/head-to-head/bracket-picks';
 
 /** What stops a week's picks being submitted. */
 export const PredictionIssueKind = {
@@ -85,10 +85,14 @@ export interface SurvivorSlotWeek {
   roundOfEvent: boolean;
 }
 
-/** One pick as the week's rules read it: the team it says wins (#2016: no tie picks). */
+/**
+ * One pick as the week's rules read it: the team it says wins (#2016: no tie picks), or in a
+ * bracket the play-in-fed seat it says wins (10h.2f.2). Exactly one is set.
+ */
 export interface WeekPrediction {
   sportEventRoundMatchId: string;
-  sportEventParticipantId: string;
+  sportEventParticipantId: string | null;
+  fedSeasonSeatId: string | null;
   confidence: number | null;
 }
 
@@ -137,6 +141,8 @@ export interface PredictionEngine {
     seedOf: ReadonlyMap<string, number | null>;
     /** The field rows withdrawn after the draw (#704), out of their games. */
     withdrawn: ReadonlySet<string>;
+    /** The first-round sides a play-in feeds (10h.2f.2), each picked as its seat; empty without play-in links. */
+    fedSeats: readonly FedSeat[];
   }): ResolvedPicks<Pick>;
 
   /**
@@ -160,6 +166,7 @@ export interface PredictionEngine {
     predictions: readonly WeekPrediction[];
     seedOf: ReadonlyMap<string, number | null>;
     withdrawn: ReadonlySet<string>;
+    fedSeats: readonly FedSeat[];
     scoring: ContestScoringSettings | null;
   }): PicksScore | null;
 
@@ -168,7 +175,6 @@ export interface PredictionEngine {
     configuration: ContestRules | undefined;
     gameMatchIds: readonly string[];
     predictions: readonly WeekPrediction[];
-    tiebreakerValue: number | null;
     /** The entry's other weeks; null or left out for an engine that does not read them. */
     season?: PredictionSeason | null;
   }): PredictionIssue[];

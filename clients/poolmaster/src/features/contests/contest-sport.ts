@@ -1,24 +1,7 @@
 import { displayString, type DisplayStringValues, sportWord } from '@poolmaster/shared/display-strings';
-import { eventSportDefinition, formatParticipantStatusLabel, type Sport, type SportLeagueDefinition, type SportNoun, sportNoun } from '@poolmaster/shared/domain';
+import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
-import { getScoringFamilyUi } from './scoring-family-ui/registry';
-import type { EntryTiebreakerUi } from './scoring-family-ui/types';
-
-/**
- * The definition a contest plays (#936): its events' sport league's. A contest covers one sport
- * league, so its first event's participant type and scoring family are every event's. Null for a
- * contest with no sport or no event: how a contest is scored is its sport league's fact (#2001),
- * read off its events, and without one there is no league to read it from. Every contest is
- * created on at least one event; the contest read lists none only when its events are gone.
- */
-export function contestSportDefinition(contest: Pick<ContestDto, 'sport' | 'sportEvents'>): SportLeagueDefinition | null {
-  const first = contest.sportEvents.at(0);
-  if (!contest.sport || !first) {
-    return null;
-  }
-  return eventSportDefinition({ sport: contest.sport, participantType: first.participantType, scoringFamily: first.scoringFamily });
-}
 
 /**
  * "team" in basketball, "golfer" in golf: what a roster contest's screens call one pick. It is the
@@ -54,16 +37,6 @@ export function contestEventStart(sport: Sport | null | undefined): string {
 /** What a match's score counts, as a tiebreaker reads it: "sets" in tennis, "points" wherever the sport names none. */
 export function contestScoreUnit(sport: Sport | null | undefined): string {
   return sportWord(sport ?? null, 'scoreUnit');
-}
-
-/**
- * The tiebreaker a contest's entries predict, from its sport league's scoring family: a golf
- * entry's winning score against par, none for a race. A contest with no sport or no listed event
- * asks for none, since the family is read off its events.
- */
-export function contestEntryTiebreaker(contest: Pick<ContestDto, 'sport' | 'sportEvents'>): EntryTiebreakerUi | null {
-  const definition = contestSportDefinition(contest);
-  return definition ? getScoringFamilyUi(definition).entryTiebreaker : null;
 }
 
 /**

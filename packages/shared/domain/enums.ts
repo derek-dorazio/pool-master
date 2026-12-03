@@ -728,6 +728,22 @@ export const TemplateCoverageModeOrder = explicitOrder<TemplateCoverageMode>({
 });
 
 /**
+ * What a contest's tiebreaker guess is of (#368, #2018). WINNING_SCORE_TO_PAR: the event
+ * winner's total against par. GAME_TOTAL_POINTS: the combined score of the slot's tiebreaker
+ * Game. Mirrors `PrismaTiebreakerKind`.
+ */
+export const TiebreakerKind = {
+  WINNING_SCORE_TO_PAR: 'WINNING_SCORE_TO_PAR',
+  GAME_TOTAL_POINTS: 'GAME_TOTAL_POINTS',
+} as const;
+export type TiebreakerKind = (typeof TiebreakerKind)[keyof typeof TiebreakerKind];
+/** A player's score first, then a game's. */
+export const TiebreakerKindOrder = explicitOrder<TiebreakerKind>({
+  WINNING_SCORE_TO_PAR: 0,
+  GAME_TOTAL_POINTS: 1,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.
@@ -787,18 +803,21 @@ export const SurvivorWeekOutcomeOrder = explicitOrder<SurvivorWeekOutcome>({
 });
 
 /**
- * Why a game pick was voided (#2016): its game was moved to another slot, or the feed postponed
- * it. A voided pick stays, and counts for nothing.
+ * Why a game pick was voided (#2016): its game was moved to another slot, the feed postponed it,
+ * or (10h.2f.2) the seat it picked is no longer fed by the play-in it was. A voided pick stays,
+ * and counts for nothing.
  */
 export const PredictionVoidReason = {
   GAME_MOVED: 'GAME_MOVED',
   GAME_POSTPONED: 'GAME_POSTPONED',
+  PLAY_IN_LINK_CHANGED: 'PLAY_IN_LINK_CHANGED',
 } as const;
 export type PredictionVoidReason = (typeof PredictionVoidReason)[keyof typeof PredictionVoidReason];
 /** The order the values are declared in. */
 export const PredictionVoidReasonOrder = explicitOrder<PredictionVoidReason>({
   [PredictionVoidReason.GAME_MOVED]: 0,
   [PredictionVoidReason.GAME_POSTPONED]: 1,
+  [PredictionVoidReason.PLAY_IN_LINK_CHANGED]: 2,
 });
 
 // --- Selection ---
