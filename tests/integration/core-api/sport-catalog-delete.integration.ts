@@ -100,7 +100,7 @@ function remove(url: string, admin: TestUserResult) {
 }
 
 describe('deleting a sport league or a participant costs fixed statements (#1400)', () => {
-  it(`DELETE a sport league: the same 14 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
+  it(`DELETE a sport league: the same 15 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const small = await tourWithEmptySlots(SMALL);
     const large = await tourWithEmptySlots(LARGE);
@@ -130,7 +130,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(wholeTableGroups.map(({ sql }) => sql)).toEqual([]);
   });
 
-  it(`DELETE a participant: the same 6 statements with ${SMALL} provider identities as with ${LARGE}, and every one is gone`, async () => {
+  it(`DELETE a participant: the same 7 statements with ${SMALL} provider identities as with ${LARGE}, and every one is gone`, async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const small = await golferWithIdentities(SMALL);
     const large = await golferWithIdentities(LARGE);
@@ -218,12 +218,12 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
 });
 
 /**
- * Find; then one transaction: begin, lock the sport league, its five uses (events, contest setups,
+ * The root admin guard's read of the caller's user row (#2407), find; then one transaction: begin, lock the sport league, its five uses (events, contest setups,
  * event page offers, cups, participants: one count each), its Seasons' slots, competitions and
  * phases (#2004, #2153: a Season's phases, competitions and slots restrict their definitions'
  * delete), the leagues that muted it, the sport league, commit. Its competitions and slot
  * definitions go with it by cascade (#2010: no series left to lock).
  */
-const SPORT_LEAGUE_DELETE_STATEMENTS = 14;
-/** One transaction: begin, lock the participant, count their field rows, provider identities, the participant, commit. */
-const PARTICIPANT_DELETE_STATEMENTS = 6;
+const SPORT_LEAGUE_DELETE_STATEMENTS = 15;
+/** The root admin guard's read of the caller's user row (#2407); one transaction: begin, lock the participant, count their field rows, provider identities, the participant, commit. */
+const PARTICIPANT_DELETE_STATEMENTS = 7;

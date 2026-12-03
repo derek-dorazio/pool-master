@@ -777,12 +777,12 @@ describe('A poll of a stored prediction leaderboard (#1435)', () => {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_leaderboard_snapshots')).toHaveLength(1);
-    // The contest (13: its Season, league and sport, and its covered slots with each one's Season
-    // slot, event slot, slot definition and competition since #2014, and the event's rounds that
-    // put its slots in play order, #2016), the reader's squad membership (1; the task keeps the
-    // league membership, #1438) and the snapshot (1): the same 15 for every prediction board, as
-    // for a lineup board.
-    expect(statements).toHaveLength(15);
+    // The reader's user row, which their access token is checked against (1, #2407), the contest
+    // (13: its Season, league and sport, and its covered slots with each one's Season slot, event
+    // slot, slot definition and competition since #2014, and the event's rounds that put its slots
+    // in play order, #2016), the reader's squad membership (1; the task keeps the league
+    // membership, #1438) and the snapshot (1): the same 16 for every prediction board.
+    expect(statements).toHaveLength(16);
   });
 
   it.each([
