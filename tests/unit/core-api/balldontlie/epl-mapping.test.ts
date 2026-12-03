@@ -11,6 +11,7 @@ import {
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/epl-mapping';
 import { soccerMatchListSchema, soccerTeamListSchema, type SoccerMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { reg } from '../../../support/provider-places';
 
 const matches2026 = soccerMatchListSchema.parse(readBalldontlieFixture('epl', 'matches-2026.json')).data;
 const teams2026 = soccerTeamListSchema.parse(readBalldontlieFixture('epl', 'teams-2026.json')).data;
@@ -30,7 +31,7 @@ describe('a Premier League season as one provider event', () => {
   it('is one event under the provider\'s own season id, with a play per round number its matches carry, named for its matchweek, leaving out a match with no round number', () => {
     const events = toEplSeasonEvents(Sport.SOCCER, 2026, matches2026);
 
-    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => [play.code, play.name])])).toEqual([['2026', [['REG:11', 'Premier League Matchweek 11'], ['REG:12', 'Premier League Matchweek 12']]]]);
+    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => [play.place, play.name])])).toEqual([['2026', [[reg(11), 'Premier League Matchweek 11'], [reg(12), 'Premier League Matchweek 12']]]]);
   });
 
   it('is no event while no match has a round number', () => {
@@ -48,7 +49,7 @@ describe('a Premier League matchweek as an event', () => {
       startDate: new Date('2026-11-21T12:30:00.000Z'),
       endDate: new Date('2026-11-23T20:00:00.000Z'),
       providerSlots: [
-        { code: 'REG:11', startsAt: new Date('2026-11-21T12:30:00.000Z'), endsAt: new Date('2026-11-23T20:00:00.000Z') },
+        { place: reg(11), startsAt: new Date('2026-11-21T12:30:00.000Z'), endsAt: new Date('2026-11-23T20:00:00.000Z') },
       ],
     });
   });

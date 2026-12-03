@@ -9,6 +9,7 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 import { fakeLogger } from '../../../support/fake-logger';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { reg, mappedSeasonTypes } from '../../../support/provider-places';
 
 /**
  * Each league of a sport is read on its own (#1797): a league the plan refuses, or whose read
@@ -108,7 +109,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(freePlan);
     restore = harness.restore;
 
-    const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
+    const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' });
 
     expect(events.map((event) => event.externalId)).toEqual(['2026']);
     expect(pathsRead(harness.api)).toEqual(['/nfl/v1/games']);
@@ -118,7 +119,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(freePlan);
     restore = harness.restore;
 
-    const read = harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'ncaaf', providerSeasonId: '2026' });
+    const read = harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'ncaaf', seasonTypes: mappedSeasonTypes('ncaaf'), providerSeasonId: '2026' });
 
     await expect(read).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
     await expect(read).rejects.toMatchObject({ providerName: 'BALLDONTLIE', league: 'College Football', status: 401 });
@@ -128,7 +129,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup({ '/pga/v2/tournaments': refused }, undefined, ['pga']);
     restore = harness.restore;
 
-    const read = harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'pga', providerSeasonId: '2026' });
+    const read = harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'pga', seasonTypes: mappedSeasonTypes('pga'), providerSeasonId: '2026' });
 
     await expect(read).rejects.toBeInstanceOf(ProviderLeagueRefusedError);
     await expect(read).rejects.toMatchObject({ providerName: 'BALLDONTLIE', league: 'PGA TOUR', status: 401 });
@@ -138,7 +139,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup({ ...nflRoutes, '/nfl/v1/games': failing });
     restore = harness.restore;
 
-    const read = harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
+    const read = harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' });
 
     await expect(read).rejects.not.toBeInstanceOf(ProviderLeagueRefusedError);
     await expect(read).rejects.toThrow('/nfl/v1/games');
@@ -148,7 +149,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup({ ...nflRoutes, '/ncaaf/v1/games': pagedRoute([]), '/ncaaf/v1/teams': () => ({ body: { data: [] } }) });
     restore = harness.restore;
 
-    const read = harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'xfl', providerSeasonId: '2026' });
+    const read = harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'xfl', seasonTypes: mappedSeasonTypes('xfl'), providerSeasonId: '2026' });
 
     await expect(read).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
     await expect(read).rejects.toMatchObject({ providerName: 'BALLDONTLIE', providerLeagueCode: 'xfl' });
@@ -159,7 +160,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(nflRoutes);
     restore = harness.restore;
 
-    await expect(harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'nfl', providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
+    await expect(harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
     expect(pathsRead(harness.api)).toEqual([]);
   });
 
@@ -184,7 +185,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup({}, undefined, ['pga'], ['pga']);
     restore = harness.restore;
 
-    await expect(harness.adapter.getEventDetails('2026', feedScope('nfl', '2026', ['REG:12']))).resolves.toBeNull();
+    await expect(harness.adapter.getEventDetails('2026', feedScope('nfl', '2026', [reg(12)]))).resolves.toBeNull();
     expect(pathsRead(harness.api)).toEqual([]);
   });
 });

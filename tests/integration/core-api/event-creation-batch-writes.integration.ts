@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind, type ProviderPlace } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
@@ -11,6 +11,7 @@ import { sportPlay } from '../../support/sport-play';
 import { testSlotId } from '../../support/test-slots';
 import { syncLeagueTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor, syncSlotsFor } from '../../support/sync-slots';
+import { vendor } from '../../support/provider-places';
 
 // Creating and importing events against real Postgres (#1253): each writes its events,
 // their series, rounds and default tiers in a fixed number of queries however many events, and
@@ -45,10 +46,10 @@ async function golfTour() {
 }
 
 /** A synced, template-listed slot in the Season for each provider event, mapped by the event's code (#2005). */
-async function slotsFor(tour: { id: string; sportLeagueProviderMappingId: string }, sportLeagueSeasonId: string, slate: ReadonlyArray<{ providerSlots: ReadonlyArray<{ code: string }> }>): Promise<string[]> {
+async function slotsFor(tour: { id: string; sportLeagueProviderMappingId: string }, sportLeagueSeasonId: string, slate: ReadonlyArray<{ providerSlots: ReadonlyArray<{ place: ProviderPlace | null }> }>): Promise<string[]> {
   const ids: string[] = [];
   for (const play of slate.flatMap((event) => event.providerSlots)) {
-    ids.push(...await syncSlotsFor(getPrisma(), { sportLeagueId: tour.id, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, code: play.code, seasonIds: [sportLeagueSeasonId] }));
+    ids.push(...await syncSlotsFor(getPrisma(), { sportLeagueId: tour.id, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, place: play.place, seasonIds: [sportLeagueSeasonId] }));
   }
   await tournamentsEventEach(tour.id);
   return ids;
@@ -74,7 +75,7 @@ function providerSlate(count: number, year: number) {
       endDate,
       // The feed lists a tournament's rounds (#2355).
       rounds: 4,
-      providerSlots: [{ code: externalId, startsAt: startDate, endsAt: endDate }],
+      providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }],
     };
   });
 }

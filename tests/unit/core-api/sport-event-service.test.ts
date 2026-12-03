@@ -38,6 +38,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
+import { post, reg, vendor } from '../../support/provider-places';
+import type { ProviderPlace } from '@poolmaster/shared/domain';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
 const NOW = new Date('2026-01-15T12:00:00.000Z');
@@ -311,9 +313,9 @@ describe('SportEventService.updateEvent on an event with Season slots', () => {
   });
 });
 
-/** A provider event's one place, by `code`, its games spanning its dates. */
-function playOf(code: string, startDate: Date, endDate: Date | null) {
-  return { code, startsAt: startDate, endsAt: endDate ?? startDate };
+/** A provider event's one place (a string is a vendor id), its games spanning its dates. */
+function playOf(place: ProviderPlace | string, startDate: Date, endDate: Date | null) {
+  return { place: typeof place === 'string' ? vendor(place) : place, startsAt: startDate, endsAt: endDate ?? startDate };
 }
 
 /** A provider event whose games are all in one place, coded by its own id, and whose feed lists its four rounds. */
@@ -321,9 +323,9 @@ function providerEvent(externalId: string, name: string, venue: string | null, s
   return { externalId, idKind, name, venue, startDate, endDate, rounds: 4, providerSlots: [playOf(externalId, startDate, endDate)] };
 }
 
-/** A synced slot for each provider event, mapped by its code and listed by a template. */
-function slotsFor(store: InMemorySportEvents, sportLeague: SportLeague, events: ReadonlyArray<{ providerSlots: ReadonlyArray<{ code: string }> }>): string[] {
-  return events.flatMap((event) => event.providerSlots.map((play) => store.addSyncSlot(sportLeague, play.code)));
+/** A synced slot for each provider event, mapped by its place and listed by a template. */
+function slotsFor(store: InMemorySportEvents, sportLeague: SportLeague, events: ReadonlyArray<{ providerSlots: ReadonlyArray<{ place: ProviderPlace }> }>): string[] {
+  return events.flatMap((event) => event.providerSlots.map((play) => store.addSyncSlot(sportLeague, play.place)));
 }
 
 /** The import's input for the in-memory league's Season. */
@@ -459,30 +461,30 @@ describe('SportEventService.importProviderSeason', () => {
     const playoffs = {
       ...providerEvent('nfl-2026-postseason', 'NFL Playoffs', null, new Date('2026-03-07T18:00:00.000Z'), new Date('2026-04-02T18:00:00.000Z')),
       providerSlots: [
-        playOf('POST:1', new Date('2026-03-07T18:00:00.000Z'), new Date('2026-03-08T18:00:00.000Z')),
-        playOf('POST:4', new Date('2026-04-02T18:00:00.000Z'), new Date('2026-04-02T18:00:00.000Z')),
+        playOf(post(1), new Date('2026-03-07T18:00:00.000Z'), new Date('2026-03-08T18:00:00.000Z')),
+        playOf(post(4), new Date('2026-04-02T18:00:00.000Z'), new Date('2026-04-02T18:00:00.000Z')),
       ],
     };
-    store.addSyncSlot(sportLeague, 'POST:1');
+    store.addSyncSlot(sportLeague, post(1));
 
     const result = await service.importProviderSeason(importOf(sportLeague, [playoffs]));
 
     expect(result.created[0].event).toEqual(expect.objectContaining({ startDate: new Date('2026-03-07T18:00:00.000Z'), endDate: new Date('2026-03-08T18:00:00.000Z') }));
-    expect(result.unmatched).toEqual([{ code: 'POST:4', eventName: 'NFL Playoffs' }]);
+    expect(result.unmatched).toEqual([{ place: post(4), eventName: 'NFL Playoffs' }]);
   });
 
-  it('creates no event for a provider event whose code no mapping includes, and reports the code once however many events carry it', async () => {
+  it('creates no event for a provider event whose place no mapping includes, and reports the place once however many events carry it', async () => {
     const { service, sportLeague } = setup();
     const preseason = [
-      { ...providerEvent('nfl-2026-pre-1', 'Preseason Week 1', null, slate[0].startDate, slate[0].endDate), providerSlots: [playOf('PRE:1', slate[0].startDate, slate[0].endDate)] },
-      { ...providerEvent('nfl-2026-pre-1b', 'Preseason Week 1 again', null, slate[1].startDate, slate[1].endDate), providerSlots: [playOf('PRE:1', slate[1].startDate, slate[1].endDate)] },
+      { ...providerEvent('nfl-2026-pre-1', 'Preseason Week 1', null, slate[0].startDate, slate[0].endDate), providerSlots: [playOf(post(9), slate[0].startDate, slate[0].endDate)] },
+      { ...providerEvent('nfl-2026-pre-1b', 'Preseason Week 1 again', null, slate[1].startDate, slate[1].endDate), providerSlots: [playOf(post(9), slate[1].startDate, slate[1].endDate)] },
     ];
 
     const result = await service.importProviderSeason(importOf(sportLeague, preseason));
 
     expect(result.created).toEqual([]);
     expect(result.skipped.map((row) => row.reason)).toEqual(['NO_SLOT', 'NO_SLOT']);
-    expect(result.unmatched).toEqual([{ code: 'PRE:1', eventName: 'Preseason Week 1' }]);
+    expect(result.unmatched).toEqual([{ place: post(9), eventName: 'Preseason Week 1' }]);
   });
 
   it('creates no event for a slot no contest template lists, though the slot still takes its games\' dates (ADR 0011)', async () => {
@@ -536,10 +538,10 @@ describe('SportEventService.importProviderSeason', () => {
 
   it('makes a one-event competition\'s event over all its free slots at once, so a playoff\'s later rounds are its rounds before any game reaches them, and dates a later round once its games do (#2182)', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
-    const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, 'POST:1'), store.addSyncSlot(sportLeague, 'POST:2')];
+    const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, post(1)), store.addSyncSlot(sportLeague, post(2))];
     for (const id of [firstRound, secondRound]) store.slotCompetitions.set(id, 'playoffs');
     store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
-    const roundOne = playOf('POST:1', slate[0].startDate, slate[0].startDate);
+    const roundOne = playOf(post(1), slate[0].startDate, slate[0].startDate);
     const playoffs = { ...providerEvent('nba-2026-postseason', 'NBA Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [roundOne] };
     const { created } = await service.importProviderSeason(importOf(sportLeague, [playoffs]));
     const eventId = created[0].event.id;
@@ -547,7 +549,7 @@ describe('SportEventService.importProviderSeason', () => {
     expect(created[0].event.roundCount).toBe(2);
     expect(expectDefined((await sportEvents.findSlots([eventId])).get(eventId)).map((slot) => slot.id)).toEqual([firstRound, secondRound]);
 
-    const again = await service.importProviderSeason(importOf(sportLeague, [{ ...playoffs, providerSlots: [roundOne, playOf('POST:2', slate[1].startDate, slate[1].endDate)] }]));
+    const again = await service.importProviderSeason(importOf(sportLeague, [{ ...playoffs, providerSlots: [roundOne, playOf(post(2), slate[1].startDate, slate[1].endDate)] }]));
 
     expect(again.skipped.map((row) => row.reason)).toEqual(['ALREADY_LINKED']);
     expect(store.seasonSlots.find((slot) => slot.id === secondRound)).toEqual(expect.objectContaining({ startsAt: slate[1].startDate, endsAt: slate[1].endDate }));
@@ -555,13 +557,13 @@ describe('SportEventService.importProviderSeason', () => {
 
   it('finds a one-event competition\'s event by its slots under the Season\'s provider slate, making no second event and writing no mapping for the slate\'s id', async () => {
     const { store, service, sportLeague, sportEvents } = setup();
-    const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, 'POST:1'), store.addSyncSlot(sportLeague, 'POST:2')];
+    const [firstRound, secondRound] = [store.addSyncSlot(sportLeague, post(1)), store.addSyncSlot(sportLeague, post(2))];
     for (const id of [firstRound, secondRound]) store.slotCompetitions.set(id, 'playoffs');
     store.competitionGroupings.set('playoffs', EventGrouping.ONE_EVENT);
-    const roundOne = playOf('POST:1', slate[0].startDate, slate[0].startDate);
+    const roundOne = playOf(post(1), slate[0].startDate, slate[0].startDate);
     const { created } = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('nfl-2026-postseason', 'NFL Playoffs', null, slate[0].startDate, slate[0].startDate), providerSlots: [roundOne] }]));
 
-    const season = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('2026', 'NFL 2026 Season', null, slate[0].startDate, slate[1].endDate, ProviderEventIdKind.SEASON_SLATE), providerSlots: [roundOne, playOf('POST:2', slate[1].startDate, slate[1].endDate)] }]));
+    const season = await service.importProviderSeason(importOf(sportLeague, [{ ...providerEvent('2026', 'NFL 2026 Season', null, slate[0].startDate, slate[1].endDate, ProviderEventIdKind.SEASON_SLATE), providerSlots: [roundOne, playOf(post(2), slate[1].startDate, slate[1].endDate)] }]));
 
     expect(season.created).toEqual([]);
     expect(season.slateEvents).toEqual(new Map([[created[0].event.id, '2026']]));
@@ -570,12 +572,12 @@ describe('SportEventService.importProviderSeason', () => {
 
   it('makes one event per slot when the competition groups an event per slot, such as a regular season\'s weeks, and one event over both slots when it groups one event (#2182)', async () => {
     const weeks = (store: InMemorySportEvents, sportLeague: SportLeague, grouping: EventGrouping) => {
-      const ids = [store.addSyncSlot(sportLeague, 'REG:1'), store.addSyncSlot(sportLeague, 'REG:2')];
+      const ids = [store.addSyncSlot(sportLeague, reg(1)), store.addSyncSlot(sportLeague, reg(2))];
       for (const id of ids) store.slotCompetitions.set(id, 'regular-season');
       store.competitionGroupings.set('regular-season', grouping);
       return ids;
     };
-    const season = { ...providerEvent('nfl-2026-regular', 'NFL Regular Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [playOf('REG:1', slate[0].startDate, slate[0].endDate), playOf('REG:2', slate[1].startDate, slate[1].endDate)] };
+    const season = { ...providerEvent('nfl-2026-regular', 'NFL Regular Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [playOf(reg(1), slate[0].startDate, slate[0].endDate), playOf(reg(2), slate[1].startDate, slate[1].endDate)] };
     const perSlot = setup();
     const [weekOne, weekTwo] = weeks(perSlot.store, perSlot.sportLeague, EventGrouping.EVENT_PER_SLOT);
     const oneEvent = setup();
@@ -590,10 +592,10 @@ describe('SportEventService.importProviderSeason', () => {
 
   it('names an event-per-slot event by the provider\'s name for its slot\'s games, never the provider\'s name for the whole Season, and keeps that name on every later sync (#2182)', async () => {
     const { store, service, sportLeague } = setup();
-    const ids = [store.addSyncSlot(sportLeague, 'REG:1'), store.addSyncSlot(sportLeague, 'REG:2')];
+    const ids = [store.addSyncSlot(sportLeague, reg(1)), store.addSyncSlot(sportLeague, reg(2))];
     for (const id of ids) store.slotCompetitions.set(id, 'regular-season');
     store.competitionGroupings.set('regular-season', EventGrouping.EVENT_PER_SLOT);
-    const season = { ...providerEvent('2026', 'NFL 2026 Regular Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [{ ...playOf('REG:1', slate[0].startDate, slate[0].endDate), name: 'NFL Week 1' }, { ...playOf('REG:2', slate[1].startDate, slate[1].endDate), name: 'NFL Week 2' }] };
+    const season = { ...providerEvent('2026', 'NFL 2026 Regular Season', null, slate[0].startDate, slate[1].endDate), providerSlots: [{ ...playOf(reg(1), slate[0].startDate, slate[0].endDate), name: 'NFL Week 1' }, { ...playOf(reg(2), slate[1].startDate, slate[1].endDate), name: 'NFL Week 2' }] };
 
     const made = await service.importProviderSeason(importOf(sportLeague, [season]));
     const again = await service.importProviderSeason(importOf(sportLeague, [season]));
@@ -657,12 +659,12 @@ describe('SportEventService.importProviderSeason', () => {
 
   it('judges a start by the first game its slots hold, creating an event for a slate begun long before its slots\' games (#2012)', async () => {
     const { store, service, sportLeague } = setup();
-    store.addSyncSlot(sportLeague, 'POST:1');
+    store.addSyncSlot(sportLeague, post(1));
     const seasonLong = {
       ...providerEvent('ncaaf-2026-cfp', 'College Football Playoff', null, new Date('2026-01-03T18:00:00.000Z'), slate[0].endDate),
       providerSlots: [
-        playOf('REG:1', new Date('2026-01-03T18:00:00.000Z'), new Date('2026-01-03T18:00:00.000Z')),
-        playOf('POST:1', slate[0].startDate, slate[0].endDate),
+        playOf(reg(1), new Date('2026-01-03T18:00:00.000Z'), new Date('2026-01-03T18:00:00.000Z')),
+        playOf(post(1), slate[0].startDate, slate[0].endDate),
       ],
     };
 
@@ -680,7 +682,7 @@ describe('SportEventService.importProviderSeason', () => {
     store.addWindowSlot(sportLeague, 'FINAL', null);
     const playoffOf = (...teams: string[][]) => ({
       ...providerEvent('ncaaf-2026-cfp', 'College Football Playoff', null, kickoff, kickoff),
-      providerSlots: teams.map((pair) => ({ code: null, startsAt: kickoff, endsAt: kickoff, teams: pair })),
+      providerSlots: teams.map((pair) => ({ place: null, startsAt: kickoff, endsAt: kickoff, teams: pair })),
     });
     const slotOf = () => store.seasonSlots.find((slot) => slot.id === firstRound);
 
@@ -719,7 +721,7 @@ describe('SportEventService.importProviderSeason', () => {
     for (const competition of ['bowls-competition', 'cfp-competition']) store.competitionGroupings.set(competition, EventGrouping.ONE_EVENT);
     const seasonOf = (...teams: string[][]) => ({
       ...providerEvent('ncaaf-2026', 'College Football Playoff', null, kickoff, kickoff),
-      providerSlots: teams.map((pair, index) => ({ code: null, startsAt: new Date(kickoff.getTime() + index * 3_600_000), endsAt: new Date(kickoff.getTime() + index * 3_600_000), teams: pair, gameIds: [`game-${index}`] })),
+      providerSlots: teams.map((pair, index) => ({ place: null, startsAt: new Date(kickoff.getTime() + index * 3_600_000), endsAt: new Date(kickoff.getTime() + index * 3_600_000), teams: pair, gameIds: [`game-${index}`] })),
     });
 
     const made = await service.importProviderSeason(importOf(sportLeague, [seasonOf(['1', '2'], ['8', '9'])]));
@@ -750,8 +752,8 @@ describe('SportEventService.importProviderSeason', () => {
     const season = {
       ...providerEvent('ncaaf-2026', 'College football 2026 season', null, kickoff, later),
       providerSlots: [
-        { code: null, startsAt: kickoff, endsAt: kickoff, teams: ['8', '9'], gameIds: ['bowl'] },
-        { code: null, startsAt: later, endsAt: later, teams: ['1', '2'], gameIds: ['quarterfinal'] },
+        { place: null, startsAt: kickoff, endsAt: kickoff, teams: ['8', '9'], gameIds: ['bowl'] },
+        { place: null, startsAt: later, endsAt: later, teams: ['1', '2'], gameIds: ['quarterfinal'] },
       ],
     };
 
@@ -773,8 +775,8 @@ describe('SportEventService.importProviderSeason', () => {
     const season = {
       ...providerEvent('ncaaf-2026', 'College football 2026 season', null, kickoff, kickoff),
       providerSlots: [
-        { code: null, startsAt: kickoff, endsAt: kickoff, teams: ['1', '2'], gameIds: ['quarterfinal'] },
-        { code: null, startsAt: new Date(kickoff.getTime() + 3_600_000), endsAt: new Date(kickoff.getTime() + 3_600_000), teams: ['8', '9'], gameIds: ['bowl'] },
+        { place: null, startsAt: kickoff, endsAt: kickoff, teams: ['1', '2'], gameIds: ['quarterfinal'] },
+        { place: null, startsAt: new Date(kickoff.getTime() + 3_600_000), endsAt: new Date(kickoff.getTime() + 3_600_000), teams: ['8', '9'], gameIds: ['bowl'] },
       ],
     };
 
@@ -904,7 +906,7 @@ describe('SportEventService.importProviderSeason by tournament name', () => {
 
     const result = await service.importProviderSeason(importOf(sportLeague, [masters]));
 
-    expect(result.unmatched).toEqual([{ code: '17', eventName: 'Masters Tournament 2027' }]);
+    expect(result.unmatched).toEqual([{ place: vendor('17'), eventName: 'Masters Tournament 2027' }]);
     expect(result.unplacedNames).toEqual([]);
   });
 });

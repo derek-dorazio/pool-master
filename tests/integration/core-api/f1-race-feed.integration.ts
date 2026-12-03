@@ -17,6 +17,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
+import { vendor } from '../../support/provider-places';
 import {
   cleanupTestData,
   getAppPrisma,
@@ -76,7 +77,7 @@ function monaco(sessions = [
     venue: 'Circuit de Monaco',
     startDate: new Date('2027-05-28T11:30:00Z'),
     endDate: RACE_START,
-    providerSlots: [{ code: 'f1-1108', startsAt: new Date('2027-05-28T11:30:00Z'), endsAt: RACE_START }],
+    providerSlots: [{ place: vendor('f1-1108'), startsAt: new Date('2027-05-28T11:30:00Z'), endsAt: RACE_START }],
     sessions,
   };
 }
