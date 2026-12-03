@@ -21090,6 +21090,13 @@
             ],
             "format": "uuid"
           },
+          "championName": {
+            "description": "The champion's name, as its field row shows it; null with no champion.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "slots": {
             "type": "array",
             "items": {
@@ -21319,6 +21326,7 @@
           "orderIndex",
           "status",
           "championParticipantId",
+          "championName",
           "slots",
           "slotsNeedingDates"
         ],
@@ -21394,6 +21402,13 @@
                     "null"
                   ],
                   "format": "uuid"
+                },
+                "championName": {
+                  "description": "The champion's name, as its field row shows it; null with no champion.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "slots": {
                   "type": "array",
@@ -21624,6 +21639,7 @@
                 "orderIndex",
                 "status",
                 "championParticipantId",
+                "championName",
                 "slots",
                 "slotsNeedingDates"
               ],
@@ -21782,6 +21798,13 @@
                           "null"
                         ],
                         "format": "uuid"
+                      },
+                      "championName": {
+                        "description": "The champion's name, as its field row shows it; null with no champion.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "slots": {
                         "type": "array",
@@ -22012,6 +22035,7 @@
                       "orderIndex",
                       "status",
                       "championParticipantId",
+                      "championName",
                       "slots",
                       "slotsNeedingDates"
                     ],
@@ -22198,6 +22222,13 @@
                                 "null"
                               ],
                               "format": "uuid"
+                            },
+                            "championName": {
+                              "description": "The champion's name, as its field row shows it; null with no champion.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "slots": {
                               "type": "array",
@@ -22428,6 +22459,7 @@
                             "orderIndex",
                             "status",
                             "championParticipantId",
+                            "championName",
                             "slots",
                             "slotsNeedingDates"
                           ],
@@ -81392,6 +81424,8 @@
               "SYNC_LEAGUE_ROSTER",
               "REFRESH_SLOT_STATUS",
               "REFRESH_EVENT_STATUS",
+              "REFRESH_SEASON_COMPETITION_STATUS",
+              "REFRESH_SEASON_PHASE_STATUS",
               "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
               "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
               "REOPEN_EVENT_CONTESTS",
@@ -81717,6 +81751,8 @@
                     "SYNC_LEAGUE_ROSTER",
                     "REFRESH_SLOT_STATUS",
                     "REFRESH_EVENT_STATUS",
+                    "REFRESH_SEASON_COMPETITION_STATUS",
+                    "REFRESH_SEASON_PHASE_STATUS",
                     "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
                     "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
                     "REOPEN_EVENT_CONTESTS",
@@ -82001,6 +82037,8 @@
                   "SYNC_LEAGUE_ROSTER",
                   "REFRESH_SLOT_STATUS",
                   "REFRESH_EVENT_STATUS",
+                  "REFRESH_SEASON_COMPETITION_STATUS",
+                  "REFRESH_SEASON_PHASE_STATUS",
                   "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
                   "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
                   "REOPEN_EVENT_CONTESTS",
@@ -82299,6 +82337,8 @@
               "RESULT_CHANGED_AFTER_SETTLEMENT",
               "EVENT_ROUNDS_UNLISTED",
               "SLOT_HAS_NO_GAMES",
+              "CHAMPION_UNDETERMINED",
+              "CHAMPION_CHANGED",
               "EVENT_FORMAT_NOT_SCORED",
               "COVERED_EVENT_UNLISTED"
             ],
@@ -82809,6 +82849,8 @@
                     "RESULT_CHANGED_AFTER_SETTLEMENT",
                     "EVENT_ROUNDS_UNLISTED",
                     "SLOT_HAS_NO_GAMES",
+                    "CHAMPION_UNDETERMINED",
+                    "CHAMPION_CHANGED",
                     "EVENT_FORMAT_NOT_SCORED",
                     "COVERED_EVENT_UNLISTED"
                   ],
@@ -83172,6 +83214,8 @@
                   "RESULT_CHANGED_AFTER_SETTLEMENT",
                   "EVENT_ROUNDS_UNLISTED",
                   "SLOT_HAS_NO_GAMES",
+                  "CHAMPION_UNDETERMINED",
+                  "CHAMPION_CHANGED",
                   "EVENT_FORMAT_NOT_SCORED",
                   "COVERED_EVENT_UNLISTED"
                 ],

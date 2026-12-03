@@ -1291,10 +1291,11 @@ held to it by the `(sport_league_season_id, championship_year)` key, so an NFL c
 the Super Bowl in February counts in the year before. It counts unless it is `NOT_COUNTED`; a
 contest nobody placed in counts for nothing. A league's year closes, once, when it has a counted
 contest, every contest in it is `COMPLETED` (a draft that can never open aside) and every Season
-slot of that year in those contests' sports leagues is `COMPLETED` or `CANCELLED` (a test slot
-only when one of the year's contests covers it). The close is the jobs
-`CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`, queued when a contest goes final, and
-`CLOSE_SEASON_CHAMPIONSHIP_YEARS`, queued when a Season slot's status changes; each writes a
+phase of that year in those contests' sports leagues that has a real Season slot is `COMPLETED`
+(#2158: a phase completes when its competitions do, and a competition when every real slot of it
+is `COMPLETED` or `CANCELLED`; a contest covering a test slot holds the year open itself until it
+settles). The close is the jobs `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`, queued when a contest goes
+final, and `CLOSE_SEASON_CHAMPIONSHIP_YEARS`, queued when a Season phase completes; each writes a
 `league_championship_years` row with `closedAt`, which is never removed. No contest can be made in
 a closed year (409 `CHAMPIONSHIP_YEAR_CLOSED`). Unlike a cup it is stored: as a contest goes final, settlement calls
 `ChampionshipService.recordContest` before completing it, which writes a `LeagueYearFinish` per

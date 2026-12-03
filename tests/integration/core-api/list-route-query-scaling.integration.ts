@@ -36,6 +36,7 @@ import {
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { expectConstantQueries } from '../query-scaling';
+import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
@@ -169,7 +170,10 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
   return seeded;
 }
 
-/** A sport league of its own with `years` past Seasons, each with one released golf event. */
+/**
+ * A sport league of its own with `years` past Seasons, each with one released golf event and a
+ * completed competition naming its champion, whose name the page reads (#2158).
+ */
 async function seedSportLeagueWithSeasons(years: number) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
@@ -179,12 +183,19 @@ async function seedSportLeagueWithSeasons(years: number) {
     update: {},
   });
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Seasons Tour ${suffix}` } });
+  const competition = await competitionFor(prisma, { sportLeagueId: sportLeague.id, phase: 'POSTSEASON', code: 'CHAMPIONSHIP' });
   for (let offset = 0; offset < years; offset += 1) {
     const year = LAST_SEEDED_YEAR - offset;
+    const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, year);
+    const champion = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Champion ${suffix} ${String(year)}`, participantType: 'INDIVIDUAL' } });
+    await prisma.sportLeagueSeasonCompetition.update({
+      where: { id: await seasonCompetitionFor(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, competition }) },
+      data: { status: 'COMPLETED', championParticipantId: champion.id },
+    });
     await prisma.sportEvent.create({
       data: {
         sportLeagueId: sportLeague.id,
-        sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, year),
+        sportLeagueSeasonId,
         name: `Scaling Seasons Open ${suffix} ${String(year)}`,
         startDate: new Date(`${String(year)}-06-11T12:00:00.000Z`),
         status: 'COMPLETED',
@@ -265,12 +276,13 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a sport league's Seasons: the same statements for 2 Seasons as for 20", async () => {
+  it("GET a sport league's Seasons, each competition's champion named: the same statements for 2 Seasons as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/sport-leagues/{sportLeagueId}/seasons',
       seed: async (years) => ({ sportLeague: await seedSportLeagueWithSeasons(years), viewer: await createTestUser() }),
       call: ({ sportLeague, viewer }) => get(`/api/v1/sport-leagues/${sportLeague.id}/seasons`, viewer),
-      rowsShown: (response) => okBody(response, SportLeagueSeasonListResponseSchema).seasons.length,
+      rowsShown: (response) => okBody(response, SportLeagueSeasonListResponseSchema).seasons
+        .filter((season) => season.phases.some((phase) => phase.competitions.some((each) => each.championName !== null))).length,
     });
   });
 

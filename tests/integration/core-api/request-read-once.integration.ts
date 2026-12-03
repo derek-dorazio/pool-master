@@ -564,6 +564,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       { type: 'REFRESH_SLOT_STATUS', payload: { sportEventId: eventId } },
       // A decided game can fill a later slot's matchups, so its contests' reminders are looked at again (18.C).
       { type: 'RECHECK_EVENT_REMINDERS', payload: { sportEventId: eventId } },
+      // A moved Match can be its competition's FINAL, so the champion follows its result (#2158).
+      { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'EVENT_FINALS', sportEventId: eventId } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -650,11 +652,12 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'REBUILD_LEADERBOARDS', payload: { subject: 'EVENT', id: eventId } },
       { type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: eventId } },
       { type: 'REFRESH_EVENT_STATUS', payload: { sportEventId: eventId } },
-      { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', payload: { sportEventId: eventId, seasonSlotId: expect.any(String) } },
       // The completed slot asks for its league's player ratings again (#2028).
       { type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: expect.any(String) } },
       // The completed slot settles its contests in a job of its own (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, completed: true, settleAt: expect.any(String) } },
+      // The completed slot moves its Season competition, whose phase can close the year (#2158).
+      { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'COMPETITION', sportLeagueId: expect.any(String), seasonCompetitionId: expect.any(String) } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -682,6 +685,10 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The slot's settle job, and the one settle job it queued for its one contest (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', status: 'SUCCEEDED' },
       { type: 'SETTLE_CONTEST', status: 'SUCCEEDED' },
+      // The slot completes its Season competition, which completes its phase, which asks whether
+      // the Season's championship years can close (#2158).
+      { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
+      { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });

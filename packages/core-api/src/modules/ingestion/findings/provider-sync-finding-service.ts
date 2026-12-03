@@ -353,6 +353,14 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * An app check on one Season slot no longer finds what it raised (#2158): the slot's OPEN
+   * findings of the kind resolve, in one statement. Returns how many did.
+   */
+  async resolveOfSeasonSlot(input: { kind: ProviderSyncFindingKind; seasonSlotId: string }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, seasonSlotId: input.seasonSlotId }, this.now());
+  }
+
+  /**
    * A root admin's Re-settle of a Season slot finished (18.B): every OPEN finding naming the slot
    * that a Re-settle corrects, last seen before the Re-settle was asked for, resolves, one
    * statement per kind. One raised again while it ran stays open for the next Re-settle. Returns
