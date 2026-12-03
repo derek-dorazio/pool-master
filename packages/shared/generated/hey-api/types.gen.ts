@@ -3288,9 +3288,9 @@ export type LeagueInvitationDto = {
      */
     currentUses: number;
     /**
-     * User ID of the commissioner or actor that issued the invite.
+     * User ID of the commissioner or actor that issued the invite; null once that account is deleted.
      */
-    invitedBy: string;
+    invitedBy: string | null;
     /**
      * When the invite stops being valid, if it expires.
      */
@@ -4209,9 +4209,9 @@ export type SendLeagueInvitationsResponse = {
          */
         currentUses: number;
         /**
-         * User ID of the commissioner or actor that issued the invite.
+         * User ID of the commissioner or actor that issued the invite; null once that account is deleted.
          */
-        invitedBy: string;
+        invitedBy: string | null;
         /**
          * When the invite stops being valid, if it expires.
          */
@@ -4292,9 +4292,9 @@ export type GenerateInviteLinkResponse = {
          */
         currentUses: number;
         /**
-         * User ID of the commissioner or actor that issued the invite.
+         * User ID of the commissioner or actor that issued the invite; null once that account is deleted.
          */
-        invitedBy: string;
+        invitedBy: string | null;
         /**
          * When the invite stops being valid, if it expires.
          */
@@ -4367,9 +4367,9 @@ export type ListLeagueInvitationsResponse = {
          */
         currentUses: number;
         /**
-         * User ID of the commissioner or actor that issued the invite.
+         * User ID of the commissioner or actor that issued the invite; null once that account is deleted.
          */
-        invitedBy: string;
+        invitedBy: string | null;
         /**
          * When the invite stops being valid, if it expires.
          */
@@ -4442,9 +4442,9 @@ export type ResendLeagueInvitationResponse = {
          */
         currentUses: number;
         /**
-         * User ID of the commissioner or actor that issued the invite.
+         * User ID of the commissioner or actor that issued the invite; null once that account is deleted.
          */
-        invitedBy: string;
+        invitedBy: string | null;
         /**
          * When the invite stops being valid, if it expires.
          */
@@ -4581,7 +4581,10 @@ export type TeamOwnerInvitationDto = {
     email: string;
     inviteCode: string;
     status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
-    invitedBy: string;
+    /**
+     * Who sent it; null once that account is deleted.
+     */
+    invitedBy: string | null;
     acceptedBy?: string | null;
     /**
      * ISO 8601 datetime string.
@@ -4621,7 +4624,10 @@ export type TeamOwnerInvitationResponse = {
         email: string;
         inviteCode: string;
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
-        invitedBy: string;
+        /**
+         * Who sent it; null once that account is deleted.
+         */
+        invitedBy: string | null;
         acceptedBy?: string | null;
         /**
          * ISO 8601 datetime string.
@@ -4659,7 +4665,10 @@ export type TeamOwnerInvitationListResponse = {
         email: string;
         inviteCode: string;
         status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
-        invitedBy: string;
+        /**
+         * Who sent it; null once that account is deleted.
+         */
+        invitedBy: string | null;
         acceptedBy?: string | null;
         /**
          * ISO 8601 datetime string.

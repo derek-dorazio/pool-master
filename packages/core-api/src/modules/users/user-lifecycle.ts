@@ -114,9 +114,8 @@ export async function deleteUserCascade(tx: Prisma.TransactionClient, userId: st
   await lockMemberRow(tx, userId);
   await tx.refreshToken.deleteMany({ where: { userId } });
   await tx.passwordResetToken.deleteMany({ where: { userId } });
-  await tx.leagueInvitation.deleteMany({
-    where: { OR: [{ invitedBy: userId }, { acceptedBy: userId }] },
-  });
+  // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
+  // accepter, so a shared join link and a still-pending email invite keep working.
   await tx.user.delete({ where: { id: userId } });
 }
 

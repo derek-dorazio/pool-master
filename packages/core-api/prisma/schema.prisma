@@ -1069,7 +1069,9 @@ model LeagueMembership {
   role      PrismaLeagueRole             @default(MEMBER)
   /// Source: SYSTEM (joining) | MEMBER (a member leaves, a commissioner removes one or inactivates their squad). Write: UPDATED.
   status    PrismaLeagueMembershipStatus @default(ACTIVE)
-  /// Source: SYSTEM. Write: ONCE.
+  /// The member's latest join (#2408): set on joining and again when a member who left comes back,
+  /// so the commissioners' "who joined today" email counts a rejoin.
+  /// Source: SYSTEM. Write: UPDATED.
   joinedAt  DateTime                     @default(now()) @map("joined_at") @db.Timestamptz
   createdAt DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
@@ -1130,7 +1132,9 @@ model SquadMembership {
   userId    String                      @map("user_id") @db.Uuid
   /// Source: SYSTEM (joining) | MEMBER (an owner leaves, a commissioner removes or replaces one). Write: UPDATED.
   status    PrismaSquadMembershipStatus @default(ACTIVE)
-  /// Source: SYSTEM. Write: ONCE.
+  /// The owner's latest join of the team (#2408): set on joining and again when an owner who left
+  /// comes back.
+  /// Source: SYSTEM. Write: UPDATED.
   joinedAt  DateTime                    @default(now()) @map("joined_at") @db.Timestamptz
   createdAt DateTime                    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime                    @updatedAt @map("updated_at") @db.Timestamptz
@@ -1166,20 +1170,22 @@ model LeagueInvitation {
   maxUses     Int                          @default(1) @map("max_uses")
   /// Source: SYSTEM (each acceptance). Write: UPDATED.
   currentUses Int                          @default(0) @map("current_uses")
-  /// Source: FK (User). Write: ONCE.
-  invitedBy   String                       @map("invited_by") @db.Uuid
+  /// Who sent it; null once that account is deleted, so the invitation outlives them.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
+  invitedBy   String?                      @map("invited_by") @db.Uuid
   /// Source: SYSTEM (email) | MEMBER (commissioner, link expiry). Write: UPDATED.
   expiresAt   DateTime?                    @map("expires_at") @db.Timestamptz
   /// Source: SYSTEM. Write: ONCE.
   acceptedAt  DateTime?                    @map("accepted_at") @db.Timestamptz
-  /// Source: FK (User). Write: ONCE.
+  /// The last account to use it; null once that account is deleted, so a shared link stays usable.
+  /// Source: FK (User; each acceptance; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   acceptedBy  String?                      @map("accepted_by") @db.Uuid
   createdAt   DateTime                     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime                     @updatedAt @map("updated_at") @db.Timestamptz
 
   league   League @relation(fields: [leagueId], references: [id])
-  inviter  User   @relation("InvitedBy", fields: [invitedBy], references: [id])
-  acceptor User?  @relation("AcceptedBy", fields: [acceptedBy], references: [id])
+  inviter  User?  @relation("InvitedBy", fields: [invitedBy], references: [id], onDelete: SetNull)
+  acceptor User?  @relation("AcceptedBy", fields: [acceptedBy], references: [id], onDelete: SetNull)
 
   emailMessages EmailMessage[]
 
@@ -1308,13 +1314,15 @@ model SquadOwnerInvitation {
   inviteCode           String                           @unique @map("invite_code") @db.VarChar(100)
   /// Source: SYSTEM (acceptance, a newer invitation replacing it) | MEMBER (revoke). Write: UPDATED.
   status               PrismaSquadOwnerInvitationStatus @default(PENDING)
-  /// Source: FK (User). Write: ONCE.
-  invitedBy            String                           @map("invited_by") @db.Uuid
+  /// Who sent it; null once that account is deleted, so the invitation outlives them.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
+  invitedBy            String?                          @map("invited_by") @db.Uuid
   /// Source: SYSTEM. Write: UPDATED.
   expiresAt            DateTime?                        @map("expires_at") @db.Timestamptz
   /// Source: SYSTEM. Write: ONCE.
   acceptedAt           DateTime?                        @map("accepted_at") @db.Timestamptz
-  /// Source: FK (User). Write: ONCE.
+  /// Null until accepted, and once the accepting account is deleted.
+  /// Source: FK (User; cleared by SYSTEM when the account is deleted). Write: UPDATED.
   acceptedBy           String?                          @map("accepted_by") @db.Uuid
   /// The owner the invitee replaces; null for a co-owner invitation, or once that user is deleted.
   /// Source: FK (User; a commissioner replaces an owner). Write: UPDATED.
@@ -1324,8 +1332,8 @@ model SquadOwnerInvitation {
 
   league      League @relation(fields: [leagueId], references: [id])
   squad       Squad  @relation(fields: [squadId], references: [id])
-  inviter     User   @relation("SquadOwnerInvitedBy", fields: [invitedBy], references: [id])
-  acceptor    User?  @relation("SquadOwnerAcceptedBy", fields: [acceptedBy], references: [id])
+  inviter     User?  @relation("SquadOwnerInvitedBy", fields: [invitedBy], references: [id], onDelete: SetNull)
+  acceptor    User?  @relation("SquadOwnerAcceptedBy", fields: [acceptedBy], references: [id], onDelete: SetNull)
   replacedFor User?  @relation("SquadOwnerReplacementFor", fields: [replacementForUserId], references: [id], onDelete: SetNull)
 
   @@index([leagueId, status])

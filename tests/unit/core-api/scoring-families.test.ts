@@ -75,7 +75,7 @@ describe('head to head', () => {
     const result = await writer.persist(
       { contestActivation: NO_CONTEST_ACTIVATION, prisma: { sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } } as unknown as PrismaClient, providerId: 'balldontlie', domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
-      { category: 'GAME', externalEventId: 'scope-1', games: [] },
+      { category: 'GAME', games: [] },
     );
 
     expect(findMany).toHaveBeenCalledTimes(1);

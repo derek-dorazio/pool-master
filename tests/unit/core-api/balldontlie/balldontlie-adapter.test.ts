@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { GameSideStatus, ProviderCode, Sport } from '../../../../packages/shared/domain';
+import { EventGrouping, GameSideStatus, ProviderCode, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
+import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { ProviderLeagueUnknownError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { UnsupportedPgaFormatError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
@@ -77,6 +78,9 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
 
 const requestLine = (api: FakeBalldontlie) => api.requests.map((request) => `${request.path}?${request.query.toString()}`);
 
+/** A tournament's feed scope: read by the vendor's own id for it, under its league (10h.3b). */
+const PGA = feedScope('pga', '2026', [], EventGrouping.EVENT_PER_SLOT);
+
 describe('BalldontlieAdapter (PGA TOUR)', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
@@ -92,48 +96,27 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
   });
 
   describe('getUpcomingEvents', () => {
-    it('reads each season a date range covers and keeps the tournaments starting inside it', async () => {
+    it('reads the season the Season names and lists its tournaments, leaving out one of unknown state', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.GOLF, {
-        from: new Date('2026-08-01T00:00:00Z'),
-        to: new Date('2026-08-31T23:59:59Z'),
-      }, { providerLeagueCode: 'pga' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'pga', providerSeasonId: '2026' });
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([
         ['40', 'Wyndham Championship'],
         ['41', 'BMW Championship'],
         ['42', 'TOUR Championship'],
+        ['44', expect.any(String)],
       ]);
       expect(requestLine(harness.api)).toEqual(['/pga/v2/tournaments?season=2026&include_format=true&per_page=100']);
     });
 
-    it('reads one season at a time across a year boundary', async () => {
+    it('refuses a schedule read that names no Season, rather than reading every season or working one out from a date range', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      await harness.adapter.getUpcomingEvents(Sport.GOLF, { from: new Date('2025-12-01T00:00:00Z'), to: new Date('2026-01-31T00:00:00Z') }, { providerLeagueCode: 'pga' });
-
-      expect(requestLine(harness.api)).toEqual([
-        '/pga/v2/tournaments?season=2025&include_format=true&per_page=100',
-        '/pga/v2/tournaments?season=2026&include_format=true&per_page=100',
-      ]);
-    });
-
-    it('reads every season in one list when there is no range or the range is open-ended, leaving out tournaments of unknown state', async () => {
-      const harness = setup();
-      restore = harness.restore;
-
-      const all = await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeagueCode: 'pga' });
-      const openEnded = await harness.adapter.getUpcomingEvents(Sport.GOLF, { from: new Date(-8.64e15), to: new Date('2026-07-31T00:00:00Z') }, { providerLeagueCode: 'pga' });
-
-      expect(all.map((event) => event.externalId)).toEqual(['40', '41', '42', '44']);
-      expect(openEnded.map((event) => event.externalId)).toEqual(['44']);
-      expect(requestLine(harness.api)).toEqual([
-        '/pga/v2/tournaments?include_format=true&per_page=100',
-        '/pga/v2/tournaments?include_format=true&per_page=100',
-      ]);
+      await expect(harness.adapter.getUpcomingEvents(Sport.GOLF, { from: new Date('2026-08-01T00:00:00Z'), to: new Date('2026-08-31T23:59:59Z') }, { providerLeagueCode: 'pga' })).rejects.toThrow('by Season');
+      expect(requestLine(harness.api)).toEqual([]);
     });
 
     it('throws an unknown-league error, and calls nothing, for a sport it does not cover', async () => {
@@ -150,7 +133,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('41', null);
+      const detail = await harness.adapter.getEventDetails('41', PGA);
 
       expect(detail).toMatchObject({ externalId: '41', name: 'BMW Championship', rounds: 4 });
       expect(detail?.participants).toHaveLength(4);
@@ -172,7 +155,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup({ ...defaultRoutes, '/pga/v1/players': pagedRoute(unranked as typeof players) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('41', null);
+      const detail = await harness.adapter.getEventDetails('41', PGA);
 
       expect(detail?.participants.map((participant) => [participant.externalId, participant.ranking])).toEqual([
         ['10', 35], ['75', undefined], ['185', 1], ['3', 2],
@@ -188,7 +171,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup({ ...defaultRoutes, '/pga/v2/tournament_competitors': pagedRoute(bigField) });
       restore = harness.restore;
 
-      const detail = await harness.adapter.getEventDetails('41', null);
+      const detail = await harness.adapter.getEventDetails('41', PGA);
 
       expect(detail?.participants).toHaveLength(150);
       const rankingReads = harness.api.requests.filter((request) => request.path === '/pga/v1/players');
@@ -200,15 +183,15 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      expect(await harness.adapter.getEventDetails('999', null)).toBeNull();
+      expect(await harness.adapter.getEventDetails('999', PGA)).toBeNull();
     });
 
     it('answers null without calling the vendor for an id that cannot be a tournament id', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      expect(await harness.adapter.getEventDetails('golf-masters-2026', null)).toBeNull();
-      expect(await harness.adapter.getEventDetails('0', null)).toBeNull();
+      expect(await harness.adapter.getEventDetails('golf-masters-2026', PGA)).toBeNull();
+      expect(await harness.adapter.getEventDetails('0', PGA)).toBeNull();
       expect(harness.api.requests).toEqual([]);
     });
   });
@@ -236,10 +219,9 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const scores = await harness.adapter.getLiveScores('41', null);
+      const scores = await harness.adapter.getLiveScores('41', PGA);
 
-      expect(scores.category).toBe('GOLF');
-      expect(scores.externalEventId).toBe('41');
+      expect(scores).toMatchObject({ category: 'GOLF', externalEventId: '41' });
       expect(golfRoundsOf(scores)).toContainEqual({ participantExternalId: '185', round: 3, strokes: 67, scoreToPar: -3, place: { position: 1, tied: false }, status: null, thru: 12 });
       expect(golfRoundsOf(scores)).toContainEqual({ participantExternalId: '10', round: 2, strokes: 73, scoreToPar: 3, status: GameSideStatus.FINISHED, missedCut: true });
       expect(requestLine(harness.api)).toEqual([
@@ -252,15 +234,15 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getLiveScores('999', null)).rejects.toThrow('BALLDONTLIE has no PGA TOUR tournament 999.');
-      await expect(harness.adapter.getLiveScores('not-a-number', null)).rejects.toThrow('BALLDONTLIE reads no enabled league with an event not-a-number.');
+      await expect(harness.adapter.getLiveScores('999', PGA)).rejects.toThrow('BALLDONTLIE has no PGA TOUR tournament 999.');
+      await expect(harness.adapter.getLiveScores('not-a-number', PGA)).rejects.toThrow('BALLDONTLIE reads no enabled league with an event not-a-number.');
     });
 
     it('refuses a team-format tournament without reading its results', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getLiveScores('44', null)).rejects.toBeInstanceOf(UnsupportedPgaFormatError);
+      await expect(harness.adapter.getLiveScores('44', PGA)).rejects.toBeInstanceOf(UnsupportedPgaFormatError);
       expect(harness.api.requests.map((request) => request.path)).toEqual(['/pga/v2/tournaments']);
     });
 
@@ -272,7 +254,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       });
       restore = harness.restore;
 
-      await expect(harness.adapter.getLiveScores('41', null)).rejects.toBeInstanceOf(BalldontlieContractError);
+      await expect(harness.adapter.getLiveScores('41', PGA)).rejects.toBeInstanceOf(BalldontlieContractError);
     });
   });
 
@@ -281,12 +263,12 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await harness.adapter.getLiveScores('41', null);
+      await harness.adapter.getLiveScores('41', PGA);
       harness.adapter.clearProviderPayloads();
       expect(harness.adapter.consumeProviderPayloads()).toEqual([]);
 
       const session = harness.adapter.beginProviderPayloadCapture();
-      await session.run(() => harness.adapter.getLiveScores('41', null));
+      await session.run(() => harness.adapter.getLiveScores('41', PGA));
 
       expect(session.consumeProviderPayloads().map((capture) => [capture.operation, capture.path])).toEqual([
         ['balldontlie.request', '/pga/v2/tournaments?tournament_ids%5B%5D=41&include_format=true'],

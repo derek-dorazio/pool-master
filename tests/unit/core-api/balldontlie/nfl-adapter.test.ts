@@ -88,29 +88,21 @@ describe('BalldontlieAdapter (NFL)', () => {
   });
 
   describe('getUpcomingEvents', () => {
-    it('lists each season with a game in the range as one event under its provider season id, its postseason in it, reading the seasons it can fall in', async () => {
+    it('lists a Season as one event under its provider season id, its postseason in it', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nfl' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeagueCode: 'nfl', providerSeasonId: '2025' });
 
-      expect(events.map((event) => [event.externalId, event.name])).toEqual([
-        ['2025', 'NFL 2025 Season'],
-        ['2026', 'NFL 2026 Season'],
-      ]);
-      expect(requestLine(harness.api)).toEqual([
-        '/nfl/v1/games?seasons[]=2025&season_types[]=2&season_types[]=3&per_page=100',
-        '/nfl/v1/games?seasons[]=2026&season_types[]=2&season_types[]=3&per_page=100',
-      ]);
+      expect(events.map((event) => [event.externalId, event.name])).toEqual([['2025', 'NFL 2025 Season']]);
+      expect(requestLine(harness.api)).toEqual(['/nfl/v1/games?seasons[]=2025&season_types[]=2&season_types[]=3&per_page=100']);
     });
 
-    it('reads no season when neither a usable range nor a Season is named, rather than guessing one from the clock', async () => {
+    it('refuses a schedule read that names no Season, rather than working one out from a date range or the clock', async () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, { from: new Date('1900-01-01T00:00:00Z'), to: new Date('2999-12-31T00:00:00Z') }, { providerLeagueCode: 'nfl' });
-
-      expect(events).toEqual([]);
+      await expect(harness.adapter.getUpcomingEvents(Sport.FOOTBALL, { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'nfl' })).rejects.toThrow('by Season');
       expect(requestLine(harness.api)).toEqual([]);
     });
 
@@ -275,13 +267,13 @@ describe('BalldontlieAdapter (NFL)', () => {
     });
   });
 
-  it('gives a week\'s game scores in the GAME category, under the id it was asked by, each with its state', async () => {
+  it('gives a week\'s game scores in the GAME category, each with its state', async () => {
     const harness = setup();
     restore = harness.restore;
 
     const result = await harness.adapter.getLiveScores('week-12-event', WEEK_12);
 
-    expect(result).toMatchObject({ category: 'GAME', externalEventId: 'week-12-event' });
+    expect(result).toMatchObject({ category: 'GAME' });
     expect(result.category === 'GAME' ? result.games.map((game) => [game.providerGameId, game.state]) : []).toEqual([
       ['401201', ProviderGameState.FINAL],
       ['401202', ProviderGameState.IN_PROGRESS],

@@ -33,12 +33,16 @@ afterAll(async () => {
   await prisma.leagueMembership.deleteMany({
     where: { league: { leagueCode: { startsWith: LEAGUE_CODE_PREFIX } } },
   });
+  // An invitation outlives the account that sent it (#2406), so it is cleared with its league.
+  await prisma.leagueInvitation.deleteMany({
+    where: { league: { leagueCode: { startsWith: LEAGUE_CODE_PREFIX } } },
+  });
   await prisma.league.deleteMany({ where: { leagueCode: { startsWith: LEAGUE_CODE_PREFIX } } });
   await teardownIntegrationTests();
 });
 
 describe('shared user delete cascade (#202)', () => {
-  it('clears every dependent row and the user, in one transaction', async () => {
+  it('clears every dependent row and the user in one transaction, keeping the invitations they sent', async () => {
     const prisma = getPrisma();
     const { user } = await createTestUser({ lastName: 'Cascade' });
 
@@ -64,7 +68,7 @@ describe('shared user delete cascade (#202)', () => {
         iconKey: LeagueIconKey.TROPHY,
       },
     });
-    await prisma.leagueInvitation.create({
+    const invitation = await prisma.leagueInvitation.create({
       data: {
         leagueId: league.id,
         inviteCode: `cascade-invite-${user.id}`,
@@ -79,9 +83,9 @@ describe('shared user delete cascade (#202)', () => {
     await expect(prisma.user.findUnique({ where: { id: user.id } })).resolves.toBeNull();
     await expect(prisma.refreshToken.count({ where: { userId: user.id } })).resolves.toBe(0);
     await expect(prisma.passwordResetToken.count({ where: { userId: user.id } })).resolves.toBe(0);
-    await expect(
-      prisma.leagueInvitation.count({ where: { invitedBy: user.id } }),
-    ).resolves.toBe(0);
+    // The invitation they sent outlives them, naming no sender (#2406).
+    await expect(prisma.leagueInvitation.findUnique({ where: { id: invitation.id }, select: { invitedBy: true } }))
+      .resolves.toEqual({ invitedBy: null });
   });
 
   it('waits for a refresh under way on the account before deleting its tokens, so the two cannot deadlock', async () => {

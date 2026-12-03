@@ -6536,8 +6536,8 @@ export interface components {
             maxUses: number;
             /** @description How many times the invitation has already been accepted. */
             currentUses: number;
-            /** @description User ID of the commissioner or actor that issued the invite. */
-            invitedBy: string;
+            /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+            invitedBy: string | null;
             /**
              * Format: date-time
              * @description When the invite stops being valid, if it expires.
@@ -7227,8 +7227,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7293,8 +7293,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7355,8 +7355,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7417,8 +7417,8 @@ export interface components {
                 maxUses: number;
                 /** @description How many times the invitation has already been accepted. */
                 currentUses: number;
-                /** @description User ID of the commissioner or actor that issued the invite. */
-                invitedBy: string;
+                /** @description User ID of the commissioner or actor that issued the invite; null once that account is deleted. */
+                invitedBy: string | null;
                 /**
                  * Format: date-time
                  * @description When the invite stops being valid, if it expires.
@@ -7520,8 +7520,11 @@ export interface components {
             inviteCode: string;
             /** @enum {string} */
             status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-            /** Format: uuid */
-            invitedBy: string;
+            /**
+             * Format: uuid
+             * @description Who sent it; null once that account is deleted.
+             */
+            invitedBy: string | null;
             /** Format: uuid */
             acceptedBy?: string | null;
             /**
@@ -7569,8 +7572,11 @@ export interface components {
                 inviteCode: string;
                 /** @enum {string} */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** Format: uuid */
-                invitedBy: string;
+                /**
+                 * Format: uuid
+                 * @description Who sent it; null once that account is deleted.
+                 */
+                invitedBy: string | null;
                 /** Format: uuid */
                 acceptedBy?: string | null;
                 /**
@@ -7618,8 +7624,11 @@ export interface components {
                 inviteCode: string;
                 /** @enum {string} */
                 status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
-                /** Format: uuid */
-                invitedBy: string;
+                /**
+                 * Format: uuid
+                 * @description Who sent it; null once that account is deleted.
+                 */
+                invitedBy: string | null;
                 /** Format: uuid */
                 acceptedBy?: string | null;
                 /**

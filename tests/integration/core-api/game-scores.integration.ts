@@ -210,20 +210,17 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * Publishes a provider's games as the app does: through the app's handler map onto the job table,
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
-function publish(externalEventId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }) {
-  return publishResult({ category: 'GAME', externalEventId, games }, scope);
+async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }) {
+  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId }));
 }
 
-/**
- * A provider's live scores written as the app writes them, for the event a scores job is about:
- * `scope` when the test runs the job, otherwise the event the test linked the result's id to.
- */
-async function publishResult(result: LiveScoreResult, scope?: { sportEventId: string }) {
+/** A provider's live scores written as the app writes them, for the event a scores job is about. */
+async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return publishLiveScoreUpdate(
     result,
-    scope ?? await feedScopeOf(getPrisma(), { providerId: PROVIDER, externalId: result.externalEventId }),
+    scope,
     {
       prisma: getAppPrisma(),
       providerId: PROVIDER,
@@ -620,7 +617,7 @@ describe('game scores from a provider', () => {
       const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(getLiveScores) });
       const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
-        onLiveScores: (result) => publishResult(result),
+        onLiveScores: (result, scope) => publishResult(result, scope),
       }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
       const job = await getPrisma().backgroundJob.create({
         data: { type: BackgroundJobType.SYNC_EVENT_SCORES, trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id }, sportEventId: event.id },
