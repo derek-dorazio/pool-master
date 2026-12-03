@@ -241,6 +241,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     // as its endpoint paths are. Which leagues are read, their sport and their name are the
     // Provider's league rows (#1997): each reader is handed its row's sport (#2442).
     const readers: LeagueReaders = {
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       pga: (sport, paths) => {
         const reader = new PgaReader(this.client, sport, paths);
         return {
@@ -251,6 +252,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
             : { details: () => reader.tournamentDetails(eventId), liveScores: () => reader.tournamentScores(eventId) }),
         };
       },
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       nfl: (sport, paths) => {
         const reader = new NflReader(this.client, sport, paths);
         // Every event is read by its slots' places (#2182), never by its id.
@@ -265,6 +267,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
           }),
         };
       },
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       ncaaf: (sport, paths) => {
         const reader = new NcaafReader(this.client, sport, paths, now);
         // Every event is a whole Season's slate, read by its scope's season (#2182), never by its id.
@@ -274,12 +277,19 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
           seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
         };
       },
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       ncaab: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_MEN, sport)),
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       ncaaw: (sport) => seasonSlateReader(new NcaaTournamentReader(this.client, NCAA_WOMEN, sport)),
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       nba: (sport, paths) => seasonSlateReader(new PlayoffsReader(nbaPlayoffsSource(this.client, paths), sport)),
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       wnba: (sport, paths) => seasonSlateReader(new PlayoffsReader(wnbaPlayoffsSource(this.client, paths), sport)),
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       nhl: (sport, paths) => seasonSlateReader(new PlayoffsReader(nhlPlayoffsSource(this.client, paths), sport)),
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       mlb: (sport, paths) => seasonSlateReader(new PlayoffsReader(mlbPostseasonSource(this.client, paths), sport)),
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       epl: (sport, paths) => {
         const reader = new EplReader(this.client, sport, paths);
         // Every matchweek is read by its slot's code (#2182), never by its id.
@@ -292,6 +302,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
           }),
         };
       },
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       worldcup: (sport, paths) => {
         const reader = new WorldCupReader(this.client, sport, paths);
         // Every match is read by its slots' places (#2182, 10h.3a), never by an event id.
@@ -305,6 +316,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
           }),
         };
       },
+      // poolmaster-allow-league-name: which endpoint shape the vendor serves under this code
       f1: (sport, paths) => {
         const f1 = new F1Reader(this.client, sport, paths);
         return {

@@ -12,12 +12,17 @@
  * - a member of the `Sport` enum (`Sport.BASKETBALL`);
  * - a league's row of the endpoint table reached by its code in code (`BALLDONTLIE_PATHS.nba`),
  *   anywhere but the table's own file: a reader reaches its row by its league row's code;
+ * - a league code as an unquoted object key (`nba: …`) or a member reached by it (`paths.nba`);
  * - a round count or bracket shape: `firstFourRound`, `championshipRound`, `seriesCount`,
  *   `seriesLength`, or a constant whose name holds `ROUNDS` (an enum member read through its enum,
  *   `ProviderWebhookEventSet.GOLF_ROUNDS`, is not one).
  *
  * There is no baseline: the per-league files folded into the one path (10h.4c.2, #2442), each reader
  * handed its league's row of the endpoint table, so any count in any file fails.
+ *
+ * An identifier that names a vendor contract (`nbaPlayoffsSource`, `NFL_GAMES_ENDPOINT`,
+ * `NCAA_MEN`) is allowed: it is the vendor's per-league knowledge, which lives in the contracts. A
+ * league code quoted, as a key or as a member is not.
  *
  * A line that legitimately names one, such as a row of the one table keyed by the provider's league
  * code that holds the vendor's endpoint paths, takes `// poolmaster-allow-league-name: <reason>` on
@@ -42,6 +47,8 @@ const NAMES = [
   new RegExp(`(['"\`])(?:${CODES})\\1|(['"\`])[^'"\`\\n]*/(?:${CODES})/`, 'g'),
   new RegExp(String.raw`\bSport\.[A-Z][A-Z_]*\b`, 'g'),
   new RegExp(String.raw`\bBALLDONTLIE_PATHS\.[a-z]\w*`, 'g'),
+  // A league code as an unquoted object key (`nba: …`) or a member reached by it (`paths.nba`).
+  new RegExp(`(?<![\\w.'"\`$])(?:${CODES})\\s*:(?!:)|(?<!\\bBALLDONTLIE_PATHS)\\.(?:${CODES})\\b`, 'g'),
   new RegExp(String.raw`\b(?:firstFourRound|championshipRound|seriesCount|seriesLength)\b|(?<![.\w])[A-Z][A-Z_]*ROUNDS[A-Z_]*\b`, 'g'),
 ];
 const MARKER = /poolmaster-allow-league-name(?![\w-])\s*:\s*\S/;
