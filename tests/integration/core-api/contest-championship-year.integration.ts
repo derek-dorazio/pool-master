@@ -242,6 +242,19 @@ describe('the championship calendar\'s reads against Postgres (#2021)', () => {
     expect(input.currentSeasonYears.every((value) => Number.isInteger(value))).toBe(true);
   });
 
+  it('reads the current championship year of every active sport league that has a current Season, and none for an active league with none yet', async () => {
+    const year = await footballYear();
+    const prisma = getPrisma();
+    await prisma.sportLeague.update({ where: { id: year.sportLeague.id }, data: { isActive: true, currentSeasonId: null } });
+    const active = await prisma.sportLeague.findMany({ where: { isActive: true }, select: { currentSeason: { select: { championshipYear: true } } } });
+
+    const input = await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).readCalendarInput(year.league.id, BEFORE_SUPER_BOWL);
+
+    expect(active.some((league) => league.currentSeason === null)).toBe(true);
+    const byYear = (left: number, right: number) => left - right;
+    expect([...input.currentSeasonYears].sort(byYear)).toEqual(active.flatMap((league) => (league.currentSeason === null ? [] : [league.currentSeason.championshipYear])).sort(byYear));
+  });
+
   it('reads the league\'s finished contests only grouped by year, never row by row, however many years of them it has', async () => {
     const year = await footballYear();
     await year.contest('Divisional pool', 'COMPLETED', year.divisional.seasonSlotId);

@@ -62,8 +62,9 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       }),
       this.prisma.leagueChampionshipYear.findMany({ where: { leagueId }, select: { championshipYear: true } }),
       // Every active sport league's, not only this league's: a league with no contests has none of its own.
+      // An active league with no current Season yet adds no year.
       this.prisma.sportLeague.findMany({
-        where: { isActive: true, currentSeasonId: { not: null } },
+        where: { isActive: true },
         select: { currentSeason: { select: { championshipYear: true } } },
       }),
     ]);
